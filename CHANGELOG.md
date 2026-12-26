@@ -10,6 +10,12 @@
   compared equal, some loop counters lost their final value, and some writes went to a temporary copy.
 - The lost loop counters are also fixed in trainer names, switching Pokémon, contests, roulette and the Pokédex.
 
+**Stack overflow fixed**
+
+- The game could freeze when a Pokémon came out, seen in the Battle Factory. The stack had 2,012 bytes and overwrote
+  the sound mixer below it, so the next cry ran broken code. Four buffers moved to EWRAM; the stack now has 4,636
+  bytes, about 2,100 of which were used at most in the scenes measured. The build fails if less than 4 KB is left.
+
 **Less `unsafe`**
 
 - 59 functions are `unsafe` (18,040 before), with 1,541 `unsafe` blocks.

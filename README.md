@@ -74,8 +74,10 @@ This is the state of the main port, `rust/`.
 | Saving and loading | Yes, both ways with an earlier build |
 | Pokémon, PC, bag and summary screens | Yes, 31 screens |
 | Wild battles | Yes, with random input, against an earlier build |
-| Trainer and double battles | Not yet |
-| Contests, Battle Frontier, minigames | Not yet |
+| Trainer battles | All 854 trainers' battles start; a few played further |
+| Double battles | Two played, one of them against two trainers |
+| Battle Factory | Several battles started and played |
+| Rest of the Battle Frontier, contests, minigames | Not yet |
 | Link cable and wireless | Not yet |
 | Real hardware | Not yet |
 
@@ -437,8 +439,8 @@ Behaviour as a whole is checked by running a new ROM and an earlier one side by 
   thousands of frames.
 
 Wild battles in the main port were also checked by playing random input on an older, known-good build and the
-current one. Trainer and double battles, contests, link play and the Battle Frontier are not covered by the tests
-yet.
+current one, and every trainer's battle was started once. Contests, link play and most of the Battle Frontier are not
+covered by the tests yet.
 
 ---
 

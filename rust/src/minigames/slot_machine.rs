@@ -673,6 +673,8 @@ pub(crate) static sSlotMachineSpritesheetsPtr: crate::global::Slot<SpriteSheet> 
     crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSlotMachine: crate::global::Slot<SlotMachine> = crate::global::Slot::new();
+// In EWRAM to leave IWRAM to the stack.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sImageTables_DigitalDisplay: crate::global::Global<
     CArray<crate::global::Link<SpriteFrameImage>, 26>,
 > = crate::global::Global::new(zeroed());

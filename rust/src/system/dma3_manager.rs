@@ -30,6 +30,8 @@ unsafe impl crate::c::Zeroed for Dma3Request {}
 
 unsafe impl Sync for Dma3Request {}
 
+// 2 KB, in EWRAM: the stack lives at the end of IWRAM and needs the room.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static REQUESTS: crate::global::Global<[Dma3Request; MAX_DMA_REQUESTS]> =
     crate::global::Global::new(
         [const {

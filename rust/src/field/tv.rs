@@ -230,6 +230,8 @@ pub static sTV_SecretBaseVisitMovesTemp: crate::global::Global<Aligned<CArray<u1
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static sTV_DecorationsBuffer: crate::global::Global<Aligned<CArray<u8, 16>>> =
     crate::global::Global::new(Aligned(zeroed()));
+// In EWRAM to leave IWRAM to the stack.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static sTV_SecretBaseVisitMonsTemp: crate::global::Global<
     CArray<sTV_SecretBaseVisitMonsTemp_0_t, 10>,
 > = crate::global::Global::new(zeroed());

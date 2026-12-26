@@ -119,6 +119,10 @@ SECTIONS {
         __iwram_code_end = .;
     } > IWRAM AT> ROM
     __iwram_code_lma = LOADADDR(iwram_code);
+    /* The System mode stack grows down from IWRAM_END - 0x1c0 to the end of this
+       code. Overflowing it overwrites the sound mixer and freezes the game at
+       the next Pokémon cry; the deepest use measured is about 2.1 KB. */
+    ASSERT(__iwram_code_end <= 0x3007e40 - 0x1000, "IWRAM is too full: less than 4 KB left for the stack")
 
     /* DWARF debug sections.
        Symbols in the DWARF debugging sections are relative to the beginning

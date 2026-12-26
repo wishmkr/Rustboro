@@ -1342,6 +1342,8 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 4>> =
 static sYesNoWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::pokemon_storage_system::sYesNoWindowTemplate).cast());
 
+// In EWRAM to leave IWRAM to the stack.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sItemIconGfxBuffer: crate::global::Global<CArray<u32, 98>> =
     crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
