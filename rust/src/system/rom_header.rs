@@ -41,3 +41,15 @@ static ROM_HEADER: RomHeader = RomHeader {
 
 #[cfg(target_arch = "arm")]
 const _: () = assert!(core::mem::size_of::<RomHeader>() == 0x100);
+
+/// The linker script gives these fields of the header their names. The unit
+/// tests are linked without it.
+#[cfg(not(target_os = "none"))]
+mod host {
+    #[unsafe(no_mangle)]
+    static RomHeaderNintendoLogo: [u8; 156] = [0; 156];
+    #[unsafe(no_mangle)]
+    static RomHeaderGameCode: [u8; 4] = *b"BPEE";
+    #[unsafe(no_mangle)]
+    static RomHeaderSoftwareVersion: u8 = 0;
+}
