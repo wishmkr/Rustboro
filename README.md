@@ -200,7 +200,7 @@ source "$HOME/.cargo/env"
 rustup component add rust-src
 
 # 4. build
-git clone https://github.com/wishmkr/emerust rustboro
+git clone https://github.com/wishmkr/Rustboro rustboro
 cd rustboro
 make tools
 make modern -j4     # the main port (Rust rules) -> pokeemerald_modern.gba
@@ -347,7 +347,7 @@ rustup component list --installed | grep rust-src
 ### 4. Get the source
 
 ```sh
-git clone https://github.com/wishmkr/emerust rustboro
+git clone https://github.com/wishmkr/Rustboro rustboro
 cd rustboro
 ```
 
