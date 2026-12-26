@@ -18,14 +18,18 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetVBlankCallback, gSoftResetDisabled};
 use crate::battle_records::gRecordsWindowId;
 use crate::berry::GetBerryInfo;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect_Palette0,
     ResetBgsAndClearDma3BusyFlags, SetBgAffine, ShowBg, UnsetBgTilemapBuffer,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -46,7 +50,7 @@ use crate::link::{gBlockSendBuffer, gRecvCmds, gSendCmd};
 use crate::link_rfu_3::{
     CreateWirelessStatusIndicatorSprite, LoadWirelessStatusIndicatorSpriteGfx,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
+use crate::load_save::gSaveBlock1Ptr;
 use crate::m4a::{
     gMPlayInfo_BGM, gMPlayInfo_SE2, m4aMPlayPitchControl, m4aMPlayStop, m4aMPlayTempoControl,
 };
@@ -69,6 +73,10 @@ use crate::pokeblock::{
 use crate::random::Random;
 use crate::save::{WriteSaveBlock1Sector, WriteSaveBlock2};
 use crate::sound::{GetCurrentMapMusic, IsFanfareTaskInactive, PlayBGM, PlayFanfare, PlaySE};
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -83,140 +91,104 @@ use crate::text_window::{LoadMessageBoxGfx, LoadUserWindowBorderGfx};
 use crate::tv::{IncrementDailyBerryBlender, Put3CheersForPokeblocksOnTheAir};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetDecompressedDataSize` with this module's view of its types.
 #[inline]
-unsafe fn GetDecompressedDataSize(a0: *mut u32) -> u32 {
-    unsafe { crate::decompress::GetDecompressedDataSize(a0 as _) }
+fn GetDecompressedDataSize(a0: crate::global::Loan<'_, u32>) -> u32 {
+    crate::decompress::GetDecompressedDataSize(a0.rom().cast())
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressWram` with this module's view of its types.
 #[inline]
-fn LZDecompressWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressWram(a0 as _, a1 as _);
-    }
+fn LZDecompressWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressWram(a0.rom().cast(), a1);
 }
 /// `LoadBgTiles` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTiles(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTiles(a0, a1 as _, a2, a3) }
+fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTiles(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCompare` with this module's view of its types.
 #[inline]
-unsafe fn StringCompare(a0: *mut u8, a1: *mut u8) -> i32 {
-    unsafe { crate::string_util::StringCompare(a0 as _, a1 as _) }
+fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>) -> i32 {
+    crate::string_util::StringCompare(a0.rom().cast(), a1.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sState: usize = 0;
@@ -288,9 +260,12 @@ pub struct BerryBlender {
     pub tvBlender: TvBlenderStruct,
     pub tilemapBuffers: CArray<CArray<u8, 2048>, 2>,
     pub textState: i16,
-    pub tilesBuffer: *mut core::ffi::c_void,
+    pub tilesBuffer: crate::global::Link<u8>,
     pub gameBlock: BlenderGameBlock,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BerryBlender {}
 
 unsafe impl Sync for BerryBlender {}
 
@@ -303,6 +278,9 @@ pub struct BlenderBerry {
     pub flavors: CArray<u8, 6>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BlenderBerry {}
+
 unsafe impl Sync for BlenderBerry {}
 
 /// `struct BlenderGameBlock`
@@ -313,6 +291,9 @@ pub struct BlenderGameBlock {
     pub scores: CArray<CArray<u16, 3>, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BlenderGameBlock {}
+
 unsafe impl Sync for BlenderGameBlock {}
 
 /// `struct TimeAndRPM`
@@ -322,6 +303,9 @@ pub struct TimeAndRPM {
     pub time: u32,
     pub maxRPM: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TimeAndRPM {}
 
 unsafe impl Sync for TimeAndRPM {}
 
@@ -334,6 +318,9 @@ pub struct TvBlenderStruct {
     pub pokeblockColor: u8,
     pub pokeblockSheen: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TvBlenderStruct {}
 
 unsafe impl Sync for TvBlenderStruct {}
 
@@ -461,13 +448,13 @@ static sBlenderCenter_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::berry_blender::sBlenderCenter_Pal).cast());
 static sBlenderCenter_Tilemap: Table<CArray<u8, 1024>> =
     Table((&raw const crate::data::berry_blender::sBlenderCenter_Tilemap).cast());
-static sBlenderOpponentsNames: Table<CArray<*mut u8, 6>> =
+static sBlenderOpponentsNames: Table<CArray<crate::global::Link<u8>, 6>> =
     Table((&raw const crate::data::berry_blender::sBlenderOpponentsNames).cast());
 static sBlenderOuter_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::berry_blender::sBlenderOuter_Pal).cast());
 static sBlenderRecordWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::berry_blender::sBlenderRecordWindowTemplate).cast());
-static sLocalOpponentTasks: Table<CArray<Option<unsafe fn(u8)>, 3>> =
+static sLocalOpponentTasks: Table<CArray<Option<fn(u8)>, 3>> =
     Table((&raw const crate::data::berry_blender::sLocalOpponentTasks).cast());
 static sNumPlayersToSpeedDivisor: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::berry_blender::sNumPlayersToSpeedDivisor).cast());
@@ -553,21 +540,20 @@ static sYesNoWindowTemplate_ContinuePlaying: Table<WindowTemplate> =
     Table((&raw const crate::data::berry_blender::sYesNoWindowTemplate_ContinuePlaying).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sBerryBlender: crate::global::Global<*mut BerryBlender> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sBerryBlender: crate::global::Slot<BerryBlender> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sDebug_PokeblockFactorFlavors: crate::global::Global<CArray<i32, 5>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sDebug_PokeblockFactorFlavorsAfterRPM: crate::global::Global<CArray<i32, 5>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sDebug_PokeblockFactorRPM: crate::global::Global<u32> =
     crate::global::Global::new(0);
 pub(crate) static sPokeblockFlavors: crate::global::Global<Aligned<CArray<i16, 6>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 pub(crate) static sPokeblockPresentFlavors: crate::global::Global<Aligned<CArray<i16, 6>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 pub(crate) static sDebug_MaxRPMStage: crate::global::Global<i16> = crate::global::Global::new(0);
 pub(crate) static sDebug_GameTimeStage: crate::global::Global<i16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -575,189 +561,155 @@ pub static gInGameOpponentsNo: crate::global::Global<u8> = crate::global::Global
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-unsafe fn UpdateHitPitch() {
+fn UpdateHitPitch() {
     m4aMPlayPitchControl(
-        crate::gl!(&raw gMPlayInfo_SE2),
+        crate::gl!(&gMPlayInfo_SE2),
         TRACKS_ALL,
-        2 * ((*crate::gl!(sBerryBlender)).speed - MIN_ARROW_SPEED),
+        2 * (crate::gl!((sBerryBlender.r()).speed) - MIN_ARROW_SPEED),
     );
 }
-pub(crate) unsafe fn VBlankCB_BerryBlender() {
+pub(crate) fn VBlankCB_BerryBlender() {
     SetBgPos();
     SetBgAffine(
         2,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.texX,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.texY,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.scrX,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.scrY,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.sx,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.sy,
-        (*crate::gl!(sBerryBlender)).bgAffineSrc.alpha,
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.texX),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.texY),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.scrX),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.scrY),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.sx),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.sy),
+        crate::gl!((sBerryBlender.r()).bgAffineSrc.alpha),
     );
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-unsafe fn LoadBerryBlenderGfx() -> u8 {
-    match (*crate::gl!(sBerryBlender)).loadGfxState {
+fn LoadBerryBlenderGfx() -> u8 {
+    match crate::gl!((sBerryBlender.r()).loadGfxState) {
         0 => {
-            (*crate::gl!(sBerryBlender)).tilesBuffer = AllocZeroed(
-                GetDecompressedDataSize(
-                    (*(&raw const crate::data::graphics::gBerryBlenderCenter_Gfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                ) + 100,
+            crate::gl!(
+                (sBerryBlender.r()).tilesBuffer = AllocZeroed(
+                    GetDecompressedDataSize(crate::global::Link::table(
+                        &crate::data::graphics::gBerryBlenderCenter_Gfx
+                    ),) + 100,
+                )
             );
             LZDecompressWram(
-                (*(&raw const crate::data::graphics::gBerryBlenderCenter_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
+                crate::global::Link::table(&crate::data::graphics::gBerryBlenderCenter_Gfx),
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         1 => {
             CopyToBgTilemapBuffer(
                 2,
-                sBlenderCenter_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sBlenderCenter_Tilemap)
+                    .link()
+                    .cast(),
                 0x400,
                 0,
             );
             CopyBgTilemapBufferToVram(2);
             LoadPalette(
-                sBlenderCenter_Pal.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sBlenderCenter_Pal).link().cast(),
                 0,
                 256,
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         2 => {
             LoadBgTiles(
                 2,
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
-                GetDecompressedDataSize(
-                    (*(&raw const crate::data::graphics::gBerryBlenderCenter_Gfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                ) as u16,
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
+                GetDecompressedDataSize(crate::global::Link::table(
+                    &crate::data::graphics::gBerryBlenderCenter_Gfx,
+                )) as u16,
                 0,
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         3 => {
             LZDecompressWram(
-                (*(&raw const crate::data::graphics::gBerryBlenderOuter_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
+                crate::global::Link::table(&crate::data::graphics::gBerryBlenderOuter_Gfx),
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         4 => {
             LoadBgTiles(
                 1,
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
-                GetDecompressedDataSize(
-                    (*(&raw const crate::data::graphics::gBerryBlenderOuter_Gfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                ) as u16,
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
+                GetDecompressedDataSize(crate::global::Link::table(
+                    &crate::data::graphics::gBerryBlenderOuter_Gfx,
+                )) as u16,
                 0,
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         5 => {
             LZDecompressWram(
-                (*(&raw const crate::data::graphics::gBerryBlenderOuter_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
+                crate::global::Link::table(&crate::data::graphics::gBerryBlenderOuter_Tilemap),
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         6 => {
             CopyToBgTilemapBuffer(
                 1,
-                (*crate::gl!(sBerryBlender)).tilesBuffer,
-                GetDecompressedDataSize(
-                    (*(&raw const crate::data::graphics::gBerryBlenderOuter_Tilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                ) as u16,
+                crate::gl!((sBerryBlender.r()).tilesBuffer).cast(),
+                GetDecompressedDataSize(crate::global::Link::table(
+                    &crate::data::graphics::gBerryBlenderOuter_Tilemap,
+                )) as u16,
                 0,
             );
             CopyBgTilemapBufferToVram(1);
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         7 => {
             LoadPalette(
-                sBlenderOuter_Pal.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sBlenderOuter_Pal).link().cast(),
                 128,
                 32,
             );
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         8 => {
-            LoadSpriteSheet((&raw const *sSpriteSheet_PlayerArrow).cast_mut());
-            LoadSpriteSheet((&raw const *sSpriteSheet_Particles).cast_mut());
-            LoadSpriteSheet((&raw const *sSpriteSheet_ScoreSymbols).cast_mut());
-            (*crate::gl!(sBerryBlender)).loadGfxState += 1;
+            LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_PlayerArrow).link());
+            LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Particles).link());
+            LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_ScoreSymbols).link());
+            crate::gl!((sBerryBlender.r()).loadGfxState += 1);
         }
         9 => {
-            LoadSpriteSheet((&raw const *sSpriteSheet_CountdownNumbers).cast_mut());
-            LoadSpriteSheet((&raw const *sSpriteSheet_Start).cast_mut());
-            LoadSpritePalette((&raw const *sSpritePal_PlayerArrow).cast_mut());
-            LoadSpritePalette((&raw const *sSpritePal_BlenderMisc).cast_mut());
-            Free((*crate::gl!(sBerryBlender)).tilesBuffer);
-            (*crate::gl!(sBerryBlender)).loadGfxState = 0;
+            LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_CountdownNumbers).link());
+            LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Start).link());
+            LoadSpritePalette(crate::global::Rom::of(&*sSpritePal_PlayerArrow).link());
+            LoadSpritePalette(crate::global::Rom::of(&*sSpritePal_BlenderMisc).link());
+            Free(crate::gl!((sBerryBlender.r()).tilesBuffer).cast());
+            crate::gl!((sBerryBlender.r()).loadGfxState = 0);
             return TRUE;
         }
         _ => {}
     }
     FALSE
 }
-unsafe fn DrawBlenderBg() {
+fn DrawBlenderBg() {
     FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
     CopyBgTilemapBufferToVram(0);
     ShowBg(0);
@@ -768,8 +720,8 @@ unsafe fn DrawBlenderBg() {
     ChangeBgX(1, 0, BG_COORD_SET);
     ChangeBgY(1, 0, BG_COORD_SET);
 }
-unsafe fn InitBerryBlenderWindows() {
-    if InitWindows(sWindowTemplates.as_ptr().cast_mut()) != 0 {
+fn InitBerryBlenderWindows() {
+    if InitWindows(crate::global::Rom::of(&sWindowTemplates[0])) != 0 {
         DeactivateAllTextPrinters();
         for i in 0..(WIN_RESULTS as i32) {
             FillWindowPixelBuffer(i as u8, 0);
@@ -779,58 +731,62 @@ unsafe fn InitBerryBlenderWindows() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoBerryBlending() {
-    if (*sBerryBlender.as_ptr()).is_null() {
-        crate::gl!(sBerryBlender = AllocZeroed(4576) as *mut BerryBlender);
+pub fn DoBerryBlending() {
+    if sBerryBlender.link().is_null() {
+        sBerryBlender.alloc_zeroed(4576);
     }
-    (*crate::gl!(sBerryBlender)).gameEndState = 0;
-    (*crate::gl!(sBerryBlender)).mainState = 0;
-    (*crate::gl!(sBerryBlender)).gameEndState = 0;
-    InitLocalPlayers(gSpecialVar_0x8004 as u8);
+    crate::gl!((sBerryBlender.r()).gameEndState = 0);
+    crate::gl!((sBerryBlender.r()).mainState = 0);
+    crate::gl!((sBerryBlender.r()).gameEndState = 0);
+    InitLocalPlayers(gSpecialVar_0x8004.get() as u8);
     SetMainCallback2(Some(CB2_LoadBerryBlender));
 }
-pub(crate) unsafe fn CB2_LoadBerryBlender() {
-    match (*crate::gl!(sBerryBlender)).mainState {
+pub(crate) fn CB2_LoadBerryBlender() {
+    match crate::gl!((sBerryBlender.r()).mainState) {
         0 => {
             SetGpuReg(0x0, 0);
             ResetSpriteData();
             FreeAllSpritePalettes();
             SetVBlankCallback(None);
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(1, sBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgsFromTemplates(1, crate::global::Link::first(&sBgTemplates), 3);
             SetBgTilemapBuffer(
                 1,
-                (*crate::gl!(sBerryBlender)).tilemapBuffers[0].as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).tilemapBuffers[0][0]))
+                    .cast(),
             );
             SetBgTilemapBuffer(
                 2,
-                (*crate::gl!(sBerryBlender)).tilemapBuffers[1].as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).tilemapBuffers[1][0]))
+                    .cast(),
             );
             LoadUserWindowBorderGfx(0, 1, 208);
             LoadMessageBoxGfx(0, 0x14, 240);
             InitBerryBlenderWindows();
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).maxProgressBarValue = 0;
-            (*crate::gl!(sBerryBlender)).progressBarValue = 0;
-            (*crate::gl!(sBerryBlender)).centerScale = 80;
-            (*crate::gl!(sBerryBlender)).bg_X = 0;
-            (*crate::gl!(sBerryBlender)).bg_Y = 0;
-            (*crate::gl!(sBerryBlender)).loadGfxState = 0;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).maxProgressBarValue = 0);
+            crate::gl!((sBerryBlender.r()).progressBarValue = 0);
+            crate::gl!((sBerryBlender.r()).centerScale = 80);
+            crate::gl!((sBerryBlender.r()).bg_X = 0);
+            crate::gl!((sBerryBlender.r()).bg_Y = 0);
+            crate::gl!((sBerryBlender.r()).loadGfxState = 0);
             UpdateBlenderCenter();
         }
         1 => {
             if LoadBerryBlenderGfx() != 0 {
                 for i in 0..BLENDER_MAX_PLAYERS {
-                    (*crate::gl!(sBerryBlender)).playerArrowSpriteIds[i] = CreateSprite(
-                        (&raw const *sSpriteTemplate_PlayerArrow).cast_mut(),
-                        sPlayerArrowPos[i][0] as i16,
-                        sPlayerArrowPos[i][1] as i16,
-                        1,
+                    crate::gl!(
+                        (sBerryBlender.r()).playerArrowSpriteIds[i] = CreateSprite(
+                            crate::global::Rom::of(&*sSpriteTemplate_PlayerArrow),
+                            sPlayerArrowPos[i][0] as i16,
+                            sPlayerArrowPos[i][1] as i16,
+                            1,
+                        )
                     );
                     StartSpriteAnim(
                         {
-                            let gl_i0 = (*crate::gl!(sBerryBlender)).playerArrowSpriteIds[i];
-                            crate::gl!(&raw gSprites[gl_i0])
+                            let gl_i0 = crate::gl!((sBerryBlender.r()).playerArrowSpriteIds[i]);
+                            crate::gl!(&gSprites[gl_i0])
                         },
                         i as u8 + 8,
                     );
@@ -840,41 +796,41 @@ pub(crate) unsafe fn CB2_LoadBerryBlender() {
                     CreateWirelessStatusIndicatorSprite(0, 0);
                 }
                 SetVBlankCallback(Some(VBlankCB_BerryBlender));
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         2 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
             UpdateBlenderCenter();
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         3 => {
             DrawBlenderBg();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         4 => {
             if PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                sText_BerryBlenderStart.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Link::first(&sText_BerryBlenderStart),
                 GetPlayerTextSpeedDelay() as i32,
             ) != 0
             {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         5 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
-        6 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        6 if crate::gl!(gPaletteFade.active()) == 0 => {
             FreeAllWindowBuffers();
             UnsetBgTilemapBuffer(2);
             UnsetBgTilemapBuffer(1);
             SetVBlankCallback(None);
             ChooseBerryForMachine(Some(StartBlender));
-            (*crate::gl!(sBerryBlender)).mainState = 0;
+            crate::gl!((sBerryBlender.r()).mainState = 0);
         }
         _ => {}
     }
@@ -883,20 +839,22 @@ pub(crate) unsafe fn CB2_LoadBerryBlender() {
     RunTextPrinters();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn SpriteCB_Berry(sprite: *mut Sprite) {
-    (*sprite).data[sX] += (*sprite).data[sXSpeed];
-    (*sprite).data[sY] -= (*sprite).data[sYUpSpeed];
-    (*sprite).data[sY] += (*sprite).data[sYDownSpeed];
-    (*sprite).data[sTargetY] += (*sprite).data[sYDownSpeed];
-    (*sprite).data[sYUpSpeed] -= 1;
-    if (*sprite).data[sTargetY] < (*sprite).data[sY] {
-        (*sprite).data[sBounceSpeed] = {
-            (*sprite).data[sYUpSpeed] = (*sprite).data[sBounceSpeed] - 1;
-            (*sprite).data[sYUpSpeed]
-        };
+pub(crate) fn SpriteCB_Berry(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[sX] += crate::gl!(sprite.data[sXSpeed]));
+    crate::gl!(sprite.data[sY] -= crate::gl!(sprite.data[sYUpSpeed]));
+    crate::gl!(sprite.data[sY] += crate::gl!(sprite.data[sYDownSpeed]));
+    crate::gl!(sprite.data[sTargetY] += crate::gl!(sprite.data[sYDownSpeed]));
+    crate::gl!(sprite.data[sYUpSpeed] -= 1);
+    if crate::gl!(sprite.data[sTargetY]) < crate::gl!(sprite.data[sY]) {
+        crate::gl!(
+            sprite.data[sBounceSpeed] = {
+                crate::gl!(sprite.data[sYUpSpeed] = crate::gl!(sprite.data[sBounceSpeed]) - 1);
+                crate::gl!(sprite.data[sYUpSpeed])
+            }
+        );
         if ({
-            (*sprite).data[sBounces] += 1;
-            (*sprite).data[sBounces]
+            crate::gl!(sprite.data[sBounces] += 1);
+            crate::gl!(sprite.data[sBounces])
         }) > 3
         {
             DestroySprite(sprite);
@@ -904,28 +862,28 @@ pub(crate) unsafe fn SpriteCB_Berry(sprite: *mut Sprite) {
             PlaySE(SE_BALL_TRAY_EXIT);
         }
     }
-    (*sprite).x = (*sprite).data[sX];
-    (*sprite).y = (*sprite).data[sY];
+    crate::gl!(sprite.x = crate::gl!(sprite.data[sX]));
+    crate::gl!(sprite.y = crate::gl!(sprite.data[sY]));
 }
-unsafe fn SetBerrySpriteData(
-    sprite: *mut Sprite,
+fn SetBerrySpriteData(
+    sprite: &crate::global::Global<Sprite>,
     x: i16,
     y: i16,
     bounceSpeed: i16,
     xSpeed: i16,
     ySpeed: i16,
 ) {
-    (*sprite).data[sTargetY] = y;
-    (*sprite).data[sX] = x;
-    (*sprite).data[sY] = y;
-    (*sprite).data[sBounceSpeed] = bounceSpeed;
-    (*sprite).data[sYUpSpeed] = 10;
-    (*sprite).data[sBounces] = 0;
-    (*sprite).data[sXSpeed] = xSpeed;
-    (*sprite).data[sYDownSpeed] = ySpeed;
-    (*sprite).callback = Some(SpriteCB_Berry);
+    crate::gl!(sprite.data[sTargetY] = y);
+    crate::gl!(sprite.data[sX] = x);
+    crate::gl!(sprite.data[sY] = y);
+    crate::gl!(sprite.data[sBounceSpeed] = bounceSpeed);
+    crate::gl!(sprite.data[sYUpSpeed] = 10);
+    crate::gl!(sprite.data[sBounces] = 0);
+    crate::gl!(sprite.data[sXSpeed] = xSpeed);
+    crate::gl!(sprite.data[sYDownSpeed] = ySpeed);
+    crate::gl!(sprite.callback = Some(SpriteCB_Berry));
 }
-pub(crate) unsafe fn CreateBerrySprite(itemId: u16, playerId: u8) {
+pub(crate) fn CreateBerrySprite(itemId: u16, playerId: u8) {
     let spriteId: u8 = CreateSpinningBerrySprite(
         itemId as u8 - ITEM_CHERI_BERRY as u8 + 1 - 1,
         0,
@@ -933,7 +891,7 @@ pub(crate) unsafe fn CreateBerrySprite(itemId: u16, playerId: u8) {
         playerId & 1,
     );
     SetBerrySpriteData(
-        crate::gl!(&raw gSprites[spriteId]),
+        crate::gl!(&gSprites[spriteId]),
         sBerrySpriteData[playerId][0],
         sBerrySpriteData[playerId][1],
         sBerrySpriteData[playerId][2],
@@ -941,37 +899,41 @@ pub(crate) unsafe fn CreateBerrySprite(itemId: u16, playerId: u8) {
         sBerrySpriteData[playerId][4],
     );
 }
-unsafe fn ConvertItemToBlenderBerry(berry: *mut BlenderBerry, itemId: u16) {
-    let berryInfo: *mut Berry = GetBerryInfo(itemId as u8 - ITEM_CHERI_BERRY as u8 + 1);
-    (*berry).itemId = itemId;
-    StringCopy((*berry).name.as_mut_ptr(), (*berryInfo).name.as_mut_ptr());
-    (*berry).flavors[0] = (*berryInfo).spicy;
-    (*berry).flavors[1] = (*berryInfo).dry;
-    (*berry).flavors[2] = (*berryInfo).sweet;
-    (*berry).flavors[3] = (*berryInfo).bitter;
-    (*berry).flavors[4] = (*berryInfo).sour;
-    (*berry).flavors[5] = (*berryInfo).smoothness;
+fn ConvertItemToBlenderBerry(berry: &crate::global::Global<BlenderBerry>, itemId: u16) {
+    let berryInfo: &crate::global::Global<Berry> =
+        (GetBerryInfo(itemId as u8 - ITEM_CHERI_BERRY as u8 + 1)).r();
+    crate::gl!(berry.itemId = itemId);
+    StringCopy(
+        crate::global::Loan::to(crate::gl!(&berry.name[0])),
+        crate::global::Loan::to(crate::gl!(&berryInfo.name[0])),
+    );
+    crate::gl!(berry.flavors[0] = crate::gl!(berryInfo.spicy));
+    crate::gl!(berry.flavors[1] = crate::gl!(berryInfo.dry));
+    crate::gl!(berry.flavors[2] = crate::gl!(berryInfo.sweet));
+    crate::gl!(berry.flavors[3] = crate::gl!(berryInfo.bitter));
+    crate::gl!(berry.flavors[4] = crate::gl!(berryInfo.sour));
+    crate::gl!(berry.flavors[5] = crate::gl!(berryInfo.smoothness));
 }
-unsafe fn InitLocalPlayers(opponentsNum: u8) {
+fn InitLocalPlayers(opponentsNum: u8) {
     match opponentsNum {
         0 => {
             gInGameOpponentsNo.set(0);
         }
         1 => {
             gInGameOpponentsNo.set(1);
-            (*crate::gl!(sBerryBlender)).numPlayers = 2;
+            crate::gl!((sBerryBlender.r()).numPlayers = 2);
             StringCopy(
-                (*gLinkPlayers.as_ptr())[0].name.as_mut_ptr(),
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[0].name[0])),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
             if FlagGet(FLAG_HIDE_LILYCOVE_CONTEST_HALL_BLEND_MASTER) == 0 {
                 StringCopy(
-                    (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                     sBlenderOpponentsNames[3],
                 );
             } else {
                 StringCopy(
-                    (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                     sBlenderOpponentsNames[0],
                 );
             }
@@ -980,17 +942,17 @@ unsafe fn InitLocalPlayers(opponentsNum: u8) {
         }
         2 => {
             gInGameOpponentsNo.set(2);
-            (*crate::gl!(sBerryBlender)).numPlayers = 3;
+            crate::gl!((sBerryBlender.r()).numPlayers = 3);
             StringCopy(
-                (*gLinkPlayers.as_ptr())[0].name.as_mut_ptr(),
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[0].name[0])),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
             StringCopy(
-                (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                 sBlenderOpponentsNames[4],
             );
             StringCopy(
-                (*gLinkPlayers.as_ptr())[2].name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[2].name[0])),
                 sBlenderOpponentsNames[2],
             );
             crate::gl!(gLinkPlayers[0].language = GAME_LANGUAGE as u16);
@@ -999,21 +961,21 @@ unsafe fn InitLocalPlayers(opponentsNum: u8) {
         }
         3 => {
             gInGameOpponentsNo.set(3);
-            (*crate::gl!(sBerryBlender)).numPlayers = 4;
+            crate::gl!((sBerryBlender.r()).numPlayers = 4);
             StringCopy(
-                (*gLinkPlayers.as_ptr())[0].name.as_mut_ptr(),
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[0].name[0])),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
             StringCopy(
-                (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                 sBlenderOpponentsNames[5],
             );
             StringCopy(
-                (*gLinkPlayers.as_ptr())[2].name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[2].name[0])),
                 sBlenderOpponentsNames[1],
             );
             StringCopy(
-                (*gLinkPlayers.as_ptr())[3].name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gLinkPlayers[3].name[0])),
                 sBlenderOpponentsNames[2],
             );
             crate::gl!(gLinkPlayers[0].language = GAME_LANGUAGE as u16);
@@ -1024,59 +986,61 @@ unsafe fn InitLocalPlayers(opponentsNum: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn StartBlender() {
+pub(crate) fn StartBlender() {
     SetGpuReg(0x0, 0);
-    if (*sBerryBlender.as_ptr()).is_null() {
-        crate::gl!(sBerryBlender = AllocZeroed(4576) as *mut BerryBlender);
+    if sBerryBlender.link().is_null() {
+        sBerryBlender.alloc_zeroed(4576);
     }
-    (*crate::gl!(sBerryBlender)).mainState = 0;
-    (*crate::gl!(sBerryBlender)).unk1 = 0;
+    crate::gl!((sBerryBlender.r()).mainState = 0);
+    crate::gl!((sBerryBlender.r()).unk1 = 0);
     for i in 0..BLENDER_MAX_PLAYERS {
-        (*crate::gl!(sBerryBlender)).chosenItemId[i] = ITEM_NONE;
+        crate::gl!((sBerryBlender.r()).chosenItemId[i] = ITEM_NONE);
     }
-    InitLocalPlayers(gSpecialVar_0x8004 as u8);
-    if gSpecialVar_0x8004 == 0 {
+    InitLocalPlayers(gSpecialVar_0x8004.get() as u8);
+    if gSpecialVar_0x8004.get() == 0 {
         SetMainCallback2(Some(CB2_StartBlenderLink));
     } else {
         SetMainCallback2(Some(CB2_StartBlenderLocal));
     }
 }
-pub(crate) unsafe fn CB2_StartBlenderLink() {
+pub(crate) fn CB2_StartBlenderLink() {
     let mut i: i32 = 0;
-    match (*crate::gl!(sBerryBlender)).mainState {
+    match crate::gl!((sBerryBlender.r()).mainState) {
         0 => {
             InitBlenderBgs();
             gLinkType.set(LINKTYPE_BERRY_BLENDER);
-            (*crate::gl!(sBerryBlender)).slowdownTimer = 0;
+            crate::gl!((sBerryBlender.r()).slowdownTimer = 0);
             for i in 0..BLENDER_MAX_PLAYERS {
-                (*crate::gl!(sBerryBlender)).playerContinueResponses[i] = 0;
+                crate::gl!((sBerryBlender.r()).playerContinueResponses[i] = 0);
                 for j in 0..NUM_SCORE_TYPES {
-                    (*crate::gl!(sBerryBlender)).scores[i][j] = 0;
+                    crate::gl!((sBerryBlender.r()).scores[i][j] = 0);
                 }
             }
-            (*crate::gl!(sBerryBlender)).playAgainState = 0;
-            (*crate::gl!(sBerryBlender)).maxRPM = 0;
-            (*crate::gl!(sBerryBlender)).loadGfxState = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).playAgainState = 0);
+            crate::gl!((sBerryBlender.r()).maxRPM = 0);
+            crate::gl!((sBerryBlender.r()).loadGfxState = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         1 => {
             if LoadBerryBlenderGfx() != 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
                 UpdateBlenderCenter();
             }
         }
         2 => {
             for i in 0..BLENDER_MAX_PLAYERS {
-                (*crate::gl!(sBerryBlender)).playerArrowSpriteIds2[i] = CreateSprite(
-                    (&raw const *sSpriteTemplate_PlayerArrow).cast_mut(),
-                    sPlayerArrowPos[i][0] as i16,
-                    sPlayerArrowPos[i][1] as i16,
-                    1,
+                crate::gl!(
+                    (sBerryBlender.r()).playerArrowSpriteIds2[i] = CreateSprite(
+                        crate::global::Rom::of(&*sSpriteTemplate_PlayerArrow),
+                        sPlayerArrowPos[i][0] as i16,
+                        sPlayerArrowPos[i][1] as i16,
+                        1,
+                    )
                 );
                 StartSpriteAnim(
                     {
-                        let gl_i1 = (*crate::gl!(sBerryBlender)).playerArrowSpriteIds2[i];
-                        crate::gl!(&raw gSprites[gl_i1])
+                        let gl_i1 = crate::gl!((sBerryBlender.r()).playerArrowSpriteIds2[i]);
+                        crate::gl!(&gSprites[gl_i1])
                     },
                     i as u8 + 8,
                 );
@@ -1085,41 +1049,42 @@ pub(crate) unsafe fn CB2_StartBlenderLink() {
                 LoadWirelessStatusIndicatorSpriteGfx();
                 CreateWirelessStatusIndicatorSprite(0, 0);
             }
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         3 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         4 => {
             DrawBlenderBg();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         5 => {
             PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                sText_CommunicationStandby.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Link::first(&sText_CommunicationStandby),
                 0,
             );
-            (*crate::gl!(sBerryBlender)).mainState = 8;
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).mainState = 8);
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         8 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).playerToThrowBerry = 0;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).playerToThrowBerry = 0);
             ConvertItemToBlenderBerry(
-                &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[0],
+                crate::gl!(&(sBerryBlender.r()).blendedBerries[0]),
                 gSpecialVar_ItemId.get(),
             );
-            memcpy(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr(),
-                &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[0] as *mut u8,
+            crate::c::copy(
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).blendedBerries[0]))
+                    .cast::<u8>(),
                 16,
             );
             SetLinkStandbyCallback();
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         9 => {
             if IsLinkTaskFinished() != 0 {
@@ -1127,142 +1092,153 @@ pub(crate) unsafe fn CB2_StartBlenderLink() {
                 if GetMultiplayerId() == 0 {
                     SendBlockRequest(BLOCK_REQ_SIZE_40);
                 }
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         10 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 20
             {
                 ClearDialogWindowAndFrameToTransparent(WIN_MSG, TRUE);
                 if GetBlockReceivedStatus() == GetLinkPlayerCountAsBitFlags() {
                     i = 0;
                     while i < GetLinkPlayerCount() as i32 {
-                        memcpy(
-                            &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[i] as *mut u8,
-                            &raw mut (*(crate::gl!(&raw @at crate::link::gBlockRecvBuffer;)
-                                .cast_const())
-                            .cast::<CArray<CArray<u16, 128>, 5>>()
-                            .cast_mut())[i][0] as *mut u8,
+                        crate::c::copy(
+                            crate::global::Loan::to(crate::gl!(
+                                &(sBerryBlender.r()).blendedBerries[i]
+                            ))
+                            .cast::<u8>(),
+                            crate::global::Loan::to(
+                                crate::gl!(&@at crate::link::gBlockRecvBuffer;[i][0]),
+                            )
+                            .cast::<u8>(),
                             16,
                         );
-                        (*crate::gl!(sBerryBlender)).chosenItemId[i] =
-                            (*crate::gl!(sBerryBlender)).blendedBerries[i].itemId;
+                        crate::gl!(
+                            (sBerryBlender.r()).chosenItemId[i] =
+                                crate::gl!((sBerryBlender.r()).blendedBerries[i].itemId)
+                        );
                         i += 1;
                     }
                     ResetBlockReceivedFlags();
-                    (*crate::gl!(sBerryBlender)).mainState += 1;
+                    crate::gl!((sBerryBlender.r()).mainState += 1);
                 }
             }
         }
         11 => {
-            (*crate::gl!(sBerryBlender)).numPlayers = GetLinkPlayerCount();
+            crate::gl!((sBerryBlender.r()).numPlayers = GetLinkPlayerCount());
             for i in 0..BLENDER_MAX_PLAYERS {
-                if (*crate::gl!(sBerryBlender)).playerToThrowBerry
-                    == sPlayerIdMap[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2][i]
+                if crate::gl!((sBerryBlender.r()).playerToThrowBerry)
+                    == sPlayerIdMap[crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2][i]
                 {
                     CreateBerrySprite(
-                        (*crate::gl!(sBerryBlender)).chosenItemId
-                            [(*crate::gl!(sBerryBlender)).playerToThrowBerry],
+                        crate::gl!(
+                            (sBerryBlender.r()).chosenItemId
+                                [crate::gl!((sBerryBlender.r()).playerToThrowBerry)]
+                        ),
                         i as u8,
                     );
                     break;
                 }
             }
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).playerToThrowBerry += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).playerToThrowBerry += 1);
         }
         12 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 60
             {
-                if (*crate::gl!(sBerryBlender)).playerToThrowBerry
-                    >= (*crate::gl!(sBerryBlender)).numPlayers
+                if crate::gl!((sBerryBlender.r()).playerToThrowBerry)
+                    >= crate::gl!((sBerryBlender.r()).numPlayers)
                 {
-                    (*crate::gl!(sBerryBlender)).mainState += 1;
-                    (*crate::gl!(sBerryBlender)).arrowPos = sArrowStartPos
-                        [sArrowStartPosIds[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2]]
-                        - ARROW_FALL_ROTATION;
+                    crate::gl!((sBerryBlender.r()).mainState += 1);
+                    crate::gl!(
+                        (sBerryBlender.r()).arrowPos = sArrowStartPos[sArrowStartPosIds
+                            [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2]]
+                            - ARROW_FALL_ROTATION
+                    );
                 } else {
-                    (*crate::gl!(sBerryBlender)).mainState -= 1;
+                    crate::gl!((sBerryBlender.r()).mainState -= 1);
                 }
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
             }
         }
         13 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
-                DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
+                DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
                 PlaySE(SE_FALL);
                 ShowBg(2);
             }
         }
         14 => {
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
-            (*crate::gl!(sBerryBlender)).arrowPos += 0x200;
-            (*crate::gl!(sBerryBlender)).centerScale += 4;
-            if (*crate::gl!(sBerryBlender)).centerScale > 255 {
+            crate::gl!((sBerryBlender.r()).arrowPos += 0x200);
+            crate::gl!((sBerryBlender.r()).centerScale += 4);
+            if crate::gl!((sBerryBlender.r()).centerScale) > 255 {
                 SetGpuRegBits(REG_OFFSET_BG2CNT, 2);
-                (*crate::gl!(sBerryBlender)).mainState += 1;
-                (*crate::gl!(sBerryBlender)).centerScale = 256;
-                (*crate::gl!(sBerryBlender)).arrowPos = sArrowStartPos
-                    [sArrowStartPosIds[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2]];
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
+                crate::gl!((sBerryBlender.r()).centerScale = 256);
+                crate::gl!(
+                    (sBerryBlender.r()).arrowPos = sArrowStartPos
+                        [sArrowStartPosIds[crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2]]
+                );
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
                 PlaySE(SE_TRUCK_DOOR);
                 SetPlayerIdMaps();
                 PrintPlayerNames();
             }
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
         }
         15 => {
             if UpdateBlenderLandScreenShake() != 0 {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
         }
         16 => {
             CreateSprite(
-                (&raw const *sSpriteTemplate_CountdownNumbers).cast_mut(),
+                crate::global::Rom::of(&*sSpriteTemplate_CountdownNumbers),
                 120,
                 -16,
                 3,
             );
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         17 => {}
         18 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         19 => {
             SetLinkStandbyCallback();
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         20 => {
             if IsLinkTaskFinished() != 0 {
                 SetBerryBlenderLinkCallback();
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         21 => {
-            (*crate::gl!(sBerryBlender)).speed = MIN_ARROW_SPEED;
-            (*crate::gl!(sBerryBlender)).gameFrameTime = 0;
+            crate::gl!((sBerryBlender.r()).speed = MIN_ARROW_SPEED);
+            crate::gl!((sBerryBlender.r()).gameFrameTime = 0);
             SetMainCallback2(Some(CB2_PlayBlender));
             if GetCurrentMapMusic() != MUS_CYCLING {
-                (*crate::gl!(sBerryBlender)).savedMusic = GetCurrentMapMusic();
+                crate::gl!((sBerryBlender.r()).savedMusic = GetCurrentMapMusic());
             }
             PlayBGM(MUS_CYCLING);
         }
         _ => {}
     }
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -1270,35 +1246,35 @@ pub(crate) unsafe fn CB2_StartBlenderLink() {
     RunTextPrinters();
     UpdatePaletteFade();
 }
-unsafe fn InitBlenderBgs() {
+fn InitBlenderBgs() {
     SetGpuReg(0x0, 0);
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetTasks();
     SetVBlankCallback(Some(VBlankCB_BerryBlender));
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(1, sBgTemplates.as_ptr().cast_mut(), 3);
+    InitBgsFromTemplates(1, crate::global::Link::first(&sBgTemplates), 3);
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sBerryBlender)).tilemapBuffers[0].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).tilemapBuffers[0][0])).cast(),
     );
     SetBgTilemapBuffer(
         2,
-        (*crate::gl!(sBerryBlender)).tilemapBuffers[1].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).tilemapBuffers[1][0])).cast(),
     );
     LoadUserWindowBorderGfx(0, 1, 208);
     LoadMessageBoxGfx(0, 0x14, 240);
     InitBerryBlenderWindows();
-    (*crate::gl!(sBerryBlender)).unk0 = 0;
-    (*crate::gl!(sBerryBlender)).speed = 0;
-    (*crate::gl!(sBerryBlender)).arrowPos = 0;
-    (*crate::gl!(sBerryBlender)).maxRPM = 0;
-    (*crate::gl!(sBerryBlender)).bg_X = 0;
-    (*crate::gl!(sBerryBlender)).bg_Y = 0;
+    crate::gl!((sBerryBlender.r()).unk0 = 0);
+    crate::gl!((sBerryBlender.r()).speed = 0);
+    crate::gl!((sBerryBlender.r()).arrowPos = 0);
+    crate::gl!((sBerryBlender.r()).maxRPM = 0);
+    crate::gl!((sBerryBlender.r()).bg_X = 0);
+    crate::gl!((sBerryBlender.r()).bg_Y = 0);
 }
-unsafe fn GetArrowProximity(arrowPos: u16, playerId: u8) -> u8 {
+fn GetArrowProximity(arrowPos: u16, playerId: u8) -> u8 {
     let pos: u32 = (arrowPos as i32 / 256) as u32 + 24;
-    let arrowId: u8 = (*crate::gl!(sBerryBlender)).playerIdToArrowId[playerId] as u8;
+    let arrowId: u8 = crate::gl!((sBerryBlender.r()).playerIdToArrowId[playerId]) as u8;
     let hitRangeStart: u32 = sArrowHitRangeStart[arrowId] as u32;
     if pos >= hitRangeStart && pos < hitRangeStart + 48 {
         if pos >= hitRangeStart + 20 && pos < hitRangeStart + 28 {
@@ -1309,10 +1285,10 @@ unsafe fn GetArrowProximity(arrowPos: u16, playerId: u8) -> u8 {
     }
     PROXIMITY_MISS
 }
-unsafe fn SetOpponentsBerryData(
+fn SetOpponentsBerryData(
     playerBerryItemId: u16,
     playersNum: u8,
-    playerBerry: *mut BlenderBerry,
+    playerBerry: &crate::global::Global<BlenderBerry>,
 ) {
     let mut opponentSetId: u16 = 0;
     let mut opponentBerryId: u16 = 0;
@@ -1320,7 +1296,7 @@ unsafe fn SetOpponentsBerryData(
     let mut i: u16 = 0;
     if playerBerryItemId == ITEM_ENIGMA_BERRY {
         for i in 0..(FLAVOR_COUNT as u16) {
-            if (*playerBerry).flavors[opponentSetId] > (*playerBerry).flavors[i] {
+            if crate::gl!(playerBerry.flavors[opponentSetId]) > crate::gl!(playerBerry.flavors[i]) {
                 opponentSetId = i;
             }
         }
@@ -1335,7 +1311,9 @@ unsafe fn SetOpponentsBerryData(
     while (i as i32) < playersNum as i32 - 1 {
         opponentBerryId = sOpponentBerrySets[opponentSetId][i] as u16;
         berryMasterDiff = playerBerryItemId - ITEM_CHERI_BERRY + 1 - 31;
-        if FlagGet(FLAG_HIDE_LILYCOVE_CONTEST_HALL_BLEND_MASTER) == 0 && gSpecialVar_0x8004 == 1 {
+        if FlagGet(FLAG_HIDE_LILYCOVE_CONTEST_HALL_BLEND_MASTER) == 0
+            && gSpecialVar_0x8004.get() == 1
+        {
             opponentSetId %= 5;
             opponentBerryId = sBerryMasterBerries[opponentSetId] as u16;
             if berryMasterDiff < 5 {
@@ -1346,23 +1324,25 @@ unsafe fn SetOpponentsBerryData(
         i += 1;
     }
 }
-unsafe fn SetPlayerIdMaps() {
+fn SetPlayerIdMaps() {
     let mut i: i32 = 0;
     while i < BLENDER_MAX_PLAYERS {
-        (*crate::gl!(sBerryBlender)).playerIdToArrowId[i] = NO_PLAYER;
-        (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] =
-            sPlayerIdMap[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2][i] as u16;
+        crate::gl!((sBerryBlender.r()).playerIdToArrowId[i] = NO_PLAYER);
+        crate::gl!(
+            (sBerryBlender.r()).arrowIdToPlayerId[i] =
+                sPlayerIdMap[crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2][i] as u16
+        );
         i += 1;
     }
     for j in 0..BLENDER_MAX_PLAYERS {
         for i in 0..BLENDER_MAX_PLAYERS {
-            if (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] as i32 == j {
-                (*crate::gl!(sBerryBlender)).playerIdToArrowId[j] = i as u16;
+            if crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) as i32 == j {
+                crate::gl!((sBerryBlender.r()).playerIdToArrowId[j] = i as u16);
             }
         }
     }
 }
-unsafe fn PrintPlayerNames() {
+fn PrintPlayerNames() {
     let mut xPos: i32 = 0;
     let mut playerId: u32 = 0;
     let mut text: CArray<u8, 20> = zeroed();
@@ -1370,218 +1350,266 @@ unsafe fn PrintPlayerNames() {
         playerId = GetMultiplayerId() as u32;
     }
     for i in 0..BLENDER_MAX_PLAYERS {
-        if (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] != NO_PLAYER {
-            (*crate::gl!(sBerryBlender)).playerArrowSpriteIds
-                [(*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i]] =
-                (*crate::gl!(sBerryBlender)).playerArrowSpriteIds2[i];
+        if crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) != NO_PLAYER {
+            crate::gl!(
+                (sBerryBlender.r()).playerArrowSpriteIds
+                    [crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i])] =
+                    crate::gl!((sBerryBlender.r()).playerArrowSpriteIds2[i])
+            );
             StartSpriteAnim(
                 {
-                    let gl_i2 = (*crate::gl!(sBerryBlender)).playerArrowSpriteIds
-                        [(*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i]];
-                    crate::gl!(&raw gSprites[gl_i2])
+                    let gl_i2 = crate::gl!(
+                        (sBerryBlender.r()).playerArrowSpriteIds
+                            [crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i])]
+                    );
+                    crate::gl!(&gSprites[gl_i2])
                 },
                 i as u8,
             );
             text[0] = EOS;
             StringCopy(
-                text.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[(*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i]]
-                    .name
-                    .as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
+                crate::global::Loan::to(crate::gl!(
+                    &gLinkPlayers[crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i])].name[0]
+                )),
             );
-            xPos = GetStringCenterAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 0x38);
-            if playerId == (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] as u32 {
-                Blender_AddTextPrinter(i as u8, text.as_mut_ptr(), xPos as u8, 1, 0, 2);
+            xPos = GetStringCenterAlignXOffset(
+                FONT_NORMAL as i32,
+                unsafe {
+                    /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
+                0x38,
+            );
+            if playerId == crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) as u32 {
+                Blender_AddTextPrinter(
+                    i as u8,
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
+                    xPos as u8,
+                    1,
+                    0,
+                    2,
+                );
             } else {
-                Blender_AddTextPrinter(i as u8, text.as_mut_ptr(), xPos as u8, 1, 0, 1);
+                Blender_AddTextPrinter(
+                    i as u8,
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
+                    xPos as u8,
+                    1,
+                    0,
+                    1,
+                );
             }
             PutWindowTilemap(i as u8);
             CopyWindowToVram(i as u8, COPYWIN_FULL);
         }
     }
 }
-pub(crate) unsafe fn CB2_StartBlenderLocal() {
+pub(crate) fn CB2_StartBlenderLocal() {
     let mut i: i32 = 0;
-    match (*crate::gl!(sBerryBlender)).mainState {
+    match crate::gl!((sBerryBlender.r()).mainState) {
         0 => {
             SetWirelessCommType0();
             InitBlenderBgs();
             SetPlayerBerryData(0, gSpecialVar_ItemId.get());
             ConvertItemToBlenderBerry(
-                &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[0],
+                crate::gl!(&(sBerryBlender.r()).blendedBerries[0]),
                 gSpecialVar_ItemId.get(),
             );
             SetOpponentsBerryData(
                 gSpecialVar_ItemId.get(),
-                (*crate::gl!(sBerryBlender)).numPlayers,
-                &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[0],
+                crate::gl!((sBerryBlender.r()).numPlayers),
+                crate::gl!(&(sBerryBlender.r()).blendedBerries[0]),
             );
             for i in 0..BLENDER_MAX_PLAYERS {
-                (*crate::gl!(sBerryBlender)).playerContinueResponses[i] = 0;
+                crate::gl!((sBerryBlender.r()).playerContinueResponses[i] = 0);
                 for j in 0..NUM_SCORE_TYPES {
-                    (*crate::gl!(sBerryBlender)).scores[i][j] = 0;
+                    crate::gl!((sBerryBlender.r()).scores[i][j] = 0);
                 }
             }
-            (*crate::gl!(sBerryBlender)).playAgainState = 0;
-            (*crate::gl!(sBerryBlender)).loadGfxState = 0;
+            crate::gl!((sBerryBlender.r()).playAgainState = 0);
+            crate::gl!((sBerryBlender.r()).loadGfxState = 0);
             gLinkType.set(LINKTYPE_BERRY_BLENDER);
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         1 => {
             if LoadBerryBlenderGfx() != 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
                 UpdateBlenderCenter();
             }
         }
         2 => {
             for i in 0..BLENDER_MAX_PLAYERS {
-                (*crate::gl!(sBerryBlender)).playerArrowSpriteIds2[i] = CreateSprite(
-                    (&raw const *sSpriteTemplate_PlayerArrow).cast_mut(),
-                    sPlayerArrowPos[i][0] as i16,
-                    sPlayerArrowPos[i][1] as i16,
-                    1,
+                crate::gl!(
+                    (sBerryBlender.r()).playerArrowSpriteIds2[i] = CreateSprite(
+                        crate::global::Rom::of(&*sSpriteTemplate_PlayerArrow),
+                        sPlayerArrowPos[i][0] as i16,
+                        sPlayerArrowPos[i][1] as i16,
+                        1,
+                    )
                 );
                 StartSpriteAnim(
                     {
-                        let gl_i3 = (*crate::gl!(sBerryBlender)).playerArrowSpriteIds2[i];
-                        crate::gl!(&raw gSprites[gl_i3])
+                        let gl_i3 = crate::gl!((sBerryBlender.r()).playerArrowSpriteIds2[i]);
+                        crate::gl!(&gSprites[gl_i3])
                     },
                     i as u8 + 8,
                 );
             }
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         3 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         4 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) == 2
             {
                 DrawBlenderBg();
             }
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sBerryBlender)).mainState = 8;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sBerryBlender.r()).mainState = 8);
             }
         }
         8 => {
-            (*crate::gl!(sBerryBlender)).mainState = 11;
-            (*crate::gl!(sBerryBlender)).playerToThrowBerry = 0;
+            crate::gl!((sBerryBlender.r()).mainState = 11);
+            crate::gl!((sBerryBlender.r()).playerToThrowBerry = 0);
         }
         11 => {
             for i in 0..BLENDER_MAX_PLAYERS {
                 let playerId: u32 =
-                    sPlayerIdMap[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2][i] as u32;
-                if (*crate::gl!(sBerryBlender)).playerToThrowBerry as u32 == playerId {
+                    sPlayerIdMap[crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2][i] as u32;
+                if crate::gl!((sBerryBlender.r()).playerToThrowBerry) as u32 == playerId {
                     CreateBerrySprite(
-                        (*crate::gl!(sBerryBlender)).chosenItemId
-                            [(*crate::gl!(sBerryBlender)).playerToThrowBerry],
+                        crate::gl!(
+                            (sBerryBlender.r()).chosenItemId
+                                [crate::gl!((sBerryBlender.r()).playerToThrowBerry)]
+                        ),
                         i as u8,
                     );
                     break;
                 }
             }
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).playerToThrowBerry += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).playerToThrowBerry += 1);
         }
         12 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 60
             {
-                if (*crate::gl!(sBerryBlender)).playerToThrowBerry
-                    >= (*crate::gl!(sBerryBlender)).numPlayers
+                if crate::gl!((sBerryBlender.r()).playerToThrowBerry)
+                    >= crate::gl!((sBerryBlender.r()).numPlayers)
                 {
-                    (*crate::gl!(sBerryBlender)).arrowPos = sArrowStartPos
-                        [sArrowStartPosIds[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2]]
-                        - ARROW_FALL_ROTATION;
-                    (*crate::gl!(sBerryBlender)).mainState += 1;
+                    crate::gl!(
+                        (sBerryBlender.r()).arrowPos = sArrowStartPos[sArrowStartPosIds
+                            [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2]]
+                            - ARROW_FALL_ROTATION
+                    );
+                    crate::gl!((sBerryBlender.r()).mainState += 1);
                 } else {
-                    (*crate::gl!(sBerryBlender)).mainState -= 1;
+                    crate::gl!((sBerryBlender.r()).mainState -= 1);
                 }
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
             }
         }
         13 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
             SetPlayerIdMaps();
             PlaySE(SE_FALL);
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
             ShowBg(2);
         }
         14 => {
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG2_ON);
-            (*crate::gl!(sBerryBlender)).arrowPos += 0x200;
-            (*crate::gl!(sBerryBlender)).centerScale += 4;
-            if (*crate::gl!(sBerryBlender)).centerScale > 255 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
-                (*crate::gl!(sBerryBlender)).centerScale = 256;
-                (*crate::gl!(sBerryBlender)).arrowPos = sArrowStartPos
-                    [sArrowStartPosIds[(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2]];
+            crate::gl!((sBerryBlender.r()).arrowPos += 0x200);
+            crate::gl!((sBerryBlender.r()).centerScale += 4);
+            if crate::gl!((sBerryBlender.r()).centerScale) > 255 {
+                crate::gl!((sBerryBlender.r()).mainState += 1);
+                crate::gl!((sBerryBlender.r()).centerScale = 256);
+                crate::gl!(
+                    (sBerryBlender.r()).arrowPos = sArrowStartPos
+                        [sArrowStartPosIds[crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2]]
+                );
                 SetGpuRegBits(REG_OFFSET_BG2CNT, 2);
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
                 PlaySE(SE_TRUCK_DOOR);
                 PrintPlayerNames();
             }
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
         }
         15 => {
             if UpdateBlenderLandScreenShake() != 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
         }
         16 => {
             CreateSprite(
-                (&raw const *sSpriteTemplate_CountdownNumbers).cast_mut(),
+                crate::global::Rom::of(&*sSpriteTemplate_CountdownNumbers),
                 120,
                 -16,
                 3,
             );
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         17 => {}
         18 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         19 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         20 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         21 => {
             ResetLinkCmds();
-            (*crate::gl!(sBerryBlender)).speed = MIN_ARROW_SPEED;
-            (*crate::gl!(sBerryBlender)).gameFrameTime = 0;
-            (*crate::gl!(sBerryBlender)).perfectOpponents = FALSE;
-            (*crate::gl!(sBerryBlender)).slowdownTimer = 0;
+            crate::gl!((sBerryBlender.r()).speed = MIN_ARROW_SPEED);
+            crate::gl!((sBerryBlender.r()).gameFrameTime = 0);
+            crate::gl!((sBerryBlender.r()).perfectOpponents = FALSE);
+            crate::gl!((sBerryBlender.r()).slowdownTimer = 0);
             SetMainCallback2(Some(CB2_PlayBlender));
-            if gSpecialVar_0x8004 == 1 {
+            if gSpecialVar_0x8004.get() == 1 {
                 if FlagGet(FLAG_HIDE_LILYCOVE_CONTEST_HALL_BLEND_MASTER) == 0 {
-                    (*crate::gl!(sBerryBlender)).opponentTaskIds[0] =
-                        CreateTask(Some(Task_HandleBerryMaster), 10);
+                    crate::gl!(
+                        (sBerryBlender.r()).opponentTaskIds[0] =
+                            CreateTask(Some(Task_HandleBerryMaster), 10)
+                    );
                 } else {
-                    (*crate::gl!(sBerryBlender)).opponentTaskIds[0] =
-                        CreateTask(sLocalOpponentTasks[0], 10);
+                    crate::gl!(
+                        (sBerryBlender.r()).opponentTaskIds[0] =
+                            CreateTask(sLocalOpponentTasks[0], 10)
+                    );
                 }
             }
-            if gSpecialVar_0x8004 > 1 {
+            if gSpecialVar_0x8004.get() > 1 {
                 i = 0;
-                while i < gSpecialVar_0x8004 as i32 {
-                    (*crate::gl!(sBerryBlender)).opponentTaskIds[i] =
-                        CreateTask(sLocalOpponentTasks[i], 10 + i as u8);
+                while i < gSpecialVar_0x8004.get() as i32 {
+                    crate::gl!(
+                        (sBerryBlender.r()).opponentTaskIds[i] =
+                            CreateTask(sLocalOpponentTasks[i], 10 + i as u8)
+                    );
                     i += 1;
                 }
             }
             if GetCurrentMapMusic() != MUS_CYCLING {
-                (*crate::gl!(sBerryBlender)).savedMusic = GetCurrentMapMusic();
+                crate::gl!((sBerryBlender.r()).savedMusic = GetCurrentMapMusic());
             }
             PlayBGM(MUS_CYCLING);
             PlaySE(SE_BERRY_BLENDER);
@@ -1590,8 +1618,8 @@ pub(crate) unsafe fn CB2_StartBlenderLocal() {
         _ => {}
     }
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -1607,7 +1635,7 @@ fn ResetLinkCmds() {
         crate::gl!(gRecvCmds[i][2] = 0);
     }
 }
-pub(crate) unsafe fn Task_OpponentMiss(taskId: u8) {
+pub(crate) fn Task_OpponentMiss(taskId: u8) {
     if ({
         task_set(taskId, tTimer, task_get(taskId, tTimer) + 1);
         task_get(taskId, tTimer)
@@ -1621,24 +1649,24 @@ pub(crate) unsafe fn Task_OpponentMiss(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-unsafe fn CreateOpponentMissTask(playerId: u8, delay: u8) {
+fn CreateOpponentMissTask(playerId: u8, delay: u8) {
     let taskId: u8 = CreateTask(Some(Task_OpponentMiss), 80);
     task_set(taskId, tDelay, delay as i16);
     task_set(taskId, tPlayerId, playerId as i16);
 }
-pub(crate) unsafe fn Task_HandleOpponent1(taskId: u8) {
-    if GetArrowProximity((*crate::gl!(sBerryBlender)).arrowPos, 1) == PROXIMITY_BEST {
+pub(crate) fn Task_HandleOpponent1(taskId: u8) {
+    if GetArrowProximity(crate::gl!((sBerryBlender.r()).arrowPos), 1) == PROXIMITY_BEST {
         if task_get(taskId, tDidInput) == 0 {
-            if (*crate::gl!(sBerryBlender)).perfectOpponents == 0 {
+            if crate::gl!((sBerryBlender.r()).perfectOpponents) == 0 {
                 let rand: u8 = (Random() as i32 / 655) as u8;
-                if (*crate::gl!(sBerryBlender)).speed < 500 {
+                if crate::gl!((sBerryBlender.r()).speed) < 500 {
                     if rand > 75 {
                         crate::gl!(gRecvCmds[1][2] = LINKCMD_BLENDER_SCORE_BEST);
                     } else {
                         crate::gl!(gRecvCmds[1][2] = LINKCMD_BLENDER_SCORE_GOOD);
                     }
                     crate::gl!(gRecvCmds[1][2] = LINKCMD_BLENDER_SCORE_GOOD);
-                } else if (*crate::gl!(sBerryBlender)).speed < 1500 {
+                } else if crate::gl!((sBerryBlender.r()).speed) < 1500 {
                     if rand > 80 {
                         crate::gl!(gRecvCmds[1][2] = LINKCMD_BLENDER_SCORE_BEST);
                     } else {
@@ -1668,16 +1696,16 @@ pub(crate) unsafe fn Task_HandleOpponent1(taskId: u8) {
         task_set(taskId, tDidInput, FALSE as i16);
     }
 }
-pub(crate) unsafe fn Task_HandleOpponent2(taskId: u8) {
-    let var1: u32 = ((*crate::gl!(sBerryBlender)).arrowPos as u32 + 0x1800) & 0xFFFF;
-    let arrowId: u8 = (*crate::gl!(sBerryBlender)).playerIdToArrowId[2] as u8;
+pub(crate) fn Task_HandleOpponent2(taskId: u8) {
+    let var1: u32 = (crate::gl!((sBerryBlender.r()).arrowPos) as u32 + 0x1800) & 0xFFFF;
+    let arrowId: u8 = crate::gl!((sBerryBlender.r()).playerIdToArrowId[2]) as u8;
     if var1 >> 8 > sArrowHitRangeStart[arrowId] as u32 + 20
         && var1 >> 8 < sArrowHitRangeStart[arrowId] as u32 + 40
     {
         if task_get(taskId, tDidInput) == 0 {
-            if (*crate::gl!(sBerryBlender)).perfectOpponents == 0 {
+            if crate::gl!((sBerryBlender.r()).perfectOpponents) == 0 {
                 let rand: u8 = (Random() as i32 / 655) as u8;
-                if (*crate::gl!(sBerryBlender)).speed < 500 {
+                if crate::gl!((sBerryBlender.r()).speed) < 500 {
                     if rand > 66 {
                         crate::gl!(gRecvCmds[2][2] = LINKCMD_BLENDER_SCORE_BEST);
                     } else {
@@ -1704,16 +1732,16 @@ pub(crate) unsafe fn Task_HandleOpponent2(taskId: u8) {
         task_set(taskId, tDidInput, FALSE as i16);
     }
 }
-pub(crate) unsafe fn Task_HandleOpponent3(taskId: u8) {
-    let var1: u32 = ((*crate::gl!(sBerryBlender)).arrowPos as u32 + 0x1800) & 0xFFFF;
-    let arrowId: u8 = (*crate::gl!(sBerryBlender)).playerIdToArrowId[3] as u8;
+pub(crate) fn Task_HandleOpponent3(taskId: u8) {
+    let var1: u32 = (crate::gl!((sBerryBlender.r()).arrowPos) as u32 + 0x1800) & 0xFFFF;
+    let arrowId: u8 = crate::gl!((sBerryBlender.r()).playerIdToArrowId[3]) as u8;
     if var1 >> 8 > sArrowHitRangeStart[arrowId] as u32 + 20
         && var1 >> 8 < sArrowHitRangeStart[arrowId] as u32 + 40
     {
         if task_get(taskId, 0) == 0 {
-            if (*crate::gl!(sBerryBlender)).perfectOpponents == 0 {
+            if crate::gl!((sBerryBlender.r()).perfectOpponents) == 0 {
                 let rand: u8 = (Random() as i32 / 655) as u8;
-                if (*crate::gl!(sBerryBlender)).speed < 500 {
+                if crate::gl!((sBerryBlender.r()).speed) < 500 {
                     if rand > 88 {
                         crate::gl!(gRecvCmds[3][2] = LINKCMD_BLENDER_SCORE_BEST);
                     } else {
@@ -1739,8 +1767,8 @@ pub(crate) unsafe fn Task_HandleOpponent3(taskId: u8) {
         task_set(taskId, 0, FALSE as i16);
     }
 }
-pub(crate) unsafe fn Task_HandleBerryMaster(taskId: u8) {
-    if GetArrowProximity((*crate::gl!(sBerryBlender)).arrowPos, 1) == PROXIMITY_BEST {
+pub(crate) fn Task_HandleBerryMaster(taskId: u8) {
+    if GetArrowProximity(crate::gl!((sBerryBlender.r()).arrowPos), 1) == PROXIMITY_BEST {
         if task_get(taskId, tDidInput) == 0 {
             crate::gl!(gRecvCmds[1][2] = LINKCMD_BLENDER_SCORE_BEST);
             task_set(taskId, tDidInput, TRUE as i16);
@@ -1749,65 +1777,76 @@ pub(crate) unsafe fn Task_HandleBerryMaster(taskId: u8) {
         task_set(taskId, tDidInput, FALSE as i16);
     }
 }
-unsafe fn CreateScoreSymbolSprite(cmd: u16, arrowId: u8) {
+fn CreateScoreSymbolSprite(cmd: u16, arrowId: u8) {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_ScoreSymbols).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ScoreSymbols),
         sPlayerArrowPos[arrowId][0] as i16 - 10 * sPlayerArrowQuadrant[arrowId][0] as i16,
         sPlayerArrowPos[arrowId][1] as i16 - 10 * sPlayerArrowQuadrant[arrowId][1] as i16,
         1,
     );
     if cmd == LINKCMD_BLENDER_SCORE_BEST {
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), SCOREANIM_BEST_FLASH);
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), SCOREANIM_BEST_FLASH);
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_ScoreSymbolBest));
         PlaySE(SE_ICE_STAIRS);
     } else if cmd == LINKCMD_BLENDER_SCORE_GOOD {
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), SCOREANIM_GOOD);
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), SCOREANIM_GOOD);
         PlaySE(SE_SUCCESS);
     } else if cmd == LINKCMD_BLENDER_SCORE_MISS {
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), SCOREANIM_MISS);
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), SCOREANIM_MISS);
         PlaySE(SE_FAILURE);
     }
     CreateParticleSprites();
 }
-unsafe fn UpdateSpeedFromHit(cmd: u16) {
+fn UpdateSpeedFromHit(cmd: u16) {
     UpdateHitPitch();
     match cmd {
         LINKCMD_BLENDER_SCORE_BEST => {
-            if (*crate::gl!(sBerryBlender)).speed < 1500 {
-                (*crate::gl!(sBerryBlender)).speed += div_i32(
-                    384,
-                    sNumPlayersToSpeedDivisor[(*crate::gl!(sBerryBlender)).numPlayers] as i32,
-                ) as i16;
+            if crate::gl!((sBerryBlender.r()).speed) < 1500 {
+                crate::gl!(
+                    (sBerryBlender.r()).speed += div_i32(
+                        384,
+                        sNumPlayersToSpeedDivisor[crate::gl!((sBerryBlender.r()).numPlayers)]
+                            as i32,
+                    ) as i16
+                );
             } else {
-                (*crate::gl!(sBerryBlender)).speed += div_i32(
-                    128,
-                    sNumPlayersToSpeedDivisor[(*crate::gl!(sBerryBlender)).numPlayers] as i32,
-                ) as i16;
-                ShakeBgCoordForHit(
-                    &raw mut (*crate::gl!(sBerryBlender)).bg_X as *mut i16,
-                    ((*crate::gl!(sBerryBlender)).speed / 100) as u16 - 10,
+                crate::gl!(
+                    (sBerryBlender.r()).speed += div_i32(
+                        128,
+                        sNumPlayersToSpeedDivisor[crate::gl!((sBerryBlender.r()).numPlayers)]
+                            as i32,
+                    ) as i16
                 );
                 ShakeBgCoordForHit(
-                    &raw mut (*crate::gl!(sBerryBlender)).bg_Y as *mut i16,
-                    ((*crate::gl!(sBerryBlender)).speed / 100) as u16 - 10,
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_X)).cast(),
+                    (crate::gl!((sBerryBlender.r()).speed) / 100) as u16 - 10,
+                );
+                ShakeBgCoordForHit(
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_Y)).cast(),
+                    (crate::gl!((sBerryBlender.r()).speed) / 100) as u16 - 10,
                 );
             }
         }
         LINKCMD_BLENDER_SCORE_GOOD => {
-            if (*crate::gl!(sBerryBlender)).speed < 1500 {
-                (*crate::gl!(sBerryBlender)).speed += div_i32(
-                    256,
-                    sNumPlayersToSpeedDivisor[(*crate::gl!(sBerryBlender)).numPlayers] as i32,
-                ) as i16;
+            if crate::gl!((sBerryBlender.r()).speed) < 1500 {
+                crate::gl!(
+                    (sBerryBlender.r()).speed += div_i32(
+                        256,
+                        sNumPlayersToSpeedDivisor[crate::gl!((sBerryBlender.r()).numPlayers)]
+                            as i32,
+                    ) as i16
+                );
             }
         }
         LINKCMD_BLENDER_SCORE_MISS => {
-            (*crate::gl!(sBerryBlender)).speed -= div_i32(
-                256,
-                sNumPlayersToSpeedDivisor[(*crate::gl!(sBerryBlender)).numPlayers] as i32,
-            ) as i16;
-            if (*crate::gl!(sBerryBlender)).speed < MIN_ARROW_SPEED {
-                (*crate::gl!(sBerryBlender)).speed = MIN_ARROW_SPEED;
+            crate::gl!(
+                (sBerryBlender.r()).speed -= div_i32(
+                    256,
+                    sNumPlayersToSpeedDivisor[crate::gl!((sBerryBlender.r()).numPlayers)] as i32,
+                ) as i16
+            );
+            if crate::gl!((sBerryBlender.r()).speed) < MIN_ARROW_SPEED {
+                crate::gl!((sBerryBlender.r()).speed = MIN_ARROW_SPEED);
             }
         }
         _ => {}
@@ -1825,9 +1864,9 @@ fn CheckRecvCmdMatches(recvCmd: u16, linkCmd: u16, rfuCmd: u16) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn UpdateOpponentScores() {
+fn UpdateOpponentScores() {
     let mut i: i32 = 0;
-    if gSpecialVar_0x8004 != 0 {
+    if gSpecialVar_0x8004.get() != 0 {
         if crate::gl!(gSendCmd[2]) != 0 {
             crate::gl!(gRecvCmds[0][2] = crate::gl!(gSendCmd[2]));
             crate::gl!(gRecvCmds[0][0] = LINKCMD_BLENDER_SEND_KEYS);
@@ -1840,68 +1879,73 @@ unsafe fn UpdateOpponentScores() {
         }
     }
     i = 0;
-    while i < (*crate::gl!(sBerryBlender)).numPlayers as i32 {
+    while i < crate::gl!((sBerryBlender.r()).numPlayers) as i32 {
         if CheckRecvCmdMatches(
             crate::gl!(gRecvCmds[i][0]),
             LINKCMD_BLENDER_SEND_KEYS,
             RFUCMD_BLENDER_SEND_KEYS,
         ) != 0
         {
-            let arrowId: u32 = (*crate::gl!(sBerryBlender)).playerIdToArrowId[i] as u32;
+            let arrowId: u32 = crate::gl!((sBerryBlender.r()).playerIdToArrowId[i]) as u32;
             if crate::gl!(gRecvCmds[i][2]) == LINKCMD_BLENDER_SCORE_BEST {
                 UpdateSpeedFromHit(LINKCMD_BLENDER_SCORE_BEST);
-                (*crate::gl!(sBerryBlender)).progressBarValue +=
-                    ((*crate::gl!(sBerryBlender)).speed / 55) as u16;
-                if (*crate::gl!(sBerryBlender)).progressBarValue >= MAX_PROGRESS_BAR {
-                    (*crate::gl!(sBerryBlender)).progressBarValue = MAX_PROGRESS_BAR;
+                crate::gl!(
+                    (sBerryBlender.r()).progressBarValue +=
+                        (crate::gl!((sBerryBlender.r()).speed) / 55) as u16
+                );
+                if crate::gl!((sBerryBlender.r()).progressBarValue) >= MAX_PROGRESS_BAR {
+                    crate::gl!((sBerryBlender.r()).progressBarValue = MAX_PROGRESS_BAR);
                 }
                 CreateScoreSymbolSprite(LINKCMD_BLENDER_SCORE_BEST, arrowId as u8);
-                (*crate::gl!(sBerryBlender)).scores[i][0] += 1;
+                crate::gl!((sBerryBlender.r()).scores[i][0] += 1);
             } else if crate::gl!(gRecvCmds[i][2]) == LINKCMD_BLENDER_SCORE_GOOD {
                 UpdateSpeedFromHit(LINKCMD_BLENDER_SCORE_GOOD);
-                (*crate::gl!(sBerryBlender)).progressBarValue +=
-                    ((*crate::gl!(sBerryBlender)).speed / 70) as u16;
+                crate::gl!(
+                    (sBerryBlender.r()).progressBarValue +=
+                        (crate::gl!((sBerryBlender.r()).speed) / 70) as u16
+                );
                 CreateScoreSymbolSprite(LINKCMD_BLENDER_SCORE_GOOD, arrowId as u8);
-                (*crate::gl!(sBerryBlender)).scores[i][1] += 1;
+                crate::gl!((sBerryBlender.r()).scores[i][1] += 1);
             } else if crate::gl!(gRecvCmds[i][2]) == LINKCMD_BLENDER_SCORE_MISS {
                 CreateScoreSymbolSprite(LINKCMD_BLENDER_SCORE_MISS, arrowId as u8);
                 UpdateSpeedFromHit(LINKCMD_BLENDER_SCORE_MISS);
-                if (*crate::gl!(sBerryBlender)).scores[i][2] < 999 {
-                    (*crate::gl!(sBerryBlender)).scores[i][2] += 1;
+                if crate::gl!((sBerryBlender.r()).scores[i][2]) < 999 {
+                    crate::gl!((sBerryBlender.r()).scores[i][2] += 1);
                 }
             }
             if crate::gl!(gRecvCmds[i][2]) == LINKCMD_BLENDER_SCORE_MISS
                 || crate::gl!(gRecvCmds[2][i]) == LINKCMD_BLENDER_SCORE_BEST
                 || crate::gl!(gRecvCmds[2][i]) == LINKCMD_BLENDER_SCORE_GOOD
             {
-                if (*crate::gl!(sBerryBlender)).speed > 1500 {
+                if crate::gl!((sBerryBlender.r()).speed) > 1500 {
                     m4aMPlayTempoControl(
-                        crate::gl!(&raw gMPlayInfo_BGM),
-                        (((*crate::gl!(sBerryBlender)).speed as i32 - 750) / 20) as u16 + 256,
+                        crate::gl!(&gMPlayInfo_BGM),
+                        ((crate::gl!((sBerryBlender.r()).speed) as i32 - 750) / 20) as u16 + 256,
                     );
                 } else {
-                    m4aMPlayTempoControl(crate::gl!(&raw gMPlayInfo_BGM), 256);
+                    m4aMPlayTempoControl(crate::gl!(&gMPlayInfo_BGM), 256);
                 }
             }
         }
         i += 1;
     }
-    if gSpecialVar_0x8004 != 0 {
-        for i in 0..((*crate::gl!(sBerryBlender)).numPlayers as i32) {
+    if gSpecialVar_0x8004.get() != 0 {
+        for i in 0..(crate::gl!((sBerryBlender.r()).numPlayers) as i32) {
             crate::gl!(gRecvCmds[i][0] = 0);
             crate::gl!(gRecvCmds[i][2] = 0);
         }
     }
 }
-pub(crate) unsafe fn HandlePlayerInput() {
+pub(crate) fn HandlePlayerInput() {
     let mut pressedA: u8 = FALSE;
     let mut playerId: u8 = 0;
     if gReceivedRemoteLinkPlayers.get() != 0 {
         playerId = GetMultiplayerId();
     }
-    let arrowId: u8 = (*crate::gl!(sBerryBlender)).playerIdToArrowId[playerId] as u8;
-    if (*crate::gl!(sBerryBlender)).gameEndState == 0 {
-        if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A
+    let arrowId: u8 = crate::gl!((sBerryBlender.r()).playerIdToArrowId[playerId]) as u8;
+    if crate::gl!((sBerryBlender.r()).gameEndState) == 0 {
+        if crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+            == OPTIONS_BUTTON_MODE_L_EQUALS_A
             && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         {
             if crate::gl!(gMain.heldKeysRaw) as i32 & 513 != 513 {
@@ -1913,13 +1957,16 @@ pub(crate) unsafe fn HandlePlayerInput() {
         if pressedA != 0 {
             StartSpriteAnim(
                 {
-                    let gl_i4 = (*crate::gl!(sBerryBlender)).playerArrowSpriteIds
-                        [(*crate::gl!(sBerryBlender)).arrowIdToPlayerId[arrowId]];
-                    crate::gl!(&raw gSprites[gl_i4])
+                    let gl_i4 = crate::gl!(
+                        (sBerryBlender.r()).playerArrowSpriteIds
+                            [crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[arrowId])]
+                    );
+                    crate::gl!(&gSprites[gl_i4])
                 },
                 arrowId + 4,
             );
-            let proximity: u8 = GetArrowProximity((*crate::gl!(sBerryBlender)).arrowPos, playerId);
+            let proximity: u8 =
+                GetArrowProximity(crate::gl!((sBerryBlender.r()).arrowPos), playerId);
             if proximity == PROXIMITY_BEST {
                 crate::gl!(gSendCmd[2] = LINKCMD_BLENDER_SCORE_BEST);
             } else if proximity == PROXIMITY_GOOD {
@@ -1930,47 +1977,47 @@ pub(crate) unsafe fn HandlePlayerInput() {
         }
     }
     if ({
-        (*crate::gl!(sBerryBlender)).slowdownTimer += 1;
-        (*crate::gl!(sBerryBlender)).slowdownTimer
+        crate::gl!((sBerryBlender.r()).slowdownTimer += 1);
+        crate::gl!((sBerryBlender.r()).slowdownTimer)
     }) > 5
     {
-        if (*crate::gl!(sBerryBlender)).speed > MIN_ARROW_SPEED {
-            (*crate::gl!(sBerryBlender)).speed -= 1;
+        if crate::gl!((sBerryBlender.r()).speed) > MIN_ARROW_SPEED {
+            crate::gl!((sBerryBlender.r()).speed -= 1);
         }
-        (*crate::gl!(sBerryBlender)).slowdownTimer = 0;
+        crate::gl!((sBerryBlender.r()).slowdownTimer = 0);
     }
     if gEnableContestDebugging.get() != 0 && crate::gl!(gMain.newKeys) as i32 & L_BUTTON != 0 {
-        (*crate::gl!(sBerryBlender)).perfectOpponents ^= 1;
+        crate::gl!((sBerryBlender.r()).perfectOpponents ^= 1);
     }
 }
-pub(crate) unsafe fn CB2_PlayBlender() {
+pub(crate) fn CB2_PlayBlender() {
     UpdateBlenderCenter();
-    if (*crate::gl!(sBerryBlender)).gameFrameTime < 0x57e04 {
-        (*crate::gl!(sBerryBlender)).gameFrameTime += 1;
+    if crate::gl!((sBerryBlender.r()).gameFrameTime) < 0x57e04 {
+        crate::gl!((sBerryBlender.r()).gameFrameTime += 1);
     }
     HandlePlayerInput();
     SetLinkDebugValues(
-        (*crate::gl!(sBerryBlender)).speed as u16 as u32,
-        (*crate::gl!(sBerryBlender)).progressBarValue as u32,
+        crate::gl!((sBerryBlender.r()).speed) as u16 as u32,
+        crate::gl!((sBerryBlender.r()).progressBarValue) as u32,
     );
     UpdateOpponentScores();
     TryUpdateProgressBar(
-        (*crate::gl!(sBerryBlender)).progressBarValue,
+        crate::gl!((sBerryBlender.r()).progressBarValue),
         MAX_PROGRESS_BAR,
     );
-    UpdateRPM((*crate::gl!(sBerryBlender)).speed as u16);
+    UpdateRPM(crate::gl!((sBerryBlender.r()).speed) as u16);
     RestoreBgCoords();
     ProcessLinkPlayerCmds();
-    if (*crate::gl!(sBerryBlender)).gameEndState == 0
-        && (*crate::gl!(sBerryBlender)).maxProgressBarValue >= MAX_PROGRESS_BAR
+    if crate::gl!((sBerryBlender.r()).gameEndState) == 0
+        && crate::gl!((sBerryBlender.r()).maxProgressBarValue) >= MAX_PROGRESS_BAR
     {
-        (*crate::gl!(sBerryBlender)).progressBarValue = MAX_PROGRESS_BAR;
-        (*crate::gl!(sBerryBlender)).gameEndState = 1;
+        crate::gl!((sBerryBlender.r()).progressBarValue = MAX_PROGRESS_BAR);
+        crate::gl!((sBerryBlender.r()).gameEndState = 1);
         SetMainCallback2(Some(CB2_EndBlenderGame));
     }
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -1979,11 +2026,11 @@ pub(crate) unsafe fn CB2_PlayBlender() {
     UpdatePaletteFade();
 }
 fn Blender_DummiedOutFunc(bgX: i16, bgY: i16) {}
-unsafe fn AreBlenderBerriesSame(berries: *mut BlenderBerry, a: u8, b: u8) -> u8 {
+fn AreBlenderBerriesSame(berries: crate::global::Loan<'_, BlenderBerry>, a: u8, b: u8) -> u8 {
     if (*berries.at(a)).itemId != (*berries.at(b)).itemId
         || StringCompare(
-            (*berries.at(a)).name.as_mut_ptr(),
-            (*berries.at(b)).name.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(berries.at(a).r()).name[0])),
+            crate::global::Loan::to(crate::gl!(&(berries.at(b).r()).name[0])),
         ) == 0
             && ((*berries.at(a)).flavors[0] == (*berries.at(b)).flavors[0]
                 && (*berries.at(a)).flavors[1] == (*berries.at(b)).flavors[1]
@@ -2001,9 +2048,9 @@ unsafe fn AreBlenderBerriesSame(berries: *mut BlenderBerry, a: u8, b: u8) -> u8 
         0
     }
 }
-unsafe fn CalculatePokeblockColor(
-    berries: *mut BlenderBerry,
-    _flavors: *mut i16,
+fn CalculatePokeblockColor(
+    berries: crate::global::Loan<'_, BlenderBerry>,
+    _flavors: crate::global::Loan<'_, i16>,
     numPlayers: u8,
     negativeFlavors: u8,
 ) -> u32 {
@@ -2134,11 +2181,11 @@ fn Debug_SetGameTimeStage(value: i16) {
 fn Debug_GetGameTimeStage() -> i16 {
     sDebug_GameTimeStage.get()
 }
-unsafe fn CalculatePokeblock(
-    berries: *mut BlenderBerry,
-    pokeblock: *mut Pokeblock,
+fn CalculatePokeblock(
+    berries: crate::global::Loan<'_, BlenderBerry>,
+    pokeblock: &crate::global::Global<Pokeblock>,
     numPlayers: u8,
-    flavors: *mut u8,
+    flavors: crate::global::Loan<'_, u8>,
     maxRPM: u16,
 ) {
     for i in 0..6i32 {
@@ -2200,12 +2247,14 @@ unsafe fn CalculatePokeblock(
         );
         i += 1;
     }
-    (*pokeblock).color = CalculatePokeblockColor(
-        berries,
-        crate::gl!(&raw sPokeblockFlavors[0]),
-        numPlayers,
-        numNegatives,
-    ) as u8;
+    crate::gl!(
+        pokeblock.color = CalculatePokeblockColor(
+            berries,
+            crate::global::Loan::to(crate::gl!(&sPokeblockFlavors[0])),
+            numPlayers,
+            numNegatives,
+        ) as u8
+    );
     crate::gl!(
         sPokeblockFlavors[5] = div_i32(crate::gl!(sPokeblockFlavors[5]) as i32, numPlayers as i32)
             as i16
@@ -2214,7 +2263,7 @@ unsafe fn CalculatePokeblock(
     if crate::gl!(sPokeblockFlavors[5]) < 0 {
         crate::gl!(sPokeblockFlavors[5] = 0);
     }
-    if (*pokeblock).color == PBLOCK_CLR_BLACK as u8 {
+    if crate::gl!(pokeblock.color) == PBLOCK_CLR_BLACK as u8 {
         multiuseVar = (Random() % 10) as i32;
         for i in 0..FLAVOR_COUNT {
             if shr_i32(sBlackPokeblockFlavorFlags[multiuseVar] as i32, i as u32) & 1 != 0 {
@@ -2229,28 +2278,34 @@ unsafe fn CalculatePokeblock(
             crate::gl!(sPokeblockFlavors[i] = 255);
         }
     }
-    (*pokeblock).spicy = crate::gl!(sPokeblockFlavors[0]) as u8;
-    (*pokeblock).dry = crate::gl!(sPokeblockFlavors[1]) as u8;
-    (*pokeblock).sweet = crate::gl!(sPokeblockFlavors[2]) as u8;
-    (*pokeblock).bitter = crate::gl!(sPokeblockFlavors[3]) as u8;
-    (*pokeblock).sour = crate::gl!(sPokeblockFlavors[4]) as u8;
-    (*pokeblock).feel = crate::gl!(sPokeblockFlavors[5]) as u8;
+    crate::gl!(pokeblock.spicy = crate::gl!(sPokeblockFlavors[0]) as u8);
+    crate::gl!(pokeblock.dry = crate::gl!(sPokeblockFlavors[1]) as u8);
+    crate::gl!(pokeblock.sweet = crate::gl!(sPokeblockFlavors[2]) as u8);
+    crate::gl!(pokeblock.bitter = crate::gl!(sPokeblockFlavors[3]) as u8);
+    crate::gl!(pokeblock.sour = crate::gl!(sPokeblockFlavors[4]) as u8);
+    crate::gl!(pokeblock.feel = crate::gl!(sPokeblockFlavors[5]) as u8);
     for i in 0..6i32 {
         *flavors.at(i) = crate::gl!(sPokeblockFlavors[i]) as u8;
     }
 }
-unsafe fn Debug_CalculatePokeblock(
-    berries: *mut BlenderBerry,
-    pokeblock: *mut Pokeblock,
+fn Debug_CalculatePokeblock(
+    berries: &crate::global::Global<BlenderBerry>,
+    pokeblock: &crate::global::Global<Pokeblock>,
     numPlayers: u8,
-    flavors: *mut u8,
+    flavors: crate::global::Loan<'_, u8>,
     maxRPM: u16,
 ) {
-    CalculatePokeblock(berries, pokeblock, numPlayers, flavors, maxRPM);
+    CalculatePokeblock(
+        crate::global::Loan::to(berries),
+        pokeblock,
+        numPlayers,
+        flavors,
+        maxRPM,
+    );
 }
-unsafe fn Debug_SetStageVars() {
-    let frames: u32 = (*crate::gl!(sBerryBlender)).gameFrameTime as u16 as u32;
-    let maxRPM: u16 = (*crate::gl!(sBerryBlender)).maxRPM;
+fn Debug_SetStageVars() {
+    let frames: u32 = crate::gl!((sBerryBlender.r()).gameFrameTime) as u16 as u32;
+    let maxRPM: u16 = crate::gl!((sBerryBlender.r()).maxRPM);
     let mut stage: i16 = 0;
     if frames < 900 {
         stage = 5;
@@ -2290,79 +2345,89 @@ unsafe fn Debug_SetStageVars() {
     }
     Debug_SetMaxRPMStage(stage);
 }
-unsafe fn SendContinuePromptResponse(cmd: *mut u16) {
+fn SendContinuePromptResponse(mut cmd: crate::global::Loan<'_, u16>) {
     if gReceivedRemoteLinkPlayers.get() != 0 && gWirelessCommType.get() != 0 {
         *cmd = RFUCMD_SEND_PACKET as u16;
     } else {
         *cmd = LINKCMD_SEND_PACKET;
     }
 }
-pub(crate) unsafe fn CB2_EndBlenderGame() {
+pub(crate) fn CB2_EndBlenderGame() {
     let mut i: u8 = 0;
-    if (*crate::gl!(sBerryBlender)).gameEndState < 3 {
+    if crate::gl!((sBerryBlender.r()).gameEndState) < 3 {
         UpdateBlenderCenter();
     }
     GetMultiplayerId();
-    match (*crate::gl!(sBerryBlender)).gameEndState {
+    match crate::gl!((sBerryBlender.r()).gameEndState) {
         1 => {
-            m4aMPlayTempoControl(crate::gl!(&raw gMPlayInfo_BGM), 256);
+            m4aMPlayTempoControl(crate::gl!(&gMPlayInfo_BGM), 256);
             i = 0;
-            while (i as u16) < gSpecialVar_0x8004 {
-                DestroyTask((*crate::gl!(sBerryBlender)).opponentTaskIds[i]);
+            while (i as u16) < gSpecialVar_0x8004.get() {
+                DestroyTask(crate::gl!((sBerryBlender.r()).opponentTaskIds[i]));
                 i += 1;
             }
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
         }
         2 => {
-            (*crate::gl!(sBerryBlender)).speed -= 32;
-            if (*crate::gl!(sBerryBlender)).speed <= 0 {
+            crate::gl!((sBerryBlender.r()).speed -= 32);
+            if crate::gl!((sBerryBlender.r()).speed) <= 0 {
                 ClearLinkCallback();
-                (*crate::gl!(sBerryBlender)).speed = 0;
+                crate::gl!((sBerryBlender.r()).speed = 0);
                 if gReceivedRemoteLinkPlayers.get() != 0 {
-                    (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                    crate::gl!((sBerryBlender.r()).gameEndState += 1);
                 } else {
-                    (*crate::gl!(sBerryBlender)).gameEndState = 5;
+                    crate::gl!((sBerryBlender.r()).gameEndState = 5);
                 }
-                (*crate::gl!(sBerryBlender)).mainState = 0;
-                m4aMPlayStop(crate::gl!(&raw gMPlayInfo_SE2));
+                crate::gl!((sBerryBlender.r()).mainState = 0);
+                m4aMPlayStop(crate::gl!(&gMPlayInfo_SE2));
             }
             UpdateHitPitch();
         }
         3 => {
             if GetMultiplayerId() != 0 {
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             } else if IsLinkTaskFinished() != 0 {
                 if gReceivedRemoteLinkPlayers.get() != 0 && gWirelessCommType.get() != 0 {
-                    (*crate::gl!(sBerryBlender)).gameBlock.timeRPM.time =
-                        (*crate::gl!(sBerryBlender)).gameFrameTime;
-                    (*crate::gl!(sBerryBlender)).gameBlock.timeRPM.maxRPM =
-                        (*crate::gl!(sBerryBlender)).maxRPM;
+                    crate::gl!(
+                        (sBerryBlender.r()).gameBlock.timeRPM.time =
+                            crate::gl!((sBerryBlender.r()).gameFrameTime)
+                    );
+                    crate::gl!(
+                        (sBerryBlender.r()).gameBlock.timeRPM.maxRPM =
+                            crate::gl!((sBerryBlender.r()).maxRPM)
+                    );
                     for i in 0..(BLENDER_MAX_PLAYERS as u8) {
                         for j in 0..(NUM_SCORE_TYPES as u8) {
-                            (*crate::gl!(sBerryBlender)).gameBlock.scores[i][j] =
-                                (*crate::gl!(sBerryBlender)).scores[i][j];
+                            crate::gl!(
+                                (sBerryBlender.r()).gameBlock.scores[i][j] =
+                                    crate::gl!((sBerryBlender.r()).scores[i][j])
+                            );
                         }
                     }
                     if SendBlock(
                         0,
-                        &raw mut (*crate::gl!(sBerryBlender)).gameBlock as *mut c_void,
+                        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).gameBlock)).cast(),
                         32,
                     ) != 0
                     {
-                        (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                        crate::gl!((sBerryBlender.r()).gameEndState += 1);
                     }
                 } else {
-                    (*crate::gl!(sBerryBlender)).smallBlock.time =
-                        (*crate::gl!(sBerryBlender)).gameFrameTime;
-                    (*crate::gl!(sBerryBlender)).smallBlock.maxRPM =
-                        (*crate::gl!(sBerryBlender)).maxRPM;
+                    crate::gl!(
+                        (sBerryBlender.r()).smallBlock.time =
+                            crate::gl!((sBerryBlender.r()).gameFrameTime)
+                    );
+                    crate::gl!(
+                        (sBerryBlender.r()).smallBlock.maxRPM =
+                            crate::gl!((sBerryBlender.r()).maxRPM)
+                    );
                     if SendBlock(
                         0,
-                        &raw mut (*crate::gl!(sBerryBlender)).smallBlock as *mut c_void,
+                        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).smallBlock)).cast(),
                         40,
                     ) != 0
                     {
-                        (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                        crate::gl!((sBerryBlender.r()).gameEndState += 1);
                     }
                 }
             }
@@ -2370,35 +2435,37 @@ pub(crate) unsafe fn CB2_EndBlenderGame() {
         4 => {
             if GetBlockReceivedStatus() != 0 {
                 ResetBlockReceivedFlags();
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
                 if gReceivedRemoteLinkPlayers.get() != 0 && gWirelessCommType.get() != 0 {
-                    let receivedBlock: *mut BlenderGameBlock =
-                        &raw mut (*(crate::gl!(&raw @at crate::link::gBlockRecvBuffer;)
-                            .cast_const())
-                        .cast::<CArray<CArray<u16, 128>, 5>>()
-                        .cast_mut()) as *mut BlenderGameBlock;
-                    (*crate::gl!(sBerryBlender)).maxRPM = (*receivedBlock).timeRPM.maxRPM;
-                    (*crate::gl!(sBerryBlender)).gameFrameTime = (*receivedBlock).timeRPM.time;
+                    let receivedBlock: &crate::global::Global<BlenderGameBlock> =
+                        crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockRecvBuffer;))
+                            .seen();
+                    crate::gl!(
+                        (sBerryBlender.r()).maxRPM = crate::gl!(receivedBlock.timeRPM.maxRPM)
+                    );
+                    crate::gl!(
+                        (sBerryBlender.r()).gameFrameTime = crate::gl!(receivedBlock.timeRPM.time)
+                    );
                     for i in 0..(BLENDER_MAX_PLAYERS as u8) {
                         for j in 0..(NUM_SCORE_TYPES as u8) {
-                            (*crate::gl!(sBerryBlender)).scores[i][j] =
-                                (*receivedBlock).scores[i][j];
+                            crate::gl!(
+                                (sBerryBlender.r()).scores[i][j] =
+                                    crate::gl!(receivedBlock.scores[i][j])
+                            );
                         }
                     }
                 } else {
-                    let receivedBlock: *mut TimeAndRPM =
-                        &raw mut (*(crate::gl!(&raw @at crate::link::gBlockRecvBuffer;)
-                            .cast_const())
-                        .cast::<CArray<CArray<u16, 128>, 5>>()
-                        .cast_mut()) as *mut TimeAndRPM;
-                    (*crate::gl!(sBerryBlender)).maxRPM = (*receivedBlock).maxRPM;
-                    (*crate::gl!(sBerryBlender)).gameFrameTime = (*receivedBlock).time;
+                    let receivedBlock: &crate::global::Global<TimeAndRPM> =
+                        crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockRecvBuffer;))
+                            .seen();
+                    crate::gl!((sBerryBlender.r()).maxRPM = crate::gl!(receivedBlock.maxRPM));
+                    crate::gl!((sBerryBlender.r()).gameFrameTime = crate::gl!(receivedBlock.time));
                 }
             }
         }
         5 => {
             if PrintBlendingRanking() != 0 {
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         6 => {
@@ -2408,45 +2475,47 @@ pub(crate) unsafe fn CB2_EndBlenderGame() {
                 } else {
                     IncrementGameStat(GAME_STAT_POKEBLOCKS);
                 }
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         7 => {
             if PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                sText_WouldLikeToBlendAnotherBerry.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Link::first(&sText_WouldLikeToBlendAnotherBerry),
                 GetPlayerTextSpeedDelay() as i32,
             ) != 0
             {
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         9 => {
-            (*crate::gl!(sBerryBlender)).yesNoAnswer = 0;
+            crate::gl!((sBerryBlender.r()).yesNoAnswer = 0);
             CreateYesNoMenu(
-                (&raw const *sYesNoWindowTemplate_ContinuePlaying).cast_mut(),
+                crate::global::Rom::of(&*sYesNoWindowTemplate_ContinuePlaying)
+                    .link()
+                    .r(),
                 1,
                 0xD,
                 0,
             );
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
         }
         10 => match Menu_ProcessInputNoWrapClearOnChoose() {
             1 | MENU_B_PRESSED => {
-                (*crate::gl!(sBerryBlender)).yesNoAnswer = 1;
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).yesNoAnswer = 1);
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
                 for i in 0..(BLENDER_MAX_PLAYERS as u8) {
-                    if (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] != NO_PLAYER {
+                    if crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) != NO_PLAYER {
                         PutWindowTilemap(i);
                         CopyWindowToVram(i, COPYWIN_FULL);
                     }
                 }
             }
             0 => {
-                (*crate::gl!(sBerryBlender)).yesNoAnswer = 0;
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).yesNoAnswer = 0);
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
                 for i in 0..(BLENDER_MAX_PLAYERS as u8) {
-                    if (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] != NO_PLAYER {
+                    if crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) != NO_PLAYER {
                         PutWindowTilemap(i);
                         CopyWindowToVram(i, COPYWIN_FULL);
                     }
@@ -2455,59 +2524,57 @@ pub(crate) unsafe fn CB2_EndBlenderGame() {
             _ => {}
         },
         11 => {
-            SendContinuePromptResponse(
-                &raw mut (*(crate::gl!(&raw @at crate::link::gSendCmd;).cast_const())
-                    .cast::<CArray<u16, 8>>()
-                    .cast_mut())[0],
-            );
-            if (*crate::gl!(sBerryBlender)).yesNoAnswer == 0 {
+            SendContinuePromptResponse(crate::global::Loan::to(
+                crate::gl!(&@at crate::link::gSendCmd;[0]),
+            ));
+            if crate::gl!((sBerryBlender.r()).yesNoAnswer) == 0 {
                 if IsBagPocketNonEmpty(POCKET_BERRIES) == FALSE {
-                    (*crate::gl!(sBerryBlender)).playAgainState = CANT_PLAY_NO_BERRIES;
+                    crate::gl!((sBerryBlender.r()).playAgainState = CANT_PLAY_NO_BERRIES);
                     crate::gl!(gSendCmd[1] = LINKCMD_BLENDER_NO_BERRIES);
                 } else if GetFirstFreePokeblockSlot() == -1 {
-                    (*crate::gl!(sBerryBlender)).playAgainState = CANT_PLAY_NO_PKBLCK_SPACE;
+                    crate::gl!((sBerryBlender.r()).playAgainState = CANT_PLAY_NO_PKBLCK_SPACE);
                     crate::gl!(gSendCmd[1] = LINKCMD_BLENDER_NO_PBLOCK_SPACE);
                 } else {
-                    (*crate::gl!(sBerryBlender)).playAgainState = PLAY_AGAIN_YES;
+                    crate::gl!((sBerryBlender.r()).playAgainState = PLAY_AGAIN_YES);
                     crate::gl!(gSendCmd[1] = LINKCMD_BLENDER_PLAY_AGAIN);
                 }
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             } else {
-                (*crate::gl!(sBerryBlender)).playAgainState = PLAY_AGAIN_NO;
+                crate::gl!((sBerryBlender.r()).playAgainState = PLAY_AGAIN_NO);
                 crate::gl!(gSendCmd[1] = LINKCMD_CONT_BLOCK);
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         12 => {
             if gInGameOpponentsNo.get() != 0 {
                 SetMainCallback2(Some(CB2_CheckPlayAgainLocal));
-                (*crate::gl!(sBerryBlender)).gameEndState = 0;
-                (*crate::gl!(sBerryBlender)).mainState = 0;
+                crate::gl!((sBerryBlender.r()).gameEndState = 0);
+                crate::gl!((sBerryBlender.r()).mainState = 0);
             } else {
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         8 => {
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
         }
         13 if PrintMessage(
-            &raw mut (*crate::gl!(sBerryBlender)).textState,
-            sText_CommunicationStandby.as_ptr().cast_mut(),
+            crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+            crate::global::Link::first(&sText_CommunicationStandby),
             GetPlayerTextSpeedDelay() as i32,
         ) != 0 =>
         {
             SetMainCallback2(Some(CB2_CheckPlayAgainLink));
-            (*crate::gl!(sBerryBlender)).gameEndState = 0;
-            (*crate::gl!(sBerryBlender)).mainState = 0;
+            crate::gl!((sBerryBlender.r()).gameEndState = 0);
+            crate::gl!((sBerryBlender.r()).mainState = 0);
         }
         _ => {}
     }
     RestoreBgCoords();
-    UpdateRPM((*crate::gl!(sBerryBlender)).speed as u16);
+    UpdateRPM(crate::gl!((sBerryBlender.r()).speed) as u16);
     ProcessLinkPlayerCmds();
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -2515,51 +2582,51 @@ pub(crate) unsafe fn CB2_EndBlenderGame() {
     RunTextPrinters();
     UpdatePaletteFade();
 }
-unsafe fn LinkPlayAgainHandleSaving() -> u8 {
-    match (*crate::gl!(sBerryBlender)).linkPlayAgainState {
+fn LinkPlayAgainHandleSaving() -> u8 {
+    match crate::gl!((sBerryBlender.r()).linkPlayAgainState) {
         0 => {
             SetLinkStandbyCallback();
-            (*crate::gl!(sBerryBlender)).linkPlayAgainState = 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).linkPlayAgainState = 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         1 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sBerryBlender)).linkPlayAgainState += 1;
+                crate::gl!((sBerryBlender.r()).linkPlayAgainState += 1);
                 gSoftResetDisabled.set(TRUE);
             }
         }
         2 => {
             WriteSaveBlock2();
-            (*crate::gl!(sBerryBlender)).linkPlayAgainState += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).linkPlayAgainState += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         3 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) == 10
             {
                 SetLinkStandbyCallback();
-                (*crate::gl!(sBerryBlender)).linkPlayAgainState += 1;
+                crate::gl!((sBerryBlender.r()).linkPlayAgainState += 1);
             }
         }
         4 => {
             if IsLinkTaskFinished() != 0 {
                 if WriteSaveBlock1Sector() != 0 {
-                    (*crate::gl!(sBerryBlender)).linkPlayAgainState = 5;
+                    crate::gl!((sBerryBlender.r()).linkPlayAgainState = 5);
                 } else {
-                    (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                    (*crate::gl!(sBerryBlender)).linkPlayAgainState = 3;
+                    crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                    crate::gl!((sBerryBlender.r()).linkPlayAgainState = 3);
                 }
             }
         }
         5 => {
-            (*crate::gl!(sBerryBlender)).linkPlayAgainState += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
+            crate::gl!((sBerryBlender.r()).linkPlayAgainState += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
         }
         6 if ({
-            (*crate::gl!(sBerryBlender)).framesToWait += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait
+            crate::gl!((sBerryBlender.r()).framesToWait += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait)
         }) > 5 =>
         {
             gSoftResetDisabled.set(FALSE);
@@ -2569,143 +2636,142 @@ unsafe fn LinkPlayAgainHandleSaving() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn CB2_CheckPlayAgainLink() {
-    match (*crate::gl!(sBerryBlender)).gameEndState {
+pub(crate) fn CB2_CheckPlayAgainLink() {
+    match crate::gl!((sBerryBlender.r()).gameEndState) {
         0 => {
-            if (*crate::gl!(sBerryBlender)).playerContinueResponses[0] == LINKCMD_SEND_LINK_TYPE {
-                (*crate::gl!(sBerryBlender)).gameEndState = 5;
-            } else if (*crate::gl!(sBerryBlender)).playerContinueResponses[0]
+            if crate::gl!((sBerryBlender.r()).playerContinueResponses[0]) == LINKCMD_SEND_LINK_TYPE
+            {
+                crate::gl!((sBerryBlender.r()).gameEndState = 5);
+            } else if crate::gl!((sBerryBlender.r()).playerContinueResponses[0])
                 == LINKCMD_BLENDER_STOP
             {
-                if (*crate::gl!(sBerryBlender)).canceledPlayerCmd == LINKCMD_BLENDER_NO_BERRIES {
-                    (*crate::gl!(sBerryBlender)).gameEndState = 2;
-                } else if (*crate::gl!(sBerryBlender)).canceledPlayerCmd
+                if crate::gl!((sBerryBlender.r()).canceledPlayerCmd) == LINKCMD_BLENDER_NO_BERRIES {
+                    crate::gl!((sBerryBlender.r()).gameEndState = 2);
+                } else if crate::gl!((sBerryBlender.r()).canceledPlayerCmd)
                     == LINKCMD_BLENDER_NO_PBLOCK_SPACE
                 {
-                    (*crate::gl!(sBerryBlender)).gameEndState = 1;
+                    crate::gl!((sBerryBlender.r()).gameEndState = 1);
                 } else {
-                    (*crate::gl!(sBerryBlender)).gameEndState = 5;
+                    crate::gl!((sBerryBlender.r()).gameEndState = 5);
                 }
             }
         }
         1 => {
-            (*crate::gl!(sBerryBlender)).gameEndState = 3;
+            crate::gl!((sBerryBlender.r()).gameEndState = 3);
             StringCopy(
-                gStringVar4.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[(*crate::gl!(sBerryBlender)).canceledPlayerId]
-                    .name
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Loan::to(crate::gl!(
+                    &gLinkPlayers[crate::gl!((sBerryBlender.r()).canceledPlayerId)].name[0]
+                )),
             );
             StringAppend(
-                gStringVar4.as_mut_ptr(),
-                sText_ApostropheSPokeblockCaseIsFull.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::first(&sText_ApostropheSPokeblockCaseIsFull),
             );
         }
         2 => {
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
             StringCopy(
-                gStringVar4.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[(*crate::gl!(sBerryBlender)).canceledPlayerId]
-                    .name
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Loan::to(crate::gl!(
+                    &gLinkPlayers[crate::gl!((sBerryBlender.r()).canceledPlayerId)].name[0]
+                )),
             );
             StringAppend(
-                gStringVar4.as_mut_ptr(),
-                sText_HasNoBerriesToPut.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::first(&sText_HasNoBerriesToPut),
             );
         }
         3 => {
             if PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 GetPlayerTextSpeedDelay() as i32,
             ) != 0
             {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         4 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 60
             {
-                (*crate::gl!(sBerryBlender)).gameEndState = 5;
+                crate::gl!((sBerryBlender.r()).gameEndState = 5);
             }
         }
         5 => {
             PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                (*(&raw const crate::data::strings::gText_SavingDontTurnOff2)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Link::table(&crate::data::strings::gText_SavingDontTurnOff2),
                 0,
             );
             SetLinkStandbyCallback();
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
         }
         6 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
-                (*crate::gl!(sBerryBlender)).linkPlayAgainState = 0;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
+                crate::gl!((sBerryBlender.r()).linkPlayAgainState = 0);
             }
         }
         7 => {
             if LinkPlayAgainHandleSaving() != 0 {
                 PlaySE(SE_SAVE);
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         8 => {
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
             SetLinkStandbyCallback();
         }
         9 => {
             if IsLinkTaskFinished() != 0 {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         10 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                if (*crate::gl!(sBerryBlender)).playerContinueResponses[0] == LINKCMD_SEND_LINK_TYPE
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                if crate::gl!((sBerryBlender.r()).playerContinueResponses[0])
+                    == LINKCMD_SEND_LINK_TYPE
                 {
                     FreeAllWindowBuffers();
                     UnsetBgTilemapBuffer(2);
                     UnsetBgTilemapBuffer(1);
-                    Free(crate::gl!(sBerryBlender) as *mut c_void);
-                    crate::gl!(sBerryBlender = null_mut());
+                    Free(sBerryBlender.link().cast());
+                    sBerryBlender.clear();
                     SetMainCallback2(Some(DoBerryBlending));
                 } else {
-                    (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                    (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                    crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                    crate::gl!((sBerryBlender.r()).gameEndState += 1);
                 }
             }
         }
         11 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 30
             {
                 SetCloseLinkCallback();
-                (*crate::gl!(sBerryBlender)).gameEndState += 1;
+                crate::gl!((sBerryBlender.r()).gameEndState += 1);
             }
         }
         12 if gReceivedRemoteLinkPlayers.get() == 0 => {
-            Free(crate::gl!(sBerryBlender) as *mut c_void);
-            crate::gl!(sBerryBlender = null_mut());
+            Free(sBerryBlender.link().cast());
+            sBerryBlender.clear();
             SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
         }
         _ => {}
     }
     ProcessLinkPlayerCmds();
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -2713,53 +2779,53 @@ pub(crate) unsafe fn CB2_CheckPlayAgainLink() {
     RunTextPrinters();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn CB2_CheckPlayAgainLocal() {
-    match (*crate::gl!(sBerryBlender)).gameEndState {
+pub(crate) fn CB2_CheckPlayAgainLocal() {
+    match crate::gl!((sBerryBlender.r()).gameEndState) {
         0 => {
-            if (*crate::gl!(sBerryBlender)).playAgainState == PLAY_AGAIN_YES
-                || (*crate::gl!(sBerryBlender)).playAgainState == PLAY_AGAIN_NO
+            if crate::gl!((sBerryBlender.r()).playAgainState) == PLAY_AGAIN_YES
+                || crate::gl!((sBerryBlender.r()).playAgainState) == PLAY_AGAIN_NO
             {
-                (*crate::gl!(sBerryBlender)).gameEndState = 9;
+                crate::gl!((sBerryBlender.r()).gameEndState = 9);
             }
-            if (*crate::gl!(sBerryBlender)).playAgainState == CANT_PLAY_NO_BERRIES {
-                (*crate::gl!(sBerryBlender)).gameEndState = 2;
+            if crate::gl!((sBerryBlender.r()).playAgainState) == CANT_PLAY_NO_BERRIES {
+                crate::gl!((sBerryBlender.r()).gameEndState = 2);
             }
-            if (*crate::gl!(sBerryBlender)).playAgainState == CANT_PLAY_NO_PKBLCK_SPACE {
-                (*crate::gl!(sBerryBlender)).gameEndState = 1;
+            if crate::gl!((sBerryBlender.r()).playAgainState) == CANT_PLAY_NO_PKBLCK_SPACE {
+                crate::gl!((sBerryBlender.r()).gameEndState = 1);
             }
         }
         1 => {
-            (*crate::gl!(sBerryBlender)).gameEndState = 3;
-            (*crate::gl!(sBerryBlender)).textState = 0;
+            crate::gl!((sBerryBlender.r()).gameEndState = 3);
+            crate::gl!((sBerryBlender.r()).textState = 0);
             StringCopy(
-                gStringVar4.as_mut_ptr(),
-                sText_YourPokeblockCaseIsFull.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::first(&sText_YourPokeblockCaseIsFull),
             );
         }
         2 => {
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
-            (*crate::gl!(sBerryBlender)).textState = 0;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
+            crate::gl!((sBerryBlender.r()).textState = 0);
             StringCopy(
-                gStringVar4.as_mut_ptr(),
-                sText_RunOutOfBerriesForBlending.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::first(&sText_RunOutOfBerriesForBlending),
             );
         }
         3 => {
             if PrintMessage(
-                &raw mut (*crate::gl!(sBerryBlender)).textState,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 GetPlayerTextSpeedDelay() as i32,
             ) != 0
             {
-                (*crate::gl!(sBerryBlender)).gameEndState = 9;
+                crate::gl!((sBerryBlender.r()).gameEndState = 9);
             }
         }
         9 => {
             BeginFastPaletteFade(3);
-            (*crate::gl!(sBerryBlender)).gameEndState += 1;
+            crate::gl!((sBerryBlender.r()).gameEndState += 1);
         }
-        10 if (*gPaletteFade.as_ptr()).active() == 0 => {
-            if (*crate::gl!(sBerryBlender)).playAgainState == PLAY_AGAIN_YES {
+        10 if crate::gl!(gPaletteFade.active()) == 0 => {
+            if crate::gl!((sBerryBlender.r()).playAgainState) == PLAY_AGAIN_YES {
                 SetMainCallback2(Some(DoBerryBlending));
             } else {
                 SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
@@ -2767,15 +2833,15 @@ pub(crate) unsafe fn CB2_CheckPlayAgainLocal() {
             FreeAllWindowBuffers();
             UnsetBgTilemapBuffer(2);
             UnsetBgTilemapBuffer(1);
-            Free(crate::gl!(sBerryBlender) as *mut c_void);
-            crate::gl!(sBerryBlender = null_mut());
+            Free(sBerryBlender.link().cast());
+            sBerryBlender.clear();
         }
         _ => {}
     }
     ProcessLinkPlayerCmds();
     Blender_DummiedOutFunc(
-        (*crate::gl!(sBerryBlender)).bg_X as i16,
-        (*crate::gl!(sBerryBlender)).bg_Y as i16,
+        crate::gl!((sBerryBlender.r()).bg_X) as i16,
+        crate::gl!((sBerryBlender.r()).bg_Y) as i16,
     );
     RunTasks();
     AnimateSprites();
@@ -2783,7 +2849,7 @@ pub(crate) unsafe fn CB2_CheckPlayAgainLocal() {
     RunTextPrinters();
     UpdatePaletteFade();
 }
-unsafe fn ProcessLinkPlayerCmds() {
+fn ProcessLinkPlayerCmds() {
     if gReceivedRemoteLinkPlayers.get() != 0 {
         if CheckRecvCmdMatches(
             crate::gl!(gRecvCmds[0][0]),
@@ -2794,28 +2860,37 @@ unsafe fn ProcessLinkPlayerCmds() {
             if crate::gl!(gRecvCmds[0][1]) == LINKCMD_BLENDER_STOP {
                 match crate::gl!(gRecvCmds[0][2]) {
                     LINKCMD_CONT_BLOCK => {
-                        (*crate::gl!(sBerryBlender)).canceledPlayerCmd = LINKCMD_CONT_BLOCK;
-                        (*crate::gl!(sBerryBlender)).canceledPlayerId = crate::gl!(gRecvCmds[0][3]);
+                        crate::gl!((sBerryBlender.r()).canceledPlayerCmd = LINKCMD_CONT_BLOCK);
+                        crate::gl!(
+                            (sBerryBlender.r()).canceledPlayerId = crate::gl!(gRecvCmds[0][3])
+                        );
                     }
                     LINKCMD_BLENDER_NO_BERRIES => {
-                        (*crate::gl!(sBerryBlender)).canceledPlayerCmd = LINKCMD_BLENDER_NO_BERRIES;
-                        (*crate::gl!(sBerryBlender)).canceledPlayerId = crate::gl!(gRecvCmds[0][3]);
+                        crate::gl!(
+                            (sBerryBlender.r()).canceledPlayerCmd = LINKCMD_BLENDER_NO_BERRIES
+                        );
+                        crate::gl!(
+                            (sBerryBlender.r()).canceledPlayerId = crate::gl!(gRecvCmds[0][3])
+                        );
                     }
                     LINKCMD_BLENDER_NO_PBLOCK_SPACE => {
-                        (*crate::gl!(sBerryBlender)).canceledPlayerCmd =
-                            LINKCMD_BLENDER_NO_PBLOCK_SPACE;
-                        (*crate::gl!(sBerryBlender)).canceledPlayerId = crate::gl!(gRecvCmds[0][3]);
+                        crate::gl!(
+                            (sBerryBlender.r()).canceledPlayerCmd = LINKCMD_BLENDER_NO_PBLOCK_SPACE
+                        );
+                        crate::gl!(
+                            (sBerryBlender.r()).canceledPlayerId = crate::gl!(gRecvCmds[0][3])
+                        );
                     }
                     _ => {}
                 }
-                (*crate::gl!(sBerryBlender)).playerContinueResponses[0] = LINKCMD_BLENDER_STOP;
+                crate::gl!((sBerryBlender.r()).playerContinueResponses[0] = LINKCMD_BLENDER_STOP);
             } else if crate::gl!(gRecvCmds[0][1]) == LINKCMD_SEND_LINK_TYPE {
-                (*crate::gl!(sBerryBlender)).playerContinueResponses[0] = LINKCMD_SEND_LINK_TYPE;
+                crate::gl!((sBerryBlender.r()).playerContinueResponses[0] = LINKCMD_SEND_LINK_TYPE);
             }
         }
         if GetMultiplayerId() == 0
-            && (*crate::gl!(sBerryBlender)).playerContinueResponses[0] != LINKCMD_BLENDER_STOP
-            && (*crate::gl!(sBerryBlender)).playerContinueResponses[0] != LINKCMD_SEND_LINK_TYPE
+            && crate::gl!((sBerryBlender.r()).playerContinueResponses[0]) != LINKCMD_BLENDER_STOP
+            && crate::gl!((sBerryBlender.r()).playerContinueResponses[0]) != LINKCMD_SEND_LINK_TYPE
         {
             let mut i: u8 = 0;
             while i < GetLinkPlayerCount() {
@@ -2827,20 +2902,27 @@ unsafe fn ProcessLinkPlayerCmds() {
                 {
                     match crate::gl!(gRecvCmds[i][1]) {
                         LINKCMD_CONT_BLOCK => {
-                            (*crate::gl!(sBerryBlender)).playerContinueResponses[i] =
-                                LINKCMD_CONT_BLOCK;
+                            crate::gl!(
+                                (sBerryBlender.r()).playerContinueResponses[i] = LINKCMD_CONT_BLOCK
+                            );
                         }
                         LINKCMD_BLENDER_PLAY_AGAIN => {
-                            (*crate::gl!(sBerryBlender)).playerContinueResponses[i] =
-                                LINKCMD_BLENDER_PLAY_AGAIN;
+                            crate::gl!(
+                                (sBerryBlender.r()).playerContinueResponses[i] =
+                                    LINKCMD_BLENDER_PLAY_AGAIN
+                            );
                         }
                         LINKCMD_BLENDER_NO_BERRIES => {
-                            (*crate::gl!(sBerryBlender)).playerContinueResponses[i] =
-                                LINKCMD_BLENDER_NO_BERRIES;
+                            crate::gl!(
+                                (sBerryBlender.r()).playerContinueResponses[i] =
+                                    LINKCMD_BLENDER_NO_BERRIES
+                            );
                         }
                         LINKCMD_BLENDER_NO_PBLOCK_SPACE => {
-                            (*crate::gl!(sBerryBlender)).playerContinueResponses[i] =
-                                LINKCMD_BLENDER_NO_PBLOCK_SPACE;
+                            crate::gl!(
+                                (sBerryBlender.r()).playerContinueResponses[i] =
+                                    LINKCMD_BLENDER_NO_PBLOCK_SPACE
+                            );
                         }
                         _ => {}
                     }
@@ -2849,7 +2931,7 @@ unsafe fn ProcessLinkPlayerCmds() {
             }
             i = 0;
             while i < GetLinkPlayerCount() {
-                if (*crate::gl!(sBerryBlender)).playerContinueResponses[i] == 0 {
+                if crate::gl!((sBerryBlender.r()).playerContinueResponses[i]) == 0 {
                     break;
                 }
                 i += 1;
@@ -2857,24 +2939,22 @@ unsafe fn ProcessLinkPlayerCmds() {
             if i == GetLinkPlayerCount() {
                 i = 0;
                 while i < GetLinkPlayerCount() {
-                    if (*crate::gl!(sBerryBlender)).playerContinueResponses[i]
+                    if crate::gl!((sBerryBlender.r()).playerContinueResponses[i])
                         != LINKCMD_BLENDER_PLAY_AGAIN
                     {
                         break;
                     }
                     i += 1;
                 }
-                SendContinuePromptResponse(
-                    &raw mut (*(crate::gl!(&raw @at crate::link::gSendCmd;).cast_const())
-                        .cast::<CArray<u16, 8>>()
-                        .cast_mut())[0],
-                );
+                SendContinuePromptResponse(crate::global::Loan::to(
+                    crate::gl!(&@at crate::link::gSendCmd;[0]),
+                ));
                 if i == GetLinkPlayerCount() {
                     crate::gl!(gSendCmd[1] = LINKCMD_SEND_LINK_TYPE);
                 } else {
                     crate::gl!(gSendCmd[1] = LINKCMD_BLENDER_STOP);
                     crate::gl!(
-                        gSendCmd[2] = (*crate::gl!(sBerryBlender)).playerContinueResponses[i]
+                        gSendCmd[2] = crate::gl!((sBerryBlender.r()).playerContinueResponses[i])
                     );
                     crate::gl!(gSendCmd[3] = i as u16);
                 }
@@ -2882,70 +2962,72 @@ unsafe fn ProcessLinkPlayerCmds() {
         }
     }
 }
-unsafe fn DrawBlenderCenter(dest: *mut BgAffineSrcData) {
+fn DrawBlenderCenter(dest: &crate::global::Global<BgAffineSrcData>) {
     let mut affineSrc: BgAffineSrcData = zeroed();
     affineSrc.texX = 30720;
     affineSrc.texY = 20480;
-    affineSrc.scrX = 120 - (*crate::gl!(sBerryBlender)).bg_X as i16;
-    affineSrc.scrY = 80 - (*crate::gl!(sBerryBlender)).bg_Y as i16;
-    affineSrc.sx = (*crate::gl!(sBerryBlender)).centerScale as i16;
-    affineSrc.sy = (*crate::gl!(sBerryBlender)).centerScale as i16;
-    affineSrc.alpha = (*crate::gl!(sBerryBlender)).arrowPos;
-    *dest = affineSrc;
+    affineSrc.scrX = 120 - crate::gl!((sBerryBlender.r()).bg_X) as i16;
+    affineSrc.scrY = 80 - crate::gl!((sBerryBlender.r()).bg_Y) as i16;
+    affineSrc.sx = crate::gl!((sBerryBlender.r()).centerScale) as i16;
+    affineSrc.sy = crate::gl!((sBerryBlender.r()).centerScale) as i16;
+    affineSrc.alpha = crate::gl!((sBerryBlender.r()).arrowPos);
+    dest.set(affineSrc);
 }
-pub unsafe fn GetBlenderArrowPosition() -> u16 {
-    (*crate::gl!(sBerryBlender)).arrowPos
+pub fn GetBlenderArrowPosition() -> u16 {
+    crate::gl!((sBerryBlender.r()).arrowPos)
 }
-unsafe fn UpdateBlenderCenter() {
+fn UpdateBlenderCenter() {
     let mut playerId: u8 = 0;
     if gReceivedRemoteLinkPlayers.get() != 0 {
         playerId = GetMultiplayerId();
     }
     if gWirelessCommType.get() != 0 && gReceivedRemoteLinkPlayers.get() != 0 {
         if playerId == 0 {
-            (*crate::gl!(sBerryBlender)).arrowPos += (*crate::gl!(sBerryBlender)).speed as u16;
-            crate::gl!(gSendCmd[5] = (*crate::gl!(sBerryBlender)).progressBarValue);
-            crate::gl!(gSendCmd[6] = (*crate::gl!(sBerryBlender)).arrowPos);
-            DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+            crate::gl!(
+                (sBerryBlender.r()).arrowPos += crate::gl!((sBerryBlender.r()).speed) as u16
+            );
+            crate::gl!(gSendCmd[5] = crate::gl!((sBerryBlender.r()).progressBarValue));
+            crate::gl!(gSendCmd[6] = crate::gl!((sBerryBlender.r()).arrowPos));
+            DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
         } else {
             if crate::gl!(gRecvCmds[0][0]) as i32 & RFUCMD_MASK == RFUCMD_BLENDER_SEND_KEYS as i32 {
-                (*crate::gl!(sBerryBlender)).progressBarValue = crate::gl!(gRecvCmds[0][5]);
-                (*crate::gl!(sBerryBlender)).arrowPos = crate::gl!(gRecvCmds[0][6]);
-                DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+                crate::gl!((sBerryBlender.r()).progressBarValue = crate::gl!(gRecvCmds[0][5]));
+                crate::gl!((sBerryBlender.r()).arrowPos = crate::gl!(gRecvCmds[0][6]));
+                DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
             }
         }
     } else {
-        (*crate::gl!(sBerryBlender)).arrowPos += (*crate::gl!(sBerryBlender)).speed as u16;
-        DrawBlenderCenter(&raw mut (*crate::gl!(sBerryBlender)).bgAffineSrc);
+        crate::gl!((sBerryBlender.r()).arrowPos += crate::gl!((sBerryBlender.r()).speed) as u16);
+        DrawBlenderCenter(crate::gl!(&(sBerryBlender.r()).bgAffineSrc));
     }
 }
-unsafe fn SetBgPos() {
-    SetGpuReg(REG_OFFSET_BG1HOFS, (*crate::gl!(sBerryBlender)).bg_X);
-    SetGpuReg(REG_OFFSET_BG1VOFS, (*crate::gl!(sBerryBlender)).bg_Y);
-    SetGpuReg(REG_OFFSET_BG0HOFS, (*crate::gl!(sBerryBlender)).bg_X);
-    SetGpuReg(REG_OFFSET_BG0VOFS, (*crate::gl!(sBerryBlender)).bg_Y);
+fn SetBgPos() {
+    SetGpuReg(REG_OFFSET_BG1HOFS, crate::gl!((sBerryBlender.r()).bg_X));
+    SetGpuReg(REG_OFFSET_BG1VOFS, crate::gl!((sBerryBlender.r()).bg_Y));
+    SetGpuReg(REG_OFFSET_BG0HOFS, crate::gl!((sBerryBlender.r()).bg_X));
+    SetGpuReg(REG_OFFSET_BG0VOFS, crate::gl!((sBerryBlender.r()).bg_Y));
 }
-pub(crate) unsafe fn SpriteCB_Particle(sprite: *mut Sprite) {
-    (*sprite).data[2] += (*sprite).data[0];
-    (*sprite).data[3] += (*sprite).data[1];
-    (*sprite).x2 = (*sprite).data[2] / 8;
-    (*sprite).y2 = (*sprite).data[3] / 8;
-    if (*sprite).animEnded() != 0 {
+pub(crate) fn SpriteCB_Particle(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[2] += crate::gl!(sprite.data[0]));
+    crate::gl!(sprite.data[3] += crate::gl!(sprite.data[1]));
+    crate::gl!(sprite.x2 = crate::gl!(sprite.data[2]) / 8);
+    crate::gl!(sprite.y2 = crate::gl!(sprite.data[3]) / 8);
+    if crate::gl!(sprite.animEnded()) != 0 {
         DestroySprite(sprite);
     }
 }
-unsafe fn CreateParticleSprites() {
+fn CreateParticleSprites() {
     let limit: i32 = Random() as i32 % 2 + 1;
     for i in 0..limit {
-        let rand: u16 = (*crate::gl!(sBerryBlender)).arrowPos + (Random() as i32 % 20) as u16;
-        let x: i32 = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+        let rand: u16 = crate::gl!((sBerryBlender.r()).arrowPos) + (Random() as i32 % 20) as u16;
+        let x: i32 = ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
             [(rand as i32 & 0xFF) + 64]
             / 4) as i32;
-        let y: i32 = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+        let y: i32 = ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
             [rand as i32 & 0xFF]
             / 4) as i32;
         let spriteId: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_Particles).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Particles),
             x as i16 + 120,
             y as i16 + 80,
             1,
@@ -2955,106 +3037,106 @@ unsafe fn CreateParticleSprites() {
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Particle));
     }
 }
-pub(crate) unsafe fn SpriteCB_ScoreSymbol(sprite: *mut Sprite) {
-    (*sprite).data[0] += 1;
-    (*sprite).y2 = -((*sprite).data[0] / 3);
-    if (*sprite).animEnded() != 0 {
+pub(crate) fn SpriteCB_ScoreSymbol(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[0] += 1);
+    crate::gl!(sprite.y2 = -(crate::gl!(sprite.data[0]) / 3));
+    if crate::gl!(sprite.animEnded()) != 0 {
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_ScoreSymbolBest(sprite: *mut Sprite) {
-    (*sprite).data[0] += 1;
-    (*sprite).y2 = -((*sprite).data[0] * 2);
-    if (*sprite).y2 < -12 {
-        (*sprite).y2 = -12;
+pub(crate) fn SpriteCB_ScoreSymbolBest(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[0] += 1);
+    crate::gl!(sprite.y2 = -(crate::gl!(sprite.data[0]) * 2));
+    if crate::gl!(sprite.y2) < -12 {
+        crate::gl!(sprite.y2 = -12);
     }
-    if (*sprite).animEnded() != 0 {
+    if crate::gl!(sprite.animEnded()) != 0 {
         DestroySprite(sprite);
     }
 }
-unsafe fn SetPlayerBerryData(playerId: u8, itemId: u16) {
-    (*crate::gl!(sBerryBlender)).chosenItemId[playerId] = itemId;
+fn SetPlayerBerryData(playerId: u8, itemId: u16) {
+    crate::gl!((sBerryBlender.r()).chosenItemId[playerId] = itemId);
     ConvertItemToBlenderBerry(
-        &raw mut (*crate::gl!(sBerryBlender)).blendedBerries[playerId],
+        crate::gl!(&(sBerryBlender.r()).blendedBerries[playerId]),
         itemId,
     );
 }
-pub(crate) unsafe fn SpriteCB_CountdownNumber(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_CountdownNumber(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
-            (*sprite).data[sYPos] += 8;
-            if (*sprite).data[sYPos] > 88 {
-                (*sprite).data[sYPos] = 88;
-                (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[sYPos] += 8);
+            if crate::gl!(sprite.data[sYPos]) > 88 {
+                crate::gl!(sprite.data[sYPos] = 88);
+                crate::gl!(sprite.data[sState] += 1);
                 PlaySE(SE_BALL_BOUNCE_1);
             }
         }
         1 => {
             if ({
-                (*sprite).data[sDelay] += 1;
-                (*sprite).data[sDelay]
+                crate::gl!(sprite.data[sDelay] += 1);
+                crate::gl!(sprite.data[sDelay])
             }) > 20
             {
-                (*sprite).data[sState] += 1;
-                (*sprite).data[sDelay] = 0;
+                crate::gl!(sprite.data[sState] += 1);
+                crate::gl!(sprite.data[sDelay] = 0);
             }
         }
         2 => {
-            (*sprite).data[sYPos] += 4;
-            if (*sprite).data[sYPos] > 176 {
+            crate::gl!(sprite.data[sYPos] += 4);
+            if crate::gl!(sprite.data[sYPos]) > 176 {
                 if ({
-                    (*sprite).data[sAnimId] += 1;
-                    (*sprite).data[sAnimId]
+                    crate::gl!(sprite.data[sAnimId] += 1);
+                    crate::gl!(sprite.data[sAnimId])
                 }) == 3
                 {
                     DestroySprite(sprite);
-                    CreateSprite((&raw const *sSpriteTemplate_Start).cast_mut(), 120, -20, 2);
+                    CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Start), 120, -20, 2);
                 } else {
-                    (*sprite).data[sState] = 0;
-                    (*sprite).data[sYPos] = -16;
-                    StartSpriteAnim(sprite, (*sprite).data[sAnimId] as u8);
+                    crate::gl!(sprite.data[sState] = 0);
+                    crate::gl!(sprite.data[sYPos] = -16);
+                    StartSpriteAnim(sprite, crate::gl!(sprite.data[sAnimId]) as u8);
                 }
             }
         }
         _ => {}
     }
-    (*sprite).y2 = (*sprite).data[sYPos];
+    crate::gl!(sprite.y2 = crate::gl!(sprite.data[sYPos]));
 }
-pub(crate) unsafe fn SpriteCB_Start(sprite: *mut Sprite) {
-    match (*sprite).data[0] {
+pub(crate) fn SpriteCB_Start(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[0]) {
         0 => {
-            (*sprite).data[1] += 8;
-            if (*sprite).data[1] > 92 {
-                (*sprite).data[1] = 92;
-                (*sprite).data[0] += 1;
+            crate::gl!(sprite.data[1] += 8);
+            if crate::gl!(sprite.data[1]) > 92 {
+                crate::gl!(sprite.data[1] = 92);
+                crate::gl!(sprite.data[0] += 1);
                 PlaySE(SE_PIN);
             }
         }
         1 => {
-            (*sprite).data[2] += 1;
-            if (*sprite).data[2] > 20 {
-                (*sprite).data[0] += 1;
+            crate::gl!(sprite.data[2] += 1);
+            if crate::gl!(sprite.data[2]) > 20 {
+                crate::gl!(sprite.data[0] += 1);
             }
         }
         2 => {
-            (*sprite).data[1] += 4;
-            if (*sprite).data[1] > 176 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!(sprite.data[1] += 4);
+            if crate::gl!(sprite.data[1]) > 176 {
+                crate::gl!((sBerryBlender.r()).mainState += 1);
                 DestroySprite(sprite);
             }
         }
         _ => {}
     }
-    (*sprite).y2 = (*sprite).data[1];
+    crate::gl!(sprite.y2 = crate::gl!(sprite.data[1]));
 }
-unsafe fn TryUpdateProgressBar(current: u16, limit: u16) {
-    if (*crate::gl!(sBerryBlender)).maxProgressBarValue < current {
-        (*crate::gl!(sBerryBlender)).maxProgressBarValue += 2;
-        UpdateProgressBar((*crate::gl!(sBerryBlender)).maxProgressBarValue, limit);
+fn TryUpdateProgressBar(current: u16, limit: u16) {
+    if crate::gl!((sBerryBlender.r()).maxProgressBarValue) < current {
+        crate::gl!((sBerryBlender.r()).maxProgressBarValue += 2);
+        UpdateProgressBar(crate::gl!((sBerryBlender.r()).maxProgressBarValue), limit);
     }
 }
-unsafe fn UpdateProgressBar(value: u16, limit: u16) {
-    let vram: *mut u16 = 0x6006000_usize as *mut u16;
+fn UpdateProgressBar(value: u16, limit: u16) {
+    let vram: crate::global::Loan<'_, u16> = crate::global::Link::<u16>::vram(0x6006000);
     let amountFilled: i32 = div_i32(value as i32 * 64, limit as i32);
     let maxFilledSegment: i32 = amountFilled / 8;
     let mut i: i32 = 0;
@@ -3078,28 +3160,28 @@ unsafe fn UpdateProgressBar(value: u16, limit: u16) {
 fn ArrowSpeedToRPM(speed: u16) -> u32 {
     (360000 * speed as i32 / 0x10000) as u32
 }
-unsafe fn UpdateRPM(speed: u16) {
+fn UpdateRPM(speed: u16) {
     let mut digits: CArray<u8, 5> = zeroed();
     let mut currentRPM: u32 = ArrowSpeedToRPM(speed);
-    if ((*crate::gl!(sBerryBlender)).maxRPM as u32) < currentRPM {
-        (*crate::gl!(sBerryBlender)).maxRPM = currentRPM as u16;
+    if (crate::gl!((sBerryBlender.r()).maxRPM) as u32) < currentRPM {
+        crate::gl!((sBerryBlender.r()).maxRPM = currentRPM as u16);
     }
     for i in 0..5u8 {
         digits[i] = (currentRPM % 10) as u8;
         currentRPM /= 10;
     }
-    *(100688984_usize as *mut u16) = digits[4] as u16 + RPM_DIGIT;
-    *(100688986_usize as *mut u16) = digits[3] as u16 + RPM_DIGIT;
-    *(100688988_usize as *mut u16) = digits[2] as u16 + RPM_DIGIT;
-    *(100688992_usize as *mut u16) = digits[1] as u16 + RPM_DIGIT;
-    *(100688994_usize as *mut u16) = digits[0] as u16 + RPM_DIGIT;
+    *crate::global::Link::<u16>::video(100688984_usize as usize) = digits[4] as u16 + RPM_DIGIT;
+    *crate::global::Link::<u16>::video(100688986_usize as usize) = digits[3] as u16 + RPM_DIGIT;
+    *crate::global::Link::<u16>::video(100688988_usize as usize) = digits[2] as u16 + RPM_DIGIT;
+    *crate::global::Link::<u16>::video(100688992_usize as usize) = digits[1] as u16 + RPM_DIGIT;
+    *crate::global::Link::<u16>::video(100688994_usize as usize) = digits[0] as u16 + RPM_DIGIT;
 }
-unsafe fn ShakeBgCoordForHit(coord: *mut i16, speed: u16) {
+fn ShakeBgCoordForHit(mut coord: crate::global::Loan<'_, i16>, speed: u16) {
     if *coord == 0 {
         *coord = rem_i32(Random() as i32, speed as i32) as i16 - (speed as i32 / 2) as i16;
     }
 }
-unsafe fn RestoreBgCoord(coord: *mut i16) {
+fn RestoreBgCoord(mut coord: crate::global::Loan<'_, i16>) {
     if *coord < 0 {
         *coord += 1;
     }
@@ -3107,11 +3189,11 @@ unsafe fn RestoreBgCoord(coord: *mut i16) {
         *coord -= 1;
     }
 }
-unsafe fn RestoreBgCoords() {
-    RestoreBgCoord(&raw mut (*crate::gl!(sBerryBlender)).bg_X as *mut i16);
-    RestoreBgCoord(&raw mut (*crate::gl!(sBerryBlender)).bg_Y as *mut i16);
+fn RestoreBgCoords() {
+    RestoreBgCoord(crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_X)).cast());
+    RestoreBgCoord(crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_Y)).cast());
 }
-unsafe fn BlenderLandShakeBgCoord(coord: *mut i16, timer: u16) {
+fn BlenderLandShakeBgCoord(mut coord: crate::global::Loan<'_, i16>, timer: u16) {
     let mut strength: i32 = 0;
     if timer < 10 {
         strength = 16;
@@ -3129,42 +3211,45 @@ unsafe fn BlenderLandShakeBgCoord(coord: *mut i16, timer: u16) {
         }
     }
 }
-unsafe fn UpdateBlenderLandScreenShake() -> u8 {
-    if (*crate::gl!(sBerryBlender)).framesToWait == 0 {
-        (*crate::gl!(sBerryBlender)).bg_X = 0;
-        (*crate::gl!(sBerryBlender)).bg_Y = 0;
+fn UpdateBlenderLandScreenShake() -> u8 {
+    if crate::gl!((sBerryBlender.r()).framesToWait) == 0 {
+        crate::gl!((sBerryBlender.r()).bg_X = 0);
+        crate::gl!((sBerryBlender.r()).bg_Y = 0);
     }
-    (*crate::gl!(sBerryBlender)).framesToWait += 1;
+    crate::gl!((sBerryBlender.r()).framesToWait += 1);
     BlenderLandShakeBgCoord(
-        &raw mut (*crate::gl!(sBerryBlender)).bg_X as *mut i16,
-        (*crate::gl!(sBerryBlender)).framesToWait as u16,
+        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_X)).cast(),
+        crate::gl!((sBerryBlender.r()).framesToWait) as u16,
     );
     BlenderLandShakeBgCoord(
-        &raw mut (*crate::gl!(sBerryBlender)).bg_Y as *mut i16,
-        (*crate::gl!(sBerryBlender)).framesToWait as u16,
+        crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).bg_Y)).cast(),
+        crate::gl!((sBerryBlender.r()).framesToWait) as u16,
     );
-    if (*crate::gl!(sBerryBlender)).framesToWait == 20 {
-        (*crate::gl!(sBerryBlender)).bg_X = 0;
-        (*crate::gl!(sBerryBlender)).bg_Y = 0;
+    if crate::gl!((sBerryBlender.r()).framesToWait) == 20 {
+        crate::gl!((sBerryBlender.r()).bg_X = 0);
+        crate::gl!((sBerryBlender.r()).bg_Y = 0);
         return TRUE;
     }
     FALSE
 }
-pub(crate) unsafe fn SpriteCB_PlayerArrow(sprite: *mut Sprite) {
-    (*sprite).x2 = -((*crate::gl!(sBerryBlender)).bg_X as i16);
-    (*sprite).y2 = -((*crate::gl!(sBerryBlender)).bg_Y as i16);
+pub(crate) fn SpriteCB_PlayerArrow(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = -(crate::gl!((sBerryBlender.r()).bg_X) as i16));
+    crate::gl!(sprite.y2 = -(crate::gl!((sBerryBlender.r()).bg_Y) as i16));
 }
-unsafe fn TryUpdateBerryBlenderRecord() {
-    if (*crate::gl!(gSaveBlock1Ptr)).berryBlenderRecords
-        [(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2]
-        < (*crate::gl!(sBerryBlender)).maxRPM
+fn TryUpdateBerryBlenderRecord() {
+    if crate::gl!(
+        (crate::save_blocks::save1()).berryBlenderRecords
+            [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2]
+    ) < crate::gl!((sBerryBlender.r()).maxRPM)
     {
-        (*crate::gl!(gSaveBlock1Ptr)).berryBlenderRecords
-            [(*crate::gl!(sBerryBlender)).numPlayers as i32 - 2] =
-            (*crate::gl!(sBerryBlender)).maxRPM;
+        crate::gl!(
+            (gSaveBlock1Ptr.r()).berryBlenderRecords
+                [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 2] =
+                crate::gl!((sBerryBlender.r()).maxRPM)
+        );
     }
 }
-unsafe fn PrintBlendingResults() -> u8 {
+fn PrintBlendingResults() -> u8 {
     let mut i: u16 = 0;
     let mut xPos: i32 = 0;
     let mut yPos: i32 = 0;
@@ -3172,101 +3257,99 @@ unsafe fn PrintBlendingResults() -> u8 {
     let mut flavors: CArray<u8, 6> = zeroed();
     let mut text: CArray<u8, 40> = zeroed();
     let mut berryIds: CArray<u16, 4> = zeroed();
-    match (*crate::gl!(sBerryBlender)).mainState {
+    match crate::gl!((sBerryBlender.r()).mainState) {
         0 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 17;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 17);
         }
         1 => {
-            (*crate::gl!(sBerryBlender)).framesToWait -= 10;
-            if (*crate::gl!(sBerryBlender)).framesToWait < 0 {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait -= 10);
+            if crate::gl!((sBerryBlender.r()).framesToWait) < 0 {
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         2 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 20
             {
                 for i in 0..(NUM_SCORE_TYPES as u16) {
                     DestroySprite({
-                        let gl_i5 = (*crate::gl!(sBerryBlender)).scoreIconIds[i];
-                        crate::gl!(&raw gSprites[gl_i5])
+                        let gl_i5 = crate::gl!((sBerryBlender.r()).scoreIconIds[i]);
+                        crate::gl!(&gSprites[gl_i5])
                     });
                 }
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         3 => {
             xPos = GetStringCenterAlignXOffset(
                 FONT_NORMAL as i32,
-                sText_BlendingResults.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_BlendingResults),
                 0xA8,
             );
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                sText_BlendingResults.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_BlendingResults),
                 xPos as u8,
                 1,
                 TEXT_SKIP_DRAW as i32,
                 0,
             );
-            if (*crate::gl!(sBerryBlender)).numPlayers == BLENDER_MAX_PLAYERS as u8 {
+            if crate::gl!((sBerryBlender.r()).numPlayers) == BLENDER_MAX_PLAYERS as u8 {
                 yPos = 17;
             } else {
                 yPos = 21;
             }
             i = 0;
-            while i < (*crate::gl!(sBerryBlender)).numPlayers as u16 {
-                let place: u8 = (*crate::gl!(sBerryBlender)).playerPlaces[i];
+            while i < crate::gl!((sBerryBlender.r()).numPlayers) as u16 {
+                let place: u8 = crate::gl!((sBerryBlender.r()).playerPlaces[i]);
                 ConvertIntToDecimalStringN(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     i as i32 + 1,
                     STR_CONV_MODE_LEFT_ALIGN,
                     1,
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    sText_Dot.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Link::first(&sText_Dot),
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*(&raw const crate::data::strings::gText_Space).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Link::table(&crate::data::strings::gText_Space),
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*gLinkPlayers.as_ptr())[place].name.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Loan::to(crate::gl!(&gLinkPlayers[place].name[0])),
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     8,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
                     3,
                 );
                 StringCopy(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*crate::gl!(sBerryBlender)).blendedBerries[place]
-                        .name
-                        .as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Loan::to(crate::gl!(
+                        &(sBerryBlender.r()).blendedBerries[place].name[0]
+                    )),
                 );
                 ConvertInternationalString(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     crate::gl!(gLinkPlayers[place].language) as u8,
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    sText_SpaceBerry.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Link::first(&sText_SpaceBerry),
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     0x54,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
@@ -3277,44 +3360,44 @@ unsafe fn PrintBlendingResults() -> u8 {
             }
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                sText_MaximumSpeed.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_MaximumSpeed),
                 0,
                 0x51,
                 TEXT_SKIP_DRAW as i32,
                 3,
             );
             ConvertIntToDecimalStringN(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                (*crate::gl!(sBerryBlender)).maxRPM as i32 / 100,
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::gl!((sBerryBlender.r()).maxRPM) as i32 / 100,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
             );
             StringAppend(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                sText_Dot.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::global::Link::first(&sText_Dot),
             );
             ConvertIntToDecimalStringN(
-                text.as_mut_ptr(),
-                (*crate::gl!(sBerryBlender)).maxRPM as i32 % 100,
+                crate::global::Loan::items(&mut text),
+                crate::gl!((sBerryBlender.r()).maxRPM) as i32 % 100,
                 STR_CONV_MODE_LEADING_ZEROS,
                 2,
             );
             StringAppend(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                text.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::global::Loan::items(&mut text),
             );
             StringAppend(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                sText_RPM.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::global::Link::first(&sText_RPM),
             );
             xPos = GetStringRightAlignXOffset(
                 FONT_NORMAL as i32,
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                 0xA8,
             );
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                 xPos as u8,
                 0x51,
                 TEXT_SKIP_DRAW as i32,
@@ -3322,88 +3405,89 @@ unsafe fn PrintBlendingResults() -> u8 {
             );
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                sText_Time.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_Time),
                 0,
                 0x61,
                 TEXT_SKIP_DRAW as i32,
                 3,
             );
-            let seconds: u16 = ((*crate::gl!(sBerryBlender)).gameFrameTime / 60 % 60) as u16;
-            let minutes: u16 = ((*crate::gl!(sBerryBlender)).gameFrameTime / 3600) as u16;
+            let seconds: u16 = (crate::gl!((sBerryBlender.r()).gameFrameTime) / 60 % 60) as u16;
+            let minutes: u16 = (crate::gl!((sBerryBlender.r()).gameFrameTime) / 3600) as u16;
             ConvertIntToDecimalStringN(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                 minutes as i32,
                 STR_CONV_MODE_LEADING_ZEROS,
                 2,
             );
-            let txtPtr: *mut u8 = StringAppend(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                sText_Min.as_ptr().cast_mut(),
+            let txtPtr: crate::global::Loan<'_, u8> = StringAppend(
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::global::Link::first(&sText_Min),
             );
             ConvertIntToDecimalStringN(txtPtr, seconds as i32, STR_CONV_MODE_LEADING_ZEROS, 2);
             StringAppend(
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                sText_Sec.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                crate::global::Link::first(&sText_Sec),
             );
             xPos = GetStringRightAlignXOffset(
                 FONT_NORMAL as i32,
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                 0xA8,
             );
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                 xPos as u8,
                 0x61,
                 TEXT_SKIP_DRAW as i32,
                 3,
             );
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
             CopyWindowToVram(WIN_RESULTS, COPYWIN_GFX);
         }
         4 => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         5 => {
             ClearStdWindowAndFrameToTransparent(WIN_RESULTS, TRUE);
             for i in 0..(BLENDER_MAX_PLAYERS as u16) {
-                if (*crate::gl!(sBerryBlender)).chosenItemId[i] != 0 {
-                    berryIds[i] = (*crate::gl!(sBerryBlender)).chosenItemId[i] - ITEM_CHERI_BERRY;
+                if crate::gl!((sBerryBlender.r()).chosenItemId[i]) != 0 {
+                    berryIds[i] =
+                        crate::gl!((sBerryBlender.r()).chosenItemId[i]) - ITEM_CHERI_BERRY;
                 }
-                if (*crate::gl!(sBerryBlender)).arrowIdToPlayerId[i] != NO_PLAYER {
+                if crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) != NO_PLAYER {
                     PutWindowTilemap(i as u8);
                     CopyWindowToVram(i as u8, COPYWIN_FULL);
                 }
             }
             Debug_SetStageVars();
             CalculatePokeblock(
-                (*crate::gl!(sBerryBlender)).blendedBerries.as_mut_ptr(),
-                &raw mut pokeblock,
-                (*crate::gl!(sBerryBlender)).numPlayers,
-                flavors.as_mut_ptr(),
-                (*crate::gl!(sBerryBlender)).maxRPM,
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).blendedBerries[0])),
+                crate::global::lend(&mut pokeblock),
+                crate::gl!((sBerryBlender.r()).numPlayers),
+                crate::global::Loan::items(&mut flavors),
+                crate::gl!((sBerryBlender.r()).maxRPM),
             );
             PrintMadePokeblockString(
-                &raw mut pokeblock,
-                (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                crate::global::lend(&mut pokeblock),
+                crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
             );
             TryAddContestLinkTvShow(
-                &raw mut pokeblock,
-                &raw mut (*crate::gl!(sBerryBlender)).tvBlender,
+                crate::global::lend(&mut pokeblock),
+                crate::gl!(&(sBerryBlender.r()).tvBlender),
             );
             CreateTask(Some(Task_PlayPokeblockFanfare), 6);
             IncrementDailyBerryBlender();
             RemoveBagItem(gSpecialVar_ItemId.get(), 1);
-            AddPokeblock(&raw mut pokeblock);
-            (*crate::gl!(sBerryBlender)).textState = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            AddPokeblock(crate::global::lend(&mut pokeblock));
+            crate::gl!((sBerryBlender.r()).textState = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         6 if PrintMessage(
-            &raw mut (*crate::gl!(sBerryBlender)).textState,
-            (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).textState)),
+            crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
             GetPlayerTextSpeedDelay() as i32,
         ) != 0 =>
         {
@@ -3414,33 +3498,44 @@ unsafe fn PrintBlendingResults() -> u8 {
     }
     FALSE
 }
-unsafe fn PrintMadePokeblockString(pokeblock: *mut Pokeblock, dst: *mut u8) {
+fn PrintMadePokeblockString(
+    pokeblock: &crate::global::Global<Pokeblock>,
+    mut dst: crate::global::Loan<'_, u8>,
+) {
     let mut text: CArray<u8, 12> = zeroed();
     *dst = EOS;
     StringCopy(
         dst,
-        (*(&raw const crate::data::pokeblock::gPokeblockNames).cast::<CArray<*mut u8, 0>>())
-            [(*pokeblock).color],
+        crate::pokeblock::gPokeblockNames[crate::gl!(pokeblock.color)],
     );
-    StringAppend(dst, sText_WasMade.as_ptr().cast_mut());
-    StringAppend(dst, sText_NewLine.as_ptr().cast_mut());
+    StringAppend(dst, crate::global::Link::first(&sText_WasMade));
+    StringAppend(dst, crate::global::Link::first(&sText_NewLine));
     let flavorLvl: u8 = GetHighestPokeblocksFlavorLevel(pokeblock);
     let feel: u8 = GetPokeblocksFeel(pokeblock);
-    StringAppend(dst, sText_TheLevelIs.as_ptr().cast_mut());
+    StringAppend(dst, crate::global::Link::first(&sText_TheLevelIs));
     ConvertIntToDecimalStringN(
-        text.as_mut_ptr(),
+        crate::global::Loan::items(&mut text),
         flavorLvl as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
-    StringAppend(dst, text.as_mut_ptr());
-    StringAppend(dst, sText_TheFeelIs.as_ptr().cast_mut());
-    ConvertIntToDecimalStringN(text.as_mut_ptr(), feel as i32, STR_CONV_MODE_LEFT_ALIGN, 3);
-    StringAppend(dst, text.as_mut_ptr());
-    StringAppend(dst, sText_Dot2.as_ptr().cast_mut());
-    StringAppend(dst, sText_NewParagraph.as_ptr().cast_mut());
+    StringAppend(dst, crate::global::Loan::items(&mut text));
+    StringAppend(dst, crate::global::Link::first(&sText_TheFeelIs));
+    ConvertIntToDecimalStringN(
+        crate::global::Loan::items(&mut text),
+        feel as i32,
+        STR_CONV_MODE_LEFT_ALIGN,
+        3,
+    );
+    StringAppend(dst, crate::global::Loan::items(&mut text));
+    StringAppend(dst, crate::global::Link::first(&sText_Dot2));
+    StringAppend(dst, crate::global::Link::first(&sText_NewParagraph));
 }
-unsafe fn SortBasedOnPoints(places: *mut u8, playersNum: u8, scores: *mut u32) {
+fn SortBasedOnPoints(
+    places: crate::global::Loan<'_, u8>,
+    playersNum: u8,
+    scores: crate::global::Loan<'_, u32>,
+) {
     for i in 0..(playersNum as i32) {
         for j in 0..(playersNum as i32) {
             if *scores.at(*places.at(i)) > *scores.at(*places.at(j)) {
@@ -3451,26 +3546,26 @@ unsafe fn SortBasedOnPoints(places: *mut u8, playersNum: u8, scores: *mut u32) {
         }
     }
 }
-unsafe fn SortScores() {
+fn SortScores() {
     let mut playerId: u8 = 0;
     let mut places: CArray<u8, 4> = zeroed();
     let mut points: CArray<u32, 4> = zeroed();
-    for i in 0..(*crate::gl!(sBerryBlender)).numPlayers {
+    for i in 0..crate::gl!((sBerryBlender.r()).numPlayers) {
         places[i] = i;
     }
-    for i in 0..(*crate::gl!(sBerryBlender)).numPlayers {
-        points[i] = 0xf4240 * (*crate::gl!(sBerryBlender)).scores[i][0] as u32;
-        points[i] += 1000 * (*crate::gl!(sBerryBlender)).scores[i][1] as u32;
-        points[i] += 1000 - (*crate::gl!(sBerryBlender)).scores[i][2] as u32;
+    for i in 0..crate::gl!((sBerryBlender.r()).numPlayers) {
+        points[i] = 0xf4240 * crate::gl!((sBerryBlender.r()).scores[i][0]) as u32;
+        points[i] += 1000 * crate::gl!((sBerryBlender.r()).scores[i][1]) as u32;
+        points[i] += 1000 - crate::gl!((sBerryBlender.r()).scores[i][2]) as u32;
     }
     SortBasedOnPoints(
-        places.as_mut_ptr(),
-        (*crate::gl!(sBerryBlender)).numPlayers,
-        points.as_mut_ptr(),
+        crate::global::Loan::items(&mut places),
+        crate::gl!((sBerryBlender.r()).numPlayers),
+        crate::global::Loan::items(&mut points),
     );
     let mut i: u8 = 0;
-    while i < (*crate::gl!(sBerryBlender)).numPlayers {
-        (*crate::gl!(sBerryBlender)).playerPlaces[i] = places[i];
+    while i < crate::gl!((sBerryBlender.r()).numPlayers) {
+        crate::gl!((sBerryBlender.r()).playerPlaces[i] = places[i]);
         i += 1;
     }
     if gReceivedRemoteLinkPlayers.get() == 0 {
@@ -3479,168 +3574,172 @@ unsafe fn SortScores() {
         playerId = GetMultiplayerId();
     }
     i = 0;
-    while i < (*crate::gl!(sBerryBlender)).numPlayers {
-        if (*crate::gl!(sBerryBlender)).playerPlaces[i] == playerId {
-            (*crate::gl!(sBerryBlender)).ownRanking = i;
+    while i < crate::gl!((sBerryBlender.r()).numPlayers) {
+        if crate::gl!((sBerryBlender.r()).playerPlaces[i]) == playerId {
+            crate::gl!((sBerryBlender.r()).ownRanking = i);
         }
         i += 1;
     }
 }
-unsafe fn PrintBlendingRanking() -> u8 {
+fn PrintBlendingRanking() -> u8 {
     let mut i: u16 = 0;
     let mut xPos: i32 = 0;
     let mut yPos: i32 = 0;
-    match (*crate::gl!(sBerryBlender)).mainState {
+    match crate::gl!((sBerryBlender.r()).mainState) {
         0 => {
-            (*crate::gl!(sBerryBlender)).mainState += 1;
-            (*crate::gl!(sBerryBlender)).framesToWait = 255;
+            crate::gl!((sBerryBlender.r()).mainState += 1);
+            crate::gl!((sBerryBlender.r()).framesToWait = 255);
         }
         1 => {
-            (*crate::gl!(sBerryBlender)).framesToWait -= 10;
-            if (*crate::gl!(sBerryBlender)).framesToWait < 0 {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait -= 10);
+            if crate::gl!((sBerryBlender.r()).framesToWait) < 0 {
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         2 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 20
             {
-                (*crate::gl!(sBerryBlender)).framesToWait = 0;
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).framesToWait = 0);
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         3 => {
             DrawStdFrameWithCustomTileAndPalette(WIN_RESULTS, FALSE, 1, 0xD);
             xPos = GetStringCenterAlignXOffset(
                 FONT_NORMAL as i32,
-                sText_Ranking.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_Ranking),
                 168,
             );
             Blender_AddTextPrinter(
                 WIN_RESULTS,
-                sText_Ranking.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_Ranking),
                 xPos as u8,
                 1,
                 TEXT_SKIP_DRAW as i32,
                 0,
             );
-            (*crate::gl!(sBerryBlender)).scoreIconIds[0] = CreateSprite(
-                (&raw const *sSpriteTemplate_ScoreSymbols).cast_mut(),
-                128,
-                52,
-                0,
+            crate::gl!(
+                (sBerryBlender.r()).scoreIconIds[0] = CreateSprite(
+                    crate::global::Rom::of(&*sSpriteTemplate_ScoreSymbols),
+                    128,
+                    52,
+                    0,
+                )
             );
             StartSpriteAnim(
                 {
-                    let gl_i6 = (*crate::gl!(sBerryBlender)).scoreIconIds[0];
-                    crate::gl!(&raw gSprites[gl_i6])
+                    let gl_i6 = crate::gl!((sBerryBlender.r()).scoreIconIds[0]);
+                    crate::gl!(&gSprites[gl_i6])
                 },
                 SCOREANIM_BEST_STATIC,
             );
             {
-                let gl_i7 = (*crate::gl!(sBerryBlender)).scoreIconIds[0];
+                let gl_i7 = crate::gl!((sBerryBlender.r()).scoreIconIds[0]);
                 crate::gl!(gSprites[gl_i7].callback = Some(SpriteCallbackDummy))
             };
-            (*crate::gl!(sBerryBlender)).scoreIconIds[1] = CreateSprite(
-                (&raw const *sSpriteTemplate_ScoreSymbols).cast_mut(),
-                160,
-                52,
-                0,
+            crate::gl!(
+                (sBerryBlender.r()).scoreIconIds[1] = CreateSprite(
+                    crate::global::Rom::of(&*sSpriteTemplate_ScoreSymbols),
+                    160,
+                    52,
+                    0,
+                )
             );
             {
-                let gl_i8 = (*crate::gl!(sBerryBlender)).scoreIconIds[1];
+                let gl_i8 = crate::gl!((sBerryBlender.r()).scoreIconIds[1]);
                 crate::gl!(gSprites[gl_i8].callback = Some(SpriteCallbackDummy))
             };
-            (*crate::gl!(sBerryBlender)).scoreIconIds[2] = CreateSprite(
-                (&raw const *sSpriteTemplate_ScoreSymbols).cast_mut(),
-                192,
-                52,
-                0,
+            crate::gl!(
+                (sBerryBlender.r()).scoreIconIds[2] = CreateSprite(
+                    crate::global::Rom::of(&*sSpriteTemplate_ScoreSymbols),
+                    192,
+                    52,
+                    0,
+                )
             );
             StartSpriteAnim(
                 {
-                    let gl_i9 = (*crate::gl!(sBerryBlender)).scoreIconIds[2];
-                    crate::gl!(&raw gSprites[gl_i9])
+                    let gl_i9 = crate::gl!((sBerryBlender.r()).scoreIconIds[2]);
+                    crate::gl!(&gSprites[gl_i9])
                 },
                 SCOREANIM_MISS,
             );
             {
-                let gl_i10 = (*crate::gl!(sBerryBlender)).scoreIconIds[2];
+                let gl_i10 = crate::gl!((sBerryBlender.r()).scoreIconIds[2]);
                 crate::gl!(gSprites[gl_i10].callback = Some(SpriteCallbackDummy))
             };
             SortScores();
             yPos = 41;
             i = 0;
-            while i < (*crate::gl!(sBerryBlender)).numPlayers as u16 {
-                let place: u8 = (*crate::gl!(sBerryBlender)).playerPlaces[i];
+            while i < crate::gl!((sBerryBlender.r()).numPlayers) as u16 {
+                let place: u8 = crate::gl!((sBerryBlender.r()).playerPlaces[i]);
                 ConvertIntToDecimalStringN(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     i as i32 + 1,
                     STR_CONV_MODE_LEFT_ALIGN,
                     1,
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    sText_Dot.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Link::first(&sText_Dot),
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*(&raw const crate::data::strings::gText_Space).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Link::table(&crate::data::strings::gText_Space),
                 );
                 StringAppend(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*gLinkPlayers.as_ptr())[place].name.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::global::Loan::to(crate::gl!(&gLinkPlayers[place].name[0])),
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     0,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
                     3,
                 );
                 ConvertIntToDecimalStringN(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*crate::gl!(sBerryBlender)).scores[place][0] as i32,
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::gl!((sBerryBlender.r()).scores[place][0]) as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     3,
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     78,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
                     3,
                 );
                 ConvertIntToDecimalStringN(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*crate::gl!(sBerryBlender)).scores[place][1] as i32,
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::gl!((sBerryBlender.r()).scores[place][1]) as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     3,
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     110,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
                     3,
                 );
                 ConvertIntToDecimalStringN(
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
-                    (*crate::gl!(sBerryBlender)).scores[place][2] as i32,
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
+                    crate::gl!((sBerryBlender.r()).scores[place][2]) as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     3,
                 );
                 Blender_AddTextPrinter(
                     WIN_RESULTS,
-                    (*crate::gl!(sBerryBlender)).stringVar.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sBerryBlender.r()).stringVar[0])),
                     142,
                     yPos as u8,
                     TEXT_SKIP_DRAW as i32,
@@ -3651,26 +3750,26 @@ unsafe fn PrintBlendingRanking() -> u8 {
             }
             PutWindowTilemap(WIN_RESULTS);
             CopyWindowToVram(WIN_RESULTS, COPYWIN_FULL);
-            (*crate::gl!(sBerryBlender)).framesToWait = 0;
-            (*crate::gl!(sBerryBlender)).mainState += 1;
+            crate::gl!((sBerryBlender.r()).framesToWait = 0);
+            crate::gl!((sBerryBlender.r()).mainState += 1);
         }
         4 => {
             if ({
-                (*crate::gl!(sBerryBlender)).framesToWait += 1;
-                (*crate::gl!(sBerryBlender)).framesToWait
+                crate::gl!((sBerryBlender.r()).framesToWait += 1);
+                crate::gl!((sBerryBlender.r()).framesToWait)
             }) > 20
             {
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         5 => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sBerryBlender)).mainState += 1;
+                crate::gl!((sBerryBlender.r()).mainState += 1);
             }
         }
         6 => {
-            (*crate::gl!(sBerryBlender)).mainState = 0;
+            crate::gl!((sBerryBlender.r()).mainState = 0);
             return TRUE;
         }
         _ => {}
@@ -3678,25 +3777,21 @@ unsafe fn PrintBlendingRanking() -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowBerryBlenderRecordWindow() {
+pub fn ShowBerryBlenderRecordWindow() {
     let mut text: CArray<u8, 32> = zeroed();
-    let mut winTemplate: WindowTemplate = *sBlenderRecordWindowTemplate;
-    gRecordsWindowId.set(AddWindow(&raw mut winTemplate) as u8);
+    let winTemplate: WindowTemplate = *sBlenderRecordWindowTemplate;
+    gRecordsWindowId.set(AddWindow(&winTemplate) as u8);
     DrawStdWindowFrame(gRecordsWindowId.get(), FALSE);
     FillWindowPixelBuffer(gRecordsWindowId.get(), 17);
     let mut xPos: i32 = GetStringCenterAlignXOffset(
         FONT_NORMAL as i32,
-        (*(&raw const crate::data::strings::gText_BlenderMaxSpeedRecord).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BlenderMaxSpeedRecord),
         144,
     );
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_BlenderMaxSpeedRecord).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BlenderMaxSpeedRecord),
         xPos as u8,
         1,
         0,
@@ -3705,9 +3800,7 @@ pub unsafe fn ShowBerryBlenderRecordWindow() {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_234Players).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_234Players),
         4,
         41,
         0,
@@ -3715,26 +3808,39 @@ pub unsafe fn ShowBerryBlenderRecordWindow() {
     );
     let yPos: i32 = 41;
     for i in 0..NUM_SCORE_TYPES {
-        let record: u32 = (*crate::gl!(gSaveBlock1Ptr)).berryBlenderRecords[i] as u32;
-        let mut txtPtr: *mut u8 = ConvertIntToDecimalStringN(
-            text.as_mut_ptr(),
+        let record: u32 = crate::gl!((crate::save_blocks::save1()).berryBlenderRecords[i]) as u32;
+        let mut txtPtr: crate::global::Loan<'_, u8> = ConvertIntToDecimalStringN(
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             (record / 100) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             3,
         );
-        txtPtr = StringAppend(txtPtr, sText_Dot.as_ptr().cast_mut());
+        txtPtr = StringAppend(txtPtr, crate::global::Link::first(&sText_Dot));
         txtPtr = ConvertIntToDecimalStringN(
             txtPtr,
             (record % 100) as i32,
             STR_CONV_MODE_LEADING_ZEROS,
             2,
         );
-        txtPtr = StringAppend(txtPtr, sText_RPM.as_ptr().cast_mut());
-        xPos = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 140);
+        txtPtr = StringAppend(txtPtr, crate::global::Link::first(&sText_RPM));
+        xPos = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            unsafe {
+                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            140,
+        );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             xPos as u8,
             yPos as u8 + i as u8 * 16,
             0,
@@ -3744,43 +3850,48 @@ pub unsafe fn ShowBerryBlenderRecordWindow() {
     PutWindowTilemap(gRecordsWindowId.get());
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
-pub(crate) unsafe fn Task_PlayPokeblockFanfare(taskId: u8) {
+pub(crate) fn Task_PlayPokeblockFanfare(taskId: u8) {
     if task_get(taskId, 0) == 0 {
         PlayFanfare(MUS_LEVEL_UP);
         task_set(taskId, 0, task_get(taskId, 0) + 1);
     }
     if IsFanfareTaskInactive() != 0 {
-        PlayBGM((*crate::gl!(sBerryBlender)).savedMusic);
+        PlayBGM(crate::gl!((sBerryBlender.r()).savedMusic));
         DestroyTask(taskId);
     }
 }
-unsafe fn TryAddContestLinkTvShow(
-    pokeblock: *mut Pokeblock,
-    tvBlender: *mut TvBlenderStruct,
+fn TryAddContestLinkTvShow(
+    pokeblock: &crate::global::Global<Pokeblock>,
+    tvBlender: &crate::global::Global<TvBlenderStruct>,
 ) -> u32 {
     let flavorLevel: u8 = GetHighestPokeblocksFlavorLevel(pokeblock);
     let sheen: u16 = div_i32(flavorLevel as i32 * 10, GetPokeblocksFeel(pokeblock) as i32) as u16;
-    (*tvBlender).pokeblockSheen = sheen as u8;
-    (*tvBlender).pokeblockColor = (*pokeblock).color;
-    (*tvBlender).name[0] = EOS;
+    crate::gl!(tvBlender.pokeblockSheen = sheen as u8);
+    crate::gl!(tvBlender.pokeblockColor = crate::gl!(pokeblock.color));
+    crate::gl!(tvBlender.name[0] = EOS);
     if gReceivedRemoteLinkPlayers.get() != 0 {
-        if (*crate::gl!(sBerryBlender)).ownRanking == 0 && sheen > 20 {
+        if crate::gl!((sBerryBlender.r()).ownRanking) == 0 && sheen > 20 {
             StringCopy(
-                (*tvBlender).name.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[(*crate::gl!(sBerryBlender)).playerPlaces
-                    [(*crate::gl!(sBerryBlender)).numPlayers as i32 - 1]]
-                    .name
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&tvBlender.name[0])),
+                crate::global::Loan::to(crate::gl!(
+                    &gLinkPlayers[crate::gl!(
+                        (sBerryBlender.r()).playerPlaces
+                            [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 1]
+                    )]
+                    .name[0]
+                )),
             );
-            (*tvBlender).pokeblockFlavor = GetPokeblocksFlavor(pokeblock);
+            crate::gl!(tvBlender.pokeblockFlavor = GetPokeblocksFlavor(pokeblock));
             if Put3CheersForPokeblocksOnTheAir(
-                (*tvBlender).name.as_mut_ptr(),
-                (*tvBlender).pokeblockFlavor,
-                (*tvBlender).pokeblockColor,
-                (*tvBlender).pokeblockSheen,
+                crate::global::Loan::to(crate::gl!(&tvBlender.name[0])),
+                crate::gl!(tvBlender.pokeblockFlavor),
+                crate::gl!(tvBlender.pokeblockColor),
+                crate::gl!(tvBlender.pokeblockSheen),
                 ({
-                    let gl_i11 = (*crate::gl!(sBerryBlender)).playerPlaces
-                        [(*crate::gl!(sBerryBlender)).numPlayers as i32 - 1];
+                    let gl_i11 = crate::gl!(
+                        (sBerryBlender.r()).playerPlaces
+                            [crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 1]
+                    );
                     crate::gl!(gLinkPlayers[gl_i11].language)
                 }) as u8,
             ) != 0
@@ -3788,24 +3899,24 @@ unsafe fn TryAddContestLinkTvShow(
                 return TRUE as u32;
             }
             return FALSE as u32;
-        } else if (*crate::gl!(sBerryBlender)).ownRanking as i32
-            == (*crate::gl!(sBerryBlender)).numPlayers as i32 - 1
+        } else if crate::gl!((sBerryBlender.r()).ownRanking) as i32
+            == crate::gl!((sBerryBlender.r()).numPlayers) as i32 - 1
             && sheen <= 20
         {
             StringCopy(
-                (*tvBlender).name.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[(*crate::gl!(sBerryBlender)).playerPlaces[0]]
-                    .name
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&tvBlender.name[0])),
+                crate::global::Loan::to(crate::gl!(
+                    &gLinkPlayers[crate::gl!((sBerryBlender.r()).playerPlaces[0])].name[0]
+                )),
             );
-            (*tvBlender).pokeblockFlavor = GetPokeblocksFlavor(pokeblock);
+            crate::gl!(tvBlender.pokeblockFlavor = GetPokeblocksFlavor(pokeblock));
             if Put3CheersForPokeblocksOnTheAir(
-                (*tvBlender).name.as_mut_ptr(),
-                (*tvBlender).pokeblockFlavor,
-                (*tvBlender).pokeblockColor,
-                (*tvBlender).pokeblockSheen,
+                crate::global::Loan::to(crate::gl!(&tvBlender.name[0])),
+                crate::gl!(tvBlender.pokeblockFlavor),
+                crate::gl!(tvBlender.pokeblockColor),
+                crate::gl!(tvBlender.pokeblockSheen),
                 ({
-                    let gl_i12 = (*crate::gl!(sBerryBlender)).playerPlaces[0];
+                    let gl_i12 = crate::gl!((sBerryBlender.r()).playerPlaces[0]);
                     crate::gl!(gLinkPlayers[gl_i12].language)
                 }) as u8,
             ) != 0
@@ -3817,9 +3928,9 @@ unsafe fn TryAddContestLinkTvShow(
     }
     FALSE as u32
 }
-unsafe fn Blender_AddTextPrinter(
+fn Blender_AddTextPrinter(
     windowId: u8,
-    string: *mut u8,
+    string: crate::global::Link<u8>,
     x: u8,
     y: u8,
     speed: i32,
@@ -3854,12 +3965,16 @@ unsafe fn Blender_AddTextPrinter(
         y,
         letterSpacing as u8,
         1,
-        txtColor.as_mut_ptr(),
+        crate::global::Loan::items(&mut txtColor),
         speed as i8,
         string,
     );
 }
-pub(crate) unsafe fn PrintMessage(textState: *mut i16, string: *mut u8, textSpeed: i32) -> u32 {
+pub(crate) fn PrintMessage(
+    mut textState: crate::global::Loan<'_, i16>,
+    string: crate::global::Link<u8>,
+    textSpeed: i32,
+) -> u32 {
     match *textState {
         0 => {
             DrawDialogFrameWithCustomTileAndPalette(WIN_MSG, FALSE, 0x14, 0xF);

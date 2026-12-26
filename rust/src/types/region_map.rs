@@ -13,9 +13,9 @@ pub struct RegionMap {
     pub mapSecType: u8,
     pub posWithinMapSec: u8,
     pub mapSecName: CArray<u8, 20>,
-    pub inputCallback: Option<unsafe fn() -> u8>,
-    pub cursorSprite: *mut Sprite,
-    pub playerIconSprite: *mut Sprite,
+    pub inputCallback: Option<fn() -> u8>,
+    pub cursorSprite: crate::global::Link<Sprite>,
+    pub playerIconSprite: crate::global::Link<Sprite>,
     pub bg2x: i32,
     pub bg2y: i32,
     pub bg2pa: u32,
@@ -63,6 +63,9 @@ pub struct RegionMap {
     pub cursorLargeImage: CArray<u8, 1536>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RegionMap {}
+
 unsafe impl Sync for RegionMap {}
 
 /// `struct RegionMapLocation`
@@ -73,8 +76,11 @@ pub struct RegionMapLocation {
     pub y: u8,
     pub width: u8,
     pub height: u8,
-    pub name: *mut u8,
+    pub name: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RegionMapLocation {}
 
 unsafe impl Sync for RegionMapLocation {}
 

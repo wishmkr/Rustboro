@@ -13,6 +13,7 @@
     unused_variables
 )]
 
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -43,6 +44,9 @@ use crate::party_menu::{
 use crate::pokemon::{GetMonAbility, gPlayerParty};
 use crate::script::{ScriptContext_Enable, UnlockPlayerFieldControls};
 use crate::sound::PlaySE;
+#[allow(unused_imports)]
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::gSprites;
 use crate::task::task_set;
 use crate::trig::{Cos, Sin};
@@ -51,33 +55,19 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `ScriptContext_SetupScript` with this module's view of its types.
 #[inline]
-unsafe fn ScriptContext_SetupScript(a0: *mut u8) {
-    unsafe {
-        crate::script::ScriptContext_SetupScript(a0 as _);
+fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
+    {
+        crate::script::ScriptContext_SetupScript(a0.rom().cast());
     }
 }
 // Data tables (translate with cdata.py): sHyperCutStruct sOamData_CutGrass sSpriteAnim_CutGrass sSpriteAnimTable_CutGrass sSpriteImageTable_CutGrass gSpritePalette_CutGrass sSpriteTemplate_CutGrass
@@ -90,6 +80,9 @@ pub struct HyperCutterUnk {
     pub y: i8,
     pub unk2: CArray<u8, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HyperCutterUnk {}
 
 unsafe impl Sync for HyperCutterUnk {}
 
@@ -123,18 +116,14 @@ pub(crate) static sCutSquareSide: crate::global::Global<u8> = crate::global::Glo
 pub(crate) static sTileCountFromPlayer_X: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sTileCountFromPlayer_Y: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sHyperCutTiles: crate::global::Global<Aligned<CArray<u8, 25>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sCutGrassSpriteArrayPtr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sCutGrassSpriteArrayPtr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 /// `AllocZeroed` with this module's view of its types.
-#[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
 
-pub unsafe fn SetUpFieldMove_Cut() -> u8 {
+pub fn SetUpFieldMove_Cut() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut i: u8 = 0;
@@ -148,12 +137,12 @@ pub unsafe fn SetUpFieldMove_Cut() -> u8 {
         return TRUE;
     } else {
         PlayerGetDestCoords(
-            crate::gl!(&raw gPlayerFacingPosition.x),
-            crate::gl!(&raw gPlayerFacingPosition.y),
+            crate::global::Loan::to(crate::gl!(&gPlayerFacingPosition.x)),
+            crate::global::Loan::to(crate::gl!(&gPlayerFacingPosition.y)),
         );
         userAbility = GetMonAbility({
             let gl_i0 = GetCursorSelectionMonId();
-            crate::gl!(&raw gPlayerParty[gl_i0])
+            crate::gl!(&gPlayerParty[gl_i0])
         });
         if userAbility == ABILITY_HYPER_CUTTER {
             sCutSquareSide.set(CUT_HYPER_SIDE);
@@ -261,12 +250,12 @@ pub unsafe fn SetUpFieldMove_Cut() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn FieldCallback_CutGrass() {
+pub(crate) fn FieldCallback_CutGrass() {
     FieldEffectStart(FLDEFF_USE_CUT_ON_GRASS);
     crate::gl!(gFieldEffectArguments[0] = GetCursorSelectionMonId() as i32);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_UseCutOnGrass() -> u8 {
+pub fn FldEff_UseCutOnGrass() -> u8 {
     let taskId: u8 = CreateFieldMoveTask();
     task_set(
         taskId,
@@ -281,16 +270,12 @@ pub unsafe fn FldEff_UseCutOnGrass() -> u8 {
     IncrementGameStat(GAME_STAT_USED_CUT);
     FALSE
 }
-pub(crate) unsafe fn FieldCallback_CutTree() {
+pub(crate) fn FieldCallback_CutTree() {
     crate::gl!(gFieldEffectArguments[0] = GetCursorSelectionMonId() as i32);
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_UseCut.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(EventScript_UseCut).link());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_UseCutOnTree() -> u8 {
+pub fn FldEff_UseCutOnTree() -> u8 {
     let taskId: u8 = CreateFieldMoveTask();
     task_set(
         taskId,
@@ -305,18 +290,18 @@ pub unsafe fn FldEff_UseCutOnTree() -> u8 {
     IncrementGameStat(GAME_STAT_USED_CUT);
     FALSE
 }
-pub(crate) unsafe fn StartCutGrassFieldEffect() {
+pub(crate) fn StartCutGrassFieldEffect() {
     FieldEffectActiveListRemove(FLDEFF_USE_CUT_ON_GRASS);
     FieldEffectStart(FLDEFF_CUT_GRASS);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_CutGrass() -> u8 {
+pub fn FldEff_CutGrass() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     PlaySE(SE_M_CUT);
     PlayerGetDestCoords(
-        crate::gl!(&raw gPlayerFacingPosition.x),
-        crate::gl!(&raw gPlayerFacingPosition.y),
+        crate::global::Loan::to(crate::gl!(&gPlayerFacingPosition.x)),
+        crate::global::Loan::to(crate::gl!(&gPlayerFacingPosition.y)),
     );
     let mut i: u8 = 0;
     while i < CUT_HYPER_AREA {
@@ -335,28 +320,25 @@ pub unsafe fn FldEff_CutGrass() -> u8 {
         crate::gl!(gPlayerFacingPosition.y) - (1 + sTileCountFromPlayer_Y.get() as i16),
     );
     DrawWholeMapView();
-    crate::gl!(sCutGrassSpriteArrayPtr = AllocZeroed(CUT_SPRITE_ARRAY_COUNT as u32) as *mut u8);
+    crate::gl!(
+        sCutGrassSpriteArrayPtr =
+            crate::global::Link::<u8>::alloc_zeroed(CUT_SPRITE_ARRAY_COUNT as u32)
+    );
     for i in 0..CUT_SPRITE_ARRAY_COUNT {
-        *(*sCutGrassSpriteArrayPtr.as_ptr()).at(i) = CreateSprite(
-            (&raw const *sSpriteTemplate_CutGrass).cast_mut(),
-            (*gSprites.as_ptr())[crate::gl!(gPlayerAvatar.spriteId)]
-                .oam
-                .x() as i16
-                + 8,
-            (*gSprites.as_ptr())[crate::gl!(gPlayerAvatar.spriteId)]
-                .oam
-                .y() as i16
-                + 20,
+        *sCutGrassSpriteArrayPtr.get().at(i) = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_CutGrass),
+            crate::gl!(gSprites[crate::gl!(gPlayerAvatar.spriteId)].oam.x()) as i16 + 8,
+            crate::gl!(gSprites[crate::gl!(gPlayerAvatar.spriteId)].oam.y()) as i16 + 20,
             0,
         );
         {
-            let gl_i1 = *(*sCutGrassSpriteArrayPtr.as_ptr()).at(i);
+            let gl_i1 = *sCutGrassSpriteArrayPtr.get().at(i);
             crate::gl!(gSprites[gl_i1].data[2] = 32 * i as i16)
         };
     }
     FALSE
 }
-unsafe fn SetCutGrassMetatile(x: i16, y: i16) {
+fn SetCutGrassMetatile(x: i16, y: i16) {
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         METATILE_Fortree_LongGrass_Root
         | METATILE_General_LongGrass
@@ -402,7 +384,7 @@ unsafe fn SetCutGrassMetatile(x: i16, y: i16) {
         _ => {}
     }
 }
-unsafe fn GetLongGrassCaseAt(x: i16, y: i16) -> u8 {
+fn GetLongGrassCaseAt(x: i16, y: i16) -> u8 {
     let metatileId: u16 = MapGridGetMetatileIdAt(x as i32, y as i32) as u16;
     if metatileId == METATILE_General_Grass {
         return LONG_GRASS_FIELD;
@@ -420,7 +402,7 @@ unsafe fn GetLongGrassCaseAt(x: i16, y: i16) -> u8 {
         0
     }
 }
-unsafe fn SetCutGrassMetatiles(x: i16, y: i16) {
+fn SetCutGrassMetatiles(x: i16, y: i16) {
     let lowerY: i16 = y + sCutSquareSide.get() as i16;
     let mut i: i16 = 0;
     while i < sCutSquareSide.get() as i16 {
@@ -499,7 +481,7 @@ unsafe fn SetCutGrassMetatiles(x: i16, y: i16) {
         HandleLongGrassOnHyper(1, x, y);
     }
 }
-unsafe fn HandleLongGrassOnHyper(caseId: u8, x: i16, y: i16) {
+fn HandleLongGrassOnHyper(caseId: u8, x: i16, y: i16) {
     let mut newX: i16 = 0;
     let mut arr: CArray<u8, 3> = zeroed();
     if caseId == 0 {
@@ -648,52 +630,49 @@ unsafe fn HandleLongGrassOnHyper(caseId: u8, x: i16, y: i16) {
         }
     }
 }
-pub(crate) unsafe fn CutGrassSpriteCallback1(sprite: *mut Sprite) {
-    (*sprite).data[0] = 8;
-    (*sprite).data[1] = 0;
-    (*sprite).data[3] = 0;
-    (*sprite).callback = Some(CutGrassSpriteCallback2);
+pub(crate) fn CutGrassSpriteCallback1(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[0] = 8);
+    crate::gl!(sprite.data[1] = 0);
+    crate::gl!(sprite.data[3] = 0);
+    crate::gl!(sprite.callback = Some(CutGrassSpriteCallback2));
 }
-pub(crate) unsafe fn CutGrassSpriteCallback2(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[2], (*sprite).data[0]);
-    (*sprite).y2 = Cos((*sprite).data[2], (*sprite).data[0]);
-    (*sprite).data[2] = ((*sprite).data[2] + 8) & 0xFF;
-    (*sprite).data[0] += 1 + ((*sprite).data[3] >> 2);
-    (*sprite).data[3] += 1;
-    if (*sprite).data[1] != 28 {
-        (*sprite).data[1] += 1;
+pub(crate) fn CutGrassSpriteCallback2(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[2]), crate::gl!(sprite.data[0])));
+    crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[2]), crate::gl!(sprite.data[0])));
+    crate::gl!(sprite.data[2] = (crate::gl!(sprite.data[2]) + 8) & 0xFF);
+    crate::gl!(sprite.data[0] += 1 + (crate::gl!(sprite.data[3]) >> 2));
+    crate::gl!(sprite.data[3] += 1);
+    if crate::gl!(sprite.data[1]) != 28 {
+        crate::gl!(sprite.data[1] += 1);
     } else {
-        (*sprite).callback = Some(CutGrassSpriteCallbackEnd);
+        crate::gl!(sprite.callback = Some(CutGrassSpriteCallbackEnd));
     }
 }
-pub(crate) unsafe fn CutGrassSpriteCallbackEnd(sprite: *mut Sprite) {
+pub(crate) fn CutGrassSpriteCallbackEnd(sprite: &crate::global::Global<Sprite>) {
     for i in 1..CUT_SPRITE_ARRAY_COUNT {
         DestroySprite({
-            let gl_i2 = *(*sCutGrassSpriteArrayPtr.as_ptr()).at(i);
-            crate::gl!(&raw gSprites[gl_i2])
+            let gl_i2 = *sCutGrassSpriteArrayPtr.get().at(i);
+            crate::gl!(&gSprites[gl_i2])
         });
     }
     FieldEffectStop(
         {
             let gl_i3 = *crate::gl!(sCutGrassSpriteArrayPtr);
-            crate::gl!(&raw gSprites[gl_i3])
+            crate::gl!(&gSprites[gl_i3])
         },
         FLDEFF_CUT_GRASS,
     );
-    Free(crate::gl!(sCutGrassSpriteArrayPtr) as *mut c_void);
-    crate::gl!(sCutGrassSpriteArrayPtr = null_mut());
+    Free(crate::gl!(sCutGrassSpriteArrayPtr).cast());
+    crate::gl!(sCutGrassSpriteArrayPtr = crate::global::Link::NULL);
     ScriptUnfreezeObjectEvents();
     UnlockPlayerFieldControls();
     if IsMewPlayingHideAndSeek() == TRUE {
         ScriptContext_SetupScript(
-            (*crate::asmdata::FarawayIsland_Interior_EventScript_HideMewWhenGrassCut
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::label!(FarawayIsland_Interior_EventScript_HideMewWhenGrassCut).link(),
         );
     }
 }
-pub unsafe fn FixLongGrassMetatilesWindowTop(x: i16, y: i16) {
+pub fn FixLongGrassMetatilesWindowTop(x: i16, y: i16) {
     let metatileBehavior: u8 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8;
     if MetatileBehavior_IsLongGrass_Duplicate(metatileBehavior) != 0 {
         match GetLongGrassCaseAt(x, y + 1) {
@@ -729,7 +708,7 @@ pub unsafe fn FixLongGrassMetatilesWindowTop(x: i16, y: i16) {
         }
     }
 }
-pub unsafe fn FixLongGrassMetatilesWindowBottom(x: i16, y: i16) {
+pub fn FixLongGrassMetatilesWindowBottom(x: i16, y: i16) {
     if MapGridGetMetatileIdAt(x as i32, y as i32) == METATILE_General_Grass as i32 {
         let metatileBehavior: u8 = MapGridGetMetatileBehaviorAt(x as i32, y as i32 + 1) as u8;
         if MetatileBehavior_IsLongGrassSouthEdge(metatileBehavior) != 0 {
@@ -764,7 +743,7 @@ pub unsafe fn FixLongGrassMetatilesWindowBottom(x: i16, y: i16) {
         }
     }
 }
-pub(crate) unsafe fn StartCutTreeFieldEffect() {
+pub(crate) fn StartCutTreeFieldEffect() {
     PlaySE(SE_M_CUT);
     FieldEffectActiveListRemove(FLDEFF_USE_CUT_ON_TREE);
     ScriptContext_Enable();

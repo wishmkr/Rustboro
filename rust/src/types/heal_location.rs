@@ -15,6 +15,9 @@ pub struct HealLocation {
     pub y: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HealLocation {}
+
 unsafe impl Sync for HealLocation {}
 
 #[cfg(target_arch = "arm")]

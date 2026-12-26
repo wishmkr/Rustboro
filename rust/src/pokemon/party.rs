@@ -13,18 +13,16 @@ pub const IN_BOX_COUNT: usize = 30;
 
 /// The player's party.
 ///
-/// # Safety
+/// Relies on:
 /// No other reference to the party may be in use while the result lives.
-pub unsafe fn player_party<'a>() -> &'a mut CArray<Pokemon, PARTY_SIZE> {
-    // SAFETY: a static; exclusivity is the caller's promise.
-    unsafe { &mut *(crate::gl!(&raw @at crate::pokemon::gPlayerParty;)) }
+pub fn player_party() -> crate::global::Link<CArray<Pokemon, PARTY_SIZE>> {
+    crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
 }
 
 /// The PC's boxes.
 ///
-/// # Safety
+/// Relies on:
 /// As for [`player_party`]; the storage is set up at boot.
-pub unsafe fn pc_storage<'a>() -> &'a mut PokemonStorage {
-    // SAFETY: set up at boot; exclusivity is the caller's promise.
-    unsafe { &mut *(*crate::load_save::gPokemonStoragePtr.as_ptr()).cast::<PokemonStorage>() }
+pub fn pc_storage() -> crate::global::Link<PokemonStorage> {
+    crate::load_save::gPokemonStoragePtr.get().cast()
 }

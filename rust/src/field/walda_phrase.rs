@@ -6,6 +6,13 @@ use crate::ffi::{
     EOS, StringCompare, StringCopy, StringLength, gSpecialVar_0x8004, gSpecialVar_Result,
     gStringVar1, gStringVar2,
 };
+use crate::field_screen_effect::FieldCB_ContinueScriptHandleMusic;
+use crate::overworld::CB2_ReturnToField;
+use crate::pokemon_storage_system::IsWaldaPhraseEmpty;
+use crate::pokemon_storage_system::SetWaldaWallpaperColors;
+use crate::pokemon_storage_system::SetWaldaWallpaperIconId;
+use crate::pokemon_storage_system::SetWaldaWallpaperLockedOrUnlocked;
+use crate::pokemon_storage_system::SetWaldaWallpaperPatternId;
 
 /// Thirty-two allowed letters, so each contributes five bits.
 const BITS_PER_LETTER: usize = 5;
@@ -38,84 +45,45 @@ static WALDA_LETTERS: [u8; 1 << BITS_PER_LETTER] = [
     0xd0, 0xd1, 0xd4, 0xd6, 0xd7, 0xd8, 0xda, 0xdb, 0xdc, 0xde, 0xdf, 0xe1, 0xe2, 0xe4, 0xe5, 0xe7,
 ];
 
-type MainCallback = unsafe fn();
+type MainCallback = fn();
 
 /// `GetTrainerId` with this module's view of its types.
 #[inline]
-unsafe fn GetTrainerId(a0: *const u8) -> u16 {
-    unsafe { crate::new_game::GetTrainerId(a0 as _) as u16 }
+fn GetTrainerId(a0: crate::global::View<'_, u8>) -> u16 {
+    crate::new_game::GetTrainerId(a0 as _) as u16
 }
 /// `DoNamingScreen` with this module's view of its types.
 #[inline]
-unsafe fn DoNamingScreen(a0: u8, a1: *mut u8, a2: u16, a3: u16, a4: u32, a5: MainCallback) {
-    unsafe {
-        crate::naming_screen::DoNamingScreen(a0, a1 as _, a2, a3, a4, core::mem::transmute(a5));
+fn DoNamingScreen(
+    a0: u8,
+    a1: crate::global::Link<u8>,
+    a2: u16,
+    a3: u16,
+    a4: u32,
+    a5: MainCallback,
+) {
+    {
+        crate::naming_screen::DoNamingScreen(a0, a1 as _, a2, a3, a4, Some(a5));
     }
 }
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `CB2_ReturnToField` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ReturnToField() {
-    unsafe {
-        crate::overworld::CB2_ReturnToField();
-    }
-}
-/// `FieldCB_ContinueScriptHandleMusic` with this module's view of its types.
-#[inline]
-unsafe fn FieldCB_ContinueScriptHandleMusic() {
-    unsafe {
-        crate::field_screen_effect::FieldCB_ContinueScriptHandleMusic();
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 /// `GetWaldaPhrasePtr` with this module's view of its types.
 #[inline]
-unsafe fn GetWaldaPhrasePtr() -> *mut u8 {
-    unsafe { crate::pokemon_storage_system::GetWaldaPhrasePtr() as *mut u8 }
-}
-/// `IsWaldaPhraseEmpty` with this module's view of its types.
-#[inline]
-unsafe fn IsWaldaPhraseEmpty() -> u32 {
-    unsafe { crate::pokemon_storage_system::IsWaldaPhraseEmpty() }
+fn GetWaldaPhrasePtr() -> crate::global::Link<u8> {
+    // SAFETY: a global.
+    crate::pokemon_storage_system::GetWaldaPhrasePtr().cast()
 }
 /// `SetWaldaPhrase` with this module's view of its types.
 #[inline]
-unsafe fn SetWaldaPhrase(a0: *const u8) {
-    unsafe {
-        crate::pokemon_storage_system::SetWaldaPhrase(a0 as _);
-    }
-}
-/// `SetWaldaWallpaperPatternId` with this module's view of its types.
-#[inline]
-unsafe fn SetWaldaWallpaperPatternId(a0: u8) {
-    unsafe {
-        crate::pokemon_storage_system::SetWaldaWallpaperPatternId(a0);
-    }
-}
-/// `SetWaldaWallpaperIconId` with this module's view of its types.
-#[inline]
-unsafe fn SetWaldaWallpaperIconId(a0: u8) {
-    unsafe {
-        crate::pokemon_storage_system::SetWaldaWallpaperIconId(a0);
-    }
-}
-/// `SetWaldaWallpaperColors` with this module's view of its types.
-#[inline]
-unsafe fn SetWaldaWallpaperColors(a0: u16, a1: u16) {
-    unsafe {
-        crate::pokemon_storage_system::SetWaldaWallpaperColors(a0, a1);
-    }
-}
-/// `SetWaldaWallpaperLockedOrUnlocked` with this module's view of its types.
-#[inline]
-unsafe fn SetWaldaWallpaperLockedOrUnlocked(a0: u32) {
-    unsafe {
-        crate::pokemon_storage_system::SetWaldaWallpaperLockedOrUnlocked(a0);
+fn SetWaldaPhrase(a0: crate::global::View<'_, u8>) {
+    {
+        crate::pokemon_storage_system::SetWaldaPhrase(a0.link().cast());
     }
 }
 
@@ -199,17 +167,17 @@ fn letter_table_id(letter: u8) -> u8 {
 
 /// Builds a wallpaper from the phrase and trainer id, or reports that Walda
 /// "didn't like" the phrase.
-unsafe fn try_calculate_wallpaper(
+fn try_calculate_wallpaper(
     trainer_id: u16,
-    phrase: *const u8,
+    phrase: crate::global::View<'_, u8>,
 ) -> Option<(u16, u16, u8, u8)> {
-    if unsafe { StringLength(phrase) } as usize != WALDA_PHRASE_LENGTH {
+    if { StringLength(phrase) } as usize != WALDA_PHRASE_LENGTH {
         return None;
     }
 
     let mut letters = [0u8; WALDA_PHRASE_LENGTH];
     for i in 0..WALDA_PHRASE_LENGTH {
-        letters[i] = letter_table_id(unsafe { phrase.add(i).read() });
+        letters[i] = letter_table_id(phrase.at(i).get());
         if letters[i] as usize == WALDA_LETTERS.len() {
             return None;
         }
@@ -269,22 +237,38 @@ unsafe fn try_calculate_wallpaper(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TryBufferWaldaPhrase() -> u16 {
-    if unsafe { IsWaldaPhraseEmpty() } != 0 {
+pub fn TryBufferWaldaPhrase() -> u16 {
+    if { IsWaldaPhraseEmpty() } != 0 {
         return 0;
     }
-    let _ = unsafe { StringCopy((&raw mut gStringVar1).cast::<u8>(), GetWaldaPhrasePtr()) };
+    let _ = {
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+            GetWaldaPhrasePtr().rom(),
+        )
+    };
     1
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DoWaldaNamingScreen() {
+pub fn DoWaldaNamingScreen() {
     let buffer = (crate::gl!(&raw gStringVar2)).cast::<u8>();
-    let _ = unsafe { StringCopy(buffer, GetWaldaPhrasePtr()) };
-    unsafe {
+    let _ = {
+        StringCopy(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(buffer)
+            },
+            GetWaldaPhrasePtr().rom(),
+        )
+    };
+    {
         DoNamingScreen(
             NAMING_SCREEN_WALDA,
-            buffer,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(buffer)
+            },
             0,
             0,
             0,
@@ -293,72 +277,99 @@ pub unsafe fn DoWaldaNamingScreen() {
     };
 }
 
-unsafe fn walda_phrase_input_case(input: *mut u8) -> u16 {
-    if unsafe { input.read() } == EOS {
+fn walda_phrase_input_case(input: crate::global::Loan<'_, u8>) -> u16 {
+    if { *input } == EOS {
         return PHRASE_EMPTY;
     }
-    if unsafe { StringCompare(input, GetWaldaPhrasePtr()) } == 0 {
+    if { StringCompare(input.rom(), GetWaldaPhrasePtr().rom()) } == 0 {
         return PHRASE_NO_CHANGE;
     }
     PHRASE_CHANGED
 }
 
-unsafe fn cb2_handle_given_walda_phrase() {
+fn cb2_handle_given_walda_phrase() {
     let buffer = (crate::gl!(&raw gStringVar2)).cast::<u8>();
-    let mut case = unsafe { walda_phrase_input_case(buffer) };
+    let mut case = {
+        walda_phrase_input_case(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer)
+        })
+    };
 
     match case {
         PHRASE_EMPTY => {
             // Nothing typed: fall back to the default phrase only if there
             // is no saved one to keep.
-            if unsafe { IsWaldaPhraseEmpty() } != 0 {
-                unsafe {
-                    SetWaldaPhrase(
-                        &raw const (*(&raw const crate::data::strings::gText_Peekaboo)
-                            .cast::<u8>()),
-                    )
-                };
+            if { IsWaldaPhraseEmpty() } != 0 {
+                SetWaldaPhrase(crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_Peekaboo,
+                )));
             } else {
                 case = PHRASE_NO_CHANGE;
             }
         }
-        PHRASE_CHANGED => unsafe { SetWaldaPhrase(buffer) },
+        PHRASE_CHANGED => {
+            SetWaldaPhrase(unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(buffer)
+            })
+        }
         _ => {}
     }
-    unsafe { (&raw mut gSpecialVar_0x8004).write_volatile(case) };
-
-    let _ = unsafe { StringCopy((&raw mut gStringVar1).cast::<u8>(), GetWaldaPhrasePtr()) };
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::overworld::gFieldCallback;).cast_const())
-            .cast::<Option<MainCallback>>()
-            .cast_mut()))
-            .write(Some(FieldCB_ContinueScriptHandleMusic))
+    {
+        gSpecialVar_0x8004.write_volatile(case)
     };
-    unsafe { SetMainCallback2(CB2_ReturnToField) };
+
+    let _ = {
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+            GetWaldaPhrasePtr().rom(),
+        )
+    };
+    crate::global::Loan::to(crate::gl!(&@at crate::overworld::gFieldCallback;))
+        .cast::<Option<MainCallback>>()
+        .write(Some(FieldCB_ContinueScriptHandleMusic));
+    {
+        SetMainCallback2(CB2_ReturnToField)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TryGetWallpaperWithWaldaPhrase() -> u16 {
-    let trainer_id = unsafe {
-        GetTrainerId(
-            (*(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-                .cast::<*mut u8>()
-                .cast_mut())
-            .add(SAVE2_TRAINER_ID),
-        )
+pub fn TryGetWallpaperWithWaldaPhrase() -> u16 {
+    let trainer_id = {
+        GetTrainerId(unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
+                    .cast::<crate::global::Link<u8>>()
+                    .cast_mut())
+                .add(SAVE2_TRAINER_ID)
+                .ptr(),
+            )
+        })
     };
-    let result = unsafe { try_calculate_wallpaper(trainer_id, GetWaldaPhrasePtr()) };
+    let result = { try_calculate_wallpaper(trainer_id, GetWaldaPhrasePtr().rom()) };
 
     let success = u16::from(result.is_some());
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(success) };
+    {
+        gSpecialVar_Result.write_volatile(success)
+    };
 
     if let Some((background, foreground, icon_id, pattern_id)) = result {
-        unsafe { SetWaldaWallpaperPatternId(pattern_id) };
-        unsafe { SetWaldaWallpaperIconId(icon_id) };
-        unsafe { SetWaldaWallpaperColors(background, foreground) };
+        {
+            SetWaldaWallpaperPatternId(pattern_id)
+        };
+        {
+            SetWaldaWallpaperIconId(icon_id)
+        };
+        {
+            SetWaldaWallpaperColors(background, foreground)
+        };
     }
 
-    unsafe { SetWaldaWallpaperLockedOrUnlocked(u32::from(success)) };
+    {
+        SetWaldaWallpaperLockedOrUnlocked(u32::from(success))
+    };
     success
 }
 

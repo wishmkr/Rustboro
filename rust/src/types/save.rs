@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SaveSectorLocation {
-    pub data: *mut core::ffi::c_void,
+    pub data: crate::global::Link<u8>,
     pub size: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveSectorLocation {}
 
 unsafe impl Sync for SaveSectorLocation {}
 
@@ -26,6 +29,9 @@ pub struct SaveSector {
     pub signature: u32,
     pub counter: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveSector {}
 
 unsafe impl Sync for SaveSector {}
 

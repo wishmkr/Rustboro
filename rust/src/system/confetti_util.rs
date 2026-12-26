@@ -5,6 +5,8 @@ use crate::ffi::{
     AllocZeroed, Free, oam_shape, oam_size, set_oam_palette_num, set_oam_priority,
     set_oam_tile_num, set_oam_x, set_oam_y,
 };
+use crate::sprite::GetSpriteTileStartByTag;
+use crate::sprite::IndexOfSpritePaletteTag;
 
 const MAX_CONFETTI: u8 = 64;
 /// Confetti occupy OAM slots 64 and up.
@@ -41,7 +43,7 @@ const FLAG_DUMMIED: u8 = 1 << 2;
 const PRIORITY_SHIFT: u32 = 3;
 const PRIORITY_MASK: u8 = 0b11 << PRIORITY_SHIFT;
 
-type ConfettiCallback = unsafe fn(*mut u8);
+type ConfettiCallback = fn(crate::global::Link<u8>);
 
 /// The anonymous `{ u8 count; struct ConfettiUtil *array; }` work block.
 /// The pointer is four-byte aligned, so `array` starts at byte 4.
@@ -50,113 +52,122 @@ const WORK_ARRAY: usize = 4;
 const WORK_SIZE: usize = 8;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static WORK: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static WORK: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
-/// `GetSpriteTileStartByTag` with this module's view of its types.
-#[inline]
-unsafe fn GetSpriteTileStartByTag(a0: u16) -> u16 {
-    unsafe { crate::sprite::GetSpriteTileStartByTag(a0) }
-}
 /// `GetTilesPerImage` with this module's view of its types.
 #[inline]
-unsafe fn GetTilesPerImage(a0: u8, a1: u8) -> u8 {
-    unsafe { crate::digit_obj_util::GetTilesPerImage(a0 as _, a1 as _) }
-}
-/// `IndexOfSpritePaletteTag` with this module's view of its types.
-#[inline]
-unsafe fn IndexOfSpritePaletteTag(a0: u16) -> u8 {
-    unsafe { crate::sprite::IndexOfSpritePaletteTag(a0) }
+fn GetTilesPerImage(a0: u8, a1: u8) -> u8 {
+    crate::digit_obj_util::GetTilesPerImage(a0 as _, a1 as _)
 }
 
 #[inline]
-unsafe fn work_count() -> u8 {
-    unsafe { (*WORK.as_ptr()).add(WORK_COUNT).read_volatile() }
+fn work_count() -> u8 {
+    WORK.get().add(WORK_COUNT).read_volatile()
 }
 
 #[inline]
-unsafe fn work_array() -> *mut u8 {
-    unsafe {
-        (*WORK.as_ptr())
-            .add(WORK_ARRAY)
-            .cast::<*mut u8>()
-            .read_volatile()
-    }
+fn work_array() -> crate::global::Link<u8> {
+    WORK.get()
+        .add(WORK_ARRAY)
+        .cast::<crate::global::Link<u8>>()
+        .read_volatile()
 }
 
 #[inline]
-unsafe fn entry(index: usize) -> *mut u8 {
-    unsafe { work_array().add(index * CONFETTI_SIZE) }
+fn entry(index: usize) -> crate::global::Link<u8> {
+    work_array().add(index * CONFETTI_SIZE)
 }
 
 /// `&gMain.oamBuffer[slot + 64]`
 #[inline]
-unsafe fn oam_slot(slot: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_OAM_BUFFER_OFFSET + (slot + OAM_SLOT_BASE) * OAM_ENTRY_SIZE)
-    }
+fn oam_slot(slot: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;))
+        .cast::<u8>()
+        .add(MAIN_OAM_BUFFER_OFFSET + (slot + OAM_SLOT_BASE) * OAM_ENTRY_SIZE)
 }
 
 #[inline]
-unsafe fn copy_dummy_oam_to(destination: *mut u8) {
-    unsafe {
-        core::ptr::copy_nonoverlapping(
-            &raw const (*(&raw const crate::sprite::gDummyOamData).cast::<u8>()),
-            destination,
-            OAM_ENTRY_SIZE,
-        )
+fn copy_dummy_oam_to(destination: crate::global::Loan<'_, u8>) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(
+                &raw const (*crate::c::view::<u8, _>(&crate::sprite::gDummyOamData)),
+                destination.ptr(),
+                OAM_ENTRY_SIZE,
+            )
+        }
     };
 }
 
 #[inline]
-unsafe fn flags(index: usize) -> u8 {
-    unsafe { entry(index).add(CONFETTI_FLAGS).read_volatile() }
+fn flags(index: usize) -> u8 {
+    entry(index).add(CONFETTI_FLAGS).read_volatile()
 }
 
 #[inline]
-unsafe fn set_flag(confetti: *mut u8, flag: u8) {
-    let slot = unsafe { confetti.add(CONFETTI_FLAGS) };
-    unsafe { slot.write_volatile(slot.read_volatile() | flag) };
+fn set_flag(confetti: crate::global::Loan<'_, u8>, flag: u8) {
+    let slot = { confetti.add(CONFETTI_FLAGS) };
+    {
+        slot.write_volatile(slot.read_volatile() | flag)
+    };
 }
 
 #[inline]
-unsafe fn read_i16(confetti: *mut u8, offset: usize) -> i16 {
-    unsafe { confetti.add(offset).cast::<i16>().read_volatile() }
+fn read_i16(confetti: crate::global::Loan<'_, u8>, offset: usize) -> i16 {
+    confetti.add(offset).cast::<i16>().read_volatile()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_Init(count: u8) -> u32 {
+pub fn ConfettiUtil_Init(count: u8) -> u32 {
     if count == 0 {
         return 0;
     }
     let count = count.min(MAX_CONFETTI);
 
-    unsafe { (crate::gl!(&raw WORK)).write(AllocZeroed(WORK_SIZE as u32)) };
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null() {
-        return 0;
-    }
-
-    let array = unsafe { AllocZeroed(u32::from(count) * CONFETTI_SIZE as u32) };
-    unsafe {
-        (*WORK.as_ptr())
-            .add(WORK_ARRAY)
-            .cast::<*mut u8>()
-            .write(array)
+    {
+        crate::global::Loan::to(crate::gl!(&WORK)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(AllocZeroed(WORK_SIZE as u32))
+        })
     };
-    if array.is_null() {
-        unsafe { Free(crate::gl!(WORK)) };
-        unsafe { (crate::gl!(&raw WORK)).write(core::ptr::null_mut()) };
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() {
         return 0;
     }
 
-    unsafe { (*WORK.as_ptr()).add(WORK_COUNT).write(count) };
+    let array = { AllocZeroed(u32::from(count) * CONFETTI_SIZE as u32) };
+    WORK.get()
+        .add(WORK_ARRAY)
+        .cast::<crate::global::Link<u8>>()
+        .write({
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(array)
+            }
+        });
+    if array.is_null() {
+        {
+            Free(crate::gl!(WORK).ptr())
+        };
+        {
+            crate::global::Loan::to(crate::gl!(&WORK)).write(crate::global::Link::NULL)
+        };
+        return 0;
+    }
+
+    {
+        WORK.get().add(WORK_COUNT).write(count)
+    };
     let mut index = 0usize;
     while index < count as usize {
-        let confetti = unsafe { entry(index) };
-        unsafe { copy_dummy_oam_to(confetti.add(CONFETTI_OAM)) };
-        unsafe { set_flag(confetti, FLAG_DUMMIED) };
+        let confetti = { entry(index) };
+        {
+            copy_dummy_oam_to(confetti.at(CONFETTI_OAM))
+        };
+        {
+            set_flag(confetti, FLAG_DUMMIED)
+        };
         index += 1;
     }
 
@@ -164,85 +175,112 @@ pub unsafe fn ConfettiUtil_Init(count: u8) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_Free() -> u32 {
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null() {
+pub fn ConfettiUtil_Free() -> u32 {
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() {
         return 0;
     }
 
-    let count = unsafe { work_count() } as usize;
+    let count = { work_count() } as usize;
     let mut index = 0usize;
     while index < count {
-        unsafe { copy_dummy_oam_to(oam_slot(index)) };
+        {
+            copy_dummy_oam_to(oam_slot(index))
+        };
         index += 1;
     }
 
-    let array = unsafe { work_array() };
-    unsafe { core::ptr::write_bytes(array, 0, count * CONFETTI_SIZE) };
-    unsafe { Free(array) };
-    unsafe {
-        (*WORK.as_ptr())
-            .add(WORK_ARRAY)
-            .cast::<*mut u8>()
-            .write(core::ptr::null_mut())
+    let array = { work_array() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::write_bytes(array.ptr(), 0, count * CONFETTI_SIZE)
+        }
     };
+    {
+        Free(array.ptr())
+    };
+    WORK.get()
+        .add(WORK_ARRAY)
+        .cast::<crate::global::Link<u8>>()
+        .write(crate::global::Link::NULL);
 
-    unsafe { core::ptr::write_bytes(crate::gl!(WORK), 0, WORK_SIZE) };
-    unsafe { Free(crate::gl!(WORK)) };
-    unsafe { (crate::gl!(&raw WORK)).write(core::ptr::null_mut()) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::write_bytes(crate::gl!(WORK).ptr(), 0, WORK_SIZE)
+        }
+    };
+    {
+        Free(crate::gl!(WORK).ptr())
+    };
+    {
+        crate::global::Loan::to(crate::gl!(&WORK)).write(crate::global::Link::NULL)
+    };
 
     1
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_Update() -> u32 {
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null()
-        || unsafe { work_array() }.is_null()
+pub fn ConfettiUtil_Update() -> u32 {
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() || { work_array() }.is_null()
     {
         return 0;
     }
 
-    let count = unsafe { work_count() } as usize;
+    let count = { work_count() } as usize;
     let mut index = 0usize;
     while index < count {
-        let confetti = unsafe { entry(index) };
-        let state = unsafe { flags(index) };
+        let confetti = { entry(index) };
+        let state = { flags(index) };
         if state & FLAG_ACTIVE == 0 || state & FLAG_ALLOW_UPDATES == 0 {
             index += 1;
             continue;
         }
 
-        let callback = unsafe {
+        let callback = {
             confetti
                 .add(CONFETTI_CALLBACK)
                 .cast::<Option<ConfettiCallback>>()
                 .read()
         };
         if let Some(callback) = callback {
-            unsafe { callback(confetti) };
+            {
+                callback(confetti)
+            };
         }
 
         // The callback may have set `dummied`, so re-read the flags.
-        if unsafe { flags(index) } & FLAG_DUMMIED != 0 {
-            unsafe { copy_dummy_oam_to(oam_slot(index)) };
+        if { flags(index) } & FLAG_DUMMIED != 0 {
+            {
+                copy_dummy_oam_to(oam_slot(index))
+            };
         } else {
-            let oam = unsafe { confetti.add(CONFETTI_OAM) };
-            let y = unsafe { read_i16(confetti, CONFETTI_Y) }
-                .wrapping_add(unsafe { read_i16(confetti, CONFETTI_Y_DELTA) });
-            let x = unsafe { read_i16(confetti, CONFETTI_X) }
-                .wrapping_add(unsafe { read_i16(confetti, CONFETTI_X_DELTA) });
-            unsafe { set_oam_y(oam, y as u16) };
-            unsafe { set_oam_x(oam, x as u16) };
-            let priority = (unsafe { flags(index) } & PRIORITY_MASK) >> PRIORITY_SHIFT;
-            unsafe { set_oam_priority(oam, priority) };
-            let tile_num = unsafe {
+            let oam = { confetti.add(CONFETTI_OAM) };
+            let y = { read_i16(confetti, CONFETTI_Y) }
+                .wrapping_add(read_i16(confetti, CONFETTI_Y_DELTA));
+            let x = { read_i16(confetti, CONFETTI_X) }
+                .wrapping_add(read_i16(confetti, CONFETTI_X_DELTA));
+            {
+                set_oam_y(oam, y as u16)
+            };
+            {
+                set_oam_x(oam, x as u16)
+            };
+            let priority = ({ flags(index) } & PRIORITY_MASK) >> PRIORITY_SHIFT;
+            {
+                set_oam_priority(oam, priority)
+            };
+            let tile_num = {
                 confetti
                     .add(CONFETTI_TILE_NUM)
                     .cast::<u16>()
                     .read_volatile()
             };
-            unsafe { set_oam_tile_num(oam, tile_num) };
-            unsafe {
-                core::ptr::copy_nonoverlapping(oam.cast_const(), oam_slot(index), OAM_ENTRY_SIZE)
+            {
+                set_oam_tile_num(oam, tile_num)
+            };
+            {
+                crate::c::copy(oam_slot(index), oam, OAM_ENTRY_SIZE as u32)
             };
         }
 
@@ -252,49 +290,45 @@ pub unsafe fn ConfettiUtil_Update() -> u32 {
     1
 }
 
-unsafe fn set_anim_and_tile_num(confetti: *mut u8, anim_num: u8) -> u32 {
+fn set_anim_and_tile_num(confetti: crate::global::Loan<'_, u8>, anim_num: u8) -> u32 {
     if confetti.is_null() {
         return 0;
     }
 
-    let tile_tag = unsafe {
+    let tile_tag = {
         confetti
             .add(CONFETTI_TILE_TAG)
             .cast::<u16>()
             .read_volatile()
     };
-    let tile_start = unsafe { GetSpriteTileStartByTag(tile_tag) };
+    let tile_start = { GetSpriteTileStartByTag(tile_tag) };
     if tile_start == 0xffff {
         return 0;
     }
 
-    unsafe { confetti.add(CONFETTI_ANIM_NUM).write_volatile(anim_num) };
-    let oam = unsafe { confetti.add(CONFETTI_OAM) };
-    let per_image = unsafe { GetTilesPerImage(oam_shape(oam), oam_size(oam)) };
+    confetti.add(CONFETTI_ANIM_NUM).write_volatile(anim_num);
+    let oam = { confetti.add(CONFETTI_OAM) };
+    let per_image = { GetTilesPerImage(oam_shape(oam.rom()), oam_size(oam.rom())) };
     let tile_num = u16::from(per_image)
         .wrapping_mul(u16::from(anim_num))
         .wrapping_add(tile_start);
-    unsafe {
-        confetti
-            .add(CONFETTI_TILE_NUM)
-            .cast::<u16>()
-            .write_volatile(tile_num)
-    };
+    confetti
+        .add(CONFETTI_TILE_NUM)
+        .cast::<u16>()
+        .write_volatile(tile_num);
     1
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_SetCallback(id: u8, func: Option<ConfettiCallback>) -> u8 {
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null()
-        || id >= unsafe { work_count() }
-    {
+pub fn ConfettiUtil_SetCallback(id: u8, func: Option<ConfettiCallback>) -> u8 {
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() || id >= { work_count() } {
         return 0xff;
     }
-    if unsafe { flags(id as usize) } & FLAG_ACTIVE == 0 {
+    if { flags(id as usize) } & FLAG_ACTIVE == 0 {
         return 0xff;
     }
 
-    unsafe {
+    {
         entry(id as usize)
             .add(CONFETTI_CALLBACK)
             .cast::<Option<ConfettiCallback>>()
@@ -304,20 +338,17 @@ pub unsafe fn ConfettiUtil_SetCallback(id: u8, func: Option<ConfettiCallback>) -
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_SetData(id: u8, data_array_id: u8, data_value: i16) -> u8 {
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null()
-        || id >= unsafe { work_count() }
-    {
+pub fn ConfettiUtil_SetData(id: u8, data_array_id: u8, data_value: i16) -> u8 {
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() || id >= { work_count() } {
         return 0xff;
     }
     // The last data slot is reserved for a task id, hence the - 1.
-    if unsafe { flags(id as usize) } & FLAG_ACTIVE == 0
-        || data_array_id as usize > CONFETTI_DATA_COUNT - 1
+    if { flags(id as usize) } & FLAG_ACTIVE == 0 || data_array_id as usize > CONFETTI_DATA_COUNT - 1
     {
         return 0xff;
     }
 
-    unsafe {
+    {
         entry(id as usize)
             .add(CONFETTI_DATA + data_array_id as usize * 2)
             .cast::<i16>()
@@ -327,8 +358,8 @@ pub unsafe fn ConfettiUtil_SetData(id: u8, data_array_id: u8, data_value: i16) -
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_AddNew(
-    oam: *const u8,
+pub fn ConfettiUtil_AddNew(
+    oam: crate::global::View<'_, u8>,
     tile_tag: u16,
     pal_tag: u16,
     x: i16,
@@ -336,19 +367,37 @@ pub unsafe fn ConfettiUtil_AddNew(
     anim_num: u8,
     priority: u8,
 ) -> u8 {
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null() || oam.is_null() {
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() || oam.is_null() {
         return 0xff;
     }
 
-    let count = unsafe { work_count() } as usize;
+    let count = { work_count() } as usize;
     let mut confetti = core::ptr::null_mut::<u8>();
     let mut index = 0usize;
     while index < count {
-        if unsafe { flags(index) } & FLAG_ACTIVE == 0 {
-            confetti = unsafe { entry(index) };
-            unsafe { core::ptr::write_bytes(confetti, 0, CONFETTI_SIZE) };
-            unsafe { confetti.add(CONFETTI_ID).write_volatile(index as u8) };
-            unsafe { set_flag(confetti, FLAG_ACTIVE | FLAG_ALLOW_UPDATES) };
+        if { flags(index) } & FLAG_ACTIVE == 0 {
+            confetti = (entry(index)).ptr();
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    core::ptr::write_bytes(confetti, 0, CONFETTI_SIZE)
+                }
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    confetti.add(CONFETTI_ID).write_volatile(index as u8)
+                }
+            };
+            {
+                set_flag(
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(confetti)
+                    },
+                    FLAG_ACTIVE | FLAG_ALLOW_UPDATES,
+                )
+            };
             break;
         }
         index += 1;
@@ -358,50 +407,129 @@ pub unsafe fn ConfettiUtil_AddNew(
         return 0xff;
     }
 
-    unsafe { core::ptr::copy_nonoverlapping(oam, confetti.add(CONFETTI_OAM), OAM_ENTRY_SIZE) };
-    unsafe {
-        confetti
-            .add(CONFETTI_TILE_TAG)
-            .cast::<u16>()
-            .write_volatile(tile_tag)
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(oam.as_ptr(), confetti.add(CONFETTI_OAM), OAM_ENTRY_SIZE)
+        }
     };
-    unsafe {
-        confetti
-            .add(CONFETTI_PAL_TAG)
-            .cast::<u16>()
-            .write_volatile(pal_tag)
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            confetti
+                .add(CONFETTI_TILE_TAG)
+                .cast::<u16>()
+                .write_volatile(tile_tag)
+        }
     };
-    unsafe { confetti.add(CONFETTI_X).cast::<i16>().write_volatile(x) };
-    unsafe { confetti.add(CONFETTI_Y).cast::<i16>().write_volatile(y) };
-    unsafe { set_oam_palette_num(confetti.add(CONFETTI_OAM), IndexOfSpritePaletteTag(pal_tag)) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            confetti
+                .add(CONFETTI_PAL_TAG)
+                .cast::<u16>()
+                .write_volatile(pal_tag)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            confetti.add(CONFETTI_X).cast::<i16>().write_volatile(x)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            confetti.add(CONFETTI_Y).cast::<i16>().write_volatile(y)
+        }
+    };
+    {
+        set_oam_palette_num(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(confetti.add(CONFETTI_OAM))
+            },
+            IndexOfSpritePaletteTag(pal_tag),
+        )
+    };
 
     if priority < 4 {
-        let slot = unsafe { confetti.add(CONFETTI_FLAGS) };
-        let current = unsafe { slot.read_volatile() } & !PRIORITY_MASK;
-        unsafe { slot.write_volatile(current | (priority << PRIORITY_SHIFT)) };
-        unsafe { set_oam_priority(confetti.add(CONFETTI_OAM), priority) };
+        let slot = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                confetti.add(CONFETTI_FLAGS)
+            }
+        };
+        let current = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                slot.read_volatile()
+            }
+        } & !PRIORITY_MASK;
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                slot.write_volatile(current | (priority << PRIORITY_SHIFT))
+            }
+        };
+        {
+            set_oam_priority(
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(confetti.add(CONFETTI_OAM))
+                },
+                priority,
+            )
+        };
     }
 
-    let _ = unsafe { set_anim_and_tile_num(confetti, anim_num) };
+    let _ = {
+        set_anim_and_tile_num(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(confetti)
+            },
+            anim_num,
+        )
+    };
 
-    unsafe { confetti.add(CONFETTI_ID).read_volatile() }
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            confetti.add(CONFETTI_ID).read_volatile()
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConfettiUtil_Remove(id: u8) -> u8 {
+pub fn ConfettiUtil_Remove(id: u8) -> u8 {
     // The original does not range-check `id` here, only the work block.
-    if unsafe { (crate::gl!(&raw WORK).cast_const()).read() }.is_null()
-        || unsafe { flags(id as usize) } & FLAG_ACTIVE == 0
+    if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() || { flags(id as usize) }
+        & FLAG_ACTIVE
+        == 0
     {
         return 0xff;
     }
 
-    let confetti = unsafe { entry(id as usize) };
-    unsafe { core::ptr::write_bytes(confetti, 0, CONFETTI_SIZE) };
-    unsafe { set_oam_y(confetti.add(CONFETTI_OAM), DISPLAY_HEIGHT) };
-    unsafe { set_oam_x(confetti.add(CONFETTI_OAM), DISPLAY_WIDTH) };
-    unsafe { set_flag(confetti, FLAG_DUMMIED) };
-    unsafe { copy_dummy_oam_to(oam_slot(id as usize)) };
+    let confetti = { entry(id as usize) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::write_bytes(confetti.ptr(), 0, CONFETTI_SIZE)
+        }
+    };
+    {
+        set_oam_y(confetti.add(CONFETTI_OAM), DISPLAY_HEIGHT)
+    };
+    {
+        set_oam_x(confetti.add(CONFETTI_OAM), DISPLAY_WIDTH)
+    };
+    {
+        set_flag(confetti, FLAG_DUMMIED)
+    };
+    {
+        copy_dummy_oam_to(oam_slot(id as usize))
+    };
     id
 }
 

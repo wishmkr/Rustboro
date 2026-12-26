@@ -15,13 +15,17 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::CopyToBgTilemapBuffer;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     CopyBgTilemapBufferToVram, FillBgTilemapBufferRect_Palette0, ResetBgsAndClearDma3BusyFlags,
     ShowBg, UnsetBgTilemapBuffer,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -30,7 +34,6 @@ use crate::easy_chat::{ConvertEasyChatWordsToString, CopyEasyChatWord};
 use crate::gpu_regs::SetGpuReg;
 use crate::international_string_util::ConvertInternationalPlayerName;
 use crate::international_string_util::GetStringCenterAlignXOffset;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::mail_data::MailSpeciesToSpecies;
 use crate::menu::{
     AddTextPrinterParameterized3, DecompressAndCopyTileDataToVram,
@@ -48,6 +51,7 @@ use crate::pokemon_icon::{
     GetIconSpeciesNoPersonality, LoadMonIconPalette,
 };
 use crate::scanline_effect::ScanlineEffect_Stop;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -58,47 +62,25 @@ use crate::task::ResetTasks;
 use crate::text::{DeactivateAllTextPrinters, RunTextPrinters};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 // Data tables (translate with cdata.py): sBgTemplates sWindowTemplates sTextColors sBgColors sMailGraphics sLineLayouts_Wide sMailLayouts_Wide sLineLayouts_Tall sMailLayouts_Tall
 
@@ -108,9 +90,9 @@ unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
 pub struct MailRead {
     pub message: CArray<CArray<u8, 64>, 8>,
     pub playerName: CArray<u8, 12>,
-    pub exitCallback: Option<unsafe fn()>,
-    pub callback: Option<unsafe fn()>,
-    pub mail: *mut Mail,
+    pub exitCallback: Option<fn()>,
+    pub callback: Option<fn()>,
+    pub mail: crate::global::Link<Mail>,
     pub hasText: u8,
     pub signatureWidth: u8,
     pub mailType: u8,
@@ -118,12 +100,17 @@ pub struct MailRead {
     pub monIconSpriteId: u8,
     pub language: u8,
     pub international: u8,
-    pub parserSingle: Option<unsafe fn(*mut u8, u16) -> *mut u8>,
-    pub parserMultiple: Option<unsafe fn(*mut u8, *mut u16, u16, u16) -> *mut u8>,
-    pub layout: *mut MailLayout,
+    pub parserSingle: Option<fn(crate::global::Link<u8>, u16) -> crate::global::Link<u8>>,
+    pub parserMultiple: Option<
+        fn(crate::global::Link<u8>, crate::global::Link<u16>, u16, u16) -> crate::global::Link<u8>,
+    >,
+    pub layout: crate::global::Link<MailLayout>,
     pub bg1TilemapBuffer: CArray<u8, 4096>,
     pub bg2TilemapBuffer: CArray<u8, 4096>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MailRead {}
 
 unsafe impl Sync for MailRead {}
 
@@ -136,8 +123,11 @@ pub struct MailLayout {
     pub signatureWidth: u8,
     pub wordsYPos: u8,
     pub wordsXPos: u8,
-    pub lines: *mut MailLineLayout,
+    pub lines: crate::global::Link<MailLineLayout>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MailLayout {}
 
 unsafe impl Sync for MailLayout {}
 
@@ -145,13 +135,16 @@ unsafe impl Sync for MailLayout {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MailGraphics {
-    pub palette: *mut u16,
-    pub tiles: *mut u32,
-    pub tileMap: *mut u32,
+    pub palette: crate::global::Link<u16>,
+    pub tiles: crate::global::Link<u32>,
+    pub tileMap: crate::global::Link<u32>,
     pub unused: u32,
     pub textColor: u16,
     pub textShadow: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MailGraphics {}
 
 unsafe impl Sync for MailGraphics {}
 
@@ -162,6 +155,9 @@ pub struct MailLineLayout {
     bits_0: u8,
     pub height: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MailLineLayout {}
 
 impl MailLineLayout {
     #[inline(always)]
@@ -181,6 +177,9 @@ impl MailLineLayout {
         self.bits_0 = (self.bits_0 & !(0x3f << 2)) | ((v & 0x3f) << 2);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for MailLineLayout {}
 
 unsafe impl Sync for MailLineLayout {}
 
@@ -245,92 +244,98 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
     Table((&raw const crate::data::mail::sWindowTemplates).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMailRead: crate::global::Global<*mut MailRead> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMailRead: crate::global::Slot<MailRead> = crate::global::Slot::new();
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetOverworldTextboxPalettePtr` with this module's view of its types.
 #[inline]
-fn GetOverworldTextboxPalettePtr() -> *mut u16 {
-    unsafe { crate::text_window::GetOverworldTextboxPalettePtr() as *mut u16 }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetOverworldTextboxPalettePtr() -> crate::global::Link<u16> {
+    // SAFETY: a table in ROM.
+    crate::text_window::GetOverworldTextboxPalettePtr()
+        .link()
+        .cast()
 }
 
-pub unsafe fn ReadMail(mail: *mut Mail, exitCallback: Option<unsafe fn()>, mut hasText: u8) {
+pub fn ReadMail(mail: crate::global::Ref<Mail>, exitCallback: Option<fn()>, mut hasText: u8) {
     let mut buffer: CArray<u16, 2> = zeroed();
     let mut species: u16 = 0;
-    crate::gl!(sMailRead = AllocZeroed(8748) as *mut MailRead);
-    (*crate::gl!(sMailRead)).language = GAME_LANGUAGE;
-    (*crate::gl!(sMailRead)).international = TRUE;
-    (*crate::gl!(sMailRead)).parserSingle = Some(CopyEasyChatWord);
-    (*crate::gl!(sMailRead)).parserMultiple = Some(ConvertEasyChatWordsToString);
-    if (*mail).itemId == ITEM_ORANGE_MAIL
-        || (*mail).itemId == ITEM_HARBOR_MAIL
-        || (*mail).itemId == ITEM_GLITTER_MAIL
-        || (*mail).itemId == ITEM_MECH_MAIL
-        || (*mail).itemId == ITEM_WOOD_MAIL
-        || (*mail).itemId == ITEM_WAVE_MAIL
-        || (*mail).itemId == ITEM_BEAD_MAIL
-        || (*mail).itemId == ITEM_SHADOW_MAIL
-        || (*mail).itemId == ITEM_TROPIC_MAIL
-        || (*mail).itemId == ITEM_DREAM_MAIL
-        || (*mail).itemId == ITEM_FAB_MAIL
-        || (*mail).itemId == ITEM_RETRO_MAIL
+    sMailRead.alloc_zeroed(8748);
+    crate::gl!((sMailRead.r()).language = GAME_LANGUAGE);
+    crate::gl!((sMailRead.r()).international = TRUE);
+    crate::gl!((sMailRead.r()).parserSingle = Some(CopyEasyChatWord));
+    crate::gl!((sMailRead.r()).parserMultiple = Some(ConvertEasyChatWordsToString));
+    if crate::gl!(mail.itemId) == ITEM_ORANGE_MAIL
+        || crate::gl!(mail.itemId) == ITEM_HARBOR_MAIL
+        || crate::gl!(mail.itemId) == ITEM_GLITTER_MAIL
+        || crate::gl!(mail.itemId) == ITEM_MECH_MAIL
+        || crate::gl!(mail.itemId) == ITEM_WOOD_MAIL
+        || crate::gl!(mail.itemId) == ITEM_WAVE_MAIL
+        || crate::gl!(mail.itemId) == ITEM_BEAD_MAIL
+        || crate::gl!(mail.itemId) == ITEM_SHADOW_MAIL
+        || crate::gl!(mail.itemId) == ITEM_TROPIC_MAIL
+        || crate::gl!(mail.itemId) == ITEM_DREAM_MAIL
+        || crate::gl!(mail.itemId) == ITEM_FAB_MAIL
+        || crate::gl!(mail.itemId) == ITEM_RETRO_MAIL
     {
-        (*crate::gl!(sMailRead)).mailType = (*mail).itemId as u8 - ITEM_ORANGE_MAIL as u8;
+        crate::gl!(
+            (sMailRead.r()).mailType = crate::gl!(mail.itemId) as u8 - ITEM_ORANGE_MAIL as u8
+        );
     } else {
-        (*crate::gl!(sMailRead)).mailType = 0;
+        crate::gl!((sMailRead.r()).mailType = 0);
         hasText = FALSE;
     }
-    match (*crate::gl!(sMailRead)).international {
+    match crate::gl!((sMailRead.r()).international) {
         TRUE => {
-            (*crate::gl!(sMailRead)).layout =
-                (&raw const sMailLayouts_Tall[(*crate::gl!(sMailRead)).mailType]).cast_mut();
+            crate::gl!(
+                (sMailRead.r()).layout = crate::global::Rom::of(
+                    &sMailLayouts_Tall[crate::gl!((sMailRead.r()).mailType)]
+                )
+                .link()
+            );
         }
         _ => {
-            (*crate::gl!(sMailRead)).layout =
-                (&raw const sMailLayouts_Wide[(*crate::gl!(sMailRead)).mailType]).cast_mut();
+            crate::gl!(
+                (sMailRead.r()).layout = crate::global::Rom::of(
+                    &sMailLayouts_Wide[crate::gl!((sMailRead.r()).mailType)]
+                )
+                .link()
+            );
         }
     }
-    species = MailSpeciesToSpecies((*mail).species, buffer.as_mut_ptr());
+    species = MailSpeciesToSpecies(
+        crate::gl!(mail.species),
+        crate::global::Loan::items(&mut buffer),
+    );
     if species > SPECIES_NONE && species < NUM_SPECIES {
-        match (*crate::gl!(sMailRead)).mailType {
+        match crate::gl!((sMailRead.r()).mailType) {
             6 => {
-                (*crate::gl!(sMailRead)).iconType = ICON_TYPE_BEAD;
+                crate::gl!((sMailRead.r()).iconType = ICON_TYPE_BEAD);
             }
             9 => {
-                (*crate::gl!(sMailRead)).iconType = ICON_TYPE_DREAM;
+                crate::gl!((sMailRead.r()).iconType = ICON_TYPE_DREAM);
             }
             _ => {
-                (*crate::gl!(sMailRead)).iconType = ICON_TYPE_NONE;
+                crate::gl!((sMailRead.r()).iconType = ICON_TYPE_NONE);
             }
         }
     } else {
-        (*crate::gl!(sMailRead)).iconType = ICON_TYPE_NONE;
+        crate::gl!((sMailRead.r()).iconType = ICON_TYPE_NONE);
     }
-    (*crate::gl!(sMailRead)).mail = mail;
-    (*crate::gl!(sMailRead)).exitCallback = exitCallback;
-    (*crate::gl!(sMailRead)).hasText = hasText;
+    crate::gl!((sMailRead.r()).mail = crate::global::Loan::to(mail));
+    crate::gl!((sMailRead.r()).exitCallback = exitCallback);
+    crate::gl!((sMailRead.r()).hasText = hasText);
     SetMainCallback2(Some(CB2_InitMailRead));
 }
-unsafe fn MailReadBuildGraphics() -> u8 {
+fn MailReadBuildGraphics() -> u8 {
     let mut icon: u16 = 0;
     match crate::gl!(gMain.state) {
         0 => {
@@ -340,10 +345,10 @@ unsafe fn MailReadBuildGraphics() -> u8 {
         }
         1 => {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                OAM as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(OAM as usize).cast(),
                 0x1000200,
             );
         }
@@ -372,24 +377,24 @@ unsafe fn MailReadBuildGraphics() -> u8 {
         }
         6 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 3);
             SetBgTilemapBuffer(
                 1,
-                (*crate::gl!(sMailRead)).bg1TilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMailRead.r()).bg1TilemapBuffer[0])).cast(),
             );
             SetBgTilemapBuffer(
                 2,
-                (*crate::gl!(sMailRead)).bg2TilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMailRead.r()).bg2TilemapBuffer[0])).cast(),
             );
         }
         7 => {
-            InitWindows(sWindowTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
             DeactivateAllTextPrinters();
         }
         8 => {
             DecompressAndCopyTileDataToVram(
                 1,
-                sMailGraphics[(*crate::gl!(sMailRead)).mailType].tiles as *mut c_void,
+                (sMailGraphics[crate::gl!((sMailRead.r()).mailType)].tiles).cast(),
                 0,
                 0,
                 0,
@@ -405,7 +410,9 @@ unsafe fn MailReadBuildGraphics() -> u8 {
             FillBgTilemapBufferRect_Palette0(2, 1, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
             CopyToBgTilemapBuffer(
                 1,
-                sMailGraphics[(*crate::gl!(sMailRead)).mailType].tileMap as *mut c_void,
+                (sMailGraphics[crate::gl!((sMailRead.r()).mailType)].tileMap)
+                    .rom()
+                    .cast(),
                 0,
                 0,
             );
@@ -416,46 +423,52 @@ unsafe fn MailReadBuildGraphics() -> u8 {
             CopyBgTilemapBufferToVram(2);
         }
         12 => {
-            LoadPalette(GetOverworldTextboxPalettePtr() as *mut c_void, 240, 32);
+            LoadPalette(GetOverworldTextboxPalettePtr().cast(), 240, 32);
             crate::gl!(
                 gPlttBufferUnfaded[250] =
-                    sMailGraphics[(*crate::gl!(sMailRead)).mailType].textColor
+                    sMailGraphics[crate::gl!((sMailRead.r()).mailType)].textColor
             );
             crate::gl!(
-                gPlttBufferFaded[250] = sMailGraphics[(*crate::gl!(sMailRead)).mailType].textColor
+                gPlttBufferFaded[250] =
+                    sMailGraphics[crate::gl!((sMailRead.r()).mailType)].textColor
             );
             crate::gl!(
                 gPlttBufferUnfaded[251] =
-                    sMailGraphics[(*crate::gl!(sMailRead)).mailType].textShadow
+                    sMailGraphics[crate::gl!((sMailRead.r()).mailType)].textShadow
             );
             crate::gl!(
-                gPlttBufferFaded[251] = sMailGraphics[(*crate::gl!(sMailRead)).mailType].textShadow
+                gPlttBufferFaded[251] =
+                    sMailGraphics[crate::gl!((sMailRead.r()).mailType)].textShadow
             );
             LoadPalette(
-                sMailGraphics[(*crate::gl!(sMailRead)).mailType].palette as *mut c_void,
+                (sMailGraphics[crate::gl!((sMailRead.r()).mailType)].palette).cast(),
                 0,
                 32,
             );
             crate::gl!(
-                gPlttBufferUnfaded[10] = sBgColors[(*crate::gl!(gSaveBlock2Ptr)).playerGender][0]
+                gPlttBufferUnfaded[10] =
+                    sBgColors[crate::gl!((crate::save_blocks::save2()).playerGender)][0]
             );
             crate::gl!(
-                gPlttBufferFaded[10] = sBgColors[(*crate::gl!(gSaveBlock2Ptr)).playerGender][0]
+                gPlttBufferFaded[10] =
+                    sBgColors[crate::gl!((crate::save_blocks::save2()).playerGender)][0]
             );
             crate::gl!(
-                gPlttBufferUnfaded[11] = sBgColors[(*crate::gl!(gSaveBlock2Ptr)).playerGender][1]
+                gPlttBufferUnfaded[11] =
+                    sBgColors[crate::gl!((crate::save_blocks::save2()).playerGender)][1]
             );
             crate::gl!(
-                gPlttBufferFaded[11] = sBgColors[(*crate::gl!(gSaveBlock2Ptr)).playerGender][1]
+                gPlttBufferFaded[11] =
+                    sBgColors[crate::gl!((crate::save_blocks::save2()).playerGender)][1]
             );
         }
         13 => {
-            if (*crate::gl!(sMailRead)).hasText != 0 {
+            if crate::gl!((sMailRead.r()).hasText) != 0 {
                 BufferMailText();
             }
         }
         14 => {
-            if (*crate::gl!(sMailRead)).hasText != 0 {
+            if crate::gl!((sMailRead.r()).hasText) != 0 {
                 PrintMailText();
                 RunTextPrinters();
             }
@@ -467,20 +480,36 @@ unsafe fn MailReadBuildGraphics() -> u8 {
         }
         16 => {
             SetVBlankCallback(Some(VBlankCB_MailRead));
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
         }
         17 => {
-            icon = GetIconSpeciesNoPersonality((*(*crate::gl!(sMailRead)).mail).species);
-            match (*crate::gl!(sMailRead)).iconType {
+            icon = GetIconSpeciesNoPersonality((*crate::gl!((sMailRead.r()).mail)).species);
+            match crate::gl!((sMailRead.r()).iconType) {
                 ICON_TYPE_BEAD => {
                     LoadMonIconPalette(icon);
-                    (*crate::gl!(sMailRead)).monIconSpriteId =
-                        CreateMonIconNoPersonality(icon, Some(SpriteCallbackDummy), 96, 128, 0, 0);
+                    crate::gl!(
+                        (sMailRead.r()).monIconSpriteId = CreateMonIconNoPersonality(
+                            icon,
+                            Some(SpriteCallbackDummy),
+                            96,
+                            128,
+                            0,
+                            0
+                        )
+                    );
                 }
                 ICON_TYPE_DREAM => {
                     LoadMonIconPalette(icon);
-                    (*crate::gl!(sMailRead)).monIconSpriteId =
-                        CreateMonIconNoPersonality(icon, Some(SpriteCallbackDummy), 40, 128, 0, 0);
+                    crate::gl!(
+                        (sMailRead.r()).monIconSpriteId = CreateMonIconNoPersonality(
+                            icon,
+                            Some(SpriteCallbackDummy),
+                            40,
+                            128,
+                            0,
+                            0
+                        )
+                    );
                 }
                 _ => {}
             }
@@ -491,8 +520,8 @@ unsafe fn MailReadBuildGraphics() -> u8 {
             ShowBg(1);
             ShowBg(2);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
-            (*crate::gl!(sMailRead)).callback = Some(CB2_WaitForPaletteExitOnKeyPress);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
+            crate::gl!((sMailRead.r()).callback = Some(CB2_WaitForPaletteExitOnKeyPress));
             return TRUE;
         }
         _ => {
@@ -502,7 +531,7 @@ unsafe fn MailReadBuildGraphics() -> u8 {
     crate::gl!(gMain.state += 1);
     FALSE
 }
-pub(crate) unsafe fn CB2_InitMailRead() {
+pub(crate) fn CB2_InitMailRead() {
     loop {
         if MailReadBuildGraphics() == TRUE {
             SetMainCallback2(Some(CB2_MailRead));
@@ -513,38 +542,54 @@ pub(crate) unsafe fn CB2_InitMailRead() {
         }
     }
 }
-unsafe fn BufferMailText() {
+fn BufferMailText() {
     let mut numWords: u8 = 0;
     let mut i: u16 = 0;
-    while i < (*(*crate::gl!(sMailRead)).layout).numLines as u16 {
+    while i < (*crate::gl!((sMailRead.r()).layout)).numLines as u16 {
         ConvertEasyChatWordsToString(
-            (*crate::gl!(sMailRead)).message[i].as_mut_ptr(),
-            &raw mut (*(*crate::gl!(sMailRead)).mail).words[numWords],
-            (*(*(*crate::gl!(sMailRead)).layout).lines.at(i)).numEasyChatWords() as u16,
+            crate::global::Loan::to(crate::gl!(&(sMailRead.r()).message[i][0])),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    &raw mut (*crate::gl!((sMailRead.r()).mail)).words[numWords],
+                )
+            },
+            (*(*crate::gl!((sMailRead.r()).layout)).lines.at(i)).numEasyChatWords() as u16,
             1,
         );
-        numWords += (*(*(*crate::gl!(sMailRead)).layout).lines.at(i)).numEasyChatWords();
+        numWords += (*(*crate::gl!((sMailRead.r()).layout)).lines.at(i)).numEasyChatWords();
         i += 1;
     }
-    let ptr: *mut u8 = StringCopy(
-        (*crate::gl!(sMailRead)).playerName.as_mut_ptr(),
-        (*(*crate::gl!(sMailRead)).mail).playerName.as_mut_ptr(),
+    let ptr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::to(crate::gl!(&(sMailRead.r()).playerName[0])),
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new((*crate::gl!((sMailRead.r()).mail)).playerName.as_mut_ptr())
+        },
     );
-    if (*crate::gl!(sMailRead)).international == 0 {
+    if crate::gl!((sMailRead.r()).international) == 0 {
         StringCopy(
             ptr,
-            (*(&raw const crate::data::strings::gText_FromSpace).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_FromSpace),
         );
-        (*crate::gl!(sMailRead)).signatureWidth = (*(*crate::gl!(sMailRead)).layout).signatureWidth
-            - (StringLength((*crate::gl!(sMailRead)).playerName.as_mut_ptr()) as u8 * 8 - 96);
+        crate::gl!(
+            (sMailRead.r()).signatureWidth = (*crate::gl!((sMailRead.r()).layout)).signatureWidth
+                - (StringLength(crate::global::View::of_cell(crate::gl!(
+                    &(sMailRead.r()).playerName[0]
+                ))) as u8
+                    * 8
+                    - 96)
+        );
     } else {
-        ConvertInternationalPlayerName((*crate::gl!(sMailRead)).playerName.as_mut_ptr());
-        (*crate::gl!(sMailRead)).signatureWidth = (*(*crate::gl!(sMailRead)).layout).signatureWidth;
+        ConvertInternationalPlayerName(crate::global::Loan::to(crate::gl!(
+            &(sMailRead.r()).playerName[0]
+        )));
+        crate::gl!(
+            (sMailRead.r()).signatureWidth = (*crate::gl!((sMailRead.r()).layout)).signatureWidth
+        );
     }
 }
-unsafe fn PrintMailText() {
+fn PrintMailText() {
     let mut signature: CArray<u8, 32> = zeroed();
     let mut y: u8 = 0;
     PutWindowTilemap(0);
@@ -552,97 +597,101 @@ unsafe fn PrintMailText() {
     FillWindowPixelBuffer(0, 0);
     FillWindowPixelBuffer(1, 0);
     let mut i: u16 = 0;
-    while i < (*(*crate::gl!(sMailRead)).layout).numLines as u16 {
+    while i < (*crate::gl!((sMailRead.r()).layout)).numLines as u16 {
         'l1: {
-            if (*crate::gl!(sMailRead)).message[i][0] == EOS
-                || (*crate::gl!(sMailRead)).message[i][0] == 0x00
+            if crate::gl!((sMailRead.r()).message[i][0]) == EOS
+                || crate::gl!((sMailRead.r()).message[i][0]) == 0x00
             {
                 break 'l1;
             }
             AddTextPrinterParameterized3(
                 0,
                 FONT_NORMAL,
-                (*(*(*crate::gl!(sMailRead)).layout).lines.at(i)).xOffset()
-                    + (*(*crate::gl!(sMailRead)).layout).wordsXPos,
-                y + (*(*crate::gl!(sMailRead)).layout).wordsYPos,
-                sTextColors.as_ptr().cast_mut(),
+                (*(*crate::gl!((sMailRead.r()).layout)).lines.at(i)).xOffset()
+                    + (*crate::gl!((sMailRead.r()).layout)).wordsXPos,
+                y + (*crate::gl!((sMailRead.r()).layout)).wordsYPos,
+                crate::global::Link::first(&sTextColors),
                 0,
-                (*crate::gl!(sMailRead)).message[i].as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sMailRead.r()).message[i][0])),
             );
-            y += (*(*(*crate::gl!(sMailRead)).layout).lines.at(i)).height;
+            y += (*(*crate::gl!((sMailRead.r()).layout)).lines.at(i)).height;
         }
         i += 1;
     }
-    let bufptr: *mut u8 = StringCopy(
-        signature.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_FromSpace).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+    let bufptr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::items(&mut signature),
+        crate::global::Rom::table(&crate::data::strings::gText_FromSpace),
     );
-    StringCopy(bufptr, (*crate::gl!(sMailRead)).playerName.as_mut_ptr());
+    StringCopy(
+        bufptr,
+        crate::global::View::of_cell(crate::gl!(&(sMailRead.r()).playerName[0])),
+    );
     let box_x: i32 = GetStringCenterAlignXOffset(
         FONT_NORMAL as i32,
-        signature.as_mut_ptr(),
-        (*crate::gl!(sMailRead)).signatureWidth as i32,
+        crate::global::Loan::items(&mut signature).rom(),
+        crate::gl!((sMailRead.r()).signatureWidth) as i32,
     ) + 104;
-    let box_y: i32 = (*(*crate::gl!(sMailRead)).layout).signatureYPos as i32 + 88;
+    let box_y: i32 = (*crate::gl!((sMailRead.r()).layout)).signatureYPos as i32 + 88;
     AddTextPrinterParameterized3(
         0,
         FONT_NORMAL,
         box_x as u8,
         box_y as u8,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
-        signature.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(signature.as_mut_ptr())
+        },
     );
     CopyWindowToVram(0, COPYWIN_FULL);
     CopyWindowToVram(1, COPYWIN_FULL);
 }
-pub(crate) unsafe fn VBlankCB_MailRead() {
+pub(crate) fn VBlankCB_MailRead() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_MailRead() {
-    if (*crate::gl!(sMailRead)).iconType != ICON_TYPE_NONE {
+pub(crate) fn CB2_MailRead() {
+    if crate::gl!((sMailRead.r()).iconType) != ICON_TYPE_NONE {
         AnimateSprites();
         BuildOamBuffer();
     }
-    (*crate::gl!(sMailRead)).callback.unwrap_unchecked()();
+    crate::gl!((sMailRead.r()).callback).unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn CB2_WaitForPaletteExitOnKeyPress() {
+pub(crate) fn CB2_WaitForPaletteExitOnKeyPress() {
     if UpdatePaletteFade() == 0 {
-        (*crate::gl!(sMailRead)).callback = Some(CB2_ExitOnKeyPress);
+        crate::gl!((sMailRead.r()).callback = Some(CB2_ExitOnKeyPress));
     }
 }
-pub(crate) unsafe fn CB2_ExitOnKeyPress() {
+pub(crate) fn CB2_ExitOnKeyPress() {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-        (*crate::gl!(sMailRead)).callback = Some(CB2_ExitMailReadFreeVars);
+        crate::gl!((sMailRead.r()).callback = Some(CB2_ExitMailReadFreeVars));
     }
 }
-pub(crate) unsafe fn CB2_ExitMailReadFreeVars() {
+pub(crate) fn CB2_ExitMailReadFreeVars() {
     if UpdatePaletteFade() == 0 {
-        SetMainCallback2((*crate::gl!(sMailRead)).exitCallback);
-        match (*crate::gl!(sMailRead)).iconType {
+        SetMainCallback2(crate::gl!((sMailRead.r()).exitCallback));
+        match crate::gl!((sMailRead.r()).iconType) {
             ICON_TYPE_BEAD | ICON_TYPE_DREAM => {
                 FreeMonIconPalette(GetIconSpeciesNoPersonality(
-                    (*(*crate::gl!(sMailRead)).mail).species,
+                    (*crate::gl!((sMailRead.r()).mail)).species,
                 ));
                 FreeAndDestroyMonIconSprite({
-                    let gl_i0 = (*crate::gl!(sMailRead)).monIconSpriteId;
-                    crate::gl!(&raw gSprites[gl_i0])
+                    let gl_i0 = crate::gl!((sMailRead.r()).monIconSpriteId);
+                    crate::gl!(&gSprites[gl_i0])
                 });
             }
             _ => {}
         }
-        memset(crate::gl!(sMailRead) as *mut u8, 0, 8748);
+        crate::c::fill(sMailRead.link().cast::<u8>(), 0, 8748);
         ResetPaletteFade();
         UnsetBgTilemapBuffer(0);
         UnsetBgTilemapBuffer(1);
         ResetBgsAndClearDma3BusyFlags(0);
         FreeAllWindowBuffers();
-        Free(crate::gl!(sMailRead) as *mut c_void);
-        crate::gl!(sMailRead = null_mut());
+        Free(sMailRead.link().cast());
+        sMailRead.clear();
     }
 }

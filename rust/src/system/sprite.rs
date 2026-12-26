@@ -1,15 +1,22 @@
 //! Sprites: the object layer, its animation state machines and the OAM
 //! buffer that is shipped to hardware every frame.
 //!
-//! `struct Sprite` is 68 bytes of mixed pointers and bitfields shared with C,
-//! so it is reached through byte offsets rather than a Rust struct: a Rust
-//! mirror would be wider on a 64-bit host and the offsets would drift.
+//! A sprite is handled as a `Ref<Sprite>`, a cell in `gSprites`. The tables
+//! it points to (animations, images, template, subsprites) are `Rom<T>`s:
+//! whoever makes one promises that it points to such a table. As in C, the
+//! indices into them are the game's and are not checked.
 
-use crate::ffi::{
-    AnimCmd, CpuSet, OamData, RomBytes, RomPtr, SpriteCallback, SpriteTemplate, oam_attr,
-    set_oam_palette_num, set_oam_priority, set_oam_tile_num, set_oam_x, set_oam_y,
+#![allow(dangerous_implicit_autorefs)]
+
+use crate::c::CArray;
+use crate::ffi::{AnimCmd, CpuSet, OamData, RomBytes, RomPtr};
+use crate::gl;
+use crate::global::{Global, Ref, Rom};
+use crate::types::{
+    AffineAnimCmd, AffineAnimFrameCmd, AffineAnimState, AnimCmd as AnimWord, OamMatrix, Sprite,
+    SpriteFrameImage, SpritePalette, SpriteSheet, SpriteTemplate, SubspriteTable,
 };
-use core::ffi::c_void;
+use core::sync::atomic::{Ordering, compiler_fence};
 
 pub const MAX_SPRITES: usize = 64;
 pub const OAM_MATRIX_COUNT: usize = 32;
@@ -28,156 +35,51 @@ const NO_ANCHOR: i32 = 2048;
 const DISPLAY_WIDTH: i16 = 240;
 const DISPLAY_HEIGHT: i16 = 160;
 
-const ST_OAM_SQUARE: u8 = 0;
-const ST_OAM_V_RECTANGLE: u8 = 2;
-const ST_OAM_AFFINE_OFF: u16 = 0;
-const ST_OAM_AFFINE_ON_MASK: u8 = 1;
-const ST_OAM_AFFINE_DOUBLE: u8 = 3;
+const ST_OAM_SQUARE: u32 = 0;
+const ST_OAM_V_RECTANGLE: u32 = 2;
+const ST_OAM_AFFINE_OFF: u32 = 0;
+const ST_OAM_AFFINE_ON_MASK: u32 = 1;
+const ST_OAM_AFFINE_DOUBLE: u32 = 3;
 const ST_OAM_AFFINE_DOUBLE_MASK: u8 = 2;
-const ST_OAM_SIZE_3: u8 = 3;
+const ST_OAM_SIZE_3: u32 = 3;
 
 const SUBSPRITES_OFF: u8 = 0;
 const SUBSPRITES_ON: u8 = 1;
 const SUBSPRITES_IGNORE_PRIORITY: u8 = 2;
 
+const ANIM_LOOP: i16 = -3;
+const ANIM_JUMP: i16 = -2;
 const ANIM_END: i16 = -1;
+const AFFINE_ANIM_LOOP: i16 = 0x7ffd;
+const AFFINE_ANIM_JUMP: i16 = 0x7ffe;
 const AFFINE_ANIM_END: i16 = 0x7fff;
-
-/// `offsetof(struct Main, oamBuffer)` and the `oamLoadDisabled` bit.
-const MAIN_OAM_BUFFER: usize = 56;
-const MAIN_OAM_LOAD_DISABLED_BYTE: usize = 0x439;
-const MAIN_OAM_LOAD_DISABLED_BIT: u8 = 1 << 0;
-
-// ------------------------------------------------ struct Sprite (68 bytes)
-
-pub const SPRITE_SIZE: usize = 68;
-const S_OAM: usize = 0x00;
-const S_ANIMS: usize = 0x08;
-const S_IMAGES: usize = 0x0c;
-const S_AFFINE_ANIMS: usize = 0x10;
-const S_TEMPLATE: usize = 0x14;
-const S_SUBSPRITE_TABLES: usize = 0x18;
-const S_CALLBACK: usize = 0x1c;
-const S_X: usize = 0x20;
-const S_Y: usize = 0x22;
-const S_X2: usize = 0x24;
-const S_Y2: usize = 0x26;
-const S_CENTER_TO_CORNER_X: usize = 0x28;
-const S_CENTER_TO_CORNER_Y: usize = 0x29;
-const S_ANIM_NUM: usize = 0x2a;
-const S_ANIM_CMD_INDEX: usize = 0x2b;
-/// `animDelayCounter:6`, `animPaused:1`, `affineAnimPaused:1`.
-const S_ANIM_STATE: usize = 0x2c;
-const ANIM_DELAY_MASK: u8 = 0x3f;
-const ANIM_PAUSED_BIT: u8 = 0x40;
-const AFFINE_ANIM_PAUSED_BIT: u8 = 0x80;
-const S_ANIM_LOOP_COUNTER: usize = 0x2d;
-const S_DATA: usize = 0x2e;
-/// First flag byte.
-const S_FLAGS0: usize = 0x3e;
-const F_IN_USE: u8 = 0x01;
-const F_COORD_OFFSET_ENABLED: u8 = 0x02;
-const F_INVISIBLE: u8 = 0x04;
-/// Second flag byte.
-const S_FLAGS1: usize = 0x3f;
-const F_H_FLIP: u8 = 0x01;
-const F_V_FLIP: u8 = 0x02;
-const F_ANIM_BEGINNING: u8 = 0x04;
-const F_AFFINE_ANIM_BEGINNING: u8 = 0x08;
-const F_ANIM_ENDED: u8 = 0x10;
-const F_AFFINE_ANIM_ENDED: u8 = 0x20;
-const F_USING_SHEET: u8 = 0x40;
-const F_ANCHORED: u8 = 0x80;
-const S_SHEET_TILE_START: usize = 0x40;
-/// `subspriteTableNum:6`, `subspriteMode:2`.
-const S_SUBSPRITE_STATE: usize = 0x42;
-const SUBSPRITE_TABLE_NUM_MASK: u8 = 0x3f;
-const SUBSPRITE_MODE_SHIFT: u32 = 6;
-const S_SUBPRIORITY: usize = 0x43;
+/// `union AffineAnimCmd` is eight bytes: two scales, a rotation and a
+/// duration, or a type plus a count/target.
+const AFFINE_CMD_SIZE: usize = 8;
 
 /// The anchor coordinates live in general-purpose data slots 6 and 7.
 const ANCHOR_X_SLOT: usize = 6;
 const ANCHOR_Y_SLOT: usize = 7;
 
-/// `union AnimCmd` is one word: the image index in the low half, then a
-/// six-bit duration and the two flip bits.
-const ANIM_IMAGE_VALUE_MASK: u32 = 0x0000_ffff;
-const ANIM_DURATION_SHIFT: u32 = 16;
-const ANIM_DURATION_MASK: u32 = 0x003f_0000;
-const ANIM_H_FLIP: u32 = 0x0040_0000;
-const ANIM_V_FLIP: u32 = 0x0080_0000;
+/// `struct SpriteCopyRequest`
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct SpriteCopyRequest {
+    src: crate::global::Rom<u8>,
+    dest: crate::global::Link<u8>,
+    size: u16,
+}
 
-/// `union AffineAnimCmd` is eight bytes: two scales, a rotation and a
-/// duration, or a type plus a count/target.
-const AFFINE_CMD_SIZE: usize = 8;
-const AFFINE_X_SCALE: usize = 0;
-const AFFINE_Y_SCALE: usize = 2;
-const AFFINE_ROTATION: usize = 4;
-const AFFINE_DURATION: usize = 5;
-const AFFINE_COUNT: usize = 2;
-const AFFINE_TARGET: usize = 2;
-
-/// `struct AffineAnimState`, 12 bytes.
-const AAS_SIZE: usize = 12;
-const AAS_ANIM_NUM: usize = 0;
-const AAS_ANIM_CMD_INDEX: usize = 1;
-const AAS_DELAY_COUNTER: usize = 2;
-const AAS_LOOP_COUNTER: usize = 3;
-const AAS_X_SCALE: usize = 4;
-const AAS_Y_SCALE: usize = 6;
-const AAS_ROTATION: usize = 8;
-
-/// `struct SpriteFrameImage`, `SpriteSheet` and `SpritePalette` all start
-/// with a pointer.
-const IMAGE_DATA: usize = 0;
-const IMAGE_SIZE: usize = 4;
-const SHEET_SIZE: usize = 4;
-const SHEET_TAG: usize = 6;
-const PALETTE_TAG: usize = 4;
-const SPRITE_FRAME_IMAGE_STRIDE: usize = 8;
-const SPRITE_SHEET_STRIDE: usize = 8;
-const SPRITE_PALETTE_STRIDE: usize = 8;
-
-/// `struct Subsprite`: two signed offsets then a packed halfword.
-const SUBSPRITE_STRIDE: usize = 4;
-const SUBSPRITE_X: usize = 0;
-const SUBSPRITE_Y: usize = 1;
-const SUBSPRITE_PACKED: usize = 2;
-const SUBSPRITE_SHAPE_MASK: u16 = 0x0003;
-const SUBSPRITE_SIZE_SHIFT: u32 = 2;
-const SUBSPRITE_SIZE_MASK: u16 = 0x000c;
-const SUBSPRITE_TILE_OFFSET_SHIFT: u32 = 4;
-const SUBSPRITE_TILE_OFFSET_MASK: u16 = 0x3ff0;
-const SUBSPRITE_PRIORITY_SHIFT: u32 = 14;
-
-/// `struct SubspriteTable`: a count then a pointer.
-const SUBSPRITE_TABLE_STRIDE: usize = 8;
-const SUBSPRITE_TABLE_COUNT: usize = 0;
-const SUBSPRITE_TABLE_SUBSPRITES: usize = 4;
-
-/// `struct SpriteCopyRequest`: source, destination, size.
-const COPY_REQUEST_STRIDE: usize = 12;
-const COPY_SRC: usize = 0;
-const COPY_DEST: usize = 4;
-const COPY_SIZE: usize = 8;
-
-/// The C copy-request array has pointer fields and therefore four-byte
-/// alignment under the GBA ABI.  Keeping it as a bare byte array gives it
-/// alignment one; an unaligned ARM word store then rounds the address down
-/// and leaves only the upper half of each pointer in the request.
-#[repr(C, align(4))]
-struct SpriteCopyRequestStorage([[u8; COPY_REQUEST_STRIDE]; MAX_SPRITE_COPY_REQUESTS]);
+const NO_COPY_REQUEST: SpriteCopyRequest = SpriteCopyRequest {
+    src: crate::global::Rom::NULL,
+    dest: crate::global::Link::NULL,
+    size: 0,
+};
 
 /// BIOS `ObjAffineSet` uses the APCS layout. These structures are word
 /// aligned, and the three-halfword source is padded to eight bytes.
 #[repr(C, align(4))]
 struct ObjAffineSource([i16; 3]);
-
-#[repr(C, align(4))]
-struct OamMatrixStorage([i16; 4]);
-
-#[repr(C, align(4))]
-struct AffineAnimStateStorage([[u8; AAS_SIZE]; OAM_MATRIX_COUNT]);
 
 // ------------------------------------------------------------ static data
 
@@ -216,11 +118,26 @@ pub static gDummySpriteAnimTable: [RomPtr<AnimCmd>; 1] = [RomPtr(&raw const DUMM
 /// every sprite using the dummy table would run garbage affine frames.
 static DUMMY_AFFINE_ANIM: RomBytes<AFFINE_CMD_SIZE> = RomBytes([0xff, 0x7f, 0, 0, 0, 0, 0, 0]);
 
+/// The table of a sprite without animations, as [`SpriteTemplate`]s take it.
+#[inline(always)]
+pub fn no_anims() -> &'static crate::c::CArray<crate::global::Rom<crate::types::AnimCmd>, 1> {
+    // SAFETY: `RomPtr` and `Rom` are both one pointer; it is to an end command.
+    unsafe { &*(&raw const gDummySpriteAnimTable).cast() }
+}
+
+/// [`no_anims`], for affine ones.
+#[inline(always)]
+pub fn no_affine_anims()
+-> &'static crate::c::CArray<crate::global::Rom<crate::types::AffineAnimCmd>, 1> {
+    // SAFETY: as above.
+    unsafe { &*(&raw const gDummySpriteAffineAnimTable).cast() }
+}
+
 #[unsafe(no_mangle)]
 pub static gDummySpriteAffineAnimTable: [RomPtr<u8>; 1] = [RomPtr(DUMMY_AFFINE_ANIM.as_ptr())];
 
 #[unsafe(no_mangle)]
-pub static gDummySpriteTemplate: SpriteTemplate = SpriteTemplate {
+pub static gDummySpriteTemplate: crate::ffi::SpriteTemplate = crate::ffi::SpriteTemplate {
     tile_tag: 0,
     palette_tag: TAG_NONE,
     oam: &raw const gDummyOamData,
@@ -230,827 +147,563 @@ pub static gDummySpriteTemplate: SpriteTemplate = SpriteTemplate {
     callback: SpriteCallbackDummy,
 };
 
+// SAFETY: the dummies above, as the types the sprites have.
+pub const DUMMY_ANIMS: Rom<Rom<AnimWord>> = crate::global::Rom::of(&gDummySpriteAnimTable).cast();
+// SAFETY: as above.
+pub const DUMMY_AFFINE_ANIMS: Rom<Rom<AffineAnimCmd>> =
+    crate::global::Rom::of(&gDummySpriteAffineAnimTable).cast();
+// SAFETY: as above; the two types have the same layout.
+pub const DUMMY_TEMPLATE: Rom<SpriteTemplate> =
+    crate::global::Rom::of(&gDummySpriteTemplate).cast();
+
 // ------------------------------------------------------------------- state
 
 // iwram bss
-static SPRITE_TILE_RANGE_TAGS: crate::global::Global<[u16; MAX_SPRITES]> =
-    crate::global::Global::new([0; MAX_SPRITES]);
-static SPRITE_TILE_RANGES: crate::global::Global<[[u16; 2]; MAX_SPRITES]> =
-    crate::global::Global::new([[0; 2]; MAX_SPRITES]);
-static AFFINE_ANIM_STATES: crate::global::Global<AffineAnimStateStorage> =
-    crate::global::Global::new(AffineAnimStateStorage([[0; AAS_SIZE]; OAM_MATRIX_COUNT]));
-static SPRITE_PALETTE_TAGS: crate::global::Global<[u16; 16]> = crate::global::Global::new([0; 16]);
+static SPRITE_TILE_RANGE_TAGS: Global<CArray<u16, MAX_SPRITES>> =
+    Global::new(CArray([0; MAX_SPRITES]));
+/// First tile and tile count.
+static SPRITE_TILE_RANGES: Global<CArray<[u16; 2], MAX_SPRITES>> =
+    Global::new(CArray([[0; 2]; MAX_SPRITES]));
+static AFFINE_ANIM_STATES: Global<[AffineAnimState; OAM_MATRIX_COUNT]> =
+    Global::new(crate::c::zeroed());
+static SPRITE_PALETTE_TAGS: Global<CArray<u16, 16>> = Global::new(CArray([0; 16]));
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gOamMatrixAllocBitmap: crate::global::Global<u32> = crate::global::Global::new(0);
+pub static gOamMatrixAllocBitmap: Global<u32> = Global::new(0);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gReservedSpritePaletteCount: crate::global::Global<u8> = crate::global::Global::new(0);
+pub static gReservedSpritePaletteCount: Global<u8> = Global::new(0);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 /// The sprites, and one more (MAX_SPRITES + 1) that stays unused, as in C.
-pub static gSprites: crate::global::Global<crate::c::CArray<crate::types::Sprite, 65>> =
-    crate::global::Global::new(unsafe { core::mem::zeroed() });
+pub static gSprites: Global<crate::c::CArray<crate::types::Sprite, 65>> =
+    Global::new(crate::c::zeroed());
 const _: () = assert!(MAX_SPRITES + 1 == 65);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SPRITE_PRIORITIES: crate::global::Global<[u16; MAX_SPRITES]> =
-    crate::global::Global::new([0; MAX_SPRITES]);
+static SPRITE_PRIORITIES: Global<CArray<u16, MAX_SPRITES>> = Global::new(CArray([0; MAX_SPRITES]));
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SPRITE_ORDER: crate::global::Global<crate::ffi::Align4<[u8; MAX_SPRITES]>> =
-    crate::global::Global::new(crate::ffi::Align4([0; MAX_SPRITES]));
+static SPRITE_ORDER: Global<crate::ffi::Align4<[u8; MAX_SPRITES]>> =
+    Global::new(crate::ffi::Align4([0; MAX_SPRITES]));
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SHOULD_PROCESS_SPRITE_COPY_REQUESTS: crate::global::Global<u8> =
-    crate::global::Global::new(0);
+static SHOULD_PROCESS_SPRITE_COPY_REQUESTS: Global<u8> = Global::new(0);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SPRITE_COPY_REQUEST_COUNT: crate::global::Global<u8> = crate::global::Global::new(0);
+static SPRITE_COPY_REQUEST_COUNT: Global<u8> = Global::new(0);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SPRITE_COPY_REQUESTS: crate::global::Global<SpriteCopyRequestStorage> =
-    crate::global::Global::new(SpriteCopyRequestStorage(
-        [[0; COPY_REQUEST_STRIDE]; MAX_SPRITE_COPY_REQUESTS],
-    ));
+static SPRITE_COPY_REQUESTS: Global<[SpriteCopyRequest; MAX_SPRITE_COPY_REQUESTS]> =
+    Global::new([NO_COPY_REQUEST; MAX_SPRITE_COPY_REQUESTS]);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gOamLimit: crate::global::Global<u8> = crate::global::Global::new(0);
+pub static gOamLimit: Global<u8> = Global::new(0);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gReservedSpriteTileCount: crate::global::Global<u16> = crate::global::Global::new(0);
+pub static gReservedSpriteTileCount: Global<u16> = Global::new(0);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SPRITE_TILE_ALLOC_BITMAP: crate::global::Global<crate::ffi::Align4<[u8; 128]>> =
-    crate::global::Global::new(crate::ffi::Align4([0; 128]));
+static SPRITE_TILE_ALLOC_BITMAP: Global<crate::ffi::Align4<[u8; 128]>> =
+    Global::new(crate::ffi::Align4([0; 128]));
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gSpriteCoordOffsetX: crate::global::Global<i16> = crate::global::Global::new(0);
+pub static gSpriteCoordOffsetX: Global<i16> = Global::new(0);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gSpriteCoordOffsetY: crate::global::Global<i16> = crate::global::Global::new(0);
+pub static gSpriteCoordOffsetY: Global<i16> = Global::new(0);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gOamMatrices: crate::global::Global<crate::ffi::Align4<[[i16; 4]; OAM_MATRIX_COUNT]>> =
-    crate::global::Global::new(crate::ffi::Align4([[0; 4]; OAM_MATRIX_COUNT]));
+pub static gOamMatrices: Global<crate::ffi::Align4<[[i16; 4]; OAM_MATRIX_COUNT]>> =
+    Global::new(crate::ffi::Align4([[0; 4]; OAM_MATRIX_COUNT]));
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gAffineAnimsDisabled: crate::global::Global<u8> = crate::global::Global::new(0);
-
-/// `ObjAffineSet` with this module's view of its types.
-#[inline]
-unsafe fn ObjAffineSet(a0: *const u8, a1: *mut u8, a2: i32, a3: i32) {
-    unsafe {
-        crate::syscall::ObjAffineSet(a0 as _, a1 as _, a2, a3);
-    }
-}
-/// `LoadPalette` with this module's view of its types.
-#[inline]
-unsafe fn LoadPalette(a0: *const c_void, a1: u16, a2: u16) {
-    unsafe {
-        crate::palette::LoadPalette(a0 as _, a1, a2);
-    }
-}
+pub static gAffineAnimsDisabled: Global<u8> = Global::new(0);
 
 // -------------------------------------------------------------- accessors
 
+fn in_use(sprite: &crate::global::Global<Sprite>) -> bool {
+    gl!(sprite.inUse()) != 0
+}
+
+fn is_affine(sprite: &crate::global::Global<Sprite>) -> bool {
+    gl!(sprite.oam.affineMode()) & ST_OAM_AFFINE_ON_MASK != 0
+}
+
+fn dummy_oam() -> crate::types::OamData {
+    // SAFETY: both are the eight bytes of an OAM entry.
+    unsafe { core::mem::transmute(gDummyOamData.0) }
+}
+
+/// `sSpriteTileAllocBitmap` helpers. Tiles past the last one don't exist:
+/// C would touch the memory after the bitmap.
 #[inline]
-unsafe fn sprite_at(index: usize) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSprites))
-            .cast::<u8>()
-            .add(index * SPRITE_SIZE)
+fn tile_byte(n: u16) -> u8 {
+    let i = n as usize / 8;
+    if i < 128 {
+        gl!((SPRITE_TILE_ALLOC_BITMAP).0[i])
+    } else {
+        0
     }
 }
 
 #[inline]
-unsafe fn u8_at(sprite: *mut u8, offset: usize) -> u8 {
-    unsafe { sprite.add(offset).read_volatile() }
-}
-
-#[inline]
-unsafe fn set_u8_at(sprite: *mut u8, offset: usize, value: u8) {
-    unsafe { sprite.add(offset).write_volatile(value) };
-}
-
-#[inline]
-unsafe fn i16_at(sprite: *mut u8, offset: usize) -> i16 {
-    unsafe { sprite.add(offset).cast::<i16>().read_volatile() }
-}
-
-#[inline]
-unsafe fn set_i16_at(sprite: *mut u8, offset: usize, value: i16) {
-    unsafe { sprite.add(offset).cast::<i16>().write_volatile(value) };
-}
-
-#[inline]
-unsafe fn u16_at(sprite: *mut u8, offset: usize) -> u16 {
-    unsafe { sprite.add(offset).cast::<u16>().read_volatile() }
-}
-
-#[inline]
-unsafe fn set_u16_at(sprite: *mut u8, offset: usize, value: u16) {
-    unsafe { sprite.add(offset).cast::<u16>().write_volatile(value) };
-}
-
-#[inline]
-unsafe fn ptr_at(sprite: *mut u8, offset: usize) -> *mut u8 {
-    unsafe { sprite.add(offset).cast::<*mut u8>().read() }
-}
-
-#[inline]
-unsafe fn set_ptr_at(sprite: *mut u8, offset: usize, value: *const u8) {
-    unsafe { sprite.add(offset).cast::<*const u8>().write(value) };
-}
-
-#[inline]
-unsafe fn flag(sprite: *mut u8, byte: usize, bit: u8) -> bool {
-    let value = unsafe { u8_at(sprite, byte) };
-    value & bit != 0
-}
-
-#[inline]
-unsafe fn set_flag(sprite: *mut u8, byte: usize, bit: u8, value: bool) {
-    let current = unsafe { u8_at(sprite, byte) };
-    let updated = if value { current | bit } else { current & !bit };
-    unsafe { set_u8_at(sprite, byte, updated) };
-}
-
-#[inline]
-unsafe fn oam_of(sprite: *mut u8) -> *mut u8 {
-    unsafe { sprite.add(S_OAM) }
-}
-
-#[inline]
-unsafe fn oam_affine_mode(sprite: *mut u8) -> u8 {
-    ((unsafe { oam_attr(oam_of(sprite), 0) } >> 8) & 0x3) as u8
-}
-
-#[inline]
-unsafe fn oam_shape(sprite: *mut u8) -> u8 {
-    (unsafe { oam_attr(oam_of(sprite), 0) } >> 14) as u8
-}
-
-#[inline]
-unsafe fn oam_size(sprite: *mut u8) -> u8 {
-    (unsafe { oam_attr(oam_of(sprite), 1) } >> 14) as u8
-}
-
-#[inline]
-unsafe fn oam_matrix_num(sprite: *mut u8) -> u8 {
-    ((unsafe { oam_attr(oam_of(sprite), 1) } >> 9) & 0x1f) as u8
-}
-
-#[inline]
-unsafe fn set_oam_matrix_num(sprite: *mut u8, value: u8) {
-    let oam = unsafe { oam_of(sprite) };
-    let attr = unsafe { oam_attr(oam, 1) };
-    let updated = (attr & !(0x1f << 9)) | ((u16::from(value) & 0x1f) << 9);
-    unsafe { oam.add(2).cast::<u16>().write_volatile(updated) };
-}
-
-#[inline]
-unsafe fn oam_tile_num(sprite: *mut u8) -> u16 {
-    let attr = unsafe { oam_attr(oam_of(sprite), 2) };
-    attr & 0x3ff
-}
-
-#[inline]
-unsafe fn oam_priority(sprite: *mut u8) -> u8 {
-    ((unsafe { oam_attr(oam_of(sprite), 2) } >> 10) & 0x3) as u8
-}
-
-#[inline]
-unsafe fn oam_y(sprite: *mut u8) -> i16 {
-    (unsafe { oam_attr(oam_of(sprite), 0) } & 0xff) as i16
-}
-
-#[inline]
-unsafe fn matrix(index: usize) -> *mut i16 {
-    unsafe { (crate::gl!(&raw gOamMatrices)).cast::<i16>().add(index * 4) }
-}
-
-#[inline]
-unsafe fn affine_state(matrix_num: u8) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw AFFINE_ANIM_STATES))
-            .cast::<AffineAnimStateStorage>()
-            .cast::<u8>()
-            .add(matrix_num as usize * AAS_SIZE)
+fn set_tile_byte(n: u16, value: u8) {
+    let i = n as usize / 8;
+    if i < 128 {
+        gl!((SPRITE_TILE_ALLOC_BITMAP).0[i] = value);
     }
 }
 
-#[inline]
-unsafe fn oam_buffer_entry(index: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_OAM_BUFFER + index * 8)
-    }
+fn tile_is_allocated(n: u16) -> bool {
+    (tile_byte(n) >> (n % 8)) & 1 != 0
 }
 
-/// `sSpriteTileAllocBitmap` helpers.
-#[inline]
-unsafe fn tile_is_allocated(n: u16) -> bool {
-    let byte = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_ALLOC_BITMAP).cast_const())
-            .cast::<u8>()
-            .add(n as usize / 8)
-            .read_volatile()
-    };
-    (byte >> (n % 8)) & 1 != 0
+fn alloc_tile(n: u16) {
+    set_tile_byte(n, tile_byte(n) | (1 << (n % 8)));
 }
 
-#[inline]
-unsafe fn alloc_tile(n: u16) {
-    let slot = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_ALLOC_BITMAP))
-            .cast::<u8>()
-            .add(n as usize / 8)
-    };
-    unsafe { slot.write_volatile(slot.read_volatile() | (1 << (n % 8))) };
-}
-
-#[inline]
-unsafe fn free_tile(n: u16) {
-    let slot = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_ALLOC_BITMAP))
-            .cast::<u8>()
-            .add(n as usize / 8)
-    };
-    unsafe { slot.write_volatile(slot.read_volatile() & !(1 << (n % 8))) };
+fn free_tile(n: u16) {
+    set_tile_byte(n, tile_byte(n) & !(1 << (n % 8)));
 }
 
 /// `CpuCopy16(src, dest, size)`
-#[inline]
-unsafe fn cpu_copy16(src: *const u8, dest: *mut u8, size: u16) {
-    unsafe { CpuSet(src.cast(), dest.cast(), u32::from(size) / 2 & 0x1f_ffff) };
+///
+/// Relies on:
+///
+/// `src` and `dest` must be valid for `size` bytes.
+fn cpu_copy16(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u16) {
+    // SAFETY: the caller's.
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            CpuSet(
+                src.as_ptr().cast(),
+                dest.ptr().cast(),
+                u32::from(size) / 2 & 0x1f_ffff,
+            )
+        }
+    };
 }
 
-/// `CpuCopy32(src, dest, size)`
-#[inline]
-unsafe fn cpu_copy32(src: *const u8, dest: *mut u8, size: u32) {
+/// `ObjAffineSet` for one matrix.
+fn obj_affine_set(x_scale: i16, y_scale: i16, rotation: u16) -> OamMatrix {
+    let src = ObjAffineSource([x_scale, y_scale, rotation as i16]);
+    let mut result: OamMatrix = crate::c::zeroed();
+    // SAFETY: the BIOS reads one source and writes four halfwords two bytes
+    // apart, which is the matrix.
     unsafe {
-        CpuSet(
-            src.cast(),
-            dest.cast(),
-            0x0400_0000 | (size / 4 & 0x1f_ffff),
-        )
+        crate::syscall::ObjAffineSet((&raw const src).cast(), (&raw mut result).cast(), 1, 2)
     };
+    result
+}
+
+/// `gOamMatrices[matrixNum]`; the number is five bits wide.
+fn matrix(matrix_num: u8) -> [i16; 4] {
+    let i = matrix_num as usize % OAM_MATRIX_COUNT;
+    gl!((gOamMatrices).0[i])
+}
+
+fn set_matrix(matrix_num: u8, m: [i16; 4]) {
+    let i = matrix_num as usize;
+    if i < OAM_MATRIX_COUNT {
+        gl!((gOamMatrices).0[i] = m);
+    }
+}
+
+fn affine_state(matrix_num: u8) -> Ref<AffineAnimState> {
+    let i = matrix_num as usize % OAM_MATRIX_COUNT;
+    gl!(&AFFINE_ANIM_STATES[i])
 }
 
 // ------------------------------------------------------------------- API
 
 #[unsafe(no_mangle)]
-pub unsafe fn SpriteCallbackDummy(_sprite: *mut u8) {}
+pub fn SpriteCallbackDummy(_sprite: &crate::global::Global<Sprite>) {}
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetSpriteData() {
-    unsafe { ResetOamRange(0, 128) };
-    unsafe { reset_all_sprites() };
-    unsafe { ClearSpriteCopyRequests() };
-    unsafe { ResetAffineAnimData() };
-    unsafe { FreeSpriteTileRanges() };
-    unsafe { (gOamLimit.as_ptr()).write_volatile(64) };
-    unsafe { (gReservedSpriteTileCount.as_ptr()).write_volatile(0) };
-    unsafe { AllocSpriteTiles(0) };
-    unsafe { (gSpriteCoordOffsetX.as_ptr()).write_volatile(0) };
-    unsafe { (gSpriteCoordOffsetY.as_ptr()).write_volatile(0) };
+pub fn ResetSpriteData() {
+    ResetOamRange(0, 128);
+    ResetAllSprites();
+    ClearSpriteCopyRequests();
+    ResetAffineAnimData();
+    FreeSpriteTileRanges();
+    gOamLimit.set(64);
+    gReservedSpriteTileCount.set(0);
+    AllocSpriteTiles(0);
+    gSpriteCoordOffsetX.set(0);
+    gSpriteCoordOffsetY.set(0);
 }
 
+/// Relies on:
+///
+/// Every sprite's callback must be one that can be called on it now.
+fn run_callback(sprite: Ref<Sprite>) {
+    if let Some(callback) = gl!(sprite.callback) {
+        // SAFETY: the caller's.
+        {
+            callback(sprite)
+        };
+    }
+    if in_use(sprite) {
+        AnimateSprite(sprite);
+    }
+}
+
+/// Relies on:
+///
+/// Every sprite's callback must be one that can be called on it now.
 #[unsafe(no_mangle)]
-pub unsafe fn AnimateSprites() {
+pub fn AnimateSprites() {
     for i in 0..MAX_SPRITES {
-        let sprite = unsafe { sprite_at(i) };
-        if !unsafe { flag(sprite, S_FLAGS0, F_IN_USE) } {
-            continue;
-        }
-
-        let callback = unsafe { sprite.add(S_CALLBACK).cast::<SpriteCallback>().read() };
-        unsafe { callback(sprite) };
-
-        if unsafe { flag(sprite, S_FLAGS0, F_IN_USE) } {
-            unsafe { AnimateSprite(sprite) };
+        let sprite = gl!(&gSprites[i]);
+        if in_use(sprite) {
+            // SAFETY: the caller's.
+            {
+                run_callback(sprite)
+            };
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BuildOamBuffer() {
-    unsafe { UpdateOamCoords() };
-    unsafe { BuildSpritePriorities() };
-    unsafe { SortSprites() };
+pub fn BuildOamBuffer() {
+    UpdateOamCoords();
+    BuildSpritePriorities();
+    SortSprites();
 
-    // OAM loading is suppressed while the buffer is rebuilt.
-    let disabled_slot = unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_OAM_LOAD_DISABLED_BYTE)
-    };
-    let saved = unsafe { disabled_slot.read_volatile() };
-    unsafe { disabled_slot.write_volatile(saved | MAIN_OAM_LOAD_DISABLED_BIT) };
+    // OAM loading (in the vblank interrupt) is suppressed while the buffer is
+    // rebuilt; the fences keep the rebuilding between the two writes.
+    let saved = gl!(@at crate::agb_main::gMain; .oamLoadDisabled());
+    gl!(@at crate::agb_main::gMain; .set_oamLoadDisabled(1));
+    compiler_fence(Ordering::SeqCst);
 
-    unsafe { AddSpritesToOamBuffer() };
-    unsafe { CopyMatricesToOamBuffer() };
+    AddSpritesToOamBuffer();
+    CopyMatricesToOamBuffer();
 
-    unsafe { disabled_slot.write_volatile(saved) };
-    unsafe { (SHOULD_PROCESS_SPRITE_COPY_REQUESTS.as_ptr()).write_volatile(1) };
+    compiler_fence(Ordering::SeqCst);
+    gl!(@at crate::agb_main::gMain; .set_oamLoadDisabled(saved));
+    SHOULD_PROCESS_SPRITE_COPY_REQUESTS.set(1);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn UpdateOamCoords() {
-    let offset_x = unsafe { (gSpriteCoordOffsetX.as_ptr().cast_const()).read_volatile() };
-    let offset_y = unsafe { (gSpriteCoordOffsetY.as_ptr().cast_const()).read_volatile() };
+pub fn UpdateOamCoords() {
+    let offset_x = gSpriteCoordOffsetX.get();
+    let offset_y = gSpriteCoordOffsetY.get();
 
     for i in 0..MAX_SPRITES {
-        let sprite = unsafe { sprite_at(i) };
-        if !unsafe { flag(sprite, S_FLAGS0, F_IN_USE) }
-            || unsafe { flag(sprite, S_FLAGS0, F_INVISIBLE) }
-        {
+        let sprite = gl!(&gSprites[i]);
+        if !in_use(sprite) || gl!(sprite.invisible()) != 0 {
             continue;
         }
 
-        let (extra_x, extra_y) = if unsafe { flag(sprite, S_FLAGS0, F_COORD_OFFSET_ENABLED) } {
+        let (extra_x, extra_y) = if gl!(sprite.coordOffsetEnabled()) != 0 {
             (offset_x, offset_y)
         } else {
             (0, 0)
         };
 
-        let x = unsafe { i16_at(sprite, S_X) }
-            .wrapping_add(unsafe { i16_at(sprite, S_X2) })
-            .wrapping_add(i16::from(
-                unsafe { u8_at(sprite, S_CENTER_TO_CORNER_X) } as i8
-            ))
+        let x = gl!(sprite.x)
+            .wrapping_add(gl!(sprite.x2))
+            .wrapping_add(i16::from(gl!(sprite.centerToCornerVecX)))
             .wrapping_add(extra_x);
-        let y = unsafe { i16_at(sprite, S_Y) }
-            .wrapping_add(unsafe { i16_at(sprite, S_Y2) })
-            .wrapping_add(i16::from(
-                unsafe { u8_at(sprite, S_CENTER_TO_CORNER_Y) } as i8
-            ))
+        let y = gl!(sprite.y)
+            .wrapping_add(gl!(sprite.y2))
+            .wrapping_add(i16::from(gl!(sprite.centerToCornerVecY)))
             .wrapping_add(extra_y);
 
-        unsafe { set_oam_x(oam_of(sprite), x as u16) };
-        unsafe { set_oam_y(oam_of(sprite), y as u16) };
+        gl!(sprite.oam.set_x(x as u16 as u32));
+        gl!(sprite.oam.set_y(y as u16 as u32));
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BuildSpritePriorities() {
+pub fn BuildSpritePriorities() {
     for i in 0..MAX_SPRITES {
-        let sprite = unsafe { sprite_at(i) };
-        let priority = u16::from(unsafe { u8_at(sprite, S_SUBPRIORITY) })
-            | (u16::from(unsafe { oam_priority(sprite) }) << 8);
-        unsafe {
-            (crate::gl!(&raw SPRITE_PRIORITIES))
-                .cast::<u16>()
-                .add(i)
-                .write_volatile(priority)
-        };
-    }
-}
-
-#[inline]
-unsafe fn sprite_order(index: usize) -> u8 {
-    unsafe {
-        (crate::gl!(&raw SPRITE_ORDER).cast_const())
-            .cast::<u8>()
-            .add(index)
-            .read_volatile()
-    }
-}
-
-#[inline]
-unsafe fn set_sprite_order(index: usize, value: u8) {
-    unsafe {
-        (crate::gl!(&raw SPRITE_ORDER))
-            .cast::<u8>()
-            .add(index)
-            .write_volatile(value)
-    };
-}
-
-#[inline]
-unsafe fn sprite_priority(index: usize) -> u16 {
-    unsafe {
-        (crate::gl!(&raw SPRITE_PRIORITIES).cast_const())
-            .cast::<u16>()
-            .add(index)
-            .read_volatile()
+        let sprite = gl!(&gSprites[i]);
+        let priority = u16::from(gl!(sprite.subpriority)) | (gl!(sprite.oam.priority()) << 8);
+        gl!(SPRITE_PRIORITIES[i] = priority);
     }
 }
 
 /// The Y used for sorting: OAM Y wraps at 256, and a double-size affine
 /// sprite that is tall enough can be pushed further up still.
-unsafe fn sort_y(sprite: *mut u8) -> i16 {
-    let mut y = unsafe { oam_y(sprite) };
+fn sort_y(sprite: &crate::global::Global<Sprite>) -> i16 {
+    let oam = gl!(sprite.oam);
+    let mut y = oam.y() as i16;
     if y >= DISPLAY_HEIGHT {
         y -= 256;
     }
 
-    if unsafe { oam_affine_mode(sprite) } == ST_OAM_AFFINE_DOUBLE
-        && unsafe { oam_size(sprite) } == ST_OAM_SIZE_3
+    if oam.affineMode() == ST_OAM_AFFINE_DOUBLE
+        && oam.size() == ST_OAM_SIZE_3
+        && (oam.shape() == ST_OAM_SQUARE || oam.shape() == ST_OAM_V_RECTANGLE)
+        && y > 128
     {
-        let shape = unsafe { oam_shape(sprite) };
-        if (shape == ST_OAM_SQUARE || shape == ST_OAM_V_RECTANGLE) && y > 128 {
-            y -= 256;
-        }
+        y -= 256;
     }
 
     y
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SortSprites() {
+pub fn SortSprites() {
+    // `SPRITE_ORDER` is a permutation of the sprite numbers.
+    let order = |i: usize| gl!((SPRITE_ORDER).0[i]) as usize % MAX_SPRITES;
+
     // Insertion sort by priority, then by screen position.
     for i in 1..MAX_SPRITES {
         let mut j = i;
-        loop {
-            if j == 0 {
-                break;
-            }
-            let first = unsafe { sprite_at(sprite_order(j - 1) as usize) };
-            let second = unsafe { sprite_at(sprite_order(j) as usize) };
-            let first_priority = unsafe { sprite_priority(sprite_order(j - 1) as usize) };
-            let second_priority = unsafe { sprite_priority(sprite_order(j) as usize) };
-            let first_y = unsafe { sort_y(first) };
-            let second_y = unsafe { sort_y(second) };
-
+        while j > 0 {
+            let (a, b) = (order(j - 1), order(j));
+            let first_priority = gl!(SPRITE_PRIORITIES[a]);
+            let second_priority = gl!(SPRITE_PRIORITIES[b]);
             if !(first_priority > second_priority
-                || (first_priority == second_priority && first_y < second_y))
+                || (first_priority == second_priority
+                    && sort_y(gl!(&gSprites[a])) < sort_y(gl!(&gSprites[b]))))
             {
                 break;
             }
 
-            let temp = unsafe { sprite_order(j) };
-            unsafe { set_sprite_order(j, sprite_order(j - 1)) };
-            unsafe { set_sprite_order(j - 1, temp) };
+            gl!((SPRITE_ORDER).0[j] = a as u8);
+            let k = j - 1;
+            gl!((SPRITE_ORDER).0[k] = b as u8);
             j -= 1;
-            // The original reads sSpriteOrder[-1] once here when j reaches 0,
-            // then immediately leaves the loop because of the j > 0 test, so
-            // the values are never used. Breaking early is equivalent and
-            // avoids the out-of-bounds read.
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyMatricesToOamBuffer() {
+pub fn CopyMatricesToOamBuffer() {
     // Each matrix component rides in the affineParam of four OAM entries.
     for i in 0..OAM_MATRIX_COUNT {
-        let source = unsafe { matrix(i) };
+        let source = matrix(i as u8);
         for component in 0..4 {
-            let entry = unsafe { oam_buffer_entry(4 * i + component) };
-            let value = unsafe { source.add(component).read_volatile() } as u16;
-            unsafe { entry.add(6).cast::<u16>().write_volatile(value) };
+            let entry = 4 * i + component;
+            gl!(@at crate::agb_main::gMain; .oamBuffer[entry].affineParam = source[component] as u16);
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddSpritesToOamBuffer() {
+pub fn AddSpritesToOamBuffer() {
     let mut oam_index = 0u8;
 
-    let mut i = 0usize;
-    while i < MAX_SPRITES {
-        let sprite = unsafe { sprite_at(sprite_order(i) as usize) };
-        if unsafe { flag(sprite, S_FLAGS0, F_IN_USE) }
-            && !unsafe { flag(sprite, S_FLAGS0, F_INVISIBLE) }
-            && unsafe { AddSpriteToOamBuffer(sprite, &raw mut oam_index) } != 0
+    for i in 0..MAX_SPRITES {
+        let n = gl!((SPRITE_ORDER).0[i]) as usize % MAX_SPRITES;
+        let sprite = gl!(&gSprites[n]);
+        if in_use(sprite)
+            && gl!(sprite.invisible()) == 0
+            && AddSpriteToOamBuffer(sprite, &mut oam_index) != 0
         {
             return;
         }
-        i += 1;
     }
 
     // Park the unused entries off-screen.
-    let limit = unsafe { (gOamLimit.as_ptr().cast_const()).read_volatile() };
-    while oam_index < limit {
-        unsafe {
-            core::ptr::copy_nonoverlapping(
-                gDummyOamData.0.as_ptr(),
-                oam_buffer_entry(oam_index as usize),
-                8,
-            )
-        };
-        oam_index += 1;
+    ResetOamRange(oam_index, gOamLimit.get());
+}
+
+/// Creates a sprite from `template`, which is kept in the sprite.
+#[unsafe(no_mangle)]
+pub fn CreateSprite(template: Rom<SpriteTemplate>, x: i16, y: i16, subpriority: u8) -> u8 {
+    match (0..MAX_SPRITES).find(|&i| !in_use(gl!(&gSprites[i]))) {
+        Some(i) => create_sprite_at(i, template, x, y, subpriority),
+        None => MAX_SPRITES as u8,
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CreateSprite(template: *const SpriteTemplate, x: i16, y: i16, subpriority: u8) -> u8 {
-    for i in 0..MAX_SPRITES {
-        if !unsafe { flag(sprite_at(i), S_FLAGS0, F_IN_USE) } {
-            return unsafe { create_sprite_at(i as u8, template, x, y, subpriority) };
-        }
+pub fn CreateSpriteAtEnd(template: Rom<SpriteTemplate>, x: i16, y: i16, subpriority: u8) -> u8 {
+    match (0..MAX_SPRITES).rev().find(|&i| !in_use(gl!(&gSprites[i]))) {
+        Some(i) => create_sprite_at(i, template, x, y, subpriority),
+        None => MAX_SPRITES as u8,
     }
-    MAX_SPRITES as u8
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CreateSpriteAtEnd(
-    template: *const SpriteTemplate,
-    x: i16,
-    y: i16,
-    subpriority: u8,
-) -> u8 {
-    let mut i = MAX_SPRITES as i32 - 1;
-    while i > -1 {
-        if !unsafe { flag(sprite_at(i as usize), S_FLAGS0, F_IN_USE) } {
-            return unsafe { create_sprite_at(i as u8, template, x, y, subpriority) };
-        }
-        i -= 1;
+pub fn CreateInvisibleSprite(callback: Option<fn(Ref<Sprite>)>) -> u8 {
+    let index = CreateSprite(DUMMY_TEMPLATE, 0, 0, 31);
+    if index as usize != MAX_SPRITES {
+        gl!(gSprites[index as usize].set_invisible(1));
+        gl!(gSprites[index as usize].callback = callback);
     }
-    MAX_SPRITES as u8
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn CreateInvisibleSprite(callback: SpriteCallback) -> u8 {
-    let index = unsafe { CreateSprite(&raw const gDummySpriteTemplate, 0, 0, 31) };
-    if index == MAX_SPRITES as u8 {
-        return MAX_SPRITES as u8;
-    }
-
-    let sprite = unsafe { sprite_at(index as usize) };
-    unsafe { set_flag(sprite, S_FLAGS0, F_INVISIBLE, true) };
-    unsafe {
-        sprite
-            .add(S_CALLBACK)
-            .cast::<SpriteCallback>()
-            .write(callback)
-    };
     index
 }
 
-unsafe fn create_sprite_at(
-    index: u8,
-    template: *const SpriteTemplate,
+fn create_sprite_at(
+    index: usize,
+    template: Rom<SpriteTemplate>,
     x: i16,
     y: i16,
     subpriority: u8,
 ) -> u8 {
-    let sprite = unsafe { sprite_at(index as usize) };
-    unsafe { reset_sprite(sprite) };
+    let sprite = gl!(&gSprites[index]);
+    let t = template.get();
+    ResetSprite(sprite);
 
-    unsafe { set_flag(sprite, S_FLAGS0, F_IN_USE, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_BEGINNING, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_USING_SHEET, true) };
+    gl!(sprite.set_inUse(1));
+    gl!(sprite.set_animBeginning(1));
+    gl!(sprite.set_affineAnimBeginning(1));
+    gl!(sprite.set_usingSheet(1));
 
-    unsafe { set_u8_at(sprite, S_SUBPRIORITY, subpriority) };
-    unsafe {
-        core::ptr::copy_nonoverlapping(
-            (&raw const (*template).oam)
-                .cast::<*const OamData>()
-                .read()
-                .cast::<u8>(),
-            oam_of(sprite),
-            8,
-        )
-    };
-    unsafe {
-        set_ptr_at(
-            sprite,
-            S_ANIMS,
-            (&raw const (*template).anims).cast::<*const u8>().read(),
-        )
-    };
-    unsafe {
-        set_ptr_at(
-            sprite,
-            S_AFFINE_ANIMS,
-            (&raw const (*template).affine_anims)
-                .cast::<*const u8>()
-                .read(),
-        )
-    };
-    unsafe { set_ptr_at(sprite, S_TEMPLATE, template.cast()) };
-    unsafe {
-        sprite
-            .add(S_CALLBACK)
-            .cast::<SpriteCallback>()
-            .write((&raw const (*template).callback).read())
-    };
-    unsafe { set_i16_at(sprite, S_X, x) };
-    unsafe { set_i16_at(sprite, S_Y, y) };
+    gl!(sprite.subpriority = subpriority);
+    gl!(sprite.oam = t.oam.get());
+    gl!(sprite.anims = t.anims);
+    gl!(sprite.affineAnims = t.affineAnims);
+    gl!(sprite.template = template);
+    gl!(sprite.callback = t.callback);
+    gl!(sprite.x = x);
+    gl!(sprite.y = y);
 
-    unsafe {
-        CalcCenterToCornerVec(
-            sprite,
-            oam_shape(sprite),
-            oam_size(sprite),
-            oam_affine_mode(sprite),
-        )
-    };
+    calc_center_to_corner_vec(sprite);
 
-    let tile_tag = unsafe { (&raw const (*template).tile_tag).read() };
-    if tile_tag == TAG_NONE {
-        let images = unsafe { (&raw const (*template).images).read() };
-        unsafe { set_ptr_at(sprite, S_IMAGES, images) };
-        let image_size = unsafe { images.add(IMAGE_SIZE).cast::<u16>().read() };
-        let tile_num = unsafe { AllocSpriteTiles((image_size / TILE_SIZE_4BPP) as u8 as u16) };
+    if t.tileTag == TAG_NONE {
+        gl!(sprite.images = t.images);
+        let tile_num = AllocSpriteTiles((t.images.get().size / TILE_SIZE_4BPP) as u8 as u16);
         if tile_num == -1 {
-            unsafe { reset_sprite(sprite) };
+            ResetSprite(sprite);
             return MAX_SPRITES as u8;
         }
-        unsafe { set_oam_tile_num(oam_of(sprite), tile_num as u16) };
-        unsafe { set_flag(sprite, S_FLAGS1, F_USING_SHEET, false) };
-        unsafe { set_u16_at(sprite, S_SHEET_TILE_START, 0) };
+        gl!(sprite.oam.set_tileNum(tile_num as u16));
+        gl!(sprite.set_usingSheet(0));
+        gl!(sprite.sheetTileStart = 0);
     } else {
-        unsafe {
-            set_u16_at(
-                sprite,
-                S_SHEET_TILE_START,
-                GetSpriteTileStartByTag(tile_tag),
-            )
-        };
-        unsafe { SetSpriteSheetFrameTileNum(sprite) };
+        gl!(sprite.sheetTileStart = GetSpriteTileStartByTag(t.tileTag));
+        SetSpriteSheetFrameTileNum(sprite);
     }
 
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK != 0 {
-        unsafe { InitSpriteAffineAnim(sprite) };
+    if is_affine(sprite) {
+        InitSpriteAffineAnim(sprite);
     }
 
-    let palette_tag = unsafe { (&raw const (*template).palette_tag).read() };
-    if palette_tag != TAG_NONE {
-        unsafe { set_oam_palette_num(oam_of(sprite), IndexOfSpritePaletteTag(palette_tag)) };
+    if t.paletteTag != TAG_NONE {
+        gl!(sprite
+            .oam
+            .set_paletteNum(u16::from(IndexOfSpritePaletteTag(t.paletteTag))));
     }
 
-    index
+    index as u8
 }
 
+/// Relies on:
+///
+/// The template's callback must be one that can be called on the sprite.
 #[unsafe(no_mangle)]
-pub unsafe fn CreateSpriteAndAnimate(
-    template: *const SpriteTemplate,
+pub fn CreateSpriteAndAnimate(
+    template: Rom<SpriteTemplate>,
     x: i16,
     y: i16,
     subpriority: u8,
 ) -> u8 {
-    for i in 0..MAX_SPRITES {
-        let sprite = unsafe { sprite_at(i) };
-        if unsafe { flag(sprite, S_FLAGS0, F_IN_USE) } {
-            continue;
-        }
-
-        let index = unsafe { create_sprite_at(i as u8, template, x, y, subpriority) };
-        if index == MAX_SPRITES as u8 {
-            return MAX_SPRITES as u8;
-        }
-
-        let callback = unsafe { sprite.add(S_CALLBACK).cast::<SpriteCallback>().read() };
-        unsafe { callback(sprite) };
-        if unsafe { flag(sprite, S_FLAGS0, F_IN_USE) } {
-            unsafe { AnimateSprite(sprite) };
-        }
-        return index;
+    let index = CreateSprite(template, x, y, subpriority);
+    if index as usize != MAX_SPRITES {
+        // SAFETY: the caller's.
+        {
+            run_callback(gl!(&gSprites[index as usize]))
+        };
     }
-
-    MAX_SPRITES as u8
+    index
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DestroySprite(sprite: *mut u8) {
-    if !unsafe { flag(sprite, S_FLAGS0, F_IN_USE) } {
+pub fn DestroySprite(sprite: &crate::global::Global<Sprite>) {
+    if !in_use(sprite) {
         return;
     }
 
-    if !unsafe { flag(sprite, S_FLAGS1, F_USING_SHEET) } {
-        let images = unsafe { ptr_at(sprite, S_IMAGES) };
-        let image_size = unsafe { images.add(IMAGE_SIZE).cast::<u16>().read() };
-        let start = unsafe { oam_tile_num(sprite) };
-        let end = (image_size / TILE_SIZE_4BPP).wrapping_add(start);
-        let mut i = start;
-        while i < end {
-            unsafe { free_tile(i) };
-            i += 1;
+    if gl!(sprite.usingSheet()) == 0 {
+        let start = gl!(sprite.oam.tileNum());
+        let end = (gl!(sprite.images).get().size / TILE_SIZE_4BPP).wrapping_add(start);
+        for i in start..end {
+            free_tile(i);
         }
     }
 
-    unsafe { reset_sprite(sprite) };
+    ResetSprite(sprite);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetOamRange(start: u8, end: u8) {
-    let mut i = start;
-    while i < end {
+pub fn ResetOamRange(start: u8, end: u8) {
+    let dummy = dummy_oam();
+    for i in start as usize..(end as usize).min(128) {
+        gl!(@at crate::agb_main::gMain; .oamBuffer[i] = dummy);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn LoadOam() {
+    if gl!(@at crate::agb_main::gMain; .oamLoadDisabled()) == 0 {
+        compiler_fence(Ordering::SeqCst);
+        // SAFETY: `CpuCopy32` of the whole buffer to OAM, as big as it.
         unsafe {
-            core::ptr::copy_nonoverlapping(
-                gDummyOamData.0.as_ptr(),
-                oam_buffer_entry(i as usize),
-                8,
+            CpuSet(
+                gl!(&raw @at crate::agb_main::gMain; .oamBuffer).cast(),
+                OAM as *mut _,
+                0x0400_0000 | (OAM_BUFFER_BYTES as u32 / 4),
             )
         };
-        i += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadOam() {
-    let disabled = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_OAM_LOAD_DISABLED_BYTE)
-            .read_volatile()
-    };
-    if disabled & MAIN_OAM_LOAD_DISABLED_BIT == 0 {
-        unsafe { cpu_copy32(oam_buffer_entry(0), OAM as *mut u8, OAM_BUFFER_BYTES as u32) };
-    }
-}
-
-#[inline]
-unsafe fn copy_request(index: usize) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw SPRITE_COPY_REQUESTS))
-            .cast::<SpriteCopyRequestStorage>()
-            .cast::<u8>()
-            .add(index * COPY_REQUEST_STRIDE)
-    }
+pub fn ClearSpriteCopyRequests() {
+    SHOULD_PROCESS_SPRITE_COPY_REQUESTS.set(0);
+    SPRITE_COPY_REQUEST_COUNT.set(0);
+    SPRITE_COPY_REQUESTS.set([NO_COPY_REQUEST; MAX_SPRITE_COPY_REQUESTS]);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearSpriteCopyRequests() {
-    unsafe { (SHOULD_PROCESS_SPRITE_COPY_REQUESTS.as_ptr()).write_volatile(0) };
-    unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr()).write_volatile(0) };
-
-    for i in 0..MAX_SPRITE_COPY_REQUESTS {
-        unsafe { core::ptr::write_bytes(copy_request(i), 0, COPY_REQUEST_STRIDE) };
-    }
+pub fn ResetOamMatrices() {
+    // The identity matrix in 8.8 fixed point.
+    gl!((gOamMatrices).0 = [[0x100, 0, 0, 0x100]; OAM_MATRIX_COUNT]);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetOamMatrices() {
-    for i in 0..OAM_MATRIX_COUNT {
-        let slot = unsafe { matrix(i) };
-        // The identity matrix in 8.8 fixed point.
-        unsafe { slot.write_volatile(0x0100) };
-        unsafe { slot.add(1).write_volatile(0) };
-        unsafe { slot.add(2).write_volatile(0) };
-        unsafe { slot.add(3).write_volatile(0x0100) };
-    }
+pub fn SetOamMatrix(matrix_num: u8, a: u16, b: u16, c: u16, d: u16) {
+    set_matrix(matrix_num, [a as i16, b as i16, c as i16, d as i16]);
+}
+
+/// `*sprite = sDummySprite`
+#[unsafe(no_mangle)]
+pub fn ResetSprite(sprite: &crate::global::Global<Sprite>) {
+    sprite.set(crate::c::zeroed());
+    gl!(sprite.oam = dummy_oam());
+    gl!(sprite.anims = DUMMY_ANIMS);
+    gl!(sprite.affineAnims = DUMMY_AFFINE_ANIMS);
+    gl!(sprite.template = DUMMY_TEMPLATE);
+    gl!(sprite.callback = Some(SpriteCallbackDummy));
+    gl!(sprite.x = DISPLAY_WIDTH + 64);
+    gl!(sprite.y = DISPLAY_HEIGHT);
+    gl!(sprite.subpriority = 0xff);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetOamMatrix(matrix_num: u8, a: u16, b: u16, c: u16, d: u16) {
-    let slot = unsafe { matrix(matrix_num as usize) };
-    unsafe { slot.write_volatile(a as i16) };
-    unsafe { slot.add(1).write_volatile(b as i16) };
-    unsafe { slot.add(2).write_volatile(c as i16) };
-    unsafe { slot.add(3).write_volatile(d as i16) };
-}
-
-/// `*sprite = sDummySprite`. The dummy is written out field by field rather
-/// than copied from a static, because a static `struct Sprite` would need
-/// relocations inside a fixed 68-byte ARM layout.
-unsafe fn reset_sprite(sprite: *mut u8) {
-    unsafe { core::ptr::write_bytes(sprite, 0, SPRITE_SIZE) };
-    unsafe { core::ptr::copy_nonoverlapping(gDummyOamData.0.as_ptr(), oam_of(sprite), 8) };
-    unsafe { set_ptr_at(sprite, S_ANIMS, (&raw const gDummySpriteAnimTable).cast()) };
-    unsafe {
-        set_ptr_at(
-            sprite,
-            S_AFFINE_ANIMS,
-            (&raw const gDummySpriteAffineAnimTable).cast(),
-        )
-    };
-    unsafe { set_ptr_at(sprite, S_TEMPLATE, (&raw const gDummySpriteTemplate).cast()) };
-    unsafe {
-        sprite
-            .add(S_CALLBACK)
-            .cast::<SpriteCallback>()
-            .write(SpriteCallbackDummy)
-    };
-    unsafe { set_i16_at(sprite, S_X, DISPLAY_WIDTH + 64) };
-    unsafe { set_i16_at(sprite, S_Y, DISPLAY_HEIGHT) };
-    unsafe { set_u8_at(sprite, S_SUBPRIORITY, 0xff) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ResetSprite(sprite: *mut u8) {
-    unsafe { reset_sprite(sprite) };
-}
-
-unsafe fn reset_all_sprites() {
+pub fn ResetAllSprites() {
     for i in 0..MAX_SPRITES {
-        unsafe { reset_sprite(sprite_at(i)) };
-        unsafe { set_sprite_order(i, i as u8) };
+        ResetSprite(gl!(&gSprites[i]));
+        gl!((SPRITE_ORDER).0[i] = i as u8);
     }
     // The spare slot past the end is reset too.
-    unsafe { reset_sprite(sprite_at(MAX_SPRITES)) };
+    ResetSprite(gl!(&gSprites[MAX_SPRITES]));
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CalcCenterToCornerVec(sprite: *mut u8, shape: u8, size: u8, affine_mode: u8) {
+pub fn CalcCenterToCornerVec(
+    sprite: &crate::global::Global<Sprite>,
+    shape: u8,
+    size: u8,
+    affine_mode: u8,
+) {
     let entry = CENTER_TO_CORNER_VEC_TABLE[(shape & 3).min(2) as usize][(size & 3) as usize];
     // The originals are negative values held in a u8 and doubled there, so
     // the doubling wraps rather than sign-extending.
@@ -1060,20 +713,29 @@ pub unsafe fn CalcCenterToCornerVec(sprite: *mut u8, shape: u8, size: u8, affine
         y = y.wrapping_mul(2);
     }
 
-    unsafe { set_u8_at(sprite, S_CENTER_TO_CORNER_X, x) };
-    unsafe { set_u8_at(sprite, S_CENTER_TO_CORNER_Y, y) };
+    gl!(sprite.centerToCornerVecX = x as i8);
+    gl!(sprite.centerToCornerVecY = y as i8);
+}
+
+/// `CalcCenterToCornerVec` for the sprite's own shape, size and mode.
+fn calc_center_to_corner_vec(sprite: &crate::global::Global<Sprite>) {
+    let oam = gl!(sprite.oam);
+    CalcCenterToCornerVec(
+        sprite,
+        oam.shape() as u8,
+        oam.size() as u8,
+        oam.affineMode() as u8,
+    );
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AllocSpriteTiles(tile_count: u16) -> i16 {
-    let reserved = unsafe { (gReservedSpriteTileCount.as_ptr().cast_const()).read_volatile() };
+pub fn AllocSpriteTiles(tile_count: u16) -> i16 {
+    let reserved = gReservedSpriteTileCount.get();
 
     if tile_count == 0 {
         // Free every unreserved tile.
-        let mut i = reserved;
-        while i < TOTAL_OBJ_TILE_COUNT {
-            unsafe { free_tile(i) };
-            i += 1;
+        for i in reserved..TOTAL_OBJ_TILE_COUNT {
+            free_tile(i);
         }
         return 0;
     }
@@ -1081,7 +743,7 @@ pub unsafe fn AllocSpriteTiles(tile_count: u16) -> i16 {
     let mut i = reserved;
     let start;
     loop {
-        while unsafe { tile_is_allocated(i) } {
+        while tile_is_allocated(i) {
             i += 1;
             if i == TOTAL_OBJ_TILE_COUNT {
                 return -1;
@@ -1095,7 +757,7 @@ pub unsafe fn AllocSpriteTiles(tile_count: u16) -> i16 {
             if i == TOTAL_OBJ_TILE_COUNT {
                 return -1;
             }
-            if !unsafe { tile_is_allocated(i) } {
+            if !tile_is_allocated(i) {
                 found += 1;
             } else {
                 break;
@@ -1108,658 +770,445 @@ pub unsafe fn AllocSpriteTiles(tile_count: u16) -> i16 {
         }
     }
 
-    let mut i = start;
-    while i < tile_count + start {
-        unsafe { alloc_tile(i) };
-        i += 1;
+    for i in start..tile_count + start {
+        alloc_tile(i);
     }
 
     start as i16
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SpriteTileAllocBitmapOp(bit: u16, op: u8) -> u8 {
-    let index = (bit / 8) as usize;
-    let shift = (bit % 8) as u8;
-    let slot = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_ALLOC_BITMAP))
-            .cast::<u8>()
-            .add(index)
-    };
-
+pub fn SpriteTileAllocBitmapOp(bit: u16, op: u8) -> u8 {
     match op {
         0 => {
-            unsafe { slot.write_volatile(slot.read_volatile() & !(1u8 << shift)) };
+            free_tile(bit);
             0
         }
         1 => {
-            unsafe { slot.write_volatile(slot.read_volatile() | (1u8 << shift)) };
+            alloc_tile(bit);
             0
         }
-        _ => (1u8 << shift) & unsafe { slot.read_volatile() },
+        _ => (1u8 << (bit % 8)) & tile_byte(bit),
     }
 }
 
+/// Relies on:
+///
+/// The requests' sources must still hold the images.
 #[unsafe(no_mangle)]
-pub unsafe fn ProcessSpriteCopyRequests() {
-    if unsafe { (SHOULD_PROCESS_SPRITE_COPY_REQUESTS.as_ptr().cast_const()).read_volatile() } == 0 {
+pub fn ProcessSpriteCopyRequests() {
+    if SHOULD_PROCESS_SPRITE_COPY_REQUESTS.get() == 0 {
         return;
     }
 
     let mut i = 0usize;
-    while unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr().cast_const()).read_volatile() } > 0 {
-        let request = unsafe { copy_request(i) };
-        unsafe {
-            cpu_copy16(
-                request.add(COPY_SRC).cast::<*const u8>().read(),
-                request.add(COPY_DEST).cast::<*mut u8>().read(),
-                request.add(COPY_SIZE).cast::<u16>().read(),
-            )
+    while SPRITE_COPY_REQUEST_COUNT.get() > 0 && i < MAX_SPRITE_COPY_REQUESTS {
+        let request = gl!(SPRITE_COPY_REQUESTS[i]);
+        // SAFETY: the caller's.
+        {
+            cpu_copy16(request.src, request.dest, request.size)
         };
-        let count = unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr().cast_const()).read_volatile() };
-        unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr()).write_volatile(count - 1) };
+        SPRITE_COPY_REQUEST_COUNT.update(|count| count - 1);
         i += 1;
     }
 
-    unsafe { (SHOULD_PROCESS_SPRITE_COPY_REQUESTS.as_ptr()).write_volatile(0) };
+    SHOULD_PROCESS_SPRITE_COPY_REQUESTS.set(0);
 }
 
-unsafe fn request_sprite_frame_image_copy(index: u16, tile_num: u16, images: *const u8) {
-    let count = unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr().cast_const()).read_volatile() };
-    if count as usize >= MAX_SPRITE_COPY_REQUESTS {
-        return;
-    }
-
-    let image = unsafe { images.add(index as usize * SPRITE_FRAME_IMAGE_STRIDE) };
-    let request = unsafe { copy_request(count as usize) };
+fn request_sprite_frame_image_copy(
+    index: u16,
+    tile_num: u16,
+    images: crate::global::View<'_, SpriteFrameImage>,
+) {
+    let image = images.at(index as usize).get();
+    // SAFETY: an image of a `Rom` table, and the sprite\'s tiles in VRAM.
     unsafe {
-        request
-            .add(COPY_SRC)
-            .cast::<*const u8>()
-            .write(image.add(IMAGE_DATA).cast::<*const u8>().read())
-    };
-    unsafe {
-        request
-            .add(COPY_DEST)
-            .cast::<*mut u8>()
-            .write((OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_num as usize) as *mut u8)
-    };
-    unsafe {
-        request
-            .add(COPY_SIZE)
-            .cast::<u16>()
-            .write(image.add(IMAGE_SIZE).cast::<u16>().read())
-    };
-    unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr()).write_volatile(count + 1) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn RequestSpriteCopy(src: *const u8, dest: *mut u8, size: u16) {
-    let count = unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr().cast_const()).read_volatile() };
-    if count as usize >= MAX_SPRITE_COPY_REQUESTS {
-        return;
-    }
-
-    let request = unsafe { copy_request(count as usize) };
-    unsafe { request.add(COPY_SRC).cast::<*const u8>().write(src) };
-    unsafe { request.add(COPY_DEST).cast::<*mut u8>().write(dest) };
-    unsafe { request.add(COPY_SIZE).cast::<u16>().write(size) };
-    unsafe { (SPRITE_COPY_REQUEST_COUNT.as_ptr()).write_volatile(count + 1) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn CopyFromSprites(dest: *mut u8) {
-    unsafe { core::ptr::copy_nonoverlapping(sprite_at(0), dest, SPRITE_SIZE * MAX_SPRITES) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn CopyToSprites(src: *const u8) {
-    unsafe { core::ptr::copy_nonoverlapping(src, sprite_at(0), SPRITE_SIZE * MAX_SPRITES) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ResetAllSprites() {
-    unsafe { reset_all_sprites() };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn FreeSpriteTiles(sprite: *mut u8) {
-    let template = unsafe { ptr_at(sprite, S_TEMPLATE) };
-    let tile_tag = unsafe { template.cast::<u16>().read() };
-    if tile_tag != TAG_NONE {
-        unsafe { FreeSpriteTilesByTag(tile_tag) };
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn FreeSpritePalette(sprite: *mut u8) {
-    let template = unsafe { ptr_at(sprite, S_TEMPLATE) };
-    let palette_tag = unsafe { template.add(2).cast::<u16>().read() };
-    unsafe { FreeSpritePaletteByTag(palette_tag) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn FreeSpriteOamMatrix(sprite: *mut u8) {
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK != 0 {
-        unsafe { FreeOamMatrix(oam_matrix_num(sprite)) };
-        let oam = unsafe { oam_of(sprite) };
-        let attr = unsafe { oam_attr(oam, 0) };
-        unsafe {
-            oam.cast::<u16>()
-                .write_volatile((attr & !(0x3 << 8)) | (ST_OAM_AFFINE_OFF << 8))
-        };
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn DestroySpriteAndFreeResources(sprite: *mut u8) {
-    unsafe { FreeSpriteTiles(sprite) };
-    unsafe { FreeSpritePalette(sprite) };
-    unsafe { FreeSpriteOamMatrix(sprite) };
-    unsafe { DestroySprite(sprite) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn AnimateSprite(sprite: *mut u8) {
-    if unsafe { flag(sprite, S_FLAGS1, F_ANIM_BEGINNING) } {
-        unsafe { begin_anim(sprite) };
-    } else {
-        unsafe { continue_anim(sprite) };
-    }
-
-    if unsafe { (gAffineAnimsDisabled.as_ptr().cast_const()).read_volatile() } != 0 {
-        return;
-    }
-
-    if unsafe { flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING) } {
-        unsafe { begin_affine_anim(sprite) };
-    } else {
-        unsafe { continue_affine_anim(sprite) };
-    }
-}
-
-/// `sprite->anims[animNum][animCmdIndex]` as its raw 32-bit word.
-#[inline]
-unsafe fn anim_cmd(sprite: *mut u8) -> u32 {
-    let table = unsafe { ptr_at(sprite, S_ANIMS) };
-    let anim_num = unsafe { u8_at(sprite, S_ANIM_NUM) } as usize;
-    let anim = unsafe { table.cast::<*const u32>().add(anim_num).read() };
-    let index = unsafe { u8_at(sprite, S_ANIM_CMD_INDEX) } as usize;
-    unsafe { anim.add(index).read() }
-}
-
-/// The same, at an arbitrary index offset from the current one.
-#[inline]
-unsafe fn anim_cmd_at(sprite: *mut u8, index: i32) -> u32 {
-    let table = unsafe { ptr_at(sprite, S_ANIMS) };
-    let anim_num = unsafe { u8_at(sprite, S_ANIM_NUM) } as usize;
-    let anim = unsafe { table.cast::<*const u32>().add(anim_num).read() };
-    unsafe { anim.offset(index as isize).read() }
-}
-
-#[inline]
-fn anim_image_value(cmd: u32) -> i16 {
-    (cmd & ANIM_IMAGE_VALUE_MASK) as u16 as i16
-}
-
-#[inline]
-fn anim_duration(cmd: u32) -> u8 {
-    ((cmd & ANIM_DURATION_MASK) >> ANIM_DURATION_SHIFT) as u8
-}
-
-#[inline]
-fn anim_h_flip(cmd: u32) -> u8 {
-    u8::from(cmd & ANIM_H_FLIP != 0)
-}
-
-#[inline]
-fn anim_v_flip(cmd: u32) -> u8 {
-    u8::from(cmd & ANIM_V_FLIP != 0)
-}
-
-#[inline]
-unsafe fn set_anim_delay_counter(sprite: *mut u8, value: u8) {
-    let state = unsafe { u8_at(sprite, S_ANIM_STATE) };
-    unsafe {
-        set_u8_at(
-            sprite,
-            S_ANIM_STATE,
-            (state & !ANIM_DELAY_MASK) | (value & ANIM_DELAY_MASK),
+        RequestSpriteCopy(
+            crate::global::Rom::new(image.data.ptr().cast()),
+            {
+                crate::global::Link::new(
+                    (OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_num as usize) as *mut u8,
+                )
+            },
+            image.size,
         )
     };
 }
 
-#[inline]
-unsafe fn anim_delay_counter(sprite: *mut u8) -> u8 {
-    let state = unsafe { u8_at(sprite, S_ANIM_STATE) };
-    state & ANIM_DELAY_MASK
+/// Asks for a copy in the next vblank.
+///
+/// Relies on:
+///
+/// `src` and `dest` must stay valid for `size` bytes until then.
+#[unsafe(no_mangle)]
+pub fn RequestSpriteCopy(src: crate::global::Rom<u8>, dest: crate::global::Link<u8>, size: u16) {
+    let count = SPRITE_COPY_REQUEST_COUNT.get() as usize;
+    if count >= MAX_SPRITE_COPY_REQUESTS {
+        return;
+    }
+    gl!(SPRITE_COPY_REQUESTS[count] = SpriteCopyRequest {
+        src,
+        dest: dest.cast(),
+        size
+    });
+    compiler_fence(Ordering::SeqCst);
+    SPRITE_COPY_REQUEST_COUNT.set(count as u8 + 1);
 }
 
-/// Applies one animation frame: sets the delay, the flip bits and either the
-/// sheet tile or a pending image copy.
-unsafe fn apply_anim_frame(sprite: *mut u8, cmd: u32) {
-    let image_value = anim_image_value(cmd);
-    let mut duration = anim_duration(cmd);
-    if duration != 0 {
-        duration -= 1;
-    }
-    unsafe { set_anim_delay_counter(sprite, duration) };
+const SPRITES_BYTES: usize = size_of::<Sprite>() * MAX_SPRITES;
 
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK == 0 {
-        unsafe { SetSpriteOamFlipBits(sprite, anim_h_flip(cmd), anim_v_flip(cmd)) };
-    }
-
-    if unsafe { flag(sprite, S_FLAGS1, F_USING_SHEET) } {
-        let start = unsafe { u16_at(sprite, S_SHEET_TILE_START) };
-        unsafe { set_oam_tile_num(oam_of(sprite), start.wrapping_add(image_value as u16)) };
-    } else {
+/// Relies on:
+///
+/// `dest` must be valid for writing the sprites.
+#[unsafe(no_mangle)]
+pub fn CopyFromSprites(dest: crate::global::Loan<'_, u8>) {
+    // SAFETY: the caller's.
+    {
         unsafe {
-            request_sprite_frame_image_copy(
-                image_value as u16,
-                oam_tile_num(sprite),
-                ptr_at(sprite, S_IMAGES),
-            )
-        };
-    }
-}
-
-unsafe fn begin_anim(sprite: *mut u8) {
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, 0) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_ENDED, false) };
-    unsafe { set_u8_at(sprite, S_ANIM_LOOP_COUNTER, 0) };
-
-    let cmd = unsafe { anim_cmd(sprite) };
-    if anim_image_value(cmd) == -1 {
-        return;
-    }
-
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_BEGINNING, false) };
-    unsafe { apply_anim_frame(sprite, cmd) };
-}
-
-unsafe fn continue_anim(sprite: *mut u8) {
-    if unsafe { anim_delay_counter(sprite) } != 0 {
-        if !unsafe { flag(sprite, S_ANIM_STATE, ANIM_PAUSED_BIT) } {
-            unsafe { set_anim_delay_counter(sprite, anim_delay_counter(sprite).wrapping_sub(1)) };
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(gSprites.as_ptr().cast(), dest.ptr(), SPRITES_BYTES)
         }
-        let cmd = unsafe { anim_cmd(sprite) };
-        if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK == 0 {
-            unsafe { SetSpriteOamFlipBits(sprite, anim_h_flip(cmd), anim_v_flip(cmd)) };
-        }
-        return;
-    }
-
-    if unsafe { flag(sprite, S_ANIM_STATE, ANIM_PAUSED_BIT) } {
-        return;
-    }
-
-    let index = unsafe { u8_at(sprite, S_ANIM_CMD_INDEX) };
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, index.wrapping_add(1)) };
-
-    // Negative types select loop/jump/end; anything else is a frame.
-    let cmd_type = unsafe { anim_cmd_at(sprite, i32::from(u8_at(sprite, S_ANIM_CMD_INDEX))) };
-    let cmd_type = (cmd_type & 0xffff) as u16 as i16;
-    match cmd_type {
-        -3 => unsafe { anim_cmd_loop(sprite) },
-        -2 => unsafe { anim_cmd_jump(sprite) },
-        -1 => unsafe { anim_cmd_end(sprite) },
-        _ => unsafe { anim_cmd_frame(sprite) },
-    }
-}
-
-unsafe fn anim_cmd_frame(sprite: *mut u8) {
-    let cmd = unsafe { anim_cmd(sprite) };
-    unsafe { apply_anim_frame(sprite, cmd) };
-}
-
-unsafe fn anim_cmd_end(sprite: *mut u8) {
-    let index = unsafe { u8_at(sprite, S_ANIM_CMD_INDEX) };
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, index.wrapping_sub(1)) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_ENDED, true) };
-}
-
-unsafe fn anim_cmd_jump(sprite: *mut u8) {
-    let cmd = unsafe { anim_cmd(sprite) };
-    let target = ((cmd & ANIM_DURATION_MASK) >> ANIM_DURATION_SHIFT) as u8;
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, target) };
-    let cmd = unsafe { anim_cmd(sprite) };
-    unsafe { apply_anim_frame(sprite, cmd) };
-}
-
-unsafe fn anim_cmd_loop(sprite: *mut u8) {
-    if unsafe { u8_at(sprite, S_ANIM_LOOP_COUNTER) } != 0 {
-        let counter = unsafe { u8_at(sprite, S_ANIM_LOOP_COUNTER) };
-        unsafe { set_u8_at(sprite, S_ANIM_LOOP_COUNTER, counter.wrapping_sub(1)) };
-    } else {
-        let cmd = unsafe { anim_cmd(sprite) };
-        let count = ((cmd & ANIM_DURATION_MASK) >> ANIM_DURATION_SHIFT) as u8;
-        unsafe { set_u8_at(sprite, S_ANIM_LOOP_COUNTER, count) };
-    }
-    unsafe { jump_to_top_of_anim_loop(sprite) };
-    unsafe { continue_anim(sprite) };
-}
-
-/// Walks back to the command after the previous loop marker.
-unsafe fn jump_to_top_of_anim_loop(sprite: *mut u8) {
-    if unsafe { u8_at(sprite, S_ANIM_LOOP_COUNTER) } == 0 {
-        return;
-    }
-
-    let mut index = unsafe { u8_at(sprite, S_ANIM_CMD_INDEX) }.wrapping_sub(1);
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, index) };
-
-    loop {
-        let previous = unsafe { anim_cmd_at(sprite, i32::from(index) - 1) };
-        if ((previous & 0xffff) as u16 as i16) == -3 {
-            break;
-        }
-        if index == 0 {
-            break;
-        }
-        index = index.wrapping_sub(1);
-        unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, index) };
-    }
-
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, index.wrapping_sub(1)) };
-}
-
-// --------------------------------------------------------- affine anims
-
-#[inline]
-unsafe fn affine_cmd(sprite: *mut u8, matrix_num: u8) -> *const u8 {
-    let table = unsafe { ptr_at(sprite, S_AFFINE_ANIMS) };
-    let state = unsafe { affine_state(matrix_num) };
-    let anim_num = unsafe { state.add(AAS_ANIM_NUM).read_volatile() } as usize;
-    let anim = unsafe { table.cast::<*const u8>().add(anim_num).read() };
-    let index = unsafe { state.add(AAS_ANIM_CMD_INDEX).read_volatile() } as usize;
-    unsafe { anim.add(index * AFFINE_CMD_SIZE) }
-}
-
-/// Four s16 fields of an affine frame command.
-struct AffineFrame {
-    x_scale: i16,
-    y_scale: i16,
-    rotation: u8,
-    duration: u8,
-}
-
-unsafe fn begin_affine_anim(sprite: *mut u8) {
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK == 0 {
-        return;
-    }
-
-    let table = unsafe { ptr_at(sprite, S_AFFINE_ANIMS) };
-    let first = unsafe { table.cast::<*const u8>().read() };
-    if unsafe { first.cast::<i16>().read() } == AFFINE_ANIM_END {
-        return;
-    }
-
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    unsafe { affine_anim_state_restart(matrix_num) };
-    let frame = unsafe { get_affine_anim_frame(matrix_num, sprite) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING, false) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_ENDED, false) };
-    // The delay is the duration *after* ApplyAffineAnimFrame decremented it:
-    // the original passes the command by pointer.
-    let duration = unsafe { apply_affine_anim_frame(matrix_num, frame) };
-    unsafe {
-        affine_state(matrix_num)
-            .add(AAS_DELAY_COUNTER)
-            .write_volatile(duration)
-    };
-
-    if unsafe { flag(sprite, S_FLAGS1, F_ANCHORED) } {
-        unsafe { update_sprite_matrix_anchor_pos(sprite) };
-    }
-}
-
-unsafe fn continue_affine_anim(sprite: *mut u8) {
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK == 0 {
-        return;
-    }
-
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    let state = unsafe { affine_state(matrix_num) };
-
-    if unsafe { state.add(AAS_DELAY_COUNTER).read_volatile() } != 0 {
-        unsafe { affine_anim_delay(matrix_num, sprite) };
-    } else if unsafe { flag(sprite, S_ANIM_STATE, AFFINE_ANIM_PAUSED_BIT) } {
-        return;
-    } else {
-        let index = unsafe { state.add(AAS_ANIM_CMD_INDEX).read_volatile() };
-        unsafe {
-            state
-                .add(AAS_ANIM_CMD_INDEX)
-                .write_volatile(index.wrapping_add(1))
-        };
-        let cmd_type = unsafe { affine_cmd(sprite, matrix_num).cast::<u16>().read() };
-        // 32765..32767 select loop/jump/end; anything else is a frame.
-        match cmd_type {
-            32765 => unsafe { affine_anim_cmd_loop(matrix_num, sprite) },
-            32766 => unsafe { affine_anim_cmd_jump(matrix_num, sprite) },
-            32767 => unsafe { affine_anim_cmd_end(matrix_num, sprite) },
-            _ => unsafe { affine_anim_cmd_frame(matrix_num, sprite) },
-        }
-    }
-
-    if unsafe { flag(sprite, S_FLAGS1, F_ANCHORED) } {
-        unsafe { update_sprite_matrix_anchor_pos(sprite) };
-    }
-}
-
-unsafe fn affine_anim_delay(matrix_num: u8, sprite: *mut u8) {
-    let paused = unsafe { flag(sprite, S_ANIM_STATE, AFFINE_ANIM_PAUSED_BIT) };
-    if !paused {
-        let state = unsafe { affine_state(matrix_num) };
-        let counter = unsafe { state.add(AAS_DELAY_COUNTER).read_volatile() };
-        unsafe {
-            state
-                .add(AAS_DELAY_COUNTER)
-                .write_volatile(counter.wrapping_sub(1))
-        };
-    }
-
-    if !paused {
-        let frame = unsafe { get_affine_anim_frame(matrix_num, sprite) };
-        unsafe { apply_affine_anim_frame_relative(matrix_num, &frame) };
-    }
-}
-
-unsafe fn affine_anim_cmd_loop(matrix_num: u8, sprite: *mut u8) {
-    let state = unsafe { affine_state(matrix_num) };
-    if unsafe { state.add(AAS_LOOP_COUNTER).read_volatile() } != 0 {
-        let counter = unsafe { state.add(AAS_LOOP_COUNTER).read_volatile() };
-        unsafe {
-            state
-                .add(AAS_LOOP_COUNTER)
-                .write_volatile(counter.wrapping_sub(1))
-        };
-    } else {
-        let count = unsafe {
-            affine_cmd(sprite, matrix_num)
-                .add(AFFINE_COUNT)
-                .cast::<i16>()
-                .read()
-        };
-        unsafe { state.add(AAS_LOOP_COUNTER).write_volatile(count as u8) };
-    }
-    unsafe { jump_to_top_of_affine_anim_loop(matrix_num, sprite) };
-    unsafe { continue_affine_anim(sprite) };
-}
-
-unsafe fn jump_to_top_of_affine_anim_loop(matrix_num: u8, sprite: *mut u8) {
-    let state = unsafe { affine_state(matrix_num) };
-    if unsafe { state.add(AAS_LOOP_COUNTER).read_volatile() } == 0 {
-        return;
-    }
-
-    let mut index = unsafe { state.add(AAS_ANIM_CMD_INDEX).read_volatile() }.wrapping_sub(1);
-    unsafe { state.add(AAS_ANIM_CMD_INDEX).write_volatile(index) };
-
-    loop {
-        let table = unsafe { ptr_at(sprite, S_AFFINE_ANIMS) };
-        let anim_num = unsafe { state.add(AAS_ANIM_NUM).read_volatile() } as usize;
-        let anim = unsafe { table.cast::<*const u8>().add(anim_num).read() };
-        let previous = unsafe {
-            anim.add((index as usize).wrapping_sub(1) * AFFINE_CMD_SIZE)
-                .cast::<u16>()
-                .read()
-        };
-        if previous == 32765 {
-            break;
-        }
-        if index == 0 {
-            break;
-        }
-        index = index.wrapping_sub(1);
-        unsafe { state.add(AAS_ANIM_CMD_INDEX).write_volatile(index) };
-    }
-
-    unsafe {
-        state
-            .add(AAS_ANIM_CMD_INDEX)
-            .write_volatile(index.wrapping_sub(1))
     };
 }
 
-unsafe fn affine_anim_cmd_jump(matrix_num: u8, sprite: *mut u8) {
-    let target = unsafe {
-        affine_cmd(sprite, matrix_num)
-            .add(AFFINE_TARGET)
-            .cast::<u16>()
-            .read()
-    };
-    let state = unsafe { affine_state(matrix_num) };
-    unsafe { state.add(AAS_ANIM_CMD_INDEX).write_volatile(target as u8) };
-
-    let frame = unsafe { get_affine_anim_frame(matrix_num, sprite) };
-    // The delay is the duration *after* ApplyAffineAnimFrame decremented it:
-    // the original passes the command by pointer.
-    let duration = unsafe { apply_affine_anim_frame(matrix_num, frame) };
-    unsafe { state.add(AAS_DELAY_COUNTER).write_volatile(duration) };
-}
-
-unsafe fn affine_anim_cmd_end(matrix_num: u8, sprite: *mut u8) {
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_ENDED, true) };
-    let state = unsafe { affine_state(matrix_num) };
-    let index = unsafe { state.add(AAS_ANIM_CMD_INDEX).read_volatile() };
-    unsafe {
-        state
-            .add(AAS_ANIM_CMD_INDEX)
-            .write_volatile(index.wrapping_sub(1))
-    };
-
-    let dummy = AffineFrame {
-        x_scale: 0,
-        y_scale: 0,
-        rotation: 0,
-        duration: 0,
-    };
-    unsafe { apply_affine_anim_frame_relative(matrix_num, &dummy) };
-}
-
-unsafe fn affine_anim_cmd_frame(matrix_num: u8, sprite: *mut u8) {
-    let frame = unsafe { get_affine_anim_frame(matrix_num, sprite) };
-    // The delay is the duration *after* ApplyAffineAnimFrame decremented it:
-    // the original passes the command by pointer.
-    let duration = unsafe { apply_affine_anim_frame(matrix_num, frame) };
-    unsafe {
-        affine_state(matrix_num)
-            .add(AAS_DELAY_COUNTER)
-            .write_volatile(duration)
-    };
-}
-
-unsafe fn get_affine_anim_frame(matrix_num: u8, sprite: *mut u8) -> AffineFrame {
-    let cmd = unsafe { affine_cmd(sprite, matrix_num) };
-    AffineFrame {
-        x_scale: unsafe { cmd.add(AFFINE_X_SCALE).cast::<i16>().read() },
-        y_scale: unsafe { cmd.add(AFFINE_Y_SCALE).cast::<i16>().read() },
-        rotation: unsafe { cmd.add(AFFINE_ROTATION).read() },
-        duration: unsafe { cmd.add(AFFINE_DURATION).read() },
-    }
-}
-
-/// Returns the command's duration as the original leaves it in the caller's
-/// struct: one lower when it was nonzero.
-unsafe fn apply_affine_anim_frame(matrix_num: u8, mut frame: AffineFrame) -> u8 {
-    if frame.duration != 0 {
-        frame.duration -= 1;
-        unsafe { apply_affine_anim_frame_relative(matrix_num, &frame) };
-        frame.duration
-    } else {
-        // A zero duration sets the scale and rotation outright.
-        let state = unsafe { affine_state(matrix_num) };
+/// Relies on:
+///
+/// `src` must hold what `CopyFromSprites` stored.
+#[unsafe(no_mangle)]
+pub fn CopyToSprites(src: crate::global::View<'_, u8>) {
+    // SAFETY: the caller's.
+    {
         unsafe {
-            state
-                .add(AAS_X_SCALE)
-                .cast::<i16>()
-                .write_volatile(frame.x_scale)
-        };
-        unsafe {
-            state
-                .add(AAS_Y_SCALE)
-                .cast::<i16>()
-                .write_volatile(frame.y_scale)
-        };
-        unsafe {
-            state
-                .add(AAS_ROTATION)
-                .cast::<u16>()
-                .write_volatile(u16::from(frame.rotation) << 8)
-        };
-
-        let dummy = AffineFrame {
-            x_scale: 0,
-            y_scale: 0,
-            rotation: 0,
-            duration: 0,
-        };
-        unsafe { apply_affine_anim_frame_relative(matrix_num, &dummy) };
-        0
-    }
-}
-
-unsafe fn apply_affine_anim_frame_relative(matrix_num: u8, frame: &AffineFrame) {
-    let state = unsafe { affine_state(matrix_num) };
-
-    let x_scale =
-        unsafe { state.add(AAS_X_SCALE).cast::<i16>().read_volatile() }.wrapping_add(frame.x_scale);
-    let y_scale =
-        unsafe { state.add(AAS_Y_SCALE).cast::<i16>().read_volatile() }.wrapping_add(frame.y_scale);
-    // The low byte of the rotation is always cleared.
-    let rotation = (unsafe { state.add(AAS_ROTATION).cast::<u16>().read_volatile() }
-        .wrapping_add(u16::from(frame.rotation) << 8))
-        & !0xff;
-
-    unsafe { state.add(AAS_X_SCALE).cast::<i16>().write_volatile(x_scale) };
-    unsafe { state.add(AAS_Y_SCALE).cast::<i16>().write_volatile(y_scale) };
-    unsafe {
-        state
-            .add(AAS_ROTATION)
-            .cast::<u16>()
-            .write_volatile(rotation)
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(src.as_ptr(), gSprites.as_ptr().cast(), SPRITES_BYTES)
+        }
     };
-
-    let src = ObjAffineSource([
-        unsafe { ConvertScaleParam(x_scale) },
-        unsafe { ConvertScaleParam(y_scale) },
-        rotation as i16,
-    ]);
-    let mut result = OamMatrixStorage([0; 4]);
-    unsafe { ObjAffineSet(src.0.as_ptr().cast(), result.0.as_mut_ptr().cast(), 1, 2) };
-    unsafe { copy_oam_matrix(matrix_num, &result) };
 }
 
-unsafe fn copy_oam_matrix(dest_matrix_index: u8, src: &OamMatrixStorage) {
-    let slot = unsafe { matrix(dest_matrix_index as usize) };
-    for i in 0..4 {
-        unsafe { slot.add(i).write_volatile(src.0[i]) };
+#[unsafe(no_mangle)]
+pub fn FreeSpriteTiles(sprite: &crate::global::Global<Sprite>) {
+    let tile_tag = gl!(sprite.template).get().tileTag;
+    if tile_tag != TAG_NONE {
+        FreeSpriteTilesByTag(tile_tag);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertScaleParam(scale: i16) -> i16 {
+pub fn FreeSpritePalette(sprite: &crate::global::Global<Sprite>) {
+    FreeSpritePaletteByTag(gl!(sprite.template).get().paletteTag);
+}
+
+#[unsafe(no_mangle)]
+pub fn FreeSpriteOamMatrix(sprite: &crate::global::Global<Sprite>) {
+    if is_affine(sprite) {
+        FreeOamMatrix(gl!(sprite.oam.matrixNum()) as u8);
+        gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn DestroySpriteAndFreeResources(sprite: &crate::global::Global<Sprite>) {
+    FreeSpriteTiles(sprite);
+    FreeSpritePalette(sprite);
+    FreeSpriteOamMatrix(sprite);
+    DestroySprite(sprite);
+}
+
+#[unsafe(no_mangle)]
+pub fn AnimateSprite(sprite: &crate::global::Global<Sprite>) {
+    if gl!(sprite.animBeginning()) != 0 {
+        begin_anim(sprite);
+    } else {
+        continue_anim(sprite);
+    }
+
+    if gAffineAnimsDisabled.get() != 0 {
+        return;
+    }
+
+    if gl!(sprite.affineAnimBeginning()) != 0 {
+        begin_affine_anim(sprite);
+    } else {
+        continue_affine_anim(sprite);
+    }
+}
+
+/// `sprite->anims[animNum]`
+fn anim_of(sprite: &crate::global::Global<Sprite>) -> Rom<AnimWord> {
+    gl!(sprite.anims).at(gl!(sprite.animNum) as usize).get()
+}
+
+/// A command of an animation: `union AnimCmd` read as the frame it may be.
+/// The low half is the image, or the type of a command that isn't one.
+#[derive(Clone, Copy)]
+struct Cmd(u32);
+
+const ANIM_DURATION_SHIFT: u32 = 16;
+const ANIM_DURATION_MASK: u32 = 0x003f_0000;
+const ANIM_H_FLIP: u32 = 0x0040_0000;
+const ANIM_V_FLIP: u32 = 0x0080_0000;
+
+impl Cmd {
+    fn image_value(self) -> i16 {
+        self.0 as u16 as i16
+    }
+    /// Also the target of a jump and the count of a loop.
+    fn duration(self) -> u8 {
+        ((self.0 & ANIM_DURATION_MASK) >> ANIM_DURATION_SHIFT) as u8
+    }
+    fn h_flip(self) -> u8 {
+        u8::from(self.0 & ANIM_H_FLIP != 0)
+    }
+    fn v_flip(self) -> u8 {
+        u8::from(self.0 & ANIM_V_FLIP != 0)
+    }
+}
+
+/// `sprite->anims[animNum][index]`
+fn anim_cmd_at(sprite: &crate::global::Global<Sprite>, index: isize) -> Cmd {
+    Cmd(anim_of(sprite).cast::<u32>().offset(index).get())
+}
+
+/// `sprite->anims[animNum][animCmdIndex]`
+fn anim_cmd(sprite: &crate::global::Global<Sprite>) -> Cmd {
+    anim_cmd_at(sprite, gl!(sprite.animCmdIndex) as isize)
+}
+
+/// Applies one animation frame: sets the delay, the flip bits and either the
+/// sheet tile or a pending image copy.
+fn apply_anim_frame(sprite: &crate::global::Global<Sprite>, cmd: Cmd) {
+    gl!(sprite.set_animDelayCounter(cmd.duration().saturating_sub(1)));
+
+    if !is_affine(sprite) {
+        SetSpriteOamFlipBits(sprite, cmd.h_flip(), cmd.v_flip());
+    }
+
+    let image = cmd.image_value() as u16;
+    if gl!(sprite.usingSheet()) != 0 {
+        gl!(sprite
+            .oam
+            .set_tileNum(gl!(sprite.sheetTileStart).wrapping_add(image)));
+    } else {
+        request_sprite_frame_image_copy(image, gl!(sprite.oam.tileNum()), gl!(sprite.images));
+    }
+}
+
+fn begin_anim(sprite: &crate::global::Global<Sprite>) {
+    gl!(sprite.animCmdIndex = 0);
+    gl!(sprite.set_animEnded(0));
+    gl!(sprite.animLoopCounter = 0);
+
+    let cmd = anim_cmd(sprite);
+    if cmd.image_value() != ANIM_END {
+        gl!(sprite.set_animBeginning(0));
+        apply_anim_frame(sprite, cmd);
+    }
+}
+
+fn continue_anim(sprite: &crate::global::Global<Sprite>) {
+    if gl!(sprite.animDelayCounter()) != 0 {
+        if gl!(sprite.animPaused()) == 0 {
+            gl!(sprite.set_animDelayCounter(gl!(sprite.animDelayCounter()) - 1));
+        }
+        if !is_affine(sprite) {
+            let cmd = anim_cmd(sprite);
+            SetSpriteOamFlipBits(sprite, cmd.h_flip(), cmd.v_flip());
+        }
+        return;
+    }
+
+    if gl!(sprite.animPaused()) != 0 {
+        return;
+    }
+
+    gl!(sprite.animCmdIndex = gl!(sprite.animCmdIndex).wrapping_add(1));
+
+    let cmd = anim_cmd(sprite);
+    match cmd.image_value() {
+        ANIM_LOOP => anim_cmd_loop(sprite),
+        ANIM_JUMP => {
+            gl!(sprite.animCmdIndex = cmd.duration());
+            apply_anim_frame(sprite, anim_cmd(sprite));
+        }
+        ANIM_END => {
+            gl!(sprite.animCmdIndex = gl!(sprite.animCmdIndex).wrapping_sub(1));
+            gl!(sprite.set_animEnded(1));
+        }
+        _ => apply_anim_frame(sprite, cmd),
+    }
+}
+
+fn anim_cmd_loop(sprite: &crate::global::Global<Sprite>) {
+    if gl!(sprite.animLoopCounter) != 0 {
+        gl!(sprite.animLoopCounter = gl!(sprite.animLoopCounter) - 1);
+    } else {
+        gl!(sprite.animLoopCounter = anim_cmd(sprite).duration());
+    }
+    jump_to_top_of_anim_loop(sprite);
+    continue_anim(sprite);
+}
+
+/// Walks back to the command after the previous loop marker.
+fn jump_to_top_of_anim_loop(sprite: &crate::global::Global<Sprite>) {
+    if gl!(sprite.animLoopCounter) == 0 {
+        return;
+    }
+
+    let mut index = gl!(sprite.animCmdIndex).wrapping_sub(1);
+    while anim_cmd_at(sprite, index as isize - 1).image_value() != ANIM_LOOP && index != 0 {
+        index -= 1;
+    }
+    gl!(sprite.animCmdIndex = index.wrapping_sub(1));
+}
+
+// --------------------------------------------------------- affine anims
+
+/// Command `index` of the running affine animation, as the frame it may be.
+/// `xScale` is the type of a command that isn't one, `yScale` its count or
+/// target.
+fn affine_cmd_at(
+    sprite: &crate::global::Global<Sprite>,
+    matrix_num: u8,
+    index: isize,
+) -> AffineAnimFrameCmd {
+    let anim_num = gl!((affine_state(matrix_num)).animNum) as usize;
+    let anim = gl!(sprite.affineAnims).at(anim_num).get();
+    anim.cast::<AffineAnimFrameCmd>().offset(index).get()
+}
+
+fn affine_cmd(sprite: &crate::global::Global<Sprite>, matrix_num: u8) -> AffineAnimFrameCmd {
+    let index = gl!((affine_state(matrix_num)).animCmdIndex);
+    affine_cmd_at(sprite, matrix_num, index as isize)
+}
+
+const NO_FRAME: AffineAnimFrameCmd = AffineAnimFrameCmd {
+    xScale: 0,
+    yScale: 0,
+    rotation: 0,
+    duration: 0,
+};
+
+fn begin_affine_anim(sprite: &crate::global::Global<Sprite>) {
+    if !is_affine(sprite) {
+        return;
+    }
+
+    let first = gl!(sprite.affineAnims).get().cast::<i16>().get();
+    if first == AFFINE_ANIM_END {
+        return;
+    }
+
+    let matrix_num = GetSpriteMatrixNum(sprite);
+    affine_anim_state_restart(matrix_num);
+    let frame = affine_cmd(sprite, matrix_num);
+    gl!(sprite.set_affineAnimBeginning(0));
+    gl!(sprite.set_affineAnimEnded(0));
+    apply_affine_anim_frame(matrix_num, frame);
+
+    if gl!(sprite.anchored()) != 0 {
+        update_sprite_matrix_anchor_pos(sprite);
+    }
+}
+
+fn continue_affine_anim(sprite: &crate::global::Global<Sprite>) {
+    if !is_affine(sprite) {
+        return;
+    }
+
+    let matrix_num = GetSpriteMatrixNum(sprite);
+    let state = affine_state(matrix_num);
+    let paused = gl!(sprite.affineAnimPaused()) != 0;
+
+    if gl!(state.delayCounter) != 0 {
+        if !paused {
+            gl!(state.delayCounter = gl!(state.delayCounter) - 1);
+            apply_affine_anim_frame_relative(matrix_num, affine_cmd(sprite, matrix_num));
+        }
+    } else if paused {
+        return;
+    } else {
+        gl!(state.animCmdIndex = gl!(state.animCmdIndex).wrapping_add(1));
+        let cmd = affine_cmd(sprite, matrix_num);
+        match cmd.xScale {
+            AFFINE_ANIM_LOOP => affine_anim_cmd_loop(matrix_num, sprite, cmd.yScale as u8),
+            AFFINE_ANIM_JUMP => {
+                gl!(state.animCmdIndex = cmd.yScale as u8);
+                apply_affine_anim_frame(matrix_num, affine_cmd(sprite, matrix_num));
+            }
+            AFFINE_ANIM_END => {
+                gl!(sprite.set_affineAnimEnded(1));
+                gl!(state.animCmdIndex = gl!(state.animCmdIndex).wrapping_sub(1));
+                apply_affine_anim_frame_relative(matrix_num, NO_FRAME);
+            }
+            _ => apply_affine_anim_frame(matrix_num, cmd),
+        }
+    }
+
+    if gl!(sprite.anchored()) != 0 {
+        update_sprite_matrix_anchor_pos(sprite);
+    }
+}
+
+fn affine_anim_cmd_loop(matrix_num: u8, sprite: &crate::global::Global<Sprite>, count: u8) {
+    let state = affine_state(matrix_num);
+    if gl!(state.loopCounter) != 0 {
+        gl!(state.loopCounter = gl!(state.loopCounter) - 1);
+    } else {
+        gl!(state.loopCounter = count);
+    }
+    jump_to_top_of_affine_anim_loop(matrix_num, sprite);
+    continue_affine_anim(sprite);
+}
+
+fn jump_to_top_of_affine_anim_loop(matrix_num: u8, sprite: &crate::global::Global<Sprite>) {
+    let state = affine_state(matrix_num);
+    if gl!(state.loopCounter) == 0 {
+        return;
+    }
+
+    let mut index = gl!(state.animCmdIndex).wrapping_sub(1);
+    while affine_cmd_at(sprite, matrix_num, index as isize - 1).xScale != AFFINE_ANIM_LOOP
+        && index != 0
+    {
+        index -= 1;
+    }
+    gl!(state.animCmdIndex = index.wrapping_sub(1));
+}
+
+/// Applies a frame and sets the delay: the frame's duration, one lower when
+/// it isn't zero (the original decrements it in the caller's struct).
+fn apply_affine_anim_frame(matrix_num: u8, frame: AffineAnimFrameCmd) {
+    let state = affine_state(matrix_num);
+    if frame.duration != 0 {
+        apply_affine_anim_frame_relative(matrix_num, frame);
+        gl!(state.delayCounter = frame.duration - 1);
+    } else {
+        // A zero duration sets the scale and rotation outright.
+        gl!(state.xScale = frame.xScale);
+        gl!(state.yScale = frame.yScale);
+        gl!(state.rotation = u16::from(frame.rotation) << 8);
+        apply_affine_anim_frame_relative(matrix_num, NO_FRAME);
+        gl!(state.delayCounter = 0);
+    }
+}
+
+fn apply_affine_anim_frame_relative(matrix_num: u8, frame: AffineAnimFrameCmd) {
+    let state = affine_state(matrix_num);
+
+    let x_scale = gl!(state.xScale).wrapping_add(frame.xScale);
+    let y_scale = gl!(state.yScale).wrapping_add(frame.yScale);
+    // The low byte of the rotation is always cleared.
+    let rotation = gl!(state.rotation).wrapping_add(u16::from(frame.rotation) << 8) & !0xff;
+
+    gl!(state.xScale = x_scale);
+    gl!(state.yScale = y_scale);
+    gl!(state.rotation = rotation);
+
+    SetOamMatrixRotationScaling(matrix_num, x_scale, y_scale, rotation);
+}
+
+#[unsafe(no_mangle)]
+pub fn ConvertScaleParam(scale: i16) -> i16 {
     // The original divides without a guard, which traps on some emulators.
     if scale == 0 {
         return 0;
@@ -1768,9 +1217,9 @@ pub unsafe fn ConvertScaleParam(scale: i16) -> i16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetSpriteMatrixNum(sprite: *mut u8) -> u8 {
-    if unsafe { oam_affine_mode(sprite) } & ST_OAM_AFFINE_ON_MASK != 0 {
-        unsafe { oam_matrix_num(sprite) }
+pub fn GetSpriteMatrixNum(sprite: &crate::global::Global<Sprite>) -> u8 {
+    if is_affine(sprite) {
+        gl!(sprite.oam.matrixNum()) as u8
     } else {
         0
     }
@@ -1779,10 +1228,10 @@ pub unsafe fn GetSpriteMatrixNum(sprite: *mut u8) -> u8 {
 /// Shifts a sprite as it scales so a chosen edge stays put. Only the minigame
 /// countdown uses it, so the digits do not slide while they squash.
 #[unsafe(no_mangle)]
-pub unsafe fn SetSpriteMatrixAnchor(sprite: *mut u8, x: i16, y: i16) {
-    unsafe { set_i16_at(sprite, S_DATA + ANCHOR_X_SLOT * 2, x) };
-    unsafe { set_i16_at(sprite, S_DATA + ANCHOR_Y_SLOT * 2, y) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANCHORED, true) };
+pub fn SetSpriteMatrixAnchor(sprite: &crate::global::Global<Sprite>, x: i16, y: i16) {
+    gl!(sprite.data[ANCHOR_X_SLOT] = x);
+    gl!(sprite.data[ANCHOR_Y_SLOT] = y);
+    gl!(sprite.set_anchored(1));
 }
 
 fn anchor_coord(a0: i32, a1: i32, coord: i32) -> i32 {
@@ -1798,344 +1247,269 @@ fn anchor_coord(a0: i32, a1: i32, coord: i32) -> i32 {
     coord - (((coord.wrapping_mul(a1)) as u32 / a0 as u32) as i32 + var1)
 }
 
-unsafe fn update_sprite_matrix_anchor_pos(sprite: *mut u8) {
-    let x = i32::from(unsafe { i16_at(sprite, S_DATA + ANCHOR_X_SLOT * 2) });
-    let y = i32::from(unsafe { i16_at(sprite, S_DATA + ANCHOR_Y_SLOT * 2) });
-    let matrix_num = unsafe { oam_matrix_num(sprite) } as usize;
-    let shape = (unsafe { oam_shape(sprite) } & 3).min(2) as usize;
-    let size = (unsafe { oam_size(sprite) } & 3) as usize;
+fn update_sprite_matrix_anchor_pos(sprite: &crate::global::Global<Sprite>) {
+    let x = i32::from(gl!(sprite.data[ANCHOR_X_SLOT]));
+    let y = i32::from(gl!(sprite.data[ANCHOR_Y_SLOT]));
+    let oam = gl!(sprite.oam);
+    let m = matrix(oam.matrixNum() as u8);
+    let dimensions = OAM_DIMENSIONS[oam.shape().min(2) as usize][oam.size() as usize & 3];
 
+    let shifted = |dimension: u8, scale: i16, coord: i32| {
+        let dimension = i32::from(dimension);
+        let scaled = if scale == 0 {
+            0
+        } else {
+            (dimension << 16) / i32::from(scale)
+        };
+        anchor_coord(dimension << 8, scaled, coord) as i16
+    };
     if x != NO_ANCHOR {
-        let dimension = i32::from(OAM_DIMENSIONS[shape][size][0]);
-        let a = i32::from(unsafe { matrix(matrix_num).read_volatile() });
-        let var1 = dimension << 8;
-        let var2 = if a == 0 { 0 } else { (dimension << 16) / a };
-        unsafe { set_i16_at(sprite, S_X2, anchor_coord(var1, var2, x) as i16) };
+        gl!(sprite.x2 = shifted(dimensions[0], m[0], x));
     }
-
     if y != NO_ANCHOR {
-        let dimension = i32::from(OAM_DIMENSIONS[shape][size][1]);
-        let d = i32::from(unsafe { matrix(matrix_num).add(3).read_volatile() });
-        let var1 = dimension << 8;
-        let var2 = if d == 0 { 0 } else { (dimension << 16) / d };
-        unsafe { set_i16_at(sprite, S_Y2, anchor_coord(var1, var2, y) as i16) };
+        gl!(sprite.y2 = shifted(dimensions[1], m[3], y));
     }
 }
 
 /// Bits 3 and 4 of `matrixNum` double as the flip flags when the sprite is
 /// not affine.
 #[unsafe(no_mangle)]
-pub unsafe fn SetSpriteOamFlipBits(sprite: *mut u8, h_flip: u8, v_flip: u8) {
-    let sprite_h = u8::from(unsafe { flag(sprite, S_FLAGS1, F_H_FLIP) });
-    let sprite_v = u8::from(unsafe { flag(sprite, S_FLAGS1, F_V_FLIP) });
-    let value = (unsafe { oam_matrix_num(sprite) } & 0x7)
-        | (((h_flip ^ sprite_h) & 1) << 3)
-        | (((v_flip ^ sprite_v) & 1) << 4);
-    unsafe { set_oam_matrix_num(sprite, value) };
+pub fn SetSpriteOamFlipBits(sprite: &crate::global::Global<Sprite>, h_flip: u8, v_flip: u8) {
+    let h = (u32::from(h_flip) ^ u32::from(gl!(sprite.hFlip()))) & 1;
+    let v = (u32::from(v_flip) ^ u32::from(gl!(sprite.vFlip()))) & 1;
+    let value = (gl!(sprite.oam.matrixNum()) & 0x7) | (h << 3) | (v << 4);
+    gl!(sprite.oam.set_matrixNum(value));
 }
 
-unsafe fn affine_anim_state_restart(matrix_num: u8) {
-    let state = unsafe { affine_state(matrix_num) };
-    unsafe { state.add(AAS_ANIM_CMD_INDEX).write_volatile(0) };
-    unsafe { state.add(AAS_DELAY_COUNTER).write_volatile(0) };
-    unsafe { state.add(AAS_LOOP_COUNTER).write_volatile(0) };
+fn affine_anim_state_restart(matrix_num: u8) {
+    let state = affine_state(matrix_num);
+    gl!(state.animCmdIndex = 0);
+    gl!(state.delayCounter = 0);
+    gl!(state.loopCounter = 0);
 }
 
-unsafe fn affine_anim_state_start(matrix_num: u8, anim_num: u8) {
-    let state = unsafe { affine_state(matrix_num) };
-    unsafe { state.add(AAS_ANIM_NUM).write_volatile(anim_num) };
-    unsafe { affine_anim_state_restart(matrix_num) };
-    unsafe { state.add(AAS_X_SCALE).cast::<i16>().write_volatile(0x0100) };
-    unsafe { state.add(AAS_Y_SCALE).cast::<i16>().write_volatile(0x0100) };
-    unsafe { state.add(AAS_ROTATION).cast::<u16>().write_volatile(0) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn AffineAnimStateReset(matrix_num: u8) {
-    unsafe { affine_anim_state_start(matrix_num, 0) };
+fn affine_anim_state_start(matrix_num: u8, anim_num: u8) {
+    let state = affine_state(matrix_num);
+    gl!(state.animNum = anim_num);
+    affine_anim_state_restart(matrix_num);
+    gl!(state.xScale = 0x0100);
+    gl!(state.yScale = 0x0100);
+    gl!(state.rotation = 0);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StartSpriteAnim(sprite: *mut u8, anim_num: u8) {
-    unsafe { set_u8_at(sprite, S_ANIM_NUM, anim_num) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_BEGINNING, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_ENDED, false) };
+pub fn AffineAnimStateReset(matrix_num: u8) {
+    affine_anim_state_start(matrix_num, 0);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StartSpriteAnimIfDifferent(sprite: *mut u8, anim_num: u8) {
-    if unsafe { u8_at(sprite, S_ANIM_NUM) } != anim_num {
-        unsafe { StartSpriteAnim(sprite, anim_num) };
+pub fn StartSpriteAnim(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    gl!(sprite.animNum = anim_num);
+    gl!(sprite.set_animBeginning(1));
+    gl!(sprite.set_animEnded(0));
+}
+
+#[unsafe(no_mangle)]
+pub fn StartSpriteAnimIfDifferent(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    if gl!(sprite.animNum) != anim_num {
+        StartSpriteAnim(sprite, anim_num);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SeekSpriteAnim(sprite: *mut u8, anim_cmd_index: u8) {
-    let paused = unsafe { flag(sprite, S_ANIM_STATE, ANIM_PAUSED_BIT) };
-    unsafe { set_u8_at(sprite, S_ANIM_CMD_INDEX, anim_cmd_index.wrapping_sub(1)) };
-    unsafe { set_anim_delay_counter(sprite, 0) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_BEGINNING, false) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_ANIM_ENDED, false) };
-    unsafe { set_flag(sprite, S_ANIM_STATE, ANIM_PAUSED_BIT, false) };
-    unsafe { continue_anim(sprite) };
-    if unsafe { anim_delay_counter(sprite) } != 0 {
-        unsafe { set_anim_delay_counter(sprite, anim_delay_counter(sprite).wrapping_add(1)) };
+pub fn SeekSpriteAnim(sprite: &crate::global::Global<Sprite>, anim_cmd_index: u8) {
+    let paused = gl!(sprite.animPaused());
+    gl!(sprite.animCmdIndex = anim_cmd_index.wrapping_sub(1));
+    gl!(sprite.set_animDelayCounter(0));
+    gl!(sprite.set_animBeginning(0));
+    gl!(sprite.set_animEnded(0));
+    gl!(sprite.set_animPaused(0));
+    continue_anim(sprite);
+    let delay = gl!(sprite.animDelayCounter());
+    if delay != 0 {
+        gl!(sprite.set_animDelayCounter(delay + 1));
     }
-    unsafe { set_flag(sprite, S_ANIM_STATE, ANIM_PAUSED_BIT, paused) };
+    gl!(sprite.set_animPaused(paused));
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StartSpriteAffineAnim(sprite: *mut u8, anim_num: u8) {
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    unsafe { affine_anim_state_start(matrix_num, anim_num) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_ENDED, false) };
+pub fn StartSpriteAffineAnim(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    affine_anim_state_start(GetSpriteMatrixNum(sprite), anim_num);
+    gl!(sprite.set_affineAnimBeginning(1));
+    gl!(sprite.set_affineAnimEnded(0));
+}
+
+fn affine_anim_num(sprite: &crate::global::Global<Sprite>) -> u8 {
+    gl!((affine_state(GetSpriteMatrixNum(sprite))).animNum)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StartSpriteAffineAnimIfDifferent(sprite: *mut u8, anim_num: u8) {
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    let current = unsafe { affine_state(matrix_num).add(AAS_ANIM_NUM).read_volatile() };
-    if current != anim_num {
-        unsafe { StartSpriteAffineAnim(sprite, anim_num) };
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ChangeSpriteAffineAnim(sprite: *mut u8, anim_num: u8) {
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    unsafe {
-        affine_state(matrix_num)
-            .add(AAS_ANIM_NUM)
-            .write_volatile(anim_num)
-    };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING, true) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_ENDED, false) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ChangeSpriteAffineAnimIfDifferent(sprite: *mut u8, anim_num: u8) {
-    let matrix_num = unsafe { GetSpriteMatrixNum(sprite) };
-    let current = unsafe { affine_state(matrix_num).add(AAS_ANIM_NUM).read_volatile() };
-    if current != anim_num {
-        unsafe { ChangeSpriteAffineAnim(sprite, anim_num) };
+pub fn StartSpriteAffineAnimIfDifferent(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    if affine_anim_num(sprite) != anim_num {
+        StartSpriteAffineAnim(sprite, anim_num);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetSpriteSheetFrameTileNum(sprite: *mut u8) {
-    if !unsafe { flag(sprite, S_FLAGS1, F_USING_SHEET) } {
+pub fn ChangeSpriteAffineAnim(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    gl!((affine_state(GetSpriteMatrixNum(sprite))).animNum = anim_num);
+    gl!(sprite.set_affineAnimBeginning(1));
+    gl!(sprite.set_affineAnimEnded(0));
+}
+
+#[unsafe(no_mangle)]
+pub fn ChangeSpriteAffineAnimIfDifferent(sprite: &crate::global::Global<Sprite>, anim_num: u8) {
+    if affine_anim_num(sprite) != anim_num {
+        ChangeSpriteAffineAnim(sprite, anim_num);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn SetSpriteSheetFrameTileNum(sprite: &crate::global::Global<Sprite>) {
+    if gl!(sprite.usingSheet()) == 0 {
         return;
     }
-
-    let mut tile_offset = anim_image_value(unsafe { anim_cmd(sprite) });
-    if tile_offset < 0 {
-        tile_offset = 0;
-    }
-    let start = unsafe { u16_at(sprite, S_SHEET_TILE_START) };
-    unsafe { set_oam_tile_num(oam_of(sprite), start.wrapping_add(tile_offset as u16)) };
+    let tile_offset = anim_cmd(sprite).image_value().max(0) as u16;
+    gl!(sprite
+        .oam
+        .set_tileNum(gl!(sprite.sheetTileStart).wrapping_add(tile_offset)));
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetAffineAnimData() {
-    unsafe { (gAffineAnimsDisabled.as_ptr()).write_volatile(0) };
-    unsafe { (gOamMatrixAllocBitmap.as_ptr()).write_volatile(0) };
-    unsafe { ResetOamMatrices() };
+pub fn ResetAffineAnimData() {
+    gAffineAnimsDisabled.set(0);
+    gOamMatrixAllocBitmap.set(0);
+    ResetOamMatrices();
     for i in 0..OAM_MATRIX_COUNT {
-        unsafe { AffineAnimStateReset(i as u8) };
+        AffineAnimStateReset(i as u8);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AllocOamMatrix() -> u8 {
-    let bitmap = unsafe { (gOamMatrixAllocBitmap.as_ptr().cast_const()).read_volatile() };
-    let mut i = 0u8;
-    let mut bit = 1u32;
-
-    while (i as usize) < OAM_MATRIX_COUNT {
-        if bitmap & bit == 0 {
-            unsafe { (gOamMatrixAllocBitmap.as_ptr()).write_volatile(bitmap | bit) };
-            return i;
+pub fn AllocOamMatrix() -> u8 {
+    let bitmap = gOamMatrixAllocBitmap.get();
+    match (0..OAM_MATRIX_COUNT).find(|i| bitmap & (1 << i) == 0) {
+        Some(i) => {
+            gOamMatrixAllocBitmap.set(bitmap | (1 << i));
+            i as u8
         }
-        i += 1;
-        bit <<= 1;
+        None => 0xff,
     }
-
-    0xff
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreeOamMatrix(matrix_num: u8) {
-    let bit = 1u32 << matrix_num;
-    let bitmap = unsafe { (gOamMatrixAllocBitmap.as_ptr().cast_const()).read_volatile() };
-    unsafe { (gOamMatrixAllocBitmap.as_ptr()).write_volatile(bitmap & !bit) };
-    unsafe { SetOamMatrix(matrix_num, 0x100, 0, 0, 0x100) };
+pub fn FreeOamMatrix(matrix_num: u8) {
+    let bit = 1u32.checked_shl(matrix_num.into()).unwrap_or(0);
+    gOamMatrixAllocBitmap.update(|bitmap| bitmap & !bit);
+    SetOamMatrix(matrix_num, 0x100, 0, 0, 0x100);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitSpriteAffineAnim(sprite: *mut u8) {
-    let matrix_num = unsafe { AllocOamMatrix() };
+pub fn InitSpriteAffineAnim(sprite: &crate::global::Global<Sprite>) {
+    let matrix_num = AllocOamMatrix();
     if matrix_num == 0xff {
         return;
     }
 
-    unsafe {
-        CalcCenterToCornerVec(
-            sprite,
-            oam_shape(sprite),
-            oam_size(sprite),
-            oam_affine_mode(sprite),
-        )
-    };
-    unsafe { set_oam_matrix_num(sprite, matrix_num) };
-    unsafe { set_flag(sprite, S_FLAGS1, F_AFFINE_ANIM_BEGINNING, true) };
-    unsafe { AffineAnimStateReset(matrix_num) };
+    calc_center_to_corner_vec(sprite);
+    gl!(sprite.oam.set_matrixNum(u32::from(matrix_num)));
+    gl!(sprite.set_affineAnimBeginning(1));
+    AffineAnimStateReset(matrix_num);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetOamMatrixRotationScaling(
-    matrix_num: u8,
-    x_scale: i16,
-    y_scale: i16,
-    rotation: u16,
-) {
-    let src = ObjAffineSource([
-        unsafe { ConvertScaleParam(x_scale) },
-        unsafe { ConvertScaleParam(y_scale) },
-        rotation as i16,
-    ]);
-    let mut result = OamMatrixStorage([0; 4]);
-    unsafe { ObjAffineSet(src.0.as_ptr().cast(), result.0.as_mut_ptr().cast(), 1, 2) };
-    unsafe { copy_oam_matrix(matrix_num, &result) };
+pub fn SetOamMatrixRotationScaling(matrix_num: u8, x_scale: i16, y_scale: i16, rotation: u16) {
+    let m = obj_affine_set(
+        ConvertScaleParam(x_scale),
+        ConvertScaleParam(y_scale),
+        rotation,
+    );
+    set_matrix(matrix_num, [m.a, m.b, m.c, m.d]);
 }
 
+/// Relies on:
+///
+/// `sheet` must point to a sheet whose data is as long as it says.
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpriteSheet(sheet: *const u8) -> u16 {
-    let size = unsafe { sheet.add(SHEET_SIZE).cast::<u16>().read() };
-    let tile_start = unsafe { AllocSpriteTiles(size / TILE_SIZE_4BPP) };
+pub fn LoadSpriteSheet(sheet: crate::global::View<'_, SpriteSheet>) -> u16 {
+    // SAFETY: the caller's.
+    let SpriteSheet { data, size, tag } = { *sheet };
+    let tile_start = AllocSpriteTiles(size / TILE_SIZE_4BPP);
     if tile_start < 0 {
         return 0;
     }
 
-    let tag = unsafe { sheet.add(SHEET_TAG).cast::<u16>().read() };
-    unsafe { AllocSpriteTileRange(tag, tile_start as u16, size / TILE_SIZE_4BPP) };
-    unsafe {
+    AllocSpriteTileRange(tag, tile_start as u16, size / TILE_SIZE_4BPP);
+    let dest = OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_start as usize;
+    // SAFETY: the caller's; the tiles were allocated in VRAM.
+    {
         cpu_copy16(
-            sheet.cast::<*const u8>().read(),
-            (OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_start as usize) as *mut u8,
+            data.rom().cast(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(dest as *mut u8)
+            },
             size,
         )
     };
     tile_start as u16
 }
 
+/// Relies on:
+///
+/// As `LoadSpriteSheet`, for an array that ends with a null `data`.
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpriteSheets(sheets: *const u8) {
-    let mut i = 0usize;
-    loop {
-        let sheet = unsafe { sheets.add(i * SPRITE_SHEET_STRIDE) };
-        if unsafe { sheet.cast::<*const u8>().read() }.is_null() {
-            return;
+pub fn LoadSpriteSheets(mut sheets: crate::global::View<'_, SpriteSheet>) {
+    // SAFETY: the caller's.
+    {
+        while !(*sheets).data.is_null() {
+            LoadSpriteSheet(sheets);
+            sheets = sheets.at(1);
         }
-        unsafe { LoadSpriteSheet(sheet) };
-        i += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreeSpriteTilesByTag(tag: u16) {
-    let index = unsafe { IndexOfSpriteTileTag(tag) };
+pub fn FreeSpriteTilesByTag(tag: u16) {
+    let index = IndexOfSpriteTileTag(tag) as usize;
     if index == 0xff {
         return;
     }
 
-    let range = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_RANGES).cast_const())
-            .cast::<u16>()
-            .add(index as usize * 2)
-    };
-    let start = unsafe { range.read_volatile() };
-    let count = unsafe { range.add(1).read_volatile() };
-
-    let mut i = start;
-    while i < start + count {
-        unsafe { free_tile(i) };
-        i += 1;
+    let [start, count] = gl!(SPRITE_TILE_RANGES[index]);
+    for i in start..start + count {
+        free_tile(i);
     }
-
-    unsafe {
-        (crate::gl!(&raw SPRITE_TILE_RANGE_TAGS))
-            .cast::<u16>()
-            .add(index as usize)
-            .write_volatile(TAG_NONE)
-    };
+    gl!(SPRITE_TILE_RANGE_TAGS[index] = TAG_NONE);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreeSpriteTileRanges() {
-    for i in 0..MAX_SPRITES {
-        unsafe {
-            (crate::gl!(&raw SPRITE_TILE_RANGE_TAGS))
-                .cast::<u16>()
-                .add(i)
-                .write_volatile(TAG_NONE)
-        };
-        let range = unsafe {
-            (crate::gl!(&raw SPRITE_TILE_RANGES))
-                .cast::<u16>()
-                .add(i * 2)
-        };
-        unsafe { range.write_volatile(0) };
-        unsafe { range.add(1).write_volatile(0) };
-    }
+pub fn FreeSpriteTileRanges() {
+    SPRITE_TILE_RANGE_TAGS.set(CArray([TAG_NONE; MAX_SPRITES]));
+    SPRITE_TILE_RANGES.set(CArray([[0; 2]; MAX_SPRITES]));
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetSpriteTileStartByTag(tag: u16) -> u16 {
-    let index = unsafe { IndexOfSpriteTileTag(tag) };
+pub fn GetSpriteTileStartByTag(tag: u16) -> u16 {
+    let index = IndexOfSpriteTileTag(tag) as usize;
     if index == 0xff {
         return 0xffff;
     }
-    unsafe {
-        (crate::gl!(&raw SPRITE_TILE_RANGES).cast_const())
-            .cast::<u16>()
-            .add(index as usize * 2)
-            .read_volatile()
-    }
+    gl!(SPRITE_TILE_RANGES[index])[0]
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IndexOfSpriteTileTag(tag: u16) -> u8 {
-    for i in 0..MAX_SPRITES {
-        let stored = unsafe {
-            (crate::gl!(&raw SPRITE_TILE_RANGE_TAGS).cast_const())
-                .cast::<u16>()
-                .add(i)
-                .read_volatile()
-        };
-        if stored == tag {
-            return i as u8;
-        }
-    }
-    0xff
+pub fn IndexOfSpriteTileTag(tag: u16) -> u8 {
+    (0..MAX_SPRITES)
+        .find(|&i| gl!(SPRITE_TILE_RANGE_TAGS[i]) == tag)
+        .map_or(0xff, |i| i as u8)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetSpriteTileTagByTileStart(start: u16) -> u16 {
+pub fn GetSpriteTileTagByTileStart(start: u16) -> u16 {
     for i in 0..MAX_SPRITES {
-        let tag = unsafe {
-            (crate::gl!(&raw SPRITE_TILE_RANGE_TAGS).cast_const())
-                .cast::<u16>()
-                .add(i)
-                .read_volatile()
-        };
-        let range_start = unsafe {
-            (crate::gl!(&raw SPRITE_TILE_RANGES).cast_const())
-                .cast::<u16>()
-                .add(i * 2)
-                .read_volatile()
-        };
-        if tag != TAG_NONE && range_start == start {
+        let tag = gl!(SPRITE_TILE_RANGE_TAGS[i]);
+        if tag != TAG_NONE && gl!(SPRITE_TILE_RANGES[i])[0] == start {
             return tag;
         }
     }
@@ -2143,273 +1517,168 @@ pub unsafe fn GetSpriteTileTagByTileStart(start: u16) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AllocSpriteTileRange(tag: u16, start: u16, count: u16) {
-    let free_index = unsafe { IndexOfSpriteTileTag(TAG_NONE) } as usize;
-    unsafe {
-        (crate::gl!(&raw SPRITE_TILE_RANGE_TAGS))
-            .cast::<u16>()
-            .add(free_index)
-            .write_volatile(tag)
-    };
-    let range = unsafe {
-        (crate::gl!(&raw SPRITE_TILE_RANGES))
-            .cast::<u16>()
-            .add(free_index * 2)
-    };
-    unsafe { range.write_volatile(start) };
-    unsafe { range.add(1).write_volatile(count) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn FreeAllSpritePalettes() {
-    unsafe { (gReservedSpritePaletteCount.as_ptr()).write_volatile(0) };
-    for i in 0..16 {
-        unsafe {
-            (crate::gl!(&raw SPRITE_PALETTE_TAGS))
-                .cast::<u16>()
-                .add(i)
-                .write_volatile(TAG_NONE)
-        };
+pub fn AllocSpriteTileRange(tag: u16, start: u16, count: u16) {
+    // With all 64 ranges taken C writes past the arrays.
+    let free_index = IndexOfSpriteTileTag(TAG_NONE) as usize;
+    if free_index < MAX_SPRITES {
+        gl!(SPRITE_TILE_RANGE_TAGS[free_index] = tag);
+        gl!(SPRITE_TILE_RANGES[free_index] = [start, count]);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpritePalette(palette: *const u8) -> u8 {
-    let tag = unsafe { palette.add(PALETTE_TAG).cast::<u16>().read() };
-    let index = unsafe { IndexOfSpritePaletteTag(tag) };
+pub fn FreeAllSpritePalettes() {
+    gReservedSpritePaletteCount.set(0);
+    SPRITE_PALETTE_TAGS.set(CArray([TAG_NONE; 16]));
+}
+
+/// Relies on:
+///
+/// `palette` must point to a palette with sixteen colours.
+#[unsafe(no_mangle)]
+pub fn LoadSpritePalette(palette: crate::global::View<'_, SpritePalette>) -> u8 {
+    // SAFETY: the caller's.
+    let SpritePalette { data, tag } = { *palette };
+    let index = IndexOfSpritePaletteTag(tag);
     if index != 0xff {
         return index;
     }
 
-    let index = unsafe { IndexOfSpritePaletteTag(TAG_NONE) };
-    if index == 0xff {
-        return 0xff;
-    }
-
-    unsafe {
-        (crate::gl!(&raw SPRITE_PALETTE_TAGS))
-            .cast::<u16>()
-            .add(index as usize)
-            .write_volatile(tag)
-    };
-    // PLTT_ID: sixteen colours per slot.
-    unsafe {
-        LoadPalette(
-            palette.cast::<*const c_void>().read(),
+    let index = AllocSpritePalette(tag);
+    if index != 0xff {
+        // PLTT_ID: sixteen colours per slot.
+        crate::palette::LoadPalette(
+            data.cast(),
             OBJ_PLTT_OFFSET + u16::from(index) * 16,
             PLTT_SIZE_4BPP,
-        )
-    };
+        );
+    }
     index
 }
 
+/// Relies on:
+///
+/// As `LoadSpritePalette`, for an array that ends with a null `data`.
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpritePalettes(palettes: *const u8) {
-    let mut i = 0usize;
-    loop {
-        let palette = unsafe { palettes.add(i * SPRITE_PALETTE_STRIDE) };
-        if unsafe { palette.cast::<*const u8>().read() }.is_null() {
-            return;
+pub fn LoadSpritePalettes(mut palettes: crate::global::View<'_, SpritePalette>) {
+    // SAFETY: the caller's.
+    {
+        while !(*palettes).data.is_null() && LoadSpritePalette(palettes) != 0xff {
+            palettes = palettes.at(1);
         }
-        if unsafe { LoadSpritePalette(palette) } == 0xff {
-            return;
-        }
-        i += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AllocSpritePalette(tag: u16) -> u8 {
-    let index = unsafe { IndexOfSpritePaletteTag(TAG_NONE) };
-    if index == 0xff {
-        return 0xff;
-    }
-    unsafe {
-        (crate::gl!(&raw SPRITE_PALETTE_TAGS))
-            .cast::<u16>()
-            .add(index as usize)
-            .write_volatile(tag)
-    };
-    index
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn IndexOfSpritePaletteTag(tag: u16) -> u8 {
-    let reserved = unsafe { (gReservedSpritePaletteCount.as_ptr().cast_const()).read_volatile() };
-    let mut i = reserved as usize;
-    while i < 16 {
-        let stored = unsafe {
-            (crate::gl!(&raw SPRITE_PALETTE_TAGS).cast_const())
-                .cast::<u16>()
-                .add(i)
-                .read_volatile()
-        };
-        if stored == tag {
-            return i as u8;
-        }
-        i += 1;
-    }
-    0xff
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn GetSpritePaletteTagByPaletteNum(palette_num: u8) -> u16 {
-    unsafe {
-        (crate::gl!(&raw SPRITE_PALETTE_TAGS).cast_const())
-            .cast::<u16>()
-            .add(palette_num as usize)
-            .read_volatile()
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn FreeSpritePaletteByTag(tag: u16) {
-    let index = unsafe { IndexOfSpritePaletteTag(tag) };
+pub fn AllocSpritePalette(tag: u16) -> u8 {
+    let index = IndexOfSpritePaletteTag(TAG_NONE);
     if index != 0xff {
-        unsafe {
-            (crate::gl!(&raw SPRITE_PALETTE_TAGS))
-                .cast::<u16>()
-                .add(index as usize)
-                .write_volatile(TAG_NONE)
-        };
+        gl!(SPRITE_PALETTE_TAGS[index as usize] = tag);
+    }
+    index
+}
+
+#[unsafe(no_mangle)]
+pub fn IndexOfSpritePaletteTag(tag: u16) -> u8 {
+    (gReservedSpritePaletteCount.get() as usize..16)
+        .find(|&i| gl!(SPRITE_PALETTE_TAGS[i]) == tag)
+        .map_or(0xff, |i| i as u8)
+}
+
+#[unsafe(no_mangle)]
+pub fn GetSpritePaletteTagByPaletteNum(palette_num: u8) -> u16 {
+    let i = palette_num as usize;
+    if i < 16 {
+        gl!(SPRITE_PALETTE_TAGS[i])
+    } else {
+        TAG_NONE
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetSubspriteTables(sprite: *mut u8, tables: *const u8) {
-    unsafe { set_ptr_at(sprite, S_SUBSPRITE_TABLES, tables) };
-    let state = unsafe { u8_at(sprite, S_SUBSPRITE_STATE) };
-    unsafe {
-        set_u8_at(
-            sprite,
-            S_SUBSPRITE_STATE,
-            (state & !SUBSPRITE_TABLE_NUM_MASK) & !(0x3 << SUBSPRITE_MODE_SHIFT)
-                | (SUBSPRITES_ON << SUBSPRITE_MODE_SHIFT),
-        )
-    };
-}
-
-#[inline]
-unsafe fn subsprite_table_num(sprite: *mut u8) -> u8 {
-    let state = unsafe { u8_at(sprite, S_SUBSPRITE_STATE) };
-    state & SUBSPRITE_TABLE_NUM_MASK
-}
-
-#[inline]
-unsafe fn subsprite_mode(sprite: *mut u8) -> u8 {
-    let state = unsafe { u8_at(sprite, S_SUBSPRITE_STATE) };
-    state >> SUBSPRITE_MODE_SHIFT
+pub fn FreeSpritePaletteByTag(tag: u16) {
+    let index = IndexOfSpritePaletteTag(tag);
+    if index != 0xff {
+        gl!(SPRITE_PALETTE_TAGS[index as usize] = TAG_NONE);
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddSpriteToOamBuffer(sprite: *mut u8, oam_index: *mut u8) -> u8 {
-    let index = unsafe { oam_index.read() };
-    if index >= unsafe { (gOamLimit.as_ptr().cast_const()).read_volatile() } {
+pub fn SetSubspriteTables(sprite: Ref<Sprite>, tables: Rom<SubspriteTable>) {
+    gl!(sprite.subspriteTables = tables);
+    gl!(sprite.set_subspriteTableNum(0));
+    gl!(sprite.set_subspriteMode(SUBSPRITES_ON));
+}
+
+/// Adds the sprite at `*oam_index`, and moves that on; 1 if the buffer is full.
+#[unsafe(no_mangle)]
+pub fn AddSpriteToOamBuffer(sprite: &crate::global::Global<Sprite>, oam_index: &mut u8) -> u8 {
+    if *oam_index >= gOamLimit.get() {
         return 1;
     }
 
-    let tables = unsafe { ptr_at(sprite, S_SUBSPRITE_TABLES) };
-    if tables.is_null() || unsafe { subsprite_mode(sprite) } == SUBSPRITES_OFF {
-        unsafe {
-            core::ptr::copy_nonoverlapping(oam_of(sprite), oam_buffer_entry(index as usize), 8)
-        };
-        unsafe { oam_index.write(index + 1) };
+    if gl!(sprite.subspriteTables).is_null() || gl!(sprite.subspriteMode()) == SUBSPRITES_OFF {
+        put_oam(oam_index, gl!(sprite.oam));
         return 0;
     }
 
-    unsafe { AddSubspritesToOamBuffer(sprite, oam_buffer_entry(index as usize), oam_index) }
+    add_subsprites_to_oam_buffer(sprite, oam_index)
 }
 
-#[unsafe(no_mangle)]
-pub unsafe fn AddSubspritesToOamBuffer(
-    sprite: *mut u8,
-    dest_oam: *mut u8,
-    oam_index: *mut u8,
-) -> u8 {
-    let limit = unsafe { (gOamLimit.as_ptr().cast_const()).read_volatile() };
-    if unsafe { oam_index.read() } >= limit {
-        return 1;
+fn put_oam(oam_index: &mut u8, oam: crate::types::OamData) {
+    let i = *oam_index as usize;
+    if i < 128 {
+        gl!(@at crate::agb_main::gMain; .oamBuffer[i] = oam);
     }
+    *oam_index += 1;
+}
 
-    let tables = unsafe { ptr_at(sprite, S_SUBSPRITE_TABLES) };
-    let table =
-        unsafe { tables.add(subsprite_table_num(sprite) as usize * SUBSPRITE_TABLE_STRIDE) };
-    let subsprites = unsafe {
-        table
-            .add(SUBSPRITE_TABLE_SUBSPRITES)
-            .cast::<*const u8>()
-            .read()
-    };
-    let oam = unsafe { oam_of(sprite) };
+fn add_subsprites_to_oam_buffer(sprite: &crate::global::Global<Sprite>, oam_index: &mut u8) -> u8 {
+    let limit = gOamLimit.get();
+    let table = gl!(sprite.subspriteTables)
+        .at(gl!(sprite.subspriteTableNum()) as usize)
+        .get();
+    let oam = gl!(sprite.oam);
 
-    if subsprites.is_null() {
-        unsafe { core::ptr::copy_nonoverlapping(oam, dest_oam, 8) };
-        unsafe { oam_index.write(oam_index.read() + 1) };
+    if table.subsprites.is_null() {
+        put_oam(oam_index, oam);
         return 0;
     }
 
-    let tile_num = unsafe { oam_tile_num(sprite) };
-    let count = unsafe { table.add(SUBSPRITE_TABLE_COUNT).read() };
-    let matrix_num = unsafe { oam_matrix_num(sprite) };
-    let h_flip = (matrix_num >> 3) & 1;
-    let v_flip = (matrix_num >> 4) & 1;
-    let base_x = (unsafe { oam_attr(oam, 1) } & 0x1ff)
-        .wrapping_sub(unsafe { u8_at(sprite, S_CENTER_TO_CORNER_X) } as i8 as u16);
-    let base_y = (unsafe { oam_attr(oam, 0) } & 0xff)
-        .wrapping_sub(unsafe { u8_at(sprite, S_CENTER_TO_CORNER_Y) } as i8 as u16);
+    let h_flip = (oam.matrixNum() >> 3) & 1;
+    let v_flip = (oam.matrixNum() >> 4) & 1;
+    let base_x = (oam.x() as u16).wrapping_sub(gl!(sprite.centerToCornerVecX) as u16);
+    let base_y = (oam.y() as u16).wrapping_sub(gl!(sprite.centerToCornerVecY) as u16);
 
-    let mut i = 0u8;
-    while i < count {
-        if unsafe { oam_index.read() } >= limit {
+    for i in 0..table.subspriteCount as usize {
+        if *oam_index >= limit {
             return 1;
         }
 
-        let subsprite = unsafe { subsprites.add(i as usize * SUBSPRITE_STRIDE) };
-        let packed = unsafe { subsprite.add(SUBSPRITE_PACKED).cast::<u16>().read() };
-        let shape = (packed & SUBSPRITE_SHAPE_MASK) as u8;
-        let size = ((packed & SUBSPRITE_SIZE_MASK) >> SUBSPRITE_SIZE_SHIFT) as u8;
-        let tile_offset = (packed & SUBSPRITE_TILE_OFFSET_MASK) >> SUBSPRITE_TILE_OFFSET_SHIFT;
-        let priority = (packed >> SUBSPRITE_PRIORITY_SHIFT) as u8;
-
-        let mut x = unsafe { subsprite.add(SUBSPRITE_X).cast::<i8>().read() } as i16;
-        let mut y = unsafe { subsprite.add(SUBSPRITE_Y).cast::<i8>().read() } as i16;
+        let subsprite = table.subsprites.at(i).get();
+        let dimensions =
+            OAM_DIMENSIONS[subsprite.shape().min(2) as usize][subsprite.size() as usize & 3];
 
         // A flipped subsprite is mirrored about its own far edge.
+        let mut x = i16::from(subsprite.x);
+        let mut y = i16::from(subsprite.y);
         if h_flip != 0 {
-            let width = i16::from(OAM_DIMENSIONS[(shape & 3).min(2) as usize][size as usize][0]);
-            x = (!(x.wrapping_add(width))).wrapping_add(1);
+            x = -(x + i16::from(dimensions[0]));
         }
         if v_flip != 0 {
-            let height = i16::from(OAM_DIMENSIONS[(shape & 3).min(2) as usize][size as usize][1]);
-            y = (!(y.wrapping_add(height))).wrapping_add(1);
+            y = -(y + i16::from(dimensions[1]));
         }
 
-        let entry = unsafe { dest_oam.add(i as usize * 8) };
-        unsafe { core::ptr::copy_nonoverlapping(oam, entry, 8) };
-
-        let attr0 = unsafe { oam_attr(entry, 0) };
-        unsafe {
-            entry
-                .cast::<u16>()
-                .write_volatile((attr0 & !(0x3 << 14)) | (u16::from(shape) << 14))
-        };
-        let attr1 = unsafe { oam_attr(entry, 1) };
-        unsafe {
-            entry
-                .add(2)
-                .cast::<u16>()
-                .write_volatile((attr1 & !(0x3 << 14)) | (u16::from(size) << 14))
-        };
-        unsafe { set_oam_x(entry, base_x.wrapping_add(x as u16)) };
-        unsafe { set_oam_y(entry, base_y.wrapping_add(y as u16)) };
-        unsafe { set_oam_tile_num(entry, tile_num.wrapping_add(tile_offset)) };
-
-        if unsafe { subsprite_mode(sprite) } != SUBSPRITES_IGNORE_PRIORITY {
-            unsafe { set_oam_priority(entry, priority) };
+        let mut entry = oam;
+        entry.set_shape(subsprite.shape().into());
+        entry.set_size(subsprite.size().into());
+        entry.set_x(base_x.wrapping_add(x as u16).into());
+        entry.set_y(base_y.wrapping_add(y as u16).into());
+        entry.set_tileNum(oam.tileNum().wrapping_add(subsprite.tileOffset()));
+        if gl!(sprite.subspriteMode()) != SUBSPRITES_IGNORE_PRIORITY {
+            entry.set_priority(subsprite.priority());
         }
-
-        unsafe { oam_index.write(oam_index.read() + 1) };
-        i += 1;
+        put_oam(oam_index, entry);
     }
 
     0
@@ -2420,40 +1689,54 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sprite_field_offsets_match_the_documented_structure() {
-        assert_eq!(SPRITE_SIZE, 68);
-        assert_eq!(S_CALLBACK, 0x1c);
-        assert_eq!(S_DATA + 8 * 2, S_FLAGS0);
-        assert_eq!(S_FLAGS1, 0x3f);
-        assert_eq!(S_SUBPRIORITY, 0x43);
+    fn bios_and_dma_structures_are_word_aligned() {
+        assert_eq!(align_of::<ObjAffineSource>(), 4);
+        assert_eq!(size_of::<ObjAffineSource>(), 8);
+        assert_eq!(align_of::<OamMatrix>(), 4);
+        assert_eq!(size_of::<OamMatrix>(), 8);
+        assert_eq!(align_of::<AffineAnimState>(), 4);
+        assert_eq!(size_of::<AffineAnimState>(), 12);
     }
 
     #[test]
-    fn sprite_copy_requests_are_word_aligned_for_arm_pointer_accesses() {
-        assert_eq!(core::mem::align_of::<SpriteCopyRequestStorage>(), 4);
-        assert_eq!(core::mem::size_of::<SpriteCopyRequestStorage>(), 12 * 64);
-        assert_eq!(core::mem::align_of::<ObjAffineSource>(), 4);
-        assert_eq!(core::mem::size_of::<ObjAffineSource>(), 8);
-        assert_eq!(core::mem::align_of::<OamMatrixStorage>(), 4);
-        assert_eq!(core::mem::size_of::<OamMatrixStorage>(), 8);
-        assert_eq!(core::mem::align_of::<AffineAnimStateStorage>(), 4);
-        assert_eq!(core::mem::size_of::<AffineAnimStateStorage>(), 12 * 32);
-    }
-
-    #[test]
-    fn the_copy_request_array_is_reachable_and_sized() {
-        // Disabling ProcessSpriteCopyRequests once let LLVM prove this array
-        // write-only and delete it, taking every image-array sprite's
-        // graphics with it. Reading it here keeps that from passing silently.
-        assert_eq!(COPY_REQUEST_STRIDE, 12);
-        assert_eq!(MAX_SPRITE_COPY_REQUESTS, 64);
+    fn sprites_are_created_drawn_and_destroyed() {
+        ResetSpriteData();
+        let id = CreateSprite(DUMMY_TEMPLATE, 100, 50, 3);
+        assert_eq!(id, 0);
+        let sprite = gl!(&gSprites[0]);
         assert_eq!(
-            core::mem::size_of::<SpriteCopyRequestStorage>(),
-            COPY_REQUEST_STRIDE * MAX_SPRITE_COPY_REQUESTS
+            (gl!(sprite.x), gl!(sprite.y), gl!(sprite.subpriority)),
+            (100, 50, 3)
         );
-        assert_eq!(COPY_SRC, 0);
-        assert_eq!(COPY_DEST, 4);
-        assert_eq!(COPY_SIZE, 8);
+        BuildOamBuffer();
+        let first = gl!(@at crate::agb_main::gMain; .oamBuffer[0]);
+        // an 8x8 sprite: its corner is 4 pixels up and left of its centre
+        assert_eq!((first.x(), first.y()), (96, 46));
+        // the rest is parked
+        assert_eq!(gl!(@at crate::agb_main::gMain; .oamBuffer[1]).y(), 160);
+        StartSpriteAnim(sprite, 0);
+        AnimateSprite(sprite);
+        DestroySprite(sprite);
+        assert!(!in_use(sprite));
+
+        tiles_are_allocated_in_runs_and_freed();
+    }
+
+    /// Part of the test above: they share the tile tables.
+    fn tiles_are_allocated_in_runs_and_freed() {
+        FreeSpriteTileRanges();
+        gReservedSpriteTileCount.set(0);
+        AllocSpriteTiles(0);
+        assert_eq!(AllocSpriteTiles(4), 0);
+        assert_eq!(AllocSpriteTiles(8), 4);
+        AllocSpriteTileRange(7, 4, 8);
+        assert_eq!(GetSpriteTileStartByTag(7), 4);
+        FreeSpriteTilesByTag(7);
+        assert_eq!(AllocSpriteTiles(8), 4);
+        assert_eq!(AllocSpriteTiles(1024), -1);
+        // no such tile
+        free_tile(5000);
+        AllocSpriteTiles(0);
     }
 
     #[test]
@@ -2489,43 +1772,21 @@ mod tests {
     #[test]
     fn anim_command_fields_sit_where_the_bitfields_put_them() {
         // imageValue 5, duration 3, hFlip set.
-        let cmd = 5u32 | (3 << ANIM_DURATION_SHIFT) | ANIM_H_FLIP;
-        assert_eq!(anim_image_value(cmd), 5);
-        assert_eq!(anim_duration(cmd), 3);
-        assert_eq!(anim_h_flip(cmd), 1);
-        assert_eq!(anim_v_flip(cmd), 0);
+        let cmd = Cmd(5u32 | (3 << ANIM_DURATION_SHIFT) | ANIM_H_FLIP);
+        assert_eq!(cmd.image_value(), 5);
+        assert_eq!(cmd.duration(), 3);
+        assert_eq!(cmd.h_flip(), 1);
+        assert_eq!(cmd.v_flip(), 0);
         // ANIM_END is all ones in the low half.
-        assert_eq!(anim_image_value(0x0000_ffff), -1);
-    }
-
-    #[test]
-    fn the_animation_state_byte_packs_a_counter_and_two_pause_bits() {
-        assert_eq!(ANIM_DELAY_MASK, 0x3f);
-        assert_eq!(ANIM_PAUSED_BIT, 0x40);
-        assert_eq!(AFFINE_ANIM_PAUSED_BIT, 0x80);
-        assert_eq!(
-            ANIM_DELAY_MASK | ANIM_PAUSED_BIT | AFFINE_ANIM_PAUSED_BIT,
-            0xff
-        );
-    }
-
-    #[test]
-    fn subsprite_packing_matches_the_bitfield_widths() {
-        assert_eq!(SUBSPRITE_SHAPE_MASK, 0x0003);
-        assert_eq!(SUBSPRITE_SIZE_MASK, 0x000c);
-        assert_eq!(SUBSPRITE_TILE_OFFSET_MASK, 0x3ff0);
-        assert_eq!(
-            SUBSPRITE_SHAPE_MASK | SUBSPRITE_SIZE_MASK | SUBSPRITE_TILE_OFFSET_MASK | 0xc000,
-            0xffff
-        );
+        assert_eq!(Cmd(0x0000_ffff).image_value(), ANIM_END);
     }
 
     #[test]
     fn scale_conversion_inverts_the_fixed_point_scale() {
         // 0x100 is 1.0 in 8.8, so its reciprocal is itself.
-        assert_eq!(unsafe { ConvertScaleParam(0x100) }, 0x100);
-        assert_eq!(unsafe { ConvertScaleParam(0x200) }, 0x80);
+        assert_eq!({ ConvertScaleParam(0x100) }, 0x100);
+        assert_eq!({ ConvertScaleParam(0x200) }, 0x80);
         // The original divides unguarded; zero is trapped here instead.
-        assert_eq!(unsafe { ConvertScaleParam(0) }, 0);
+        assert_eq!({ ConvertScaleParam(0) }, 0);
     }
 }

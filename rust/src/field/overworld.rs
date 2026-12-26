@@ -18,6 +18,7 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetHBlankCallback, SetVBlankCallback};
 use crate::battle_pyramid::{
@@ -25,7 +26,10 @@ use crate::battle_pyramid::{
     LoadBattlePyramidObjectEventTemplates,
 };
 use crate::battle_setup::TryUpdateRandomTrainerRematches;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{ChangeBgX, ChangeBgY, SetBgAttribute, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 use crate::cable_club::GetLinkTrainerCardColor;
@@ -93,7 +97,6 @@ use crate::load_save::{
     ApplyNewEncryptionKeyToWord, ClearContinueGameWarpStatus, MoveSaveBlocks_ResetHeap,
     UseContinueGameWarp,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::map_name_popup::{HideMapNamePopUpWindow, ShowMapNamePopup};
 use crate::match_call::InitMatchCallCounters;
 use crate::menu::{
@@ -140,6 +143,9 @@ use crate::sound::{
     IsNotWaitingForBGMStop, PlayCry_NormalNoDucking, PlayNewMapMusic, PlaySE, ResetMapMusic,
     StopMapMusic,
 };
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, LoadOam, ProcessSpriteCopyRequests, ResetOamRange,
@@ -164,70 +170,36 @@ use crate::wild_encounter::{GetLocalWaterMon, GetLocalWildMon};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `RunScriptImmediately` with this module's view of its types.
 #[inline]
-unsafe fn RunScriptImmediately(a0: *mut u8) {
-    unsafe {
-        crate::script::RunScriptImmediately(a0 as _);
+fn RunScriptImmediately(a0: crate::global::Link<u8>) {
+    {
+        crate::script::RunScriptImmediately(a0.rom().cast());
     }
 }
 /// `ScanlineEffect_SetParams` with this module's view of its types.
 #[inline]
 fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
-    unsafe {
-        crate::scanline_effect::ScanlineEffect_SetParams(core::mem::transmute(a0));
-    }
+    crate::scanline_effect::ScanlineEffect_SetParams(a0.into());
 }
 /// `ScriptContext_SetupScript` with this module's view of its types.
 #[inline]
-unsafe fn ScriptContext_SetupScript(a0: *mut u8) {
-    unsafe {
-        crate::script::ScriptContext_SetupScript(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
+fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
+    {
+        crate::script::ScriptContext_SetupScript(a0.rom().cast());
     }
 }
 // Data tables (translate with cdata.py): sDummyWarpData sUnusedData gDirectionToVectors sOverworldBgTemplates sFlashEffectParams sLinkPlayerMovementModes sLinkPlayerFacingHandlers sMovementStatusHandler
@@ -243,6 +215,9 @@ pub struct CableClubPlayer {
     pub pos: MapPosition,
     pub metatileBehavior: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CableClubPlayer {}
 
 unsafe impl Sync for CableClubPlayer {}
 
@@ -285,13 +260,34 @@ static sDummyWarpData: Table<WarpData> =
 static sFlashEffectParams: Table<ScanlineEffectParams> =
     Table((&raw const crate::data::overworld::sFlashEffectParams).cast());
 static sLinkPlayerFacingHandlers: Table<
-    CArray<Option<unsafe fn(*mut LinkPlayerObjectEvent, *mut ObjectEvent, u8) -> u8>, 11>,
+    CArray<
+        Option<
+            fn(
+                crate::global::Ref<LinkPlayerObjectEvent>,
+                crate::global::Ref<ObjectEvent>,
+                u8,
+            ) -> u8,
+        >,
+        11,
+    >,
 > = Table((&raw const crate::data::overworld::sLinkPlayerFacingHandlers).cast());
 static sLinkPlayerMovementModes: Table<
-    CArray<Option<unsafe fn(*mut LinkPlayerObjectEvent, *mut ObjectEvent, u8) -> u8>, 3>,
+    CArray<
+        Option<
+            fn(
+                crate::global::Ref<LinkPlayerObjectEvent>,
+                crate::global::Ref<ObjectEvent>,
+                u8,
+            ) -> u8,
+        >,
+        3,
+    >,
 > = Table((&raw const crate::data::overworld::sLinkPlayerMovementModes).cast());
 static sMovementStatusHandler: Table<
-    CArray<Option<unsafe fn(*mut LinkPlayerObjectEvent, *mut ObjectEvent)>, 2>,
+    CArray<
+        Option<fn(crate::global::Ref<LinkPlayerObjectEvent>, crate::global::Ref<ObjectEvent>)>,
+        2,
+    >,
 > = Table((&raw const crate::data::overworld::sMovementStatusHandler).cast());
 static sOverworldBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::overworld::sOverworldBgTemplates).cast());
@@ -299,30 +295,28 @@ static sOverworldBgTemplates: Table<CArray<BgTemplate, 4>> =
 pub(crate) static sUnusedOverworldCallback: crate::global::Global<*mut c_void> =
     crate::global::Global::new(null_mut());
 pub(crate) static sPlayerLinkStates: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
-pub(crate) static sPlayerKeyInterceptCallback: crate::global::Global<
-    Option<unsafe fn(u32) -> u16>,
-> = crate::global::Global::new(None);
+    crate::global::Global::new(Aligned(zeroed()));
+pub(crate) static sPlayerKeyInterceptCallback: crate::global::Global<Option<fn(u32) -> u16>> =
+    crate::global::Global::new(None);
 pub(crate) static sReceivingFromLink: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sRfuKeepAliveTimer: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gOverworldTilemapBuffer_Bg2: crate::global::Global<*mut u16> =
-    crate::global::Global::new(null_mut());
+pub static gOverworldTilemapBuffer_Bg2: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gOverworldTilemapBuffer_Bg1: crate::global::Global<*mut u16> =
-    crate::global::Global::new(null_mut());
+pub static gOverworldTilemapBuffer_Bg1: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gOverworldTilemapBuffer_Bg3: crate::global::Global<*mut u16> =
-    crate::global::Global::new(null_mut());
+pub static gOverworldTilemapBuffer_Bg3: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gHeldKeyCodeToSend: crate::global::Global<u16> = crate::global::Global::new(0);
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gFieldCallback: crate::global::Global<Option<unsafe fn()>> =
-    crate::global::Global::new(None);
+pub static gFieldCallback: crate::global::Global<Option<fn()>> = crate::global::Global::new(None);
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gFieldCallback2: crate::global::Global<Option<unsafe fn() -> u8>> =
+pub static gFieldCallback2: crate::global::Global<Option<fn() -> u8>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLocalLinkPlayerId: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -331,71 +325,60 @@ pub static gFieldLinkPlayerCount: crate::global::Global<u8> = crate::global::Glo
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sObjectEventLoadFlag: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gLastUsedWarp: crate::global::Global<WarpData> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gLastUsedWarp: crate::global::Global<WarpData> = crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sWarpDestination: crate::global::Global<WarpData> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sFixedDiveWarp: crate::global::Global<WarpData> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sFixedHoleWarp: crate::global::Global<WarpData> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sLastMapSectionId: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sInitialPlayerAvatarState: crate::global::Global<InitialPlayerAvatarState> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sAmbientCrySpecies: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sIsAmbientCryWaterMon: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gLinkPlayerObjectEvents: crate::global::Global<CArray<LinkPlayerObjectEvent, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetHealLocation` with this module's view of its types.
 #[inline]
-fn GetHealLocation(a0: u32) -> *mut HealLocation {
-    crate::heal_location::GetHealLocation(a0) as *mut HealLocation
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetHealLocation(a0: u32) -> crate::global::Link<HealLocation> {
+    // SAFETY: a table in ROM.
+    crate::heal_location::GetHealLocation(a0).link().cast()
 }
 
-pub unsafe fn DoWhiteOut() {
-    RunScriptImmediately(
-        (*crate::asmdata::EventScript_WhiteOut.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+pub fn DoWhiteOut() {
+    RunScriptImmediately(crate::label!(EventScript_WhiteOut).link());
     SetMoney(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).money,
-        GetMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money) / 2,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
+        GetMoney(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).money
+        ))) / 2,
     );
     HealPlayerParty();
     Overworld_ResetStateAfterWhiteOut();
     SetWarpDestinationToLastHealLocation();
     WarpIntoMap();
 }
-pub unsafe fn Overworld_ResetStateAfterFly() {
+pub fn Overworld_ResetStateAfterFly() {
     ResetInitialPlayerAvatarState();
     FlagClear(FLAG_SYS_CYCLING_ROAD);
     FlagClear(FLAG_SYS_CRUISE_MODE);
@@ -404,21 +387,17 @@ pub unsafe fn Overworld_ResetStateAfterFly() {
     FlagClear(FLAG_SYS_USE_FLASH);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Overworld_ResetStateAfterTeleport() {
+pub fn Overworld_ResetStateAfterTeleport() {
     ResetInitialPlayerAvatarState();
     FlagClear(FLAG_SYS_CYCLING_ROAD);
     FlagClear(FLAG_SYS_CRUISE_MODE);
     FlagClear(FLAG_SYS_SAFARI_MODE);
     FlagClear(FLAG_SYS_USE_STRENGTH);
     FlagClear(FLAG_SYS_USE_FLASH);
-    RunScriptImmediately(
-        (*crate::asmdata::EventScript_ResetMrBriney.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    RunScriptImmediately(crate::label!(EventScript_ResetMrBriney).link());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Overworld_ResetStateAfterDigEscRope() {
+pub fn Overworld_ResetStateAfterDigEscRope() {
     ResetInitialPlayerAvatarState();
     FlagClear(FLAG_SYS_CYCLING_ROAD);
     FlagClear(FLAG_SYS_CRUISE_MODE);
@@ -426,7 +405,7 @@ pub unsafe fn Overworld_ResetStateAfterDigEscRope() {
     FlagClear(FLAG_SYS_USE_STRENGTH);
     FlagClear(FLAG_SYS_USE_FLASH);
 }
-unsafe fn Overworld_ResetStateAfterWhiteOut() {
+fn Overworld_ResetStateAfterWhiteOut() {
     ResetInitialPlayerAvatarState();
     FlagClear(FLAG_SYS_CYCLING_ROAD);
     FlagClear(FLAG_SYS_CRUISE_MODE);
@@ -438,7 +417,7 @@ unsafe fn Overworld_ResetStateAfterWhiteOut() {
         VarSet(VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_NONE);
     }
 }
-unsafe fn UpdateMiscOverworldStates() {
+fn UpdateMiscOverworldStates() {
     FlagClear(FLAG_SYS_SAFARI_MODE);
     ChooseAmbientCrySpecies();
     ResetCyclingRoadChallengeData();
@@ -446,13 +425,13 @@ unsafe fn UpdateMiscOverworldStates() {
     RoamerMoveToOtherLocationSet();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ResetGameStats() {
+pub fn ResetGameStats() {
     for i in 0..NUM_GAME_STATS {
         SetGameStat(i as u8, 0);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IncrementGameStat(index: u8) {
+pub fn IncrementGameStat(index: u8) {
     if index < NUM_USED_GAME_STATS {
         let mut statVal: u32 = GetGameStat(index);
         if statVal < 0xFFFFFF {
@@ -464,100 +443,114 @@ pub unsafe fn IncrementGameStat(index: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetGameStat(index: u8) -> u32 {
+pub fn GetGameStat(index: u8) -> u32 {
     if index >= NUM_USED_GAME_STATS {
         return 0;
     }
-    (*crate::gl!(gSaveBlock1Ptr)).gameStats[index] ^ (*crate::gl!(gSaveBlock2Ptr)).encryptionKey
+    crate::gl!((crate::save_blocks::save1()).gameStats[index])
+        ^ crate::gl!((crate::save_blocks::save2()).encryptionKey)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetGameStat(index: u8, value: u32) {
+pub fn SetGameStat(index: u8, value: u32) {
     if index < NUM_USED_GAME_STATS {
-        (*crate::gl!(gSaveBlock1Ptr)).gameStats[index] =
-            value ^ (*crate::gl!(gSaveBlock2Ptr)).encryptionKey;
+        crate::gl!(
+            (crate::save_blocks::save1()).gameStats[index] =
+                value ^ crate::gl!((crate::save_blocks::save2()).encryptionKey)
+        );
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToGameStats(newKey: u32) {
+pub fn ApplyNewEncryptionKeyToGameStats(newKey: u32) {
     for i in 0..(NUM_GAME_STATS as u8) {
-        ApplyNewEncryptionKeyToWord(&raw mut (*crate::gl!(gSaveBlock1Ptr)).gameStats[i], newKey);
+        ApplyNewEncryptionKeyToWord(
+            crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).gameStats[i])),
+            newKey,
+        );
     }
 }
-pub unsafe fn LoadObjEventTemplatesFromHeader() {
+pub fn LoadObjEventTemplatesFromHeader() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*crate::gl!(gSaveBlock1Ptr))
-                    .objectEventTemplates
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).objectEventTemplates[0]
+                ))
+                .cast(),
                 0x5000180,
             );
         }
     }
     CpuSet(
-        (*crate::gl!(gMapHeader.events)).objectEvents as *mut c_void,
-        (*crate::gl!(gSaveBlock1Ptr))
-            .objectEventTemplates
-            .as_mut_ptr() as *mut c_void,
-        0x04000000 | ((*crate::gl!(gMapHeader.events)).objectEventCount as u32 * 24 / 4) & 0x1FFFFF,
+        crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents).cast(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).objectEventTemplates[0]
+        ))
+        .cast(),
+        0x04000000
+            | (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount) as u32 * 24 / 4)
+                & 0x1FFFFF,
     );
 }
-pub unsafe fn LoadSaveblockObjEventScripts() {
-    let mapHeaderObjTemplates: *mut ObjectEventTemplate =
-        (*crate::gl!(gMapHeader.events)).objectEvents;
-    let savObjTemplates: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub fn LoadSaveblockObjEventScripts() {
+    let mapHeaderObjTemplates: crate::global::Loan<'_, ObjectEventTemplate> =
+        crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents);
+    let savObjTemplates: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(
+        crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[0]),
+    );
     for i in 0..OBJECT_EVENT_TEMPLATES_COUNT {
         (*savObjTemplates.at(i)).script = (*mapHeaderObjTemplates.at(i)).script;
     }
 }
-pub unsafe fn SetObjEventTemplateCoords(localId: u8, x: i16, y: i16) {
-    let savObjTemplates: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub fn SetObjEventTemplateCoords(localId: u8, x: i16, y: i16) {
+    let savObjTemplates: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(
+        crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[0]),
+    );
     for i in 0..OBJECT_EVENT_TEMPLATES_COUNT {
-        let objectEventTemplate: *mut ObjectEventTemplate = savObjTemplates.at(i);
-        if (*objectEventTemplate).localId == localId {
-            (*objectEventTemplate).x = x;
-            (*objectEventTemplate).y = y;
+        let objectEventTemplate: &crate::global::Global<ObjectEventTemplate> =
+            (savObjTemplates.at(i)).r();
+        if crate::gl!(objectEventTemplate.localId) == localId {
+            crate::gl!(objectEventTemplate.x = x);
+            crate::gl!(objectEventTemplate.y = y);
             return;
         }
     }
 }
-pub unsafe fn SetObjEventTemplateMovementType(localId: u8, movementType: u8) {
-    let savObjTemplates: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub fn SetObjEventTemplateMovementType(localId: u8, movementType: u8) {
+    let savObjTemplates: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(
+        crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[0]),
+    );
     for i in 0..OBJECT_EVENT_TEMPLATES_COUNT {
-        let objectEventTemplate: *mut ObjectEventTemplate = savObjTemplates.at(i);
-        if (*objectEventTemplate).localId == localId {
-            (*objectEventTemplate).movementType = movementType;
+        let objectEventTemplate: &crate::global::Global<ObjectEventTemplate> =
+            (savObjTemplates.at(i)).r();
+        if crate::gl!(objectEventTemplate.localId) == localId {
+            crate::gl!(objectEventTemplate.movementType = movementType);
             return;
         }
     }
 }
-unsafe fn InitMapView() {
+fn InitMapView() {
     ResetFieldCamera();
     CopyMapTilesetsToVram(crate::gl!(gMapHeader.mapLayout));
     LoadMapTilesetPalettes(crate::gl!(gMapHeader.mapLayout));
     DrawWholeMapView();
     InitTilesetAnimations();
 }
-pub unsafe fn GetMapLayout() -> *mut MapLayout {
-    let mapLayoutId: u16 = (*crate::gl!(gSaveBlock1Ptr)).mapLayoutId;
+pub fn GetMapLayout() -> crate::global::Link<MapLayout> {
+    let mapLayoutId: u16 = crate::gl!((crate::save_blocks::save1()).mapLayoutId);
     if mapLayoutId != 0 {
-        return (*crate::asmdata::gMapLayouts.cast::<CArray<*mut MapLayout, 0>>())
-            [mapLayoutId as i32 - 1];
+        return {
+            (*crate::label!(gMapLayouts).cast::<CArray<crate::global::Link<MapLayout>, 0>>())
+                [mapLayoutId as i32 - 1]
+        };
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn ApplyCurrentWarp() {
-    crate::gl!(gLastUsedWarp = (*crate::gl!(gSaveBlock1Ptr)).location);
-    (*crate::gl!(gSaveBlock1Ptr)).location = crate::gl!(sWarpDestination);
+pub fn ApplyCurrentWarp() {
+    crate::gl!(gLastUsedWarp = crate::gl!((crate::save_blocks::save1()).location));
+    crate::gl!((crate::save_blocks::save1()).location = crate::gl!(sWarpDestination));
     crate::gl!(sFixedDiveWarp = *sDummyWarpData);
     crate::gl!(sFixedHoleWarp = *sDummyWarpData);
 }
@@ -565,23 +558,30 @@ fn ClearDiveAndHoleWarps() {
     crate::gl!(sFixedDiveWarp = *sDummyWarpData);
     crate::gl!(sFixedHoleWarp = *sDummyWarpData);
 }
-unsafe fn SetWarpData(warp: *mut WarpData, mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
-    (*warp).mapGroup = mapGroup;
-    (*warp).mapNum = mapNum;
-    (*warp).warpId = warpId;
-    (*warp).x = x as i16;
-    (*warp).y = y as i16;
+fn SetWarpData(
+    warp: &crate::global::Global<WarpData>,
+    mapGroup: i8,
+    mapNum: i8,
+    warpId: i8,
+    x: i8,
+    y: i8,
+) {
+    crate::gl!(warp.mapGroup = mapGroup);
+    crate::gl!(warp.mapNum = mapNum);
+    crate::gl!(warp.warpId = warpId);
+    crate::gl!(warp.x = x as i16);
+    crate::gl!(warp.y = y as i16);
 }
-unsafe fn IsDummyWarp(warp: *mut WarpData) -> u32 {
-    if (*warp).mapGroup != -1 {
+fn IsDummyWarp(warp: &crate::global::Global<WarpData>) -> u32 {
+    if crate::gl!(warp.mapGroup) != -1 {
         return FALSE as u32;
-    } else if (*warp).mapNum != -1 {
+    } else if crate::gl!(warp.mapNum) != -1 {
         return FALSE as u32;
-    } else if (*warp).warpId != WARP_ID_NONE {
+    } else if crate::gl!(warp.warpId) != WARP_ID_NONE {
         return FALSE as u32;
-    } else if (*warp).x != -1 {
+    } else if crate::gl!(warp.x) != -1 {
         return FALSE as u32;
-    } else if (*warp).y != -1 {
+    } else if crate::gl!(warp.y) != -1 {
         return FALSE as u32;
     } else {
         return TRUE as u32;
@@ -591,70 +591,97 @@ unsafe fn IsDummyWarp(warp: *mut WarpData) -> u32 {
         0
     }
 }
-pub unsafe fn Overworld_GetMapHeaderByGroupAndId(mapGroup: u16, mapNum: u16) -> *mut MapHeader {
-    *(*crate::asmdata::gMapGroups.cast::<CArray<*mut *mut MapHeader, 0>>())[mapGroup].at(mapNum)
+pub fn Overworld_GetMapHeaderByGroupAndId(
+    mapGroup: u16,
+    mapNum: u16,
+) -> crate::global::Link<MapHeader> {
+    type Header = crate::global::Link<MapHeader>;
+    crate::label!(gMapGroups)
+        .cast::<crate::global::Rom<Header>>()
+        .at(mapGroup)
+        .get()
+        .at(mapNum)
+        .get()
 }
-pub unsafe fn GetDestinationWarpMapHeader() -> *mut MapHeader {
+pub fn GetDestinationWarpMapHeader() -> crate::global::Link<MapHeader> {
     Overworld_GetMapHeaderByGroupAndId(
         crate::gl!(sWarpDestination.mapGroup) as u16,
         crate::gl!(sWarpDestination.mapNum) as u16,
     )
 }
-unsafe fn LoadCurrentMapData() {
+fn LoadCurrentMapData() {
     sLastMapSectionId.set(crate::gl!(gMapHeader.regionMapSectionId) as u16);
     crate::gl!(
         gMapHeader = *Overworld_GetMapHeaderByGroupAndId(
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16,
+            crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16,
         )
     );
-    (*crate::gl!(gSaveBlock1Ptr)).mapLayoutId = crate::gl!(gMapHeader.mapLayoutId);
+    crate::gl!((crate::save_blocks::save1()).mapLayoutId = crate::gl!(gMapHeader.mapLayoutId));
     crate::gl!(gMapHeader.mapLayout = GetMapLayout());
 }
-unsafe fn LoadSaveblockMapHeader() {
+fn LoadSaveblockMapHeader() {
     crate::gl!(
         gMapHeader = *Overworld_GetMapHeaderByGroupAndId(
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16,
+            crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16,
         )
     );
     crate::gl!(gMapHeader.mapLayout = GetMapLayout());
 }
-unsafe fn SetPlayerCoordsFromWarp() {
-    if (*crate::gl!(gSaveBlock1Ptr)).location.warpId >= 0
-        && ((*crate::gl!(gSaveBlock1Ptr)).location.warpId as i32)
-            < (*crate::gl!(gMapHeader.events)).warpCount as i32
+fn SetPlayerCoordsFromWarp() {
+    if crate::gl!((crate::save_blocks::save1()).location.warpId) >= 0
+        && (crate::gl!((crate::save_blocks::save1()).location.warpId) as i32)
+            < crate::gl!((crate::gl!(gMapHeader.events).r()).warpCount) as i32
     {
-        (*crate::gl!(gSaveBlock1Ptr)).pos.x = (*(*crate::gl!(gMapHeader.events))
-            .warps
-            .at((*crate::gl!(gSaveBlock1Ptr)).location.warpId))
-        .x;
-        (*crate::gl!(gSaveBlock1Ptr)).pos.y = (*(*crate::gl!(gMapHeader.events))
-            .warps
-            .at((*crate::gl!(gSaveBlock1Ptr)).location.warpId))
-        .y;
-    } else if (*crate::gl!(gSaveBlock1Ptr)).location.x >= 0
-        && (*crate::gl!(gSaveBlock1Ptr)).location.y >= 0
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.x = crate::gl!(
+                (crate::gl!((crate::gl!(gMapHeader.events).r()).warps)
+                    .at(crate::gl!((crate::save_blocks::save1()).location.warpId))
+                    .r())
+                .x
+            )
+        );
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.y = crate::gl!(
+                (crate::gl!((crate::gl!(gMapHeader.events).r()).warps)
+                    .at(crate::gl!((crate::save_blocks::save1()).location.warpId))
+                    .r())
+                .y
+            )
+        );
+    } else if crate::gl!((crate::save_blocks::save1()).location.x) >= 0
+        && crate::gl!((crate::save_blocks::save1()).location.y) >= 0
     {
-        (*crate::gl!(gSaveBlock1Ptr)).pos.x = (*crate::gl!(gSaveBlock1Ptr)).location.x;
-        (*crate::gl!(gSaveBlock1Ptr)).pos.y = (*crate::gl!(gSaveBlock1Ptr)).location.y;
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.x =
+                crate::gl!((crate::save_blocks::save1()).location.x)
+        );
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.y =
+                crate::gl!((crate::save_blocks::save1()).location.y)
+        );
     } else {
-        (*crate::gl!(gSaveBlock1Ptr)).pos.x =
-            ((*crate::gl!(gMapHeader.mapLayout)).width / 2) as i16;
-        (*crate::gl!(gSaveBlock1Ptr)).pos.y =
-            ((*crate::gl!(gMapHeader.mapLayout)).height / 2) as i16;
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.x =
+                (crate::gl!((crate::gl!(gMapHeader.mapLayout).r()).width) / 2) as i16
+        );
+        crate::gl!(
+            (crate::save_blocks::save1()).pos.y =
+                (crate::gl!((crate::gl!(gMapHeader.mapLayout).r()).height) / 2) as i16
+        );
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn WarpIntoMap() {
+pub fn WarpIntoMap() {
     ApplyCurrentWarp();
     LoadCurrentMapData();
     SetPlayerCoordsFromWarp();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWarpDestination(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
+pub fn SetWarpDestination(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
     SetWarpData(
-        crate::gl!(&raw sWarpDestination),
+        crate::gl!(&sWarpDestination),
         mapGroup,
         mapNum,
         warpId,
@@ -662,30 +689,23 @@ pub unsafe fn SetWarpDestination(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y:
         y,
     );
 }
-pub unsafe fn SetWarpDestinationToMapWarp(mapGroup: i8, mapNum: i8, warpId: i8) {
+pub fn SetWarpDestinationToMapWarp(mapGroup: i8, mapNum: i8, warpId: i8) {
     SetWarpDestination(mapGroup, mapNum, warpId, -1, -1);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetDynamicWarp(unused: i32, mapGroup: i8, mapNum: i8, warpId: i8) {
+pub fn SetDynamicWarp(unused: i32, mapGroup: i8, mapNum: i8, warpId: i8) {
     SetWarpData(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp,
+        crate::gl!(&(crate::save_blocks::save1()).dynamicWarp),
         mapGroup,
         mapNum,
         warpId,
-        (*crate::gl!(gSaveBlock1Ptr)).pos.x as i8,
-        (*crate::gl!(gSaveBlock1Ptr)).pos.y as i8,
+        crate::gl!((crate::save_blocks::save1()).pos.x) as i8,
+        crate::gl!((crate::save_blocks::save1()).pos.y) as i8,
     );
 }
-pub unsafe fn SetDynamicWarpWithCoords(
-    unused: i32,
-    mapGroup: i8,
-    mapNum: i8,
-    warpId: i8,
-    x: i8,
-    y: i8,
-) {
+pub fn SetDynamicWarpWithCoords(unused: i32, mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
     SetWarpData(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp,
+        crate::gl!(&(crate::save_blocks::save1()).dynamicWarp),
         mapGroup,
         mapNum,
         warpId,
@@ -694,11 +714,12 @@ pub unsafe fn SetDynamicWarpWithCoords(
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWarpDestinationToDynamicWarp(unusedWarpId: u8) {
-    crate::gl!(sWarpDestination = (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp);
+pub fn SetWarpDestinationToDynamicWarp(unusedWarpId: u8) {
+    crate::gl!(sWarpDestination = crate::gl!((crate::save_blocks::save1()).dynamicWarp));
 }
-pub unsafe fn SetWarpDestinationToHealLocation(healLocationId: u8) {
-    let healLocation: *mut HealLocation = GetHealLocation(healLocationId as u32);
+pub fn SetWarpDestinationToHealLocation(healLocationId: u8) {
+    let healLocation: crate::global::Loan<'_, HealLocation> =
+        GetHealLocation(healLocationId as u32);
     if !healLocation.is_null() {
         SetWarpDestination(
             (*healLocation).mapGroup,
@@ -709,14 +730,15 @@ pub unsafe fn SetWarpDestinationToHealLocation(healLocationId: u8) {
         );
     }
 }
-pub unsafe fn SetWarpDestinationToLastHealLocation() {
-    crate::gl!(sWarpDestination = (*crate::gl!(gSaveBlock1Ptr)).lastHealLocation);
+pub fn SetWarpDestinationToLastHealLocation() {
+    crate::gl!(sWarpDestination = crate::gl!((crate::save_blocks::save1()).lastHealLocation));
 }
-pub unsafe fn SetLastHealLocationWarp(healLocationId: u8) {
-    let healLocation: *mut HealLocation = GetHealLocation(healLocationId as u32);
+pub fn SetLastHealLocationWarp(healLocationId: u8) {
+    let healLocation: crate::global::Loan<'_, HealLocation> =
+        GetHealLocation(healLocationId as u32);
     if !healLocation.is_null() {
         SetWarpData(
-            &raw mut (*crate::gl!(gSaveBlock1Ptr)).lastHealLocation,
+            crate::gl!(&(crate::save_blocks::save1()).lastHealLocation),
             (*healLocation).mapGroup,
             (*healLocation).mapNum,
             WARP_ID_NONE,
@@ -725,7 +747,7 @@ pub unsafe fn SetLastHealLocationWarp(healLocationId: u8) {
         );
     }
 }
-pub unsafe fn UpdateEscapeWarp(x: i16, y: i16) {
+pub fn UpdateEscapeWarp(x: i16, y: i16) {
     let currMapType: u8 = GetCurrentMapType();
     let destMapType: u8 = GetMapTypeByGroupAndId(
         crate::gl!(sWarpDestination.mapGroup),
@@ -733,17 +755,17 @@ pub unsafe fn UpdateEscapeWarp(x: i16, y: i16) {
     );
     if IsMapTypeOutdoors(currMapType) != 0 && IsMapTypeOutdoors(destMapType) != TRUE {
         SetEscapeWarp(
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+            crate::gl!((crate::save_blocks::save1()).location.mapNum),
             WARP_ID_NONE,
             x as i8 - MAP_OFFSET as i8,
             y as i8 - MAP_OFFSET as i8 + 1,
         );
     }
 }
-pub unsafe fn SetEscapeWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
+pub fn SetEscapeWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
     SetWarpData(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).escapeWarp,
+        crate::gl!(&(crate::save_blocks::save1()).escapeWarp),
         mapGroup,
         mapNum,
         warpId,
@@ -751,34 +773,20 @@ pub unsafe fn SetEscapeWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) 
         y,
     );
 }
-pub unsafe fn SetWarpDestinationToEscapeWarp() {
-    crate::gl!(sWarpDestination = (*crate::gl!(gSaveBlock1Ptr)).escapeWarp);
+pub fn SetWarpDestinationToEscapeWarp() {
+    crate::gl!(sWarpDestination = crate::gl!((crate::save_blocks::save1()).escapeWarp));
 }
-pub unsafe fn SetFixedDiveWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
-    SetWarpData(
-        crate::gl!(&raw sFixedDiveWarp),
-        mapGroup,
-        mapNum,
-        warpId,
-        x,
-        y,
-    );
+pub fn SetFixedDiveWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
+    SetWarpData(crate::gl!(&sFixedDiveWarp), mapGroup, mapNum, warpId, x, y);
 }
 fn SetWarpDestinationToDiveWarp() {
     crate::gl!(sWarpDestination = crate::gl!(sFixedDiveWarp));
 }
-pub unsafe fn SetFixedHoleWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
-    SetWarpData(
-        crate::gl!(&raw sFixedHoleWarp),
-        mapGroup,
-        mapNum,
-        warpId,
-        x,
-        y,
-    );
+pub fn SetFixedHoleWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
+    SetWarpData(crate::gl!(&sFixedHoleWarp), mapGroup, mapNum, warpId, x, y);
 }
-pub unsafe fn SetWarpDestinationToFixedHoleWarp(x: i16, y: i16) {
-    if IsDummyWarp(crate::gl!(&raw sFixedHoleWarp)) == TRUE as u32 {
+pub fn SetWarpDestinationToFixedHoleWarp(x: i16, y: i16) {
+    if IsDummyWarp(crate::gl!(&sFixedHoleWarp)) == TRUE as u32 {
         crate::gl!(sWarpDestination = crate::gl!(gLastUsedWarp));
     } else {
         SetWarpDestination(
@@ -790,12 +798,12 @@ pub unsafe fn SetWarpDestinationToFixedHoleWarp(x: i16, y: i16) {
         );
     }
 }
-unsafe fn SetWarpDestinationToContinueGameWarp() {
-    crate::gl!(sWarpDestination = (*crate::gl!(gSaveBlock1Ptr)).continueGameWarp);
+fn SetWarpDestinationToContinueGameWarp() {
+    crate::gl!(sWarpDestination = crate::gl!((crate::save_blocks::save1()).continueGameWarp));
 }
-pub unsafe fn SetContinueGameWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
+pub fn SetContinueGameWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y: i8) {
     SetWarpData(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).continueGameWarp,
+        crate::gl!(&(crate::save_blocks::save1()).continueGameWarp),
         mapGroup,
         mapNum,
         warpId,
@@ -804,11 +812,12 @@ pub unsafe fn SetContinueGameWarp(mapGroup: i8, mapNum: i8, warpId: i8, x: i8, y
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetContinueGameWarpToHealLocation(healLocationId: u8) {
-    let healLocation: *mut HealLocation = GetHealLocation(healLocationId as u32);
+pub fn SetContinueGameWarpToHealLocation(healLocationId: u8) {
+    let healLocation: crate::global::Loan<'_, HealLocation> =
+        GetHealLocation(healLocationId as u32);
     if !healLocation.is_null() {
         SetWarpData(
-            &raw mut (*crate::gl!(gSaveBlock1Ptr)).continueGameWarp,
+            crate::gl!(&(crate::save_blocks::save1()).continueGameWarp),
             (*healLocation).mapGroup,
             (*healLocation).mapNum,
             WARP_ID_NONE,
@@ -818,14 +827,18 @@ pub unsafe fn SetContinueGameWarpToHealLocation(healLocationId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetContinueGameWarpToDynamicWarp(unused: i32) {
-    (*crate::gl!(gSaveBlock1Ptr)).continueGameWarp = (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp;
+pub fn SetContinueGameWarpToDynamicWarp(unused: i32) {
+    crate::gl!(
+        (crate::save_blocks::save1()).continueGameWarp =
+            crate::gl!((crate::save_blocks::save1()).dynamicWarp)
+    );
 }
-pub unsafe fn GetMapConnection(dir: u8) -> *mut MapConnection {
-    let count: i32 = (*crate::gl!(gMapHeader.connections)).count;
-    let mut connection: *mut MapConnection = (*crate::gl!(gMapHeader.connections)).connections;
+pub fn GetMapConnection(dir: u8) -> crate::global::Link<MapConnection> {
+    let count: i32 = crate::gl!((crate::gl!(gMapHeader.connections).r()).count);
+    let mut connection: crate::global::Loan<'_, MapConnection> =
+        crate::gl!((crate::gl!(gMapHeader.connections).r()).connections);
     if connection.is_null() {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     let mut i: i32 = 0;
     while i < count {
@@ -835,10 +848,10 @@ pub unsafe fn GetMapConnection(dir: u8) -> *mut MapConnection {
         i += 1;
         connection = connection.at(1);
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-unsafe fn SetDiveWarp(dir: u8, x: u16, y: u16) -> u8 {
-    let connection: *mut MapConnection = GetMapConnection(dir);
+fn SetDiveWarp(dir: u8, x: u16, y: u16) -> u8 {
+    let connection: crate::global::Loan<'_, MapConnection> = GetMapConnection(dir);
     if !connection.is_null() {
         SetWarpDestination(
             (*connection).mapGroup as i8,
@@ -849,20 +862,20 @@ unsafe fn SetDiveWarp(dir: u8, x: u16, y: u16) -> u8 {
         );
     } else {
         RunOnDiveWarpMapScript();
-        if IsDummyWarp(crate::gl!(&raw sFixedDiveWarp)) != 0 {
+        if IsDummyWarp(crate::gl!(&sFixedDiveWarp)) != 0 {
             return FALSE;
         }
         SetWarpDestinationToDiveWarp();
     }
     TRUE
 }
-pub unsafe fn SetDiveWarpEmerge(x: u16, y: u16) -> u8 {
+pub fn SetDiveWarpEmerge(x: u16, y: u16) -> u8 {
     SetDiveWarp(CONNECTION_EMERGE, x, y)
 }
-pub unsafe fn SetDiveWarpDive(x: u16, y: u16) -> u8 {
+pub fn SetDiveWarpDive(x: u16, y: u16) -> u8 {
     SetDiveWarp(CONNECTION_DIVE, x, y)
 }
-pub unsafe fn LoadMapFromCameraTransition(mapGroup: u8, mapNum: u8) {
+pub fn LoadMapFromCameraTransition(mapGroup: u8, mapNum: u8) {
     SetWarpDestination(
         mapGroup as i8,
         mapNum as i8,
@@ -888,8 +901,8 @@ pub unsafe fn LoadMapFromCameraTransition(mapGroup: u8, mapNum: u8) {
     Overworld_ClearSavedMusic();
     RunOnTransitionMapScript();
     InitMap();
-    CopySecondaryTilesetToVramUsingHeap(crate::gl!(gMapHeader.mapLayout));
-    LoadSecondaryTilesetPalette(crate::gl!(gMapHeader.mapLayout));
+    CopySecondaryTilesetToVramUsingHeap(crate::gl!(gMapHeader.mapLayout).r());
+    LoadSecondaryTilesetPalette(crate::gl!(gMapHeader.mapLayout).r());
     for paletteIndex in NUM_PALS_IN_PRIMARY..NUM_PALS_TOTAL {
         ApplyWeatherColorMapToPal(paletteIndex as u8);
     }
@@ -905,7 +918,7 @@ pub unsafe fn LoadMapFromCameraTransition(mapGroup: u8, mapNum: u8) {
         ShowMapNamePopup();
     }
 }
-unsafe fn LoadMapFromWarp(a1: u32) {
+fn LoadMapFromWarp(a1: u32) {
     LoadCurrentMapData();
     if sObjectEventLoadFlag.get() as i32 & SKIP_OBJECT_EVENT_LOAD as i32 == 0 {
         if crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR {
@@ -924,8 +937,8 @@ unsafe fn LoadMapFromWarp(a1: u32) {
     ResetCyclingRoadChallengeData();
     RestartWildEncounterImmunitySteps();
     TryUpdateRandomTrainerRematches(
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16,
     );
     if a1 != TRUE as u32 {
         DoTimeBasedEvents();
@@ -959,7 +972,7 @@ pub fn ResetInitialPlayerAvatarState() {
     crate::gl!(sInitialPlayerAvatarState.direction = DIR_SOUTH);
     crate::gl!(sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_ON_FOOT);
 }
-pub unsafe fn StoreInitialPlayerAvatarState() {
+pub fn StoreInitialPlayerAvatarState() {
     crate::gl!(sInitialPlayerAvatarState.direction = GetPlayerFacingDirection());
     if TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE) != 0 {
         crate::gl!(sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_MACH_BIKE);
@@ -973,27 +986,27 @@ pub unsafe fn StoreInitialPlayerAvatarState() {
         crate::gl!(sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_ON_FOOT);
     }
 }
-unsafe fn GetInitialPlayerAvatarState() -> *mut InitialPlayerAvatarState {
+fn GetInitialPlayerAvatarState() -> crate::global::Link<InitialPlayerAvatarState> {
     let mut playerStruct: InitialPlayerAvatarState = zeroed();
     let mapType: u8 = GetCurrentMapType();
     let metatileBehavior: u16 = GetCenterScreenMetatileBehavior();
     let transitionFlags: u8 = GetAdjustedInitialTransitionFlags(
-        crate::gl!(&raw sInitialPlayerAvatarState),
+        crate::gl!(&sInitialPlayerAvatarState),
         metatileBehavior,
         mapType,
     );
     playerStruct.transitionFlags = transitionFlags;
     playerStruct.direction = GetAdjustedInitialDirection(
-        crate::gl!(&raw sInitialPlayerAvatarState),
+        crate::gl!(&sInitialPlayerAvatarState),
         transitionFlags,
         metatileBehavior,
         mapType,
     );
     crate::gl!(sInitialPlayerAvatarState = playerStruct);
-    crate::gl!(&raw sInitialPlayerAvatarState)
+    crate::global::Loan::to(crate::gl!(&sInitialPlayerAvatarState))
 }
-unsafe fn GetAdjustedInitialTransitionFlags(
-    playerStruct: *mut InitialPlayerAvatarState,
+fn GetAdjustedInitialTransitionFlags(
+    playerStruct: &crate::global::Global<InitialPlayerAvatarState>,
     metatileBehavior: u16,
     mapType: u8,
 ) -> u8 {
@@ -1005,9 +1018,9 @@ unsafe fn GetAdjustedInitialTransitionFlags(
         return PLAYER_AVATAR_FLAG_SURFING;
     } else if Overworld_IsBikingAllowed() != TRUE as u32 {
         return PLAYER_AVATAR_FLAG_ON_FOOT;
-    } else if (*playerStruct).transitionFlags == PLAYER_AVATAR_FLAG_MACH_BIKE {
+    } else if crate::gl!(playerStruct.transitionFlags) == PLAYER_AVATAR_FLAG_MACH_BIKE {
         return PLAYER_AVATAR_FLAG_MACH_BIKE;
-    } else if (*playerStruct).transitionFlags != PLAYER_AVATAR_FLAG_ACRO_BIKE {
+    } else if crate::gl!(playerStruct.transitionFlags) != PLAYER_AVATAR_FLAG_ACRO_BIKE {
         return PLAYER_AVATAR_FLAG_ON_FOOT;
     } else {
         return PLAYER_AVATAR_FLAG_ACRO_BIKE;
@@ -1017,8 +1030,8 @@ unsafe fn GetAdjustedInitialTransitionFlags(
         0
     }
 }
-unsafe fn GetAdjustedInitialDirection(
-    playerStruct: *mut InitialPlayerAvatarState,
+fn GetAdjustedInitialDirection(
+    playerStruct: &crate::global::Global<InitialPlayerAvatarState>,
     transitionFlags: u8,
     metatileBehavior: u16,
     mapType: u8,
@@ -1039,14 +1052,14 @@ unsafe fn GetAdjustedInitialDirection(
         return DIR_EAST;
     } else if MetatileBehavior_IsEastArrowWarp(metatileBehavior as u8) == TRUE {
         return DIR_WEST;
-    } else if (*playerStruct).transitionFlags == PLAYER_AVATAR_FLAG_UNDERWATER
+    } else if crate::gl!(playerStruct.transitionFlags) == PLAYER_AVATAR_FLAG_UNDERWATER
         && transitionFlags == PLAYER_AVATAR_FLAG_SURFING
-        || (*playerStruct).transitionFlags == PLAYER_AVATAR_FLAG_SURFING
+        || crate::gl!(playerStruct.transitionFlags) == PLAYER_AVATAR_FLAG_SURFING
             && transitionFlags == PLAYER_AVATAR_FLAG_UNDERWATER
     {
-        return (*playerStruct).direction;
+        return crate::gl!(playerStruct.direction);
     } else if MetatileBehavior_IsLadder(metatileBehavior as u8) == TRUE {
-        return (*playerStruct).direction;
+        return crate::gl!(playerStruct.direction);
     } else {
         return DIR_SOUTH;
     }
@@ -1055,14 +1068,14 @@ unsafe fn GetAdjustedInitialDirection(
         0
     }
 }
-unsafe fn GetCenterScreenMetatileBehavior() -> u16 {
+fn GetCenterScreenMetatileBehavior() -> u16 {
     MapGridGetMetatileBehaviorAt(
-        (*crate::gl!(gSaveBlock1Ptr)).pos.x as i32 + MAP_OFFSET,
-        (*crate::gl!(gSaveBlock1Ptr)).pos.y as i32 + MAP_OFFSET,
+        crate::gl!((crate::save_blocks::save1()).pos.x) as i32 + MAP_OFFSET,
+        crate::gl!((crate::save_blocks::save1()).pos.y) as i32 + MAP_OFFSET,
     ) as u16
 }
-pub unsafe fn Overworld_IsBikingAllowed() -> u32 {
-    if (*gMapHeader.as_ptr()).allowCycling() == 0 {
+pub fn Overworld_IsBikingAllowed() -> u32 {
+    if crate::gl!(gMapHeader.allowCycling()) == 0 {
         return FALSE as u32;
     } else {
         return TRUE as u32;
@@ -1072,31 +1085,34 @@ pub unsafe fn Overworld_IsBikingAllowed() -> u32 {
         0
     }
 }
-pub unsafe fn SetDefaultFlashLevel() {
+pub fn SetDefaultFlashLevel() {
     if crate::gl!(gMapHeader.cave) == 0 {
-        (*crate::gl!(gSaveBlock1Ptr)).flashLevel = 0;
+        crate::gl!((crate::save_blocks::save1()).flashLevel = 0);
     } else if FlagGet(FLAG_SYS_USE_FLASH) != 0 {
-        (*crate::gl!(gSaveBlock1Ptr)).flashLevel = 1;
+        crate::gl!((crate::save_blocks::save1()).flashLevel = 1);
     } else {
-        (*crate::gl!(gSaveBlock1Ptr)).flashLevel =
-            (*(&raw const crate::data::field_screen_effect::gMaxFlashLevel).cast::<i32>()) as u8
-                - 1;
+        crate::gl!(
+            (crate::save_blocks::save1()).flashLevel =
+                (*crate::c::view::<i32, _>(&crate::data::field_screen_effect::gMaxFlashLevel))
+                    as u8
+                    - 1
+        );
     }
 }
-pub unsafe fn SetFlashLevel(mut flashLevel: i32) {
+pub fn SetFlashLevel(mut flashLevel: i32) {
     if flashLevel < 0
         || flashLevel
-            > (*(&raw const crate::data::field_screen_effect::gMaxFlashLevel).cast::<i32>())
+            > (*crate::c::view::<i32, _>(&crate::data::field_screen_effect::gMaxFlashLevel))
     {
         flashLevel = 0;
     }
-    (*crate::gl!(gSaveBlock1Ptr)).flashLevel = flashLevel as u8;
+    crate::gl!((crate::save_blocks::save1()).flashLevel = flashLevel as u8);
 }
-pub unsafe fn GetFlashLevel() -> u8 {
-    (*crate::gl!(gSaveBlock1Ptr)).flashLevel
+pub fn GetFlashLevel() -> u8 {
+    crate::gl!((crate::save_blocks::save1()).flashLevel)
 }
-pub unsafe fn SetCurrentMapLayout(mapLayoutId: u16) {
-    (*crate::gl!(gSaveBlock1Ptr)).mapLayoutId = mapLayoutId;
+pub fn SetCurrentMapLayout(mapLayoutId: u16) {
+    crate::gl!((crate::save_blocks::save1()).mapLayoutId = mapLayoutId);
     crate::gl!(gMapHeader.mapLayout = GetMapLayout());
 }
 pub fn SetObjectEventLoadFlag(flag: u8) {
@@ -1105,12 +1121,12 @@ pub fn SetObjectEventLoadFlag(flag: u8) {
 fn GetObjectEventLoadFlag() -> u8 {
     sObjectEventLoadFlag.get()
 }
-unsafe fn ShouldLegendaryMusicPlayAtLocation(warp: *mut WarpData) -> u16 {
+fn ShouldLegendaryMusicPlayAtLocation(warp: &crate::global::Global<WarpData>) -> u16 {
     if FlagGet(FLAG_SYS_WEATHER_CTRL) == 0 {
         return FALSE as u16;
     }
-    if (*warp).mapGroup == 0 {
-        match (*warp).mapNum {
+    if crate::gl!(warp.mapGroup) == 0 {
+        match crate::gl!(warp.mapNum) {
             5 | 6 | 7 | 8 | 39 | 40 | 41 | 42 | 43 => {
                 return TRUE as u16;
             }
@@ -1118,7 +1134,7 @@ unsafe fn ShouldLegendaryMusicPlayAtLocation(warp: *mut WarpData) -> u16 {
                 if VarGet(VAR_SOOTOPOLIS_CITY_STATE) < 4 {
                     return FALSE as u16;
                 }
-                if let 44..=46 = (*warp).mapNum {
+                if let 44..=46 = crate::gl!(warp.mapNum) {
                     return TRUE as u16;
                 }
             }
@@ -1126,12 +1142,12 @@ unsafe fn ShouldLegendaryMusicPlayAtLocation(warp: *mut WarpData) -> u16 {
     }
     FALSE as u16
 }
-unsafe fn NoMusicInSootopolisWithLegendaries(warp: *mut WarpData) -> u16 {
+fn NoMusicInSootopolisWithLegendaries(warp: &crate::global::Global<WarpData>) -> u16 {
     if VarGet(VAR_SKY_PILLAR_STATE) != 1 {
         return FALSE as u16;
-    } else if (*warp).mapGroup != 0 {
+    } else if crate::gl!(warp.mapGroup) != 0 {
         return FALSE as u16;
-    } else if (*warp).mapNum == 7 {
+    } else if crate::gl!(warp.mapNum) == 7 {
         return TRUE as u16;
     } else {
         return FALSE as u16;
@@ -1141,12 +1157,12 @@ unsafe fn NoMusicInSootopolisWithLegendaries(warp: *mut WarpData) -> u16 {
         0
     }
 }
-unsafe fn IsInfiltratedWeatherInstitute(warp: *mut WarpData) -> u16 {
+fn IsInfiltratedWeatherInstitute(warp: &crate::global::Global<WarpData>) -> u16 {
     if VarGet(VAR_WEATHER_INSTITUTE_STATE) != 0 {
         return FALSE as u16;
-    } else if (*warp).mapGroup != 32 {
+    } else if crate::gl!(warp.mapGroup) != 32 {
         return FALSE as u16;
-    } else if (*warp).mapNum == 0 || (*warp).mapNum == 1 {
+    } else if crate::gl!(warp.mapNum) == 0 || crate::gl!(warp.mapNum) == 1 {
         return TRUE as u16;
     } else {
         return FALSE as u16;
@@ -1156,19 +1172,19 @@ unsafe fn IsInfiltratedWeatherInstitute(warp: *mut WarpData) -> u16 {
         0
     }
 }
-unsafe fn IsInfiltratedSpaceCenter(warp: *mut WarpData) -> u16 {
+fn IsInfiltratedSpaceCenter(warp: &crate::global::Global<WarpData>) -> u16 {
     if VarGet(VAR_MOSSDEEP_CITY_STATE) == 0 {
         return FALSE as u16;
     } else if VarGet(VAR_MOSSDEEP_CITY_STATE) > 2 {
         return FALSE as u16;
-    } else if (*warp).mapGroup != 14 {
+    } else if crate::gl!(warp.mapGroup) != 14 {
         return FALSE as u16;
-    } else if (*warp).mapNum == 9 || (*warp).mapNum == 10 {
+    } else if crate::gl!(warp.mapNum) == 9 || crate::gl!(warp.mapNum) == 10 {
         return TRUE as u16;
     }
     FALSE as u16
 }
-pub unsafe fn GetLocationMusic(warp: *mut WarpData) -> u16 {
+pub fn GetLocationMusic(warp: &crate::global::Global<WarpData>) -> u16 {
     if NoMusicInSootopolisWithLegendaries(warp) == TRUE as u16 {
         return MUS_NONE;
     } else if ShouldLegendaryMusicPlayAtLocation(warp) == TRUE as u16 {
@@ -1179,8 +1195,8 @@ pub unsafe fn GetLocationMusic(warp: *mut WarpData) -> u16 {
         return MUS_MT_CHIMNEY;
     } else {
         return (*Overworld_GetMapHeaderByGroupAndId(
-            (*warp).mapGroup as u16,
-            (*warp).mapNum as u16,
+            crate::gl!(warp.mapGroup) as u16,
+            crate::gl!(warp.mapNum) as u16,
         ))
         .music;
     }
@@ -1189,18 +1205,18 @@ pub unsafe fn GetLocationMusic(warp: *mut WarpData) -> u16 {
         0
     }
 }
-pub unsafe fn GetCurrLocationDefaultMusic() -> u16 {
-    if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 0
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 26
+pub fn GetCurrLocationDefaultMusic() -> u16 {
+    if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 0
+        && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 26
         && GetSavedWeather() == WEATHER_SANDSTORM
     {
         return MUS_DESERT;
     }
-    let music: u16 = GetLocationMusic(&raw mut (*crate::gl!(gSaveBlock1Ptr)).location);
+    let music: u16 = GetLocationMusic(crate::gl!(&(crate::save_blocks::save1()).location));
     if music != MUS_ROUTE118 {
         return music;
     } else {
-        if (*crate::gl!(gSaveBlock1Ptr)).pos.x < 24 {
+        if crate::gl!((crate::save_blocks::save1()).pos.x) < 24 {
             return MUS_ROUTE110;
         } else {
             return MUS_ROUTE119;
@@ -1211,13 +1227,13 @@ pub unsafe fn GetCurrLocationDefaultMusic() -> u16 {
         0
     }
 }
-pub unsafe fn GetWarpDestinationMusic() -> u16 {
-    let music: u16 = GetLocationMusic(crate::gl!(&raw sWarpDestination));
+pub fn GetWarpDestinationMusic() -> u16 {
+    let music: u16 = GetLocationMusic(crate::gl!(&sWarpDestination));
     if music != MUS_ROUTE118 {
         return music;
     } else {
-        if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 0
-            && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 2
+        if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 0
+            && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 2
         {
             return MUS_ROUTE110;
         } else {
@@ -1233,11 +1249,11 @@ pub fn Overworld_ResetMapMusic() {
     ResetMapMusic();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Overworld_PlaySpecialMapMusic() {
+pub fn Overworld_PlaySpecialMapMusic() {
     let mut music: u16 = GetCurrLocationDefaultMusic();
     if music != MUS_ABNORMAL_WEATHER && music != MUS_NONE {
-        if (*crate::gl!(gSaveBlock1Ptr)).savedMusic != 0 {
-            music = (*crate::gl!(gSaveBlock1Ptr)).savedMusic;
+        if crate::gl!((crate::save_blocks::save1()).savedMusic) != 0 {
+            music = crate::gl!((crate::save_blocks::save1()).savedMusic);
         } else if GetCurrentMapType() == MAP_TYPE_UNDERWATER {
             music = MUS_UNDERWATER;
         } else if TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING) != 0 {
@@ -1248,13 +1264,13 @@ pub unsafe fn Overworld_PlaySpecialMapMusic() {
         PlayNewMapMusic(music);
     }
 }
-pub unsafe fn Overworld_SetSavedMusic(songNum: u16) {
-    (*crate::gl!(gSaveBlock1Ptr)).savedMusic = songNum;
+pub fn Overworld_SetSavedMusic(songNum: u16) {
+    crate::gl!((crate::save_blocks::save1()).savedMusic = songNum);
 }
-pub unsafe fn Overworld_ClearSavedMusic() {
-    (*crate::gl!(gSaveBlock1Ptr)).savedMusic = MUS_DUMMY;
+pub fn Overworld_ClearSavedMusic() {
+    crate::gl!((crate::save_blocks::save1()).savedMusic = MUS_DUMMY);
 }
-unsafe fn TransitionMapMusic() {
+fn TransitionMapMusic() {
     if FlagGet(FLAG_DONT_TRANSITION_MUSIC) != TRUE {
         let mut newMusic: u16 = GetWarpDestinationMusic();
         let currentMusic: u16 = GetCurrentMapMusic();
@@ -1275,21 +1291,21 @@ unsafe fn TransitionMapMusic() {
         }
     }
 }
-pub unsafe fn Overworld_ChangeMusicToDefault() {
+pub fn Overworld_ChangeMusicToDefault() {
     let currentMusic: u16 = GetCurrentMapMusic();
     if currentMusic != GetCurrLocationDefaultMusic() {
         FadeOutAndPlayNewMapMusic(GetCurrLocationDefaultMusic(), 8);
     }
 }
-pub unsafe fn Overworld_ChangeMusicTo(newMusic: u16) {
+pub fn Overworld_ChangeMusicTo(newMusic: u16) {
     let currentMusic: u16 = GetCurrentMapMusic();
     if currentMusic != newMusic && currentMusic != MUS_ABNORMAL_WEATHER {
         FadeOutAndPlayNewMapMusic(newMusic, 8);
     }
 }
-pub unsafe fn GetMapMusicFadeoutSpeed() -> u8 {
-    let mapHeader: *mut MapHeader = GetDestinationWarpMapHeader();
-    if IsMapTypeIndoors((*mapHeader).mapType) == TRUE {
+pub fn GetMapMusicFadeoutSpeed() -> u8 {
+    let mapHeader: &crate::global::Global<MapHeader> = GetDestinationWarpMapHeader().r();
+    if IsMapTypeIndoors(crate::gl!(mapHeader.mapType)) == TRUE {
         return 2;
     } else {
         return 4;
@@ -1299,14 +1315,14 @@ pub unsafe fn GetMapMusicFadeoutSpeed() -> u8 {
         0
     }
 }
-pub unsafe fn TryFadeOutOldMapMusic() {
+pub fn TryFadeOutOldMapMusic() {
     let currentMusic: u16 = GetCurrentMapMusic();
     let warpMusic: u16 = GetWarpDestinationMusic();
     if FlagGet(FLAG_DONT_TRANSITION_MUSIC) != TRUE && warpMusic != GetCurrentMapMusic() {
         if currentMusic == MUS_SURF
             && VarGet(VAR_SKY_PILLAR_STATE) == 2
-            && (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 0
-            && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 7
+            && crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 0
+            && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 7
             && crate::gl!(sWarpDestination.mapGroup) == 0
             && crate::gl!(sWarpDestination.mapNum) == 7
             && crate::gl!(sWarpDestination.x) == 29
@@ -1317,16 +1333,19 @@ pub unsafe fn TryFadeOutOldMapMusic() {
         FadeOutMapMusic(GetMapMusicFadeoutSpeed());
     }
 }
-pub unsafe fn BGMusicStopped() -> u8 {
+pub fn BGMusicStopped() -> u8 {
     IsNotWaitingForBGMStop()
 }
-pub unsafe fn Overworld_FadeOutMapMusic() {
+pub fn Overworld_FadeOutMapMusic() {
     FadeOutMapMusic(4);
 }
-unsafe fn PlayAmbientCry() {
+fn PlayAmbientCry() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     if sIsAmbientCryWaterMon.get() == TRUE
         && MetatileBehavior_IsSurfableWaterOrUnderwater(MapGridGetMetatileBehaviorAt(
             x as i32, y as i32,
@@ -1339,7 +1358,10 @@ unsafe fn PlayAmbientCry() {
     let volume: i8 = (Random() as i32 % 30) as i8 + 50;
     PlayCry_NormalNoDucking(sAmbientCrySpecies.get(), pan, volume, CRY_PRIORITY_AMBIENT);
 }
-pub unsafe fn UpdateAmbientCry(state: *mut i16, delayCounter: *mut u16) {
+pub fn UpdateAmbientCry(
+    mut state: crate::global::Loan<'_, i16>,
+    mut delayCounter: crate::global::Loan<'_, u16>,
+) {
     let mut monsCount: u8 = 0;
     let mut divBy: u8 = 0;
     match *state {
@@ -1358,8 +1380,8 @@ pub unsafe fn UpdateAmbientCry(state: *mut i16, delayCounter: *mut u16) {
             divBy = 1;
             monsCount = CalculatePlayerPartyCount();
             for i in 0..monsCount {
-                if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SANITY_IS_EGG) == 0
-                    && GetMonAbility(crate::gl!(&raw gPlayerParty[0])) == ABILITY_SWARM
+                if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SANITY_IS_EGG) == 0
+                    && GetMonAbility(crate::gl!(&gPlayerParty[0])) == ABILITY_SWARM
                 {
                     divBy = 2;
                     break;
@@ -1382,32 +1404,34 @@ pub unsafe fn UpdateAmbientCry(state: *mut i16, delayCounter: *mut u16) {
         _ => {}
     }
 }
-unsafe fn ChooseAmbientCrySpecies() {
-    if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 0
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 45
+fn ChooseAmbientCrySpecies() {
+    if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 0
+        && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 45
         && IsMirageIslandPresent() == 0
     {
         sIsAmbientCryWaterMon.set(TRUE);
         sAmbientCrySpecies.set(GetLocalWaterMon());
     } else {
-        sAmbientCrySpecies.set(GetLocalWildMon(sIsAmbientCryWaterMon.as_ptr()));
+        sAmbientCrySpecies.set(GetLocalWildMon(crate::global::Loan::to(
+            &sIsAmbientCryWaterMon,
+        )));
     }
 }
-pub unsafe fn GetMapTypeByGroupAndId(mapGroup: i8, mapNum: i8) -> u8 {
+pub fn GetMapTypeByGroupAndId(mapGroup: i8, mapNum: i8) -> u8 {
     (*Overworld_GetMapHeaderByGroupAndId(mapGroup as u16, mapNum as u16)).mapType
 }
-pub unsafe fn GetMapTypeByWarpData(warp: *mut WarpData) -> u8 {
-    GetMapTypeByGroupAndId((*warp).mapGroup, (*warp).mapNum)
+pub fn GetMapTypeByWarpData(warp: &crate::global::Global<WarpData>) -> u8 {
+    GetMapTypeByGroupAndId(crate::gl!(warp.mapGroup), crate::gl!(warp.mapNum))
 }
-pub unsafe fn GetCurrentMapType() -> u8 {
-    GetMapTypeByWarpData(&raw mut (*crate::gl!(gSaveBlock1Ptr)).location)
-}
-#[unsafe(no_mangle)]
-pub unsafe fn GetLastUsedWarpMapType() -> u8 {
-    GetMapTypeByWarpData(crate::gl!(&raw gLastUsedWarp))
+pub fn GetCurrentMapType() -> u8 {
+    GetMapTypeByWarpData(crate::gl!(&(crate::save_blocks::save1()).location))
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsMapTypeOutdoors(mapType: u8) -> u8 {
+pub fn GetLastUsedWarpMapType() -> u8 {
+    GetMapTypeByWarpData(crate::gl!(&gLastUsedWarp))
+}
+#[unsafe(no_mangle)]
+pub fn IsMapTypeOutdoors(mapType: u8) -> u8 {
     if mapType == MAP_TYPE_ROUTE
         || mapType == MAP_TYPE_TOWN
         || mapType == MAP_TYPE_UNDERWATER
@@ -1439,7 +1463,7 @@ pub fn Overworld_MapTypeAllowsTeleportAndFly(mapType: u8) -> u8 {
         0
     }
 }
-pub unsafe fn IsMapTypeIndoors(mapType: u8) -> u8 {
+pub fn IsMapTypeIndoors(mapType: u8) -> u8 {
     if mapType == MAP_TYPE_INDOOR || mapType == MAP_TYPE_SECRET_BASE {
         return TRUE;
     } else {
@@ -1450,61 +1474,67 @@ pub unsafe fn IsMapTypeIndoors(mapType: u8) -> u8 {
         0
     }
 }
-pub unsafe fn GetSavedWarpRegionMapSectionId() -> u8 {
+pub fn GetSavedWarpRegionMapSectionId() -> u8 {
     (*Overworld_GetMapHeaderByGroupAndId(
-        (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp.mapGroup as u16,
-        (*crate::gl!(gSaveBlock1Ptr)).dynamicWarp.mapNum as u16,
+        crate::gl!((crate::save_blocks::save1()).dynamicWarp.mapGroup) as u16,
+        crate::gl!((crate::save_blocks::save1()).dynamicWarp.mapNum) as u16,
     ))
     .regionMapSectionId
 }
-pub unsafe fn GetCurrentRegionMapSectionId() -> u8 {
+pub fn GetCurrentRegionMapSectionId() -> u8 {
     (*Overworld_GetMapHeaderByGroupAndId(
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16,
     ))
     .regionMapSectionId
 }
-pub unsafe fn GetCurrentMapBattleScene() -> u8 {
+pub fn GetCurrentMapBattleScene() -> u8 {
     (*Overworld_GetMapHeaderByGroupAndId(
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16,
     ))
     .battleType
 }
-unsafe fn InitOverworldBgs() {
-    InitBgsFromTemplates(0, sOverworldBgTemplates.as_ptr().cast_mut(), 4);
+fn InitOverworldBgs() {
+    InitBgsFromTemplates(0, crate::global::Link::first(&sOverworldBgTemplates), 4);
     SetBgAttribute(1, BG_ATTR_MOSAIC, 1);
     SetBgAttribute(2, BG_ATTR_MOSAIC, 1);
     SetBgAttribute(3, BG_ATTR_MOSAIC, 1);
-    crate::gl!(gOverworldTilemapBuffer_Bg1 = AllocZeroed(BG_SCREEN_SIZE) as *mut u16);
-    crate::gl!(gOverworldTilemapBuffer_Bg2 = AllocZeroed(BG_SCREEN_SIZE) as *mut u16);
-    crate::gl!(gOverworldTilemapBuffer_Bg3 = AllocZeroed(BG_SCREEN_SIZE) as *mut u16);
-    SetBgTilemapBuffer(1, crate::gl!(gOverworldTilemapBuffer_Bg1) as *mut c_void);
-    SetBgTilemapBuffer(2, crate::gl!(gOverworldTilemapBuffer_Bg2) as *mut c_void);
-    SetBgTilemapBuffer(3, crate::gl!(gOverworldTilemapBuffer_Bg3) as *mut c_void);
+    crate::gl!(
+        gOverworldTilemapBuffer_Bg1 = crate::global::Link::<u16>::alloc_zeroed(BG_SCREEN_SIZE)
+    );
+    crate::gl!(
+        gOverworldTilemapBuffer_Bg2 = crate::global::Link::<u16>::alloc_zeroed(BG_SCREEN_SIZE)
+    );
+    crate::gl!(
+        gOverworldTilemapBuffer_Bg3 = crate::global::Link::<u16>::alloc_zeroed(BG_SCREEN_SIZE)
+    );
+    SetBgTilemapBuffer(1, crate::gl!(gOverworldTilemapBuffer_Bg1).cast());
+    SetBgTilemapBuffer(2, crate::gl!(gOverworldTilemapBuffer_Bg2).cast());
+    SetBgTilemapBuffer(3, crate::gl!(gOverworldTilemapBuffer_Bg3).cast());
     InitStandardTextBoxWindows();
 }
-pub unsafe fn CleanupOverworldWindowsAndTilemaps() {
+pub fn CleanupOverworldWindowsAndTilemaps() {
     ClearMirageTowerPulseBlendEffect();
     FreeAllOverworldWindowBuffers();
-    if !(*gOverworldTilemapBuffer_Bg3.as_ptr()).is_null() {
-        Free(crate::gl!(gOverworldTilemapBuffer_Bg3) as *mut c_void);
-        crate::gl!(gOverworldTilemapBuffer_Bg3 = null_mut());
+    if !gOverworldTilemapBuffer_Bg3.get().is_null() {
+        Free(crate::gl!(gOverworldTilemapBuffer_Bg3).cast());
+        crate::gl!(gOverworldTilemapBuffer_Bg3 = crate::global::Link::NULL);
     }
-    if !(*gOverworldTilemapBuffer_Bg2.as_ptr()).is_null() {
-        Free(crate::gl!(gOverworldTilemapBuffer_Bg2) as *mut c_void);
-        crate::gl!(gOverworldTilemapBuffer_Bg2 = null_mut());
+    if !gOverworldTilemapBuffer_Bg2.get().is_null() {
+        Free(crate::gl!(gOverworldTilemapBuffer_Bg2).cast());
+        crate::gl!(gOverworldTilemapBuffer_Bg2 = crate::global::Link::NULL);
     }
-    if !(*gOverworldTilemapBuffer_Bg1.as_ptr()).is_null() {
-        Free(crate::gl!(gOverworldTilemapBuffer_Bg1) as *mut c_void);
-        crate::gl!(gOverworldTilemapBuffer_Bg1 = null_mut());
+    if !gOverworldTilemapBuffer_Bg1.get().is_null() {
+        Free(crate::gl!(gOverworldTilemapBuffer_Bg1).cast());
+        crate::gl!(gOverworldTilemapBuffer_Bg1 = crate::global::Link::NULL);
     }
 }
-unsafe fn ResetSafariZoneFlag_() {
+fn ResetSafariZoneFlag_() {
     ResetSafariZoneFlag();
 }
 pub fn IsOverworldLinkActive() -> u32 {
-    if crate::gl!(gMain.callback1) == Some(CB1_OverworldLink as unsafe fn()) {
+    if crate::gl!(gMain.callback1) == Some(CB1_OverworldLink as fn()) {
         return TRUE as u32;
     } else {
         return FALSE as u32;
@@ -1514,13 +1544,13 @@ pub fn IsOverworldLinkActive() -> u32 {
         0
     }
 }
-unsafe fn DoCB1_Overworld(newKeys: u16, heldKeys: u16) {
+fn DoCB1_Overworld(newKeys: u16, heldKeys: u16) {
     let mut inputStruct: FieldInput = zeroed();
     UpdatePlayerAvatarTransitionState();
-    FieldClearPlayerInput(&raw mut inputStruct);
-    FieldGetPlayerInput(&raw mut inputStruct, newKeys, heldKeys);
+    FieldClearPlayerInput(crate::global::lend(&mut inputStruct));
+    FieldGetPlayerInput(crate::global::lend(&mut inputStruct), newKeys, heldKeys);
     if ArePlayerFieldControlsLocked() == 0 {
-        if ProcessPlayerFieldInput(&raw mut inputStruct) == 1 {
+        if ProcessPlayerFieldInput(crate::global::lend(&mut inputStruct)) == 1 {
             LockPlayerFieldControls();
             HideMapNamePopUpWindow();
         } else {
@@ -1528,12 +1558,12 @@ unsafe fn DoCB1_Overworld(newKeys: u16, heldKeys: u16) {
         }
     }
 }
-pub unsafe fn CB1_Overworld() {
-    if crate::gl!(gMain.callback2) == Some(CB2_Overworld as unsafe fn()) {
+pub fn CB1_Overworld() {
+    if crate::gl!(gMain.callback2) == Some(CB2_Overworld as fn()) {
         DoCB1_Overworld(crate::gl!(gMain.newKeys), crate::gl!(gMain.heldKeys));
     }
 }
-unsafe fn OverworldBasic() {
+fn OverworldBasic() {
     ScriptContext_RunScript();
     RunTasks();
     AnimateSprites();
@@ -1544,11 +1574,11 @@ unsafe fn OverworldBasic() {
     UpdateTilesetAnimations();
     DoScheduledBgTilemapCopiesToVram();
 }
-pub unsafe fn CB2_OverworldBasic() {
+pub fn CB2_OverworldBasic() {
     OverworldBasic();
 }
-pub unsafe fn CB2_Overworld() {
-    let fading: u32 = ((*gPaletteFade.as_ptr()).active() != 0) as u32;
+pub fn CB2_Overworld() {
+    let fading: u32 = (crate::gl!(gPaletteFade.active()) != 0) as u32;
     if fading != 0 {
         SetVBlankCallback(None);
     }
@@ -1557,23 +1587,23 @@ pub unsafe fn CB2_Overworld() {
         SetFieldVBlankCallback();
     }
 }
-pub fn SetMainCallback1(cb: Option<unsafe fn()>) {
+pub fn SetMainCallback1(cb: Option<fn()>) {
     crate::gl!(gMain.callback1 = cb);
 }
-pub fn SetUnusedCallback(func: *mut c_void) {
-    crate::gl!(sUnusedOverworldCallback = func);
+pub fn SetUnusedCallback(func: crate::global::Loan<'_, u8>) {
+    crate::gl!(sUnusedOverworldCallback = func.ptr().cast());
 }
-unsafe fn RunFieldCallback() -> u8 {
-    if (*gFieldCallback2.as_ptr()).is_some() {
-        if (*gFieldCallback2.as_ptr()).unwrap_unchecked()() == 0 {
+fn RunFieldCallback() -> u8 {
+    if gFieldCallback2.get().is_some() {
+        if gFieldCallback2.get().unwrap_or_else(|| crate::c::missing())() == 0 {
             return FALSE;
         } else {
             crate::gl!(gFieldCallback2 = None);
             crate::gl!(gFieldCallback = None);
         }
     } else {
-        if (*gFieldCallback.as_ptr()).is_some() {
-            (*gFieldCallback.as_ptr()).unwrap_unchecked()();
+        if gFieldCallback.get().is_some() {
+            gFieldCallback.get().unwrap_or_else(|| crate::c::missing())();
         } else {
             FieldCB_DefaultWarpExit();
         }
@@ -1581,7 +1611,7 @@ unsafe fn RunFieldCallback() -> u8 {
     }
     TRUE
 }
-pub unsafe fn CB2_NewGame() {
+pub fn CB2_NewGame() {
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
     ResetSafariZoneFlag_();
@@ -1592,13 +1622,13 @@ pub unsafe fn CB2_NewGame() {
     UnlockPlayerFieldControls();
     crate::gl!(gFieldCallback = Some(ExecuteTruckSequence));
     crate::gl!(gFieldCallback2 = None);
-    DoMapLoadLoop(crate::gl!(&raw gMain.state));
+    DoMapLoadLoop(crate::global::Loan::to(crate::gl!(&gMain.state)));
     SetFieldVBlankCallback();
     SetMainCallback1(Some(CB1_Overworld));
     SetMainCallback2(Some(CB2_Overworld));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_WhiteOut() {
+pub fn CB2_WhiteOut() {
     let mut state: u8 = 0;
     if ({
         crate::gl!(gMain.state += 1);
@@ -1614,14 +1644,14 @@ pub unsafe fn CB2_WhiteOut() {
         UnlockPlayerFieldControls();
         crate::gl!(gFieldCallback = Some(FieldCB_WarpExitFadeFromBlack));
         state = 0;
-        DoMapLoadLoop(&raw mut state);
+        DoMapLoadLoop(crate::global::Loan::of(&mut state));
         SetFieldVBlankCallback();
         SetMainCallback1(Some(CB1_Overworld));
         SetMainCallback2(Some(CB2_Overworld));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_LoadMap() {
+pub fn CB2_LoadMap() {
     FieldClearVBlankHBlankCallbacks();
     ScriptContext_Init();
     UnlockPlayerFieldControls();
@@ -1629,32 +1659,36 @@ pub unsafe fn CB2_LoadMap() {
     SetMainCallback2(Some(CB2_DoChangeMap));
     crate::gl!(gMain.savedCallback = Some(CB2_LoadMap2));
 }
-pub(crate) unsafe fn CB2_LoadMap2() {
-    DoMapLoadLoop(crate::gl!(&raw gMain.state));
+pub(crate) fn CB2_LoadMap2() {
+    DoMapLoadLoop(crate::global::Loan::to(crate::gl!(&gMain.state)));
     SetFieldVBlankCallback();
     SetMainCallback1(Some(CB1_Overworld));
     SetMainCallback2(Some(CB2_Overworld));
 }
-pub unsafe fn CB2_ReturnToFieldContestHall() {
+pub fn CB2_ReturnToFieldContestHall() {
     if crate::gl!(gMain.state) == 0 {
         FieldClearVBlankHBlankCallbacks();
         ScriptContext_Init();
         UnlockPlayerFieldControls();
         SetMainCallback1(None);
     }
-    if LoadMapInStepsLocal(crate::gl!(&raw gMain.state), TRUE as u32) != 0 {
+    if LoadMapInStepsLocal(
+        crate::global::Loan::to(crate::gl!(&gMain.state)),
+        TRUE as u32,
+    ) != 0
+    {
         SetFieldVBlankCallback();
         SetMainCallback1(Some(CB1_Overworld));
         SetMainCallback2(Some(CB2_Overworld));
     }
 }
-pub unsafe fn CB2_ReturnToFieldCableClub() {
+pub fn CB2_ReturnToFieldCableClub() {
     FieldClearVBlankHBlankCallbacks();
     crate::gl!(gFieldCallback = Some(FieldCB_ReturnToFieldWirelessLink));
     SetMainCallback2(Some(CB2_LoadMapOnReturnToFieldCableClub));
 }
-pub(crate) unsafe fn CB2_LoadMapOnReturnToFieldCableClub() {
-    if LoadMapInStepsLink(crate::gl!(&raw gMain.state)) != 0 {
+pub(crate) fn CB2_LoadMapOnReturnToFieldCableClub() {
+    if LoadMapInStepsLink(crate::global::Loan::to(crate::gl!(&gMain.state))) != 0 {
         SetFieldVBlankCallback();
         SetMainCallback1(Some(CB1_OverworldLink));
         ResetAllMultiplayerState();
@@ -1662,7 +1696,7 @@ pub(crate) unsafe fn CB2_LoadMapOnReturnToFieldCableClub() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_ReturnToField() {
+pub fn CB2_ReturnToField() {
     if IsOverworldLinkActive() == TRUE as u32 {
         SetMainCallback2(Some(CB2_ReturnToFieldLink));
     } else {
@@ -1670,18 +1704,20 @@ pub unsafe fn CB2_ReturnToField() {
         SetMainCallback2(Some(CB2_ReturnToFieldLocal));
     }
 }
-pub(crate) unsafe fn CB2_ReturnToFieldLocal() {
-    if ReturnToFieldLocal(crate::gl!(&raw gMain.state)) != 0 {
+pub(crate) fn CB2_ReturnToFieldLocal() {
+    if ReturnToFieldLocal(crate::global::Loan::to(crate::gl!(&gMain.state))) != 0 {
         SetFieldVBlankCallback();
         SetMainCallback2(Some(CB2_Overworld));
     }
 }
-pub(crate) unsafe fn CB2_ReturnToFieldLink() {
-    if Overworld_IsRecvQueueAtMax() == 0 && ReturnToFieldLink(crate::gl!(&raw gMain.state)) != 0 {
+pub(crate) fn CB2_ReturnToFieldLink() {
+    if Overworld_IsRecvQueueAtMax() == 0
+        && ReturnToFieldLink(crate::global::Loan::to(crate::gl!(&gMain.state))) != 0
+    {
         SetMainCallback2(Some(CB2_Overworld));
     }
 }
-pub unsafe fn CB2_ReturnToFieldFromMultiplayer() {
+pub fn CB2_ReturnToFieldFromMultiplayer() {
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
     SetMainCallback1(Some(CB1_OverworldLink));
@@ -1695,36 +1731,36 @@ pub unsafe fn CB2_ReturnToFieldFromMultiplayer() {
     UnlockPlayerFieldControls();
     CB2_ReturnToField();
 }
-pub unsafe fn CB2_ReturnToFieldWithOpenMenu() {
+pub fn CB2_ReturnToFieldWithOpenMenu() {
     FieldClearVBlankHBlankCallbacks();
     crate::gl!(gFieldCallback2 = Some(FieldCB_ReturnToFieldOpenStartMenu));
     CB2_ReturnToField();
 }
-pub unsafe fn CB2_ReturnToFieldContinueScript() {
+pub fn CB2_ReturnToFieldContinueScript() {
     FieldClearVBlankHBlankCallbacks();
     crate::gl!(gFieldCallback = Some(FieldCB_ContinueScript));
     CB2_ReturnToField();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_ReturnToFieldContinueScriptPlayMapMusic() {
+pub fn CB2_ReturnToFieldContinueScriptPlayMapMusic() {
     FieldClearVBlankHBlankCallbacks();
     crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptHandleMusic));
     CB2_ReturnToField();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_ReturnToFieldFadeFromBlack() {
+pub fn CB2_ReturnToFieldFadeFromBlack() {
     FieldClearVBlankHBlankCallbacks();
     crate::gl!(gFieldCallback = Some(FieldCB_WarpExitFadeFromBlack));
     CB2_ReturnToField();
 }
-pub(crate) unsafe fn FieldCB_FadeTryShowMapPopup() {
-    if (*gMapHeader.as_ptr()).showMapName() == TRUE && SecretBaseMapPopupEnabled() == TRUE {
+pub(crate) fn FieldCB_FadeTryShowMapPopup() {
+    if crate::gl!(gMapHeader.showMapName()) == TRUE && SecretBaseMapPopupEnabled() == TRUE {
         ShowMapNamePopup();
     }
     FieldCB_WarpExitFadeFromBlack();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_ContinueSavedGame() {
+pub fn CB2_ContinueSavedGame() {
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
     ResetSafariZoneFlag_();
@@ -1768,7 +1804,7 @@ pub unsafe fn CB2_ContinueSavedGame() {
         CB2_ReturnToField();
     }
 }
-unsafe fn FieldClearVBlankHBlankCallbacks() {
+fn FieldClearVBlankHBlankCallbacks() {
     if UsedPokemonCenterWarp() == TRUE {
         CloseLink();
     }
@@ -1776,25 +1812,22 @@ unsafe fn FieldClearVBlankHBlankCallbacks() {
         EnableInterrupts(197);
         DisableInterrupts(INTR_FLAG_HBLANK);
     } else {
-        let savedIme: u16 = (67109384_usize as *mut u16).read_volatile();
-        volatile_write(67109384_usize as *mut u16, 0);
-        volatile_write(
-            0x4000200_usize as *mut u16,
-            (0x4000200_usize as *mut u16).read_volatile() & 65533,
+        let savedIme: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+        crate::global::Link::<u16>::io(0x4000200_)
+            .write_volatile(crate::global::Link::<u16>::io(0x4000200_).read_volatile() & 65533);
+        crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+            crate::global::Link::<u16>::io(0x4000200_).read_volatile() | INTR_FLAG_VBLANK,
         );
-        volatile_write(
-            0x4000200_usize as *mut u16,
-            (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_VBLANK,
-        );
-        volatile_write(67109384_usize as *mut u16, savedIme);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(savedIme);
     }
     SetVBlankCallback(None);
     SetHBlankCallback(None);
 }
-unsafe fn SetFieldVBlankCallback() {
+fn SetFieldVBlankCallback() {
     SetVBlankCallback(Some(VBlankCB_Field));
 }
-pub(crate) unsafe fn VBlankCB_Field() {
+pub(crate) fn VBlankCB_Field() {
     LoadOam();
     ProcessSpriteCopyRequests();
     ScanlineEffect_InitHBlankDmaTransfer();
@@ -1802,7 +1835,7 @@ pub(crate) unsafe fn VBlankCB_Field() {
     TransferPlttBuffer();
     TransferTilesetAnimsBuffer();
 }
-unsafe fn InitCurrentFlashLevelScanlineEffect() {
+fn InitCurrentFlashLevelScanlineEffect() {
     let mut flashLevel: u8 = 0;
     if InBattlePyramid_() != 0 {
         WriteBattlePyramidViewScanlineEffectBuffer();
@@ -1816,7 +1849,7 @@ unsafe fn InitCurrentFlashLevelScanlineEffect() {
         ScanlineEffect_SetParams(*sFlashEffectParams);
     }
 }
-unsafe fn LoadMapInStepsLink(state: *mut u8) -> u32 {
+fn LoadMapInStepsLink(mut state: crate::global::Loan<'_, u8>) -> u32 {
     match *state {
         0 => {
             InitOverworldBgs();
@@ -1852,11 +1885,11 @@ unsafe fn LoadMapInStepsLink(state: *mut u8) -> u32 {
             *state += 1;
         }
         6 => {
-            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         7 => {
-            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         8 => {
@@ -1892,7 +1925,7 @@ unsafe fn LoadMapInStepsLink(state: *mut u8) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn LoadMapInStepsLocal(state: *mut u8, a2: u32) -> u32 {
+fn LoadMapInStepsLocal(mut state: crate::global::Loan<'_, u8>, a2: u32) -> u32 {
     match *state {
         0 => {
             FieldClearVBlankHBlankCallbacks();
@@ -1924,11 +1957,11 @@ unsafe fn LoadMapInStepsLocal(state: *mut u8, a2: u32) -> u32 {
             *state += 1;
         }
         6 => {
-            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         7 => {
-            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         8 => {
@@ -1946,7 +1979,7 @@ unsafe fn LoadMapInStepsLocal(state: *mut u8, a2: u32) -> u32 {
             *state += 1;
         }
         11 => {
-            if (*gMapHeader.as_ptr()).showMapName() == TRUE && SecretBaseMapPopupEnabled() == TRUE {
+            if crate::gl!(gMapHeader.showMapName()) == TRUE && SecretBaseMapPopupEnabled() == TRUE {
                 ShowMapNamePopup();
             }
             *state += 1;
@@ -1963,7 +1996,7 @@ unsafe fn LoadMapInStepsLocal(state: *mut u8, a2: u32) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn ReturnToFieldLocal(state: *mut u8) -> u32 {
+fn ReturnToFieldLocal(mut state: crate::global::Loan<'_, u8>) -> u32 {
     match *state {
         0 => {
             ResetMirageTowerAndSaveBlockPtrs();
@@ -1990,7 +2023,7 @@ unsafe fn ReturnToFieldLocal(state: *mut u8) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn ReturnToFieldLink(state: *mut u8) -> u32 {
+fn ReturnToFieldLink(mut state: crate::global::Loan<'_, u8>) -> u32 {
     match *state {
         0 => {
             FieldClearVBlankHBlankCallbacks();
@@ -2019,11 +2052,11 @@ unsafe fn ReturnToFieldLink(state: *mut u8) -> u32 {
             *state += 1;
         }
         5 => {
-            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopyPrimaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         6 => {
-            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout));
+            CopySecondaryTilesetToVram(crate::gl!(gMapHeader.mapLayout).r());
             *state += 1;
         }
         7 => {
@@ -2064,30 +2097,32 @@ unsafe fn ReturnToFieldLink(state: *mut u8) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn DoMapLoadLoop(state: *mut u8) {
+fn DoMapLoadLoop(state: crate::global::Loan<'_, u8>) {
     while LoadMapInStepsLocal(state, FALSE as u32) == 0 {}
 }
-unsafe fn ResetMirageTowerAndSaveBlockPtrs() {
+fn ResetMirageTowerAndSaveBlockPtrs() {
     ClearMirageTowerPulseBlend();
     MoveSaveBlocks_ResetHeap();
 }
-unsafe fn ResetScreenForMapLoad() {
+fn ResetScreenForMapLoad() {
     SetGpuReg(0x0, 0);
     ScanlineEffect_Stop();
     {
         {
-            let mut _dest: *mut u16 = 83886082_usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video(83886082_usize as usize);
             let mut _size: u32 = 1022;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -2096,37 +2131,40 @@ unsafe fn ResetScreenForMapLoad() {
         }
     }
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -2139,13 +2177,13 @@ unsafe fn ResetScreenForMapLoad() {
     ResetOamRange(0, 128);
     LoadOam();
 }
-unsafe fn InitViewGraphics() {
+fn InitViewGraphics() {
     InitCurrentFlashLevelScanlineEffect();
     InitOverworldGraphicsRegisters();
     InitTextBoxGfxAndPrinters();
     InitMapView();
 }
-unsafe fn InitOverworldGraphicsRegisters() {
+fn InitOverworldGraphicsRegisters() {
     ClearScheduledBgCopiesToVram();
     ResetTempTileDataBuffers();
     SetGpuReg(REG_OFFSET_MOSAIC, 0);
@@ -2157,11 +2195,13 @@ unsafe fn InitOverworldGraphicsRegisters() {
     SetGpuReg(REG_OFFSET_WIN1V, 0xFFFF);
     SetGpuReg(
         REG_OFFSET_BLDCNT,
-        (*(&raw const crate::io_reg::gOverworldBackgroundLayerFlags).cast::<CArray<u16, 0>>())[1]
-            | (*(&raw const crate::io_reg::gOverworldBackgroundLayerFlags)
-                .cast::<CArray<u16, 0>>())[2]
-            | (*(&raw const crate::io_reg::gOverworldBackgroundLayerFlags)
-                .cast::<CArray<u16, 0>>())[3]
+        (*crate::c::view::<CArray<u16, 0>, _>(&crate::io_reg::gOverworldBackgroundLayerFlags))[1]
+            | (*crate::c::view::<CArray<u16, 0>, _>(
+                &crate::io_reg::gOverworldBackgroundLayerFlags,
+            ))[2]
+            | (*crate::c::view::<CArray<u16, 0>, _>(
+                &crate::io_reg::gOverworldBackgroundLayerFlags,
+            ))[3]
             | BLDCNT_TGT2_OBJ
             | BLDCNT_EFFECT_BLEND,
     );
@@ -2185,7 +2225,7 @@ unsafe fn InitOverworldGraphicsRegisters() {
     ShowBg(3);
     InitFieldMessageBox();
 }
-unsafe fn ResumeMap(a1: u32) {
+fn ResumeMap(a1: u32) {
     ResetTasks();
     ResetSpriteData();
     ResetPaletteFade();
@@ -2207,58 +2247,69 @@ unsafe fn ResumeMap(a1: u32) {
     RunOnResumeMapScript();
     TryStartMirageTowerPulseBlendEffect();
 }
-unsafe fn InitObjectEventsLink() {
+fn InitObjectEventsLink() {
     gTotalCameraPixelOffsetX.set(0);
     gTotalCameraPixelOffsetY.set(0);
     ResetObjectEvents();
     TrySpawnObjectEvents(0, 0);
     TryRunOnWarpIntoMapScript();
 }
-unsafe fn InitObjectEventsLocal() {
+fn InitObjectEventsLocal() {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     gTotalCameraPixelOffsetX.set(0);
     gTotalCameraPixelOffsetY.set(0);
     ResetObjectEvents();
-    GetCameraFocusCoords(&raw mut x, &raw mut y);
-    let player: *mut InitialPlayerAvatarState = GetInitialPlayerAvatarState();
+    GetCameraFocusCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    let player: &crate::global::Global<InitialPlayerAvatarState> =
+        GetInitialPlayerAvatarState().r();
     InitPlayerAvatar(
         x as i16,
         y as i16,
-        (*player).direction,
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender,
+        crate::gl!(player.direction),
+        crate::gl!((crate::save_blocks::save2()).playerGender),
     );
-    SetPlayerAvatarTransitionFlags((*player).transitionFlags as u16);
+    SetPlayerAvatarTransitionFlags(crate::gl!(player.transitionFlags) as u16);
     ResetInitialPlayerAvatarState();
     TrySpawnObjectEvents(0, 0);
     TryRunOnWarpIntoMapScript();
 }
-unsafe fn InitObjectEventsReturnToField() {
+fn InitObjectEventsReturnToField() {
     SpawnObjectEventsOnReturnToField(0, 0);
     RotatingGate_InitPuzzleAndGraphics();
     RunOnReturnToFieldMapScript();
 }
-unsafe fn SetCameraToTrackPlayer() {
-    (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)]
-        .set_trackedByCamera(TRUE as u32);
+fn SetCameraToTrackPlayer() {
+    crate::gl!(
+        gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)].set_trackedByCamera(TRUE as u32)
+    );
     InitCameraUpdateCallback(crate::gl!(gPlayerAvatar.spriteId));
 }
-unsafe fn SetCameraToTrackGuestPlayer() {
+fn SetCameraToTrackGuestPlayer() {
     InitCameraUpdateCallback(GetSpriteForLinkedPlayer(gLocalLinkPlayerId.get()));
 }
-unsafe fn SetCameraToTrackGuestPlayer_2() {
+fn SetCameraToTrackGuestPlayer_2() {
     InitCameraUpdateCallback(GetSpriteForLinkedPlayer(gLocalLinkPlayerId.get()));
 }
-unsafe fn OffsetCameraFocusByLinkPlayerId() {
+fn OffsetCameraFocusByLinkPlayerId() {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
-    GetCameraFocusCoords(&raw mut x, &raw mut y);
+    GetCameraFocusCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     SetCameraFocusCoords(x + gLocalLinkPlayerId.get() as u16, y);
 }
-unsafe fn SpawnLinkPlayers() {
+fn SpawnLinkPlayers() {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
-    GetCameraFocusCoords(&raw mut x, &raw mut y);
+    GetCameraFocusCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     x -= gLocalLinkPlayerId.get() as u16;
     let mut i: u16 = 0;
     while i < gFieldLinkPlayerCount.get() as u16 {
@@ -2273,22 +2324,24 @@ unsafe fn SpawnLinkPlayers() {
     }
     ClearAllPlayerKeys();
 }
-unsafe fn CreateLinkPlayerSprites() {
+fn CreateLinkPlayerSprites() {
     let mut i: u16 = 0;
     while i < gFieldLinkPlayerCount.get() as u16 {
         CreateLinkPlayerSprite(i as u8, crate::gl!(gLinkPlayers[i].version) as u8);
         i += 1;
     }
 }
-pub(crate) unsafe fn CB1_OverworldLink() {
+pub(crate) fn CB1_OverworldLink() {
     if gWirelessCommType.get() == 0 || IsRfuRecvQueueEmpty() == 0 || IsSendingKeysToLink() == 0 {
         let selfId: u8 = gLocalLinkPlayerId.get();
         UpdateAllLinkPlayers(
-            (*gLinkPartnersHeldKeys.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gLinkPartnersHeldKeys[0])),
             selfId as i32,
         );
-        UpdateHeldKeyCode((*sPlayerKeyInterceptCallback.as_ptr()).unwrap_unchecked()(
-            selfId as u32,
+        UpdateHeldKeyCode(sPlayerKeyInterceptCallback
+            .get()
+            .unwrap_or_else(|| crate::c::missing())(
+            selfId as u32
         ));
         ClearAllPlayerKeys();
     }
@@ -2297,14 +2350,16 @@ pub fn ResetAllMultiplayerState() {
     ResetAllPlayerLinkStates();
     SetKeyInterceptCallback(Some(KeyInterCB_SelfIdle));
 }
-unsafe fn ClearAllPlayerKeys() {
-    ResetPlayerHeldKeys((*gLinkPartnersHeldKeys.as_ptr()).as_mut_ptr());
+fn ClearAllPlayerKeys() {
+    ResetPlayerHeldKeys(crate::global::Loan::to(crate::gl!(
+        &gLinkPartnersHeldKeys[0]
+    )));
 }
-fn SetKeyInterceptCallback(func: Option<unsafe fn(u32) -> u16>) {
+fn SetKeyInterceptCallback(func: Option<fn(u32) -> u16>) {
     sRfuKeepAliveTimer.set(0);
     crate::gl!(sPlayerKeyInterceptCallback = func);
 }
-unsafe fn CheckRfuKeepAliveTimer() {
+fn CheckRfuKeepAliveTimer() {
     if gWirelessCommType.get() != 0
         && ({
             sRfuKeepAliveTimer.set(sRfuKeepAliveTimer.get() + 1);
@@ -2337,19 +2392,19 @@ fn IsAnyPlayerInLinkState(state: u16) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn HandleLinkPlayerKeyInput(
+fn HandleLinkPlayerKeyInput(
     playerId: u32,
     key: u16,
-    trainer: *mut CableClubPlayer,
-    forceFacing: *mut u16,
+    trainer: &crate::global::Global<CableClubPlayer>,
+    mut forceFacing: crate::global::Loan<'_, u16>,
 ) {
-    let mut script: *mut u8 = null_mut();
+    let mut script: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if crate::gl!(sPlayerLinkStates[playerId]) == PLAYER_LINK_STATE_IDLE {
         script = TryGetTileEventScript(trainer);
         if !script.is_null() {
             *forceFacing = GetDirectionForEventScript(script);
             crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-            if (*trainer).isLocalPlayer != 0 {
+            if crate::gl!(trainer.isLocalPlayer) != 0 {
                 SetKeyInterceptCallback(Some(KeyInterCB_DeferToEventScript));
                 RunInteractLocalPlayerScript(script);
             }
@@ -2357,7 +2412,7 @@ unsafe fn HandleLinkPlayerKeyInput(
         }
         if IsAnyPlayerInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE as u32 {
             crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-            if (*trainer).isLocalPlayer != 0 {
+            if crate::gl!(trainer.isLocalPlayer) != 0 {
                 SetKeyInterceptCallback(Some(KeyInterCB_DeferToEventScript));
                 RunTerminateLinkScript();
             }
@@ -2367,7 +2422,7 @@ unsafe fn HandleLinkPlayerKeyInput(
             LINK_KEY_CODE_START_BUTTON => {
                 if CanCableClubPlayerPressStart(trainer) != 0 {
                     crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-                    if (*trainer).isLocalPlayer != 0 {
+                    if crate::gl!(trainer.isLocalPlayer) != 0 {
                         SetKeyInterceptCallback(Some(KeyInterCB_DeferToEventScript));
                         InitLinkRoomStartMenuScript();
                     }
@@ -2376,7 +2431,7 @@ unsafe fn HandleLinkPlayerKeyInput(
             LINK_KEY_CODE_DPAD_DOWN => {
                 if PlayerIsAtSouthExit(trainer) == TRUE as u32 {
                     crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-                    if (*trainer).isLocalPlayer != 0 {
+                    if crate::gl!(trainer.isLocalPlayer) != 0 {
                         SetKeyInterceptCallback(Some(KeyInterCB_DeferToEventScript));
                         RunConfirmLeaveCableClubScript();
                     }
@@ -2386,7 +2441,7 @@ unsafe fn HandleLinkPlayerKeyInput(
                 script = TryInteractWithPlayer(trainer);
                 if !script.is_null() {
                     crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-                    if (*trainer).isLocalPlayer != 0 {
+                    if crate::gl!(trainer.isLocalPlayer) != 0 {
                         SetKeyInterceptCallback(Some(KeyInterCB_DeferToEventScript));
                         InitMenuBasedScript(script);
                     }
@@ -2395,7 +2450,7 @@ unsafe fn HandleLinkPlayerKeyInput(
             LINK_KEY_CODE_HANDLE_RECV_QUEUE => {
                 if IsCableClubPlayerUnfrozen(trainer) != 0 {
                     crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-                    if (*trainer).isLocalPlayer != 0 {
+                    if crate::gl!(trainer.isLocalPlayer) != 0 {
                         SetKeyInterceptCallback(Some(KeyInterCB_DeferToRecvQueue));
                         InitLinkPlayerQueueScript();
                     }
@@ -2403,7 +2458,7 @@ unsafe fn HandleLinkPlayerKeyInput(
             }
             LINK_KEY_CODE_HANDLE_SEND_QUEUE if IsCableClubPlayerUnfrozen(trainer) != 0 => {
                 crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY);
-                if (*trainer).isLocalPlayer != 0 {
+                if crate::gl!(trainer.isLocalPlayer) != 0 {
                     SetKeyInterceptCallback(Some(KeyInterCB_DeferToSendQueue));
                     InitLinkPlayerQueueScript();
                 }
@@ -2420,7 +2475,7 @@ unsafe fn HandleLinkPlayerKeyInput(
         }
         LINK_KEY_CODE_IDLE => {
             crate::gl!(sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_IDLE);
-            if (*trainer).isLocalPlayer != 0 {
+            if crate::gl!(trainer.isLocalPlayer) != 0 {
                 SetKeyInterceptCallback(Some(KeyInterCB_SelfIdle));
             }
         }
@@ -2432,20 +2487,25 @@ unsafe fn HandleLinkPlayerKeyInput(
         _ => {}
     }
 }
-unsafe fn UpdateAllLinkPlayers(keys: *mut u16, selfId: i32) {
+fn UpdateAllLinkPlayers(keys: crate::global::Loan<'_, u16>, selfId: i32) {
     let mut trainer: CableClubPlayer = zeroed();
     for i in 0..MAX_LINK_PLAYERS {
         let key: u8 = *keys.at(i) as u8;
         let mut setFacing: u16 = FACING_NONE;
-        LoadCableClubPlayer(i, selfId, &raw mut trainer);
-        HandleLinkPlayerKeyInput(i as u32, key as u16, &raw mut trainer, &raw mut setFacing);
+        LoadCableClubPlayer(i, selfId, crate::global::lend(&mut trainer));
+        HandleLinkPlayerKeyInput(
+            i as u32,
+            key as u16,
+            crate::global::lend(&mut trainer),
+            crate::global::Loan::of(&mut setFacing),
+        );
         if crate::gl!(sPlayerLinkStates[i]) == PLAYER_LINK_STATE_IDLE {
             setFacing = GetDirectionForDpadKey(key as u16);
         }
         SetPlayerFacingDirection(i as u8, setFacing as u8);
     }
 }
-unsafe fn UpdateHeldKeyCode(key: u16) {
+fn UpdateHeldKeyCode(key: u16) {
     if (LINK_KEY_CODE_EMPTY..LINK_KEY_CODE_UNK_8).contains(&key) {
         gHeldKeyCodeToSend.set(key);
     } else {
@@ -2514,12 +2574,12 @@ fn GetDirectionForDpadKey(key: u16) -> u16 {
         0
     }
 }
-unsafe fn ResetPlayerHeldKeys(keys: *mut u16) {
+fn ResetPlayerHeldKeys(keys: crate::global::Loan<'_, u16>) {
     for i in 0..4i32 {
         *keys.at(i) = LINK_KEY_CODE_EMPTY;
     }
 }
-pub(crate) unsafe fn KeyInterCB_SelfIdle(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_SelfIdle(key: u32) -> u16 {
     if ArePlayerFieldControlsLocked() == TRUE {
         return LINK_KEY_CODE_EMPTY;
     }
@@ -2531,11 +2591,11 @@ pub(crate) unsafe fn KeyInterCB_SelfIdle(key: u32) -> u16 {
     }
     LINK_KEY_CODE_HANDLE_SEND_QUEUE
 }
-pub(crate) unsafe fn KeyInterCB_Idle(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_Idle(key: u32) -> u16 {
     CheckRfuKeepAliveTimer();
     LINK_KEY_CODE_EMPTY
 }
-pub(crate) unsafe fn KeyInterCB_DeferToEventScript(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_DeferToEventScript(key: u32) -> u16 {
     let mut retVal: u16 = 0;
     if ArePlayerFieldControlsLocked() == TRUE {
         retVal = LINK_KEY_CODE_EMPTY;
@@ -2545,7 +2605,7 @@ pub(crate) unsafe fn KeyInterCB_DeferToEventScript(key: u32) -> u16 {
     }
     retVal
 }
-pub(crate) unsafe fn KeyInterCB_DeferToRecvQueue(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_DeferToRecvQueue(key: u32) -> u16 {
     let mut retVal: u16 = 0;
     if GetLinkRecvQueueLength() >= OVERWORLD_RECV_QUEUE_MAX {
         retVal = LINK_KEY_CODE_EMPTY;
@@ -2556,7 +2616,7 @@ pub(crate) unsafe fn KeyInterCB_DeferToRecvQueue(key: u32) -> u16 {
     }
     retVal
 }
-pub(crate) unsafe fn KeyInterCB_DeferToSendQueue(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_DeferToSendQueue(key: u32) -> u16 {
     let mut retVal: u16 = 0;
     if GetLinkSendQueueLength() > 2 {
         retVal = LINK_KEY_CODE_EMPTY;
@@ -2567,11 +2627,11 @@ pub(crate) unsafe fn KeyInterCB_DeferToSendQueue(key: u32) -> u16 {
     }
     retVal
 }
-pub(crate) unsafe fn KeyInterCB_ExitingSeat(key: u32) -> u16 {
+pub(crate) fn KeyInterCB_ExitingSeat(key: u32) -> u16 {
     CheckRfuKeepAliveTimer();
     LINK_KEY_CODE_EMPTY
 }
-pub(crate) unsafe fn KeyInterCB_Ready(keyOrPlayerId: u32) -> u16 {
+pub(crate) fn KeyInterCB_Ready(keyOrPlayerId: u32) -> u16 {
     if crate::gl!(sPlayerLinkStates[keyOrPlayerId]) == PLAYER_LINK_STATE_READY {
         if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             SetKeyInterceptCallback(Some(KeyInterCB_ExitingSeat));
@@ -2595,16 +2655,12 @@ pub(crate) fn KeyInterCB_SetReady(key: u32) -> u16 {
 pub(crate) fn KeyInterCB_SendNothing(key: u32) -> u16 {
     LINK_KEY_CODE_EMPTY
 }
-pub(crate) unsafe fn KeyInterCB_WaitForPlayersToExit(keyOrPlayerId: u32) -> u16 {
+pub(crate) fn KeyInterCB_WaitForPlayersToExit(keyOrPlayerId: u32) -> u16 {
     if crate::gl!(sPlayerLinkStates[keyOrPlayerId]) != PLAYER_LINK_STATE_EXITING_ROOM as u8 {
         CheckRfuKeepAliveTimer();
     }
     if AreAllPlayersInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE as u32 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::EventScript_DoLinkRoomExit.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(EventScript_DoLinkRoomExit).link());
         SetKeyInterceptCallback(Some(KeyInterCB_SendNothing));
     }
     LINK_KEY_CODE_EMPTY
@@ -2620,16 +2676,15 @@ pub fn GetCableClubPartnersReady() -> u32 {
     if IsAnyPlayerInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE as u32 {
         return CABLE_SEAT_FAILED;
     }
-    if crate::gl!(sPlayerKeyInterceptCallback) == Some(KeyInterCB_Ready as unsafe fn(u32) -> u16)
-        && {
-            let gl_i0 = gLocalLinkPlayerId.get();
-            crate::gl!(sPlayerLinkStates[gl_i0])
-        } != PLAYER_LINK_STATE_READY
+    if crate::gl!(sPlayerKeyInterceptCallback) == Some(KeyInterCB_Ready as fn(u32) -> u16) && {
+        let gl_i0 = gLocalLinkPlayerId.get();
+        crate::gl!(sPlayerLinkStates[gl_i0])
+    }
+        != PLAYER_LINK_STATE_READY
     {
         return CABLE_SEAT_WAITING;
     }
-    if crate::gl!(sPlayerKeyInterceptCallback)
-        == Some(KeyInterCB_ExitingSeat as unsafe fn(u32) -> u16)
+    if crate::gl!(sPlayerKeyInterceptCallback) == Some(KeyInterCB_ExitingSeat as fn(u32) -> u16)
         && {
             let gl_i1 = gLocalLinkPlayerId.get();
             crate::gl!(sPlayerLinkStates[gl_i1])
@@ -2661,21 +2716,31 @@ pub fn SetStartedCableClubActivity() -> u16 {
     SetKeyInterceptCallback(Some(KeyInterCB_InLinkActivity));
     0
 }
-unsafe fn LoadCableClubPlayer(linkPlayerId: i32, myPlayerId: i32, trainer: *mut CableClubPlayer) {
+fn LoadCableClubPlayer(
+    linkPlayerId: i32,
+    myPlayerId: i32,
+    trainer: &crate::global::Global<CableClubPlayer>,
+) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    (*trainer).playerId = linkPlayerId as u8;
-    (*trainer).isLocalPlayer = (if linkPlayerId == myPlayerId { 1 } else { 0 }) as u8;
-    (*trainer).movementMode = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].movementMode);
-    (*trainer).facing = GetLinkPlayerFacingDirection(linkPlayerId as u8);
-    GetLinkPlayerCoords(linkPlayerId as u8, &raw mut x, &raw mut y);
-    (*trainer).pos.x = x;
-    (*trainer).pos.y = y;
-    (*trainer).pos.elevation = GetLinkPlayerElevation(linkPlayerId as u8) as i8;
-    (*trainer).metatileBehavior = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16;
+    crate::gl!(trainer.playerId = linkPlayerId as u8);
+    crate::gl!(trainer.isLocalPlayer = (if linkPlayerId == myPlayerId { 1 } else { 0 }) as u8);
+    crate::gl!(
+        trainer.movementMode = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].movementMode)
+    );
+    crate::gl!(trainer.facing = GetLinkPlayerFacingDirection(linkPlayerId as u8));
+    GetLinkPlayerCoords(
+        linkPlayerId as u8,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    crate::gl!(trainer.pos.x = x);
+    crate::gl!(trainer.pos.y = y);
+    crate::gl!(trainer.pos.elevation = GetLinkPlayerElevation(linkPlayerId as u8) as i8);
+    crate::gl!(trainer.metatileBehavior = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16);
 }
-unsafe fn IsCableClubPlayerUnfrozen(player: *mut CableClubPlayer) -> u32 {
-    let mode: u8 = (*player).movementMode;
+fn IsCableClubPlayerUnfrozen(player: &crate::global::Global<CableClubPlayer>) -> u32 {
+    let mode: u8 = crate::gl!(player.movementMode);
     if mode == MOVEMENT_MODE_SCRIPTED || mode == MOVEMENT_MODE_FREE {
         return TRUE as u32;
     } else {
@@ -2686,8 +2751,8 @@ unsafe fn IsCableClubPlayerUnfrozen(player: *mut CableClubPlayer) -> u32 {
         0
     }
 }
-unsafe fn CanCableClubPlayerPressStart(player: *mut CableClubPlayer) -> u32 {
-    let mode: u8 = (*player).movementMode;
+fn CanCableClubPlayerPressStart(player: &crate::global::Global<CableClubPlayer>) -> u32 {
+    let mode: u8 = crate::gl!(player.movementMode);
     if mode == MOVEMENT_MODE_SCRIPTED || mode == MOVEMENT_MODE_FREE {
         return TRUE as u32;
     } else {
@@ -2698,20 +2763,22 @@ unsafe fn CanCableClubPlayerPressStart(player: *mut CableClubPlayer) -> u32 {
         0
     }
 }
-unsafe fn TryGetTileEventScript(player: *mut CableClubPlayer) -> *mut u8 {
-    if (*player).movementMode != MOVEMENT_MODE_SCRIPTED {
-        return null_mut();
+fn TryGetTileEventScript(
+    player: &crate::global::Global<CableClubPlayer>,
+) -> crate::global::Link<u8> {
+    if crate::gl!(player.movementMode) != MOVEMENT_MODE_SCRIPTED {
+        return crate::global::Link::NULL;
     }
-    GetCoordEventScriptAtMapPosition(&raw mut (*player).pos)
+    GetCoordEventScriptAtMapPosition(crate::gl!(&player.pos))
 }
-unsafe fn PlayerIsAtSouthExit(player: *mut CableClubPlayer) -> u32 {
-    if (*player).movementMode != MOVEMENT_MODE_SCRIPTED
-        && (*player).movementMode != MOVEMENT_MODE_FREE
+fn PlayerIsAtSouthExit(player: &crate::global::Global<CableClubPlayer>) -> u32 {
+    if crate::gl!(player.movementMode) != MOVEMENT_MODE_SCRIPTED
+        && crate::gl!(player.movementMode) != MOVEMENT_MODE_FREE
     {
         return FALSE as u32;
-    } else if MetatileBehavior_IsSouthArrowWarp((*player).metatileBehavior as u8) == 0 {
+    } else if MetatileBehavior_IsSouthArrowWarp(crate::gl!(player.metatileBehavior) as u8) == 0 {
         return FALSE as u32;
-    } else if (*player).facing != DIR_SOUTH {
+    } else if crate::gl!(player.facing) != DIR_SOUTH {
         return FALSE as u32;
     } else {
         return TRUE as u32;
@@ -2721,118 +2788,60 @@ unsafe fn PlayerIsAtSouthExit(player: *mut CableClubPlayer) -> u32 {
         0
     }
 }
-unsafe fn TryInteractWithPlayer(player: *mut CableClubPlayer) -> *mut u8 {
-    if (*player).movementMode != MOVEMENT_MODE_FREE
-        && (*player).movementMode != MOVEMENT_MODE_SCRIPTED
+fn TryInteractWithPlayer(
+    player: &crate::global::Global<CableClubPlayer>,
+) -> crate::global::Link<u8> {
+    if crate::gl!(player.movementMode) != MOVEMENT_MODE_FREE
+        && crate::gl!(player.movementMode) != MOVEMENT_MODE_SCRIPTED
     {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
-    let mut otherPlayerPos: MapPosition = (*player).pos;
-    otherPlayerPos.x += gDirectionToVectors[(*player).facing].x as i16;
-    otherPlayerPos.y += gDirectionToVectors[(*player).facing].y as i16;
+    let mut otherPlayerPos: MapPosition = crate::gl!(player.pos);
+    otherPlayerPos.x += gDirectionToVectors[crate::gl!(player.facing)].x as i16;
+    otherPlayerPos.y += gDirectionToVectors[crate::gl!(player.facing)].y as i16;
     otherPlayerPos.elevation = ELEVATION_TRANSITION as i8;
     let linkPlayerId: u8 = GetLinkPlayerIdAt(otherPlayerPos.x, otherPlayerPos.y);
     if linkPlayerId != MAX_LINK_PLAYERS as u8 {
-        if (*player).isLocalPlayer == 0 {
-            return (*crate::asmdata::CableClub_EventScript_TooBusyToNotice
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        if crate::gl!(player.isLocalPlayer) == 0 {
+            return crate::label!(CableClub_EventScript_TooBusyToNotice).link();
         } else if crate::gl!(sPlayerLinkStates[linkPlayerId]) != PLAYER_LINK_STATE_IDLE {
-            return (*crate::asmdata::CableClub_EventScript_TooBusyToNotice
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            return crate::label!(CableClub_EventScript_TooBusyToNotice).link();
         } else if GetLinkTrainerCardColor(linkPlayerId) == 0 {
-            return (*crate::asmdata::CableClub_EventScript_ReadTrainerCard
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            return crate::label!(CableClub_EventScript_ReadTrainerCard).link();
         } else {
-            return (*crate::asmdata::CableClub_EventScript_ReadTrainerCardColored
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            return crate::label!(CableClub_EventScript_ReadTrainerCardColored).link();
         }
     }
     GetInteractedLinkPlayerScript(
-        &raw mut otherPlayerPos,
-        (*player).metatileBehavior as u8,
-        (*player).facing,
+        crate::global::lend(&mut otherPlayerPos),
+        crate::gl!(player.metatileBehavior) as u8,
+        crate::gl!(player.facing),
     )
 }
-unsafe fn GetDirectionForEventScript(script: *mut u8) -> u16 {
-    if script
-        == (*crate::asmdata::EventScript_BattleColosseum_4P_PlayerSpot0.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+fn GetDirectionForEventScript(script: crate::global::Loan<'_, u8>) -> u16 {
+    if script == crate::label!(EventScript_BattleColosseum_4P_PlayerSpot0).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_BattleColosseum_4P_PlayerSpot1.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_BattleColosseum_4P_PlayerSpot1).link() {
         return FACING_FORCED_LEFT;
-    } else if script
-        == (*crate::asmdata::EventScript_BattleColosseum_4P_PlayerSpot2.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_BattleColosseum_4P_PlayerSpot2).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_BattleColosseum_4P_PlayerSpot3.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_BattleColosseum_4P_PlayerSpot3).link() {
         return FACING_FORCED_LEFT;
-    } else if script
-        == (*crate::asmdata::EventScript_RecordCenter_Spot0.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_RecordCenter_Spot0).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_RecordCenter_Spot1.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_RecordCenter_Spot1).link() {
         return FACING_FORCED_LEFT;
-    } else if script
-        == (*crate::asmdata::EventScript_RecordCenter_Spot2.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_RecordCenter_Spot2).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_RecordCenter_Spot3.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_RecordCenter_Spot3).link() {
         return FACING_FORCED_LEFT;
-    } else if script
-        == (*crate::asmdata::EventScript_BattleColosseum_2P_PlayerSpot0.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_BattleColosseum_2P_PlayerSpot0).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_BattleColosseum_2P_PlayerSpot1.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_BattleColosseum_2P_PlayerSpot1).link() {
         return FACING_FORCED_LEFT;
-    } else if script
-        == (*crate::asmdata::EventScript_TradeCenter_Chair0.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_TradeCenter_Chair0).link() {
         return FACING_FORCED_RIGHT;
-    } else if script
-        == (*crate::asmdata::EventScript_TradeCenter_Chair1.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-    {
+    } else if script == crate::label!(EventScript_TradeCenter_Chair1).link() {
         return FACING_FORCED_LEFT;
     } else {
         return FACING_NONE;
@@ -2842,42 +2851,34 @@ unsafe fn GetDirectionForEventScript(script: *mut u8) -> u16 {
         0
     }
 }
-unsafe fn InitLinkPlayerQueueScript() {
+fn InitLinkPlayerQueueScript() {
     LockPlayerFieldControls();
 }
-unsafe fn InitLinkRoomStartMenuScript() {
+fn InitLinkRoomStartMenuScript() {
     PlaySE(SE_WIN_OPEN);
     ShowStartMenu();
     LockPlayerFieldControls();
 }
-unsafe fn RunInteractLocalPlayerScript(script: *mut u8) {
+fn RunInteractLocalPlayerScript(script: crate::global::Link<u8>) {
     PlaySE(SE_SELECT);
     ScriptContext_SetupScript(script);
     LockPlayerFieldControls();
 }
-unsafe fn RunConfirmLeaveCableClubScript() {
+fn RunConfirmLeaveCableClubScript() {
     PlaySE(SE_WIN_OPEN);
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_ConfirmLeaveCableClubRoom.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(EventScript_ConfirmLeaveCableClubRoom).link());
     LockPlayerFieldControls();
 }
-unsafe fn InitMenuBasedScript(script: *mut u8) {
+fn InitMenuBasedScript(script: crate::global::Link<u8>) {
     PlaySE(SE_SELECT);
     ScriptContext_SetupScript(script);
     LockPlayerFieldControls();
 }
-unsafe fn RunTerminateLinkScript() {
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_TerminateLink.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+fn RunTerminateLinkScript() {
+    ScriptContext_SetupScript(crate::label!(EventScript_TerminateLink).link());
     LockPlayerFieldControls();
 }
-pub unsafe fn Overworld_IsRecvQueueAtMax() -> u32 {
+pub fn Overworld_IsRecvQueueAtMax() -> u32 {
     if IsOverworldLinkActive() == 0 {
         return FALSE as u32;
     }
@@ -2889,7 +2890,7 @@ pub unsafe fn Overworld_IsRecvQueueAtMax() -> u32 {
     sReceivingFromLink.get() as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Overworld_RecvKeysFromLinkIsRunning() -> u32 {
+pub fn Overworld_RecvKeysFromLinkIsRunning() -> u32 {
     if GetLinkRecvQueueLength() < 2 {
         return FALSE as u32;
     } else if IsOverworldLinkActive() != TRUE as u32 {
@@ -2897,11 +2898,11 @@ pub unsafe fn Overworld_RecvKeysFromLinkIsRunning() -> u32 {
     } else if IsSendingKeysToLink() != TRUE as u32 {
         return FALSE as u32;
     } else if crate::gl!(sPlayerKeyInterceptCallback)
-        == Some(KeyInterCB_DeferToRecvQueue as unsafe fn(u32) -> u16)
+        == Some(KeyInterCB_DeferToRecvQueue as fn(u32) -> u16)
     {
         return TRUE as u32;
     } else if crate::gl!(sPlayerKeyInterceptCallback)
-        != Some(KeyInterCB_DeferToEventScript as unsafe fn(u32) -> u16)
+        != Some(KeyInterCB_DeferToEventScript as fn(u32) -> u16)
     {
         return FALSE as u32;
     }
@@ -2909,8 +2910,8 @@ pub unsafe fn Overworld_RecvKeysFromLinkIsRunning() -> u32 {
     sReceivingFromLink.set(FALSE);
     if temp == TRUE {
         return TRUE as u32;
-    } else if (*gPaletteFade.as_ptr()).active() != 0
-        && (*gPaletteFade.as_ptr()).softwareFadeFinishing() != 0
+    } else if crate::gl!(gPaletteFade.active()) != 0
+        && crate::gl!(gPaletteFade.softwareFadeFinishing()) != 0
     {
         return TRUE as u32;
     } else {
@@ -2922,7 +2923,7 @@ pub unsafe fn Overworld_RecvKeysFromLinkIsRunning() -> u32 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Overworld_SendKeysToLinkIsRunning() -> u32 {
+pub fn Overworld_SendKeysToLinkIsRunning() -> u32 {
     if GetLinkSendQueueLength() < 2 {
         return FALSE as u32;
     } else if IsOverworldLinkActive() != TRUE as u32 {
@@ -2930,7 +2931,7 @@ pub unsafe fn Overworld_SendKeysToLinkIsRunning() -> u32 {
     } else if IsSendingKeysToLink() != TRUE as u32 {
         return FALSE as u32;
     } else if crate::gl!(sPlayerKeyInterceptCallback)
-        == Some(KeyInterCB_DeferToSendQueue as unsafe fn(u32) -> u16)
+        == Some(KeyInterCB_DeferToSendQueue as fn(u32) -> u16)
     {
         return TRUE as u32;
     } else {
@@ -2954,9 +2955,9 @@ pub fn IsSendingKeysOverCable() -> u32 {
         0
     }
 }
-unsafe fn GetLinkSendQueueLength() -> u32 {
+fn GetLinkSendQueueLength() -> u32 {
     if gWirelessCommType.get() != 0 {
-        return (crate::gl!(&raw gRfu.sendQueue.count)).read_volatile() as u32;
+        return crate::gl!(&gRfu.sendQueue.count).read_volatile() as u32;
     } else {
         return crate::gl!(gLink.sendQueue.count) as u32;
     }
@@ -2965,173 +2966,192 @@ unsafe fn GetLinkSendQueueLength() -> u32 {
         0
     }
 }
-unsafe fn ZeroLinkPlayerObjectEvent(linkPlayerObjEvent: *mut LinkPlayerObjectEvent) {
-    memset(linkPlayerObjEvent as *mut u8, 0, 4);
+fn ZeroLinkPlayerObjectEvent(linkPlayerObjEvent: crate::global::Loan<'_, LinkPlayerObjectEvent>) {
+    crate::c::fill(linkPlayerObjEvent.cast::<u8>(), 0, 4);
 }
-pub unsafe fn ClearLinkPlayerObjectEvents() {
-    memset(
-        (*gLinkPlayerObjectEvents.as_ptr()).as_mut_ptr() as *mut u8,
+pub fn ClearLinkPlayerObjectEvents() {
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&gLinkPlayerObjectEvents[0])).cast::<u8>(),
         0,
         16,
     );
 }
-unsafe fn ZeroObjectEvent(objEvent: *mut ObjectEvent) {
-    memset(objEvent as *mut u8, 0, 36);
+fn ZeroObjectEvent(objEvent: crate::global::Loan<'_, ObjectEvent>) {
+    crate::c::fill(objEvent.cast::<u8>(), 0, 36);
 }
-unsafe fn SpawnLinkPlayerObjectEvent(linkPlayerId: u8, x: i16, y: i16, gender: u8) {
+fn SpawnLinkPlayerObjectEvent(linkPlayerId: u8, x: i16, y: i16, gender: u8) {
     let objEventId: u8 = GetFirstInactiveObjectEventId();
-    let linkPlayerObjEvent: *mut LinkPlayerObjectEvent =
-        crate::gl!(&raw gLinkPlayerObjectEvents[linkPlayerId]);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    ZeroLinkPlayerObjectEvent(linkPlayerObjEvent);
+    let linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent> =
+        crate::gl!(&gLinkPlayerObjectEvents[linkPlayerId]);
+    let mut objEvent: crate::global::Loan<'_, ObjectEvent> =
+        crate::global::Loan::to(crate::gl!(&gObjectEvents[objEventId]));
+    ZeroLinkPlayerObjectEvent(crate::global::Loan::to(linkPlayerObjEvent));
     ZeroObjectEvent(objEvent);
-    (*linkPlayerObjEvent).active = TRUE;
-    (*linkPlayerObjEvent).linkPlayerId = linkPlayerId;
-    (*linkPlayerObjEvent).objEventId = objEventId;
-    (*linkPlayerObjEvent).movementMode = MOVEMENT_MODE_FREE;
+    crate::gl!(linkPlayerObjEvent.active = TRUE);
+    crate::gl!(linkPlayerObjEvent.linkPlayerId = linkPlayerId);
+    crate::gl!(linkPlayerObjEvent.objEventId = objEventId);
+    crate::gl!(linkPlayerObjEvent.movementMode = MOVEMENT_MODE_FREE);
     (*objEvent).set_active(TRUE as u32);
     (*objEvent).set_singleMovementActive(gender as u32);
-    *(objEvent as *mut u8).at(25) = DIR_NORTH;
+    *objEvent.cast::<u8>().at(25) = DIR_NORTH;
     (*objEvent).spriteId = MAX_SPRITES;
-    InitLinkPlayerObjectEventPos(objEvent, x, y);
+    InitLinkPlayerObjectEventPos(objEvent.r(), x, y);
 }
-unsafe fn InitLinkPlayerObjectEventPos(objEvent: *mut ObjectEvent, x: i16, y: i16) {
-    (*objEvent).currentCoords.x = x;
-    (*objEvent).currentCoords.y = y;
-    (*objEvent).previousCoords.x = x;
-    (*objEvent).previousCoords.y = y;
+fn InitLinkPlayerObjectEventPos(objEvent: &crate::global::Global<ObjectEvent>, x: i16, y: i16) {
+    crate::gl!(objEvent.currentCoords.x = x);
+    crate::gl!(objEvent.currentCoords.y = y);
+    crate::gl!(objEvent.previousCoords.x = x);
+    crate::gl!(objEvent.previousCoords.y = y);
     SetSpritePosToMapCoords(
         x,
         y,
-        &raw mut (*objEvent).initialCoords.x,
-        &raw mut (*objEvent).initialCoords.y,
+        crate::global::Loan::to(crate::gl!(&objEvent.initialCoords.x)),
+        crate::global::Loan::to(crate::gl!(&objEvent.initialCoords.y)),
     );
-    (*objEvent).initialCoords.x += 8;
+    crate::gl!(objEvent.initialCoords.x += 8);
     ObjectEventUpdateElevation(objEvent);
 }
-unsafe fn SetLinkPlayerObjectRange(linkPlayerId: u8, dir: u8) {
+fn SetLinkPlayerObjectRange(linkPlayerId: u8, dir: u8) {
     if crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].active) != 0 {
         let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-        let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-        *(objEvent as *mut u8).at(25) = dir;
+        let objEvent: crate::global::Loan<'_, ObjectEvent> =
+            crate::global::Loan::to(crate::gl!(&gObjectEvents[objEventId]));
+        *objEvent.cast::<u8>().at(25) = dir;
     }
 }
-unsafe fn DestroyLinkPlayerObject(linkPlayerId: u8) {
-    let linkPlayerObjEvent: *mut LinkPlayerObjectEvent =
-        crate::gl!(&raw gLinkPlayerObjectEvents[linkPlayerId]);
-    let objEventId: u8 = (*linkPlayerObjEvent).objEventId;
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    if (*objEvent).spriteId != MAX_SPRITES {
+fn DestroyLinkPlayerObject(linkPlayerId: u8) {
+    let linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent> =
+        crate::gl!(&gLinkPlayerObjectEvents[linkPlayerId]);
+    let objEventId: u8 = crate::gl!(linkPlayerObjEvent.objEventId);
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    if crate::gl!(objEvent.spriteId) != MAX_SPRITES {
         DestroySprite({
-            let gl_i0 = (*objEvent).spriteId;
-            crate::gl!(&raw gSprites[gl_i0])
+            let gl_i0 = crate::gl!(objEvent.spriteId);
+            crate::gl!(&gSprites[gl_i0])
         });
     }
-    (*linkPlayerObjEvent).active = 0;
-    (*objEvent).set_active(0);
+    crate::gl!(linkPlayerObjEvent.active = 0);
+    crate::gl!(objEvent.set_active(0));
 }
-unsafe fn GetSpriteForLinkedPlayer(linkPlayerId: u8) -> u8 {
+fn GetSpriteForLinkedPlayer(linkPlayerId: u8) -> u8 {
     let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    (*objEvent).spriteId
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    crate::gl!(objEvent.spriteId)
 }
-unsafe fn GetLinkPlayerCoords(linkPlayerId: u8, x: *mut i16, y: *mut i16) {
+fn GetLinkPlayerCoords(
+    linkPlayerId: u8,
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+) {
     let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    *x = (*objEvent).currentCoords.x;
-    *y = (*objEvent).currentCoords.y;
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    *x = crate::gl!(objEvent.currentCoords.x);
+    *y = crate::gl!(objEvent.currentCoords.y);
 }
-unsafe fn GetLinkPlayerFacingDirection(linkPlayerId: u8) -> u8 {
+fn GetLinkPlayerFacingDirection(linkPlayerId: u8) -> u8 {
     let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    *(objEvent as *mut u8).at(25)
+    let objEvent: crate::global::Loan<'_, ObjectEvent> =
+        crate::global::Loan::to(crate::gl!(&gObjectEvents[objEventId]));
+    *objEvent.cast::<u8>().at(25)
 }
-unsafe fn GetLinkPlayerElevation(linkPlayerId: u8) -> u8 {
+fn GetLinkPlayerElevation(linkPlayerId: u8) -> u8 {
     let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    (*objEvent).currentElevation()
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    crate::gl!(objEvent.currentElevation())
 }
-unsafe fn GetLinkPlayerObjectStepTimer(linkPlayerId: u8) -> i16 {
+fn GetLinkPlayerObjectStepTimer(linkPlayerId: u8) -> i16 {
     let objEventId: u8 = crate::gl!(gLinkPlayerObjectEvents[linkPlayerId].objEventId);
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    16 - (*objEvent).directionSequenceIndex as i8 as i16
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    16 - crate::gl!(objEvent.directionSequenceIndex) as i8 as i16
 }
-unsafe fn GetLinkPlayerIdAt(x: i16, y: i16) -> u8 {
+fn GetLinkPlayerIdAt(x: i16, y: i16) -> u8 {
     for i in 0..(MAX_LINK_PLAYERS as u8) {
         if crate::gl!(gLinkPlayerObjectEvents[i].active) != 0
             && (crate::gl!(gLinkPlayerObjectEvents[i].movementMode) == 0
                 || crate::gl!(gLinkPlayerObjectEvents[i].movementMode) == 2)
         {
-            let objEvent: *mut ObjectEvent = &raw mut (*gObjectEvents.as_ptr())
-                [crate::gl!(gLinkPlayerObjectEvents[i].objEventId)];
-            if (*objEvent).currentCoords.x == x && (*objEvent).currentCoords.y == y {
+            let objEvent: &crate::global::Global<ObjectEvent> =
+                crate::gl!(&gObjectEvents[crate::gl!(gLinkPlayerObjectEvents[i].objEventId)]);
+            if crate::gl!(objEvent.currentCoords.x) == x
+                && crate::gl!(objEvent.currentCoords.y) == y
+            {
                 return i;
             }
         }
     }
     4
 }
-unsafe fn SetPlayerFacingDirection(linkPlayerId: u8, facing: u8) {
-    let linkPlayerObjEvent: *mut LinkPlayerObjectEvent =
-        crate::gl!(&raw gLinkPlayerObjectEvents[linkPlayerId]);
-    let objEventId: u8 = (*linkPlayerObjEvent).objEventId;
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    if (*linkPlayerObjEvent).active == 0 {
+fn SetPlayerFacingDirection(linkPlayerId: u8, facing: u8) {
+    let linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent> =
+        crate::gl!(&gLinkPlayerObjectEvents[linkPlayerId]);
+    let objEventId: u8 = crate::gl!(linkPlayerObjEvent.objEventId);
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    if crate::gl!(linkPlayerObjEvent.active) == 0 {
         return;
     }
     if facing > FACING_FORCED_RIGHT as u8 {
-        (*objEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
+        crate::gl!(objEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
         return;
     }
-    sMovementStatusHandler[sLinkPlayerMovementModes[(*linkPlayerObjEvent).movementMode]
-        .unwrap_unchecked()(linkPlayerObjEvent, objEvent, facing)]
-    .unwrap_unchecked()(linkPlayerObjEvent, objEvent);
+    sMovementStatusHandler[sLinkPlayerMovementModes[crate::gl!(linkPlayerObjEvent.movementMode)]
+        .unwrap_or_else(|| crate::c::missing())(
+        linkPlayerObjEvent, objEvent, facing
+    )]
+    .unwrap_or_else(|| crate::c::missing())(linkPlayerObjEvent, objEvent);
 }
-pub(crate) unsafe fn MovementEventModeCB_Normal(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn MovementEventModeCB_Normal(
+    linkPlayerObjEvent: crate::global::Ref<LinkPlayerObjectEvent>,
+    objEvent: crate::global::Ref<ObjectEvent>,
     dir: u8,
 ) -> u8 {
-    sLinkPlayerFacingHandlers[dir].unwrap_unchecked()(linkPlayerObjEvent, objEvent, dir)
+    sLinkPlayerFacingHandlers[dir].unwrap_or_else(|| crate::c::missing())(
+        linkPlayerObjEvent,
+        objEvent,
+        dir,
+    )
 }
 pub(crate) fn MovementEventModeCB_Ignored(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    objEvent: &crate::global::Global<ObjectEvent>,
     dir: u8,
 ) -> u8 {
     FACING_UP
 }
-pub(crate) unsafe fn MovementEventModeCB_Scripted(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn MovementEventModeCB_Scripted(
+    linkPlayerObjEvent: crate::global::Ref<LinkPlayerObjectEvent>,
+    objEvent: crate::global::Ref<ObjectEvent>,
     dir: u8,
 ) -> u8 {
-    sLinkPlayerFacingHandlers[dir].unwrap_unchecked()(linkPlayerObjEvent, objEvent, dir)
+    sLinkPlayerFacingHandlers[dir].unwrap_or_else(|| crate::c::missing())(
+        linkPlayerObjEvent,
+        objEvent,
+        dir,
+    )
 }
 pub(crate) fn FacingHandler_DoNothing(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    objEvent: &crate::global::Global<ObjectEvent>,
     dir: u8,
 ) -> u8 {
     FALSE
 }
-pub(crate) unsafe fn FacingHandler_DpadMovement(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn FacingHandler_DpadMovement(
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    mut objEvent: crate::global::Loan<'_, ObjectEvent>,
     dir: u8,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    *(objEvent as *mut u8).at(25) = FlipVerticalAndClearForced(dir, *(objEvent as *mut u8).at(25));
+    *objEvent.cast::<u8>().at(25) = FlipVerticalAndClearForced(dir, *objEvent.cast::<u8>().at(25));
     ObjectEventMoveDestCoords(
-        objEvent,
-        *(objEvent as *mut u8).at(25) as u32,
-        &raw mut x,
-        &raw mut y,
+        objEvent.r(),
+        *objEvent.cast::<u8>().at(25) as u32,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
     );
     if LinkPlayerGetCollision(
-        (*linkPlayerObjEvent).objEventId,
-        *(objEvent as *mut u8).at(25),
+        crate::gl!(linkPlayerObjEvent.objEventId),
+        *objEvent.cast::<u8>().at(25),
         x,
         y,
     ) != 0
@@ -3139,8 +3159,8 @@ pub(crate) unsafe fn FacingHandler_DpadMovement(
         return FALSE;
     } else {
         (*objEvent).directionSequenceIndex = 16;
-        ShiftObjectEventCoords(objEvent, x, y);
-        ObjectEventUpdateElevation(objEvent);
+        ShiftObjectEventCoords(objEvent.r(), x, y);
+        ObjectEventUpdateElevation(objEvent.r());
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -3148,37 +3168,37 @@ pub(crate) unsafe fn FacingHandler_DpadMovement(
         0
     }
 }
-pub(crate) unsafe fn FacingHandler_ForcedFacingChange(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn FacingHandler_ForcedFacingChange(
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    objEvent: crate::global::Loan<'_, ObjectEvent>,
     dir: u8,
 ) -> u8 {
-    *(objEvent as *mut u8).at(25) = FlipVerticalAndClearForced(dir, *(objEvent as *mut u8).at(25));
+    *objEvent.cast::<u8>().at(25) = FlipVerticalAndClearForced(dir, *objEvent.cast::<u8>().at(25));
     FALSE
 }
-pub(crate) unsafe fn MovementStatusHandler_EnterFreeMode(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn MovementStatusHandler_EnterFreeMode(
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    objEvent: &crate::global::Global<ObjectEvent>,
 ) {
-    (*linkPlayerObjEvent).movementMode = MOVEMENT_MODE_FREE;
+    crate::gl!(linkPlayerObjEvent.movementMode = MOVEMENT_MODE_FREE);
 }
-pub(crate) unsafe fn MovementStatusHandler_TryAdvanceScript(
-    linkPlayerObjEvent: *mut LinkPlayerObjectEvent,
-    objEvent: *mut ObjectEvent,
+pub(crate) fn MovementStatusHandler_TryAdvanceScript(
+    linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent>,
+    mut objEvent: crate::global::Loan<'_, ObjectEvent>,
 ) {
     (*objEvent).directionSequenceIndex -= 1;
-    (*linkPlayerObjEvent).movementMode = MOVEMENT_MODE_FROZEN;
+    crate::gl!(linkPlayerObjEvent.movementMode = MOVEMENT_MODE_FROZEN);
     MoveCoords(
-        *(objEvent as *mut u8).at(25),
-        &raw mut (*objEvent).initialCoords.x,
-        &raw mut (*objEvent).initialCoords.y,
+        *objEvent.cast::<u8>().at(25),
+        crate::global::Loan::to(crate::gl!(&(objEvent.r()).initialCoords.x)),
+        crate::global::Loan::to(crate::gl!(&(objEvent.r()).initialCoords.y)),
     );
     if (*objEvent).directionSequenceIndex == 0 {
-        ShiftStillObjectEventCoords(objEvent);
-        (*linkPlayerObjEvent).movementMode = MOVEMENT_MODE_SCRIPTED;
+        ShiftStillObjectEventCoords(objEvent.r());
+        crate::gl!(linkPlayerObjEvent.movementMode = MOVEMENT_MODE_SCRIPTED);
     }
 }
-unsafe fn FlipVerticalAndClearForced(newFacing: u8, oldFacing: u8) -> u8 {
+fn FlipVerticalAndClearForced(newFacing: u8, oldFacing: u8) -> u8 {
     match newFacing {
         FACING_UP | FACING_FORCED_UP => {
             return DIR_NORTH;
@@ -3196,7 +3216,7 @@ unsafe fn FlipVerticalAndClearForced(newFacing: u8, oldFacing: u8) -> u8 {
     }
     oldFacing
 }
-unsafe fn LinkPlayerGetCollision(selfObjEventId: u8, direction: u8, x: i16, y: i16) -> u8 {
+fn LinkPlayerGetCollision(selfObjEventId: u8, direction: u8, x: i16, y: i16) -> u8 {
     for i in 0..OBJECT_EVENTS_COUNT {
         if i != selfObjEventId
             && (crate::gl!(gObjectEvents[i].currentCoords.x) == x
@@ -3209,85 +3229,96 @@ unsafe fn LinkPlayerGetCollision(selfObjEventId: u8, direction: u8, x: i16, y: i
     }
     MapGridGetCollisionAt(x as i32, y as i32)
 }
-unsafe fn CreateLinkPlayerSprite(linkPlayerId: u8, gameVersion: u8) {
-    let linkPlayerObjEvent: *mut LinkPlayerObjectEvent =
-        crate::gl!(&raw gLinkPlayerObjectEvents[linkPlayerId]);
-    let objEventId: u8 = (*linkPlayerObjEvent).objEventId;
-    let objEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objEventId]);
-    let mut sprite: *mut Sprite = null_mut();
-    if (*linkPlayerObjEvent).active != 0 {
+fn CreateLinkPlayerSprite(linkPlayerId: u8, gameVersion: u8) {
+    let linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent> =
+        crate::gl!(&gLinkPlayerObjectEvents[linkPlayerId]);
+    let objEventId: u8 = crate::gl!(linkPlayerObjEvent.objEventId);
+    let objEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[objEventId]);
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
+    if crate::gl!(linkPlayerObjEvent.active) != 0 {
         match gameVersion {
             4 | 5 => {
-                (*objEvent).spriteId = CreateObjectGraphicsSprite(
-                    GetFRLGAvatarGraphicsIdByGender((*objEvent).singleMovementActive() as u8)
-                        as u16,
-                    Some(SpriteCB_LinkPlayer),
-                    0,
-                    0,
-                    0,
+                crate::gl!(
+                    objEvent.spriteId = CreateObjectGraphicsSprite(
+                        GetFRLGAvatarGraphicsIdByGender(
+                            crate::gl!(objEvent.singleMovementActive()) as u8
+                        ) as u16,
+                        Some(SpriteCB_LinkPlayer),
+                        0,
+                        0,
+                        0,
+                    )
                 );
             }
             2 | 1 => {
-                (*objEvent).spriteId = CreateObjectGraphicsSprite(
-                    GetRSAvatarGraphicsIdByGender((*objEvent).singleMovementActive() as u8) as u16,
-                    Some(SpriteCB_LinkPlayer),
-                    0,
-                    0,
-                    0,
+                crate::gl!(
+                    objEvent.spriteId = CreateObjectGraphicsSprite(
+                        GetRSAvatarGraphicsIdByGender(
+                            crate::gl!(objEvent.singleMovementActive()) as u8
+                        ) as u16,
+                        Some(SpriteCB_LinkPlayer),
+                        0,
+                        0,
+                        0,
+                    )
                 );
             }
             VERSION_EMERALD => {
-                (*objEvent).spriteId = CreateObjectGraphicsSprite(
-                    GetRivalAvatarGraphicsIdByStateIdAndGender(
-                        PLAYER_AVATAR_STATE_NORMAL,
-                        (*objEvent).singleMovementActive() as u8,
-                    ) as u16,
-                    Some(SpriteCB_LinkPlayer),
-                    0,
-                    0,
-                    0,
+                crate::gl!(
+                    objEvent.spriteId = CreateObjectGraphicsSprite(
+                        GetRivalAvatarGraphicsIdByStateIdAndGender(
+                            PLAYER_AVATAR_STATE_NORMAL,
+                            crate::gl!(objEvent.singleMovementActive()) as u8,
+                        ) as u16,
+                        Some(SpriteCB_LinkPlayer),
+                        0,
+                        0,
+                        0,
+                    )
                 );
             }
             _ => {}
         }
         sprite = {
-            let gl_i1 = (*objEvent).spriteId;
-            crate::gl!(&raw gSprites[gl_i1])
+            let gl_i1 = crate::gl!(objEvent.spriteId);
+            crate::gl!(&gSprites[gl_i1])
         };
-        (*sprite).set_coordOffsetEnabled(TRUE as u16);
-        (*sprite).data[0] = linkPlayerId as i16;
-        (*objEvent).set_triggerGroundEffectsOnMove(FALSE as u32);
+        crate::gl!(sprite.set_coordOffsetEnabled(TRUE as u16));
+        crate::gl!(sprite.data[0] = linkPlayerId as i16);
+        crate::gl!(objEvent.set_triggerGroundEffectsOnMove(FALSE as u32));
     }
 }
-pub(crate) unsafe fn SpriteCB_LinkPlayer(sprite: *mut Sprite) {
-    let linkPlayerObjEvent: *mut LinkPlayerObjectEvent = {
-        let gl_i2 = (*sprite).data[0];
-        crate::gl!(&raw gLinkPlayerObjectEvents[gl_i2])
+pub(crate) fn SpriteCB_LinkPlayer(sprite: &crate::global::Global<Sprite>) {
+    let linkPlayerObjEvent: &crate::global::Global<LinkPlayerObjectEvent> = {
+        let gl_i2 = crate::gl!(sprite.data[0]);
+        crate::gl!(&gLinkPlayerObjectEvents[gl_i2])
     };
-    let objEvent: *mut ObjectEvent = {
-        let gl_i3 = (*linkPlayerObjEvent).objEventId;
-        crate::gl!(&raw gObjectEvents[gl_i3])
+    let objEvent: crate::global::Loan<'_, ObjectEvent> = {
+        let gl_i3 = crate::gl!(linkPlayerObjEvent.objEventId);
+        crate::global::Loan::to(crate::gl!(&gObjectEvents[gl_i3]))
     };
-    (*sprite).x = (*objEvent).initialCoords.x;
-    (*sprite).y = (*objEvent).initialCoords.y;
+    crate::gl!(sprite.x = (*objEvent).initialCoords.x);
+    crate::gl!(sprite.y = (*objEvent).initialCoords.y);
     SetObjectSubpriorityByElevation((*objEvent).previousElevation(), sprite, 1);
-    (*sprite)
-        .oam
-        .set_priority(ElevationToPriority((*objEvent).previousElevation()) as u16);
-    if (*linkPlayerObjEvent).movementMode == MOVEMENT_MODE_FREE {
+    crate::gl!(
+        sprite
+            .oam
+            .set_priority(ElevationToPriority((*objEvent).previousElevation()) as u16)
+    );
+    if crate::gl!(linkPlayerObjEvent.movementMode) == MOVEMENT_MODE_FREE {
         StartSpriteAnim(
             sprite,
-            GetFaceDirectionAnimNum(*(objEvent as *mut u8).at(25)),
+            GetFaceDirectionAnimNum(*objEvent.cast::<u8>().at(25)),
         );
     } else {
         StartSpriteAnimIfDifferent(
             sprite,
-            GetMoveDirectionAnimNum(*(objEvent as *mut u8).at(25)),
+            GetMoveDirectionAnimNum(*objEvent.cast::<u8>().at(25)),
         );
     }
     UpdateObjectEventSpriteInvisibility(sprite, FALSE);
     if (*objEvent).triggerGroundEffectsOnMove() != 0 {
-        (*sprite).set_invisible((((*sprite).data[7] as i32 & 4) >> 2) as u16);
-        (*sprite).data[7] += 1;
+        crate::gl!(sprite.set_invisible(((crate::gl!(sprite.data[7]) as i32 & 4) >> 2) as u16));
+        crate::gl!(sprite.data[7] += 1);
     }
 }

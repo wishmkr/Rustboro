@@ -15,6 +15,9 @@ pub struct BardSoundTemplate {
     pub volume: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BardSoundTemplate {}
+
 unsafe impl Sync for BardSoundTemplate {}
 
 /// `struct BardSound`
@@ -24,6 +27,9 @@ pub struct BardSound {
     pub length: u16,
     pub pitch: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BardSound {}
 
 unsafe impl Sync for BardSound {}
 
@@ -41,8 +47,11 @@ pub struct BardSong {
     pub voiceInflection: i16,
     pub lyrics: CArray<u16, 6>,
     pub sounds: CArray<BardSound, 6>,
-    pub soundTemplates: *mut BardSoundTemplate,
+    pub soundTemplates: crate::global::Link<BardSoundTemplate>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BardSong {}
 
 unsafe impl Sync for BardSong {}
 

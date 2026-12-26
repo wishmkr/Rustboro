@@ -5,12 +5,21 @@
 //! This is Game Freak's anti-cheat "ASLR": memory editors cannot rely on a
 //! fixed address.
 
+use crate::agb_flash_1m::IdentifyFlash;
+use crate::agb_main::InitFlashTimer;
 use crate::berry_powder::ApplyNewEncryptionKeyToBerryPowder;
 use crate::decoration_inventory::SetDecorationInventoriesPointers;
 use crate::ffi::{CpuSet, OBJECT_EVENT_SIZE, PARTY_SIZE, POKEMON_SIZE};
-use crate::malloc::{HEAP_SIZE, InitHeap, gHeap};
+use crate::item::ApplyNewEncryptionKeyToBagItems;
+use crate::item::ApplyNewEncryptionKeyToBagItems_;
+use crate::item::SetBagItemsPointers;
+use crate::malloc::gHeap;
+use crate::overworld::ApplyNewEncryptionKeyToGameStats;
+use crate::overworld::SetContinueGameWarpToDynamicWarp;
 use crate::pokemon::gPlayerPartyCount;
+use crate::random::Random;
 use crate::trainer_hill::gTrainerHillVBlankCounter;
+use crate::types::{SaveBlock1, SaveBlock2};
 
 /// The pointers are shifted by up to this many bytes, in word steps.
 const SAVEBLOCK_MOVE_RANGE: u16 = 128;
@@ -93,284 +102,383 @@ pub static gFlashMemoryPresent: crate::global::Global<u32> = crate::global::Glob
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gSaveBlock1Ptr: crate::global::Global<*mut crate::types::SaveBlock1> =
-    crate::global::Global::new(core::ptr::null_mut());
+pub static gSaveBlock1Ptr: crate::global::Slot<crate::types::SaveBlock1> =
+    crate::global::Slot::new();
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gSaveBlock2Ptr: crate::global::Global<*mut crate::types::SaveBlock2> =
-    crate::global::Global::new(core::ptr::null_mut());
+pub static gSaveBlock2Ptr: crate::global::Slot<crate::types::SaveBlock2> =
+    crate::global::Slot::new();
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gPokemonStoragePtr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(core::ptr::null_mut());
+pub static gPokemonStoragePtr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
-/// `IdentifyFlash` with this module's view of its types.
-#[inline]
-unsafe fn IdentifyFlash() -> u16 {
-    unsafe { crate::agb_flash_1m::IdentifyFlash() }
+/// How far the save blocks are moved from the start of their storage
+/// (a multiple of 4 below `SAVEBLOCK_MOVE_RANGE`; private so it stays so).
+#[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
+static SAVE_BLOCK_OFFSET: crate::global::Global<u16> = crate::global::Global::new(0);
+
+const _: () = {
+    let slack = SAVEBLOCK_MOVE_RANGE as usize - 4;
+    assert!(
+        cfg!(not(target_arch = "arm")) || size_of::<SaveBlock1>() + slack <= SAVEBLOCK1_ASLR_SIZE
+    );
+    assert!(
+        cfg!(not(target_arch = "arm")) || size_of::<SaveBlock2>() + slack <= SAVEBLOCK2_ASLR_SIZE
+    );
+};
+
+/// The first save block, where it is now.
+#[inline(always)]
+pub fn save1() -> crate::global::Ref<SaveBlock1> {
+    let offset = SAVE_BLOCK_OFFSET.get() as usize;
+    // SAFETY: the offset is word aligned and leaves room for the block
+    // (checked above); a save block is plain data, valid whatever its bytes.
+    unsafe { &*gSaveblock1.as_ptr().byte_add(offset).cast() }
 }
-/// `InitFlashTimer` with this module's view of its types.
-#[inline]
-unsafe fn InitFlashTimer() {
-    unsafe {
-        crate::agb_main::InitFlashTimer();
-    }
-}
-/// `Random` with this module's view of its types.
-#[inline]
-unsafe fn Random() -> u16 {
-    crate::random::Random()
-}
-/// `SetBagItemsPointers` with this module's view of its types.
-#[inline]
-unsafe fn SetBagItemsPointers() {
-    {
-        crate::item::SetBagItemsPointers();
-    }
-}
-/// `SetContinueGameWarpToDynamicWarp` with this module's view of its types.
-#[inline]
-unsafe fn SetContinueGameWarpToDynamicWarp(a0: i32) {
-    unsafe {
-        crate::overworld::SetContinueGameWarpToDynamicWarp(a0);
-    }
-}
-/// `ApplyNewEncryptionKeyToGameStats` with this module's view of its types.
-#[inline]
-unsafe fn ApplyNewEncryptionKeyToGameStats(a0: u32) {
-    unsafe {
-        crate::overworld::ApplyNewEncryptionKeyToGameStats(a0);
-    }
-}
-/// `ApplyNewEncryptionKeyToBagItems` with this module's view of its types.
-#[inline]
-unsafe fn ApplyNewEncryptionKeyToBagItems(a0: u32) {
-    unsafe {
-        crate::item::ApplyNewEncryptionKeyToBagItems(a0);
-    }
-}
-/// `ApplyNewEncryptionKeyToBagItems_` with this module's view of its types.
-#[inline]
-unsafe fn ApplyNewEncryptionKeyToBagItems_(a0: u32) {
-    unsafe {
-        crate::item::ApplyNewEncryptionKeyToBagItems_(a0);
-    }
+
+/// The second save block, where it is now.
+#[inline(always)]
+pub fn save2() -> crate::global::Ref<SaveBlock2> {
+    let offset = SAVE_BLOCK_OFFSET.get() as usize;
+    // SAFETY: as in `save1`.
+    unsafe { &*gSaveblock2.as_ptr().byte_add(offset).cast() }
 }
 
 #[inline]
-unsafe fn save1() -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock1Ptr).cast_const())
-            .read_volatile()
-            .cast()
-    }
+fn save1_bytes() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::save_blocks::save1()).cast()
 }
 
 #[inline]
-unsafe fn save2() -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read_volatile()
-            .cast()
-    }
+fn save2_bytes() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::save_blocks::save2()).cast()
 }
 
 #[inline]
-unsafe fn encryption_key_ptr() -> *mut u32 {
-    unsafe { save2().add(SAVE2_ENCRYPTION_KEY).cast::<u32>() }
+fn encryption_key_ptr() -> crate::global::Link<u32> {
+    save2_bytes().add(SAVE2_ENCRYPTION_KEY).cast::<u32>()
 }
 
 /// `CpuFill16(0, dest, size)`
 #[inline]
-unsafe fn cpu_fill16_zero(dest: *mut u8, size: usize) {
+fn cpu_fill16_zero(dest: crate::global::Loan<'_, u8>, size: usize) {
     let zero = 0u16;
-    unsafe {
-        CpuSet(
-            (&raw const zero).cast(),
-            dest.cast(),
-            CPU_SET_SRC_FIXED | (size as u32 / 2 & 0x1f_ffff),
-        )
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            CpuSet(
+                (&raw const zero).cast(),
+                dest.ptr().cast(),
+                CPU_SET_SRC_FIXED | (size as u32 / 2 & 0x1f_ffff),
+            )
+        }
     };
 }
 
 #[inline]
-unsafe fn copy(src: *const u8, dest: *mut u8, size: usize) {
-    unsafe { core::ptr::copy_nonoverlapping(src, dest, size) };
+fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: usize) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CheckForFlashMemory() {
+pub fn CheckForFlashMemory() {
     // IdentifyFlash returns 0 on success.
-    if unsafe { IdentifyFlash() } == 0 {
-        unsafe { (gFlashMemoryPresent.as_ptr()).write_volatile(1) };
-        unsafe { InitFlashTimer() };
+    if { IdentifyFlash() } == 0 {
+        {
+            gFlashMemoryPresent.write_volatile(1)
+        };
+        {
+            InitFlashTimer()
+        };
     } else {
-        unsafe { (gFlashMemoryPresent.as_ptr()).write_volatile(0) };
+        {
+            gFlashMemoryPresent.write_volatile(0)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearSav2() {
-    unsafe { cpu_fill16_zero((crate::gl!(&raw gSaveblock2)).cast(), SAVEBLOCK2_ASLR_SIZE) };
+pub fn ClearSav2() {
+    {
+        cpu_fill16_zero(
+            crate::global::Loan::to(crate::gl!(&gSaveblock2)).cast(),
+            SAVEBLOCK2_ASLR_SIZE,
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearSav1() {
-    unsafe { cpu_fill16_zero((crate::gl!(&raw gSaveblock1)).cast(), SAVEBLOCK1_ASLR_SIZE) };
+pub fn ClearSav1() {
+    {
+        cpu_fill16_zero(
+            crate::global::Loan::to(crate::gl!(&gSaveblock1)).cast(),
+            SAVEBLOCK1_ASLR_SIZE,
+        )
+    };
 }
 
 /// `offset` is the sum of the trainer id bytes.
 #[unsafe(no_mangle)]
-pub unsafe fn SetSaveBlocksPointers(offset: u16) {
-    let offset = offset.wrapping_add(unsafe { Random() }) & (SAVEBLOCK_MOVE_RANGE - 4);
+pub fn SetSaveBlocksPointers(offset: u16) {
+    let offset = offset.wrapping_add(Random()) & (SAVEBLOCK_MOVE_RANGE - 4);
+    SAVE_BLOCK_OFFSET.set(offset);
     let offset = offset as usize;
 
-    unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr)).write_volatile(
-            (crate::gl!(&raw gSaveblock2))
-                .cast::<u8>()
-                .add(offset)
-                .cast(),
-        )
-    };
-    unsafe {
-        (crate::gl!(&raw gSaveBlock1Ptr)).write_volatile(
-            (crate::gl!(&raw gSaveblock1))
-                .cast::<u8>()
-                .add(offset)
-                .cast(),
-        )
-    };
-    unsafe {
-        (crate::gl!(&raw gPokemonStoragePtr))
-            .write_volatile((crate::gl!(&raw gPokemonStorage)).cast::<u8>().add(offset))
-    };
+    gSaveBlock2Ptr.point_at(
+        crate::global::Loan::to(crate::gl!(&gSaveblock2))
+            .cast::<u8>()
+            .add(offset)
+            .seen(),
+    );
+    gSaveBlock1Ptr.point_at(
+        crate::global::Loan::to(crate::gl!(&gSaveblock1))
+            .cast::<u8>()
+            .add(offset)
+            .seen(),
+    );
+    crate::gl!(&gPokemonStoragePtr).write_volatile(
+        crate::global::Loan::to(crate::gl!(&gPokemonStorage))
+            .cast::<u8>()
+            .add(offset),
+    );
 
-    unsafe { SetBagItemsPointers() };
+    {
+        SetBagItemsPointers()
+    };
     SetDecorationInventoriesPointers();
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MoveSaveBlocks_ResetHeap() {
-    let main = (&raw mut (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
+pub fn MoveSaveBlocks_ResetHeap() {
+    let main = crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;))
         .cast::<u8>()
-        .cast_mut()))
         .cast::<u8>();
-    let vblank_slot = unsafe { main.add(MAIN_VBLANK_CALLBACK).cast::<*mut u8>() };
-    let hblank_slot = unsafe { main.add(MAIN_HBLANK_CALLBACK).cast::<*mut u8>() };
+    let vblank_slot = {
+        main.add(MAIN_VBLANK_CALLBACK)
+            .cast::<crate::global::Link<u8>>()
+    };
+    let hblank_slot = {
+        main.add(MAIN_HBLANK_CALLBACK)
+            .cast::<crate::global::Link<u8>>()
+    };
 
     // Interrupt callbacks are parked while the blocks move under them.
-    let vblank = unsafe { vblank_slot.read_volatile() };
-    let hblank = unsafe { hblank_slot.read_volatile() };
-    unsafe { vblank_slot.write_volatile(core::ptr::null_mut()) };
-    unsafe { hblank_slot.write_volatile(core::ptr::null_mut()) };
-    unsafe { (crate::gl!(&raw gTrainerHillVBlankCounter)).write_volatile(core::ptr::null_mut()) };
+    let vblank = { vblank_slot.read_volatile() };
+    let hblank = { hblank_slot.read_volatile() };
+    {
+        vblank_slot.write_volatile({
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(core::ptr::null_mut())
+            }
+        })
+    };
+    {
+        hblank_slot.write_volatile({
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(core::ptr::null_mut())
+            }
+        })
+    };
+    {
+        crate::gl!(&gTrainerHillVBlankCounter).write_volatile(crate::global::Link::NULL)
+    };
 
     // The heap doubles as scratch space for the copies.
     let heap = (crate::gl!(&raw gHeap)).cast::<u8>();
     let save2_copy = heap;
-    let save1_copy = unsafe { heap.add(SAVEBLOCK2_SIZE) };
-    let storage_copy = unsafe { heap.add(SAVEBLOCK2_SIZE + SAVEBLOCK1_SIZE) };
+    let save1_copy = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            heap.add(SAVEBLOCK2_SIZE)
+        }
+    };
+    let storage_copy = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            heap.add(SAVEBLOCK2_SIZE + SAVEBLOCK1_SIZE)
+        }
+    };
 
-    unsafe { copy(save2(), save2_copy, SAVEBLOCK2_SIZE) };
-    unsafe { copy(save1(), save1_copy, SAVEBLOCK1_SIZE) };
-    unsafe {
+    {
         copy(
-            (crate::gl!(&raw gPokemonStoragePtr).cast_const()).read_volatile(),
-            storage_copy,
+            save2_bytes().rom(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(save2_copy)
+            },
+            SAVEBLOCK2_SIZE,
+        )
+    };
+    {
+        copy(
+            save1_bytes().rom(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(save1_copy)
+            },
+            SAVEBLOCK1_SIZE,
+        )
+    };
+    {
+        copy(
+            crate::gl!(&gPokemonStoragePtr).read_volatile().rom(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(storage_copy)
+            },
             POKEMON_STORAGE_SIZE,
         )
     };
 
     let mut trainer_id_sum = 0u16;
     for i in 0..4 {
-        trainer_id_sum += u16::from(unsafe { save2_copy.add(SAVE2_TRAINER_ID + i).read() });
+        trainer_id_sum += u16::from({
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                save2_copy.add(SAVE2_TRAINER_ID + i).read()
+            }
+        });
     }
-    unsafe { SetSaveBlocksPointers(trainer_id_sum) };
+    {
+        SetSaveBlocksPointers(trainer_id_sum)
+    };
 
-    unsafe { copy(save2_copy, save2(), SAVEBLOCK2_SIZE) };
-    unsafe { copy(save1_copy, save1(), SAVEBLOCK1_SIZE) };
-    unsafe {
+    {
         copy(
-            storage_copy,
-            (crate::gl!(&raw gPokemonStoragePtr).cast_const()).read_volatile(),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(save2_copy)
+            },
+            save2_bytes(),
+            SAVEBLOCK2_SIZE,
+        )
+    };
+    {
+        copy(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(save1_copy)
+            },
+            save1_bytes(),
+            SAVEBLOCK1_SIZE,
+        )
+    };
+    {
+        copy(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(storage_copy)
+            },
+            crate::gl!(&gPokemonStoragePtr).read_volatile(),
             POKEMON_STORAGE_SIZE,
         )
     };
 
     // The copies trampled the heap, so start it over.
-    unsafe { InitHeap(heap, HEAP_SIZE as u32) };
+    {
+        crate::malloc::InitHeap()
+    };
 
-    unsafe { hblank_slot.write_volatile(hblank) };
-    unsafe { vblank_slot.write_volatile(vblank) };
+    {
+        hblank_slot.write_volatile(hblank)
+    };
+    {
+        vblank_slot.write_volatile(vblank)
+    };
 
-    let high = u32::from(unsafe { Random() }) << 16;
-    let key = high.wrapping_add(u32::from(unsafe { Random() }));
-    unsafe { apply_new_encryption_key_to_all_encrypted_data(key) };
-    unsafe { encryption_key_ptr().write_volatile(key) };
+    let high = u32::from(Random()) << 16;
+    let key = high.wrapping_add(u32::from(Random()));
+    {
+        apply_new_encryption_key_to_all_encrypted_data(key)
+    };
+    {
+        encryption_key_ptr().write_volatile(key)
+    };
 }
 
 #[inline]
-unsafe fn warp_flags() -> *mut u8 {
-    unsafe { save2().add(SAVE2_SPECIAL_SAVE_WARP_FLAGS) }
+fn warp_flags() -> crate::global::Link<u8> {
+    save2_bytes().add(SAVE2_SPECIAL_SAVE_WARP_FLAGS)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn UseContinueGameWarp() -> u32 {
-    u32::from(unsafe { warp_flags().read_volatile() } & CONTINUE_GAME_WARP)
+pub fn UseContinueGameWarp() -> u32 {
+    u32::from({ warp_flags().read_volatile() } & CONTINUE_GAME_WARP)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearContinueGameWarpStatus() {
-    let flags = unsafe { warp_flags() };
-    unsafe { flags.write_volatile(flags.read_volatile() & !CONTINUE_GAME_WARP) };
+pub fn ClearContinueGameWarpStatus() {
+    let flags = { warp_flags() };
+    {
+        flags.write_volatile(flags.read_volatile() & !CONTINUE_GAME_WARP)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetContinueGameWarpStatus() {
-    let flags = unsafe { warp_flags() };
-    unsafe { flags.write_volatile(flags.read_volatile() | CONTINUE_GAME_WARP) };
+pub fn SetContinueGameWarpStatus() {
+    let flags = { warp_flags() };
+    {
+        flags.write_volatile(flags.read_volatile() | CONTINUE_GAME_WARP)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetContinueGameWarpStatusToDynamicWarp() {
-    unsafe { SetContinueGameWarpToDynamicWarp(0) };
-    unsafe { SetContinueGameWarpStatus() };
+pub fn SetContinueGameWarpStatusToDynamicWarp() {
+    {
+        SetContinueGameWarpToDynamicWarp(0)
+    };
+    {
+        SetContinueGameWarpStatus()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearContinueGameWarpStatus2() {
-    unsafe { ClearContinueGameWarpStatus() };
+pub fn ClearContinueGameWarpStatus2() {
+    {
+        ClearContinueGameWarpStatus()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SavePlayerParty() {
-    let count = unsafe { (gPlayerPartyCount.as_ptr().cast_const()).read_volatile() };
-    unsafe { save1().add(SAVE1_PLAYER_PARTY_COUNT).write_volatile(count) };
-    unsafe {
+pub fn SavePlayerParty() {
+    let count = { gPlayerPartyCount.read_volatile() };
+    {
+        save1_bytes()
+            .add(SAVE1_PLAYER_PARTY_COUNT)
+            .write_volatile(count)
+    };
+    {
         copy(
-            (&raw const (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
+            crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
                 .cast::<u8>()
-                .cast_mut()))
-                .cast(),
-            save1().add(SAVE1_PLAYER_PARTY),
+                .rom(),
+            save1_bytes().add(SAVE1_PLAYER_PARTY),
             POKEMON_SIZE * PARTY_SIZE,
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadPlayerParty() {
-    let count = unsafe { save1().add(SAVE1_PLAYER_PARTY_COUNT).read_volatile() };
-    unsafe { (gPlayerPartyCount.as_ptr()).write_volatile(count) };
-    unsafe {
+pub fn LoadPlayerParty() {
+    let count = { save1_bytes().add(SAVE1_PLAYER_PARTY_COUNT).read_volatile() };
+    {
+        gPlayerPartyCount.write_volatile(count)
+    };
+    {
         copy(
-            save1().add(SAVE1_PLAYER_PARTY),
-            (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
+            save1_bytes().add(SAVE1_PLAYER_PARTY).rom(),
+            crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
                 .cast::<u8>()
-                .cast_mut()))
                 .cast(),
             POKEMON_SIZE * PARTY_SIZE,
         )
@@ -378,29 +486,25 @@ pub unsafe fn LoadPlayerParty() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SaveObjectEvents() {
-    unsafe {
+pub fn SaveObjectEvents() {
+    {
         copy(
-            (&raw const (*(crate::gl!(&raw @at crate::field_player_avatar::gObjectEvents;)
-                .cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-                .cast(),
-            save1().add(SAVE1_OBJECT_EVENTS),
+            crate::global::Loan::to(crate::gl!(&@at crate::field_player_avatar::gObjectEvents;))
+                .cast::<u8>()
+                .rom(),
+            save1_bytes().add(SAVE1_OBJECT_EVENTS),
             OBJECT_EVENT_SIZE * OBJECT_EVENTS_COUNT,
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadObjectEvents() {
-    unsafe {
+pub fn LoadObjectEvents() {
+    {
         copy(
-            save1().add(SAVE1_OBJECT_EVENTS),
-            (&raw mut (*(crate::gl!(&raw @at crate::field_player_avatar::gObjectEvents;)
-                .cast_const())
-            .cast::<u8>()
-            .cast_mut()))
+            save1_bytes().add(SAVE1_OBJECT_EVENTS).rom(),
+            crate::global::Loan::to(crate::gl!(&@at crate::field_player_avatar::gObjectEvents;))
+                .cast::<u8>()
                 .cast(),
             OBJECT_EVENT_SIZE * OBJECT_EVENTS_COUNT,
         )
@@ -408,92 +512,131 @@ pub unsafe fn LoadObjectEvents() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyPartyAndObjectsToSave() {
-    unsafe { SavePlayerParty() };
-    unsafe { SaveObjectEvents() };
+pub fn CopyPartyAndObjectsToSave() {
+    {
+        SavePlayerParty()
+    };
+    {
+        SaveObjectEvents()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyPartyAndObjectsFromSave() {
-    unsafe { LoadPlayerParty() };
-    unsafe { LoadObjectEvents() };
+pub fn CopyPartyAndObjectsFromSave() {
+    {
+        LoadPlayerParty()
+    };
+    {
+        LoadObjectEvents()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadPlayerBag() {
+pub fn LoadPlayerBag() {
     let loaded = (crate::gl!(&raw gLoadedSaveData)).cast::<u8>();
     for (save_offset, loaded_offset, count) in POCKETS {
-        unsafe {
+        {
             copy(
-                save1().add(save_offset),
-                loaded.add(loaded_offset),
+                save1_bytes().add(save_offset).rom(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(loaded.add(loaded_offset))
+                },
                 count * ITEM_SLOT_SIZE,
             )
         };
     }
-    unsafe {
+    {
         copy(
-            save1().add(SAVE1_MAIL),
-            loaded.add(LOADED_MAIL),
+            save1_bytes().add(SAVE1_MAIL).rom(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(loaded.add(LOADED_MAIL))
+            },
             MAIL_SIZE * MAIL_COUNT,
         )
     };
 
-    let key = unsafe { encryption_key_ptr().read_volatile() };
-    unsafe { (gLastEncryptionKey.as_ptr()).write_volatile(key) };
+    let key = { encryption_key_ptr().read_volatile() };
+    {
+        gLastEncryptionKey.write_volatile(key)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SavePlayerBag() {
+pub fn SavePlayerBag() {
     let loaded = (crate::gl!(&raw gLoadedSaveData).cast_const()).cast::<u8>();
     for (save_offset, loaded_offset, count) in POCKETS {
-        unsafe {
+        {
             copy(
-                loaded.add(loaded_offset),
-                save1().add(save_offset),
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(loaded.add(loaded_offset))
+                },
+                save1_bytes().add(save_offset),
                 count * ITEM_SLOT_SIZE,
             )
         };
     }
-    unsafe {
+    {
         copy(
-            loaded.add(LOADED_MAIL),
-            save1().add(SAVE1_MAIL),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(loaded.add(LOADED_MAIL))
+            },
+            save1_bytes().add(SAVE1_MAIL),
             MAIL_SIZE * MAIL_COUNT,
         )
     };
 
     // The loaded bag is still encrypted with the key from when it was
     // loaded, so re-key it from that old key to the current one.
-    let current = unsafe { encryption_key_ptr().read_volatile() };
-    unsafe {
-        encryption_key_ptr()
-            .write_volatile((gLastEncryptionKey.as_ptr().cast_const()).read_volatile())
+    let current = { encryption_key_ptr().read_volatile() };
+    {
+        encryption_key_ptr().write_volatile(gLastEncryptionKey.read_volatile())
     };
-    unsafe { ApplyNewEncryptionKeyToBagItems(current) };
-    unsafe { encryption_key_ptr().write_volatile(current) };
+    {
+        ApplyNewEncryptionKeyToBagItems(current)
+    };
+    {
+        encryption_key_ptr().write_volatile(current)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToHword(hword: *mut u16, new_key: u32) {
-    let key = unsafe { encryption_key_ptr().read_volatile() };
-    let value = unsafe { hword.read() } ^ key as u16 ^ new_key as u16;
-    unsafe { hword.write(value) };
+pub fn ApplyNewEncryptionKeyToHword(mut hword: crate::global::Loan<'_, u16>, new_key: u32) {
+    let key = { encryption_key_ptr().read_volatile() };
+    let value = { *hword } ^ key as u16 ^ new_key as u16;
+    {
+        *hword = value
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToWord(word: *mut u32, new_key: u32) {
-    let key = unsafe { encryption_key_ptr().read_volatile() };
-    let value = unsafe { word.read() } ^ key ^ new_key;
-    unsafe { word.write(value) };
+pub fn ApplyNewEncryptionKeyToWord(mut word: crate::global::Loan<'_, u32>, new_key: u32) {
+    let key = { encryption_key_ptr().read_volatile() };
+    let value = { *word } ^ key ^ new_key;
+    {
+        *word = value
+    };
 }
 
-unsafe fn apply_new_encryption_key_to_all_encrypted_data(key: u32) {
-    unsafe { ApplyNewEncryptionKeyToGameStats(key) };
-    unsafe { ApplyNewEncryptionKeyToBagItems_(key) };
-    unsafe { ApplyNewEncryptionKeyToBerryPowder(key) };
-    unsafe { ApplyNewEncryptionKeyToWord(save1().add(SAVE1_MONEY).cast(), key) };
-    unsafe { ApplyNewEncryptionKeyToHword(save1().add(SAVE1_COINS).cast(), key) };
+fn apply_new_encryption_key_to_all_encrypted_data(key: u32) {
+    {
+        ApplyNewEncryptionKeyToGameStats(key)
+    };
+    {
+        ApplyNewEncryptionKeyToBagItems_(key)
+    };
+    {
+        ApplyNewEncryptionKeyToBerryPowder(key)
+    };
+    {
+        ApplyNewEncryptionKeyToWord(save1_bytes().add(SAVE1_MONEY).cast(), key)
+    };
+    {
+        ApplyNewEncryptionKeyToHword(save1_bytes().add(SAVE1_COINS).cast(), key)
+    };
 }
 
 #[cfg(test)]
@@ -519,7 +662,9 @@ mod tests {
 
     #[test]
     fn the_heap_can_hold_all_three_blocks_during_the_move() {
-        assert!(SAVEBLOCK2_SIZE + SAVEBLOCK1_SIZE + POKEMON_STORAGE_SIZE <= HEAP_SIZE);
+        assert!(
+            SAVEBLOCK2_SIZE + SAVEBLOCK1_SIZE + POKEMON_STORAGE_SIZE <= crate::malloc::HEAP_SIZE
+        );
     }
 
     #[test]

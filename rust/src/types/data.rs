@@ -13,6 +13,9 @@ pub struct MonCoords {
     pub y_offset: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MonCoords {}
+
 unsafe impl Sync for MonCoords {}
 
 /// `struct TrainerMonNoItemDefaultMoves`
@@ -23,6 +26,9 @@ pub struct TrainerMonNoItemDefaultMoves {
     pub lvl: u8,
     pub species: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMonNoItemDefaultMoves {}
 
 unsafe impl Sync for TrainerMonNoItemDefaultMoves {}
 
@@ -36,6 +42,9 @@ pub struct TrainerMonItemDefaultMoves {
     pub heldItem: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMonItemDefaultMoves {}
+
 unsafe impl Sync for TrainerMonItemDefaultMoves {}
 
 /// `struct TrainerMonNoItemCustomMoves`
@@ -47,6 +56,9 @@ pub struct TrainerMonNoItemCustomMoves {
     pub species: u16,
     pub moves: CArray<u16, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMonNoItemCustomMoves {}
 
 unsafe impl Sync for TrainerMonNoItemCustomMoves {}
 
@@ -61,17 +73,38 @@ pub struct TrainerMonItemCustomMoves {
     pub moves: CArray<u16, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMonItemCustomMoves {}
+
 unsafe impl Sync for TrainerMonItemCustomMoves {}
 
 /// `union TrainerMonPtr`
-#[repr(C)]
+#[repr(transparent)]
 #[derive(Clone, Copy)]
-pub union TrainerMonPtr {
-    pub NoItemDefaultMoves: *mut TrainerMonNoItemDefaultMoves,
-    pub NoItemCustomMoves: *mut TrainerMonNoItemCustomMoves,
-    pub ItemDefaultMoves: *mut TrainerMonItemDefaultMoves,
-    pub ItemCustomMoves: *mut TrainerMonItemCustomMoves,
+pub struct TrainerMonPtr(crate::global::Link<u8>);
+
+#[allow(non_snake_case)]
+impl TrainerMonPtr {
+    #[inline(always)]
+    pub fn NoItemDefaultMoves(self) -> crate::global::Link<TrainerMonNoItemDefaultMoves> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn NoItemCustomMoves(self) -> crate::global::Link<TrainerMonNoItemCustomMoves> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn ItemDefaultMoves(self) -> crate::global::Link<TrainerMonItemDefaultMoves> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn ItemCustomMoves(self) -> crate::global::Link<TrainerMonItemCustomMoves> {
+        self.0.cast()
+    }
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMonPtr {}
 
 unsafe impl Sync for TrainerMonPtr {}
 
@@ -90,6 +123,9 @@ pub struct Trainer {
     pub partySize: u8,
     pub party: TrainerMonPtr,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Trainer {}
 
 unsafe impl Sync for Trainer {}
 

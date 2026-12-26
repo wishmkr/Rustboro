@@ -14,10 +14,13 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_main::{gBattle_BG1_X, gBattle_BG1_Y};
 use crate::berry_fix_program::CB2_InitBerryFixProgram;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 use crate::clear_save_data_screen::CB2_InitClearSaveDataScreen;
@@ -37,6 +40,9 @@ use crate::scanline_effect::{
     ScanlineEffect_InitHBlankDmaTransfer, ScanlineEffect_InitWave, ScanlineEffect_Stop,
 };
 use crate::sound::FadeOutBGM;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -50,42 +56,21 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sAlphaBlendIdx: usize = 0;
@@ -143,75 +128,66 @@ static sVersionBannerRightSpriteTemplate: Table<SpriteTemplate> =
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub(crate) unsafe fn SpriteCB_VersionBannerLeft(sprite: *mut Sprite) {
-    if task_get((*sprite).data[1], 1) != 0 {
-        (*sprite).oam.set_objMode(ST_OAM_OBJ_NORMAL as u32);
-        (*sprite).y = VERSION_BANNER_Y_GOAL;
+pub(crate) fn SpriteCB_VersionBannerLeft(sprite: &crate::global::Global<Sprite>) {
+    if task_get(crate::gl!(sprite.data[1]), 1) != 0 {
+        crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_NORMAL as u32));
+        crate::gl!(sprite.y = VERSION_BANNER_Y_GOAL);
     } else {
-        if (*sprite).y != VERSION_BANNER_Y_GOAL {
-            (*sprite).y += 1;
+        if crate::gl!(sprite.y) != VERSION_BANNER_Y_GOAL {
+            crate::gl!(sprite.y += 1);
         }
-        if (*sprite).data[sAlphaBlendIdx] != 0 {
-            (*sprite).data[sAlphaBlendIdx] -= 1;
+        if crate::gl!(sprite.data[sAlphaBlendIdx]) != 0 {
+            crate::gl!(sprite.data[sAlphaBlendIdx] -= 1);
         }
         SetGpuReg(
             REG_OFFSET_BLDALPHA,
-            gTitleScreenAlphaBlend[(*sprite).data[sAlphaBlendIdx]],
+            gTitleScreenAlphaBlend[crate::gl!(sprite.data[sAlphaBlendIdx])],
         );
     }
 }
-pub(crate) unsafe fn SpriteCB_VersionBannerRight(sprite: *mut Sprite) {
-    if task_get((*sprite).data[1], 1) != 0 {
-        (*sprite).oam.set_objMode(ST_OAM_OBJ_NORMAL as u32);
-        (*sprite).y = VERSION_BANNER_Y_GOAL;
+pub(crate) fn SpriteCB_VersionBannerRight(sprite: &crate::global::Global<Sprite>) {
+    if task_get(crate::gl!(sprite.data[1]), 1) != 0 {
+        crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_NORMAL as u32));
+        crate::gl!(sprite.y = VERSION_BANNER_Y_GOAL);
     } else {
-        if (*sprite).y != VERSION_BANNER_Y_GOAL {
-            (*sprite).y += 1;
+        if crate::gl!(sprite.y) != VERSION_BANNER_Y_GOAL {
+            crate::gl!(sprite.y += 1);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_PressStartCopyrightBanner(sprite: *mut Sprite) {
-    if (*sprite).data[sAnimate] == TRUE as i16 {
+pub(crate) fn SpriteCB_PressStartCopyrightBanner(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sAnimate]) == TRUE as i16 {
         if ({
-            (*sprite).data[sTimer] += 1;
-            (*sprite).data[sTimer]
+            crate::gl!(sprite.data[sTimer] += 1);
+            crate::gl!(sprite.data[sTimer])
         }) as i32
             & 16
             != 0
         {
-            (*sprite).set_invisible(FALSE as u16);
+            crate::gl!(sprite.set_invisible(FALSE as u16));
         } else {
-            (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.set_invisible(TRUE as u16));
         }
     } else {
-        (*sprite).set_invisible(FALSE as u16);
+        crate::gl!(sprite.set_invisible(FALSE as u16));
     }
 }
-unsafe fn CreatePressStartBanner(mut x: i16, y: i16) {
+fn CreatePressStartBanner(mut x: i16, y: i16) {
     let mut spriteId: u8 = 0;
     x -= 64;
     let mut i: u8 = 0;
     while i < NUM_PRESS_START_FRAMES {
         spriteId = CreateSprite(
-            (&raw const *sStartCopyrightBannerSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sStartCopyrightBannerSpriteTemplate),
             x,
             y,
             0,
         );
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), i);
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), i);
         {
             let gl_i0 = sAnimate;
             crate::gl!(gSprites[spriteId].data[gl_i0] = TRUE as i16)
@@ -220,79 +196,77 @@ unsafe fn CreatePressStartBanner(mut x: i16, y: i16) {
         x += 32;
     }
 }
-unsafe fn CreateCopyrightBanner(mut x: i16, y: i16) {
+fn CreateCopyrightBanner(mut x: i16, y: i16) {
     let mut spriteId: u8 = 0;
     x -= 64;
     let mut i: u8 = 0;
     while i < NUM_COPYRIGHT_FRAMES {
         spriteId = CreateSprite(
-            (&raw const *sStartCopyrightBannerSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sStartCopyrightBannerSpriteTemplate),
             x,
             y,
             0,
         );
-        StartSpriteAnim(
-            crate::gl!(&raw gSprites[spriteId]),
-            i + NUM_PRESS_START_FRAMES,
-        );
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), i + NUM_PRESS_START_FRAMES);
         i += 1;
         x += 32;
     }
 }
-pub(crate) unsafe fn SpriteCB_PokemonLogoShine(sprite: *mut Sprite) {
-    if (*sprite).x < 272 {
-        if (*sprite).data[sMode] != SHINE_MODE_SINGLE_NO_BG_COLOR as i16 {
-            if (*sprite).x < 120 {
-                if (*sprite).data[sBgColor] < 31 {
-                    (*sprite).data[sBgColor] += 1;
+pub(crate) fn SpriteCB_PokemonLogoShine(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) < 272 {
+        if crate::gl!(sprite.data[sMode]) != SHINE_MODE_SINGLE_NO_BG_COLOR as i16 {
+            if crate::gl!(sprite.x) < 120 {
+                if crate::gl!(sprite.data[sBgColor]) < 31 {
+                    crate::gl!(sprite.data[sBgColor] += 1);
                 }
-                if (*sprite).data[sBgColor] < 31 {
-                    (*sprite).data[sBgColor] += 1;
+                if crate::gl!(sprite.data[sBgColor]) < 31 {
+                    crate::gl!(sprite.data[sBgColor] += 1);
                 }
             } else {
-                if (*sprite).data[sBgColor] != 0 {
-                    (*sprite).data[sBgColor] -= 1;
+                if crate::gl!(sprite.data[sBgColor]) != 0 {
+                    crate::gl!(sprite.data[sBgColor] -= 1);
                 }
-                if (*sprite).data[sBgColor] != 0 {
-                    (*sprite).data[sBgColor] -= 1;
+                if crate::gl!(sprite.data[sBgColor]) != 0 {
+                    crate::gl!(sprite.data[sBgColor] -= 1);
                 }
             }
-            let backgroundColor: u16 = (((*sprite).data[sBgColor] as u16 & 0x1F) << 10)
-                + (((*sprite).data[sBgColor] as u16 & 0x1F) << 5)
-                + ((*sprite).data[sBgColor] as u16 & 0x1F);
-            if (*sprite).x == 132 || (*sprite).x == 136 || (*sprite).x == 140 || (*sprite).x == 144
+            let backgroundColor: u16 = ((crate::gl!(sprite.data[sBgColor]) as u16 & 0x1F) << 10)
+                + ((crate::gl!(sprite.data[sBgColor]) as u16 & 0x1F) << 5)
+                + (crate::gl!(sprite.data[sBgColor]) as u16 & 0x1F);
+            if crate::gl!(sprite.x) == 132
+                || crate::gl!(sprite.x) == 136
+                || crate::gl!(sprite.x) == 140
+                || crate::gl!(sprite.x) == 144
             {
                 crate::gl!(gPlttBufferFaded[0] = 13304);
             } else {
                 crate::gl!(gPlttBufferFaded[0] = backgroundColor);
             }
         }
-        (*sprite).x += SHINE_SPEED;
+        crate::gl!(sprite.x += SHINE_SPEED);
     } else {
         crate::gl!(gPlttBufferFaded[0] = 0);
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_PokemonLogoShine_Fast(sprite: *mut Sprite) {
-    if (*sprite).x < 272 {
-        (*sprite).x += 8;
+pub(crate) fn SpriteCB_PokemonLogoShine_Fast(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) < 272 {
+        crate::gl!(sprite.x += 8);
     } else {
         DestroySprite(sprite);
     }
 }
-unsafe fn StartPokemonLogoShine(mode: u8) {
+fn StartPokemonLogoShine(mode: u8) {
     let mut spriteId: u8 = 0;
     match mode {
         SHINE_MODE_SINGLE_NO_BG_COLOR | SHINE_MODE_SINGLE => {
             spriteId = CreateSprite(
-                (&raw const *sPokemonLogoShineSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sPokemonLogoShineSpriteTemplate),
                 0,
                 68,
                 0,
             );
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_objMode(ST_OAM_OBJ_WINDOW);
+            crate::gl!(gSprites[spriteId].oam.set_objMode(ST_OAM_OBJ_WINDOW));
             {
                 let gl_i1 = sMode;
                 crate::gl!(gSprites[spriteId].data[gl_i1] = mode as i16)
@@ -300,112 +274,115 @@ unsafe fn StartPokemonLogoShine(mode: u8) {
         }
         SHINE_MODE_DOUBLE => {
             spriteId = CreateSprite(
-                (&raw const *sPokemonLogoShineSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sPokemonLogoShineSpriteTemplate),
                 0,
                 68,
                 0,
             );
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_objMode(ST_OAM_OBJ_WINDOW);
+            crate::gl!(gSprites[spriteId].oam.set_objMode(ST_OAM_OBJ_WINDOW));
             {
                 let gl_i2 = sMode;
                 crate::gl!(gSprites[spriteId].data[gl_i2] = mode as i16)
             };
-            (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+            crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             spriteId = CreateSprite(
-                (&raw const *sPokemonLogoShineSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sPokemonLogoShineSpriteTemplate),
                 0,
                 68,
                 0,
             );
             crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PokemonLogoShine_Fast));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_objMode(ST_OAM_OBJ_WINDOW);
+            crate::gl!(gSprites[spriteId].oam.set_objMode(ST_OAM_OBJ_WINDOW));
             spriteId = CreateSprite(
-                (&raw const *sPokemonLogoShineSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sPokemonLogoShineSpriteTemplate),
                 -80,
                 68,
                 0,
             );
             crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PokemonLogoShine_Fast));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_objMode(ST_OAM_OBJ_WINDOW);
+            crate::gl!(gSprites[spriteId].oam.set_objMode(ST_OAM_OBJ_WINDOW));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn VBlankCB() {
+pub(crate) fn VBlankCB() {
     ScanlineEffect_InitHBlankDmaTransfer();
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
     SetGpuReg(REG_OFFSET_BG1VOFS, gBattle_BG1_Y.get());
 }
-pub unsafe fn CB2_InitTitleScreen() {
+pub fn CB2_InitTitleScreen() {
     'l1: {
         match crate::gl!(gMain.state) {
             1 => {
                 LZ77UnCompVram(
-                    (*(&raw const crate::data::graphics::gTitleScreenPokemonLogoGfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6000000_usize as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gTitleScreenPokemonLogoGfx),
+                    crate::global::Link::<u8>::vram(0x6000000),
                 );
                 LZ77UnCompVram(
-                    (*(&raw const crate::data::graphics::gTitleScreenPokemonLogoTilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6004800_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gTitleScreenPokemonLogoTilemap,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6004800),
                 );
                 LoadPalette(
-                    (*(&raw const crate::data::graphics::gTitleScreenBgPalettes)
-                        .cast::<CArray<u16, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gTitleScreenBgPalettes,
+                        )
+                        .cast()
+                    },
                     0,
                     480,
                 );
                 LZ77UnCompVram(
-                    sTitleScreenRayquazaGfx.as_ptr().cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::first(&sTitleScreenRayquazaGfx),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZ77UnCompVram(
-                    sTitleScreenRayquazaTilemap.as_ptr().cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::first(&sTitleScreenRayquazaTilemap),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LZ77UnCompVram(
-                    sTitleScreenCloudsGfx.as_ptr().cast_mut(),
-                    0x600c000_usize as *mut c_void,
+                    crate::global::Link::first(&sTitleScreenCloudsGfx),
+                    crate::global::Link::<u8>::vram(0x600c000),
                 );
                 LZ77UnCompVram(
-                    (*(&raw const crate::data::graphics::gTitleScreenCloudsTilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d800_usize as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gTitleScreenCloudsTilemap),
+                    crate::global::Link::<u8>::vram(0x600d800),
                 );
                 ScanlineEffect_Stop();
                 ResetTasks();
                 ResetSpriteData();
                 FreeAllSpritePalettes();
                 gReservedSpritePaletteCount.set(9);
-                LoadCompressedSpriteSheet((&raw const sSpriteSheet_EmeraldVersion[0]).cast_mut());
-                LoadCompressedSpriteSheet((&raw const sSpriteSheet_PressStart[0]).cast_mut());
-                LoadCompressedSpriteSheet((&raw const sPokemonLogoShineSpriteSheet[0]).cast_mut());
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(&sSpriteSheet_EmeraldVersion[0])
+                        .link()
+                        .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(&sSpriteSheet_PressStart[0])
+                        .link()
+                        .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(&sPokemonLogoShineSpriteSheet[0])
+                        .link()
+                        .r(),
+                );
                 LoadPalette(
-                    (*(&raw const crate::data::graphics::gTitleScreenEmeraldVersionPal)
-                        .cast::<CArray<u16, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gTitleScreenEmeraldVersionPal,
+                        )
+                        .cast()
+                    },
                     256,
                     32,
                 );
-                LoadSpritePalette((&raw const sSpritePalette_PressStart[0]).cast_mut());
+                LoadSpritePalette(crate::global::Rom::of(&sSpritePalette_PressStart[0]).link());
                 crate::gl!(gMain.state = 2);
             }
             2 => {
@@ -457,7 +434,7 @@ pub unsafe fn CB2_InitTitleScreen() {
                 SetGpuReg(REG_OFFSET_BLDCNT, 0);
                 SetGpuReg(REG_OFFSET_BLDALPHA, 0);
                 SetGpuReg(REG_OFFSET_BLDY, 0);
-                *(PLTT as i32 as usize as *mut u16) = 32767;
+                *crate::global::Link::<u16>::video(PLTT as usize) = 32767;
                 SetGpuReg(0x0, 0);
                 SetGpuReg(REG_OFFSET_BG2CNT, 0);
                 SetGpuReg(REG_OFFSET_BG1CNT, 0);
@@ -471,16 +448,15 @@ pub unsafe fn CB2_InitTitleScreen() {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(
-                                    dmaRegs.at(1),
-                                    VRAM as usize as *mut c_void as usize as u32,
-                                );
-                                volatile_write(dmaRegs.at(2), 0x8100c000);
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1))
+                                    .write_volatile(VRAM as usize as *mut c_void as usize as u32);
+                                dmaRegs.at(2).write_volatile(0x8100c000);
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -489,16 +465,16 @@ pub unsafe fn CB2_InitTitleScreen() {
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(
-                                    dmaRegs.at(1),
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(
                                     OAM as i32 as usize as *mut c_void as usize as u32,
                                 );
-                                volatile_write(dmaRegs.at(2), 0x85000100);
+                                dmaRegs.at(2).write_volatile(0x85000100);
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -507,16 +483,15 @@ pub unsafe fn CB2_InitTitleScreen() {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(
-                                    dmaRegs.at(1),
-                                    83886082_usize as *mut c_void as usize as u32,
-                                );
-                                volatile_write(dmaRegs.at(2), 0x810001ff);
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1))
+                                    .write_volatile(83886082_usize as *mut c_void as usize as u32);
+                                dmaRegs.at(2).write_volatile(0x810001ff);
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -528,13 +503,13 @@ pub unsafe fn CB2_InitTitleScreen() {
         }
     }
 }
-pub(crate) unsafe fn MainCB2() {
+pub(crate) fn MainCB2() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn Task_TitleScreenPhase1(taskId: u8) {
+pub(crate) fn Task_TitleScreenPhase1(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_B_START_SELECT != 0 || task_get(taskId, 1) != 0 {
         task_set(taskId, 1, TRUE as i16);
         task_set(taskId, 0, 0);
@@ -555,7 +530,7 @@ pub(crate) unsafe fn Task_TitleScreenPhase1(taskId: u8) {
         SetGpuReg(REG_OFFSET_BLDALPHA, 16);
         SetGpuReg(REG_OFFSET_BLDY, 0);
         let mut spriteId: u8 = CreateSprite(
-            (&raw const *sVersionBannerLeftSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sVersionBannerLeftSpriteTemplate),
             VERSION_BANNER_LEFT_X,
             VERSION_BANNER_Y,
             0,
@@ -563,7 +538,7 @@ pub(crate) unsafe fn Task_TitleScreenPhase1(taskId: u8) {
         crate::gl!(gSprites[spriteId].data[0] = 64);
         crate::gl!(gSprites[spriteId].data[1] = taskId as i16);
         spriteId = CreateSprite(
-            (&raw const *sVersionBannerRightSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sVersionBannerRightSpriteTemplate),
             VERSION_BANNER_RIGHT_X,
             VERSION_BANNER_Y,
             0,
@@ -573,7 +548,7 @@ pub(crate) unsafe fn Task_TitleScreenPhase1(taskId: u8) {
         task_set_func(taskId, Some(Task_TitleScreenPhase2));
     }
 }
-pub(crate) unsafe fn Task_TitleScreenPhase2(taskId: u8) {
+pub(crate) fn Task_TitleScreenPhase2(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_B_START_SELECT != 0
         || task_get(taskId, tSkipToNext) != 0
     {
@@ -605,7 +580,7 @@ pub(crate) unsafe fn Task_TitleScreenPhase2(taskId: u8) {
     task_set(taskId, 5, 15);
     task_set(taskId, 6, 6);
 }
-pub(crate) unsafe fn Task_TitleScreenPhase3(taskId: u8) {
+pub(crate) fn Task_TitleScreenPhase3(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         || crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0
     {
@@ -648,33 +623,33 @@ pub(crate) unsafe fn Task_TitleScreenPhase3(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn CB2_GoToMainMenu() {
+pub(crate) fn CB2_GoToMainMenu() {
     if UpdatePaletteFade() == 0 {
         SetMainCallback2(Some(CB2_InitMainMenu));
     }
 }
-pub(crate) unsafe fn CB2_GoToCopyrightScreen() {
+pub(crate) fn CB2_GoToCopyrightScreen() {
     if UpdatePaletteFade() == 0 {
         SetMainCallback2(Some(CB2_InitCopyrightScreenAfterTitleScreen));
     }
 }
-pub(crate) unsafe fn CB2_GoToClearSaveDataScreen() {
+pub(crate) fn CB2_GoToClearSaveDataScreen() {
     if UpdatePaletteFade() == 0 {
         SetMainCallback2(Some(CB2_InitClearSaveDataScreen));
     }
 }
-pub(crate) unsafe fn CB2_GoToResetRtcScreen() {
+pub(crate) fn CB2_GoToResetRtcScreen() {
     if UpdatePaletteFade() == 0 {
         SetMainCallback2(Some(CB2_InitResetRtcScreen));
     }
 }
-pub(crate) unsafe fn CB2_GoToBerryFixScreen() {
+pub(crate) fn CB2_GoToBerryFixScreen() {
     if UpdatePaletteFade() == 0 {
         m4aMPlayAllStop();
         SetMainCallback2(Some(CB2_InitBerryFixProgram));
     }
 }
-unsafe fn UpdateLegendaryMarkingColor(frameNum: u8) {
+fn UpdateLegendaryMarkingColor(frameNum: u8) {
     if frameNum as i32 % 4 == 0 {
         let intensity: i32 =
             Cos(frameNum as i16, (0_f32 * 256_f32) as i16) as i32 + (0_f32 * 256_f32) as i16 as i32;
@@ -682,6 +657,6 @@ unsafe fn UpdateLegendaryMarkingColor(frameNum: u8) {
         let g: u32 = 31 - (intensity * 22 / 256) as u32;
         let b: u32 = 12;
         let mut color: u16 = r as u16 | (g as u16) << 5 | (b as u16) << 10;
-        LoadPalette(&raw mut color as *mut c_void, 239, 2);
+        LoadPalette(crate::global::Loan::of(&mut color).cast(), 239, 2);
     }
 }

@@ -13,6 +13,9 @@ pub struct BgTemplate {
     bits_2: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgTemplate {}
+
 impl BgTemplate {
     #[inline(always)]
     pub fn bg(&self) -> u16 {
@@ -71,6 +74,9 @@ impl BgTemplate {
         self.bits_2 = (self.bits_2 & !(0x3ff << 0)) | ((v as u16 & 0x3ff) << 0);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BgTemplate {}
 
 unsafe impl Sync for BgTemplate {}
 

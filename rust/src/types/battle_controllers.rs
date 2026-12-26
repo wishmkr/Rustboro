@@ -12,6 +12,9 @@ pub struct UnusedControllerStruct {
     bits_0: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UnusedControllerStruct {}
+
 impl UnusedControllerStruct {
     #[inline(always)]
     pub fn unk(&self) -> u8 {
@@ -31,6 +34,9 @@ impl UnusedControllerStruct {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for UnusedControllerStruct {}
+
 unsafe impl Sync for UnusedControllerStruct {}
 
 /// `struct HpAndStatus`
@@ -40,6 +46,9 @@ pub struct HpAndStatus {
     pub hp: u16,
     pub status: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HpAndStatus {}
 
 unsafe impl Sync for HpAndStatus {}
 
@@ -51,6 +60,9 @@ pub struct MovePPInfo {
     pub pp: CArray<u8, 4>,
     pub ppBonuses: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MovePPInfo {}
 
 unsafe impl Sync for MovePPInfo {}
 
@@ -64,6 +76,9 @@ pub struct ChooseMoveStruct {
     pub species: u16,
     pub monTypes: CArray<u8, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ChooseMoveStruct {}
 
 unsafe impl Sync for ChooseMoveStruct {}
 

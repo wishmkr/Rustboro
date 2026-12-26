@@ -9,11 +9,14 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ScanlineEffectParams {
-    pub dmaDest: *mut core::ffi::c_void,
+    pub dmaDest: crate::global::Link<u8>,
     pub dmaControl: u32,
     pub initState: u8,
     pub unused9: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScanlineEffectParams {}
 
 unsafe impl Sync for ScanlineEffectParams {}
 
@@ -21,16 +24,19 @@ unsafe impl Sync for ScanlineEffectParams {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ScanlineEffect {
-    pub dmaSrcBuffers: CArray<*mut core::ffi::c_void, 2>,
-    pub dmaDest: *mut core::ffi::c_void,
+    pub dmaSrcBuffers: CArray<crate::global::Link<u8>, 2>,
+    pub dmaDest: crate::global::Link<u8>,
     pub dmaControl: u32,
-    pub setFirstScanlineReg: Option<unsafe fn()>,
+    pub setFirstScanlineReg: Option<fn()>,
     pub srcBuffer: u8,
     pub state: u8,
     pub unused16: u8,
     pub unused17: u8,
     pub waveTaskId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScanlineEffect {}
 
 unsafe impl Sync for ScanlineEffect {}
 

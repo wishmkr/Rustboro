@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TilesPal {
-    pub tiles: *mut u8,
-    pub pal: *mut u16,
+    pub tiles: crate::global::Link<u8>,
+    pub pal: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TilesPal {}
 
 unsafe impl Sync for TilesPal {}
 

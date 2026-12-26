@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct DecorationInventory {
-    pub items: *mut u8,
+    pub items: crate::global::Link<u8>,
     pub size: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DecorationInventory {}
 
 unsafe impl Sync for DecorationInventory {}
 

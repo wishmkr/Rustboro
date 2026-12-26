@@ -47,42 +47,44 @@ const RUBY_USA_GAME_CODE: u32 = u32::from_le_bytes(*b"AXVE");
 const MAXIMUM_IMAGE_SIZE_U32S: u32 = 0x4000;
 const MULTIBOOT_LOAD_ADDR: u32 = 0x0200_0000; // EWRAM_START
 
-const REG_IE: *mut u16 = 0x0400_0200 as *mut u16;
-const REG_IF: *mut u16 = 0x0400_0202 as *mut u16;
-const REG_IME: *mut u16 = 0x0400_0208 as *mut u16;
-const REG_VCOUNT: *const u16 = 0x0400_0006 as *const u16;
-const REG_RCNT: *mut u16 = 0x0400_0134 as *mut u16;
-const REG_JOYCNT: *mut u16 = 0x0400_0140 as *mut u16;
-const REG_JOY_RECV: *mut u32 = 0x0400_0150 as *mut u32;
-const REG_JOY_TRANS: *mut u32 = 0x0400_0154 as *mut u32;
-const REG_JOYSTAT: *mut u16 = 0x0400_0158 as *mut u16;
+const REG_IE: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0200 as usize);
+const REG_IF: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0202 as usize);
+const REG_IME: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0208 as usize);
+const REG_VCOUNT: crate::global::Rom<u16> =
+    crate::global::Link::<u16>::io(0x0400_0006 as usize).rom();
+const REG_RCNT: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0134 as usize);
+const REG_JOYCNT: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0140 as usize);
+const REG_JOY_RECV: crate::global::Link<u32> = crate::global::Link::<u32>::io(0x0400_0150 as usize);
+const REG_JOY_TRANS: crate::global::Link<u32> =
+    crate::global::Link::<u32>::io(0x0400_0154 as usize);
+const REG_JOYSTAT: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0158 as usize);
 const INTR_FLAG_SERIAL: u16 = 0x80;
 
-type Handler = unsafe fn(*mut u8, u32);
+type Handler = fn(crate::global::Link<u8>, u32);
 
-unsafe fn get8(mb: *mut u8, off: usize) -> u8 {
-    unsafe { mb.add(off).read_volatile() }
+fn get8(mb: crate::global::Loan<'_, u8>, off: usize) -> u8 {
+    mb.add(off).read_volatile()
 }
-unsafe fn set8(mb: *mut u8, off: usize, v: u8) {
-    unsafe { mb.add(off).write_volatile(v) }
+fn set8(mb: crate::global::Loan<'_, u8>, off: usize, v: u8) {
+    mb.add(off).write_volatile(v)
 }
-unsafe fn get16(mb: *mut u8, off: usize) -> u16 {
-    unsafe { mb.add(off).cast::<u16>().read_volatile() }
+fn get16(mb: crate::global::Loan<'_, u8>, off: usize) -> u16 {
+    mb.add(off).cast::<u16>().read_volatile()
 }
-unsafe fn set16(mb: *mut u8, off: usize, v: u16) {
-    unsafe { mb.add(off).cast::<u16>().write_volatile(v) }
+fn set16(mb: crate::global::Loan<'_, u8>, off: usize, v: u16) {
+    mb.add(off).cast::<u16>().write_volatile(v)
 }
-unsafe fn get32(mb: *mut u8, off: usize) -> u32 {
-    unsafe { mb.add(off).cast::<u32>().read_volatile() }
+fn get32(mb: crate::global::Loan<'_, u8>, off: usize) -> u32 {
+    mb.add(off).cast::<u32>().read_volatile()
 }
-unsafe fn set32(mb: *mut u8, off: usize, v: u32) {
-    unsafe { mb.add(off).cast::<u32>().write_volatile(v) }
+fn set32(mb: crate::global::Loan<'_, u8>, off: usize, v: u32) {
+    mb.add(off).cast::<u32>().write_volatile(v)
 }
-unsafe fn wr16(reg: *mut u16, v: u16) {
-    unsafe { crate::c::volatile_write(reg, v) }
+fn wr16(reg: crate::global::Loan<'_, u16>, v: u16) {
+    reg.write_volatile(v)
 }
-unsafe fn wr32(reg: *mut u32, v: u32) {
-    unsafe { crate::c::volatile_write(reg, v) }
+fn wr32(reg: crate::global::Loan<'_, u32>, v: u32) {
+    reg.write_volatile(v)
 }
 
 /// `GameCubeMultiBoot_Hash`: 32 rounds of a CRC-like shift/xor.
@@ -100,8 +102,8 @@ fn hash(value: u32, data: u32) -> u32 {
 
 /// `void GameCubeMultiBoot_Main(struct GameCubeMultiBoot *mb)`, once a frame.
 #[unsafe(no_mangle)]
-pub unsafe fn GameCubeMultiBoot_Main(mb: *mut u8) {
-    unsafe {
+pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
+    {
         // The assembly branches to Init on the carry flag left by these
         // counters: always when there is no handler yet, and when counter1
         // has reached 11 frames without a serial interrupt resetting it.
@@ -139,9 +141,24 @@ pub unsafe fn GameCubeMultiBoot_Main(mb: *mut u8) {
             let mut left = LOGO_LENGTH;
             let mut matched = true;
             while left != 0 {
-                let (a, b) = (theirs.read_volatile(), ours.read_volatile());
-                theirs = theirs.add(1);
-                ours = ours.add(1);
+                let (a, b) = (
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        theirs.read_volatile()
+                    },
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        ours.read_volatile()
+                    },
+                );
+                theirs = unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    theirs.add(1)
+                };
+                ours = unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    ours.add(1)
+                };
                 if a != b {
                     matched = false;
                     break;
@@ -150,8 +167,20 @@ pub unsafe fn GameCubeMultiBoot_Main(mb: *mut u8) {
             }
             if matched {
                 // and the first three bytes of the word after it
-                let (a, b) = (theirs.read_volatile(), ours.read_volatile());
-                theirs = theirs.add(1);
+                let (a, b) = (
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        theirs.read_volatile()
+                    },
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        ours.read_volatile()
+                    },
+                );
+                theirs = unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    theirs.add(1)
+                };
                 matched = (a ^ b) >> 8 == 0;
                 set32(mb, BASE_DEST_PTR, theirs as u32);
             }
@@ -173,8 +202,15 @@ pub unsafe fn GameCubeMultiBoot_Main(mb: *mut u8) {
         let mut session = get32(mb, SESSION_KEY);
         while p < cur {
             let word = p as *mut u32;
-            let plain = (word.read_volatile() ^ session).wrapping_add(h);
-            word.write_volatile(plain);
+            let plain = (unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                word.read_volatile()
+            } ^ session)
+                .wrapping_add(h);
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                word.write_volatile(plain)
+            };
             p += 4;
             h = hash(h, plain);
             session = session.wrapping_mul(KAWA).wrapping_add(1);
@@ -215,21 +251,24 @@ pub unsafe fn GameCubeMultiBoot_Main(mb: *mut u8) {
 /// jump (in ARM state) past the received image's header; never returns
 /// when an image is ready.
 #[unsafe(no_mangle)]
-pub unsafe fn GameCubeMultiBoot_ExecuteProgram(mb: *mut u8) {
-    unsafe {
+pub fn GameCubeMultiBoot_ExecuteProgram(mb: crate::global::Loan<'_, u8>) {
+    {
         if get8(mb, MBPROGRESS) != MBPROGRESS_READY_TO_BOOT {
             return;
         }
         wr16(REG_IME, 0);
-        let entry: unsafe fn() -> ! = core::mem::transmute((MULTIBOOT_LOAD_ADDR + 0xC0) as usize);
+        let entry: fn() -> ! = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute((MULTIBOOT_LOAD_ADDR + 0xC0) as usize)
+        };
         entry();
     }
 }
 
 /// `void GameCubeMultiBoot_Init(struct GameCubeMultiBoot *mb)`
 #[unsafe(no_mangle)]
-pub unsafe fn GameCubeMultiBoot_Init(mb: *mut u8) {
-    unsafe {
+pub fn GameCubeMultiBoot_Init(mb: crate::global::Loan<'_, u8>) {
+    {
         let ime = REG_IME.read_volatile();
         wr16(REG_IME, 0);
         // Until the first command is a device reset, every interrupt stops.
@@ -262,8 +301,8 @@ pub unsafe fn GameCubeMultiBoot_Init(mb: *mut u8) {
 
 /// `void GameCubeMultiBoot_Quit(void)`
 #[unsafe(no_mangle)]
-pub unsafe fn GameCubeMultiBoot_Quit() {
-    unsafe {
+pub fn GameCubeMultiBoot_Quit() {
+    {
         let ime = REG_IME.read_volatile();
         wr16(REG_IME, 0);
         wr16(REG_JOYCNT, 0x7);
@@ -276,8 +315,8 @@ pub unsafe fn GameCubeMultiBoot_Quit() {
 
 /// `void GameCubeMultiBoot_HandleSerialInterrupt(struct GameCubeMultiBoot *mb)`
 #[unsafe(no_mangle)]
-pub unsafe fn GameCubeMultiBoot_HandleSerialInterrupt(mb: *mut u8) {
-    unsafe {
+pub fn GameCubeMultiBoot_HandleSerialInterrupt(mb: crate::global::Link<u8>) {
+    {
         // Acknowledge reset/receive/send.
         let joycnt = u32::from(REG_JOYCNT.read_volatile());
         wr16(REG_JOYCNT, joycnt as u16);
@@ -291,7 +330,10 @@ pub unsafe fn GameCubeMultiBoot_HandleSerialInterrupt(mb: *mut u8) {
             return;
         }
         // flags >> 1: bit 0 = receive complete, bit 1 = send complete
-        let step: Handler = core::mem::transmute(handler as usize);
+        let step: Handler = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute(handler as usize)
+        };
         step(mb, joycnt >> 1);
     }
 }
@@ -305,31 +347,34 @@ fn sent(flags: u32) -> bool {
 }
 
 /// Next step: `handler`, and note the scanline (entropy for the keys).
-unsafe fn set_handler(mb: *mut u8, handler: Option<Handler>) {
-    unsafe {
+fn set_handler(mb: crate::global::Loan<'_, u8>, handler: Option<Handler>) {
+    {
         set32(
             mb,
             SERIAL_INTR_HANDLER,
             handler.map_or(0, |h| h as usize as u32),
         );
-        set8(mb, SAVEDVCOUNT, REG_VCOUNT.read_volatile() as u8);
+        set8(mb, SAVEDVCOUNT, unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            REG_VCOUNT.as_ptr().read_volatile()
+        } as u8);
     }
 }
 
 /// `GcMbIntrHandler_Stop`: no more commands until Init.
-unsafe fn stop(mb: *mut u8) {
-    unsafe {
+fn stop(mb: crate::global::Loan<'_, u8>) {
+    {
         wr16(REG_JOYSTAT, 0);
         set_handler(mb, None);
     }
 }
 
-unsafe fn handler_stop(mb: *mut u8, _flags: u32) {
-    unsafe { stop(mb) }
+fn handler_stop(mb: crate::global::Loan<'_, u8>, _flags: u32) {
+    stop(mb)
 }
 
-unsafe fn begin_handshake(mb: *mut u8) {
-    unsafe {
+fn begin_handshake(mb: crate::global::Loan<'_, u8>) {
+    {
         let _ = REG_JOY_RECV.read_volatile(); // throw away anything received
         wr32(REG_JOY_TRANS, RUBY_USA_GAME_CODE);
         wr16(REG_JOYSTAT, 0x10);
@@ -344,8 +389,8 @@ unsafe fn begin_handshake(mb: *mut u8) {
     }
 }
 
-unsafe fn handler_check_game_code_sent(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_game_code_sent(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !sent(flags) {
             stop(mb);
         } else if received(flags) {
@@ -356,8 +401,8 @@ unsafe fn handler_check_game_code_sent(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn handler_check_handshake_response(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_handshake_response(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !received(flags) {
             stop(mb);
         } else {
@@ -366,8 +411,8 @@ unsafe fn handler_check_handshake_response(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn check_handshake_response(mb: *mut u8) {
-    unsafe {
+fn check_handshake_response(mb: crate::global::Loan<'_, u8>) {
+    {
         if REG_JOY_RECV.read_volatile() != RUBY_USA_GAME_CODE {
             stop(mb);
             return;
@@ -377,8 +422,8 @@ unsafe fn check_handshake_response(mb: *mut u8) {
     }
 }
 
-unsafe fn handler_receive_key_a(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_receive_key_a(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !received(flags) {
             stop(mb);
             return;
@@ -404,8 +449,8 @@ unsafe fn handler_receive_key_a(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn handler_check_key_b_sent(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_key_b_sent(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !sent(flags) {
             stop(mb);
         } else if received(flags) {
@@ -416,8 +461,8 @@ unsafe fn handler_check_key_b_sent(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn handler_check_image_size_response(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_image_size_response(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !received(flags) {
             stop(mb);
         } else {
@@ -426,8 +471,8 @@ unsafe fn handler_check_image_size_response(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn check_image_size_response(mb: *mut u8) {
-    unsafe {
+fn check_image_size_response(mb: crate::global::Loan<'_, u8>) {
+    {
         let size = REG_JOY_RECV.read_volatile();
         if size >= MAXIMUM_IMAGE_SIZE_U32S {
             stop(mb);
@@ -448,29 +493,35 @@ unsafe fn check_image_size_response(mb: *mut u8) {
     }
 }
 
-unsafe fn handler_check_image_response(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_image_response(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !received(flags) {
             stop(mb);
             return;
         }
         let dest = get32(mb, CUR_DEST_PTR);
         wr16(REG_JOYSTAT, (((dest & 4) + 8) << 2) as u16);
-        (dest as *mut u32).write_volatile(REG_JOY_RECV.read_volatile());
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (dest as *mut u32).write_volatile(REG_JOY_RECV.read_volatile())
+        };
         set32(mb, CUR_DEST_PTR, dest + 4);
         let left = get16(mb, IMAGE_SIZE).wrapping_sub(1);
         set16(mb, IMAGE_SIZE, left);
         if left != 0 {
             // keep this handler
-            set8(mb, SAVEDVCOUNT, REG_VCOUNT.read_volatile() as u8);
+            set8(mb, SAVEDVCOUNT, unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                REG_VCOUNT.as_ptr().read_volatile()
+            } as u8);
             return;
         }
         send_counter2(mb);
     }
 }
 
-unsafe fn send_counter2(mb: *mut u8) {
-    unsafe {
+fn send_counter2(mb: crate::global::Loan<'_, u8>) {
+    {
         wr32(
             REG_JOY_TRANS,
             (u32::from(get8(mb, COUNTER2)) << 8).wrapping_add(MAGIC_COUNTER2),
@@ -479,8 +530,8 @@ unsafe fn send_counter2(mb: *mut u8) {
     }
 }
 
-unsafe fn handler_check_counter2_sent(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_counter2_sent(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !sent(flags) {
             stop(mb);
             return;
@@ -496,8 +547,8 @@ unsafe fn handler_check_counter2_sent(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn handler_check_key_c_derivation_sent(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_key_c_derivation_sent(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !sent(flags) {
             stop(mb);
         } else if received(flags) {
@@ -508,8 +559,8 @@ unsafe fn handler_check_key_c_derivation_sent(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn handler_check_boot_key_response(mb: *mut u8, flags: u32) {
-    unsafe {
+fn handler_check_boot_key_response(mb: crate::global::Loan<'_, u8>, flags: u32) {
+    {
         if !received(flags) {
             stop(mb);
         } else {
@@ -518,8 +569,8 @@ unsafe fn handler_check_boot_key_response(mb: *mut u8, flags: u32) {
     }
 }
 
-unsafe fn check_boot_key_response(mb: *mut u8) {
-    unsafe {
+fn check_boot_key_response(mb: crate::global::Loan<'_, u8>) {
+    {
         let key = REG_JOY_RECV.read_volatile();
         if key >> 24 != MAGIC_BOOTKEY {
             stop(mb);

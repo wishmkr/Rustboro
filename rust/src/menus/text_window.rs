@@ -1,8 +1,6 @@
 //! Text window frames: the 20 selectable border styles, the message box, and
 //! the helpers that draw a border around a window on its background.
 
-use core::ffi::c_void;
-
 use crate::bg::{FillBgTilemapBufferRect, LoadBgTiles};
 use crate::ffi::{RomBytes, RomPtr};
 use crate::load_save::gSaveBlock2Ptr;
@@ -22,9 +20,9 @@ const SB2_OPTIONS: usize = 0x14;
 
 /// `LoadPalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadPalette(a0: *const c_void, a1: u16, a2: u16) {
-    unsafe {
-        crate::palette::LoadPalette(a0 as _, a1, a2);
+fn LoadPalette(a0: crate::global::Loan<'_, u8>, a1: u16, a2: u16) {
+    {
+        crate::palette::LoadPalette(a0.cast(), a1, a2);
     }
 }
 
@@ -100,40 +98,96 @@ fn frame(id: usize) -> &'static TilesPal {
     &WINDOW_FRAMES[id % WINDOW_FRAMES_COUNT]
 }
 
-unsafe fn user_frame_type() -> usize {
-    let sb2 = unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read()
-            .cast::<u8>()
+fn user_frame_type() -> usize {
+    let sb2 = { gSaveBlock2Ptr.link().cast::<u8>() };
+    let options = {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        sb2.add(SB2_OPTIONS).cast::<u16>().read()
     };
-    let options = unsafe { sb2.add(SB2_OPTIONS).cast::<u16>().read() };
     usize::from((options >> 3) & 0x1f)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetWindowFrameTilesPal(id: u8) -> *const TilesPal {
+pub fn GetWindowFrameTilesPal(id: u8) -> crate::global::Rom<TilesPal> {
     let id = usize::from(id);
     if id >= WINDOW_FRAMES_COUNT {
-        frame(0)
+        unsafe {
+            // SAFETY: a table in ROM.
+            crate::global::Rom::new(frame(0))
+        }
     } else {
-        frame(id)
+        unsafe {
+            // SAFETY: a table in ROM.
+            crate::global::Rom::new(frame(id))
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadMessageBoxGfx(window_id: u8, dest_offset: u16, pal_offset: u8) {
-    let bg = unsafe { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
-    unsafe {
+pub fn LoadMessageBoxGfx(window_id: u8, dest_offset: u16, pal_offset: u8) {
+    let bg = { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
+    {
         LoadBgTiles(
             bg,
-            (&raw const (*(&raw const crate::data::graphics::gMessageBox_Gfx).cast::<u8>())).cast(),
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(
+                        (&raw const (*crate::c::view::<u8, _>(
+                            &crate::data::graphics::gMessageBox_Gfx,
+                        )))
+                            .cast(),
+                    )
+                }
+            },
             0x1c0,
             dest_offset,
         )
     };
-    unsafe {
+    LoadPalette(
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((GetOverworldTextboxPalettePtr()).as_ptr().cast())
+            }
+        },
+        u16::from(pal_offset),
+        PLTT_SIZE_4BPP,
+    );
+}
+
+#[unsafe(no_mangle)]
+pub fn LoadUserWindowBorderGfx_(window_id: u8, dest_offset: u16, pal_offset: u8) {
+    {
+        LoadUserWindowBorderGfx(window_id, dest_offset, pal_offset)
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn LoadWindowGfx(window_id: u8, frame_id: u8, dest_offset: u16, pal_offset: u8) {
+    // The original indexes without a bounds check; ids come from the options
+    // menu, which never exceeds the table.
+    let frame = frame(usize::from(frame_id));
+    let bg = { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
+    {
+        LoadBgTiles(
+            bg,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(frame.tiles.0.cast())
+            },
+            0x120,
+            dest_offset,
+        )
+    };
+    {
         LoadPalette(
-            GetOverworldTextboxPalettePtr().cast(),
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(frame.pal.0.cast_mut().cast())
+                }
+            },
             u16::from(pal_offset),
             PLTT_SIZE_4BPP,
         )
@@ -141,24 +195,11 @@ pub unsafe fn LoadMessageBoxGfx(window_id: u8, dest_offset: u16, pal_offset: u8)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadUserWindowBorderGfx_(window_id: u8, dest_offset: u16, pal_offset: u8) {
-    unsafe { LoadUserWindowBorderGfx(window_id, dest_offset, pal_offset) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn LoadWindowGfx(window_id: u8, frame_id: u8, dest_offset: u16, pal_offset: u8) {
-    // The original indexes without a bounds check; ids come from the options
-    // menu, which never exceeds the table.
-    let frame = frame(usize::from(frame_id));
-    let bg = unsafe { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
-    unsafe { LoadBgTiles(bg, frame.tiles.0.cast(), 0x120, dest_offset) };
-    unsafe { LoadPalette(frame.pal.0.cast(), u16::from(pal_offset), PLTT_SIZE_4BPP) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn LoadUserWindowBorderGfx(window_id: u8, dest_offset: u16, pal_offset: u8) {
-    let frame_type = unsafe { user_frame_type() } as u8;
-    unsafe { LoadWindowGfx(window_id, frame_type, dest_offset, pal_offset) };
+pub fn LoadUserWindowBorderGfx(window_id: u8, dest_offset: u16, pal_offset: u8) {
+    let frame_type = { user_frame_type() } as u8;
+    {
+        LoadWindowGfx(window_id, frame_type, dest_offset, pal_offset)
+    };
 }
 
 struct Rect {
@@ -169,8 +210,11 @@ struct Rect {
     height: u16,
 }
 
-unsafe fn window_rect(window_id: u8) -> Rect {
-    unsafe {
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Rect {}
+
+fn window_rect(window_id: u8) -> Rect {
+    {
         Rect {
             bg: GetWindowAttribute(window_id, WINDOW_BG) as u8,
             left: GetWindowAttribute(window_id, WINDOW_TILEMAP_LEFT) as u16,
@@ -183,8 +227,8 @@ unsafe fn window_rect(window_id: u8) -> Rect {
 
 /// Draws the nine border pieces (the centre, tile 4, is skipped). `inset`
 /// selects whether the border sits outside the window or on its edge.
-unsafe fn draw_border(window_id: u8, tile_num: u16, pal_num: u8, inset: bool) {
-    let r = unsafe { window_rect(window_id) };
+fn draw_border(window_id: u8, tile_num: u16, pal_num: u8, inset: bool) {
+    let r = { window_rect(window_id) };
     let (x0, y0, inner_w, inner_h) = if inset {
         (
             r.left,
@@ -215,7 +259,7 @@ unsafe fn draw_border(window_id: u8, tile_num: u16, pal_num: u8, inset: bool) {
         (8, x2, y2, 1, 1),
     ];
     for (tile, x, y, w, h) in pieces {
-        unsafe {
+        {
             FillBgTilemapBufferRect(
                 r.bg,
                 tile_num.wrapping_add(tile),
@@ -230,19 +274,23 @@ unsafe fn draw_border(window_id: u8, tile_num: u16, pal_num: u8, inset: bool) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DrawTextBorderOuter(window_id: u8, tile_num: u16, pal_num: u8) {
-    unsafe { draw_border(window_id, tile_num, pal_num, false) };
+pub fn DrawTextBorderOuter(window_id: u8, tile_num: u16, pal_num: u8) {
+    {
+        draw_border(window_id, tile_num, pal_num, false)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DrawTextBorderInner(window_id: u8, tile_num: u16, pal_num: u8) {
-    unsafe { draw_border(window_id, tile_num, pal_num, true) };
+pub fn DrawTextBorderInner(window_id: u8, tile_num: u16, pal_num: u8) {
+    {
+        draw_border(window_id, tile_num, pal_num, true)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn rbox_fill_rectangle(window_id: u8) {
-    let r = unsafe { window_rect(window_id) };
-    unsafe {
+pub fn rbox_fill_rectangle(window_id: u8) {
+    let r = { window_rect(window_id) };
+    {
         FillBgTilemapBufferRect(
             r.bg,
             0,
@@ -256,24 +304,52 @@ pub unsafe fn rbox_fill_rectangle(window_id: u8) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetTextWindowPalette(id: u8) -> *const u16 {
+pub fn GetTextWindowPalette(id: u8) -> crate::global::Rom<u16> {
     let index = if id < 4 { usize::from(id) } else { 4 };
-    unsafe { TEXT_WINDOW_PALETTES.as_ptr().add(index * 32).cast() }
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(TEXT_WINDOW_PALETTES.as_ptr().add(index * 32).cast())
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetOverworldTextboxPalettePtr() -> *const u16 {
-    &raw const (*(&raw const crate::data::graphics::gMessageBox_Pal).cast::<u16>())
+pub fn GetOverworldTextboxPalettePtr() -> crate::global::Rom<u16> {
+    crate::global::Rom::of(crate::c::view::<u16, _>(
+        &crate::data::graphics::gMessageBox_Pal,
+    ))
 }
 
 /// `LoadUserWindowBorderGfx` for a background instead of a window on it.
 #[unsafe(no_mangle)]
-pub unsafe fn LoadUserWindowBorderGfxOnBg(bg: u8, dest_offset: u16, pal_offset: u8) {
-    let frame_type = unsafe { user_frame_type() };
-    unsafe { LoadBgTiles(bg, frame(frame_type).tiles.0.cast(), 0x120, dest_offset) };
-    let tiles_pal = unsafe { GetWindowFrameTilesPal(frame_type as u8) };
-    let pal = unsafe { (*tiles_pal).pal.0 };
-    unsafe { LoadPalette(pal.cast(), u16::from(pal_offset), PLTT_SIZE_4BPP) };
+pub fn LoadUserWindowBorderGfxOnBg(bg: u8, dest_offset: u16, pal_offset: u8) {
+    let frame_type = { user_frame_type() };
+    {
+        LoadBgTiles(
+            bg,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(frame(frame_type).tiles.0.cast())
+            },
+            0x120,
+            dest_offset,
+        )
+    };
+    let tiles_pal = { GetWindowFrameTilesPal(frame_type as u8) };
+    let pal = { (*tiles_pal).pal.0 };
+    {
+        LoadPalette(
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(pal.cast_mut().cast())
+                }
+            },
+            u16::from(pal_offset),
+            PLTT_SIZE_4BPP,
+        )
+    };
 }
 
 #[cfg(test)]
@@ -290,17 +366,17 @@ mod tests {
 
     #[test]
     fn out_of_range_frames_fall_back_to_the_first() {
-        let first = unsafe { GetWindowFrameTilesPal(0) };
-        assert_eq!(unsafe { GetWindowFrameTilesPal(20) }, first);
-        assert_eq!(unsafe { GetWindowFrameTilesPal(255) }, first);
-        assert_ne!(unsafe { GetWindowFrameTilesPal(19) }, first);
+        let first = { GetWindowFrameTilesPal(0) };
+        assert_eq!({ GetWindowFrameTilesPal(20) }, first);
+        assert_eq!({ GetWindowFrameTilesPal(255) }, first);
+        assert_ne!({ GetWindowFrameTilesPal(19) }, first);
     }
 
     #[test]
     fn text_palettes_are_sixteen_colours_apart() {
         let base = TEXT_WINDOW_PALETTES.as_ptr() as usize;
         for (id, index) in [(0u8, 0usize), (1, 1), (3, 3), (4, 4), (9, 4)] {
-            let pal = unsafe { GetTextWindowPalette(id) } as usize;
+            let pal = ({ GetTextWindowPalette(id) }).as_ptr() as usize;
             assert_eq!(pal - base, index * 32);
         }
     }

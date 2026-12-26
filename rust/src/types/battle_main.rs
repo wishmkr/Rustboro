@@ -13,6 +13,9 @@ pub struct TrainerMoney {
     pub value: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerMoney {}
+
 unsafe impl Sync for TrainerMoney {}
 
 /// `struct MultiPartnerMenuPokemon`
@@ -30,6 +33,9 @@ pub struct MultiPartnerMenuPokemon {
     pub gender: u8,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MultiPartnerMenuPokemon {}
 
 unsafe impl Sync for MultiPartnerMenuPokemon {}
 

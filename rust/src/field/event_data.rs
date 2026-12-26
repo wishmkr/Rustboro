@@ -11,10 +11,9 @@
 //! | vars `0x8000..=0x8015` | special variables (`gSpecialVar_*`) | globals, reached through `gSpecialVars` |
 //!
 //! [`flag_get`], [`flag_set`], [`var_get`], [`var_set`] and the rest are the
-//! safe API: they ignore ids outside the table above. The C names
-//! (`FlagGet`, `VarSet`...) keep C's behaviour for any id, including
-//! reading and writing past the end of the save's tables for invalid ones,
-//! so that the game behaves exactly as before for code that still calls them.
+//! safe API: they ignore ids outside the table above, where C read and wrote
+//! past the end of the save's tables. The C names (`FlagGet`, `VarSet`...)
+//! forward to them.
 //!
 //! The `gSpecialVar_*` globals themselves are defined in [`crate::ffi`]: a
 //! crate can define each `no_mangle` symbol only once and nearly every
@@ -22,6 +21,7 @@
 
 use crate::c::CArray;
 use crate::global::Global;
+use crate::pokedex::ResetPokedexScrollPositions;
 use crate::save_blocks::{save_block1, save_block2};
 
 const SPECIAL_FLAGS_START: u16 = 0x4000;
@@ -75,14 +75,6 @@ const RESET_RTC_VAR_VALUE: u16 = 0x920;
 static SPECIAL_FLAGS: Global<CArray<u8, { NUM_SPECIAL_FLAGS as usize / 8 }>> =
     Global::new(CArray([0; NUM_SPECIAL_FLAGS as usize / 8]));
 
-/// `ResetPokedexScrollPositions` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokedexScrollPositions() {
-    {
-        crate::pokedex::ResetPokedexScrollPositions();
-    }
-}
-
 // -------------------------------------------------------------------- flags
 
 /// Where a flag is kept.
@@ -113,7 +105,7 @@ fn update_flag_byte(byte: FlagByte, f: impl FnOnce(u8) -> u8) {
     match byte {
         // SAFETY: the save blocks are set up at boot; the borrow ends here.
         FlagByte::Saved(i) => {
-            let flags = &mut unsafe { save_block1() }.flags;
+            let flags = &mut { save_block1() }.flags;
             flags[i] = f(flags[i]);
         }
         FlagByte::Special(i) => {
@@ -128,7 +120,7 @@ fn update_flag_byte(byte: FlagByte, f: impl FnOnce(u8) -> u8) {
 fn read_flag_byte(byte: FlagByte) -> u8 {
     match byte {
         // SAFETY: as in update_flag_byte.
-        FlagByte::Saved(i) => unsafe { save_block1() }.flags[i],
+        FlagByte::Saved(i) => { save_block1() }.flags[i],
         FlagByte::Special(i) => SPECIAL_FLAGS.get()[i],
     }
 }
@@ -180,12 +172,17 @@ fn special_vars() -> *const *mut u16 {
     crate::asmdata::gSpecialVars.cast()
 }
 
-fn var_ptr(slot: VarSlot) -> *mut u16 {
+fn var_ptr(slot: VarSlot) -> crate::global::Link<u16> {
     match slot {
         // SAFETY: the save blocks are set up at boot; no reference is kept.
-        VarSlot::Saved(i) => &raw mut unsafe { save_block1() }.vars[i],
+        VarSlot::Saved(i) => unsafe {
+            // SAFETY: a global.
+            crate::global::Link::new(&raw mut { save_block1() }.vars[i])
+        },
         // SAFETY: `i` is within the table, whose entries point to globals.
-        VarSlot::Special(i) => unsafe { special_vars().add(usize::from(i)).read() },
+        VarSlot::Special(i) => unsafe {
+            crate::global::Link::new(special_vars().add(usize::from(i)).read())
+        },
     }
 }
 
@@ -194,7 +191,7 @@ fn var_ptr(slot: VarSlot) -> *mut u16 {
 pub fn var_get(id: u16) -> u16 {
     match var_slot(id) {
         // SAFETY: var_ptr gives a valid pointer for a valid slot.
-        Some(slot) => unsafe { var_ptr(slot).read() },
+        Some(slot) => var_ptr(slot).read(),
         None => id,
     }
 }
@@ -204,7 +201,9 @@ pub fn var_set(id: u16, value: u16) -> bool {
     match var_slot(id) {
         Some(slot) => {
             // SAFETY: as in var_get.
-            unsafe { var_ptr(slot).write(value) };
+            {
+                var_ptr(slot).write(value)
+            };
             true
         }
         None => false,
@@ -216,7 +215,7 @@ pub fn var_set(id: u16, value: u16) -> bool {
 /// Clears all flags and variables (new game).
 pub fn init_event_data() {
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    let save = unsafe { save_block1() };
+    let mut save = { save_block1() };
     save.flags.0.fill(0);
     save.vars.0.fill(0);
     SPECIAL_FLAGS.set(CArray([0; NUM_SPECIAL_FLAGS as usize / 8]));
@@ -227,7 +226,7 @@ pub fn init_event_data() {
 pub fn clear_temp_field_event_data() {
     {
         // SAFETY: as in init_event_data.
-        let save = unsafe { save_block1() };
+        let mut save = { save_block1() };
         let temp_flags =
             usize::from(TEMP_FLAGS_START / 8)..usize::from((TEMP_FLAGS_START + NUM_TEMP_FLAGS) / 8);
         save.flags.0[temp_flags].fill(0);
@@ -249,7 +248,7 @@ pub fn clear_temp_field_event_data() {
 /// Clears the flags that reset every day.
 pub fn clear_daily_flags() {
     // SAFETY: as in init_event_data.
-    let save = unsafe { save_block1() };
+    let mut save = { save_block1() };
     let daily =
         usize::from(DAILY_FLAGS_START / 8)..usize::from((DAILY_FLAGS_START + NUM_DAILY_FLAGS) / 8);
     save.flags.0[daily].fill(0);
@@ -259,7 +258,7 @@ pub fn clear_daily_flags() {
 
 pub fn disable_national_pokedex() {
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    unsafe { save_block2() }.pokedex.nationalMagic = 0;
+    { save_block2() }.pokedex.nationalMagic = 0;
     var_set(VAR_NATIONAL_DEX, 0);
     flag_clear(FLAG_SYS_NATIONAL_DEX);
 }
@@ -267,24 +266,26 @@ pub fn disable_national_pokedex() {
 pub fn enable_national_pokedex() {
     {
         // SAFETY: as in disable_national_pokedex.
-        let dex = &mut unsafe { save_block2() }.pokedex;
+        let dex = &mut { save_block2() }.pokedex;
         dex.nationalMagic = NATIONAL_DEX_MAGIC;
     }
     var_set(VAR_NATIONAL_DEX, NATIONAL_DEX_VAR_VALUE);
     flag_set(FLAG_SYS_NATIONAL_DEX);
     {
         // SAFETY: as above.
-        let dex = &mut unsafe { save_block2() }.pokedex;
+        let dex = &mut { save_block2() }.pokedex;
         dex.mode = DEX_MODE_NATIONAL;
         dex.order = 0;
     }
     // SAFETY: a plain C function with no preconditions.
-    unsafe { ResetPokedexScrollPositions() };
+    {
+        ResetPokedexScrollPositions()
+    };
 }
 
 pub fn is_national_pokedex_enabled() -> bool {
     // SAFETY: as in disable_national_pokedex.
-    let magic = unsafe { save_block2() }.pokedex.nationalMagic;
+    let magic = { save_block2() }.pokedex.nationalMagic;
     magic == NATIONAL_DEX_MAGIC
         && var_get(VAR_NATIONAL_DEX) == NATIONAL_DEX_VAR_VALUE
         && flag_get(FLAG_SYS_NATIONAL_DEX)
@@ -324,93 +325,73 @@ pub fn can_reset_rtc() -> bool {
 
 // ------------------------------------------------------------------ C names
 //
-// The flag and var functions below keep C's exact behaviour for every id
-// (a pointer computed without bounds checks), for callers that may rely on
-// it; the rest only forward to the safe functions.
+// They forward to the functions above.
 
 /// C's `GetFlagPointer`.
 #[unsafe(no_mangle)]
-pub unsafe fn GetFlagPointer(id: u16) -> *mut u8 {
+pub fn GetFlagPointer(id: u16) -> crate::global::Link<u8> {
     if id == 0 {
-        core::ptr::null_mut()
+        crate::global::Link::NULL
     } else if id < SPECIAL_FLAGS_START {
-        unsafe { save_block1() }
-            .flags
-            .as_mut_ptr()
-            .wrapping_add(usize::from(id / 8))
+        // SAFETY: the save blocks are set up at boot; no reference is kept.
+        unsafe {
+            // SAFETY: a global.
+            crate::global::Link::new(
+                { save_block1() }
+                    .flags
+                    .as_mut_ptr()
+                    .wrapping_add(usize::from(id / 8)),
+            )
+        }
     } else {
-        SPECIAL_FLAGS
-            .as_ptr()
-            .cast::<u8>()
-            .wrapping_add(usize::from((id - SPECIAL_FLAGS_START) / 8))
+        unsafe {
+            // SAFETY: a global.
+            crate::global::Link::new(
+                SPECIAL_FLAGS
+                    .as_ptr()
+                    .cast::<u8>()
+                    .wrapping_add(usize::from((id - SPECIAL_FLAGS_START) / 8)),
+            )
+        }
     }
 }
 
 /// C's `GetVarPointer`.
 #[unsafe(no_mangle)]
-pub unsafe fn GetVarPointer(id: u16) -> *mut u16 {
-    if id < VARS_START {
-        core::ptr::null_mut()
-    } else if id < SPECIAL_VARS_START {
-        unsafe { save_block1() }
-            .vars
-            .as_mut_ptr()
-            .wrapping_add(usize::from(id - VARS_START))
-    } else {
-        unsafe {
-            special_vars()
-                .add(usize::from(id - SPECIAL_VARS_START))
-                .read()
-        }
-    }
+pub fn GetVarPointer(id: u16) -> crate::global::Link<u16> {
+    var_slot(id).map_or(crate::global::Link::NULL, var_ptr)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FlagSet(id: u16) -> u8 {
-    let p = unsafe { GetFlagPointer(id) };
-    if !p.is_null() {
-        unsafe { *p |= 1 << (id & 7) };
-    }
+pub fn FlagSet(id: u16) -> u8 {
+    flag_set(id);
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FlagClear(id: u16) -> u8 {
-    let p = unsafe { GetFlagPointer(id) };
-    if !p.is_null() {
-        unsafe { *p &= !(1 << (id & 7)) };
-    }
+pub fn FlagClear(id: u16) -> u8 {
+    flag_clear(id);
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FlagGet(id: u16) -> u8 {
-    let p = unsafe { GetFlagPointer(id) };
-    if p.is_null() {
-        return 0;
-    }
-    (unsafe { *p } >> (id & 7) & 1).into()
+pub fn FlagGet(id: u16) -> u8 {
+    flag_get(id).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn VarGet(id: u16) -> u16 {
-    let p = unsafe { GetVarPointer(id) };
-    if p.is_null() { id } else { unsafe { *p } }
+pub fn VarGet(id: u16) -> u16 {
+    var_get(id)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn VarSet(id: u16, value: u16) -> u8 {
-    let p = unsafe { GetVarPointer(id) };
-    if p.is_null() {
-        return 0;
-    }
-    unsafe { *p = value };
-    1
+pub fn VarSet(id: u16, value: u16) -> u8 {
+    var_set(id, value).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn VarGetObjectEventGraphicsId(id: u8) -> u8 {
-    unsafe { VarGet(VAR_OBJ_GFX_ID_0 + u16::from(id)) as u8 }
+pub fn VarGetObjectEventGraphicsId(id: u8) -> u8 {
+    VarGet(VAR_OBJ_GFX_ID_0 + u16::from(id)) as u8
 }
 
 #[unsafe(no_mangle)]

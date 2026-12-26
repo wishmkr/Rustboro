@@ -14,6 +14,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -41,30 +43,26 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 // The C's names for task and sprite data slots.
 const tCategory: usize = 9;
 
-pub unsafe fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
+pub fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
     match task_get(taskId, tCategory) {
         0 => {
             gHighestRibbonRank.set(GetMonData2(
                 {
                     let gl_i0 = gContestMonPartyIndex.get();
-                    crate::gl!(&raw gPlayerParty[gl_i0])
+                    crate::gl!(&gPlayerParty[gl_i0])
                 },
                 MON_DATA_COOL_RIBBON,
             ) as u8);
@@ -73,7 +71,7 @@ pub unsafe fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
             gHighestRibbonRank.set(GetMonData2(
                 {
                     let gl_i1 = gContestMonPartyIndex.get();
-                    crate::gl!(&raw gPlayerParty[gl_i1])
+                    crate::gl!(&gPlayerParty[gl_i1])
                 },
                 MON_DATA_BEAUTY_RIBBON,
             ) as u8);
@@ -82,7 +80,7 @@ pub unsafe fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
             gHighestRibbonRank.set(GetMonData2(
                 {
                     let gl_i2 = gContestMonPartyIndex.get();
-                    crate::gl!(&raw gPlayerParty[gl_i2])
+                    crate::gl!(&gPlayerParty[gl_i2])
                 },
                 MON_DATA_CUTE_RIBBON,
             ) as u8);
@@ -91,7 +89,7 @@ pub unsafe fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
             gHighestRibbonRank.set(GetMonData2(
                 {
                     let gl_i3 = gContestMonPartyIndex.get();
-                    crate::gl!(&raw gPlayerParty[gl_i3])
+                    crate::gl!(&gPlayerParty[gl_i3])
                 },
                 MON_DATA_SMART_RIBBON,
             ) as u8);
@@ -100,7 +98,7 @@ pub unsafe fn Task_LinkContest_StartCommunicationEm(taskId: u8) {
             gHighestRibbonRank.set(GetMonData2(
                 {
                     let gl_i4 = gContestMonPartyIndex.get();
-                    crate::gl!(&raw gPlayerParty[gl_i4])
+                    crate::gl!(&gPlayerParty[gl_i4])
                 },
                 MON_DATA_TOUGH_RIBBON,
             ) as u8);
@@ -144,13 +142,13 @@ pub(crate) fn Task_LinkContest_StartCommunicateCategoryEm(taskId: u8) {
         Some(Task_LinkContest_SetUpContestEm),
     );
 }
-pub(crate) unsafe fn Task_LinkContest_SetUpContestEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_SetUpContestEm(taskId: u8) {
     let mut rank: u8 = 0;
     let mut gameCleared: i32 = 0;
     let mut categories: CArray<u8, 4> = zeroed();
     let mut leaderIds: CArray<u8, 4> = zeroed();
-    memset(categories.as_mut_ptr(), 0, 4);
-    memset(leaderIds.as_mut_ptr(), 0, 4);
+    crate::c::fill(&mut categories, 0, 4);
+    crate::c::fill(&mut leaderIds, 0, 4);
     for i in 0..gNumLinkContestPlayers.get() {
         categories[i] = task_get(taskId, i as i32 + 1) as u8;
     }
@@ -159,9 +157,9 @@ pub(crate) unsafe fn Task_LinkContest_SetUpContestEm(taskId: u8) {
         i += 1;
     }
     if i == gNumLinkContestPlayers.get() {
-        gSpecialVar_0x8004 = FALSE as u16;
+        gSpecialVar_0x8004.set(FALSE as u16);
     } else {
-        gSpecialVar_0x8004 = TRUE as u16;
+        gSpecialVar_0x8004.set(TRUE as u16);
     }
     i = 0;
     while i < gNumLinkContestPlayers.get() {
@@ -185,7 +183,9 @@ pub(crate) unsafe fn Task_LinkContest_SetUpContestEm(taskId: u8) {
         }
         SetLinkAIContestants(categories[0], rank, gameCleared as u32);
     }
-    gContestLinkLeaderIndex.set(LinkContest_GetLeaderIndex(leaderIds.as_mut_ptr()));
+    gContestLinkLeaderIndex.set(LinkContest_GetLeaderIndex(crate::global::Loan::items(
+        &mut leaderIds,
+    )));
     if gNumLinkContestPlayers.get() < CONTESTANT_COUNT as u8 {
         SetTaskFuncWithFollowupFunc(
             taskId,
@@ -204,7 +204,7 @@ pub(crate) fn Task_LinkContest_CalculateRound1Em(taskId: u8) {
         Some(Task_LinkContest_CalculateTurnOrderEm),
     );
 }
-pub(crate) unsafe fn Task_LinkContest_CalculateTurnOrderEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CalculateTurnOrderEm(taskId: u8) {
     SortContestants(FALSE);
     SetTaskFuncWithFollowupFunc(
         taskId,
@@ -212,7 +212,7 @@ pub(crate) unsafe fn Task_LinkContest_CalculateTurnOrderEm(taskId: u8) {
         Some(Task_LinkContest_FinalizeConnection),
     );
 }
-pub(crate) unsafe fn Task_LinkContest_CommunicateMonsEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CommunicateMonsEm(taskId: u8) {
     let mut i: i32 = 0;
     if LinkContest_TryLinkStandby(task_data_ptr(taskId, 12)) == 0 {
         return;
@@ -222,9 +222,12 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateMonsEm(taskId: u8) {
             if IsLinkTaskFinished() != 0
                 && LinkContest_SendBlock(
                     {
-                        let gl_i2 = gContestPlayerMonIndex.get();
-                        crate::gl!(&raw gContestMons[gl_i2])
-                    } as *mut c_void,
+                        crate::global::Loan::to({
+                            let gl_i2 = gContestPlayerMonIndex.get();
+                            crate::gl!(&gContestMons[gl_i2])
+                        })
+                        .cast()
+                    },
                     64,
                 ) == 1
             {
@@ -235,13 +238,13 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateMonsEm(taskId: u8) {
             if LinkContest_GetBlockReceivedFromAllPlayers() != 0 {
                 i = 0;
                 while i < gNumLinkContestPlayers.get() as i32 {
-                    memcpy(
-                        crate::gl!(&raw gContestMons[i]) as *mut u8,
-                        (*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr() as *mut u8,
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(&gContestMons[i])).cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0])).cast::<u8>(),
                         64,
                     );
                     StripPlayerAndMonNamesForLinkContest(
-                        crate::gl!(&raw gContestMons[i]),
+                        crate::gl!(&gContestMons[i]),
                         crate::gl!(gLinkPlayers[i].language) as i32,
                     );
                     i += 1;
@@ -256,7 +259,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateMonsEm(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LinkContest_CommunicateRngEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CommunicateRngEm(taskId: u8) {
     if LinkContest_TryLinkStandby(task_data_ptr(taskId, 12)) == 0 {
         return;
     }
@@ -267,7 +270,16 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateRngEm(taskId: u8) {
                     return;
                 }
                 if LinkContest_SendBlock(
-                    &raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>()) as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (&raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>())
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
                     4,
                 ) == 1
                 {
@@ -280,13 +292,21 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateRngEm(taskId: u8) {
         1 => {
             if LinkContest_GetBlockReceived(0) != 0 {
                 memcpy(
-                    &raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>()) as *mut u8,
-                    (*gBlockRecvBuffer.as_ptr())[0].as_mut_ptr() as *mut u8,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                &raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>())
+                                    as *mut u8,
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0][0])).cast(),
                     4,
                 );
                 memcpy(
-                    gContestRngValue.as_ptr() as *mut u8,
-                    (*gBlockRecvBuffer.as_ptr())[0].as_mut_ptr() as *mut u8,
+                    crate::global::Loan::to(&gContestRngValue).cast::<u8>(),
+                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0][0])).cast(),
                     4,
                 );
                 task_set(taskId, 0, task_get(taskId, 0) + 1);
@@ -299,7 +319,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateRngEm(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LinkContest_CommunicateLeaderIdsEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CommunicateLeaderIdsEm(taskId: u8) {
     let mut data: CArray<u16, 4> = zeroed();
     let mut leaderId: u16 = 0;
     if LinkContest_TryLinkStandby(task_data_ptr(taskId, 12)) == 0 {
@@ -309,7 +329,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateLeaderIdsEm(taskId: u8) {
         0 => {
             if IsLinkTaskFinished() != 0 {
                 leaderId = 0x6E;
-                if LinkContest_SendBlock(&raw mut leaderId as *mut c_void, 2) == 1 {
+                if LinkContest_SendBlock(crate::global::Loan::of(&mut leaderId).cast(), 2) == 1 {
                     task_set(taskId, 0, task_get(taskId, 0) + 1);
                 }
             }
@@ -330,7 +350,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateLeaderIdsEm(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LinkContest_CommunicateCategoryEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CommunicateCategoryEm(taskId: u8) {
     let mut data: CArray<u16, 4> = zeroed();
     let mut category: u16 = 0;
     if LinkContest_TryLinkStandby(task_data_ptr(taskId, 12)) == 0 {
@@ -340,7 +360,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateCategoryEm(taskId: u8) {
         0 => {
             if IsLinkTaskFinished() != 0 {
                 category = task_get(taskId, tCategory) as u16;
-                if LinkContest_SendBlock(&raw mut category as *mut c_void, 2) == 1 {
+                if LinkContest_SendBlock(crate::global::Loan::of(&mut category).cast(), 2) == 1 {
                     task_set(taskId, 0, task_get(taskId, 0) + 1);
                 }
             }
@@ -361,7 +381,7 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateCategoryEm(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LinkContest_CommunicateAIMonsEm(taskId: u8) {
+pub(crate) fn Task_LinkContest_CommunicateAIMonsEm(taskId: u8) {
     if LinkContest_TryLinkStandby(task_data_ptr(taskId, 12)) == 0 {
         return;
     }
@@ -373,9 +393,12 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateAIMonsEm(taskId: u8) {
                 }
                 if LinkContest_SendBlock(
                     {
-                        let gl_i3 = gNumLinkContestPlayers.get();
-                        crate::gl!(&raw gContestMons[gl_i3])
-                    } as *mut c_void,
+                        crate::global::Loan::to({
+                            let gl_i3 = gNumLinkContestPlayers.get();
+                            crate::gl!(&gContestMons[gl_i3])
+                        })
+                        .cast()
+                    },
                     (CONTESTANT_COUNT as u16 - gNumLinkContestPlayers.get() as u16) * 64,
                 ) == 1
                 {
@@ -389,15 +412,18 @@ pub(crate) unsafe fn Task_LinkContest_CommunicateAIMonsEm(taskId: u8) {
             if LinkContest_GetBlockReceived(0) != 0 {
                 memcpy(
                     {
-                        let gl_i4 = gNumLinkContestPlayers.get();
-                        crate::gl!(&raw gContestMons[gl_i4])
-                    } as *mut u8,
-                    (*gBlockRecvBuffer.as_ptr())[0].as_mut_ptr() as *mut u8,
+                        crate::global::Loan::to({
+                            let gl_i4 = gNumLinkContestPlayers.get();
+                            crate::gl!(&gContestMons[gl_i4])
+                        })
+                        .cast::<u8>()
+                    },
+                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0][0])).cast(),
                     (CONTESTANT_COUNT as u32 - gNumLinkContestPlayers.get() as u32) * 64,
                 );
                 for i in (gNumLinkContestPlayers.get() as i32)..CONTESTANT_COUNT {
                     StripPlayerAndMonNamesForLinkContest(
-                        crate::gl!(&raw gContestMons[i]),
+                        crate::gl!(&gContestMons[i]),
                         crate::gl!(gLinkPlayers[0].language) as i32,
                     );
                 }

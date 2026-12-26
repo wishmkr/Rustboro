@@ -1,25 +1,25 @@
 //! The game's heap: a doubly linked list of blocks carved out of `gHeap`.
 //!
-//! Block headers live inside the managed memory and store real GBA pointers,
-//! so every field is reached through byte offsets rather than a Rust struct.
-//! A `repr(C)` mirror would be 32 bytes on a 64-bit host instead of 16.
+//! A block is a four-word header and its payload. Headers link to each other
+//! by their byte offset in `gHeap`, and every access checks that it stays
+//! inside `gHeap`. So whatever the memory holds (a header can be overwritten
+//! through a pointer to freed memory, as in C), the allocator never leaves
+//! the heap, and `Alloc` and `Free` are safe to call with anything.
 
 use crate::ffi::CpuSet;
 
 pub const HEAP_SIZE: usize = 0x1c000;
+const HEAP_WORDS: usize = HEAP_SIZE / 4;
 
 /// `sizeof(struct MemBlock)`
 const MEM_BLOCK_SIZE: usize = 16;
-/// `bool16 flag` - whether the block is allocated.
-const BLOCK_FLAG: usize = 0;
-/// `u16 magic` - must equal `MALLOC_SYSTEM_ID`.
-const BLOCK_MAGIC: usize = 2;
-/// `u32 size` - payload bytes, not counting the header.
-const BLOCK_SIZE: usize = 4;
-const BLOCK_PREV: usize = 8;
-const BLOCK_NEXT: usize = 12;
-/// `u8 data[0]` - the payload starts right after the header.
-const BLOCK_DATA: usize = 16;
+/// The words of a header: `bool16 flag` (allocated?) and `u16 magic` (must be
+/// `MALLOC_SYSTEM_ID`); the payload's size in bytes; the previous and next
+/// blocks. The payload starts right after.
+const FLAG_AND_MAGIC: usize = 0;
+const SIZE: usize = 1;
+const PREV: usize = 2;
+const NEXT: usize = 3;
 
 const MALLOC_SYSTEM_ID: u16 = 0xa3a3;
 
@@ -27,69 +27,117 @@ const CPU_SET_SRC_FIXED: u32 = 0x0100_0000;
 const CPU_SET_32BIT: u32 = 0x0400_0000;
 
 #[repr(C, align(4))]
-pub struct Heap(pub [u8; HEAP_SIZE]);
+pub struct Heap {
+    words: [u32; HEAP_WORDS],
+}
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gHeap: crate::global::Global<Heap> = crate::global::Global::new(Heap([0; HEAP_SIZE]));
+pub static gHeap: crate::global::Global<Heap> = crate::global::Global::new(Heap {
+    words: [0; HEAP_WORDS],
+});
 
-static HEAP_START: crate::global::Global<*mut u8> =
-    crate::global::Global::new(core::ptr::null_mut());
-static HEAP_BYTES: crate::global::Global<u32> = crate::global::Global::new(0);
+/// A block, by the byte offset of its header in `gHeap`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Block(u32);
 
-#[inline]
-unsafe fn flag(block: *mut u8) -> u16 {
-    unsafe { block.add(BLOCK_FLAG).cast::<u16>().read() }
-}
+/// The first block; the list is circular, so also its end.
+const HEAD: Block = Block(0);
 
-#[inline]
-unsafe fn set_flag(block: *mut u8, value: u16) {
-    unsafe { block.add(BLOCK_FLAG).cast::<u16>().write(value) };
-}
+impl Block {
+    #[inline]
+    fn word(self, field: usize) -> u32 {
+        let i = self.0 as usize / 4 + field;
+        if i < HEAP_WORDS {
+            crate::gl!(gHeap.words[i])
+        } else {
+            0
+        }
+    }
 
-#[inline]
-unsafe fn magic(block: *mut u8) -> u16 {
-    unsafe { block.add(BLOCK_MAGIC).cast::<u16>().read() }
-}
+    #[inline]
+    fn set_word(self, field: usize, value: u32) {
+        let i = self.0 as usize / 4 + field;
+        if i < HEAP_WORDS {
+            crate::gl!(gHeap.words[i] = value);
+        }
+    }
 
-#[inline]
-unsafe fn set_magic(block: *mut u8, value: u16) {
-    unsafe { block.add(BLOCK_MAGIC).cast::<u16>().write(value) };
-}
+    fn used(self) -> bool {
+        self.word(FLAG_AND_MAGIC) as u16 != 0
+    }
 
-#[inline]
-unsafe fn size(block: *mut u8) -> u32 {
-    unsafe { block.add(BLOCK_SIZE).cast::<u32>().read() }
-}
+    fn set_used(self, used: bool) {
+        let magic = self.word(FLAG_AND_MAGIC) & 0xffff_0000;
+        self.set_word(FLAG_AND_MAGIC, magic | u32::from(used));
+    }
 
-#[inline]
-unsafe fn set_size(block: *mut u8, value: u32) {
-    unsafe { block.add(BLOCK_SIZE).cast::<u32>().write(value) };
-}
+    fn has_magic(self) -> bool {
+        (self.word(FLAG_AND_MAGIC) >> 16) as u16 == MALLOC_SYSTEM_ID
+    }
 
-#[inline]
-unsafe fn prev(block: *mut u8) -> *mut u8 {
-    unsafe { block.add(BLOCK_PREV).cast::<*mut u8>().read() }
-}
+    fn clear_magic(self) {
+        self.set_word(FLAG_AND_MAGIC, self.word(FLAG_AND_MAGIC) & 0xffff);
+    }
 
-#[inline]
-unsafe fn set_prev(block: *mut u8, value: *mut u8) {
-    unsafe { block.add(BLOCK_PREV).cast::<*mut u8>().write(value) };
-}
+    fn size(self) -> u32 {
+        self.word(SIZE)
+    }
 
-#[inline]
-unsafe fn next(block: *mut u8) -> *mut u8 {
-    unsafe { block.add(BLOCK_NEXT).cast::<*mut u8>().read() }
-}
+    fn set_size(self, size: u32) {
+        self.set_word(SIZE, size);
+    }
 
-#[inline]
-unsafe fn set_next(block: *mut u8, value: *mut u8) {
-    unsafe { block.add(BLOCK_NEXT).cast::<*mut u8>().write(value) };
-}
+    fn prev(self) -> Block {
+        Block(self.word(PREV))
+    }
 
-#[inline]
-unsafe fn data(block: *mut u8) -> *mut u8 {
-    unsafe { block.add(BLOCK_DATA) }
+    fn set_prev(self, block: Block) {
+        self.set_word(PREV, block.0);
+    }
+
+    fn next(self) -> Block {
+        Block(self.word(NEXT))
+    }
+
+    fn set_next(self, block: Block) {
+        self.set_word(NEXT, block.0);
+    }
+
+    /// The offset of the block after a payload of `size` bytes.
+    fn after(self, size: u32) -> Block {
+        Block(
+            self.0
+                .wrapping_add(MEM_BLOCK_SIZE as u32)
+                .wrapping_add(size),
+        )
+    }
+
+    /// Writes the header of a free block.
+    fn put_header(self, prev: Block, next: Block, size: u32) {
+        self.set_word(FLAG_AND_MAGIC, u32::from(MALLOC_SYSTEM_ID) << 16);
+        self.set_size(size);
+        self.set_prev(prev);
+        self.set_next(next);
+    }
+
+    /// The payload, or null if `size` bytes of it aren't all in the heap.
+    fn data(self, size: u32) -> *mut u8 {
+        let start = self.0 as usize + MEM_BLOCK_SIZE;
+        if self.0 & 3 != 0 || start > HEAP_SIZE || size as usize > HEAP_SIZE - start {
+            return core::ptr::null_mut();
+        }
+        gHeap.as_ptr().cast::<u8>().wrapping_add(start)
+    }
+
+    /// The block whose payload is at `pointer`, if that can be one.
+    fn of(pointer: *mut u8) -> Option<Block> {
+        let offset = pointer.addr().wrapping_sub(gHeap.as_ptr().addr());
+        if offset & 3 != 0 || !(MEM_BLOCK_SIZE..=HEAP_SIZE).contains(&offset) {
+            return None;
+        }
+        Some(Block((offset - MEM_BLOCK_SIZE) as u32))
+    }
 }
 
 /// Rounds an allocation up to the next multiple of four.
@@ -102,106 +150,53 @@ const fn aligned(size: u32) -> u32 {
     }
 }
 
-#[unsafe(no_mangle)]
-pub unsafe fn PutMemBlockHeader(
-    block: *mut u8,
-    previous: *mut u8,
-    following: *mut u8,
-    block_size: u32,
-) {
-    unsafe { set_flag(block, 0) };
-    unsafe { set_magic(block, MALLOC_SYSTEM_ID) };
-    unsafe { set_size(block, block_size) };
-    unsafe { set_prev(block, previous) };
-    unsafe { set_next(block, following) };
+/// Makes the heap one free block. (C passes `gHeap` and its size; there is
+/// no other heap.)
+pub fn InitHeap() {
+    HEAD.put_header(HEAD, HEAD, (HEAP_SIZE - MEM_BLOCK_SIZE) as u32);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PutFirstMemBlockHeader(block: *mut u8, block_size: u32) {
-    unsafe { PutMemBlockHeader(block, block, block, block_size - MEM_BLOCK_SIZE as u32) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn AllocInternal(heap_start: *mut u8, requested: u32) -> *mut u8 {
-    let head = heap_start;
-    let mut pos = heap_start;
+pub fn Alloc(requested: u32) -> *mut u8 {
     let requested = aligned(requested);
+    let mut pos = HEAD;
 
     loop {
-        if unsafe { flag(pos) } == 0 {
-            let found = unsafe { size(pos) };
+        if !pos.used() {
+            let found = pos.size();
 
             if found >= requested {
-                if found - requested < 2 * MEM_BLOCK_SIZE as u32 {
-                    // Close enough to the request: hand over the whole block.
-                    unsafe { set_flag(pos, 1) };
-                } else {
+                pos.set_used(true);
+                if found - requested >= 2 * MEM_BLOCK_SIZE as u32 {
                     // Much bigger than the request: split off the remainder.
-                    let remainder = found - MEM_BLOCK_SIZE as u32 - requested;
-                    let split_block = unsafe { data(pos).add(requested as usize) };
+                    let split_block = pos.after(requested);
+                    pos.set_size(requested);
+                    split_block.put_header(
+                        pos,
+                        pos.next(),
+                        found - MEM_BLOCK_SIZE as u32 - requested,
+                    );
+                    pos.set_next(split_block);
 
-                    unsafe { set_flag(pos, 1) };
-                    unsafe { set_size(pos, requested) };
-                    unsafe { PutMemBlockHeader(split_block, pos, next(pos), remainder) };
-                    unsafe { set_next(pos, split_block) };
-
-                    if unsafe { next(split_block) } != head {
-                        unsafe { set_prev(next(split_block), split_block) };
+                    if split_block.next() != HEAD {
+                        split_block.next().set_prev(split_block);
                     }
                 }
 
-                return unsafe { data(pos) };
+                return pos.data(requested);
             }
         }
 
-        if unsafe { next(pos) } == head {
+        pos = pos.next();
+        if pos == HEAD {
             return core::ptr::null_mut();
         }
-        pos = unsafe { next(pos) };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreeInternal(heap_start: *mut u8, pointer: *mut u8) {
-    if pointer.is_null() {
-        return;
-    }
-
-    let head = heap_start;
-    let block = unsafe { pointer.sub(MEM_BLOCK_SIZE) };
-    unsafe { set_flag(block, 0) };
-
-    // Merge forwards when the following block is free.
-    if unsafe { next(block) } != head && unsafe { flag(next(block)) } == 0 {
-        let following = unsafe { next(block) };
-        unsafe { set_size(block, size(block) + MEM_BLOCK_SIZE as u32 + size(following)) };
-        unsafe { set_magic(following, 0) };
-        unsafe { set_next(block, next(following)) };
-        if unsafe { next(block) } != head {
-            unsafe { set_prev(next(block), block) };
-        }
-    }
-
-    // Merge backwards when the preceding block is free.
-    if block != head && unsafe { flag(prev(block)) } == 0 {
-        let previous = unsafe { prev(block) };
-        unsafe { set_next(previous, next(block)) };
-        if unsafe { next(block) } != head {
-            unsafe { set_prev(next(block), previous) };
-        }
-        unsafe { set_magic(block, 0) };
-        unsafe {
-            set_size(
-                previous,
-                size(previous) + MEM_BLOCK_SIZE as u32 + size(block),
-            )
-        };
-    }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn AllocZeroedInternal(heap_start: *mut u8, requested: u32) -> *mut u8 {
-    let memory = unsafe { AllocInternal(heap_start, requested) };
+pub fn AllocZeroed(requested: u32) -> *mut u8 {
+    let memory = Alloc(requested);
     if memory.is_null() {
         return memory;
     }
@@ -209,6 +204,7 @@ pub unsafe fn AllocZeroedInternal(heap_start: *mut u8, requested: u32) -> *mut u
     // `CpuFill32(0, mem, size)` fills from a fixed zero word.
     let zero = 0u32;
     let words = aligned(requested) / 4 & 0x1f_ffff;
+    // SAFETY: `Alloc` checked that this many words are in the heap.
     unsafe {
         CpuSet(
             (&raw const zero).cast(),
@@ -220,73 +216,75 @@ pub unsafe fn AllocZeroedInternal(heap_start: *mut u8, requested: u32) -> *mut u
     memory
 }
 
+/// Frees what `Alloc` returned; anything else outside the heap is ignored.
+///
+/// The memory stays part of `gHeap`: a cell into it that is still around
+/// sees whatever is stored there next.
 #[unsafe(no_mangle)]
-pub unsafe fn CheckMemBlockInternal(heap_start: *mut u8, pointer: *mut u8) -> u32 {
-    let head = heap_start;
-    let block = unsafe { pointer.sub(MEM_BLOCK_SIZE) };
+pub fn Free(pointer: *mut u8) {
+    let Some(mut block) = Block::of(pointer) else {
+        return;
+    };
+    block.set_used(false);
 
-    if unsafe { magic(block) } != MALLOC_SYSTEM_ID {
-        return 0;
-    }
-    if unsafe { magic(next(block)) } != MALLOC_SYSTEM_ID {
-        return 0;
-    }
-    if unsafe { next(block) } != head && unsafe { prev(next(block)) } != block {
-        return 0;
-    }
-    if unsafe { magic(prev(block)) } != MALLOC_SYSTEM_ID {
-        return 0;
-    }
-    if unsafe { prev(block) } != head && unsafe { next(prev(block)) } != block {
-        return 0;
-    }
-    if unsafe { next(block) } != head
-        && unsafe { next(block) } != unsafe { data(block).add(size(block) as usize) }
-    {
-        return 0;
+    // Merge forwards when the following block is free.
+    let following = block.next();
+    if following != HEAD && !following.used() {
+        block.set_size(
+            block
+                .size()
+                .wrapping_add(MEM_BLOCK_SIZE as u32)
+                .wrapping_add(following.size()),
+        );
+        following.clear_magic();
+        block.set_next(following.next());
+        if block.next() != HEAD {
+            block.next().set_prev(block);
+        }
     }
 
-    1
+    // Merge backwards when the preceding block is free.
+    if block != HEAD && !block.prev().used() {
+        let previous = block.prev();
+        previous.set_next(block.next());
+        if block.next() != HEAD {
+            block.next().set_prev(previous);
+        }
+        block.clear_magic();
+        previous.set_size(
+            previous
+                .size()
+                .wrapping_add(MEM_BLOCK_SIZE as u32)
+                .wrapping_add(block.size()),
+        );
+        block = previous;
+    }
+    let _ = block;
+}
+
+fn check_block(block: Block) -> bool {
+    block.has_magic()
+        && block.next().has_magic()
+        && (block.next() == HEAD || block.next().prev() == block)
+        && block.prev().has_magic()
+        && (block.prev() == HEAD || block.prev().next() == block)
+        && (block.next() == HEAD || block.next() == block.after(block.size()))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitHeap(heap_start: *mut u8, heap_size: u32) {
-    unsafe { (crate::gl!(&raw HEAP_START)).write(heap_start) };
-    unsafe { (HEAP_BYTES.as_ptr()).write(heap_size) };
-    unsafe { PutFirstMemBlockHeader(heap_start, heap_size) };
+pub fn CheckMemBlock(pointer: *mut u8) -> u32 {
+    Block::of(pointer).is_some_and(check_block).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Alloc(requested: u32) -> *mut u8 {
-    unsafe { AllocInternal((crate::gl!(&raw HEAP_START).cast_const()).read(), requested) }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn AllocZeroed(requested: u32) -> *mut u8 {
-    unsafe { AllocZeroedInternal((crate::gl!(&raw HEAP_START).cast_const()).read(), requested) }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn Free(pointer: *mut u8) {
-    unsafe { FreeInternal((crate::gl!(&raw HEAP_START).cast_const()).read(), pointer) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn CheckMemBlock(pointer: *mut u8) -> u32 {
-    unsafe { CheckMemBlockInternal((crate::gl!(&raw HEAP_START).cast_const()).read(), pointer) }
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn CheckHeap() -> u32 {
-    let head = unsafe { (crate::gl!(&raw HEAP_START).cast_const()).read() };
-    let mut pos = head;
-
+pub fn CheckHeap() -> u32 {
+    let mut pos = HEAD;
     loop {
-        if unsafe { CheckMemBlockInternal(head, data(pos)) } == 0 {
+        if !check_block(pos) {
             return 0;
         }
-        pos = unsafe { next(pos) };
-        if pos == head {
+        pos = pos.next();
+        if pos == HEAD {
             return 1;
         }
     }
@@ -297,14 +295,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn header_offsets_match_the_arm_structure() {
-        assert_eq!(BLOCK_FLAG, 0);
-        assert_eq!(BLOCK_MAGIC, 2);
-        assert_eq!(BLOCK_SIZE, 4);
-        assert_eq!(BLOCK_PREV, 8);
-        assert_eq!(BLOCK_NEXT, 12);
-        assert_eq!(BLOCK_DATA, MEM_BLOCK_SIZE);
-        assert_eq!(MEM_BLOCK_SIZE, 16);
+    fn blocks_are_split_merged_and_bounded() {
+        InitHeap();
+        let a = Alloc(100);
+        let b = Alloc(7);
+        let c = Alloc(0x200);
+        assert_eq!(b.addr() - a.addr(), 100 + MEM_BLOCK_SIZE);
+        assert_eq!(c.addr() - b.addr(), 8 + MEM_BLOCK_SIZE);
+        assert_eq!(CheckHeap(), 1);
+        assert_eq!(CheckMemBlock(b), 1);
+        assert!(Alloc(HEAP_SIZE as u32).is_null());
+        // a and b merge, whichever way round, and are handed out again
+        Free(b);
+        Free(a);
+        assert_eq!(CheckHeap(), 1);
+        assert_eq!(Alloc(120), a);
+        Free(a);
+        Free(c);
+        assert_eq!(CheckHeap(), 1);
+        assert_eq!(Alloc((HEAP_SIZE - MEM_BLOCK_SIZE) as u32), a);
+        // not ours: ignored
+        Free(core::ptr::null_mut());
+        Free(core::ptr::without_provenance_mut(3));
+        Free(a.wrapping_add(HEAP_SIZE * 2));
+        // a header overwritten through a stale pointer can't lead outside
+        Free(a);
+        crate::gl!(gHeap.words[1] = u32::MAX);
+        assert!(Alloc(HEAP_SIZE as u32).is_null());
+        InitHeap();
     }
 
     #[test]

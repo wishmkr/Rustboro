@@ -15,6 +15,9 @@ pub struct FlashSector {
     pub top: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashSector {}
+
 unsafe impl Sync for FlashSector {}
 
 /// `struct FlashType`
@@ -27,20 +30,26 @@ pub struct FlashType {
     pub ids: FlashType_ids,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashType {}
+
 unsafe impl Sync for FlashType {}
 
 /// `struct FlashSetupInfo`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FlashSetupInfo {
-    pub programFlashByte: Option<unsafe fn(u16, u32, u8) -> u16>,
-    pub programFlashSector: Option<unsafe fn(u16, *mut u8) -> u16>,
-    pub eraseFlashChip: Option<unsafe fn() -> u16>,
-    pub eraseFlashSector: Option<unsafe fn(u16) -> u16>,
-    pub WaitForFlashWrite: Option<unsafe fn(u8, *mut u8, u8) -> u16>,
-    pub maxTime: *mut u16,
+    pub programFlashByte: Option<fn(u16, u32, u8) -> u16>,
+    pub programFlashSector: Option<fn(u16, *mut u8) -> u16>,
+    pub eraseFlashChip: Option<fn() -> u16>,
+    pub eraseFlashSector: Option<fn(u16) -> u16>,
+    pub WaitForFlashWrite: Option<fn(u8, *mut u8, u8) -> u16>,
+    pub maxTime: crate::global::Link<u16>,
     pub r#type: FlashType,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashSetupInfo {}
 
 unsafe impl Sync for FlashSetupInfo {}
 
@@ -52,6 +61,9 @@ pub union FlashType_ids {
     pub joined: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashType_ids {}
+
 unsafe impl Sync for FlashType_ids {}
 
 /// The anonymous type of `FlashType_ids::separate`.
@@ -61,6 +73,9 @@ pub struct FlashType_ids_separate {
     pub makerId: u8,
     pub deviceId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashType_ids_separate {}
 
 unsafe impl Sync for FlashType_ids_separate {}
 

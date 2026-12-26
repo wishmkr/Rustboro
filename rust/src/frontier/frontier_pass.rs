@@ -16,9 +16,11 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_pyramid::CurrentBattlePyramidLocation;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect,
     FillBgTilemapBufferRect_Palette0, HideBg, ResetBgsAndClearDma3BusyFlags, SetBgAffine,
@@ -26,13 +28,14 @@ use crate::bg::{
 };
 use crate::bg::{CopyToBgTilemapBuffer, CopyToBgTilemapBufferRect_ChangePalette};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::event_data::FlagGet;
 use crate::gpu_regs::{DisableInterrupts, SetGpuReg};
 use crate::international_string_util::{GetStringCenterAlignXOffset, GetStringRightAlignXOffset};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::math_util::MathUtil_Inv16;
 use crate::menu::{
     AddTextPrinterParameterized3, DecompressAndCopyTileDataToVram,
@@ -47,6 +50,9 @@ use crate::palette::{
 use crate::recorded_battle::{CanCopyRecordedBattleSaveData, PlayRecordedBattle};
 use crate::scanline_effect::ScanlineEffect_Stop;
 use crate::sound::{PlayBGM, PlaySE};
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeSpriteTilesByTag, LoadOam,
@@ -61,76 +67,40 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::trainer_card::{CountPlayerTrainerStars, ShowPlayerTrainerCard};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const tZoomOut: usize = 0;
@@ -140,7 +110,7 @@ const tZoomOut: usize = 0;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FrontierPassData {
-    pub callback: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
     pub state: u16,
     pub battlePoints: u16,
     pub cursorX: i16,
@@ -150,6 +120,9 @@ pub struct FrontierPassData {
     bits_14: u8,
     pub facilitySymbols: CArray<u8, 7>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FrontierPassData {}
 
 impl FrontierPassData {
     #[inline(always)]
@@ -178,17 +151,20 @@ impl FrontierPassData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for FrontierPassData {}
+
 unsafe impl Sync for FrontierPassData {}
 
 /// `struct FrontierPassGfx`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FrontierPassGfx {
-    pub cursorSprite: *mut Sprite,
-    pub symbolSprites: CArray<*mut Sprite, 7>,
-    pub mapAndCardZoomTilemap: *mut u8,
-    pub mapAndCardTilemap: *mut u8,
-    pub battleRecordTilemap: *mut u8,
+    pub cursorSprite: crate::global::Link<Sprite>,
+    pub symbolSprites: CArray<crate::global::Link<Sprite>, 7>,
+    pub mapAndCardZoomTilemap: crate::global::Link<u8>,
+    pub mapAndCardTilemap: crate::global::Link<u8>,
+    pub battleRecordTilemap: crate::global::Link<u8>,
     pub zooming: u8,
     pub scaleX: i16,
     pub scaleY: i16,
@@ -197,16 +173,19 @@ pub struct FrontierPassGfx {
     pub tilemapBuff3: CArray<u8, 1024>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FrontierPassGfx {}
+
 unsafe impl Sync for FrontierPassGfx {}
 
 /// `struct FrontierMapData`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FrontierMapData {
-    pub callback: Option<unsafe fn()>,
-    pub cursorSprite: *mut Sprite,
-    pub playerHeadSprite: *mut Sprite,
-    pub mapIndicatorSprite: *mut Sprite,
+    pub callback: Option<fn()>,
+    pub cursorSprite: crate::global::Link<Sprite>,
+    pub playerHeadSprite: crate::global::Link<Sprite>,
+    pub mapIndicatorSprite: crate::global::Link<Sprite>,
     pub cursorPos: u8,
     pub unused: u8,
     pub tilemapBuff0: CArray<u8, 4096>,
@@ -214,16 +193,22 @@ pub struct FrontierMapData {
     pub tilemapBuff2: CArray<u8, 4096>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FrontierMapData {}
+
 unsafe impl Sync for FrontierMapData {}
 
 /// `struct FrontierPassSaved`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FrontierPassSaved {
-    pub callback: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
     pub cursorX: i16,
     pub cursorY: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FrontierPassSaved {}
 
 unsafe impl Sync for FrontierPassSaved {}
 
@@ -231,12 +216,15 @@ unsafe impl Sync for FrontierPassSaved {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct sMapLandmarks_0_t {
-    pub name: *mut u8,
-    pub description: *mut u8,
+    pub name: crate::global::Link<u8>,
+    pub description: crate::global::Link<u8>,
     pub x: i16,
     pub y: i16,
     pub animNum: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sMapLandmarks_0_t {}
 
 unsafe impl Sync for sMapLandmarks_0_t {}
 
@@ -249,6 +237,9 @@ pub struct sPassAreasLayout_0_t {
     pub xStart: i16,
     pub xEnd: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sPassAreasLayout_0_t {}
 
 unsafe impl Sync for sPassAreasLayout_0_t {}
 
@@ -351,7 +342,7 @@ static sMapScreen_Tilemap: Table<CArray<u32, 152>> =
     Table((&raw const crate::data::frontier_pass::sMapScreen_Tilemap).cast());
 static sMapWindowTemplates: Table<CArray<WindowTemplate, 4>> =
     Table((&raw const crate::data::frontier_pass::sMapWindowTemplates).cast());
-static sPassAreaDescriptions: Table<CArray<*mut u8, 15>> =
+static sPassAreaDescriptions: Table<CArray<crate::global::Link<u8>, 15>> =
     Table((&raw const crate::data::frontier_pass::sPassAreaDescriptions).cast());
 static sPassAreasLayout: Table<CArray<sPassAreasLayout_0_t, 13>> =
     Table((&raw const crate::data::frontier_pass::sPassAreasLayout).cast());
@@ -371,44 +362,32 @@ static sTextColors: Table<CArray<CArray<u8, 3>, 3>> =
     Table((&raw const crate::data::frontier_pass::sTextColors).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPassData: crate::global::Global<*mut FrontierPassData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPassData: crate::global::Slot<FrontierPassData> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPassGfx: crate::global::Global<*mut FrontierPassGfx> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPassGfx: crate::global::Slot<FrontierPassGfx> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMapData: crate::global::Global<*mut FrontierMapData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMapData: crate::global::Slot<FrontierMapData> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedPassData: crate::global::Global<FrontierPassSaved> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 
-unsafe fn ResetGpuRegsAndBgs() {
+fn ResetGpuRegsAndBgs() {
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG3CNT, 0);
     SetGpuReg(REG_OFFSET_BG2CNT, 0);
@@ -434,10 +413,10 @@ unsafe fn ResetGpuRegsAndBgs() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                VRAM as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 0x100c000,
             );
         }
@@ -445,105 +424,108 @@ unsafe fn ResetGpuRegsAndBgs() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                OAM as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(OAM as usize).cast(),
                 0x5000100,
             );
         }
     }
 }
-pub unsafe fn ShowFrontierPass(callback: Option<unsafe fn()>) {
+pub fn ShowFrontierPass(callback: Option<fn()>) {
     AllocateFrontierPassData(callback);
     SetMainCallback2(Some(CB2_InitFrontierPass));
 }
-unsafe fn LeaveFrontierPass() {
-    SetMainCallback2((*crate::gl!(sPassData)).callback);
+fn LeaveFrontierPass() {
+    SetMainCallback2(crate::gl!((sPassData.r()).callback));
     FreeFrontierPassData();
 }
-unsafe fn AllocateFrontierPassData(callback: Option<unsafe fn()>) -> u32 {
-    if !(*sPassData.as_ptr()).is_null() {
+fn AllocateFrontierPassData(callback: Option<fn()>) -> u32 {
+    if !sPassData.link().is_null() {
         return ERR_ALREADY_DONE;
     }
-    crate::gl!(sPassData = AllocZeroed(24) as *mut FrontierPassData);
-    if (*sPassData.as_ptr()).is_null() {
+    sPassData.alloc_zeroed(24);
+    if sPassData.link().is_null() {
         return ERR_ALLOC_FAILED;
     }
-    (*crate::gl!(sPassData)).callback = callback;
+    crate::gl!((sPassData.r()).callback = callback);
     let i: u8 = GetCurrentRegionMapSectionId();
     if i != MAPSEC_BATTLE_FRONTIER && i != MAPSEC_ARTISAN_CAVE {
-        (*crate::gl!(sPassData)).cursorX = 176;
-        (*crate::gl!(sPassData)).cursorY = 104;
+        crate::gl!((sPassData.r()).cursorX = 176);
+        crate::gl!((sPassData.r()).cursorY = 104);
     } else {
-        (*crate::gl!(sPassData)).cursorX = 176;
-        (*crate::gl!(sPassData)).cursorY = 48;
+        crate::gl!((sPassData.r()).cursorX = 176);
+        crate::gl!((sPassData.r()).cursorY = 48);
     }
-    (*crate::gl!(sPassData)).battlePoints = (*crate::gl!(gSaveBlock2Ptr)).frontier.battlePoints;
-    (*crate::gl!(sPassData)).set_hasBattleRecord(CanCopyRecordedBattleSaveData() as u8);
-    (*crate::gl!(sPassData)).set_areaToShow(CURSOR_AREA_NOTHING);
-    (*crate::gl!(sPassData)).set_trainerStars(CountPlayerTrainerStars() as u8);
+    crate::gl!(
+        (sPassData.r()).battlePoints =
+            crate::gl!((crate::save_blocks::save2()).frontier.battlePoints)
+    );
+    crate::gl!((sPassData.r()).set_hasBattleRecord(CanCopyRecordedBattleSaveData() as u8));
+    crate::gl!((sPassData.r()).set_areaToShow(CURSOR_AREA_NOTHING));
+    crate::gl!((sPassData.r()).set_trainerStars(CountPlayerTrainerStars() as u8));
     for i in 0..NUM_FRONTIER_FACILITIES {
         if FlagGet(FLAG_SYS_TOWER_SILVER + i as u16 * 2) != 0 {
-            (*crate::gl!(sPassData)).facilitySymbols[i] += 1;
+            crate::gl!((sPassData.r()).facilitySymbols[i] += 1);
         }
         if FlagGet(FLAG_SYS_TOWER_GOLD + i as u16 * 2) != 0 {
-            (*crate::gl!(sPassData)).facilitySymbols[i] += 1;
+            crate::gl!((sPassData.r()).facilitySymbols[i] += 1);
         }
     }
     SUCCESS
 }
-unsafe fn FreeFrontierPassData() -> u32 {
-    if (*sPassData.as_ptr()).is_null() {
+fn FreeFrontierPassData() -> u32 {
+    if sPassData.link().is_null() {
         return ERR_ALREADY_DONE;
     }
-    memset(crate::gl!(sPassData) as *mut u8, 0, 24);
-    Free(crate::gl!(sPassData) as *mut c_void);
-    crate::gl!(sPassData = null_mut());
+    crate::c::fill(sPassData.link().cast::<u8>(), 0, 24);
+    Free(sPassData.link().cast());
+    sPassData.clear();
     SUCCESS
 }
-unsafe fn AllocateFrontierPassGfx() -> u32 {
-    if !(*sPassGfx.as_ptr()).is_null() {
+fn AllocateFrontierPassGfx() -> u32 {
+    if !sPassGfx.link().is_null() {
         return ERR_ALREADY_DONE;
     }
-    crate::gl!(sPassGfx = AllocZeroed(9268) as *mut FrontierPassGfx);
-    if (*sPassGfx.as_ptr()).is_null() {
+    sPassGfx.alloc_zeroed(9268);
+    if sPassGfx.link().is_null() {
         return ERR_ALLOC_FAILED;
     }
     SUCCESS
 }
-unsafe fn FreeFrontierPassGfx() -> u32 {
+fn FreeFrontierPassGfx() -> u32 {
     FreeAllWindowBuffers();
-    if (*sPassGfx.as_ptr()).is_null() {
+    if sPassGfx.link().is_null() {
         return ERR_ALREADY_DONE;
     }
-    if !(*crate::gl!(sPassGfx)).battleRecordTilemap.is_null() {
-        Free((*crate::gl!(sPassGfx)).battleRecordTilemap as *mut c_void);
-        (*crate::gl!(sPassGfx)).battleRecordTilemap = null_mut();
+    if !crate::gl!((sPassGfx.r()).battleRecordTilemap).is_null() {
+        Free(crate::gl!((sPassGfx.r()).battleRecordTilemap).cast());
+        crate::gl!((sPassGfx.r()).battleRecordTilemap = crate::global::Link::NULL);
     }
-    if !(*crate::gl!(sPassGfx)).mapAndCardTilemap.is_null() {
-        Free((*crate::gl!(sPassGfx)).mapAndCardTilemap as *mut c_void);
-        (*crate::gl!(sPassGfx)).mapAndCardTilemap = null_mut();
+    if !crate::gl!((sPassGfx.r()).mapAndCardTilemap).is_null() {
+        Free(crate::gl!((sPassGfx.r()).mapAndCardTilemap).cast());
+        crate::gl!((sPassGfx.r()).mapAndCardTilemap = crate::global::Link::NULL);
     }
-    if !(*crate::gl!(sPassGfx)).mapAndCardZoomTilemap.is_null() {
-        Free((*crate::gl!(sPassGfx)).mapAndCardZoomTilemap as *mut c_void);
-        (*crate::gl!(sPassGfx)).mapAndCardZoomTilemap = null_mut();
+    if !crate::gl!((sPassGfx.r()).mapAndCardZoomTilemap).is_null() {
+        Free(crate::gl!((sPassGfx.r()).mapAndCardZoomTilemap).cast());
+        crate::gl!((sPassGfx.r()).mapAndCardZoomTilemap = crate::global::Link::NULL);
     }
-    memset(crate::gl!(sPassGfx) as *mut u8, 0, 9268);
-    Free(crate::gl!(sPassGfx) as *mut c_void);
-    crate::gl!(sPassGfx = null_mut());
+    crate::c::fill(sPassGfx.link().cast::<u8>(), 0, 9268);
+    Free(sPassGfx.link().cast());
+    sPassGfx.clear();
     SUCCESS
 }
-pub(crate) unsafe fn VBlankCB_FrontierPass() {
-    if (*crate::gl!(sPassGfx)).zooming != 0 {
+pub(crate) fn VBlankCB_FrontierPass() {
+    if crate::gl!((sPassGfx.r()).zooming) != 0 {
         SetBgAffine(
             2,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0] as i32) << 8,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1] as i32) << 8,
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0],
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1],
-            (*crate::gl!(sPassGfx)).scaleX,
-            (*crate::gl!(sPassGfx)).scaleY,
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0] as i32) << 8,
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1] as i32) << 8,
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0],
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1],
+            crate::gl!((sPassGfx.r()).scaleX),
+            crate::gl!((sPassGfx.r()).scaleY),
             0,
         );
     }
@@ -551,25 +533,25 @@ pub(crate) unsafe fn VBlankCB_FrontierPass() {
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_FrontierPass() {
+pub(crate) fn CB2_FrontierPass() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
 }
-pub(crate) unsafe fn CB2_InitFrontierPass() {
+pub(crate) fn CB2_InitFrontierPass() {
     if InitFrontierPass() != 0 {
         CreateTask(Some(Task_HandleFrontierPassInput), 0);
         SetMainCallback2(Some(CB2_FrontierPass));
     }
 }
-pub(crate) unsafe fn CB2_HideFrontierPass() {
+pub(crate) fn CB2_HideFrontierPass() {
     if HideFrontierPass() != 0 {
         LeaveFrontierPass();
     }
 }
-unsafe fn InitFrontierPass() -> u32 {
+fn InitFrontierPass() -> u32 {
     let mut sizeOut: u32 = 0;
-    match (*crate::gl!(sPassData)).state {
+    match crate::gl!((sPassData.r()).state) {
         0 => {
             SetVBlankCallback(None);
             ScanlineEffect_Stop();
@@ -591,53 +573,68 @@ unsafe fn InitFrontierPass() -> u32 {
         }
         4 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(1, sPassBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgsFromTemplates(1, crate::global::Link::first(&sPassBgTemplates), 3);
             SetBgTilemapBuffer(
                 1,
-                (*crate::gl!(sPassGfx)).tilemapBuff1.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sPassGfx.r()).tilemapBuff1[0])).cast(),
             );
             SetBgTilemapBuffer(
                 2,
-                (*crate::gl!(sPassGfx)).tilemapBuff2.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sPassGfx.r()).tilemapBuff2[0])).cast(),
             );
             SetBgTilemapBuffer(
                 3,
-                (*crate::gl!(sPassGfx)).tilemapBuff3.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sPassGfx.r()).tilemapBuff3[0])).cast(),
             );
             SetBgAttribute(2, BG_ATTR_WRAPAROUND, 1);
         }
         5 => {
-            InitWindows(sPassWindowTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(&sPassWindowTemplates[0]));
             DeactivateAllTextPrinters();
         }
         6 => {
-            (*crate::gl!(sPassGfx)).mapAndCardZoomTilemap = malloc_and_decompress(
-                sMapAndCard_Zooming_Tilemap.as_ptr().cast_mut() as *mut c_void,
-                &raw mut sizeOut,
-            ) as *mut u8;
-            (*crate::gl!(sPassGfx)).mapAndCardTilemap = malloc_and_decompress(
-                sMapAndCard_ZoomedOut_Tilemap.as_ptr().cast_mut() as *mut c_void,
-                &raw mut sizeOut,
-            ) as *mut u8;
-            (*crate::gl!(sPassGfx)).battleRecordTilemap = malloc_and_decompress(
-                sBattleRecord_Tilemap.as_ptr().cast_mut() as *mut c_void,
-                &raw mut sizeOut,
-            ) as *mut u8;
+            crate::gl!(
+                (sPassGfx.r()).mapAndCardZoomTilemap = malloc_and_decompress(
+                    crate::global::Rom::of(&*sMapAndCard_Zooming_Tilemap)
+                        .link()
+                        .cast(),
+                    crate::global::Loan::of(&mut sizeOut),
+                )
+            );
+            crate::gl!(
+                (sPassGfx.r()).mapAndCardTilemap = malloc_and_decompress(
+                    crate::global::Rom::of(&*sMapAndCard_ZoomedOut_Tilemap)
+                        .link()
+                        .cast(),
+                    crate::global::Loan::of(&mut sizeOut),
+                )
+            );
+            crate::gl!(
+                (sPassGfx.r()).battleRecordTilemap = malloc_and_decompress(
+                    crate::global::Rom::of(&*sBattleRecord_Tilemap)
+                        .link()
+                        .cast(),
+                    crate::global::Loan::of(&mut sizeOut),
+                )
+            );
             DecompressAndCopyTileDataToVram(
                 1,
-                (*(&raw const crate::data::graphics::gFrontierPassBg_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gFrontierPassBg_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
             );
             DecompressAndCopyTileDataToVram(
                 2,
-                (*(&raw const crate::data::graphics::gFrontierPassMapAndCard_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gFrontierPassMapAndCard_Gfx,
+                    )
+                    .cast()
+                },
                 0,
                 0,
                 0,
@@ -656,32 +653,37 @@ unsafe fn InitFrontierPass() -> u32 {
         }
         8 => {
             LoadPalette(
-                (*(&raw const crate::data::graphics::gFrontierPassBg_Pal)
-                    .cast::<CArray<CArray<u16, 16>, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<CArray<u16, 16>>::table(
+                        &crate::data::graphics::gFrontierPassBg_Pal,
+                    )
+                    .cast()
+                },
                 0,
                 416,
             );
             LoadPalette(
-                (*(&raw const crate::data::graphics::gFrontierPassBg_Pal)
-                    .cast::<CArray<CArray<u16, 16>, 0>>())
-                    [1 + (*crate::gl!(sPassData)).trainerStars() as i32]
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::first(
+                        &(*crate::c::view::<CArray<CArray<u16, 16>, 0>, _>(
+                            &crate::data::graphics::gFrontierPassBg_Pal,
+                        ))[1 + crate::gl!((sPassData.r()).trainerStars()) as i32],
+                    )
+                    .cast()
+                },
                 16,
                 32,
             );
-            LoadPalette(GetTextWindowPalette(0) as *mut c_void, 240, 32);
+            LoadPalette((GetTextWindowPalette(0)).cast(), 240, 32);
             DrawFrontierPassBg();
             UpdateAreaHighlight(
-                (*crate::gl!(sPassData)).cursorArea,
-                (*crate::gl!(sPassData)).previousCursorArea,
+                crate::gl!((sPassData.r()).cursorArea),
+                crate::gl!((sPassData.r()).previousCursorArea),
             );
-            if (*crate::gl!(sPassData)).areaToShow() == CURSOR_AREA_MAP
-                || (*crate::gl!(sPassData)).areaToShow() == CURSOR_AREA_CARD
+            if crate::gl!((sPassData.r()).areaToShow()) == CURSOR_AREA_MAP
+                || crate::gl!((sPassData.r()).areaToShow()) == CURSOR_AREA_CARD
             {
-                (*crate::gl!(sPassData)).state = 0;
+                crate::gl!((sPassData.r()).state = 0);
                 return TRUE as u32;
             }
         }
@@ -701,23 +703,23 @@ unsafe fn InitFrontierPass() -> u32 {
             if UpdatePaletteFade() != 0 {
                 return FALSE as u32;
             }
-            (*crate::gl!(sPassData)).state = 0;
+            crate::gl!((sPassData.r()).state = 0);
             return TRUE as u32;
         }
         _ => {}
     }
-    (*crate::gl!(sPassData)).state += 1;
+    crate::gl!((sPassData.r()).state += 1);
     FALSE as u32
 }
-unsafe fn HideFrontierPass() -> u32 {
-    match (*crate::gl!(sPassData)).state {
+fn HideFrontierPass() -> u32 {
+    match crate::gl!((sPassData.r()).state) {
         0 => {
-            if (*crate::gl!(sPassData)).areaToShow() != CURSOR_AREA_MAP
-                && (*crate::gl!(sPassData)).areaToShow() != CURSOR_AREA_CARD
+            if crate::gl!((sPassData.r()).areaToShow()) != CURSOR_AREA_MAP
+                && crate::gl!((sPassData.r()).areaToShow()) != CURSOR_AREA_CARD
             {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
             } else {
-                (*crate::gl!(sPassData)).state = 2;
+                crate::gl!((sPassData.r()).state = 2);
                 return FALSE as u32;
             }
         }
@@ -749,15 +751,15 @@ unsafe fn HideFrontierPass() -> u32 {
             UnsetBgTilemapBuffer(1);
             UnsetBgTilemapBuffer(2);
             FreeFrontierPassGfx();
-            (*crate::gl!(sPassData)).state = 0;
+            crate::gl!((sPassData.r()).state = 0);
             return TRUE as u32;
         }
         _ => {}
     }
-    (*crate::gl!(sPassData)).state += 1;
+    crate::gl!((sPassData.r()).state += 1);
     FALSE as u32
 }
-unsafe fn GetCursorAreaFromCoords(x: i16, y: i16) -> u8 {
+fn GetCursorAreaFromCoords(x: i16, y: i16) -> u8 {
     for i in 0..13u8 {
         if sPassAreasLayout[i].yStart <= y
             && sPassAreasLayout[i].yEnd >= y
@@ -765,8 +767,9 @@ unsafe fn GetCursorAreaFromCoords(x: i16, y: i16) -> u8 {
             && sPassAreasLayout[i].xEnd >= x
         {
             if i >= 6
-                && (*crate::gl!(sPassData)).facilitySymbols[i as i32 - CURSOR_AREA_SYMBOL_TOWER + 1]
-                    == 0
+                && crate::gl!(
+                    (sPassData.r()).facilitySymbols[i as i32 - CURSOR_AREA_SYMBOL_TOWER + 1]
+                ) == 0
             {
                 break;
             }
@@ -775,28 +778,32 @@ unsafe fn GetCursorAreaFromCoords(x: i16, y: i16) -> u8 {
     }
     CURSOR_AREA_NOTHING
 }
-pub unsafe fn CB2_ReshowFrontierPass() {
+pub fn CB2_ReshowFrontierPass() {
     let mut taskId: u8 = 0;
     if InitFrontierPass() == 0 {
         return;
     }
-    match (*crate::gl!(sPassData)).areaToShow() {
+    match crate::gl!((sPassData.r()).areaToShow()) {
         CURSOR_AREA_MAP | CURSOR_AREA_CARD => {
             taskId = CreateTask(Some(Task_PassAreaZoom), 0);
             task_set(taskId, tZoomOut, TRUE as i16);
         }
         _ => {
-            (*crate::gl!(sPassData)).set_areaToShow(CURSOR_AREA_NOTHING);
+            crate::gl!((sPassData.r()).set_areaToShow(CURSOR_AREA_NOTHING));
             taskId = CreateTask(Some(Task_HandleFrontierPassInput), 0);
         }
     }
     SetMainCallback2(Some(CB2_FrontierPass));
 }
-pub(crate) unsafe fn CB2_ReturnFromRecord() {
+pub(crate) fn CB2_ReturnFromRecord() {
     AllocateFrontierPassData(crate::gl!(sSavedPassData.callback));
-    (*crate::gl!(sPassData)).cursorX = crate::gl!(sSavedPassData.cursorX);
-    (*crate::gl!(sPassData)).cursorY = crate::gl!(sSavedPassData.cursorY);
-    memset(crate::gl!(&raw sSavedPassData) as *mut u8, 0, 8);
+    crate::gl!((sPassData.r()).cursorX = crate::gl!(sSavedPassData.cursorX));
+    crate::gl!((sPassData.r()).cursorY = crate::gl!(sSavedPassData.cursorY));
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&sSavedPassData)).cast::<u8>(),
+        0,
+        8,
+    );
     match CurrentBattlePyramidLocation() {
         PYRAMID_LOCATION_FLOOR => {
             PlayBGM(MUS_B_PYRAMID);
@@ -810,18 +817,18 @@ pub(crate) unsafe fn CB2_ReturnFromRecord() {
     }
     SetMainCallback2(Some(CB2_ReshowFrontierPass));
 }
-pub(crate) unsafe fn CB2_ShowFrontierPassFeature() {
+pub(crate) fn CB2_ShowFrontierPassFeature() {
     if HideFrontierPass() == 0 {
         return;
     }
-    match (*crate::gl!(sPassData)).areaToShow() {
+    match crate::gl!((sPassData.r()).areaToShow()) {
         CURSOR_AREA_MAP => {
             ShowFrontierMap(Some(CB2_ReshowFrontierPass));
         }
         CURSOR_AREA_RECORD => {
-            crate::gl!(sSavedPassData.callback = (*crate::gl!(sPassData)).callback);
-            crate::gl!(sSavedPassData.cursorX = (*crate::gl!(sPassData)).cursorX);
-            crate::gl!(sSavedPassData.cursorY = (*crate::gl!(sPassData)).cursorY);
+            crate::gl!(sSavedPassData.callback = crate::gl!((sPassData.r()).callback));
+            crate::gl!(sSavedPassData.cursorX = crate::gl!((sPassData.r()).cursorX));
+            crate::gl!(sSavedPassData.cursorY = crate::gl!((sPassData.r()).cursorY));
             FreeFrontierPassData();
             PlayRecordedBattle(Some(CB2_ReturnFromRecord));
         }
@@ -831,18 +838,18 @@ pub(crate) unsafe fn CB2_ShowFrontierPassFeature() {
         _ => {}
     }
 }
-unsafe fn TryCallPassAreaFunction(taskId: u8, cursorArea: u8) -> u32 {
+fn TryCallPassAreaFunction(taskId: u8, cursorArea: u8) -> u32 {
     match cursorArea {
         CURSOR_AREA_RECORD => {
-            if (*crate::gl!(sPassData)).hasBattleRecord() == 0 {
+            if crate::gl!((sPassData.r()).hasBattleRecord()) == 0 {
                 return FALSE as u32;
             }
-            (*crate::gl!(sPassData)).set_areaToShow(CURSOR_AREA_RECORD);
+            crate::gl!((sPassData.r()).set_areaToShow(CURSOR_AREA_RECORD));
             DestroyTask(taskId);
             SetMainCallback2(Some(CB2_ShowFrontierPassFeature));
         }
         CURSOR_AREA_MAP | CURSOR_AREA_CARD => {
-            (*crate::gl!(sPassData)).set_areaToShow(cursorArea);
+            crate::gl!((sPassData.r()).set_areaToShow(cursorArea));
             task_set_func(taskId, Some(Task_PassAreaZoom));
             task_set(taskId, tZoomOut, FALSE as i16);
         }
@@ -850,58 +857,62 @@ unsafe fn TryCallPassAreaFunction(taskId: u8, cursorArea: u8) -> u32 {
             return FALSE as u32;
         }
     }
-    (*crate::gl!(sPassData)).cursorX = (*(*crate::gl!(sPassGfx)).cursorSprite).x;
-    (*crate::gl!(sPassData)).cursorY = (*(*crate::gl!(sPassGfx)).cursorSprite).y;
+    crate::gl!(
+        (sPassData.r()).cursorX = crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x)
+    );
+    crate::gl!(
+        (sPassData.r()).cursorY = crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y)
+    );
     TRUE as u32
 }
-pub(crate) unsafe fn Task_HandleFrontierPassInput(taskId: u8) {
+pub(crate) fn Task_HandleFrontierPassInput(taskId: u8) {
     let mut var: u8 = FALSE;
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_UP != 0
-        && (*(*crate::gl!(sPassGfx)).cursorSprite).y >= 9
+        && crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y) >= 9
     {
-        (*(*crate::gl!(sPassGfx)).cursorSprite).y -= 2;
-        if (*(*crate::gl!(sPassGfx)).cursorSprite).y <= 7 {
-            (*(*crate::gl!(sPassGfx)).cursorSprite).y = 2;
+        crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y -= 2);
+        if crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y) <= 7 {
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y = 2);
         }
         var = TRUE;
     }
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_DOWN != 0
-        && (*(*crate::gl!(sPassGfx)).cursorSprite).y <= 135
+        && crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y) <= 135
     {
-        (*(*crate::gl!(sPassGfx)).cursorSprite).y += 2;
-        if (*(*crate::gl!(sPassGfx)).cursorSprite).y >= 137 {
-            (*(*crate::gl!(sPassGfx)).cursorSprite).y = 136;
+        crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y += 2);
+        if crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y) >= 137 {
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y = 136);
         }
         var = TRUE;
     }
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_LEFT != 0
-        && (*(*crate::gl!(sPassGfx)).cursorSprite).x >= 6
+        && crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x) >= 6
     {
-        (*(*crate::gl!(sPassGfx)).cursorSprite).x -= 2;
-        if (*(*crate::gl!(sPassGfx)).cursorSprite).x <= 4 {
-            (*(*crate::gl!(sPassGfx)).cursorSprite).x = 5;
+        crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x -= 2);
+        if crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x) <= 4 {
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x = 5);
         }
         var = TRUE;
     }
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_RIGHT != 0
-        && (*(*crate::gl!(sPassGfx)).cursorSprite).x <= 231
+        && crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x) <= 231
     {
-        (*(*crate::gl!(sPassGfx)).cursorSprite).x += 2;
-        if (*(*crate::gl!(sPassGfx)).cursorSprite).x >= 233 {
-            (*(*crate::gl!(sPassGfx)).cursorSprite).x = 232;
+        crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x += 2);
+        if crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x) >= 233 {
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x = 232);
         }
         var = TRUE;
     }
     if var == 0 {
-        if (*crate::gl!(sPassData)).cursorArea != CURSOR_AREA_NOTHING
+        if crate::gl!((sPassData.r()).cursorArea) != CURSOR_AREA_NOTHING
             && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         {
-            if (*crate::gl!(sPassData)).cursorArea <= CURSOR_AREA_RECORD {
+            if crate::gl!((sPassData.r()).cursorArea) <= CURSOR_AREA_RECORD {
                 PlaySE(SE_SELECT);
-                if TryCallPassAreaFunction(taskId, (*crate::gl!(sPassData)).cursorArea) != 0 {
+                if TryCallPassAreaFunction(taskId, crate::gl!((sPassData.r()).cursorArea)) != 0 {
                     return;
                 }
-            } else if (*crate::gl!(sPassData)).cursorArea == CURSOR_AREA_CANCEL {
+            } else if crate::gl!((sPassData.r()).cursorArea) == CURSOR_AREA_CANCEL {
                 PlaySE(SE_PC_OFF);
                 SetMainCallback2(Some(CB2_HideFrontierPass));
                 DestroyTask(taskId);
@@ -914,23 +925,24 @@ pub(crate) unsafe fn Task_HandleFrontierPassInput(taskId: u8) {
         }
     } else {
         var = GetCursorAreaFromCoords(
-            (*(*crate::gl!(sPassGfx)).cursorSprite).x - 5,
-            (*(*crate::gl!(sPassGfx)).cursorSprite).y + 5,
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).x) - 5,
+            crate::gl!((crate::gl!((sPassGfx.r()).cursorSprite).r()).y) + 5,
         );
-        if (*crate::gl!(sPassData)).cursorArea != var {
+        if crate::gl!((sPassData.r()).cursorArea) != var {
             PrintAreaDescription(var);
-            (*crate::gl!(sPassData)).previousCursorArea = (*crate::gl!(sPassData)).cursorArea;
-            (*crate::gl!(sPassData)).cursorArea = var;
+            crate::gl!((sPassData.r()).previousCursorArea = crate::gl!((sPassData.r()).cursorArea));
+            crate::gl!((sPassData.r()).cursorArea = var);
             UpdateAreaHighlight(
-                (*crate::gl!(sPassData)).cursorArea,
-                (*crate::gl!(sPassData)).previousCursorArea,
+                crate::gl!((sPassData.r()).cursorArea),
+                crate::gl!((sPassData.r()).previousCursorArea),
             );
         }
     }
 }
-pub(crate) unsafe fn Task_PassAreaZoom(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    match (*crate::gl!(sPassData)).state {
+pub(crate) fn Task_PassAreaZoom(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    match crate::gl!((sPassData.r()).state) {
         0 => {
             if *data == 0 {
                 ShowHideZoomingArea(TRUE, FALSE);
@@ -953,16 +965,16 @@ pub(crate) unsafe fn Task_PassAreaZoom(taskId: u8) {
                 BlendPalettes(PALETTES_ALL, 16, 32767);
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 32767);
             }
-            (*crate::gl!(sPassGfx)).zooming = TRUE;
-            (*crate::gl!(sPassGfx)).scaleX = MathUtil_Inv16(*data.at(1));
-            (*crate::gl!(sPassGfx)).scaleY = MathUtil_Inv16(*data.at(2));
+            crate::gl!((sPassGfx.r()).zooming = TRUE);
+            crate::gl!((sPassGfx.r()).scaleX = MathUtil_Inv16(*data.at(1)));
+            crate::gl!((sPassGfx.r()).scaleY = MathUtil_Inv16(*data.at(2)));
         }
         1 => {
             UpdatePaletteFade();
             *data.at(1) += *data.at(3);
             *data.at(2) += *data.at(4);
-            (*crate::gl!(sPassGfx)).scaleX = MathUtil_Inv16(*data.at(1));
-            (*crate::gl!(sPassGfx)).scaleY = MathUtil_Inv16(*data.at(2));
+            crate::gl!((sPassGfx.r()).scaleX = MathUtil_Inv16(*data.at(1)));
+            crate::gl!((sPassGfx.r()).scaleY = MathUtil_Inv16(*data.at(2)));
             if *data == 0 {
                 if *data.at(1) <= (1_f32 * 256_f32) as i16 {
                     return;
@@ -974,8 +986,8 @@ pub(crate) unsafe fn Task_PassAreaZoom(taskId: u8) {
             }
         }
         2 => {
-            if (*crate::gl!(sPassGfx)).zooming != 0 {
-                (*crate::gl!(sPassGfx)).zooming = FALSE;
+            if crate::gl!((sPassGfx.r()).zooming) != 0 {
+                crate::gl!((sPassGfx.r()).zooming = FALSE);
             }
             if UpdatePaletteFade() != 0 {
                 return;
@@ -985,18 +997,18 @@ pub(crate) unsafe fn Task_PassAreaZoom(taskId: u8) {
                 SetMainCallback2(Some(CB2_ShowFrontierPassFeature));
             } else {
                 ShowHideZoomingArea(FALSE, FALSE);
-                (*crate::gl!(sPassData)).set_areaToShow(CURSOR_AREA_NOTHING);
+                crate::gl!((sPassData.r()).set_areaToShow(CURSOR_AREA_NOTHING));
                 task_set_func(taskId, Some(Task_HandleFrontierPassInput));
             }
             SetBgAttribute(2, BG_ATTR_WRAPAROUND, 0);
-            (*crate::gl!(sPassData)).state = 0;
+            crate::gl!((sPassData.r()).state = 0);
             return;
         }
         _ => {}
     }
-    (*crate::gl!(sPassData)).state += 1;
+    crate::gl!((sPassData.r()).state += 1);
 }
-unsafe fn ShowAndPrintWindows() {
+fn ShowAndPrintWindows() {
     let mut i: u8 = 0;
     while i < WINDOW_COUNT {
         PutWindowTilemap(i);
@@ -1005,9 +1017,7 @@ unsafe fn ShowAndPrintWindows() {
     }
     let mut x: i32 = GetStringCenterAlignXOffset(
         FONT_NORMAL as i32,
-        (*(&raw const crate::data::strings::gText_SymbolsEarned).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_SymbolsEarned),
         96,
     );
     AddTextPrinterParameterized3(
@@ -1015,17 +1025,13 @@ unsafe fn ShowAndPrintWindows() {
         FONT_NORMAL,
         x as u8,
         5,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        (*(&raw const crate::data::strings::gText_SymbolsEarned).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SymbolsEarned),
     );
     x = GetStringCenterAlignXOffset(
         FONT_NORMAL as i32,
-        (*(&raw const crate::data::strings::gText_BattleRecord).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_BattleRecord),
         96,
     );
     AddTextPrinterParameterized3(
@@ -1033,59 +1039,61 @@ unsafe fn ShowAndPrintWindows() {
         FONT_NORMAL,
         x as u8,
         5,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        (*(&raw const crate::data::strings::gText_BattleRecord).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattleRecord),
     );
     AddTextPrinterParameterized3(
         WINDOW_BATTLE_POINTS,
         FONT_SMALL_NARROW,
         5,
         4,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        (*(&raw const crate::data::strings::gText_BattlePoints).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattlePoints),
     );
     ConvertIntToDecimalStringN(
-        gStringVar4.as_mut_ptr(),
-        (*crate::gl!(sPassData)).battlePoints as i32,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::gl!((sPassData.r()).battlePoints) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         5,
     );
-    x = GetStringRightAlignXOffset(FONT_SMALL_NARROW as i32, gStringVar4.as_mut_ptr(), 91);
+    x = GetStringRightAlignXOffset(
+        FONT_SMALL_NARROW as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        91,
+    );
     AddTextPrinterParameterized3(
         WINDOW_BATTLE_POINTS,
         FONT_SMALL_NARROW,
         x as u8,
         16,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
     );
-    (*crate::gl!(sPassData)).cursorArea = GetCursorAreaFromCoords(
-        (*crate::gl!(sPassData)).cursorX - 5,
-        (*crate::gl!(sPassData)).cursorY + 5,
+    crate::gl!(
+        (sPassData.r()).cursorArea = GetCursorAreaFromCoords(
+            crate::gl!((sPassData.r()).cursorX) - 5,
+            crate::gl!((sPassData.r()).cursorY) + 5,
+        )
     );
-    (*crate::gl!(sPassData)).previousCursorArea = CURSOR_AREA_NOTHING;
-    PrintAreaDescription((*crate::gl!(sPassData)).cursorArea);
+    crate::gl!((sPassData.r()).previousCursorArea = CURSOR_AREA_NOTHING);
+    PrintAreaDescription(crate::gl!((sPassData.r()).cursorArea));
     for i in 0..WINDOW_COUNT {
         CopyWindowToVram(i, COPYWIN_FULL);
     }
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn PrintAreaDescription(cursorArea: u8) {
+fn PrintAreaDescription(cursorArea: u8) {
     FillWindowPixelBuffer(WINDOW_DESCRIPTION, 0);
-    if cursorArea == CURSOR_AREA_RECORD && (*crate::gl!(sPassData)).hasBattleRecord() == 0 {
+    if cursorArea == CURSOR_AREA_RECORD && crate::gl!((sPassData.r()).hasBattleRecord()) == 0 {
         AddTextPrinterParameterized3(
             WINDOW_DESCRIPTION,
             FONT_NORMAL,
             2,
             0,
-            sTextColors[1].as_ptr().cast_mut(),
+            crate::global::Link::first(&sTextColors[1]),
             0,
             sPassAreaDescriptions[0],
         );
@@ -1095,7 +1103,7 @@ unsafe fn PrintAreaDescription(cursorArea: u8) {
             FONT_NORMAL,
             2,
             0,
-            sTextColors[1].as_ptr().cast_mut(),
+            crate::global::Link::first(&sTextColors[1]),
             0,
             sPassAreaDescriptions[cursorArea],
         );
@@ -1103,13 +1111,15 @@ unsafe fn PrintAreaDescription(cursorArea: u8) {
     CopyWindowToVram(WINDOW_DESCRIPTION, COPYWIN_FULL);
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn ShowHideZoomingArea(show: u8, zoomedIn: u8) {
-    match (*crate::gl!(sPassData)).areaToShow() {
+fn ShowHideZoomingArea(show: u8, zoomedIn: u8) {
+    match crate::gl!((sPassData.r()).areaToShow()) {
         CURSOR_AREA_MAP => {
             if show != 0 {
                 CopyToBgTilemapBufferRect_ChangePalette(
                     2,
-                    (*crate::gl!(sPassGfx)).mapAndCardZoomTilemap as *mut c_void,
+                    crate::gl!((sPassGfx.r()).mapAndCardZoomTilemap)
+                        .rom()
+                        .cast(),
                     16,
                     3,
                     12,
@@ -1124,7 +1134,10 @@ unsafe fn ShowHideZoomingArea(show: u8, zoomedIn: u8) {
             if show != 0 {
                 CopyToBgTilemapBufferRect_ChangePalette(
                     2,
-                    (*crate::gl!(sPassGfx)).mapAndCardZoomTilemap.at(84) as *mut c_void,
+                    crate::gl!((sPassGfx.r()).mapAndCardZoomTilemap)
+                        .at(84)
+                        .rom()
+                        .cast(),
                     16,
                     10,
                     12,
@@ -1143,10 +1156,10 @@ unsafe fn ShowHideZoomingArea(show: u8, zoomedIn: u8) {
     if zoomedIn != 0 {
         SetBgAffine(
             2,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0] as i32) << 8,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1] as i32) << 8,
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0],
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1],
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0] as i32) << 8,
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1] as i32) << 8,
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0],
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1],
             MathUtil_Inv16((1_f32 * 256_f32) as i16),
             MathUtil_Inv16((1_f32 * 256_f32) as i16),
             0,
@@ -1154,22 +1167,22 @@ unsafe fn ShowHideZoomingArea(show: u8, zoomedIn: u8) {
     } else {
         SetBgAffine(
             2,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0] as i32) << 8,
-            (sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1] as i32) << 8,
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][0],
-            sBgAffineCoords[(*crate::gl!(sPassData)).areaToShow() as i32 - 1][1],
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0] as i32) << 8,
+            (sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1] as i32) << 8,
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][0],
+            sBgAffineCoords[crate::gl!((sPassData.r()).areaToShow()) as i32 - 1][1],
             MathUtil_Inv16(256),
             MathUtil_Inv16(256),
             0,
         );
     }
 }
-unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
+fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
     match previousCursorArea {
         CURSOR_AREA_MAP => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*crate::gl!(sPassGfx)).mapAndCardTilemap as *mut c_void,
+                crate::gl!((sPassGfx.r()).mapAndCardTilemap).rom().cast(),
                 16,
                 3,
                 12,
@@ -1180,7 +1193,10 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
         CURSOR_AREA_CARD => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*crate::gl!(sPassGfx)).mapAndCardTilemap.at(336) as *mut c_void,
+                crate::gl!((sPassGfx.r()).mapAndCardTilemap)
+                    .at(336)
+                    .rom()
+                    .cast(),
                 16,
                 10,
                 12,
@@ -1189,10 +1205,10 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
             );
         }
         CURSOR_AREA_RECORD => {
-            if (*crate::gl!(sPassData)).hasBattleRecord() != 0 {
+            if crate::gl!((sPassData.r()).hasBattleRecord()) != 0 {
                 CopyToBgTilemapBufferRect_ChangePalette(
                     1,
-                    (*crate::gl!(sPassGfx)).battleRecordTilemap as *mut c_void,
+                    crate::gl!((sPassGfx.r()).battleRecordTilemap).rom().cast(),
                     2,
                     10,
                     12,
@@ -1206,10 +1222,12 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
         CURSOR_AREA_CANCEL => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*(&raw const crate::data::graphics::gFrontierPassCancelButton_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Rom::<u32>::table(
+                        &crate::data::graphics::gFrontierPassCancelButton_Tilemap,
+                    )
+                    .cast()
+                },
                 21,
                 0,
                 9,
@@ -1227,7 +1245,10 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
         CURSOR_AREA_MAP => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*crate::gl!(sPassGfx)).mapAndCardTilemap.at(168) as *mut c_void,
+                crate::gl!((sPassGfx.r()).mapAndCardTilemap)
+                    .at(168)
+                    .rom()
+                    .cast(),
                 16,
                 3,
                 12,
@@ -1238,7 +1259,10 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
         CURSOR_AREA_CARD => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*crate::gl!(sPassGfx)).mapAndCardTilemap.at(504) as *mut c_void,
+                crate::gl!((sPassGfx.r()).mapAndCardTilemap)
+                    .at(504)
+                    .rom()
+                    .cast(),
                 16,
                 10,
                 12,
@@ -1247,10 +1271,13 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
             );
         }
         CURSOR_AREA_RECORD => {
-            if (*crate::gl!(sPassData)).hasBattleRecord() != 0 {
+            if crate::gl!((sPassData.r()).hasBattleRecord()) != 0 {
                 CopyToBgTilemapBufferRect_ChangePalette(
                     1,
-                    (*crate::gl!(sPassGfx)).battleRecordTilemap.at(72) as *mut c_void,
+                    crate::gl!((sPassGfx.r()).battleRecordTilemap)
+                        .at(72)
+                        .rom()
+                        .cast(),
                     2,
                     10,
                     12,
@@ -1264,10 +1291,12 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
         CURSOR_AREA_CANCEL => {
             CopyToBgTilemapBufferRect_ChangePalette(
                 1,
-                (*(&raw const crate::data::graphics::gFrontierPassCancelButtonHighlighted_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Rom::<u32>::table(
+                        &crate::data::graphics::gFrontierPassCancelButtonHighlighted_Tilemap,
+                    )
+                    .cast()
+                },
                 21,
                 0,
                 9,
@@ -1284,88 +1313,100 @@ unsafe fn UpdateAreaHighlight(cursorArea: u8, previousCursorArea: u8) {
     }
     CopyBgTilemapBufferToVram(1);
 }
-unsafe fn DrawFrontierPassBg() {
+fn DrawFrontierPassBg() {
     CopyToBgTilemapBuffer(
         1,
-        (*(&raw const crate::data::graphics::gFrontierPassBg_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        {
+            crate::global::Rom::<u32>::table(&crate::data::graphics::gFrontierPassBg_Tilemap).cast()
+        },
         0,
         0,
     );
     UpdateAreaHighlight(
-        (*crate::gl!(sPassData)).cursorArea,
-        (*crate::gl!(sPassData)).previousCursorArea,
+        crate::gl!((sPassData.r()).cursorArea),
+        crate::gl!((sPassData.r()).previousCursorArea),
     );
-    ShowHideZoomingArea(TRUE, (*crate::gl!(sPassData)).areaToShow());
+    ShowHideZoomingArea(TRUE, crate::gl!((sPassData.r()).areaToShow()));
     ShowAndPrintWindows();
     CopyBgTilemapBufferToVram(1);
 }
-unsafe fn LoadCursorAndSymbolSprites() {
+fn LoadCursorAndSymbolSprites() {
     FreeAllSpritePalettes();
     ResetAffineAnimData();
-    LoadSpritePalettes(sSpritePalettes.as_ptr().cast_mut());
-    LoadCompressedSpriteSheet((&raw const sCursorSpriteSheets[0]).cast_mut());
-    LoadCompressedSpriteSheet((&raw const sCursorSpriteSheets[2]).cast_mut());
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes));
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&sCursorSpriteSheets[0]).link().r());
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&sCursorSpriteSheets[2]).link().r());
     let mut spriteId: u8 = CreateSprite(
-        (&raw const sSpriteTemplates_Cursors[0]).cast_mut(),
-        (*crate::gl!(sPassData)).cursorX,
-        (*crate::gl!(sPassData)).cursorY,
+        crate::global::Rom::of(&sSpriteTemplates_Cursors[0]),
+        crate::gl!((sPassData.r()).cursorX),
+        crate::gl!((sPassData.r()).cursorY),
         0,
     );
-    (*crate::gl!(sPassGfx)).cursorSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sPassGfx)).cursorSprite).oam.set_priority(0);
+    crate::gl!(
+        (sPassGfx.r()).cursorSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!(
+        (crate::gl!((sPassGfx.r()).cursorSprite).r())
+            .oam
+            .set_priority(0)
+    );
     for i in 0..NUM_FRONTIER_FACILITIES {
-        if (*crate::gl!(sPassData)).facilitySymbols[i] != 0 {
+        if crate::gl!((sPassData.r()).facilitySymbols[i]) != 0 {
             let mut sprite: SpriteTemplate = *sSpriteTemplate_Medal;
-            sprite.paletteTag += (*crate::gl!(sPassData)).facilitySymbols[i] as u16 - 1;
+            sprite.paletteTag += crate::gl!((sPassData.r()).facilitySymbols[i]) as u16 - 1;
             spriteId = CreateSprite(
-                &raw mut sprite,
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const sprite)
+                },
                 sPassAreasLayout[i as i32 + CURSOR_AREA_SYMBOL_TOWER - 1].xStart + 8,
                 sPassAreasLayout[i as i32 + CURSOR_AREA_SYMBOL_TOWER - 1].yStart + 6,
                 i + 1,
             );
-            (*crate::gl!(sPassGfx)).symbolSprites[i] = crate::gl!(&raw gSprites[spriteId]);
-            (*(*crate::gl!(sPassGfx)).symbolSprites[i])
+            crate::gl!(
+                (sPassGfx.r()).symbolSprites[i] =
+                    crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+            );
+            (*crate::gl!((sPassGfx.r()).symbolSprites[i]))
                 .oam
                 .set_priority(2);
-            StartSpriteAnim((*crate::gl!(sPassGfx)).symbolSprites[i], i);
+            StartSpriteAnim(crate::gl!((sPassGfx.r()).symbolSprites[i]).r(), i);
         }
     }
 }
-unsafe fn FreeCursorAndSymbolSprites() {
-    DestroySprite((*crate::gl!(sPassGfx)).cursorSprite);
-    (*crate::gl!(sPassGfx)).cursorSprite = null_mut();
+fn FreeCursorAndSymbolSprites() {
+    DestroySprite(crate::gl!((sPassGfx.r()).cursorSprite).r());
+    crate::gl!((sPassGfx.r()).cursorSprite = crate::global::Link::NULL);
     for i in 0..NUM_FRONTIER_FACILITIES {
-        if !(*crate::gl!(sPassGfx)).symbolSprites[i].is_null() {
-            DestroySprite((*crate::gl!(sPassGfx)).symbolSprites[i]);
-            (*crate::gl!(sPassGfx)).symbolSprites[i] = null_mut();
+        if !crate::gl!((sPassGfx.r()).symbolSprites[i]).is_null() {
+            DestroySprite(crate::gl!((sPassGfx.r()).symbolSprites[i]).r());
+            crate::gl!((sPassGfx.r()).symbolSprites[i] = crate::global::Link::NULL);
         }
     }
     FreeAllSpritePalettes();
     FreeSpriteTilesByTag(TAG_MEDAL_SILVER);
     FreeSpriteTilesByTag(TAG_CURSOR);
 }
-pub(crate) fn SpriteCB_PlayerHead(sprite: *mut Sprite) {}
-unsafe fn ShowFrontierMap(callback: Option<unsafe fn()>) {
-    if !(*sMapData.as_ptr()).is_null() {
+pub(crate) fn SpriteCB_PlayerHead(sprite: &crate::global::Global<Sprite>) {}
+fn ShowFrontierMap(callback: Option<fn()>) {
+    if !sMapData.link().is_null() {
         SetMainCallback2(callback);
     }
-    crate::gl!(sMapData = AllocZeroed(12308) as *mut FrontierMapData);
-    (*crate::gl!(sMapData)).callback = callback;
+    sMapData.alloc_zeroed(12308);
+    crate::gl!((sMapData.r()).callback = callback);
     ResetTasks();
     CreateTask(Some(Task_HandleFrontierMap), 0);
     SetMainCallback2(Some(CB2_FrontierPass));
 }
-unsafe fn FreeFrontierMap() {
+fn FreeFrontierMap() {
     ResetTasks();
-    SetMainCallback2((*crate::gl!(sMapData)).callback);
-    memset(crate::gl!(sMapData) as *mut u8, 0, 12308);
-    Free(crate::gl!(sMapData) as *mut c_void);
-    crate::gl!(sMapData = null_mut());
+    SetMainCallback2(crate::gl!((sMapData.r()).callback));
+    crate::c::fill(sMapData.link().cast::<u8>(), 0, 12308);
+    Free(sMapData.link().cast());
+    sMapData.clear();
 }
-unsafe fn InitFrontierMap() -> u32 {
-    match (*crate::gl!(sPassData)).state {
+fn InitFrontierMap() -> u32 {
+    match crate::gl!((sPassData.r()).state) {
         0 => {
             SetVBlankCallback(None);
             ScanlineEffect_Stop();
@@ -1382,18 +1423,18 @@ unsafe fn InitFrontierMap() -> u32 {
         }
         3 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sMapBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgsFromTemplates(0, crate::global::Link::first(&sMapBgTemplates), 3);
             SetBgTilemapBuffer(
                 0,
-                (*crate::gl!(sMapData)).tilemapBuff0.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMapData.r()).tilemapBuff0[0])).cast(),
             );
             SetBgTilemapBuffer(
                 1,
-                (*crate::gl!(sMapData)).tilemapBuff1.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMapData.r()).tilemapBuff1[0])).cast(),
             );
             SetBgTilemapBuffer(
                 2,
-                (*crate::gl!(sMapData)).tilemapBuff2.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMapData.r()).tilemapBuff2[0])).cast(),
             );
             FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
             FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
@@ -1403,12 +1444,12 @@ unsafe fn InitFrontierMap() -> u32 {
             CopyBgTilemapBufferToVram(2);
         }
         4 => {
-            InitWindows(sMapWindowTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(&sMapWindowTemplates[0]));
             DeactivateAllTextPrinters();
             PrintOnFrontierMap();
             DecompressAndCopyTileDataToVram(
                 1,
-                sMapScreen_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMapScreen_Gfx).link().cast(),
                 0,
                 0,
                 0,
@@ -1419,20 +1460,17 @@ unsafe fn InitFrontierMap() -> u32 {
                 return FALSE as u32;
             }
             LoadPalette(
-                (*(&raw const crate::data::graphics::gFrontierPassBg_Pal)
-                    .cast::<CArray<CArray<u16, 16>, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<CArray<u16, 16>>::table(
+                        &crate::data::graphics::gFrontierPassBg_Pal,
+                    )
+                    .cast()
+                },
                 0,
                 416,
             );
-            LoadPalette(GetTextWindowPalette(0) as *mut c_void, 240, 32);
-            CopyToBgTilemapBuffer(
-                2,
-                sMapScreen_Tilemap.as_ptr().cast_mut() as *mut c_void,
-                0,
-                0,
-            );
+            LoadPalette((GetTextWindowPalette(0)).cast(), 240, 32);
+            CopyToBgTilemapBuffer(2, crate::global::Rom::of(&*sMapScreen_Tilemap).cast(), 0, 0);
             CopyBgTilemapBufferToVram(2);
         }
         6 => {
@@ -1449,16 +1487,16 @@ unsafe fn InitFrontierMap() -> u32 {
             if UpdatePaletteFade() != 0 {
                 return FALSE as u32;
             }
-            (*crate::gl!(sPassData)).state = 0;
+            crate::gl!((sPassData.r()).state = 0);
             return TRUE as u32;
         }
         _ => {}
     }
-    (*crate::gl!(sPassData)).state += 1;
+    crate::gl!((sPassData.r()).state += 1);
     FALSE as u32
 }
-unsafe fn ExitFrontierMap() -> u32 {
-    match (*crate::gl!(sPassData)).state {
+fn ExitFrontierMap() -> u32 {
+    match crate::gl!((sPassData.r()).state) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 32767);
         }
@@ -1477,16 +1515,16 @@ unsafe fn ExitFrontierMap() -> u32 {
             SetVBlankHBlankCallbacksToNull();
         }
         3 => {
-            if !(*crate::gl!(sMapData)).cursorSprite.is_null() {
-                DestroySprite((*crate::gl!(sMapData)).cursorSprite);
+            if !crate::gl!((sMapData.r()).cursorSprite).is_null() {
+                DestroySprite(crate::gl!((sMapData.r()).cursorSprite).r());
                 FreeSpriteTilesByTag(TAG_CURSOR);
             }
-            if !(*crate::gl!(sMapData)).mapIndicatorSprite.is_null() {
-                DestroySprite((*crate::gl!(sMapData)).mapIndicatorSprite);
+            if !crate::gl!((sMapData.r()).mapIndicatorSprite).is_null() {
+                DestroySprite(crate::gl!((sMapData.r()).mapIndicatorSprite).r());
                 FreeSpriteTilesByTag(TAG_MAP_INDICATOR);
             }
-            if !(*crate::gl!(sMapData)).playerHeadSprite.is_null() {
-                DestroySprite((*crate::gl!(sMapData)).playerHeadSprite);
+            if !crate::gl!((sMapData.r()).playerHeadSprite).is_null() {
+                DestroySprite(crate::gl!((sMapData.r()).playerHeadSprite).r());
                 FreeSpriteTilesByTag(TAG_HEAD_MALE);
             }
             FreeAllWindowBuffers();
@@ -1500,16 +1538,17 @@ unsafe fn ExitFrontierMap() -> u32 {
             UnsetBgTilemapBuffer(0);
             UnsetBgTilemapBuffer(1);
             UnsetBgTilemapBuffer(2);
-            (*crate::gl!(sPassData)).state = 0;
+            crate::gl!((sPassData.r()).state = 0);
             return TRUE as u32;
         }
         _ => {}
     }
-    (*crate::gl!(sPassData)).state += 1;
+    crate::gl!((sPassData.r()).state += 1);
     FALSE as u32
 }
-pub(crate) unsafe fn Task_HandleFrontierMap(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_HandleFrontierMap(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     'l1: {
         match *data {
             0 => {
@@ -1523,13 +1562,13 @@ pub(crate) unsafe fn Task_HandleFrontierMap(taskId: u8) {
                     PlaySE(SE_PC_OFF);
                     *data = 4;
                 } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0 {
-                    if (*crate::gl!(sMapData)).cursorPos >= 6 {
+                    if crate::gl!((sMapData.r()).cursorPos) >= 6 {
                         HandleFrontierMapCursorMove(0);
                     } else {
                         *data = 2;
                     }
                 } else if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-                    if (*crate::gl!(sMapData)).cursorPos == 0 {
+                    if crate::gl!((sMapData.r()).cursorPos) == 0 {
                         HandleFrontierMapCursorMove(1);
                     } else {
                         *data = 3;
@@ -1543,7 +1582,7 @@ pub(crate) unsafe fn Task_HandleFrontierMap(taskId: u8) {
                     *data.at(1) = 0;
                     *data = 1;
                 } else {
-                    (*(*crate::gl!(sMapData)).cursorSprite).y += 4;
+                    crate::gl!((crate::gl!((sMapData.r()).cursorSprite).r()).y += 4);
                     *data.at(1) += 1;
                 }
                 return;
@@ -1554,7 +1593,7 @@ pub(crate) unsafe fn Task_HandleFrontierMap(taskId: u8) {
                     *data.at(1) = 0;
                     *data = 1;
                 } else {
-                    (*(*crate::gl!(sMapData)).cursorSprite).y -= 4;
+                    crate::gl!((crate::gl!((sMapData.r()).cursorSprite).r()).y -= 4);
                     *data.at(1) += 1;
                 }
                 return;
@@ -1604,41 +1643,50 @@ fn MapNumToFrontierFacilityId(mapNum: u16) -> u8 {
         0
     }
 }
-unsafe fn InitFrontierMapSprites() {
+fn InitFrontierMapSprites() {
     let mut sprite: SpriteTemplate = zeroed();
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     FreeAllSpritePalettes();
-    LoadSpritePalettes(sSpritePalettes.as_ptr().cast_mut());
-    LoadCompressedSpriteSheet((&raw const sCursorSpriteSheets[0]).cast_mut());
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes));
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&sCursorSpriteSheets[0]).link().r());
     let mut spriteId: u8 = CreateSprite(
-        (&raw const sSpriteTemplates_Cursors[0]).cast_mut(),
+        crate::global::Rom::of(&sSpriteTemplates_Cursors[0]),
         155,
-        (*crate::gl!(sMapData)).cursorPos as i16 * 16 + 8,
+        crate::gl!((sMapData.r()).cursorPos) as i16 * 16 + 8,
         2,
     );
-    (*crate::gl!(sMapData)).cursorSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sMapData)).cursorSprite).oam.set_priority(0);
-    (*(*crate::gl!(sMapData)).cursorSprite).set_hFlip(TRUE as u16);
-    StartSpriteAnim((*crate::gl!(sMapData)).cursorSprite, 1);
-    LoadCompressedSpriteSheet((&raw const sCursorSpriteSheets[1]).cast_mut());
+    crate::gl!(
+        (sMapData.r()).cursorSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!(
+        (crate::gl!((sMapData.r()).cursorSprite).r())
+            .oam
+            .set_priority(0)
+    );
+    crate::gl!((crate::gl!((sMapData.r()).cursorSprite).r()).set_hFlip(TRUE as u16));
+    StartSpriteAnim(crate::gl!((sMapData.r()).cursorSprite).r(), 1);
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&sCursorSpriteSheets[1]).link().r());
     spriteId = CreateSprite(
-        (&raw const sSpriteTemplates_Cursors[1]).cast_mut(),
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].x,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].y,
+        crate::global::Rom::of(&sSpriteTemplates_Cursors[1]),
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].x,
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].y,
         1,
     );
-    (*crate::gl!(sMapData)).mapIndicatorSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sMapData)).mapIndicatorSprite)
+    crate::gl!(
+        (sMapData.r()).mapIndicatorSprite =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    (*crate::gl!((sMapData.r()).mapIndicatorSprite))
         .oam
         .set_priority(0);
     StartSpriteAnim(
-        (*crate::gl!(sMapData)).mapIndicatorSprite,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].animNum,
+        crate::gl!((sMapData.r()).mapIndicatorSprite).r(),
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].animNum,
     );
     let mut id: u8 = GetCurrentRegionMapSectionId();
     if id == MAPSEC_BATTLE_FRONTIER || id == MAPSEC_ARTISAN_CAVE {
-        let mapNum: i8 = (*crate::gl!(gSaveBlock1Ptr)).location.mapNum;
+        let mapNum: i8 = crate::gl!((crate::save_blocks::save1()).location.mapNum);
         if mapNum == 4
             || mapNum == 14
                 && ({
@@ -1646,8 +1694,8 @@ unsafe fn InitFrontierMapSprites() {
                     x
                 }) != 0
         {
-            x += (*crate::gl!(gSaveBlock1Ptr)).pos.x;
-            y = (*crate::gl!(gSaveBlock1Ptr)).pos.y;
+            x += crate::gl!((crate::save_blocks::save1()).pos.x);
+            y = crate::gl!((crate::save_blocks::save1()).pos.y);
             x /= 8;
             y /= 8;
             id = 0;
@@ -1657,49 +1705,69 @@ unsafe fn InitFrontierMapSprites() {
                 x = sMapLandmarks[id as i32 - 1].x;
                 y = sMapLandmarks[id as i32 - 1].y;
             } else {
-                if (*crate::gl!(gSaveBlock1Ptr)).escapeWarp.mapNum == 14 {
-                    x = (*crate::gl!(gSaveBlock1Ptr)).escapeWarp.x + 55;
+                if crate::gl!((crate::save_blocks::save1()).escapeWarp.mapNum) == 14 {
+                    x = crate::gl!((crate::save_blocks::save1()).escapeWarp.x) + 55;
                 } else {
-                    x = (*crate::gl!(gSaveBlock1Ptr)).escapeWarp.x;
+                    x = crate::gl!((crate::save_blocks::save1()).escapeWarp.x);
                 }
-                y = (*crate::gl!(gSaveBlock1Ptr)).escapeWarp.y;
+                y = crate::gl!((crate::save_blocks::save1()).escapeWarp.y);
                 x /= 8;
                 y /= 8;
             }
         }
-        LoadCompressedSpriteSheet(sHeadsSpriteSheet.as_ptr().cast_mut());
+        LoadCompressedSpriteSheet(crate::global::Rom::first(&sHeadsSpriteSheet).link().r());
         sprite = *sSpriteTemplate_PlayerHead;
-        sprite.paletteTag = (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16 + TAG_HEAD_MALE;
+        sprite.paletteTag =
+            crate::gl!((crate::save_blocks::save2()).playerGender) as u16 + TAG_HEAD_MALE;
         if id != 0 {
-            spriteId = CreateSprite(&raw mut sprite, x, y, 0);
+            spriteId = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const sprite)
+                },
+                x,
+                y,
+                0,
+            );
         } else {
             x *= 8;
             y *= 8;
-            spriteId = CreateSprite(&raw mut sprite, x + 20, y + 36, 0);
+            spriteId = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const sprite)
+                },
+                x + 20,
+                y + 36,
+                0,
+            );
         }
-        (*crate::gl!(sMapData)).playerHeadSprite = crate::gl!(&raw gSprites[spriteId]);
-        (*(*crate::gl!(sMapData)).playerHeadSprite)
+        crate::gl!(
+            (sMapData.r()).playerHeadSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        (*crate::gl!((sMapData.r()).playerHeadSprite))
             .oam
             .set_priority(0);
-        if (*crate::gl!(gSaveBlock2Ptr)).playerGender != MALE {
-            StartSpriteAnim((*crate::gl!(sMapData)).playerHeadSprite, 1);
+        if crate::gl!((crate::save_blocks::save2()).playerGender) != MALE {
+            StartSpriteAnim(crate::gl!((sMapData.r()).playerHeadSprite).r(), 1);
         }
     }
 }
-unsafe fn PrintOnFrontierMap() {
+fn PrintOnFrontierMap() {
     for i in 0..MAP_WINDOW_COUNT {
         PutWindowTilemap(i);
         FillWindowPixelBuffer(i, 0);
     }
     let mut i: u8 = 0;
     while i < NUM_FRONTIER_FACILITIES {
-        if i == (*crate::gl!(sMapData)).cursorPos {
+        if i == crate::gl!((sMapData.r()).cursorPos) {
             AddTextPrinterParameterized3(
                 MAP_WINDOW_NAME,
                 FONT_NARROW,
                 4,
                 i * 16 + 1,
-                sTextColors[2].as_ptr().cast_mut(),
+                crate::global::Link::first(&sTextColors[2]),
                 0,
                 sMapLandmarks[i].name,
             );
@@ -1709,7 +1777,7 @@ unsafe fn PrintOnFrontierMap() {
                 FONT_NARROW,
                 4,
                 i * 16 + 1,
-                sTextColors[1].as_ptr().cast_mut(),
+                crate::global::Link::first(&sTextColors[1]),
                 0,
                 sMapLandmarks[i].name,
             );
@@ -1721,30 +1789,30 @@ unsafe fn PrintOnFrontierMap() {
         FONT_NORMAL,
         4,
         0,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].description,
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].description,
     );
     for i in 0..MAP_WINDOW_COUNT {
         CopyWindowToVram(i, COPYWIN_FULL);
     }
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn HandleFrontierMapCursorMove(direction: u8) {
+fn HandleFrontierMapCursorMove(direction: u8) {
     let mut oldCursorPos: u8 = 0;
     if direction != 0 {
-        oldCursorPos = (*crate::gl!(sMapData)).cursorPos;
-        (*crate::gl!(sMapData)).cursorPos = ((oldCursorPos as i32 + 6) % 7) as u8;
+        oldCursorPos = crate::gl!((sMapData.r()).cursorPos);
+        crate::gl!((sMapData.r()).cursorPos = ((oldCursorPos as i32 + 6) % 7) as u8);
     } else {
-        oldCursorPos = (*crate::gl!(sMapData)).cursorPos;
-        (*crate::gl!(sMapData)).cursorPos = ((oldCursorPos as i32 + 1) % 7) as u8;
+        oldCursorPos = crate::gl!((sMapData.r()).cursorPos);
+        crate::gl!((sMapData.r()).cursorPos = ((oldCursorPos as i32 + 1) % 7) as u8);
     }
     AddTextPrinterParameterized3(
         MAP_WINDOW_NAME,
         FONT_NARROW,
         4,
         oldCursorPos * 16 + 1,
-        sTextColors[1].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[1]),
         0,
         sMapLandmarks[oldCursorPos].name,
     );
@@ -1752,29 +1820,32 @@ unsafe fn HandleFrontierMapCursorMove(direction: u8) {
         MAP_WINDOW_NAME,
         FONT_NARROW,
         4,
-        (*crate::gl!(sMapData)).cursorPos * 16 + 1,
-        sTextColors[2].as_ptr().cast_mut(),
+        crate::gl!((sMapData.r()).cursorPos) * 16 + 1,
+        crate::global::Link::first(&sTextColors[2]),
         0,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].name,
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].name,
     );
-    (*(*crate::gl!(sMapData)).cursorSprite).y = (*crate::gl!(sMapData)).cursorPos as i16 * 16 + 8;
+    crate::gl!(
+        (crate::gl!((sMapData.r()).cursorSprite).r()).y =
+            crate::gl!((sMapData.r()).cursorPos) as i16 * 16 + 8
+    );
     StartSpriteAnim(
-        (*crate::gl!(sMapData)).mapIndicatorSprite,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].animNum,
+        crate::gl!((sMapData.r()).mapIndicatorSprite).r(),
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].animNum,
     );
-    (*(*crate::gl!(sMapData)).mapIndicatorSprite).x =
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].x;
-    (*(*crate::gl!(sMapData)).mapIndicatorSprite).y =
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].y;
+    (*crate::gl!((sMapData.r()).mapIndicatorSprite)).x =
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].x;
+    (*crate::gl!((sMapData.r()).mapIndicatorSprite)).y =
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].y;
     FillWindowPixelBuffer(MAP_WINDOW_DESCRIPTION, 0);
     AddTextPrinterParameterized3(
         MAP_WINDOW_DESCRIPTION,
         FONT_NORMAL,
         4,
         0,
-        sTextColors[0].as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors[0]),
         0,
-        sMapLandmarks[(*crate::gl!(sMapData)).cursorPos].description,
+        sMapLandmarks[crate::gl!((sMapData.r()).cursorPos)].description,
     );
     for i in 0..MAP_WINDOW_COUNT {
         CopyWindowToVram(i, COPYWIN_FULL);

@@ -18,16 +18,19 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{CopyBgTilemapBufferToVram, HideBg, ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::event_data::{DisableNationalPokedex, IsNationalPokedexEnabled};
 use crate::gpu_regs::{ClearGpuRegBits, EnableInterrupts, SetGpuReg};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::m4a::{gMPlayInfo_BGM, m4aMPlayContinue, m4aMPlayStop, m4aMPlayVolumeControl};
 use crate::menu::{AddTextPrinterParameterized4, DecompressAndLoadBgGfxUsingHeap};
 use crate::overworld::CB2_ReturnToFieldWithOpenMenu;
@@ -49,6 +52,9 @@ use crate::sound::{
     IsCryPlaying, IsCryPlayingOrClearCrySongs, IsSEPlaying, PlayCry_Normal,
     PlayCry_NormalNoDucking, PlaySE, StopCryAndClearCrySongs,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -63,6 +69,7 @@ use crate::trainer_pokemon_sprites::{
 };
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FillWindowPixelRect, FreeAllWindowBuffers,
     PutWindowTilemap,
@@ -70,123 +77,93 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `BlitBitmapToWindow` with this module's view of its types.
 #[inline]
-fn BlitBitmapToWindow(a0: u8, a1: *mut u8, a2: u16, a3: u16, a4: u16, a5: u16) {
-    unsafe {
-        crate::window::BlitBitmapToWindow(a0, a1 as _, a2, a3, a4, a5);
-    }
+fn BlitBitmapToWindow(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16, a4: u16, a5: u16) {
+    crate::window::BlitBitmapToWindow(a0, a1.rom().cast(), a2, a3, a4, a5);
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyMonCategoryText` with this module's view of its types.
 #[inline]
-unsafe fn CopyMonCategoryText(a0: i32, a1: *mut u8) {
-    unsafe {
+fn CopyMonCategoryText(a0: i32, a1: crate::global::Loan<'_, u8>) {
+    {
         crate::international_string_util::CopyMonCategoryText(a0, a1 as _);
     }
 }
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
 }
 /// `CopyToWindowPixelBuffer` with this module's view of its types.
 #[inline]
-fn CopyToWindowPixelBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::window::CopyToWindowPixelBuffer(a0, a1 as _, a2, a3);
-    }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CopyToWindowPixelBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    crate::window::CopyToWindowPixelBuffer(a0, a1.rom().cast(), a2, a3);
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *mut u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::Loan<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sTaskId: usize = 0;
@@ -263,6 +240,9 @@ pub struct PokedexView {
     pub unkArr3: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokedexView {}
+
 impl PokedexView {
     #[inline(always)]
     pub fn isSearchResults(&self) -> u8 {
@@ -274,6 +254,9 @@ impl PokedexView {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PokedexView {}
+
 unsafe impl Sync for PokedexView {}
 
 /// `struct PokedexListItem`
@@ -283,6 +266,9 @@ pub struct PokedexListItem {
     pub dexNum: u16,
     bits_2: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokedexListItem {}
 
 impl PokedexListItem {
     #[inline(always)]
@@ -303,15 +289,21 @@ impl PokedexListItem {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PokedexListItem {}
+
 unsafe impl Sync for PokedexListItem {}
 
 /// `struct SearchOptionText`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SearchOptionText {
-    pub description: *mut u8,
-    pub title: *mut u8,
+    pub description: crate::global::Link<u8>,
+    pub title: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SearchOptionText {}
 
 unsafe impl Sync for SearchOptionText {}
 
@@ -319,7 +311,7 @@ unsafe impl Sync for SearchOptionText {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SearchMenuItem {
-    pub description: *mut u8,
+    pub description: crate::global::Link<u8>,
     pub titleBgX: u8,
     pub titleBgY: u8,
     pub titleBgWidth: u8,
@@ -328,17 +320,23 @@ pub struct SearchMenuItem {
     pub selectionBgWidth: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SearchMenuItem {}
+
 unsafe impl Sync for SearchMenuItem {}
 
 /// `struct SearchMenuTopBarItem`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SearchMenuTopBarItem {
-    pub description: *mut u8,
+    pub description: crate::global::Link<u8>,
     pub highlightX: u8,
     pub highlightY: u8,
     pub highlightWidth: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SearchMenuTopBarItem {}
 
 unsafe impl Sync for SearchMenuTopBarItem {}
 
@@ -346,11 +344,14 @@ unsafe impl Sync for SearchMenuTopBarItem {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SearchOption {
-    pub texts: *mut SearchOptionText,
+    pub texts: crate::global::Link<SearchOptionText>,
     pub taskDataCursorPos: u8,
     pub taskDataScrollOffset: u8,
     pub numOptions: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SearchOption {}
 
 unsafe impl Sync for SearchOption {}
 
@@ -465,7 +466,7 @@ const WIN_FOOTPRINT: u8 = 1;
 const WIN_INFO: u8 = 0;
 const WIN_VU_METER: u8 = 3;
 
-static gMonFootprintTable: Table<CArray<*mut u8, 413>> =
+pub(crate) static gMonFootprintTable: Table<CArray<crate::global::Link<u8>, 413>> =
     Table((&raw const crate::data::pokedex::gMonFootprintTable).cast());
 static gPokedexEntries: Table<CArray<PokedexEntry, 387>> =
     Table((&raw const crate::data::pokedex::gPokedexEntries).cast());
@@ -563,64 +564,58 @@ static sText_TenDashes2: Table<CArray<u8, 11>> =
     Table((&raw const crate::data::pokedex::sText_TenDashes2).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokedexView: crate::global::Global<*mut PokedexView> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokedexView: crate::global::Slot<PokedexView> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sLastSelectedPokemon: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokeBallRotation: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokedexListItem: crate::global::Global<*mut PokedexListItem> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokedexListItem: crate::global::Slot<PokedexListItem> =
+    crate::global::Slot::new();
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gUnusedPokedexU8: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gPokedexVBlankCB: crate::global::Global<Option<unsafe fn()>> =
-    crate::global::Global::new(None);
+pub static gPokedexVBlankCB: crate::global::Global<Option<fn()>> = crate::global::Global::new(None);
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `GetBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn GetBgTilemapBuffer(a0: u8) -> *mut c_void {
-    unsafe { crate::bg::GetBgTilemapBuffer(a0) as *mut c_void }
+fn GetBgTilemapBuffer(a0: u8) -> crate::global::Link<u8> {
+    crate::bg::GetBgTilemapBuffer(a0).cast()
 }
 /// `GetOverworldTextboxPalettePtr` with this module's view of its types.
 #[inline]
-fn GetOverworldTextboxPalettePtr() -> *mut u16 {
-    unsafe { crate::text_window::GetOverworldTextboxPalettePtr() as *mut u16 }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetOverworldTextboxPalettePtr() -> crate::global::Link<u16> {
+    // SAFETY: a table in ROM.
+    crate::text_window::GetOverworldTextboxPalettePtr()
+        .link()
+        .cast()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetPokedex() {
+pub fn ResetPokedex() {
     sLastSelectedPokemon.set(0);
     sPokeBallRotation.set(POKEBALL_ROTATION_TOP);
     gUnusedPokedexU8.set(0);
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode = DEX_MODE_HOENN as u8;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.order = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.nationalMagic = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.unknown2 = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.unownPersonality = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.spindaPersonality = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).pokedex.unknown3 = 0;
+    crate::gl!((crate::save_blocks::save2()).pokedex.mode = DEX_MODE_HOENN as u8);
+    crate::gl!((crate::save_blocks::save2()).pokedex.order = 0);
+    crate::gl!((crate::save_blocks::save2()).pokedex.nationalMagic = 0);
+    crate::gl!((crate::save_blocks::save2()).pokedex.unknown2 = 0);
+    crate::gl!((crate::save_blocks::save2()).pokedex.unownPersonality = 0);
+    crate::gl!((crate::save_blocks::save2()).pokedex.spindaPersonality = 0);
+    crate::gl!((crate::save_blocks::save2()).pokedex.unknown3 = 0);
     DisableNationalPokedex();
     let mut i: u16 = 0;
     while (i as i32) < 51 + (if 4 != 0 { 1 } else { 0 }) {
-        (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[i] = 0;
-        (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[i] = 0;
-        (*crate::gl!(gSaveBlock1Ptr)).seen1[i] = 0;
-        (*crate::gl!(gSaveBlock1Ptr)).seen2[i] = 0;
+        crate::gl!((crate::save_blocks::save2()).pokedex.owned[i] = 0);
+        crate::gl!((crate::save_blocks::save2()).pokedex.seen[i] = 0);
+        crate::gl!((crate::save_blocks::save1()).seen1[i] = 0);
+        crate::gl!((crate::save_blocks::save1()).seen2[i] = 0);
         i += 1;
     }
 }
@@ -629,64 +624,64 @@ pub fn ResetPokedexScrollPositions() {
     sLastSelectedPokemon.set(0);
     sPokeBallRotation.set(POKEBALL_ROTATION_TOP);
 }
-pub(crate) unsafe fn VBlankCB_Pokedex() {
+pub(crate) fn VBlankCB_Pokedex() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-unsafe fn ResetPokedexView(pokedexView: *mut PokedexView) {
+fn ResetPokedexView(pokedexView: &crate::global::Global<PokedexView>) {
     for i in 0..NATIONAL_DEX_DEOXYS {
-        (*pokedexView).pokedexList[i].dexNum = 0xFFFF;
-        (*pokedexView).pokedexList[i].set_seen(FALSE as u16);
-        (*pokedexView).pokedexList[i].set_owned(FALSE as u16);
+        crate::gl!(pokedexView.pokedexList[i].dexNum = 0xFFFF);
+        crate::gl!(pokedexView.pokedexList[i].set_seen(FALSE as u16));
+        crate::gl!(pokedexView.pokedexList[i].set_owned(FALSE as u16));
     }
-    (*pokedexView).pokedexList[386].dexNum = 0;
-    (*pokedexView).pokedexList[386].set_seen(FALSE as u16);
-    (*pokedexView).pokedexList[386].set_owned(FALSE as u16);
-    (*pokedexView).pokemonListCount = 0;
-    (*pokedexView).selectedPokemon = 0;
-    (*pokedexView).selectedPokemonBackup = 0;
-    (*pokedexView).dexMode = DEX_MODE_HOENN;
-    (*pokedexView).dexModeBackup = DEX_MODE_HOENN;
-    (*pokedexView).dexOrder = ORDER_NUMERICAL;
-    (*pokedexView).dexOrderBackup = ORDER_NUMERICAL;
-    (*pokedexView).seenCount = 0;
-    (*pokedexView).ownCount = 0;
+    crate::gl!(pokedexView.pokedexList[386].dexNum = 0);
+    crate::gl!(pokedexView.pokedexList[386].set_seen(FALSE as u16));
+    crate::gl!(pokedexView.pokedexList[386].set_owned(FALSE as u16));
+    crate::gl!(pokedexView.pokemonListCount = 0);
+    crate::gl!(pokedexView.selectedPokemon = 0);
+    crate::gl!(pokedexView.selectedPokemonBackup = 0);
+    crate::gl!(pokedexView.dexMode = DEX_MODE_HOENN);
+    crate::gl!(pokedexView.dexModeBackup = DEX_MODE_HOENN);
+    crate::gl!(pokedexView.dexOrder = ORDER_NUMERICAL);
+    crate::gl!(pokedexView.dexOrderBackup = ORDER_NUMERICAL);
+    crate::gl!(pokedexView.seenCount = 0);
+    crate::gl!(pokedexView.ownCount = 0);
     let mut i: u16 = 0;
     while i < MAX_MONS_ON_SCREEN {
-        (*pokedexView).monSpriteIds[i] = 0xFFFF;
+        crate::gl!(pokedexView.monSpriteIds[i] = 0xFFFF);
         i += 1;
     }
-    (*pokedexView).pokeBallRotationStep = 0;
-    (*pokedexView).pokeBallRotationBackup = 0;
-    (*pokedexView).pokeBallRotation = 0;
-    (*pokedexView).initialVOffset = 0;
-    (*pokedexView).scrollTimer = 0;
-    (*pokedexView).scrollDirection = 0;
-    (*pokedexView).listVOffset = 0;
-    (*pokedexView).listMovingVOffset = 0;
-    (*pokedexView).scrollMonIncrement = 0;
-    (*pokedexView).maxScrollTimer = 0;
-    (*pokedexView).scrollSpeed = 0;
+    crate::gl!(pokedexView.pokeBallRotationStep = 0);
+    crate::gl!(pokedexView.pokeBallRotationBackup = 0);
+    crate::gl!(pokedexView.pokeBallRotation = 0);
+    crate::gl!(pokedexView.initialVOffset = 0);
+    crate::gl!(pokedexView.scrollTimer = 0);
+    crate::gl!(pokedexView.scrollDirection = 0);
+    crate::gl!(pokedexView.listVOffset = 0);
+    crate::gl!(pokedexView.listMovingVOffset = 0);
+    crate::gl!(pokedexView.scrollMonIncrement = 0);
+    crate::gl!(pokedexView.maxScrollTimer = 0);
+    crate::gl!(pokedexView.scrollSpeed = 0);
     for i in 0..4u16 {
-        (*pokedexView).unkArr1[i] = 0;
+        crate::gl!(pokedexView.unkArr1[i] = 0);
     }
-    (*pokedexView).currentPage = PAGE_MAIN;
-    (*pokedexView).currentPageBackup = PAGE_MAIN;
-    (*pokedexView).set_isSearchResults(FALSE);
-    (*pokedexView).selectedScreen = AREA_SCREEN;
-    (*pokedexView).screenSwitchState = 0;
-    (*pokedexView).menuIsOpen = 0;
-    (*pokedexView).menuCursorPos = 0;
-    (*pokedexView).menuY = 0;
+    crate::gl!(pokedexView.currentPage = PAGE_MAIN);
+    crate::gl!(pokedexView.currentPageBackup = PAGE_MAIN);
+    crate::gl!(pokedexView.set_isSearchResults(FALSE));
+    crate::gl!(pokedexView.selectedScreen = AREA_SCREEN);
+    crate::gl!(pokedexView.screenSwitchState = 0);
+    crate::gl!(pokedexView.menuIsOpen = 0);
+    crate::gl!(pokedexView.menuCursorPos = 0);
+    crate::gl!(pokedexView.menuY = 0);
     for i in 0..8u16 {
-        (*pokedexView).unkArr2[i] = 0;
+        crate::gl!(pokedexView.unkArr2[i] = 0);
     }
     for i in 0..8u16 {
-        (*pokedexView).unkArr3[i] = 0;
+        crate::gl!(pokedexView.unkArr3[i] = 0);
     }
 }
-pub unsafe fn CB2_OpenPokedex() {
+pub fn CB2_OpenPokedex() {
     match crate::gl!(gMain.state) {
         1 => {
             ScanlineEffect_Stop();
@@ -699,26 +694,31 @@ pub unsafe fn CB2_OpenPokedex() {
             crate::gl!(gMain.state += 1);
         }
         2 => {
-            crate::gl!(sPokedexView = AllocZeroed(1636) as *mut PokedexView);
-            ResetPokedexView(crate::gl!(sPokedexView));
+            sPokedexView.alloc_zeroed(1636);
+            ResetPokedexView(sPokedexView.r());
             CreateTask(Some(Task_OpenPokedexMainPage), 0);
-            (*crate::gl!(sPokedexView)).dexMode = (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode as u16;
+            crate::gl!(
+                (sPokedexView.r()).dexMode =
+                    crate::gl!((crate::save_blocks::save2()).pokedex.mode) as u16
+            );
             if IsNationalPokedexEnabled() == 0 {
-                (*crate::gl!(sPokedexView)).dexMode = DEX_MODE_HOENN;
+                crate::gl!((sPokedexView.r()).dexMode = DEX_MODE_HOENN);
             }
-            (*crate::gl!(sPokedexView)).dexOrder =
-                (*crate::gl!(gSaveBlock2Ptr)).pokedex.order as u16;
-            (*crate::gl!(sPokedexView)).selectedPokemon = sLastSelectedPokemon.get();
-            (*crate::gl!(sPokedexView)).pokeBallRotation = sPokeBallRotation.get();
-            (*crate::gl!(sPokedexView)).selectedScreen = AREA_SCREEN;
+            crate::gl!(
+                (sPokedexView.r()).dexOrder =
+                    crate::gl!((crate::save_blocks::save2()).pokedex.order) as u16
+            );
+            crate::gl!((sPokedexView.r()).selectedPokemon = sLastSelectedPokemon.get());
+            crate::gl!((sPokedexView.r()).pokeBallRotation = sPokeBallRotation.get());
+            crate::gl!((sPokedexView.r()).selectedScreen = AREA_SCREEN);
             if IsNationalPokedexEnabled() == 0 {
-                (*crate::gl!(sPokedexView)).seenCount = GetHoennPokedexCount(FLAG_GET_SEEN);
-                (*crate::gl!(sPokedexView)).ownCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
+                crate::gl!((sPokedexView.r()).seenCount = GetHoennPokedexCount(FLAG_GET_SEEN));
+                crate::gl!((sPokedexView.r()).ownCount = GetHoennPokedexCount(FLAG_GET_CAUGHT));
             } else {
-                (*crate::gl!(sPokedexView)).seenCount = GetNationalPokedexCount(FLAG_GET_SEEN);
-                (*crate::gl!(sPokedexView)).ownCount = GetNationalPokedexCount(FLAG_GET_CAUGHT);
+                crate::gl!((sPokedexView.r()).seenCount = GetNationalPokedexCount(FLAG_GET_SEEN));
+                crate::gl!((sPokedexView.r()).ownCount = GetNationalPokedexCount(FLAG_GET_CAUGHT));
             }
-            (*crate::gl!(sPokedexView)).initialVOffset = 8;
+            crate::gl!((sPokedexView.r()).initialVOffset = 8);
             crate::gl!(gMain.state += 1);
         }
         3 => {
@@ -726,46 +726,49 @@ pub unsafe fn CB2_OpenPokedex() {
             SetVBlankCallback(Some(VBlankCB_Pokedex));
             SetMainCallback2(Some(CB2_Pokedex));
             CreatePokedexList(
-                (*crate::gl!(sPokedexView)).dexMode as u8,
-                (*crate::gl!(sPokedexView)).dexOrder as u8,
+                crate::gl!((sPokedexView.r()).dexMode) as u8,
+                crate::gl!((sPokedexView.r()).dexOrder) as u8,
             );
-            m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x80);
+            m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x80);
         }
         _ => {
             SetVBlankCallback(None);
             ResetOtherVideoRegisters(0);
             {
-                let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+                let mut _dest: crate::global::Loan<'_, u8> =
+                    { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
                 let mut _size: u32 = VRAM_SIZE;
                 loop {
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000800);
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                    dmaRegs.at(2).write_volatile(0x81000800);
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
                         }
                     }
-                    _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                    _dest = _dest.cast::<u8>().at(4096).cast();
                     _size -= 0x1000;
                     if _size <= 0x1000 {
                         {
                             {
                                 let mut tmp: u16 = 0;
-                                volatile_write(&raw mut tmp, 0);
+                                crate::store!(tmp, 0);
                                 {
                                     {
-                                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                        volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                        volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                        let dmaRegs: crate::global::Loan<'_, u32> =
+                                            crate::global::Link::<u32>::io(67109076_);
+                                        dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                        (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                         let _ = (dmaRegs.at(2)).read_volatile();
                                     }
                                 }
@@ -777,18 +780,20 @@ pub unsafe fn CB2_OpenPokedex() {
             }
             {
                 {
-                    let mut _dest: *mut u32 = OAM as i32 as usize as *mut u32;
+                    let mut _dest: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::video(OAM as usize);
                     let mut _size: u32 = OAM_SIZE;
                     {
                         {
                             let mut tmp: u32 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -798,18 +803,20 @@ pub unsafe fn CB2_OpenPokedex() {
             }
             {
                 {
-                    let mut _dest: *mut u16 = PLTT as i32 as usize as *mut u16;
+                    let mut _dest: crate::global::Loan<'_, u16> =
+                        crate::global::Link::<u16>::video(PLTT as usize);
                     let mut _size: u32 = PLTT_SIZE;
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -821,35 +828,41 @@ pub unsafe fn CB2_OpenPokedex() {
         }
     }
 }
-pub(crate) unsafe fn CB2_Pokedex() {
+pub(crate) fn CB2_Pokedex() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub unsafe fn Task_OpenPokedexMainPage(taskId: u8) {
-    (*crate::gl!(sPokedexView)).set_isSearchResults(FALSE);
+pub fn Task_OpenPokedexMainPage(taskId: u8) {
+    crate::gl!((sPokedexView.r()).set_isSearchResults(FALSE));
     if LoadPokedexListPage(PAGE_MAIN) != 0 {
         task_set_func(taskId, Some(Task_HandlePokedexInput));
     }
 }
-pub(crate) unsafe fn Task_HandlePokedexInput(taskId: u8) {
-    SetGpuReg(REG_OFFSET_BG0VOFS, (*crate::gl!(sPokedexView)).menuY as u16);
-    if (*crate::gl!(sPokedexView)).menuY != 0 {
-        (*crate::gl!(sPokedexView)).menuY -= 8;
+pub(crate) fn Task_HandlePokedexInput(taskId: u8) {
+    SetGpuReg(
+        REG_OFFSET_BG0VOFS,
+        crate::gl!((sPokedexView.r()).menuY) as u16,
+    );
+    if crate::gl!((sPokedexView.r()).menuY) != 0 {
+        crate::gl!((sPokedexView.r()).menuY -= 8);
     } else {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
-            && (*crate::gl!(sPokedexView)).pokedexList[(*crate::gl!(sPokedexView)).selectedPokemon]
-                .seen()
-                != 0
+            && crate::gl!(
+                (sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                    .seen()
+            ) != 0
         {
             UpdateSelectedMonSpriteId();
             BeginNormalPaletteFade(
                 !(shl_i32(
                     1,
-                    (*gSprites.as_ptr())[(*crate::gl!(sPokedexView)).selectedMonSpriteId]
-                        .oam
-                        .paletteNum() as u32
+                    crate::gl!(
+                        gSprites[crate::gl!((sPokedexView.r()).selectedMonSpriteId)]
+                            .oam
+                            .paletteNum()
+                    ) as u32
                         + 16,
                 ) as u32),
                 0,
@@ -858,29 +871,33 @@ pub(crate) unsafe fn Task_HandlePokedexInput(taskId: u8) {
                 0,
             );
             {
-                let gl_i0 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+                let gl_i0 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
                 crate::gl!(gSprites[gl_i0].callback = Some(SpriteCB_MoveMonForInfoScreen))
             };
             task_set_func(taskId, Some(Task_OpenInfoScreenAfterMonMovement));
             PlaySE(SE_PIN);
             FreeWindowAndBgBuffers();
         } else if crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0 {
-            (*crate::gl!(sPokedexView)).menuY = 0;
-            (*crate::gl!(sPokedexView)).menuIsOpen = TRUE;
-            (*crate::gl!(sPokedexView)).menuCursorPos = 0;
+            crate::gl!((sPokedexView.r()).menuY = 0);
+            crate::gl!((sPokedexView.r()).menuIsOpen = TRUE);
+            crate::gl!((sPokedexView.r()).menuCursorPos = 0);
             task_set_func(taskId, Some(Task_HandlePokedexStartMenuInput));
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newKeys) as i32 & SELECT_BUTTON != 0 {
             PlaySE(SE_SELECT);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
             task_set(taskId, tLoadScreenTaskId, LoadSearchMenu() as i16);
-            (*crate::gl!(sPokedexView)).screenSwitchState = 0;
-            (*crate::gl!(sPokedexView)).pokeBallRotationBackup =
-                (*crate::gl!(sPokedexView)).pokeBallRotation as u16;
-            (*crate::gl!(sPokedexView)).selectedPokemonBackup =
-                (*crate::gl!(sPokedexView)).selectedPokemon;
-            (*crate::gl!(sPokedexView)).dexModeBackup = (*crate::gl!(sPokedexView)).dexMode;
-            (*crate::gl!(sPokedexView)).dexOrderBackup = (*crate::gl!(sPokedexView)).dexOrder;
+            crate::gl!((sPokedexView.r()).screenSwitchState = 0);
+            crate::gl!(
+                (sPokedexView.r()).pokeBallRotationBackup =
+                    crate::gl!((sPokedexView.r()).pokeBallRotation) as u16
+            );
+            crate::gl!(
+                (sPokedexView.r()).selectedPokemonBackup =
+                    crate::gl!((sPokedexView.r()).selectedPokemon)
+            );
+            crate::gl!((sPokedexView.r()).dexModeBackup = crate::gl!((sPokedexView.r()).dexMode));
+            crate::gl!((sPokedexView.r()).dexOrderBackup = crate::gl!((sPokedexView.r()).dexOrder));
             task_set_func(taskId, Some(Task_WaitForExitSearch));
             PlaySE(SE_PC_LOGIN);
             FreeWindowAndBgBuffers();
@@ -889,46 +906,55 @@ pub(crate) unsafe fn Task_HandlePokedexInput(taskId: u8) {
             task_set_func(taskId, Some(Task_ClosePokedex));
             PlaySE(SE_PC_OFF);
         } else {
-            (*crate::gl!(sPokedexView)).selectedPokemon =
-                TryDoPokedexScroll((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
-            if (*crate::gl!(sPokedexView)).scrollTimer != 0 {
+            crate::gl!(
+                (sPokedexView.r()).selectedPokemon =
+                    TryDoPokedexScroll(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE)
+            );
+            if crate::gl!((sPokedexView.r()).scrollTimer) != 0 {
                 task_set_func(taskId, Some(Task_WaitForScroll));
             }
         }
     }
 }
-pub(crate) unsafe fn Task_WaitForScroll(taskId: u8) {
+pub(crate) fn Task_WaitForScroll(taskId: u8) {
     if UpdateDexListScroll(
-        (*crate::gl!(sPokedexView)).scrollDirection,
-        (*crate::gl!(sPokedexView)).scrollMonIncrement as u8,
-        (*crate::gl!(sPokedexView)).maxScrollTimer as u8,
+        crate::gl!((sPokedexView.r()).scrollDirection),
+        crate::gl!((sPokedexView.r()).scrollMonIncrement) as u8,
+        crate::gl!((sPokedexView.r()).maxScrollTimer) as u8,
     ) != 0
     {
         task_set_func(taskId, Some(Task_HandlePokedexInput));
     }
 }
-pub(crate) unsafe fn Task_HandlePokedexStartMenuInput(taskId: u8) {
-    SetGpuReg(REG_OFFSET_BG0VOFS, (*crate::gl!(sPokedexView)).menuY as u16);
-    if (*crate::gl!(sPokedexView)).menuY != 80 {
-        (*crate::gl!(sPokedexView)).menuY += 8;
+pub(crate) fn Task_HandlePokedexStartMenuInput(taskId: u8) {
+    SetGpuReg(
+        REG_OFFSET_BG0VOFS,
+        crate::gl!((sPokedexView.r()).menuY) as u16,
+    );
+    if crate::gl!((sPokedexView.r()).menuY) != 80 {
+        crate::gl!((sPokedexView.r()).menuY += 8);
     } else {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-            match (*crate::gl!(sPokedexView)).menuCursorPos {
+            match crate::gl!((sPokedexView.r()).menuCursorPos) {
                 1 => {
-                    (*crate::gl!(sPokedexView)).selectedPokemon = 0;
-                    (*crate::gl!(sPokedexView)).pokeBallRotation = POKEBALL_ROTATION_TOP;
+                    crate::gl!((sPokedexView.r()).selectedPokemon = 0);
+                    crate::gl!((sPokedexView.r()).pokeBallRotation = POKEBALL_ROTATION_TOP);
                     ClearMonSprites();
-                    CreateMonSpritesAtPos((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
+                    CreateMonSpritesAtPos(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE);
                     crate::gl!(gMain.newKeys |= START_BUTTON as u16);
                 }
                 2 => {
-                    (*crate::gl!(sPokedexView)).selectedPokemon =
-                        (*crate::gl!(sPokedexView)).pokemonListCount - 1;
-                    (*crate::gl!(sPokedexView)).pokeBallRotation =
-                        (*crate::gl!(sPokedexView)).pokemonListCount as u8 * 16
-                            + POKEBALL_ROTATION_BOTTOM;
+                    crate::gl!(
+                        (sPokedexView.r()).selectedPokemon =
+                            crate::gl!((sPokedexView.r()).pokemonListCount) - 1
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokeBallRotation =
+                            crate::gl!((sPokedexView.r()).pokemonListCount) as u8 * 16
+                                + POKEBALL_ROTATION_BOTTOM
+                    );
                     ClearMonSprites();
-                    CreateMonSpritesAtPos((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
+                    CreateMonSpritesAtPos(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE);
                     crate::gl!(gMain.newKeys |= START_BUTTON as u16);
                 }
                 3 => {
@@ -942,125 +968,145 @@ pub(crate) unsafe fn Task_HandlePokedexStartMenuInput(taskId: u8) {
             }
         }
         if crate::gl!(gMain.newKeys) as i32 & 10 != 0 {
-            (*crate::gl!(sPokedexView)).menuIsOpen = FALSE;
+            crate::gl!((sPokedexView.r()).menuIsOpen = FALSE);
             task_set_func(taskId, Some(Task_HandlePokedexInput));
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0
-            && (*crate::gl!(sPokedexView)).menuCursorPos != 0
+            && crate::gl!((sPokedexView.r()).menuCursorPos) != 0
         {
-            (*crate::gl!(sPokedexView)).menuCursorPos -= 1;
+            crate::gl!((sPokedexView.r()).menuCursorPos -= 1);
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_DOWN != 0
-            && (*crate::gl!(sPokedexView)).menuCursorPos < 3
+            && crate::gl!((sPokedexView.r()).menuCursorPos) < 3
         {
-            (*crate::gl!(sPokedexView)).menuCursorPos += 1;
+            crate::gl!((sPokedexView.r()).menuCursorPos += 1);
             PlaySE(SE_SELECT);
         }
     }
 }
-pub(crate) unsafe fn Task_OpenInfoScreenAfterMonMovement(taskId: u8) {
+pub(crate) fn Task_OpenInfoScreenAfterMonMovement(taskId: u8) {
     if ({
-        let gl_i1 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+        let gl_i1 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
         crate::gl!(gSprites[gl_i1].x)
     }) == MON_PAGE_X
         && ({
-            let gl_i2 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+            let gl_i2 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
             crate::gl!(gSprites[gl_i2].y)
         }) == MON_PAGE_Y
     {
-        (*crate::gl!(sPokedexView)).currentPageBackup = (*crate::gl!(sPokedexView)).currentPage;
+        crate::gl!(
+            (sPokedexView.r()).currentPageBackup = crate::gl!((sPokedexView.r()).currentPage)
+        );
         task_set(
             taskId,
             tLoadScreenTaskId,
             LoadInfoScreen(
-                &raw mut (*crate::gl!(sPokedexView)).pokedexList
-                    [(*crate::gl!(sPokedexView)).selectedPokemon],
-                (*crate::gl!(sPokedexView)).selectedMonSpriteId as u8,
+                crate::gl!(
+                    &(sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                ),
+                crate::gl!((sPokedexView.r()).selectedMonSpriteId) as u8,
             ) as i16,
         );
         task_set_func(taskId, Some(Task_WaitForExitInfoScreen));
     }
 }
-pub(crate) unsafe fn Task_WaitForExitInfoScreen(taskId: u8) {
-    if (*gTasks.as_ptr())[task_get(taskId, tLoadScreenTaskId)].isActive != 0 {
-        if (*crate::gl!(sPokedexView)).currentPage == PAGE_INFO
+pub(crate) fn Task_WaitForExitInfoScreen(taskId: u8) {
+    if crate::gl!(gTasks[task_get(taskId, tLoadScreenTaskId)].isActive) != 0 {
+        if crate::gl!((sPokedexView.r()).currentPage) == PAGE_INFO
             && IsInfoScreenScrolling(task_get(taskId, tLoadScreenTaskId) as u8) == 0
             && TryDoInfoScreenScroll() != 0
         {
             StartInfoScreenScroll(
-                &raw mut (*crate::gl!(sPokedexView)).pokedexList
-                    [(*crate::gl!(sPokedexView)).selectedPokemon],
+                crate::gl!(
+                    &(sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                ),
                 task_get(taskId, tLoadScreenTaskId) as u8,
             );
         }
     } else {
-        sLastSelectedPokemon.set((*crate::gl!(sPokedexView)).selectedPokemon);
-        sPokeBallRotation.set((*crate::gl!(sPokedexView)).pokeBallRotation);
+        sLastSelectedPokemon.set(crate::gl!((sPokedexView.r()).selectedPokemon));
+        sPokeBallRotation.set(crate::gl!((sPokedexView.r()).pokeBallRotation));
         task_set_func(taskId, Some(Task_OpenPokedexMainPage));
     }
 }
-pub(crate) unsafe fn Task_WaitForExitSearch(taskId: u8) {
-    if (*gTasks.as_ptr())[task_get(taskId, tLoadScreenTaskId)].isActive == 0 {
+pub(crate) fn Task_WaitForExitSearch(taskId: u8) {
+    if crate::gl!(gTasks[task_get(taskId, tLoadScreenTaskId)].isActive) == 0 {
         ClearMonSprites();
-        if (*crate::gl!(sPokedexView)).screenSwitchState != 0 {
-            (*crate::gl!(sPokedexView)).selectedPokemon = 0;
-            (*crate::gl!(sPokedexView)).pokeBallRotation = POKEBALL_ROTATION_TOP;
+        if crate::gl!((sPokedexView.r()).screenSwitchState) != 0 {
+            crate::gl!((sPokedexView.r()).selectedPokemon = 0);
+            crate::gl!((sPokedexView.r()).pokeBallRotation = POKEBALL_ROTATION_TOP);
             task_set_func(taskId, Some(Task_OpenSearchResults));
         } else {
-            (*crate::gl!(sPokedexView)).pokeBallRotation =
-                (*crate::gl!(sPokedexView)).pokeBallRotationBackup as u8;
-            (*crate::gl!(sPokedexView)).selectedPokemon =
-                (*crate::gl!(sPokedexView)).selectedPokemonBackup;
-            (*crate::gl!(sPokedexView)).dexMode = (*crate::gl!(sPokedexView)).dexModeBackup;
+            crate::gl!(
+                (sPokedexView.r()).pokeBallRotation =
+                    crate::gl!((sPokedexView.r()).pokeBallRotationBackup) as u8
+            );
+            crate::gl!(
+                (sPokedexView.r()).selectedPokemon =
+                    crate::gl!((sPokedexView.r()).selectedPokemonBackup)
+            );
+            crate::gl!((sPokedexView.r()).dexMode = crate::gl!((sPokedexView.r()).dexModeBackup));
             if IsNationalPokedexEnabled() == 0 {
-                (*crate::gl!(sPokedexView)).dexMode = DEX_MODE_HOENN;
+                crate::gl!((sPokedexView.r()).dexMode = DEX_MODE_HOENN);
             }
-            (*crate::gl!(sPokedexView)).dexOrder = (*crate::gl!(sPokedexView)).dexOrderBackup;
+            crate::gl!((sPokedexView.r()).dexOrder = crate::gl!((sPokedexView.r()).dexOrderBackup));
             task_set_func(taskId, Some(Task_OpenPokedexMainPage));
         }
     }
 }
-pub(crate) unsafe fn Task_ClosePokedex(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode = (*crate::gl!(sPokedexView)).dexMode as u8;
+pub(crate) fn Task_ClosePokedex(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        crate::gl!(
+            (crate::save_blocks::save2()).pokedex.mode =
+                crate::gl!((sPokedexView.r()).dexMode) as u8
+        );
         if IsNationalPokedexEnabled() == 0 {
-            (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode = DEX_MODE_HOENN as u8;
+            crate::gl!((crate::save_blocks::save2()).pokedex.mode = DEX_MODE_HOENN as u8);
         }
-        (*crate::gl!(gSaveBlock2Ptr)).pokedex.order = (*crate::gl!(sPokedexView)).dexOrder as u8;
+        crate::gl!(
+            (crate::save_blocks::save2()).pokedex.order =
+                crate::gl!((sPokedexView.r()).dexOrder) as u8
+        );
         ClearMonSprites();
         FreeWindowAndBgBuffers();
         DestroyTask(taskId);
         SetMainCallback2(Some(CB2_ReturnToFieldWithOpenMenu));
-        m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
-        Free(crate::gl!(sPokedexView) as *mut c_void);
+        m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+        Free(sPokedexView.link().cast());
     }
 }
-pub(crate) unsafe fn Task_OpenSearchResults(taskId: u8) {
-    (*crate::gl!(sPokedexView)).set_isSearchResults(TRUE);
+pub(crate) fn Task_OpenSearchResults(taskId: u8) {
+    crate::gl!((sPokedexView.r()).set_isSearchResults(TRUE));
     if LoadPokedexListPage(PAGE_SEARCH_RESULTS) != 0 {
         task_set_func(taskId, Some(Task_HandleSearchResultsInput));
     }
 }
-pub(crate) unsafe fn Task_HandleSearchResultsInput(taskId: u8) {
-    SetGpuReg(REG_OFFSET_BG0VOFS, (*crate::gl!(sPokedexView)).menuY as u16);
-    if (*crate::gl!(sPokedexView)).menuY != 0 {
-        (*crate::gl!(sPokedexView)).menuY -= 8;
+pub(crate) fn Task_HandleSearchResultsInput(taskId: u8) {
+    SetGpuReg(
+        REG_OFFSET_BG0VOFS,
+        crate::gl!((sPokedexView.r()).menuY) as u16,
+    );
+    if crate::gl!((sPokedexView.r()).menuY) != 0 {
+        crate::gl!((sPokedexView.r()).menuY -= 8);
     } else {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
-            && (*crate::gl!(sPokedexView)).pokedexList[(*crate::gl!(sPokedexView)).selectedPokemon]
-                .seen()
-                != 0
+            && crate::gl!(
+                (sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                    .seen()
+            ) != 0
         {
             UpdateSelectedMonSpriteId();
             let a: u32 = shl_i32(
                 1,
-                (*gSprites.as_ptr())[(*crate::gl!(sPokedexView)).selectedMonSpriteId]
-                    .oam
-                    .paletteNum() as u32
+                crate::gl!(
+                    gSprites[crate::gl!((sPokedexView.r()).selectedMonSpriteId)]
+                        .oam
+                        .paletteNum()
+                ) as u32
                     + 16,
             ) as u32;
             {
-                let gl_i3 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+                let gl_i3 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
                 crate::gl!(gSprites[gl_i3].callback = Some(SpriteCB_MoveMonForInfoScreen))
             };
             BeginNormalPaletteFade(!a, 0, 0, 0x10, 0);
@@ -1071,15 +1117,15 @@ pub(crate) unsafe fn Task_HandleSearchResultsInput(taskId: u8) {
             PlaySE(SE_PIN);
             FreeWindowAndBgBuffers();
         } else if crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0 {
-            (*crate::gl!(sPokedexView)).menuY = 0;
-            (*crate::gl!(sPokedexView)).menuIsOpen = TRUE;
-            (*crate::gl!(sPokedexView)).menuCursorPos = 0;
+            crate::gl!((sPokedexView.r()).menuY = 0);
+            crate::gl!((sPokedexView.r()).menuIsOpen = TRUE);
+            crate::gl!((sPokedexView.r()).menuCursorPos = 0);
             task_set_func(taskId, Some(Task_HandleSearchResultsStartMenuInput));
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newKeys) as i32 & SELECT_BUTTON != 0 {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
             task_set(taskId, tLoadScreenTaskId, LoadSearchMenu() as i16);
-            (*crate::gl!(sPokedexView)).screenSwitchState = 0;
+            crate::gl!((sPokedexView.r()).screenSwitchState = 0);
             task_set_func(taskId, Some(Task_WaitForExitSearch));
             PlaySE(SE_PC_LOGIN);
             FreeWindowAndBgBuffers();
@@ -1088,46 +1134,55 @@ pub(crate) unsafe fn Task_HandleSearchResultsInput(taskId: u8) {
             task_set_func(taskId, Some(Task_ReturnToPokedexFromSearchResults));
             PlaySE(SE_PC_OFF);
         } else {
-            (*crate::gl!(sPokedexView)).selectedPokemon =
-                TryDoPokedexScroll((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
-            if (*crate::gl!(sPokedexView)).scrollTimer != 0 {
+            crate::gl!(
+                (sPokedexView.r()).selectedPokemon =
+                    TryDoPokedexScroll(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE)
+            );
+            if crate::gl!((sPokedexView.r()).scrollTimer) != 0 {
                 task_set_func(taskId, Some(Task_WaitForSearchResultsScroll));
             }
         }
     }
 }
-pub(crate) unsafe fn Task_WaitForSearchResultsScroll(taskId: u8) {
+pub(crate) fn Task_WaitForSearchResultsScroll(taskId: u8) {
     if UpdateDexListScroll(
-        (*crate::gl!(sPokedexView)).scrollDirection,
-        (*crate::gl!(sPokedexView)).scrollMonIncrement as u8,
-        (*crate::gl!(sPokedexView)).maxScrollTimer as u8,
+        crate::gl!((sPokedexView.r()).scrollDirection),
+        crate::gl!((sPokedexView.r()).scrollMonIncrement) as u8,
+        crate::gl!((sPokedexView.r()).maxScrollTimer) as u8,
     ) != 0
     {
         task_set_func(taskId, Some(Task_HandleSearchResultsInput));
     }
 }
-pub(crate) unsafe fn Task_HandleSearchResultsStartMenuInput(taskId: u8) {
-    SetGpuReg(REG_OFFSET_BG0VOFS, (*crate::gl!(sPokedexView)).menuY as u16);
-    if (*crate::gl!(sPokedexView)).menuY != 96 {
-        (*crate::gl!(sPokedexView)).menuY += 8;
+pub(crate) fn Task_HandleSearchResultsStartMenuInput(taskId: u8) {
+    SetGpuReg(
+        REG_OFFSET_BG0VOFS,
+        crate::gl!((sPokedexView.r()).menuY) as u16,
+    );
+    if crate::gl!((sPokedexView.r()).menuY) != 96 {
+        crate::gl!((sPokedexView.r()).menuY += 8);
     } else {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-            match (*crate::gl!(sPokedexView)).menuCursorPos {
+            match crate::gl!((sPokedexView.r()).menuCursorPos) {
                 1 => {
-                    (*crate::gl!(sPokedexView)).selectedPokemon = 0;
-                    (*crate::gl!(sPokedexView)).pokeBallRotation = POKEBALL_ROTATION_TOP;
+                    crate::gl!((sPokedexView.r()).selectedPokemon = 0);
+                    crate::gl!((sPokedexView.r()).pokeBallRotation = POKEBALL_ROTATION_TOP);
                     ClearMonSprites();
-                    CreateMonSpritesAtPos((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
+                    CreateMonSpritesAtPos(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE);
                     crate::gl!(gMain.newKeys |= START_BUTTON as u16);
                 }
                 2 => {
-                    (*crate::gl!(sPokedexView)).selectedPokemon =
-                        (*crate::gl!(sPokedexView)).pokemonListCount - 1;
-                    (*crate::gl!(sPokedexView)).pokeBallRotation =
-                        (*crate::gl!(sPokedexView)).pokemonListCount as u8 * 16
-                            + POKEBALL_ROTATION_BOTTOM;
+                    crate::gl!(
+                        (sPokedexView.r()).selectedPokemon =
+                            crate::gl!((sPokedexView.r()).pokemonListCount) - 1
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokeBallRotation =
+                            crate::gl!((sPokedexView.r()).pokemonListCount) as u8 * 16
+                                + POKEBALL_ROTATION_BOTTOM
+                    );
                     ClearMonSprites();
-                    CreateMonSpritesAtPos((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
+                    CreateMonSpritesAtPos(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE);
                     crate::gl!(gMain.newKeys |= START_BUTTON as u16);
                 }
                 3 => {
@@ -1146,55 +1201,59 @@ pub(crate) unsafe fn Task_HandleSearchResultsStartMenuInput(taskId: u8) {
             }
         }
         if crate::gl!(gMain.newKeys) as i32 & 10 != 0 {
-            (*crate::gl!(sPokedexView)).menuIsOpen = FALSE;
+            crate::gl!((sPokedexView.r()).menuIsOpen = FALSE);
             task_set_func(taskId, Some(Task_HandleSearchResultsInput));
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0
-            && (*crate::gl!(sPokedexView)).menuCursorPos != 0
+            && crate::gl!((sPokedexView.r()).menuCursorPos) != 0
         {
-            (*crate::gl!(sPokedexView)).menuCursorPos -= 1;
+            crate::gl!((sPokedexView.r()).menuCursorPos -= 1);
             PlaySE(SE_SELECT);
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_DOWN != 0
-            && (*crate::gl!(sPokedexView)).menuCursorPos < 4
+            && crate::gl!((sPokedexView.r()).menuCursorPos) < 4
         {
-            (*crate::gl!(sPokedexView)).menuCursorPos += 1;
+            crate::gl!((sPokedexView.r()).menuCursorPos += 1);
             PlaySE(SE_SELECT);
         }
     }
 }
-pub(crate) unsafe fn Task_OpenSearchResultsInfoScreenAfterMonMovement(taskId: u8) {
+pub(crate) fn Task_OpenSearchResultsInfoScreenAfterMonMovement(taskId: u8) {
     if ({
-        let gl_i4 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+        let gl_i4 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
         crate::gl!(gSprites[gl_i4].x)
     }) == MON_PAGE_X
         && ({
-            let gl_i5 = (*crate::gl!(sPokedexView)).selectedMonSpriteId;
+            let gl_i5 = crate::gl!((sPokedexView.r()).selectedMonSpriteId);
             crate::gl!(gSprites[gl_i5].y)
         }) == MON_PAGE_Y
     {
-        (*crate::gl!(sPokedexView)).currentPageBackup = (*crate::gl!(sPokedexView)).currentPage;
+        crate::gl!(
+            (sPokedexView.r()).currentPageBackup = crate::gl!((sPokedexView.r()).currentPage)
+        );
         task_set(
             taskId,
             tLoadScreenTaskId,
             LoadInfoScreen(
-                &raw mut (*crate::gl!(sPokedexView)).pokedexList
-                    [(*crate::gl!(sPokedexView)).selectedPokemon],
-                (*crate::gl!(sPokedexView)).selectedMonSpriteId as u8,
+                crate::gl!(
+                    &(sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                ),
+                crate::gl!((sPokedexView.r()).selectedMonSpriteId) as u8,
             ) as i16,
         );
-        (*crate::gl!(sPokedexView)).selectedMonSpriteId = 65535;
+        crate::gl!((sPokedexView.r()).selectedMonSpriteId = 65535);
         task_set_func(taskId, Some(Task_WaitForExitSearchResultsInfoScreen));
     }
 }
-pub(crate) unsafe fn Task_WaitForExitSearchResultsInfoScreen(taskId: u8) {
-    if (*gTasks.as_ptr())[task_get(taskId, tLoadScreenTaskId)].isActive != 0 {
-        if (*crate::gl!(sPokedexView)).currentPage == PAGE_INFO
+pub(crate) fn Task_WaitForExitSearchResultsInfoScreen(taskId: u8) {
+    if crate::gl!(gTasks[task_get(taskId, tLoadScreenTaskId)].isActive) != 0 {
+        if crate::gl!((sPokedexView.r()).currentPage) == PAGE_INFO
             && IsInfoScreenScrolling(task_get(taskId, tLoadScreenTaskId) as u8) == 0
             && TryDoInfoScreenScroll() != 0
         {
             StartInfoScreenScroll(
-                &raw mut (*crate::gl!(sPokedexView)).pokedexList
-                    [(*crate::gl!(sPokedexView)).selectedPokemon],
+                crate::gl!(
+                    &(sPokedexView.r()).pokedexList[crate::gl!((sPokedexView.r()).selectedPokemon)]
+                ),
                 task_get(taskId, tLoadScreenTaskId) as u8,
             );
         }
@@ -1202,44 +1261,52 @@ pub(crate) unsafe fn Task_WaitForExitSearchResultsInfoScreen(taskId: u8) {
         task_set_func(taskId, Some(Task_OpenSearchResults));
     }
 }
-pub(crate) unsafe fn Task_ReturnToPokedexFromSearchResults(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        (*crate::gl!(sPokedexView)).pokeBallRotation =
-            (*crate::gl!(sPokedexView)).pokeBallRotationBackup as u8;
-        (*crate::gl!(sPokedexView)).selectedPokemon =
-            (*crate::gl!(sPokedexView)).selectedPokemonBackup;
-        (*crate::gl!(sPokedexView)).dexMode = (*crate::gl!(sPokedexView)).dexModeBackup;
+pub(crate) fn Task_ReturnToPokedexFromSearchResults(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        crate::gl!(
+            (sPokedexView.r()).pokeBallRotation =
+                crate::gl!((sPokedexView.r()).pokeBallRotationBackup) as u8
+        );
+        crate::gl!(
+            (sPokedexView.r()).selectedPokemon =
+                crate::gl!((sPokedexView.r()).selectedPokemonBackup)
+        );
+        crate::gl!((sPokedexView.r()).dexMode = crate::gl!((sPokedexView.r()).dexModeBackup));
         if IsNationalPokedexEnabled() == 0 {
-            (*crate::gl!(sPokedexView)).dexMode = DEX_MODE_HOENN;
+            crate::gl!((sPokedexView.r()).dexMode = DEX_MODE_HOENN);
         }
-        (*crate::gl!(sPokedexView)).dexOrder = (*crate::gl!(sPokedexView)).dexOrderBackup;
+        crate::gl!((sPokedexView.r()).dexOrder = crate::gl!((sPokedexView.r()).dexOrderBackup));
         task_set_func(taskId, Some(Task_OpenPokedexMainPage));
         ClearMonSprites();
         FreeWindowAndBgBuffers();
     }
 }
-pub(crate) unsafe fn Task_ClosePokedexFromSearchResultsStartMenu(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        (*crate::gl!(sPokedexView)).pokeBallRotation =
-            (*crate::gl!(sPokedexView)).pokeBallRotationBackup as u8;
-        (*crate::gl!(sPokedexView)).selectedPokemon =
-            (*crate::gl!(sPokedexView)).selectedPokemonBackup;
-        (*crate::gl!(sPokedexView)).dexMode = (*crate::gl!(sPokedexView)).dexModeBackup;
+pub(crate) fn Task_ClosePokedexFromSearchResultsStartMenu(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        crate::gl!(
+            (sPokedexView.r()).pokeBallRotation =
+                crate::gl!((sPokedexView.r()).pokeBallRotationBackup) as u8
+        );
+        crate::gl!(
+            (sPokedexView.r()).selectedPokemon =
+                crate::gl!((sPokedexView.r()).selectedPokemonBackup)
+        );
+        crate::gl!((sPokedexView.r()).dexMode = crate::gl!((sPokedexView.r()).dexModeBackup));
         if IsNationalPokedexEnabled() == 0 {
-            (*crate::gl!(sPokedexView)).dexMode = DEX_MODE_HOENN;
+            crate::gl!((sPokedexView.r()).dexMode = DEX_MODE_HOENN);
         }
-        (*crate::gl!(sPokedexView)).dexOrder = (*crate::gl!(sPokedexView)).dexOrderBackup;
+        crate::gl!((sPokedexView.r()).dexOrder = crate::gl!((sPokedexView.r()).dexOrderBackup));
         task_set_func(taskId, Some(Task_ClosePokedex));
     }
 }
-unsafe fn LoadPokedexListPage(page: u8) -> u8 {
+fn LoadPokedexListPage(page: u8) -> u8 {
     match crate::gl!(gMain.state) {
         1 => {
             ResetSpriteData();
             FreeAllSpritePalettes();
             gReservedSpritePaletteCount.set(8);
-            LoadCompressedSpriteSheet((&raw const sInterfaceSpriteSheet[0]).cast_mut());
-            LoadSpritePalettes(sInterfaceSpritePalette.as_ptr().cast_mut());
+            LoadCompressedSpriteSheet(crate::global::Rom::of(&sInterfaceSpriteSheet[0]).link().r());
+            LoadSpritePalettes(crate::global::Link::first(&sInterfaceSpritePalette));
             CreateInterfaceSprites(page);
             crate::gl!(gMain.state += 1);
         }
@@ -1249,13 +1316,13 @@ unsafe fn LoadPokedexListPage(page: u8) -> u8 {
         3 => {
             if page == PAGE_MAIN {
                 CreatePokedexList(
-                    (*crate::gl!(sPokedexView)).dexMode as u8,
-                    (*crate::gl!(sPokedexView)).dexOrder as u8,
+                    crate::gl!((sPokedexView.r()).dexMode) as u8,
+                    crate::gl!((sPokedexView.r()).dexOrder) as u8,
                 );
             }
-            CreateMonSpritesAtPos((*crate::gl!(sPokedexView)).selectedPokemon, 0xE);
-            (*crate::gl!(sPokedexView)).menuIsOpen = FALSE;
-            (*crate::gl!(sPokedexView)).menuY = 0;
+            CreateMonSpritesAtPos(crate::gl!((sPokedexView.r()).selectedPokemon), 0xE);
+            crate::gl!((sPokedexView.r()).menuIsOpen = FALSE);
+            crate::gl!((sPokedexView.r()).menuY = 0);
             CopyBgTilemapBufferToVram(0);
             CopyBgTilemapBufferToVram(1);
             CopyBgTilemapBufferToVram(2);
@@ -1285,83 +1352,91 @@ unsafe fn LoadPokedexListPage(page: u8) -> u8 {
             crate::gl!(gMain.state += 1);
         }
         6 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 crate::gl!(gMain.state = 0);
                 return TRUE;
             }
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() != 0 {
+            if crate::gl!(gPaletteFade.active()) != 0 {
                 return 0;
             }
             SetVBlankCallback(None);
-            (*crate::gl!(sPokedexView)).currentPage = page;
+            crate::gl!((sPokedexView.r()).currentPage = page);
             ResetOtherVideoRegisters(0);
             SetGpuReg(
                 REG_OFFSET_BG2VOFS,
-                (*crate::gl!(sPokedexView)).initialVOffset as u16,
+                crate::gl!((sPokedexView.r()).initialVOffset) as u16,
             );
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sPokedex_BgTemplate.as_ptr().cast_mut(), 4);
-            SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
-            SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
-            SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
-            SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
+            InitBgsFromTemplates(0, crate::global::Link::first(&sPokedex_BgTemplate), 4);
+            SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE).cast());
+            SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE).cast());
+            SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE).cast());
+            SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE).cast());
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexMenu_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexMenu_Gfx)
+                        .cast()
+                },
                 0x2000,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 1,
-                (*(&raw const crate::data::graphics::gPokedexList_Tilemap).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexList_Tilemap)
+                        .cast()
+                },
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexListUnderlay_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokedexListUnderlay_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             if page == PAGE_MAIN {
                 CopyToBgTilemapBuffer(
                     0,
-                    (*(&raw const crate::data::graphics::gPokedexStartMenuMain_Tilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u32>::table(
+                            &crate::data::graphics::gPokedexStartMenuMain_Tilemap,
+                        )
+                        .cast()
+                    },
                     0,
                     0x280,
                 );
             } else {
                 CopyToBgTilemapBuffer(
                     0,
-                    (*(&raw const crate::data::graphics::gPokedexStartMenuSearchResults_Tilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u32>::table(
+                            &crate::data::graphics::gPokedexStartMenuSearchResults_Tilemap,
+                        )
+                        .cast()
+                    },
                     0,
                     0x280,
                 );
             }
             ResetPaletteFade();
             if page == PAGE_MAIN {
-                (*crate::gl!(sPokedexView)).set_isSearchResults(FALSE);
+                crate::gl!((sPokedexView.r()).set_isSearchResults(FALSE));
             } else {
-                (*crate::gl!(sPokedexView)).set_isSearchResults(TRUE);
+                crate::gl!((sPokedexView.r()).set_isSearchResults(TRUE));
             }
-            LoadPokedexBgPalette((*crate::gl!(sPokedexView)).isSearchResults());
-            InitWindows(sPokemonList_WindowTemplate.as_ptr().cast_mut());
+            LoadPokedexBgPalette(crate::gl!((sPokedexView.r()).isSearchResults()));
+            InitWindows(crate::global::Rom::of(&sPokemonList_WindowTemplate[0]));
             DeactivateAllTextPrinters();
             PutWindowTilemap(0);
             CopyWindowToVram(0, COPYWIN_FULL);
@@ -1370,61 +1445,57 @@ unsafe fn LoadPokedexListPage(page: u8) -> u8 {
     }
     FALSE
 }
-unsafe fn LoadPokedexBgPalette(isSearchResults: u8) {
+fn LoadPokedexBgPalette(isSearchResults: u8) {
     if isSearchResults == TRUE {
         LoadPalette(
-            (*(&raw const crate::data::graphics::gPokedexSearchResults_Pal)
-                .cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut()
-            .at(1) as *mut c_void,
+            crate::global::Link::<u16>::table(&crate::data::graphics::gPokedexSearchResults_Pal)
+                .at(1)
+                .cast(),
             1,
             190,
         );
     } else if IsNationalPokedexEnabled() == 0 {
         LoadPalette(
-            (*(&raw const crate::data::graphics::gPokedexBgHoenn_Pal).cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut()
-                .at(1) as *mut c_void,
+            crate::global::Link::<u16>::table(&crate::data::graphics::gPokedexBgHoenn_Pal)
+                .at(1)
+                .cast(),
             1,
             190,
         );
     } else {
         LoadPalette(
-            (*(&raw const crate::data::graphics::gPokedexBgNational_Pal).cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut()
-                .at(1) as *mut c_void,
+            crate::global::Link::<u16>::table(&crate::data::graphics::gPokedexBgNational_Pal)
+                .at(1)
+                .cast(),
             1,
             190,
         );
     }
-    LoadPalette(GetOverworldTextboxPalettePtr() as *mut c_void, 240, 32);
+    LoadPalette(GetOverworldTextboxPalettePtr().cast(), 240, 32);
 }
-unsafe fn FreeWindowAndBgBuffers() {
+fn FreeWindowAndBgBuffers() {
     FreeAllWindowBuffers();
-    let mut tilemapBuffer: *mut c_void = GetBgTilemapBuffer(0);
+    let mut tilemapBuffer: crate::global::Loan<'_, u8> = GetBgTilemapBuffer(0);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(1);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(2);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(3);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
 }
-unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
+fn CreatePokedexList(dexMode: u8, order: u8) {
     let mut vars: CArray<u16, 3> = zeroed();
     let mut i: i16 = 0;
-    (*crate::gl!(sPokedexView)).pokemonListCount = 0;
+    crate::gl!((sPokedexView.r()).pokemonListCount = 0);
     match dexMode {
         1 if IsNationalPokedexEnabled() != 0 => {
             vars[0] = NATIONAL_DEX_DEOXYS;
@@ -1441,19 +1512,23 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 i = 0;
                 while (i as i32) < vars[0] as i32 {
                     vars[2] = HoennToNationalOrder(i as u16 + 1);
-                    (*crate::gl!(sPokedexView)).pokedexList[i].dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList[i].set_seen(GetSetPokedexFlag(
-                        vars[2],
-                        FLAG_GET_SEEN,
-                    )
-                        as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList[i].set_owned(GetSetPokedexFlag(
-                        vars[2],
-                        FLAG_GET_CAUGHT,
-                    )
-                        as u16);
-                    if (*crate::gl!(sPokedexView)).pokedexList[i].seen() != 0 {
-                        (*crate::gl!(sPokedexView)).pokemonListCount = i as u16 + 1;
+                    crate::gl!((sPokedexView.r()).pokedexList[i].dexNum = vars[2]);
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList[i].set_seen(GetSetPokedexFlag(
+                            vars[2],
+                            FLAG_GET_SEEN,
+                        )
+                            as u16)
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList[i].set_owned(GetSetPokedexFlag(
+                            vars[2],
+                            FLAG_GET_CAUGHT,
+                        )
+                            as u16)
+                    );
+                    if crate::gl!((sPokedexView.r()).pokedexList[i].seen()) != 0 {
+                        crate::gl!((sPokedexView.r()).pokemonListCount = i as u16 + 1);
                     }
                     i += 1;
                 }
@@ -1467,19 +1542,23 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                         r10 = 1;
                     }
                     if r10 != 0 {
-                        (*crate::gl!(sPokedexView)).pokedexList[r5].dexNum = vars[2];
-                        (*crate::gl!(sPokedexView)).pokedexList[r5].set_seen(GetSetPokedexFlag(
-                            vars[2],
-                            FLAG_GET_SEEN,
-                        )
-                            as u16);
-                        (*crate::gl!(sPokedexView)).pokedexList[r5].set_owned(GetSetPokedexFlag(
-                            vars[2],
-                            FLAG_GET_CAUGHT,
-                        )
-                            as u16);
-                        if (*crate::gl!(sPokedexView)).pokedexList[r5].seen() != 0 {
-                            (*crate::gl!(sPokedexView)).pokemonListCount = r5 as u16 + 1;
+                        crate::gl!((sPokedexView.r()).pokedexList[r5].dexNum = vars[2]);
+                        crate::gl!(
+                            (sPokedexView.r()).pokedexList[r5].set_seen(GetSetPokedexFlag(
+                                vars[2],
+                                FLAG_GET_SEEN,
+                            )
+                                as u16)
+                        );
+                        crate::gl!(
+                            (sPokedexView.r()).pokedexList[r5].set_owned(GetSetPokedexFlag(
+                                vars[2],
+                                FLAG_GET_CAUGHT,
+                            )
+                                as u16)
+                        );
+                        if crate::gl!((sPokedexView.r()).pokedexList[r5].seen()) != 0 {
+                            crate::gl!((sPokedexView.r()).pokemonListCount = r5 as u16 + 1);
                         }
                         r5 += 1;
                     }
@@ -1493,16 +1572,23 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 if NationalToHoennOrder(vars[2]) <= vars[0]
                     && GetSetPokedexFlag(vars[2], FLAG_GET_SEEN) != 0
                 {
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_seen(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_owned(GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) as u16);
-                    (*crate::gl!(sPokedexView)).pokemonListCount += 1;
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .dexNum = vars[2]
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_seen(TRUE as u16)
+                    );
+                    unsafe {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        (*sPokedexView.r().as_ptr()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_owned(GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) as u16)
+                    };
+                    crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
             }
         }
@@ -1513,16 +1599,22 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 if NationalToHoennOrder(vars[2]) <= vars[0]
                     && GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) != 0
                 {
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_seen(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_owned(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokemonListCount += 1;
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .dexNum = vars[2]
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_seen(TRUE as u16)
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_owned(TRUE as u16)
+                    );
+                    crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
                 i -= 1;
             }
@@ -1533,16 +1625,22 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 if NationalToHoennOrder(vars[2]) <= vars[0]
                     && GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) != 0
                 {
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_seen(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_owned(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokemonListCount += 1;
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .dexNum = vars[2]
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_seen(TRUE as u16)
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_owned(TRUE as u16)
+                    );
+                    crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
             }
         }
@@ -1553,16 +1651,22 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 if NationalToHoennOrder(vars[2]) <= vars[0]
                     && GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) != 0
                 {
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_seen(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_owned(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokemonListCount += 1;
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .dexNum = vars[2]
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_seen(TRUE as u16)
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_owned(TRUE as u16)
+                    );
+                    crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
                 i -= 1;
             }
@@ -1573,28 +1677,41 @@ unsafe fn CreatePokedexList(dexMode: u8, order: u8) {
                 if NationalToHoennOrder(vars[2]) <= vars[0]
                     && GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) != 0
                 {
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .dexNum = vars[2];
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_seen(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokedexList
-                        [(*crate::gl!(sPokedexView)).pokemonListCount]
-                        .set_owned(TRUE as u16);
-                    (*crate::gl!(sPokedexView)).pokemonListCount += 1;
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .dexNum = vars[2]
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_seen(TRUE as u16)
+                    );
+                    crate::gl!(
+                        (sPokedexView.r()).pokedexList
+                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                        .set_owned(TRUE as u16)
+                    );
+                    crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
             }
         }
         _ => {}
     }
-    for i in ((*crate::gl!(sPokedexView)).pokemonListCount as i16)..(NATIONAL_DEX_DEOXYS as i16) {
-        (*crate::gl!(sPokedexView)).pokedexList[i].dexNum = 0xFFFF;
-        (*crate::gl!(sPokedexView)).pokedexList[i].set_seen(FALSE as u16);
-        (*crate::gl!(sPokedexView)).pokedexList[i].set_owned(FALSE as u16);
+    for i in (crate::gl!((sPokedexView.r()).pokemonListCount) as i16)..(NATIONAL_DEX_DEOXYS as i16)
+    {
+        crate::gl!((sPokedexView.r()).pokedexList[i].dexNum = 0xFFFF);
+        crate::gl!((sPokedexView.r()).pokedexList[i].set_seen(FALSE as u16));
+        crate::gl!((sPokedexView.r()).pokedexList[i].set_owned(FALSE as u16));
     }
 }
-unsafe fn PrintMonDexNumAndName(windowId: u8, fontId: u8, str: *mut u8, left: u8, top: u8) {
+fn PrintMonDexNumAndName(
+    windowId: u8,
+    fontId: u8,
+    str: crate::global::Link<u8>,
+    left: u8,
+    top: u8,
+) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -1606,12 +1723,12 @@ unsafe fn PrintMonDexNumAndName(windowId: u8, fontId: u8, str: *mut u8, left: u8
         top * 8 + 1,
         0,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         str,
     );
 }
-unsafe fn CreateMonListEntry(position: u8, b: u16, ignored: u16) {
+fn CreateMonListEntry(position: u8, b: u16, ignored: u16) {
     let mut entryNum: i16 = 0;
     let mut vOffset: u16 = 0;
     match position {
@@ -1619,77 +1736,81 @@ unsafe fn CreateMonListEntry(position: u8, b: u16, ignored: u16) {
             entryNum = b as i16 - 5;
             if entryNum < 0
                 || entryNum >= NATIONAL_DEX_DEOXYS as i16
-                || (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum == 0xFFFF
+                || crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum) == 0xFFFF
             {
                 ClearMonListEntry(
                     17,
-                    (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                    crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                     ignored,
                 );
             } else {
                 ClearMonListEntry(
                     17,
-                    (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                    crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                     ignored,
                 );
-                if (*crate::gl!(sPokedexView)).pokedexList[entryNum].seen() != 0 {
+                if crate::gl!((sPokedexView.r()).pokedexList[entryNum].seen()) != 0 {
                     CreateMonDexNum(
                         entryNum as u16,
                         18,
-                        (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                         ignored,
                     );
                     CreateCaughtBall(
-                        (*crate::gl!(sPokedexView)).pokedexList[entryNum].owned(),
+                        crate::gl!((sPokedexView.r()).pokedexList[entryNum].owned()),
                         0x11,
-                        (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                         ignored,
                     );
                     CreateMonName(
-                        (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum,
+                        crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum),
                         0x16,
-                        (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                     );
                 } else {
                     CreateMonDexNum(
                         entryNum as u16,
                         18,
-                        (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                         ignored,
                     );
                     CreateCaughtBall(
                         FALSE as u16,
                         17,
-                        (*crate::gl!(sPokedexView)).listVOffset as u8 * 2,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
                         ignored,
                     );
-                    CreateMonName(0, 0x16, (*crate::gl!(sPokedexView)).listVOffset as u8 * 2);
+                    CreateMonName(
+                        0,
+                        0x16,
+                        crate::gl!((sPokedexView.r()).listVOffset) as u8 * 2,
+                    );
                 }
             }
         }
         2 => {
             entryNum = b as i16 + 5;
-            vOffset = (*crate::gl!(sPokedexView)).listVOffset as u16 + 10;
+            vOffset = crate::gl!((sPokedexView.r()).listVOffset) as u16 + 10;
             if vOffset >= LIST_SCROLL_STEP {
                 vOffset -= LIST_SCROLL_STEP;
             }
             if entryNum < 0
                 || entryNum >= NATIONAL_DEX_DEOXYS as i16
-                || (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum == 0xFFFF
+                || crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum) == 0xFFFF
             {
                 ClearMonListEntry(17, vOffset as u8 * 2, ignored);
             } else {
                 ClearMonListEntry(17, vOffset as u8 * 2, ignored);
-                if (*crate::gl!(sPokedexView)).pokedexList[entryNum].seen() != 0 {
+                if crate::gl!((sPokedexView.r()).pokedexList[entryNum].seen()) != 0 {
                     CreateMonDexNum(entryNum as u16, 18, vOffset as u8 * 2, ignored);
                     CreateCaughtBall(
-                        (*crate::gl!(sPokedexView)).pokedexList[entryNum].owned(),
+                        crate::gl!((sPokedexView.r()).pokedexList[entryNum].owned()),
                         0x11,
                         vOffset as u8 * 2,
                         ignored,
                     );
                     CreateMonName(
-                        (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum,
+                        crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum),
                         0x16,
                         vOffset as u8 * 2,
                     );
@@ -1705,21 +1826,21 @@ unsafe fn CreateMonListEntry(position: u8, b: u16, ignored: u16) {
             for i in 0..=10u16 {
                 if entryNum < 0
                     || entryNum >= NATIONAL_DEX_DEOXYS as i16
-                    || (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum == 0xFFFF
+                    || crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum) == 0xFFFF
                 {
                     ClearMonListEntry(17, i as u8 * 2, ignored);
                 } else {
                     ClearMonListEntry(17, i as u8 * 2, ignored);
-                    if (*crate::gl!(sPokedexView)).pokedexList[entryNum].seen() != 0 {
+                    if crate::gl!((sPokedexView.r()).pokedexList[entryNum].seen()) != 0 {
                         CreateMonDexNum(entryNum as u16, 0x12, i as u8 * 2, ignored);
                         CreateCaughtBall(
-                            (*crate::gl!(sPokedexView)).pokedexList[entryNum].owned(),
+                            crate::gl!((sPokedexView.r()).pokedexList[entryNum].owned()),
                             0x11,
                             i as u8 * 2,
                             ignored,
                         );
                         CreateMonName(
-                            (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum,
+                            crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum),
                             0x16,
                             i as u8 * 2,
                         );
@@ -1735,24 +1856,33 @@ unsafe fn CreateMonListEntry(position: u8, b: u16, ignored: u16) {
     }
     CopyWindowToVram(0, COPYWIN_GFX);
 }
-unsafe fn CreateMonDexNum(entryNum: u16, left: u8, top: u8, unused: u16) {
+fn CreateMonDexNum(entryNum: u16, left: u8, top: u8, unused: u16) {
     let mut text: CArray<u8, 6> = zeroed();
     let mut dexNum: u16 = 0;
-    memcpy(text.as_mut_ptr(), sText_No000.as_ptr().cast_mut(), 6);
-    dexNum = (*crate::gl!(sPokedexView)).pokedexList[entryNum].dexNum;
-    if (*crate::gl!(sPokedexView)).dexMode == DEX_MODE_HOENN {
+    crate::c::copy(&mut text, &sText_No000, 6);
+    dexNum = crate::gl!((sPokedexView.r()).pokedexList[entryNum].dexNum);
+    if crate::gl!((sPokedexView.r()).dexMode) == DEX_MODE_HOENN {
         dexNum = NationalToHoennOrder(dexNum);
     }
     text[2] = CHAR_0 + (dexNum as i32 / 100) as u8;
     text[3] = CHAR_0 + (dexNum as i32 % 100 / 10) as u8;
     text[4] = CHAR_0 + (dexNum as i32 % 100 % 10) as u8;
-    PrintMonDexNumAndName(0, FONT_NARROW, text.as_mut_ptr(), left, top);
+    PrintMonDexNumAndName(
+        0,
+        FONT_NARROW,
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-unsafe fn CreateCaughtBall(owned: u16, x: u8, y: u8, unused: u16) {
+fn CreateCaughtBall(owned: u16, x: u8, y: u8, unused: u16) {
     if owned != 0 {
         BlitBitmapToWindow(
             0,
-            sCaughtBall_Gfx.as_ptr().cast_mut(),
+            crate::global::Link::first(&sCaughtBall_Gfx),
             x as u16 * 8,
             y as u16 * 8,
             8,
@@ -1762,30 +1892,31 @@ unsafe fn CreateCaughtBall(owned: u16, x: u8, y: u8, unused: u16) {
         FillWindowPixelRect(0, 0, x as u16 * 8, y as u16 * 8, 8, 16);
     }
 }
-unsafe fn CreateMonName(mut num: u16, left: u8, top: u8) -> u8 {
-    let mut str: *mut u8 = null_mut();
+fn CreateMonName(mut num: u16, left: u8, top: u8) -> u8 {
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     num = NationalPokedexNumToSpecies(num);
     if num != 0 {
-        str = (*(&raw const crate::data::data_tables::gSpeciesNames)
-            .cast::<CArray<CArray<u8, 11>, 0>>())[num]
-            .as_ptr()
-            .cast_mut();
+        str = crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[num],
+        );
     } else {
-        str = sText_TenDashes.as_ptr().cast_mut();
+        str = crate::global::Link::first(&sText_TenDashes);
     }
     PrintMonDexNumAndName(0, FONT_NARROW, str, left, top);
     StringLength(str) as u8
 }
-unsafe fn ClearMonListEntry(x: u8, y: u8, unused: u16) {
+fn ClearMonListEntry(x: u8, y: u8, unused: u16) {
     FillWindowPixelRect(0, 0, x as u16 * 8, y as u16 * 8, 0x60, 16);
 }
-unsafe fn CreateMonSpritesAtPos(selectedMon: u16, ignored: u16) {
+fn CreateMonSpritesAtPos(selectedMon: u16, ignored: u16) {
     let mut spriteId: u8 = 0;
-    (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+    crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
     for i in 0..(MAX_MONS_ON_SCREEN as u8) {
-        (*crate::gl!(sPokedexView)).monSpriteIds[i] = 0xFFFF;
+        crate::gl!((sPokedexView.r()).monSpriteIds[i] = 0xFFFF);
     }
-    (*crate::gl!(sPokedexView)).selectedMonSpriteId = 0xFFFF;
+    crate::gl!((sPokedexView.r()).selectedMonSpriteId = 0xFFFF);
     let mut dexNum: u16 = GetPokemonSpriteToDisplay(selectedMon - 1);
     if dexNum != 0xFFFF {
         spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50) as u8;
@@ -1807,62 +1938,70 @@ unsafe fn CreateMonSpritesAtPos(selectedMon: u16, ignored: u16) {
     CreateMonListEntry(0, selectedMon, ignored);
     SetGpuReg(
         REG_OFFSET_BG2VOFS,
-        (*crate::gl!(sPokedexView)).initialVOffset as u16,
+        crate::gl!((sPokedexView.r()).initialVOffset) as u16,
     );
-    (*crate::gl!(sPokedexView)).listVOffset = 0;
-    (*crate::gl!(sPokedexView)).listMovingVOffset = 0;
-    (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+    crate::gl!((sPokedexView.r()).listVOffset = 0);
+    crate::gl!((sPokedexView.r()).listMovingVOffset = 0);
+    crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
 }
-unsafe fn UpdateDexListScroll(direction: u8, monMoveIncrement: u8, scrollTimerMax: u8) -> u8 {
+fn UpdateDexListScroll(direction: u8, monMoveIncrement: u8, scrollTimerMax: u8) -> u8 {
     let mut step: u8 = 0;
-    if (*crate::gl!(sPokedexView)).scrollTimer != 0 {
-        (*crate::gl!(sPokedexView)).scrollTimer -= 1;
+    if crate::gl!((sPokedexView.r()).scrollTimer) != 0 {
+        crate::gl!((sPokedexView.r()).scrollTimer -= 1);
         match direction {
             1 => {
                 for i in 0..MAX_MONS_ON_SCREEN {
-                    if (*crate::gl!(sPokedexView)).monSpriteIds[i] != 0xFFFF {
+                    if crate::gl!((sPokedexView.r()).monSpriteIds[i]) != 0xFFFF {
                         {
-                            let gl_i6 = (*crate::gl!(sPokedexView)).monSpriteIds[i];
+                            let gl_i6 = crate::gl!((sPokedexView.r()).monSpriteIds[i]);
                             crate::gl!(gSprites[gl_i6].data[5] += monMoveIncrement as i16)
                         };
                     }
                 }
                 step = div_i32(
                     LIST_SCROLL_STEP as i32
-                        * (scrollTimerMax as i32 - (*crate::gl!(sPokedexView)).scrollTimer as i32),
+                        * (scrollTimerMax as i32
+                            - crate::gl!((sPokedexView.r()).scrollTimer) as i32),
                     scrollTimerMax as i32,
                 ) as u8;
                 SetGpuReg(
                     REG_OFFSET_BG2VOFS,
-                    (*crate::gl!(sPokedexView)).initialVOffset as u16
-                        + (*crate::gl!(sPokedexView)).listMovingVOffset as u16 * LIST_SCROLL_STEP
+                    crate::gl!((sPokedexView.r()).initialVOffset) as u16
+                        + crate::gl!((sPokedexView.r()).listMovingVOffset) as u16
+                            * LIST_SCROLL_STEP
                         - step as u16,
                 );
-                (*crate::gl!(sPokedexView)).pokeBallRotation -=
-                    (*crate::gl!(sPokedexView)).pokeBallRotationStep as u8;
+                crate::gl!(
+                    (sPokedexView.r()).pokeBallRotation -=
+                        crate::gl!((sPokedexView.r()).pokeBallRotationStep) as u8
+                );
             }
             2 => {
                 for i in 0..MAX_MONS_ON_SCREEN {
-                    if (*crate::gl!(sPokedexView)).monSpriteIds[i] != 0xFFFF {
+                    if crate::gl!((sPokedexView.r()).monSpriteIds[i]) != 0xFFFF {
                         {
-                            let gl_i7 = (*crate::gl!(sPokedexView)).monSpriteIds[i];
+                            let gl_i7 = crate::gl!((sPokedexView.r()).monSpriteIds[i]);
                             crate::gl!(gSprites[gl_i7].data[5] -= monMoveIncrement as i16)
                         };
                     }
                 }
                 step = div_i32(
                     LIST_SCROLL_STEP as i32
-                        * (scrollTimerMax as i32 - (*crate::gl!(sPokedexView)).scrollTimer as i32),
+                        * (scrollTimerMax as i32
+                            - crate::gl!((sPokedexView.r()).scrollTimer) as i32),
                     scrollTimerMax as i32,
                 ) as u8;
                 SetGpuReg(
                     REG_OFFSET_BG2VOFS,
-                    (*crate::gl!(sPokedexView)).initialVOffset as u16
-                        + (*crate::gl!(sPokedexView)).listMovingVOffset as u16 * LIST_SCROLL_STEP
+                    crate::gl!((sPokedexView.r()).initialVOffset) as u16
+                        + crate::gl!((sPokedexView.r()).listMovingVOffset) as u16
+                            * LIST_SCROLL_STEP
                         + step as u16,
                 );
-                (*crate::gl!(sPokedexView)).pokeBallRotation +=
-                    (*crate::gl!(sPokedexView)).pokeBallRotationStep as u8;
+                crate::gl!(
+                    (sPokedexView.r()).pokeBallRotation +=
+                        crate::gl!((sPokedexView.r()).pokeBallRotationStep) as u8
+                );
             }
             _ => {}
         }
@@ -1870,8 +2009,8 @@ unsafe fn UpdateDexListScroll(direction: u8, monMoveIncrement: u8, scrollTimerMa
     } else {
         SetGpuReg(
             REG_OFFSET_BG2VOFS,
-            (*crate::gl!(sPokedexView)).initialVOffset as u16
-                + (*crate::gl!(sPokedexView)).listVOffset as u16 * LIST_SCROLL_STEP,
+            crate::gl!((sPokedexView.r()).initialVOffset) as u16
+                + crate::gl!((sPokedexView.r()).listVOffset) as u16 * LIST_SCROLL_STEP,
         );
         return TRUE;
     }
@@ -1880,10 +2019,10 @@ unsafe fn UpdateDexListScroll(direction: u8, monMoveIncrement: u8, scrollTimerMa
         0
     }
 }
-unsafe fn CreateScrollingPokemonSprite(direction: u8, selectedMon: u16) {
+fn CreateScrollingPokemonSprite(direction: u8, selectedMon: u16) {
     let mut dexNum: u16 = 0;
     let mut spriteId: u8 = 0;
-    (*crate::gl!(sPokedexView)).listMovingVOffset = (*crate::gl!(sPokedexView)).listVOffset;
+    crate::gl!((sPokedexView.r()).listMovingVOffset = crate::gl!((sPokedexView.r()).listVOffset));
     match direction {
         1 => {
             dexNum = GetPokemonSpriteToDisplay(selectedMon - 1);
@@ -1892,10 +2031,10 @@ unsafe fn CreateScrollingPokemonSprite(direction: u8, selectedMon: u16) {
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PokedexListMonSprite));
                 crate::gl!(gSprites[spriteId].data[5] = -64);
             }
-            if (*crate::gl!(sPokedexView)).listVOffset > 0 {
-                (*crate::gl!(sPokedexView)).listVOffset -= 1;
+            if crate::gl!((sPokedexView.r()).listVOffset) > 0 {
+                crate::gl!((sPokedexView.r()).listVOffset -= 1);
             } else {
-                (*crate::gl!(sPokedexView)).listVOffset = 15;
+                crate::gl!((sPokedexView.r()).listVOffset = 15);
             }
         }
         2 => {
@@ -1905,16 +2044,16 @@ unsafe fn CreateScrollingPokemonSprite(direction: u8, selectedMon: u16) {
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PokedexListMonSprite));
                 crate::gl!(gSprites[spriteId].data[5] = 64);
             }
-            if (*crate::gl!(sPokedexView)).listVOffset < 15 {
-                (*crate::gl!(sPokedexView)).listVOffset += 1;
+            if crate::gl!((sPokedexView.r()).listVOffset) < 15 {
+                crate::gl!((sPokedexView.r()).listVOffset += 1);
             } else {
-                (*crate::gl!(sPokedexView)).listVOffset = 0;
+                crate::gl!((sPokedexView.r()).listVOffset = 0);
             }
         }
         _ => {}
     }
 }
-unsafe fn TryDoPokedexScroll(mut selectedMon: u16, ignored: u16) -> u16 {
+fn TryDoPokedexScroll(mut selectedMon: u16, ignored: u16) -> u16 {
     let mut startingPos: u16 = 0;
     let mut scrollDir: u8 = 0;
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_UP != 0 && selectedMon > 0 {
@@ -1923,20 +2062,20 @@ unsafe fn TryDoPokedexScroll(mut selectedMon: u16, ignored: u16) -> u16 {
             1,
             selectedMon,
             0,
-            (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+            crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
         );
         CreateScrollingPokemonSprite(1, selectedMon);
         CreateMonListEntry(1, selectedMon, ignored);
         PlaySE(SE_DEX_SCROLL);
     } else if crate::gl!(gMain.heldKeys) as i32 & DPAD_DOWN != 0
-        && (selectedMon as i32) < (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1
+        && (selectedMon as i32) < crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1
     {
         scrollDir = 2;
         selectedMon = GetNextPosition(
             0,
             selectedMon,
             0,
-            (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+            crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
         );
         CreateScrollingPokemonSprite(2, selectedMon);
         CreateMonListEntry(2, selectedMon, ignored);
@@ -1948,16 +2087,17 @@ unsafe fn TryDoPokedexScroll(mut selectedMon: u16, ignored: u16) -> u16 {
                 1,
                 selectedMon,
                 0,
-                (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+                crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
             );
         }
-        (*crate::gl!(sPokedexView)).pokeBallRotation +=
-            16 * (selectedMon as u8 - startingPos as u8);
+        crate::gl!(
+            (sPokedexView.r()).pokeBallRotation += 16 * (selectedMon as u8 - startingPos as u8)
+        );
         ClearMonSprites();
         CreateMonSpritesAtPos(selectedMon, 0xE);
         PlaySE(SE_DEX_PAGE);
     } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0
-        && (selectedMon as i32) < (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1
+        && (selectedMon as i32) < crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1
     {
         startingPos = selectedMon;
         for i in 0..7u8 {
@@ -1965,51 +2105,52 @@ unsafe fn TryDoPokedexScroll(mut selectedMon: u16, ignored: u16) -> u16 {
                 0,
                 selectedMon,
                 0,
-                (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+                crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
             );
         }
-        (*crate::gl!(sPokedexView)).pokeBallRotation +=
-            16 * (selectedMon as u8 - startingPos as u8);
+        crate::gl!(
+            (sPokedexView.r()).pokeBallRotation += 16 * (selectedMon as u8 - startingPos as u8)
+        );
         ClearMonSprites();
         CreateMonSpritesAtPos(selectedMon, 0xE);
         PlaySE(SE_DEX_PAGE);
     }
     if scrollDir == 0 {
-        (*crate::gl!(sPokedexView)).scrollSpeed = 0;
+        crate::gl!((sPokedexView.r()).scrollSpeed = 0);
         return selectedMon;
     }
     let scrollMonIncrement: u8 =
-        sScrollMonIncrements[(*crate::gl!(sPokedexView)).scrollSpeed as i32 / 4];
-    let scrollTimer: u8 = sScrollTimers[(*crate::gl!(sPokedexView)).scrollSpeed as i32 / 4];
-    (*crate::gl!(sPokedexView)).scrollTimer = scrollTimer;
-    (*crate::gl!(sPokedexView)).maxScrollTimer = scrollTimer as u16;
-    (*crate::gl!(sPokedexView)).scrollMonIncrement = scrollMonIncrement as u16;
-    (*crate::gl!(sPokedexView)).scrollDirection = scrollDir;
-    (*crate::gl!(sPokedexView)).pokeBallRotationStep = (scrollMonIncrement as i32 / 2) as u16;
+        sScrollMonIncrements[crate::gl!((sPokedexView.r()).scrollSpeed) as i32 / 4];
+    let scrollTimer: u8 = sScrollTimers[crate::gl!((sPokedexView.r()).scrollSpeed) as i32 / 4];
+    crate::gl!((sPokedexView.r()).scrollTimer = scrollTimer);
+    crate::gl!((sPokedexView.r()).maxScrollTimer = scrollTimer as u16);
+    crate::gl!((sPokedexView.r()).scrollMonIncrement = scrollMonIncrement as u16);
+    crate::gl!((sPokedexView.r()).scrollDirection = scrollDir);
+    crate::gl!((sPokedexView.r()).pokeBallRotationStep = (scrollMonIncrement as i32 / 2) as u16);
     UpdateDexListScroll(
-        (*crate::gl!(sPokedexView)).scrollDirection,
-        (*crate::gl!(sPokedexView)).scrollMonIncrement as u8,
-        (*crate::gl!(sPokedexView)).maxScrollTimer as u8,
+        crate::gl!((sPokedexView.r()).scrollDirection),
+        crate::gl!((sPokedexView.r()).scrollMonIncrement) as u8,
+        crate::gl!((sPokedexView.r()).maxScrollTimer) as u8,
     );
-    if (*crate::gl!(sPokedexView)).scrollSpeed < 12 {
-        (*crate::gl!(sPokedexView)).scrollSpeed += 1;
+    if crate::gl!((sPokedexView.r()).scrollSpeed) < 12 {
+        crate::gl!((sPokedexView.r()).scrollSpeed += 1);
     }
     selectedMon
 }
-unsafe fn UpdateSelectedMonSpriteId() {
+fn UpdateSelectedMonSpriteId() {
     for i in 0..MAX_MONS_ON_SCREEN {
-        let spriteId: u16 = (*crate::gl!(sPokedexView)).monSpriteIds[i];
+        let spriteId: u16 = crate::gl!((sPokedexView.r()).monSpriteIds[i]);
         if crate::gl!(gSprites[spriteId].x2) == 0
             && crate::gl!(gSprites[spriteId].y2) == 0
             && spriteId != 0xFFFF
         {
-            (*crate::gl!(sPokedexView)).selectedMonSpriteId = spriteId;
+            crate::gl!((sPokedexView.r()).selectedMonSpriteId = spriteId);
         }
     }
 }
-unsafe fn TryDoInfoScreenScroll() -> u8 {
+fn TryDoInfoScreenScroll() -> u8 {
     let mut nextPokemon: u16 = 0;
-    let mut selectedPokemon: u16 = (*crate::gl!(sPokedexView)).selectedPokemon;
+    let mut selectedPokemon: u16 = crate::gl!((sPokedexView.r()).selectedPokemon);
     if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 && selectedPokemon != 0 {
         nextPokemon = selectedPokemon;
         while nextPokemon != 0 {
@@ -2017,62 +2158,62 @@ unsafe fn TryDoInfoScreenScroll() -> u8 {
                 1,
                 nextPokemon,
                 0,
-                (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+                crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
             );
-            if (*crate::gl!(sPokedexView)).pokedexList[nextPokemon].seen() != 0 {
+            if crate::gl!((sPokedexView.r()).pokedexList[nextPokemon].seen()) != 0 {
                 selectedPokemon = nextPokemon;
                 break;
             }
         }
-        if (*crate::gl!(sPokedexView)).selectedPokemon == selectedPokemon {
+        if crate::gl!((sPokedexView.r()).selectedPokemon) == selectedPokemon {
             return FALSE;
         } else {
-            (*crate::gl!(sPokedexView)).selectedPokemon = selectedPokemon;
-            (*crate::gl!(sPokedexView)).pokeBallRotation -= 16;
+            crate::gl!((sPokedexView.r()).selectedPokemon = selectedPokemon);
+            crate::gl!((sPokedexView.r()).pokeBallRotation -= 16);
             return TRUE;
         }
     } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0
-        && (selectedPokemon as i32) < (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1
+        && (selectedPokemon as i32) < crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1
     {
         nextPokemon = selectedPokemon;
-        while (nextPokemon as i32) < (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1 {
+        while (nextPokemon as i32) < crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1 {
             nextPokemon = GetNextPosition(
                 0,
                 nextPokemon,
                 0,
-                (*crate::gl!(sPokedexView)).pokemonListCount - 1,
+                crate::gl!((sPokedexView.r()).pokemonListCount) - 1,
             );
-            if (*crate::gl!(sPokedexView)).pokedexList[nextPokemon].seen() != 0 {
+            if crate::gl!((sPokedexView.r()).pokedexList[nextPokemon].seen()) != 0 {
                 selectedPokemon = nextPokemon;
                 break;
             }
         }
-        if (*crate::gl!(sPokedexView)).selectedPokemon == selectedPokemon {
+        if crate::gl!((sPokedexView.r()).selectedPokemon) == selectedPokemon {
             return FALSE;
         } else {
-            (*crate::gl!(sPokedexView)).selectedPokemon = selectedPokemon;
-            (*crate::gl!(sPokedexView)).pokeBallRotation += 16;
+            crate::gl!((sPokedexView.r()).selectedPokemon = selectedPokemon);
+            crate::gl!((sPokedexView.r()).pokeBallRotation += 16);
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn ClearMonSprites() -> u8 {
+fn ClearMonSprites() -> u8 {
     for i in 0..MAX_MONS_ON_SCREEN {
-        if (*crate::gl!(sPokedexView)).monSpriteIds[i] != 0xFFFF {
-            FreeAndDestroyMonPicSprite((*crate::gl!(sPokedexView)).monSpriteIds[i]);
-            (*crate::gl!(sPokedexView)).monSpriteIds[i] = 0xFFFF;
+        if crate::gl!((sPokedexView.r()).monSpriteIds[i]) != 0xFFFF {
+            FreeAndDestroyMonPicSprite(crate::gl!((sPokedexView.r()).monSpriteIds[i]));
+            crate::gl!((sPokedexView.r()).monSpriteIds[i] = 0xFFFF);
         }
     }
     FALSE
 }
-unsafe fn GetPokemonSpriteToDisplay(species: u16) -> u16 {
+fn GetPokemonSpriteToDisplay(species: u16) -> u16 {
     if species >= NATIONAL_DEX_DEOXYS
-        || (*crate::gl!(sPokedexView)).pokedexList[species].dexNum == 0xFFFF
+        || crate::gl!((sPokedexView.r()).pokedexList[species].dexNum) == 0xFFFF
     {
         return 0xFFFF;
-    } else if (*crate::gl!(sPokedexView)).pokedexList[species].seen() != 0 {
-        return (*crate::gl!(sPokedexView)).pokedexList[species].dexNum;
+    } else if crate::gl!((sPokedexView.r()).pokedexList[species].seen()) != 0 {
+        return crate::gl!((sPokedexView.r()).pokedexList[species].dexNum);
     } else {
         return 0;
     }
@@ -2081,426 +2222,422 @@ unsafe fn GetPokemonSpriteToDisplay(species: u16) -> u16 {
         0
     }
 }
-unsafe fn CreatePokedexMonSprite(num: u16, x: i16, y: i16) -> u32 {
+fn CreatePokedexMonSprite(num: u16, x: i16, y: i16) -> u32 {
     for i in 0..(MAX_MONS_ON_SCREEN as u8) {
-        if (*crate::gl!(sPokedexView)).monSpriteIds[i] == 0xFFFF {
+        if crate::gl!((sPokedexView.r()).monSpriteIds[i]) == 0xFFFF {
             let spriteId: u8 = CreateMonSpriteFromNationalDexNumber(num, x, y, i as u16) as u8;
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_affineMode(ST_OAM_AFFINE_NORMAL);
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
+            crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+            crate::gl!(gSprites[spriteId].oam.set_priority(3));
             crate::gl!(gSprites[spriteId].data[0] = 0);
             crate::gl!(gSprites[spriteId].data[1] = i as i16);
             crate::gl!(gSprites[spriteId].data[2] = NationalPokedexNumToSpecies(num) as i16);
-            (*crate::gl!(sPokedexView)).monSpriteIds[i] = spriteId as u16;
+            crate::gl!((sPokedexView.r()).monSpriteIds[i] = spriteId as u16);
             return spriteId as u32;
         }
     }
     0xFFFF
 }
-pub(crate) unsafe fn CreateInterfaceSprites(page: u8) {
+pub(crate) fn CreateInterfaceSprites(page: u8) {
     let mut digitNum: u16 = 0;
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sScrollArrowSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sScrollArrowSpriteTemplate),
         184,
         4,
         0,
     );
     crate::gl!(gSprites[spriteId].data[1] = FALSE as i16);
     spriteId = CreateSprite(
-        (&raw const *sScrollArrowSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sScrollArrowSpriteTemplate),
         184,
         156,
         0,
     );
     crate::gl!(gSprites[spriteId].data[1] = TRUE as i16);
-    (*gSprites.as_ptr())[spriteId].set_vFlip(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_vFlip(TRUE as u16));
     CreateSprite(
-        (&raw const *sScrollBarSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sScrollBarSpriteTemplate),
         230,
         20,
         0,
     );
     CreateSprite(
-        (&raw const *sInterfaceTextSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sInterfaceTextSpriteTemplate),
         16,
         120,
         0,
     );
     spriteId = CreateSprite(
-        (&raw const *sInterfaceTextSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sInterfaceTextSpriteTemplate),
         48,
         120,
         0,
     );
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 3);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 3);
     spriteId = CreateSprite(
-        (&raw const *sInterfaceTextSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sInterfaceTextSpriteTemplate),
         16,
         144,
         0,
     );
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 2);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 2);
     crate::gl!(gSprites[spriteId].data[2] = 0x80);
     spriteId = CreateSprite(
-        (&raw const *sInterfaceTextSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sInterfaceTextSpriteTemplate),
         48,
         144,
         0,
     );
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
     spriteId = CreateSprite(
-        (&raw const *sRotatingPokeBallSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sRotatingPokeBallSpriteTemplate),
         0,
         80,
         2,
     );
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(30);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(30));
     crate::gl!(gSprites[spriteId].data[0] = 30);
     crate::gl!(gSprites[spriteId].data[1] = 0);
     spriteId = CreateSprite(
-        (&raw const *sRotatingPokeBallSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sRotatingPokeBallSpriteTemplate),
         0,
         80,
         2,
     );
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(31);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(31));
     crate::gl!(gSprites[spriteId].data[0] = 31);
     crate::gl!(gSprites[spriteId].data[1] = 128);
     if page == PAGE_MAIN {
         let mut drawNextDigit: u32 = 0;
         if IsNationalPokedexEnabled() == 0 {
             CreateSprite(
-                (&raw const *sSeenOwnTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sSeenOwnTextSpriteTemplate),
                 32,
                 40,
                 1,
             );
             spriteId = CreateSprite(
-                (&raw const *sSeenOwnTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sSeenOwnTextSpriteTemplate),
                 32,
                 72,
                 1,
             );
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 24,
                 48,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 / 100) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 32,
                 48,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 % 100 / 10) as u16;
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 40,
                 48,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 % 100 % 10) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 24,
                 80,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 / 100) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 32,
                 80,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 % 100 / 10) as u16;
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sHoennDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennDexSeenOwnNumberSpriteTemplate),
                 40,
                 80,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 % 100 % 10) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
         } else {
             CreateSprite(
-                (&raw const *sSeenOwnTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sSeenOwnTextSpriteTemplate),
                 32,
                 40,
                 1,
             );
             spriteId = CreateSprite(
-                (&raw const *sSeenOwnTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sSeenOwnTextSpriteTemplate),
                 32,
                 76,
                 1,
             );
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
             CreateSprite(
-                (&raw const *sHoennNationalTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennNationalTextSpriteTemplate),
                 17,
                 45,
                 1,
             );
             spriteId = CreateSprite(
-                (&raw const *sHoennNationalTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennNationalTextSpriteTemplate),
                 17,
                 55,
                 1,
             );
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
             CreateSprite(
-                (&raw const *sHoennNationalTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennNationalTextSpriteTemplate),
                 17,
                 81,
                 1,
             );
             spriteId = CreateSprite(
-                (&raw const *sHoennNationalTextSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sHoennNationalTextSpriteTemplate),
                 17,
                 91,
                 1,
             );
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
             let mut seenOwnedCount: u16 = GetHoennPokedexCount(FLAG_GET_SEEN);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 40,
                 45,
                 1,
             );
             digitNum = (seenOwnedCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 48,
                 45,
                 1,
             );
             digitNum = (seenOwnedCount as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 56,
                 45,
                 1,
             );
             digitNum = (seenOwnedCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 40,
                 55,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 / 100) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 48,
                 55,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 % 100 / 10) as u16;
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 56,
                 55,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).seenCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).seenCount) as i32 % 100 % 10) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             seenOwnedCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 40,
                 81,
                 1,
             );
             digitNum = (seenOwnedCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 48,
                 81,
                 1,
             );
             digitNum = (seenOwnedCount as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 56,
                 81,
                 1,
             );
             digitNum = (seenOwnedCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             drawNextDigit = FALSE as u32;
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 40,
                 91,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 / 100) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 / 100) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             if digitNum != 0 {
                 drawNextDigit = TRUE as u32;
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 48,
                 91,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 % 100 / 10) as u16;
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 % 100 / 10) as u16;
             if digitNum != 0 || drawNextDigit != 0 {
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
             } else {
-                (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             }
             spriteId = CreateSprite(
-                (&raw const *sNationalDexSeenOwnNumberSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sNationalDexSeenOwnNumberSpriteTemplate),
                 56,
                 91,
                 1,
             );
-            digitNum = ((*crate::gl!(sPokedexView)).ownCount as i32 % 100 % 10) as u16;
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), digitNum as u8);
+            digitNum = (crate::gl!((sPokedexView.r()).ownCount) as i32 % 100 % 10) as u16;
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), digitNum as u8);
         }
         spriteId = CreateSprite(
-            (&raw const *sDexListStartMenuCursorSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sDexListStartMenuCursorSpriteTemplate),
             136,
             96,
             1,
         );
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     } else {
         spriteId = CreateSprite(
-            (&raw const *sDexListStartMenuCursorSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sDexListStartMenuCursorSpriteTemplate),
             136,
             80,
             1,
         );
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     }
 }
-pub(crate) unsafe fn SpriteCB_EndMoveMonForInfoScreen(sprite: *mut Sprite) {}
-pub(crate) unsafe fn SpriteCB_SeenOwnInfo(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN {
+pub(crate) fn SpriteCB_EndMoveMonForInfoScreen(sprite: &crate::global::Global<Sprite>) {}
+pub(crate) fn SpriteCB_SeenOwnInfo(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN {
         DestroySprite(sprite);
     }
 }
-pub unsafe fn SpriteCB_MoveMonForInfoScreen(sprite: *mut Sprite) {
-    (*sprite).oam.set_priority(0);
-    (*sprite).oam.set_affineMode(ST_OAM_AFFINE_OFF);
-    (*sprite).x2 = 0;
-    (*sprite).y2 = 0;
-    if (*sprite).x != MON_PAGE_X || (*sprite).y != MON_PAGE_Y {
-        if (*sprite).x > MON_PAGE_X {
-            (*sprite).x -= 1;
+pub fn SpriteCB_MoveMonForInfoScreen(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.oam.set_priority(0));
+    crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
+    crate::gl!(sprite.x2 = 0);
+    crate::gl!(sprite.y2 = 0);
+    if crate::gl!(sprite.x) != MON_PAGE_X || crate::gl!(sprite.y) != MON_PAGE_Y {
+        if crate::gl!(sprite.x) > MON_PAGE_X {
+            crate::gl!(sprite.x -= 1);
         }
-        if (*sprite).x < MON_PAGE_X {
-            (*sprite).x += 1;
+        if crate::gl!(sprite.x) < MON_PAGE_X {
+            crate::gl!(sprite.x += 1);
         }
-        if (*sprite).y > MON_PAGE_Y {
-            (*sprite).y -= 1;
+        if crate::gl!(sprite.y) > MON_PAGE_Y {
+            crate::gl!(sprite.y -= 1);
         }
-        if (*sprite).y < MON_PAGE_Y {
-            (*sprite).y += 1;
+        if crate::gl!(sprite.y) < MON_PAGE_Y {
+            crate::gl!(sprite.y += 1);
         }
     } else {
-        (*sprite).callback = Some(SpriteCB_EndMoveMonForInfoScreen);
+        crate::gl!(sprite.callback = Some(SpriteCB_EndMoveMonForInfoScreen));
     }
 }
-pub(crate) unsafe fn SpriteCB_PokedexListMonSprite(sprite: *mut Sprite) {
-    let monId: u8 = (*sprite).data[1] as u8;
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_PokedexListMonSprite(sprite: &crate::global::Global<Sprite>) {
+    let monId: u8 = crate::gl!(sprite.data[1]) as u8;
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
-        FreeAndDestroyMonPicSprite((*crate::gl!(sPokedexView)).monSpriteIds[monId]);
-        (*crate::gl!(sPokedexView)).monSpriteIds[monId] = 0xFFFF;
+        FreeAndDestroyMonPicSprite(crate::gl!((sPokedexView.r()).monSpriteIds[monId]));
+        crate::gl!((sPokedexView.r()).monSpriteIds[monId] = 0xFFFF);
     } else {
-        (*sprite).y2 = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [(*sprite).data[5] as u8] as i32
-            * 76
-            / 256) as i16;
-        let mut var: u32 = (if (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [(*sprite).data[5] as i32 + 64]
+        crate::gl!(
+            sprite.y2 = ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                [crate::gl!(sprite.data[5]) as u8] as i32
+                * 76
+                / 256) as i16
+        );
+        let mut var: u32 = (if (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!(sprite.data[5]) as i32 + 64]
             != 0
         {
             div_i32(
                 0x10000,
-                (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                    [(*sprite).data[5] as i32 + 64] as i32,
+                (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                    [crate::gl!(sprite.data[5]) as i32 + 64] as i32,
             )
         } else {
             0
@@ -2508,125 +2645,141 @@ pub(crate) unsafe fn SpriteCB_PokedexListMonSprite(sprite: *mut Sprite) {
         if var > 0xFFFF {
             var = 0xFFFF;
         }
-        SetOamMatrix((*sprite).data[1] as u8 + 1, 0x100, 0, 0, var as u16);
-        (*sprite).oam.set_matrixNum(monId as u32 + 1);
-        if (*sprite).data[5] > -64 && (*sprite).data[5] < 64 {
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).data[0] = 1;
+        SetOamMatrix(
+            crate::gl!(sprite.data[1]) as u8 + 1,
+            0x100,
+            0,
+            0,
+            var as u16,
+        );
+        crate::gl!(sprite.oam.set_matrixNum(monId as u32 + 1));
+        if crate::gl!(sprite.data[5]) > -64 && crate::gl!(sprite.data[5]) < 64 {
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.data[0] = 1);
         } else {
-            (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.set_invisible(TRUE as u16));
         }
-        if ((*sprite).data[5] <= -64 || (*sprite).data[5] >= 64) && (*sprite).data[0] != 0 {
-            FreeAndDestroyMonPicSprite((*crate::gl!(sPokedexView)).monSpriteIds[monId]);
-            (*crate::gl!(sPokedexView)).monSpriteIds[monId] = 0xFFFF;
+        if (crate::gl!(sprite.data[5]) <= -64 || crate::gl!(sprite.data[5]) >= 64)
+            && crate::gl!(sprite.data[0]) != 0
+        {
+            FreeAndDestroyMonPicSprite(crate::gl!((sPokedexView.r()).monSpriteIds[monId]));
+            crate::gl!((sPokedexView.r()).monSpriteIds[monId] = 0xFFFF);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Scrollbar(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_Scrollbar(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
         DestroySprite(sprite);
     } else {
-        (*sprite).y2 = div_i32(
-            (*crate::gl!(sPokedexView)).selectedPokemon as i32 * 120,
-            (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1,
-        ) as i16;
+        crate::gl!(
+            sprite.y2 = div_i32(
+                crate::gl!((sPokedexView.r()).selectedPokemon) as i32 * 120,
+                crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1,
+            ) as i16
+        );
     }
 }
-pub(crate) unsafe fn SpriteCB_ScrollArrow(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_ScrollArrow(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
         DestroySprite(sprite);
     } else {
         let mut r0: u8 = 0;
-        if (*sprite).data[sIsDownArrow] != 0 {
-            if (*crate::gl!(sPokedexView)).selectedPokemon as i32
-                == (*crate::gl!(sPokedexView)).pokemonListCount as i32 - 1
+        if crate::gl!(sprite.data[sIsDownArrow]) != 0 {
+            if crate::gl!((sPokedexView.r()).selectedPokemon) as i32
+                == crate::gl!((sPokedexView.r()).pokemonListCount) as i32 - 1
             {
-                (*sprite).set_invisible(TRUE as u16);
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             } else {
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
             }
-            r0 = (*sprite).data[2] as u8;
+            r0 = crate::gl!(sprite.data[2]) as u8;
         } else {
-            if (*crate::gl!(sPokedexView)).selectedPokemon == 0 {
-                (*sprite).set_invisible(TRUE as u16);
+            if crate::gl!((sPokedexView.r()).selectedPokemon) == 0 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             } else {
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
             }
-            r0 = (*sprite).data[2] as u8 - 128;
+            r0 = crate::gl!(sprite.data[2]) as u8 - 128;
         }
-        (*sprite).y2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[r0] / 64;
-        (*sprite).data[2] += 8;
-        if (*crate::gl!(sPokedexView)).menuIsOpen == 0
-            && (*crate::gl!(sPokedexView)).menuY == 0
-            && (*sprite).invisible() == 0
+        crate::gl!(
+            sprite.y2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[r0] / 64
+        );
+        crate::gl!(sprite.data[2] += 8);
+        if crate::gl!((sPokedexView.r()).menuIsOpen) == 0
+            && crate::gl!((sPokedexView.r()).menuY) == 0
+            && crate::gl!(sprite.invisible()) == 0
         {
-            (*sprite).set_invisible(FALSE as u16);
+            crate::gl!(sprite.set_invisible(FALSE as u16));
         } else {
-            (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.set_invisible(TRUE as u16));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_DexListInterfaceText(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_DexListInterfaceText(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_RotatingPokeBall(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_RotatingPokeBall(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
         DestroySprite(sprite);
     } else {
-        let mut val: u8 = (*crate::gl!(sPokedexView)).pokeBallRotation + (*sprite).data[1] as u8;
-        let mut r3: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[val];
+        let mut val: u8 =
+            crate::gl!((sPokedexView.r()).pokeBallRotation) + crate::gl!(sprite.data[1]) as u8;
+        let mut r3: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[val];
         let mut r0: i16 =
-            (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[val as i32 + 64];
+            (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[val as i32 + 64];
         SetOamMatrix(
-            (*sprite).data[0] as u8,
+            crate::gl!(sprite.data[0]) as u8,
             r0 as u16,
             r3 as u16,
             (r3 as u16).wrapping_neg(),
             r0 as u16,
         );
-        val = (*crate::gl!(sPokedexView)).pokeBallRotation + ((*sprite).data[1] as u8 + 64);
-        r3 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[val];
-        r0 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[val as i32 + 64];
-        (*sprite).x2 = (r0 as i32 * 40 / 256) as i16;
-        (*sprite).y2 = (r3 as i32 * 40 / 256) as i16;
+        val = crate::gl!((sPokedexView.r()).pokeBallRotation)
+            + (crate::gl!(sprite.data[1]) as u8 + 64);
+        r3 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[val];
+        r0 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[val as i32 + 64];
+        crate::gl!(sprite.x2 = (r0 as i32 * 40 / 256) as i16);
+        crate::gl!(sprite.y2 = (r3 as i32 * 40 / 256) as i16);
     }
 }
-pub(crate) unsafe fn SpriteCB_DexListStartMenuCursor(sprite: *mut Sprite) {
-    if (*crate::gl!(sPokedexView)).currentPage != PAGE_MAIN
-        && (*crate::gl!(sPokedexView)).currentPage != PAGE_SEARCH_RESULTS
+pub(crate) fn SpriteCB_DexListStartMenuCursor(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sPokedexView.r()).currentPage) != PAGE_MAIN
+        && crate::gl!((sPokedexView.r()).currentPage) != PAGE_SEARCH_RESULTS
     {
         DestroySprite(sprite);
     } else {
-        let r1: u16 = (if (*crate::gl!(sPokedexView)).currentPage == PAGE_MAIN {
+        let r1: u16 = (if crate::gl!((sPokedexView.r()).currentPage) == PAGE_MAIN {
             80
         } else {
             96
         }) as u16;
-        if (*crate::gl!(sPokedexView)).menuIsOpen != 0
-            && (*crate::gl!(sPokedexView)).menuY as i32 == r1 as i32
+        if crate::gl!((sPokedexView.r()).menuIsOpen) != 0
+            && crate::gl!((sPokedexView.r()).menuY) as i32 == r1 as i32
         {
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).y2 = (*crate::gl!(sPokedexView)).menuCursorPos as i16 * 16;
-            (*sprite).x2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                [(*sprite).data[2] as u8]
-                / 64;
-            (*sprite).data[2] += 8;
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.y2 = crate::gl!((sPokedexView.r()).menuCursorPos) as i16 * 16);
+            crate::gl!(
+                sprite.x2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                    [crate::gl!(sprite.data[2]) as u8]
+                    / 64
+            );
+            crate::gl!(sprite.data[2] += 8);
         } else {
-            (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.set_invisible(TRUE as u16));
         }
     }
 }
-unsafe fn PrintInfoScreenText(str: *mut u8, left: u8, top: u8) {
+fn PrintInfoScreenText(str: crate::global::Link<u8>, left: u8, top: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -2638,13 +2791,13 @@ unsafe fn PrintInfoScreenText(str: *mut u8, left: u8, top: u8) {
         top,
         0,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         str,
     );
 }
-unsafe fn LoadInfoScreen(item: *mut PokedexListItem, monSpriteId: u8) -> u8 {
-    crate::gl!(sPokedexListItem = item);
+fn LoadInfoScreen(item: crate::global::Ref<PokedexListItem>, monSpriteId: u8) -> u8 {
+    sPokedexListItem.follow(crate::global::Loan::to(item));
     let taskId: u8 = CreateTask(Some(Task_LoadInfoScreen), 0);
     task_set(taskId, tScrolling, FALSE as i16);
     task_set(taskId, tMonSpriteDone, TRUE as i16);
@@ -2653,18 +2806,18 @@ unsafe fn LoadInfoScreen(item: *mut PokedexListItem, monSpriteId: u8) -> u8 {
     task_set(taskId, 4, monSpriteId as i16);
     task_set(taskId, tTrainerSpriteId, SPRITE_NONE as i16);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sInfoScreen_BgTemplate.as_ptr().cast_mut(), 4);
-    SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
-    SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
-    SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
-    SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
-    InitWindows(sInfoScreen_WindowTemplates.as_ptr().cast_mut());
+    InitBgsFromTemplates(0, crate::global::Link::first(&sInfoScreen_BgTemplate), 4);
+    SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE).cast());
+    SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE).cast());
+    SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE).cast());
+    SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE).cast());
+    InitWindows(crate::global::Rom::of(&sInfoScreen_WindowTemplates[0]));
     DeactivateAllTextPrinters();
     taskId
 }
 fn IsInfoScreenScrolling(taskId: u8) -> u8 {
     if task_get(taskId, tScrolling) == 0
-        && task_func(taskId) == Some(Task_HandleInfoScreenInput as unsafe fn(u8))
+        && task_func(taskId) == Some(Task_HandleInfoScreenInput as fn(u8))
     {
         return FALSE;
     } else {
@@ -2675,46 +2828,49 @@ fn IsInfoScreenScrolling(taskId: u8) -> u8 {
         0
     }
 }
-fn StartInfoScreenScroll(item: *mut PokedexListItem, taskId: u8) -> u8 {
-    crate::gl!(sPokedexListItem = item);
+fn StartInfoScreenScroll(item: crate::global::Ref<PokedexListItem>, taskId: u8) -> u8 {
+    sPokedexListItem.follow(crate::global::Loan::to(item));
     task_set(taskId, tScrolling, TRUE as i16);
     task_set(taskId, tMonSpriteDone, FALSE as i16);
     task_set(taskId, tBgLoaded, FALSE as i16);
     task_set(taskId, tSkipCry, FALSE as i16);
     taskId
 }
-pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
+pub(crate) fn Task_LoadInfoScreen(taskId: u8) {
     match crate::gl!(gMain.state) {
         1 => {
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexMenu_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexMenu_Gfx)
+                        .cast()
+                },
                 0x2000,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexInfoScreen_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokedexInfoScreen_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             FillWindowPixelBuffer(WIN_INFO, 0);
             PutWindowTilemap(WIN_INFO);
             PutWindowTilemap(WIN_FOOTPRINT);
-            DrawFootprint(WIN_FOOTPRINT, (*crate::gl!(sPokedexListItem)).dexNum);
+            DrawFootprint(WIN_FOOTPRINT, crate::gl!((sPokedexListItem.r()).dexNum));
             CopyWindowToVram(WIN_FOOTPRINT, COPYWIN_GFX);
             crate::gl!(gMain.state += 1);
         }
         2 => {
             LoadScreenSelectBarMain(0xD);
-            HighlightScreenSelectBarItem((*crate::gl!(sPokedexView)).selectedScreen, 0xD);
-            LoadPokedexBgPalette((*crate::gl!(sPokedexView)).isSearchResults());
+            HighlightScreenSelectBarItem(crate::gl!((sPokedexView.r()).selectedScreen), 0xD);
+            LoadPokedexBgPalette(crate::gl!((sPokedexView.r()).isSearchResults()));
             crate::gl!(gMain.state += 1);
         }
         3 => {
@@ -2722,21 +2878,21 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
         }
         4 => {
             PrintMonInfo(
-                (*crate::gl!(sPokedexListItem)).dexNum as u32,
-                (if (*crate::gl!(sPokedexView)).dexMode == DEX_MODE_HOENN {
+                crate::gl!((sPokedexListItem.r()).dexNum) as u32,
+                (if crate::gl!((sPokedexView.r()).dexMode) == DEX_MODE_HOENN {
                     0
                 } else {
                     TRUE as i32
                 }) as u32,
-                (*crate::gl!(sPokedexListItem)).owned() as u32,
+                crate::gl!((sPokedexListItem.r()).owned()) as u32,
                 0,
             );
-            if (*crate::gl!(sPokedexListItem)).owned() == 0 {
+            if crate::gl!((sPokedexListItem.r()).owned()) == 0 {
                 LoadPalette(
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[1] as *mut c_void,
+                    crate::global::Loan::to(
+                        crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[1]),
+                    )
+                    .cast(),
                     49,
                     30,
                 );
@@ -2753,15 +2909,13 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
                     taskId,
                     4,
                     CreateMonSpriteFromNationalDexNumber(
-                        (*crate::gl!(sPokedexListItem)).dexNum,
+                        crate::gl!((sPokedexListItem.r()).dexNum),
                         MON_PAGE_X,
                         MON_PAGE_Y,
                         0,
                     ) as i16,
                 );
-                (*gSprites.as_ptr())[task_get(taskId, 4)]
-                    .oam
-                    .set_priority(0);
+                crate::gl!(gSprites[task_get(taskId, 4)].oam.set_priority(0));
             }
             crate::gl!(gMain.state += 1);
         }
@@ -2773,7 +2927,7 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
             if task_get(taskId, tMonSpriteDone) != 0 {
                 preservedPalettes |= shl_i32(
                     1,
-                    (*gSprites.as_ptr())[task_get(taskId, 4)].oam.paletteNum() as u32 + 16,
+                    crate::gl!(gSprites[task_get(taskId, 4)].oam.paletteNum()) as u32 + 16,
                 ) as u32;
             }
             BeginNormalPaletteFade(!preservedPalettes, 0, 16, 0, 0);
@@ -2792,12 +2946,12 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
             crate::gl!(gMain.state += 1);
         }
         8 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 crate::gl!(gMain.state += 1);
                 if task_get(taskId, tSkipCry) == 0 {
                     StopCryAndClearCrySongs();
                     PlayCry_NormalNoDucking(
-                        NationalPokedexNumToSpecies((*crate::gl!(sPokedexListItem)).dexNum),
+                        NationalPokedexNumToSpecies(crate::gl!((sPokedexListItem.r()).dexNum)),
                         0,
                         CRY_VOLUME_RS,
                         CRY_PRIORITY_NORMAL,
@@ -2821,8 +2975,8 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
             crate::gl!(gMain.state = 0);
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sPokedexView)).currentPage = PAGE_INFO;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sPokedexView.r()).currentPage = PAGE_INFO);
                 crate::gl!(gPokedexVBlankCB = crate::gl!(gMain.vblankCallback));
                 SetVBlankCallback(None);
                 let mut r2: u16 = 0;
@@ -2838,26 +2992,26 @@ pub(crate) unsafe fn Task_LoadInfoScreen(taskId: u8) {
         }
     }
 }
-unsafe fn FreeInfoScreenWindowAndBgBuffers() {
+fn FreeInfoScreenWindowAndBgBuffers() {
     FreeAllWindowBuffers();
-    let mut tilemapBuffer: *mut c_void = GetBgTilemapBuffer(0);
+    let mut tilemapBuffer: crate::global::Loan<'_, u8> = GetBgTilemapBuffer(0);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(1);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(2);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(3);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
 }
-pub(crate) unsafe fn Task_HandleInfoScreenInput(taskId: u8) {
+pub(crate) fn Task_HandleInfoScreenInput(taskId: u8) {
     if task_get(taskId, tScrolling) != 0 {
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
         task_set_func(taskId, Some(Task_LoadInfoScreenWaitForFade));
@@ -2871,25 +3025,25 @@ pub(crate) unsafe fn Task_HandleInfoScreenInput(taskId: u8) {
         return;
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        match (*crate::gl!(sPokedexView)).selectedScreen {
+        match crate::gl!((sPokedexView.r()).selectedScreen) {
             AREA_SCREEN => {
                 BeginNormalPaletteFade(0xffffffeb, 0, 0, 16, 0);
-                (*crate::gl!(sPokedexView)).screenSwitchState = 1;
+                crate::gl!((sPokedexView.r()).screenSwitchState = 1);
                 task_set_func(taskId, Some(Task_SwitchScreensFromInfoScreen));
                 PlaySE(SE_PIN);
             }
             CRY_SCREEN => {
                 BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-                (*crate::gl!(sPokedexView)).screenSwitchState = 2;
+                crate::gl!((sPokedexView.r()).screenSwitchState = 2);
                 task_set_func(taskId, Some(Task_SwitchScreensFromInfoScreen));
                 PlaySE(SE_PIN);
             }
             SIZE_SCREEN => {
-                if (*crate::gl!(sPokedexListItem)).owned() == 0 {
+                if crate::gl!((sPokedexListItem.r()).owned()) == 0 {
                     PlaySE(SE_FAILURE);
                 } else {
                     BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-                    (*crate::gl!(sPokedexView)).screenSwitchState = 3;
+                    crate::gl!((sPokedexView.r()).screenSwitchState = 3);
                     task_set_func(taskId, Some(Task_SwitchScreensFromInfoScreen));
                     PlaySE(SE_PIN);
                 }
@@ -2905,28 +3059,30 @@ pub(crate) unsafe fn Task_HandleInfoScreenInput(taskId: u8) {
     }
     if (crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0
         || crate::gl!(gMain.newKeys) as i32 & L_BUTTON != 0
-            && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR)
-        && (*crate::gl!(sPokedexView)).selectedScreen > 0
+            && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+                == OPTIONS_BUTTON_MODE_LR)
+        && crate::gl!((sPokedexView.r()).selectedScreen) > 0
     {
-        (*crate::gl!(sPokedexView)).selectedScreen -= 1;
-        HighlightScreenSelectBarItem((*crate::gl!(sPokedexView)).selectedScreen, 0xD);
+        crate::gl!((sPokedexView.r()).selectedScreen -= 1);
+        HighlightScreenSelectBarItem(crate::gl!((sPokedexView.r()).selectedScreen), 0xD);
         PlaySE(SE_DEX_PAGE);
         return;
     }
     if (crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0
         || crate::gl!(gMain.newKeys) as i32 & R_BUTTON != 0
-            && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR)
-        && (*crate::gl!(sPokedexView)).selectedScreen < CANCEL_SCREEN
+            && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+                == OPTIONS_BUTTON_MODE_LR)
+        && crate::gl!((sPokedexView.r()).selectedScreen) < CANCEL_SCREEN
     {
-        (*crate::gl!(sPokedexView)).selectedScreen += 1;
-        HighlightScreenSelectBarItem((*crate::gl!(sPokedexView)).selectedScreen, 0xD);
+        crate::gl!((sPokedexView.r()).selectedScreen += 1);
+        HighlightScreenSelectBarItem(crate::gl!((sPokedexView.r()).selectedScreen), 0xD);
         PlaySE(SE_DEX_PAGE);
     }
 }
-pub(crate) unsafe fn Task_SwitchScreensFromInfoScreen(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_SwitchScreensFromInfoScreen(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeAndDestroyMonPicSprite(task_get(taskId, 4) as u16);
-        match (*crate::gl!(sPokedexView)).screenSwitchState {
+        match crate::gl!((sPokedexView.r()).screenSwitchState) {
             2 => {
                 task_set_func(taskId, Some(Task_LoadCryScreen));
             }
@@ -2939,58 +3095,58 @@ pub(crate) unsafe fn Task_SwitchScreensFromInfoScreen(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LoadInfoScreenWaitForFade(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_LoadInfoScreenWaitForFade(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeAndDestroyMonPicSprite(task_get(taskId, 4) as u16);
         task_set_func(taskId, Some(Task_LoadInfoScreen));
     }
 }
-pub(crate) unsafe fn Task_ExitInfoScreen(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ExitInfoScreen(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeAndDestroyMonPicSprite(task_get(taskId, 4) as u16);
         FreeInfoScreenWindowAndBgBuffers();
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_LoadAreaScreen(taskId: u8) {
+pub(crate) fn Task_LoadAreaScreen(taskId: u8) {
     match crate::gl!(gMain.state) {
         1 => {
             LoadScreenSelectBarSubmenu(0xD);
             HighlightSubmenuScreenSelectBarItem(0, 0xD);
-            LoadPokedexBgPalette((*crate::gl!(sPokedexView)).isSearchResults());
+            LoadPokedexBgPalette(crate::gl!((sPokedexView.r()).isSearchResults()));
             SetGpuReg(REG_OFFSET_BG1CNT, 3328);
             crate::gl!(gMain.state += 1);
         }
         2 => {
             ShowPokedexAreaScreen(
-                NationalPokedexNumToSpecies((*crate::gl!(sPokedexListItem)).dexNum),
-                &raw mut (*crate::gl!(sPokedexView)).screenSwitchState,
+                NationalPokedexNumToSpecies(crate::gl!((sPokedexListItem.r()).dexNum)),
+                crate::global::Loan::to(crate::gl!(&(sPokedexView.r()).screenSwitchState)),
             );
             SetVBlankCallback(crate::gl!(gPokedexVBlankCB));
-            (*crate::gl!(sPokedexView)).screenSwitchState = 0;
+            crate::gl!((sPokedexView.r()).screenSwitchState = 0);
             crate::gl!(gMain.state = 0);
             task_set_func(taskId, Some(Task_WaitForAreaScreenInput));
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sPokedexView)).currentPage = PAGE_AREA;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sPokedexView.r()).currentPage = PAGE_AREA);
                 crate::gl!(gPokedexVBlankCB = crate::gl!(gMain.vblankCallback));
                 SetVBlankCallback(None);
                 ResetOtherVideoRegisters(DISPCNT_BG1_ON);
-                (*crate::gl!(sPokedexView)).selectedScreen = AREA_SCREEN;
+                crate::gl!((sPokedexView.r()).selectedScreen = AREA_SCREEN);
                 crate::gl!(gMain.state = 1);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_WaitForAreaScreenInput(taskId: u8) {
-    if (*crate::gl!(sPokedexView)).screenSwitchState != 0 {
+pub(crate) fn Task_WaitForAreaScreenInput(taskId: u8) {
+    if crate::gl!((sPokedexView.r()).screenSwitchState) != 0 {
         task_set_func(taskId, Some(Task_SwitchScreensFromAreaScreen));
     }
 }
-pub(crate) unsafe fn Task_SwitchScreensFromAreaScreen(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        match (*crate::gl!(sPokedexView)).screenSwitchState {
+pub(crate) fn Task_SwitchScreensFromAreaScreen(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        match crate::gl!((sPokedexView.r()).screenSwitchState) {
             2 => {
                 task_set_func(taskId, Some(Task_LoadCryScreen));
             }
@@ -3000,23 +3156,27 @@ pub(crate) unsafe fn Task_SwitchScreensFromAreaScreen(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
+pub(crate) fn Task_LoadCryScreen(taskId: u8) {
     match crate::gl!(gMain.state) {
         1 => {
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (&raw const (*(&raw const crate::data::graphics::gPokedexMenu_Gfx)
-                    .cast::<CArray<u32, 0>>()))
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexMenu_Gfx)
+                        .cast()
+                },
                 0x2000,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (&raw const (*(&raw const crate::data::graphics::gPokedexCryScreen_Tilemap)
-                    .cast::<CArray<u32, 0>>()))
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokedexCryScreen_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
@@ -3029,7 +3189,7 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
         2 => {
             LoadScreenSelectBarSubmenu(0xD);
             HighlightSubmenuScreenSelectBarItem(1, 0xD);
-            LoadPokedexBgPalette((*crate::gl!(sPokedexView)).isSearchResults());
+            LoadPokedexBgPalette(crate::gl!((sPokedexView.r()).isSearchResults()));
             crate::gl!(gMain.state += 1);
         }
         3 => {
@@ -3038,13 +3198,11 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
         }
         4 => {
             PrintInfoScreenText(
-                (*(&raw const crate::data::strings::gText_CryOf).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_CryOf),
                 82,
                 33,
             );
-            PrintCryScreenSpeciesName(0, (*crate::gl!(sPokedexListItem)).dexNum, 82, 49);
+            PrintCryScreenSpeciesName(0, crate::gl!((sPokedexListItem.r()).dexNum), 82, 49);
             crate::gl!(gMain.state += 1);
         }
         5 => {
@@ -3052,15 +3210,13 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
                 taskId,
                 4,
                 CreateMonSpriteFromNationalDexNumber(
-                    (*crate::gl!(sPokedexListItem)).dexNum,
+                    crate::gl!((sPokedexListItem.r()).dexNum),
                     MON_PAGE_X,
                     MON_PAGE_Y,
                     0,
                 ) as i16,
             );
-            (*gSprites.as_ptr())[task_get(taskId, 4)]
-                .oam
-                .set_priority(0);
+            crate::gl!(gSprites[task_get(taskId, 4)].oam.set_priority(0));
             gDexCryScreenState.set(0);
             crate::gl!(gMain.state += 1);
         }
@@ -3071,7 +3227,7 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
             waveformWindow.paletteNo = 8;
             waveformWindow.yPos = 30;
             waveformWindow.xPos = 12;
-            if LoadCryWaveformWindow(&raw mut waveformWindow, 2) != 0 {
+            if LoadCryWaveformWindow(crate::global::lend(&mut waveformWindow), 2) != 0 {
                 crate::gl!(gMain.state += 1);
                 gDexCryScreenState.set(0);
             }
@@ -3081,7 +3237,7 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
             cryMeter.paletteNo = 9;
             cryMeter.xPos = 18;
             cryMeter.yPos = 3;
-            if LoadCryMeter(&raw mut cryMeter, 3) != 0 {
+            if LoadCryMeter(crate::global::lend(&mut cryMeter), 3) != 0 {
                 crate::gl!(gMain.state += 1);
             }
             CopyWindowToVram(WIN_VU_METER, COPYWIN_GFX);
@@ -3108,24 +3264,24 @@ pub(crate) unsafe fn Task_LoadCryScreen(taskId: u8) {
             crate::gl!(gMain.state += 1);
         }
         10 => {
-            (*crate::gl!(sPokedexView)).screenSwitchState = 0;
+            crate::gl!((sPokedexView.r()).screenSwitchState = 0);
             crate::gl!(gMain.state = 0);
             task_set_func(taskId, Some(Task_HandleCryScreenInput));
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                m4aMPlayStop(crate::gl!(&raw gMPlayInfo_BGM));
-                (*crate::gl!(sPokedexView)).currentPage = PAGE_CRY;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                m4aMPlayStop(crate::gl!(&gMPlayInfo_BGM));
+                crate::gl!((sPokedexView.r()).currentPage = PAGE_CRY);
                 crate::gl!(gPokedexVBlankCB = crate::gl!(gMain.vblankCallback));
                 SetVBlankCallback(None);
                 ResetOtherVideoRegisters(DISPCNT_BG1_ON);
-                (*crate::gl!(sPokedexView)).selectedScreen = CRY_SCREEN;
+                crate::gl!((sPokedexView.r()).selectedScreen = CRY_SCREEN);
                 crate::gl!(gMain.state = 1);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_HandleCryScreenInput(taskId: u8) {
+pub(crate) fn Task_HandleCryScreenInput(taskId: u8) {
     UpdateCryWaveformWindow(2);
     if IsCryPlaying() != 0 {
         LoadPlayArrowPalette(TRUE);
@@ -3134,50 +3290,52 @@ pub(crate) unsafe fn Task_HandleCryScreenInput(taskId: u8) {
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         LoadPlayArrowPalette(TRUE);
-        CryScreenPlayButton(NationalPokedexNumToSpecies(
-            (*crate::gl!(sPokedexListItem)).dexNum,
-        ));
-    } else if (*gPaletteFade.as_ptr()).active() == 0 {
+        CryScreenPlayButton(NationalPokedexNumToSpecies(crate::gl!(
+            (sPokedexListItem.r()).dexNum
+        )));
+    } else if crate::gl!(gPaletteFade.active()) == 0 {
         if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-            m4aMPlayContinue(crate::gl!(&raw gMPlayInfo_BGM));
-            (*crate::gl!(sPokedexView)).screenSwitchState = 1;
+            m4aMPlayContinue(crate::gl!(&gMPlayInfo_BGM));
+            crate::gl!((sPokedexView.r()).screenSwitchState = 1);
             task_set_func(taskId, Some(Task_SwitchScreensFromCryScreen));
             PlaySE(SE_PC_OFF);
             return;
         }
         if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0
             || crate::gl!(gMain.newKeys) as i32 & L_BUTTON != 0
-                && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR
+                && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+                    == OPTIONS_BUTTON_MODE_LR
         {
             BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-            m4aMPlayContinue(crate::gl!(&raw gMPlayInfo_BGM));
-            (*crate::gl!(sPokedexView)).screenSwitchState = 2;
+            m4aMPlayContinue(crate::gl!(&gMPlayInfo_BGM));
+            crate::gl!((sPokedexView.r()).screenSwitchState = 2);
             task_set_func(taskId, Some(Task_SwitchScreensFromCryScreen));
             PlaySE(SE_DEX_PAGE);
             return;
         }
         if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0
             || crate::gl!(gMain.newKeys) as i32 & R_BUTTON != 0
-                && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR
+                && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+                    == OPTIONS_BUTTON_MODE_LR
         {
-            if (*crate::gl!(sPokedexListItem)).owned() == 0 {
+            if crate::gl!((sPokedexListItem.r()).owned()) == 0 {
                 PlaySE(SE_FAILURE);
             } else {
                 BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-                m4aMPlayContinue(crate::gl!(&raw gMPlayInfo_BGM));
-                (*crate::gl!(sPokedexView)).screenSwitchState = 3;
+                m4aMPlayContinue(crate::gl!(&gMPlayInfo_BGM));
+                crate::gl!((sPokedexView.r()).screenSwitchState = 3);
                 task_set_func(taskId, Some(Task_SwitchScreensFromCryScreen));
                 PlaySE(SE_DEX_PAGE);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_SwitchScreensFromCryScreen(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_SwitchScreensFromCryScreen(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeCryScreen();
         FreeAndDestroyMonPicSprite(task_get(taskId, 4) as u16);
-        match (*crate::gl!(sPokedexView)).screenSwitchState {
+        match crate::gl!((sPokedexView.r()).screenSwitchState) {
             2 => {
                 task_set_func(taskId, Some(Task_LoadAreaScreen));
             }
@@ -3190,34 +3348,37 @@ pub(crate) unsafe fn Task_SwitchScreensFromCryScreen(taskId: u8) {
         }
     }
 }
-unsafe fn LoadPlayArrowPalette(cryPlaying: u8) {
+fn LoadPlayArrowPalette(cryPlaying: u8) {
     let mut color: u16 = 0;
     if cryPlaying != 0 {
         color = 914;
     } else {
         color = 687;
     }
-    LoadPalette(&raw mut color as *mut c_void, 93, 2);
+    LoadPalette(crate::global::Loan::of(&mut color).cast(), 93, 2);
 }
-pub(crate) unsafe fn Task_LoadSizeScreen(taskId: u8) {
+pub(crate) fn Task_LoadSizeScreen(taskId: u8) {
     let mut spriteId: u8 = 0;
     match crate::gl!(gMain.state) {
         1 => {
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexMenu_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexMenu_Gfx)
+                        .cast()
+                },
                 0x2000,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexSizeScreen_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokedexSizeScreen_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
@@ -3228,26 +3389,30 @@ pub(crate) unsafe fn Task_LoadSizeScreen(taskId: u8) {
         2 => {
             LoadScreenSelectBarSubmenu(0xD);
             HighlightSubmenuScreenSelectBarItem(2, 0xD);
-            LoadPokedexBgPalette((*crate::gl!(sPokedexView)).isSearchResults());
+            LoadPokedexBgPalette(crate::gl!((sPokedexView.r()).isSearchResults()));
             crate::gl!(gMain.state += 1);
         }
         3 => {
             let mut string: CArray<u8, 64> = zeroed();
             StringCopy(
-                string.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_SizeComparedTo).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::items(&mut string),
+                crate::global::Link::table(&crate::data::strings::gText_SizeComparedTo),
             );
             StringAppend(
-                string.as_mut_ptr(),
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::items(&mut string),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
             PrintInfoScreenText(
-                string.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(string.as_mut_ptr())
+                },
                 GetStringCenterAlignXOffset(
                     FONT_NORMAL as i32,
-                    string.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
+                        crate::global::Link::new(string.as_mut_ptr())
+                    },
                     DISPLAY_WIDTH as i32,
                 ) as u8,
                 121,
@@ -3260,30 +3425,32 @@ pub(crate) unsafe fn Task_LoadSizeScreen(taskId: u8) {
         }
         5 => {
             spriteId = CreateSizeScreenTrainerPic(
-                PlayerGenderToFrontTrainerPicId((*crate::gl!(gSaveBlock2Ptr)).playerGender),
+                PlayerGenderToFrontTrainerPicId(crate::gl!(
+                    (crate::save_blocks::save2()).playerGender
+                )),
                 152,
                 56,
                 0,
             ) as u8;
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_affineMode(ST_OAM_AFFINE_NORMAL);
-            (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(1);
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+            crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+            crate::gl!(gSprites[spriteId].oam.set_matrixNum(1));
+            crate::gl!(gSprites[spriteId].oam.set_priority(0));
             crate::gl!(
                 gSprites[spriteId].y2 =
-                    gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].trainerOffset as i16
+                    gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].trainerOffset as i16
             );
             SetOamMatrix(
                 1,
-                gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].trainerScale,
+                gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].trainerScale,
                 0,
                 0,
-                gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].trainerScale,
+                gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].trainerScale,
             );
             LoadPalette(
-                sSizeScreenSilhouette_Pal.as_ptr().cast_mut() as *mut c_void,
-                ((*gSprites.as_ptr())[spriteId].oam.paletteNum() + 16) * 16,
+                crate::global::Rom::of(&*sSizeScreenSilhouette_Pal)
+                    .link()
+                    .cast(),
+                (crate::gl!(gSprites[spriteId].oam.paletteNum()) + 16) * 16,
                 32,
             );
             task_set(taskId, tTrainerSpriteId, spriteId as i16);
@@ -3291,30 +3458,30 @@ pub(crate) unsafe fn Task_LoadSizeScreen(taskId: u8) {
         }
         6 => {
             spriteId = CreateMonSpriteFromNationalDexNumber(
-                (*crate::gl!(sPokedexListItem)).dexNum,
+                crate::gl!((sPokedexListItem.r()).dexNum),
                 88,
                 56,
                 1,
             ) as u8;
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_affineMode(ST_OAM_AFFINE_NORMAL);
-            (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(2);
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+            crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+            crate::gl!(gSprites[spriteId].oam.set_matrixNum(2));
+            crate::gl!(gSprites[spriteId].oam.set_priority(0));
             crate::gl!(
                 gSprites[spriteId].y2 =
-                    gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].pokemonOffset as i16
+                    gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].pokemonOffset as i16
             );
             SetOamMatrix(
                 2,
-                gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].pokemonScale,
+                gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].pokemonScale,
                 0,
                 0,
-                gPokedexEntries[(*crate::gl!(sPokedexListItem)).dexNum].pokemonScale,
+                gPokedexEntries[crate::gl!((sPokedexListItem.r()).dexNum)].pokemonScale,
             );
             LoadPalette(
-                sSizeScreenSilhouette_Pal.as_ptr().cast_mut() as *mut c_void,
-                ((*gSprites.as_ptr())[spriteId].oam.paletteNum() + 16) * 16,
+                crate::global::Rom::of(&*sSizeScreenSilhouette_Pal)
+                    .link()
+                    .cast(),
+                (crate::gl!(gSprites[spriteId].oam.paletteNum()) + 16) * 16,
                 32,
             );
             task_set(taskId, 4, spriteId as i16);
@@ -3341,45 +3508,45 @@ pub(crate) unsafe fn Task_LoadSizeScreen(taskId: u8) {
             crate::gl!(gMain.state += 1);
         }
         9 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sPokedexView)).screenSwitchState = 0;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sPokedexView.r()).screenSwitchState = 0);
                 crate::gl!(gMain.state = 0);
                 task_set_func(taskId, Some(Task_HandleSizeScreenInput));
             }
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sPokedexView)).currentPage = PAGE_SIZE;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sPokedexView.r()).currentPage = PAGE_SIZE);
                 crate::gl!(gPokedexVBlankCB = crate::gl!(gMain.vblankCallback));
                 SetVBlankCallback(None);
                 ResetOtherVideoRegisters(DISPCNT_BG1_ON);
-                (*crate::gl!(sPokedexView)).selectedScreen = SIZE_SCREEN;
+                crate::gl!((sPokedexView.r()).selectedScreen = SIZE_SCREEN);
                 crate::gl!(gMain.state = 1);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_HandleSizeScreenInput(taskId: u8) {
+pub(crate) fn Task_HandleSizeScreenInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-        (*crate::gl!(sPokedexView)).screenSwitchState = 1;
+        crate::gl!((sPokedexView.r()).screenSwitchState = 1);
         task_set_func(taskId, Some(Task_SwitchScreensFromSizeScreen));
         PlaySE(SE_PC_OFF);
     } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0
         || crate::gl!(gMain.newKeys) as i32 & L_BUTTON != 0
-            && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR
+            && crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR
     {
         BeginNormalPaletteFade(0xffffffeb, 0, 0, 0x10, 0);
-        (*crate::gl!(sPokedexView)).screenSwitchState = 2;
+        crate::gl!((sPokedexView.r()).screenSwitchState = 2);
         task_set_func(taskId, Some(Task_SwitchScreensFromSizeScreen));
         PlaySE(SE_DEX_PAGE);
     }
 }
-pub(crate) unsafe fn Task_SwitchScreensFromSizeScreen(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_SwitchScreensFromSizeScreen(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeAndDestroyMonPicSprite(task_get(taskId, 4) as u16);
         FreeAndDestroyTrainerPicSprite(task_get(taskId, tTrainerSpriteId) as u16);
-        match (*crate::gl!(sPokedexView)).screenSwitchState {
+        match crate::gl!((sPokedexView.r()).screenSwitchState) {
             2 => {
                 task_set_func(taskId, Some(Task_LoadCryScreen));
             }
@@ -3389,30 +3556,34 @@ pub(crate) unsafe fn Task_SwitchScreensFromSizeScreen(taskId: u8) {
         }
     }
 }
-unsafe fn LoadScreenSelectBarMain(unused: u16) {
+fn LoadScreenSelectBarMain(unused: u16) {
     CopyToBgTilemapBuffer(
         1,
-        (*(&raw const crate::data::graphics::gPokedexScreenSelectBarMain_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u32>::table(
+                &crate::data::graphics::gPokedexScreenSelectBarMain_Tilemap,
+            )
+            .cast()
+        },
         0,
         0,
     );
 }
-unsafe fn LoadScreenSelectBarSubmenu(unused: u16) {
+fn LoadScreenSelectBarSubmenu(unused: u16) {
     CopyToBgTilemapBuffer(
         1,
-        (*(&raw const crate::data::graphics::gPokedexScreenSelectBarSubmenu_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u32>::table(
+                &crate::data::graphics::gPokedexScreenSelectBarSubmenu_Tilemap,
+            )
+            .cast()
+        },
         0,
         0,
     );
 }
-unsafe fn HighlightScreenSelectBarItem(selectedScreen: u8, unused: u16) {
-    let ptr: *mut u16 = GetBgTilemapBuffer(1) as *mut u16;
+fn HighlightScreenSelectBarItem(selectedScreen: u8, unused: u16) {
+    let ptr: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(1).cast();
     for i in 0..SCREEN_COUNT {
         let row: u8 = i * 7 + 1;
         let mut newPalette: u16 = 0x4000;
@@ -3428,8 +3599,8 @@ unsafe fn HighlightScreenSelectBarItem(selectedScreen: u8, unused: u16) {
     }
     CopyBgTilemapBufferToVram(1);
 }
-unsafe fn HighlightSubmenuScreenSelectBarItem(a: u8, b: u16) {
-    let ptr: *mut u16 = GetBgTilemapBuffer(1) as *mut u16;
+fn HighlightSubmenuScreenSelectBarItem(a: u8, b: u16) {
+    let ptr: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(1).cast();
     for i in 0..4u8 {
         let row: u8 = i * 7 + 1;
         let mut newPalette: u32 = 0;
@@ -3447,7 +3618,7 @@ unsafe fn HighlightSubmenuScreenSelectBarItem(a: u8, b: u16) {
     }
     CopyBgTilemapBufferToVram(1);
 }
-pub unsafe fn DisplayCaughtMonDexPage(dexNum: u16, otId: u32, personality: u32) -> u8 {
+pub fn DisplayCaughtMonDexPage(dexNum: u16, otId: u32, personality: u32) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_DisplayCaughtMonDexPage), 0);
     task_set(taskId, tState, 0);
     task_set(taskId, tDexNum, dexNum as i16);
@@ -3457,26 +3628,29 @@ pub unsafe fn DisplayCaughtMonDexPage(dexNum: u16, otId: u32, personality: u32) 
     task_set(taskId, tPersonalityHi, (personality >> 16) as i16);
     taskId
 }
-pub(crate) unsafe fn Task_DisplayCaughtMonDexPage(taskId: u8) {
+pub(crate) fn Task_DisplayCaughtMonDexPage(taskId: u8) {
     let mut spriteId: u8 = 0;
     let dexNum: u16 = task_get(taskId, tDexNum) as u16;
     match task_get(taskId, tState) {
         1 => {
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexMenu_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokedexMenu_Gfx)
+                        .cast()
+                },
                 0x2000,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gPokedexInfoScreen_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokedexInfoScreen_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
@@ -3502,7 +3676,7 @@ pub(crate) unsafe fn Task_DisplayCaughtMonDexPage(taskId: u8) {
         4 => {
             spriteId =
                 CreateMonSpriteFromNationalDexNumber(dexNum, MON_PAGE_X, MON_PAGE_Y, 0) as u8;
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+            crate::gl!(gSprites[spriteId].oam.set_priority(0));
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
             SetVBlankCallback(crate::gl!(gPokedexVBlankCB));
             task_set(taskId, 3, spriteId as i16);
@@ -3518,29 +3692,35 @@ pub(crate) unsafe fn Task_DisplayCaughtMonDexPage(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         6 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 PlayCry_Normal(NationalPokedexNumToSpecies(dexNum), 0);
                 task_set(taskId, tPalTimer, 0);
                 task_set_func(taskId, Some(Task_HandleCaughtMonPageInput));
             }
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 crate::gl!(gPokedexVBlankCB = crate::gl!(gMain.vblankCallback));
                 SetVBlankCallback(None);
                 ResetOtherVideoRegisters(DISPCNT_BG0_ON);
                 ResetBgsAndClearDma3BusyFlags(0);
-                InitBgsFromTemplates(0, sNewEntryInfoScreen_BgTemplate.as_ptr().cast_mut(), 2);
-                SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
-                SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
-                InitWindows(sNewEntryInfoScreen_WindowTemplates.as_ptr().cast_mut());
+                InitBgsFromTemplates(
+                    0,
+                    crate::global::Link::first(&sNewEntryInfoScreen_BgTemplate),
+                    2,
+                );
+                SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE).cast());
+                SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE).cast());
+                InitWindows(crate::global::Rom::of(
+                    &sNewEntryInfoScreen_WindowTemplates[0],
+                ));
                 DeactivateAllTextPrinters();
                 task_set(taskId, tState, 1);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_HandleCaughtMonPageInput(taskId: u8) {
+pub(crate) fn Task_HandleCaughtMonPageInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         BeginNormalPaletteFade(PALETTES_BG, 0, 0, 16, 0);
         {
@@ -3556,80 +3736,77 @@ pub(crate) unsafe fn Task_HandleCaughtMonPageInput(taskId: u8) {
         != 0
     {
         LoadPalette(
-            (*(&raw const crate::data::graphics::gPokedexBgHoenn_Pal).cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut()
-                .at(1) as *mut c_void,
+            {
+                crate::global::Link::<u16>::table(&crate::data::graphics::gPokedexBgHoenn_Pal)
+                    .at(1)
+                    .cast()
+            },
             49,
             14,
         );
     } else {
         LoadPalette(
-            (*(&raw const crate::data::graphics::gPokedexBgHoenn_Pal).cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut()
-                .at(49) as *mut c_void,
+            {
+                crate::global::Link::<u16>::table(&crate::data::graphics::gPokedexBgHoenn_Pal)
+                    .at(49)
+                    .cast()
+            },
             49,
             14,
         );
     }
 }
-pub(crate) unsafe fn Task_ExitCaughtMonPage(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ExitCaughtMonPage(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         let mut paletteNum: u8 = 0;
         SetGpuReg(REG_OFFSET_DISPCNT, 4160);
         FreeAllWindowBuffers();
-        let mut buffer: *mut c_void = GetBgTilemapBuffer(2);
+        let mut buffer: crate::global::Loan<'_, u8> = GetBgTilemapBuffer(2);
         if !buffer.is_null() {
-            Free(buffer);
+            Free(buffer.cast());
         }
         buffer = GetBgTilemapBuffer(3);
         if !buffer.is_null() {
-            Free(buffer);
+            Free(buffer.cast());
         }
         let species: u16 = NationalPokedexNumToSpecies(task_get(taskId, tDexNum) as u16);
         let otId: u32 = (task_get(taskId, tOtIdHi) as u16 as u32) << 16
             | task_get(taskId, tOtIdLo) as u16 as u32;
         let personality: u32 = (task_get(taskId, tPersonalityHi) as u16 as u32) << 16
             | task_get(taskId, tPersonalityLo) as u16 as u32;
-        paletteNum = (*gSprites.as_ptr())[task_get(taskId, 3)].oam.paletteNum() as u8;
-        let lzPaletteData: *mut u32 =
+        paletteNum = crate::gl!(gSprites[task_get(taskId, 3)].oam.paletteNum()) as u8;
+        let lzPaletteData: crate::global::Loan<'_, u32> =
             GetMonSpritePalFromSpeciesAndPersonality(species, otId, personality);
         LoadCompressedPalette(lzPaletteData, 0x100 + paletteNum as u16 * 16, 32);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn SpriteCB_SlideCaughtMonToCenter(sprite: *mut Sprite) {
-    if (*sprite).x < 120 {
-        (*sprite).x += 2;
+pub(crate) fn SpriteCB_SlideCaughtMonToCenter(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) < 120 {
+        crate::gl!(sprite.x += 2);
     }
-    if (*sprite).x > 120 {
-        (*sprite).x -= 2;
+    if crate::gl!(sprite.x) > 120 {
+        crate::gl!(sprite.x -= 2);
     }
-    if (*sprite).y < 80 {
-        (*sprite).y += 1;
+    if crate::gl!(sprite.y) < 80 {
+        crate::gl!(sprite.y += 1);
     }
-    if (*sprite).y > 80 {
-        (*sprite).y -= 1;
+    if crate::gl!(sprite.y) > 80 {
+        crate::gl!(sprite.y -= 1);
     }
 }
-pub(crate) unsafe fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry: u32) {
+pub(crate) fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry: u32) {
     let mut str: CArray<u8, 16> = zeroed();
     let mut str2: CArray<u8, 32> = zeroed();
-    let mut name: *mut u8 = null_mut();
-    let mut category: *mut u8 = null_mut();
-    let mut description: *mut u8 = null_mut();
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut category: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut description: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if newEntry != 0 {
         PrintInfoScreenText(
-            (*(&raw const crate::data::strings::gText_PokedexRegistration).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_PokedexRegistration),
             GetStringCenterAlignXOffset(
                 FONT_NORMAL as i32,
-                (*(&raw const crate::data::strings::gText_PokedexRegistration)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_PokedexRegistration),
                 DISPLAY_WIDTH as i32,
             ) as u8,
             0,
@@ -3642,47 +3819,49 @@ pub(crate) unsafe fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry
     }
     ConvertIntToDecimalStringN(
         StringCopy(
-            str.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_NumberClear01).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::items(&mut str),
+            crate::global::Link::table(&crate::data::strings::gText_NumberClear01),
         ),
         value as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         3,
     );
-    PrintInfoScreenText(str.as_mut_ptr(), 0x60, 0x19);
+    PrintInfoScreenText(
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str.as_mut_ptr())
+        },
+        0x60,
+        0x19,
+    );
     let natNum: u16 = NationalPokedexNumToSpecies(num as u16);
     if natNum != 0 {
-        name = (*(&raw const crate::data::data_tables::gSpeciesNames)
-            .cast::<CArray<CArray<u8, 11>, 0>>())[natNum]
-            .as_ptr()
-            .cast_mut();
+        name = crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[natNum],
+        );
     } else {
-        name = sText_TenDashes2.as_ptr().cast_mut();
+        name = crate::global::Link::first(&sText_TenDashes2);
     }
     PrintInfoScreenText(name, 0x84, 0x19);
     if owned != 0 {
-        CopyMonCategoryText(num as i32, str2.as_mut_ptr());
-        category = str2.as_mut_ptr();
+        CopyMonCategoryText(num as i32, crate::global::Loan::items(&mut str2));
+        category = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str2.as_mut_ptr())
+        };
     } else {
-        category = (*(&raw const crate::data::strings::gText_5MarksPokemon)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+        category = crate::global::Link::table(&crate::data::strings::gText_5MarksPokemon);
     }
     PrintInfoScreenText(category, 0x64, 0x29);
     PrintInfoScreenText(
-        (*(&raw const crate::data::strings::gText_HTHeight).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_HTHeight),
         0x60,
         0x39,
     );
     PrintInfoScreenText(
-        (*(&raw const crate::data::strings::gText_WTWeight).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_WTWeight),
         0x60,
         0x49,
     );
@@ -3691,16 +3870,12 @@ pub(crate) unsafe fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry
         PrintMonWeight(gPokedexEntries[num].weight, 0x81, 0x49);
     } else {
         PrintInfoScreenText(
-            (*(&raw const crate::data::strings::gText_UnkHeight).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_UnkHeight),
             0x81,
             0x39,
         );
         PrintInfoScreenText(
-            (*(&raw const crate::data::strings::gText_UnkWeight).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_UnkWeight),
             0x81,
             0x49,
         );
@@ -3708,7 +3883,7 @@ pub(crate) unsafe fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry
     if owned != 0 {
         description = gPokedexEntries[num].description;
     } else {
-        description = sExpandedPlaceholder_PokedexDescription.as_ptr().cast_mut();
+        description = crate::global::Link::first(&sExpandedPlaceholder_PokedexDescription);
     }
     PrintInfoScreenText(
         description,
@@ -3716,7 +3891,7 @@ pub(crate) unsafe fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry
         95,
     );
 }
-unsafe fn PrintMonHeight(height: u16, left: u8, top: u8) {
+fn PrintMonHeight(height: u16, left: u8, top: u8) {
     let mut buffer: CArray<u8, 16> = zeroed();
     let mut i: u8 = 0;
     let mut inches: u32 = (height as i32 * 10000 / 254) as u32;
@@ -3788,9 +3963,16 @@ unsafe fn PrintMonHeight(height: u16, left: u8, top: u8) {
         i += 1;
         t12
     }] = EOS;
-    PrintInfoScreenText(buffer.as_mut_ptr(), left, top);
+    PrintInfoScreenText(
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-unsafe fn PrintMonWeight(weight: u16, left: u8, top: u8) {
+fn PrintMonWeight(weight: u16, left: u8, top: u8) {
     let mut buffer: CArray<u8, 16> = zeroed();
     let mut lbs: u32 = (weight as i32 * 100000 / 4536) as u32;
     if lbs % 10 >= 5 {
@@ -3891,10 +4073,17 @@ unsafe fn PrintMonWeight(weight: u16, left: u8, top: u8) {
         i += 1;
         t12
     }] = EOS;
-    PrintInfoScreenText(buffer.as_mut_ptr(), left, top);
+    PrintInfoScreenText(
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-pub fn GetPokedexCategoryName(dexNum: u16) -> *mut u8 {
-    gPokedexEntries[dexNum].categoryName.as_ptr().cast_mut()
+pub fn GetPokedexCategoryName(dexNum: u16) -> crate::global::Link<u8> {
+    crate::global::Link::first(&gPokedexEntries[dexNum].categoryName)
 }
 #[unsafe(no_mangle)]
 pub fn GetPokedexHeightWeight(dexNum: u16, data: u8) -> u16 {
@@ -3915,7 +4104,7 @@ pub fn GetPokedexHeightWeight(dexNum: u16, data: u8) -> u16 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetSetPokedexFlag(mut nationalDexNo: u16, caseID: u8) -> i8 {
+pub fn GetSetPokedexFlag(mut nationalDexNo: u16, caseID: u8) -> i8 {
     nationalDexNo -= 1;
     let index: u8 = (nationalDexNo as i32 / 8) as u8;
     let bit: u8 = (nationalDexNo as i32 % 8) as u8;
@@ -3923,53 +4112,66 @@ pub unsafe fn GetSetPokedexFlag(mut nationalDexNo: u16, caseID: u8) -> i8 {
     let mut retVal: i8 = 0;
     match caseID {
         FLAG_GET_SEEN => {
-            if (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] as i32 & mask as i32 != 0 {
-                if (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] as i32 & mask as i32
-                    == (*crate::gl!(gSaveBlock1Ptr)).seen1[index] as i32 & mask as i32
-                    && (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] as i32 & mask as i32
-                        == (*crate::gl!(gSaveBlock1Ptr)).seen2[index] as i32 & mask as i32
+            if crate::gl!((crate::save_blocks::save2()).pokedex.seen[index]) as i32 & mask as i32
+                != 0
+            {
+                if crate::gl!((crate::save_blocks::save2()).pokedex.seen[index]) as i32
+                    & mask as i32
+                    == crate::gl!((crate::save_blocks::save1()).seen1[index]) as i32 & mask as i32
+                    && crate::gl!((crate::save_blocks::save2()).pokedex.seen[index]) as i32
+                        & mask as i32
+                        == crate::gl!((crate::save_blocks::save1()).seen2[index]) as i32
+                            & mask as i32
                 {
                     retVal = 1;
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] &= !mask;
-                    (*crate::gl!(gSaveBlock1Ptr)).seen1[index] &= !mask;
-                    (*crate::gl!(gSaveBlock1Ptr)).seen2[index] &= !mask;
+                    crate::gl!((crate::save_blocks::save2()).pokedex.seen[index] &= !mask);
+                    crate::gl!((crate::save_blocks::save1()).seen1[index] &= !mask);
+                    crate::gl!((crate::save_blocks::save1()).seen2[index] &= !mask);
                     retVal = 0;
                 }
             }
         }
         FLAG_GET_CAUGHT => {
-            if (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] as i32 & mask as i32 != 0 {
-                if (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] as i32 & mask as i32
-                    == (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] as i32 & mask as i32
-                    && (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] as i32 & mask as i32
-                        == (*crate::gl!(gSaveBlock1Ptr)).seen1[index] as i32 & mask as i32
-                    && (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] as i32 & mask as i32
-                        == (*crate::gl!(gSaveBlock1Ptr)).seen2[index] as i32 & mask as i32
+            if crate::gl!((crate::save_blocks::save2()).pokedex.owned[index]) as i32 & mask as i32
+                != 0
+            {
+                if crate::gl!((crate::save_blocks::save2()).pokedex.owned[index]) as i32
+                    & mask as i32
+                    == crate::gl!((crate::save_blocks::save2()).pokedex.seen[index]) as i32
+                        & mask as i32
+                    && crate::gl!((crate::save_blocks::save2()).pokedex.owned[index]) as i32
+                        & mask as i32
+                        == crate::gl!((crate::save_blocks::save1()).seen1[index]) as i32
+                            & mask as i32
+                    && crate::gl!((crate::save_blocks::save2()).pokedex.owned[index]) as i32
+                        & mask as i32
+                        == crate::gl!((crate::save_blocks::save1()).seen2[index]) as i32
+                            & mask as i32
                 {
                     retVal = 1;
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] &= !mask;
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] &= !mask;
-                    (*crate::gl!(gSaveBlock1Ptr)).seen1[index] &= !mask;
-                    (*crate::gl!(gSaveBlock1Ptr)).seen2[index] &= !mask;
+                    crate::gl!((crate::save_blocks::save2()).pokedex.owned[index] &= !mask);
+                    crate::gl!((crate::save_blocks::save2()).pokedex.seen[index] &= !mask);
+                    crate::gl!((crate::save_blocks::save1()).seen1[index] &= !mask);
+                    crate::gl!((crate::save_blocks::save1()).seen2[index] &= !mask);
                     retVal = 0;
                 }
             }
         }
         FLAG_SET_SEEN => {
-            (*crate::gl!(gSaveBlock2Ptr)).pokedex.seen[index] |= mask;
-            (*crate::gl!(gSaveBlock1Ptr)).seen1[index] |= mask;
-            (*crate::gl!(gSaveBlock1Ptr)).seen2[index] |= mask;
+            crate::gl!((crate::save_blocks::save2()).pokedex.seen[index] |= mask);
+            crate::gl!((crate::save_blocks::save1()).seen1[index] |= mask);
+            crate::gl!((crate::save_blocks::save1()).seen2[index] |= mask);
         }
         FLAG_SET_CAUGHT => {
-            (*crate::gl!(gSaveBlock2Ptr)).pokedex.owned[index] |= mask;
+            crate::gl!((crate::save_blocks::save2()).pokedex.owned[index] |= mask);
         }
         _ => {}
     }
     retVal
 }
-pub unsafe fn GetNationalPokedexCount(caseID: u8) -> u16 {
+pub fn GetNationalPokedexCount(caseID: u8) -> u16 {
     let mut count: u16 = 0;
     for i in 0..NATIONAL_DEX_DEOXYS {
         match caseID {
@@ -3986,7 +4188,7 @@ pub unsafe fn GetNationalPokedexCount(caseID: u8) -> u16 {
     }
     count
 }
-pub unsafe fn GetHoennPokedexCount(caseID: u8) -> u16 {
+pub fn GetHoennPokedexCount(caseID: u8) -> u16 {
     let mut count: u16 = 0;
     for i in 0..HOENN_DEX_DEOXYS {
         match caseID {
@@ -4005,7 +4207,7 @@ pub unsafe fn GetHoennPokedexCount(caseID: u8) -> u16 {
     }
     count
 }
-pub unsafe fn GetKantoPokedexCount(caseID: u8) -> u16 {
+pub fn GetKantoPokedexCount(caseID: u8) -> u16 {
     let mut count: u16 = 0;
     for i in 0..NATIONAL_DEX_MEW {
         match caseID {
@@ -4023,7 +4225,7 @@ pub unsafe fn GetKantoPokedexCount(caseID: u8) -> u16 {
     count
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasAllHoennMons() -> u16 {
+pub fn HasAllHoennMons() -> u16 {
     for i in 0..200u16 {
         if GetSetPokedexFlag(HoennToNationalOrder(i + 1), FLAG_GET_CAUGHT) == 0 {
             return FALSE as u16;
@@ -4031,7 +4233,7 @@ pub unsafe fn HasAllHoennMons() -> u16 {
     }
     TRUE as u16
 }
-pub unsafe fn HasAllKantoMons() -> u8 {
+pub fn HasAllKantoMons() -> u8 {
     for i in 0..150u16 {
         if GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT) == 0 {
             return FALSE;
@@ -4040,7 +4242,7 @@ pub unsafe fn HasAllKantoMons() -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasAllMons() -> u16 {
+pub fn HasAllMons() -> u16 {
     for i in 0..150u16 {
         if GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT) == 0 {
             return FALSE as u16;
@@ -4060,7 +4262,7 @@ pub unsafe fn HasAllMons() -> u16 {
     }
     TRUE as u16
 }
-unsafe fn ResetOtherVideoRegisters(regBits: u16) {
+fn ResetOtherVideoRegisters(regBits: u16) {
     if regBits as i32 & DISPCNT_BG0_ON as i32 == 0 {
         ClearGpuRegBits(0, DISPCNT_BG0_ON);
         SetGpuReg(REG_OFFSET_BG0CNT, 0);
@@ -4092,7 +4294,7 @@ unsafe fn ResetOtherVideoRegisters(regBits: u16) {
         gReservedSpritePaletteCount.set(8);
     }
 }
-unsafe fn PrintInfoSubMenuText(windowId: u8, str: *mut u8, left: u8, top: u8) {
+fn PrintInfoSubMenuText(windowId: u8, str: crate::global::Link<u8>, left: u8, top: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -4104,20 +4306,28 @@ unsafe fn PrintInfoSubMenuText(windowId: u8, str: *mut u8, left: u8, top: u8) {
         top,
         0,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         str,
     );
 }
-unsafe fn UnusedPrintNum(windowId: u8, num: u16, left: u8, top: u8) {
+fn UnusedPrintNum(windowId: u8, num: u16, left: u8, top: u8) {
     let mut str: CArray<u8, 4> = zeroed();
     str[0] = CHAR_0 + (num as i32 / 100) as u8;
     str[1] = CHAR_0 + (num as i32 % 100 / 10) as u8;
     str[2] = CHAR_0 + (num as i32 % 100 % 10) as u8;
     str[3] = EOS;
-    PrintInfoSubMenuText(windowId, str.as_mut_ptr(), left, top);
+    PrintInfoSubMenuText(
+        windowId,
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-unsafe fn PrintCryScreenSpeciesName(windowId: u8, mut num: u16, left: u8, top: u8) -> u8 {
+fn PrintCryScreenSpeciesName(windowId: u8, mut num: u16, left: u8, top: u8) -> u8 {
     let mut str: CArray<u8, 11> = zeroed();
     let mut i: u8 = 0;
     while i < 11 {
@@ -4127,28 +4337,39 @@ unsafe fn PrintCryScreenSpeciesName(windowId: u8, mut num: u16, left: u8, top: u
     num = NationalPokedexNumToSpecies(num);
     match num {
         0 => {
-            for i in 0..5u8 {
+            i = 0;
+            while i < 5 {
                 str[i] = CHAR_HYPHEN;
+                i += 1;
             }
         }
         _ => {
             i = 0;
-            while (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[num][i]
+            while (*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[num][i]
                 != EOS
                 && i < POKEMON_NAME_LENGTH as u8
             {
-                str[i] =
-                    (*(&raw const crate::data::data_tables::gSpeciesNames)
-                        .cast::<CArray<CArray<u8, 11>, 0>>())[num][i];
+                str[i] = (*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[num][i];
                 i += 1;
             }
         }
     }
-    PrintInfoSubMenuText(windowId, str.as_mut_ptr(), left, top);
+    PrintInfoSubMenuText(
+        windowId,
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str.as_mut_ptr())
+        },
+        left,
+        top,
+    );
     i
 }
-unsafe fn UnusedPrintMonName(windowId: u8, name: *mut u8, left: u8, top: u8) {
+fn UnusedPrintMonName(windowId: u8, name: crate::global::Loan<'_, u8>, left: u8, top: u8) {
     let mut str: CArray<u8, 11> = zeroed();
     let mut i: u8 = 0;
     while i < 11 {
@@ -4163,9 +4384,17 @@ unsafe fn UnusedPrintMonName(windowId: u8, name: *mut u8, left: u8, top: u8) {
         str[11 - nameLength as u32 + i as u32] = *name.at(i);
     }
     str[10] = EOS;
-    PrintInfoSubMenuText(windowId, str.as_mut_ptr(), left, top);
+    PrintInfoSubMenuText(
+        windowId,
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-unsafe fn PrintDecimalNum(windowId: u8, num: u16, left: u8, top: u8) {
+fn PrintDecimalNum(windowId: u8, num: u16, left: u8, top: u8) {
     let mut str: CArray<u8, 6> = zeroed();
     let mut outputted: u8 = FALSE;
     let mut result: u8 = (num as i32 / 1000) as u8;
@@ -4186,11 +4415,20 @@ unsafe fn PrintDecimalNum(windowId: u8, num: u16, left: u8, top: u8) {
     str[3] = CHAR_DEC_SEPARATOR;
     str[4] = CHAR_0 + (num as i32 % 1000 % 100 % 10) as u8;
     str[5] = EOS;
-    PrintInfoSubMenuText(windowId, str.as_mut_ptr(), left, top);
+    PrintInfoSubMenuText(
+        windowId,
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(str.as_mut_ptr())
+        },
+        left,
+        top,
+    );
 }
-unsafe fn DrawFootprint(windowId: u8, dexNum: u16) {
+fn DrawFootprint(windowId: u8, dexNum: u16) {
     let mut footprint4bpp: CArray<u8, 128> = zeroed();
-    let footprintGfx: *mut u8 = gMonFootprintTable[NationalPokedexNumToSpecies(dexNum)];
+    let footprintGfx: crate::global::Loan<'_, u8> =
+        gMonFootprintTable[NationalPokedexNumToSpecies(dexNum)];
     let mut tileIdx: u16 = 0;
     for i in 0..32u16 {
         let footprint1bpp: u8 = *footprintGfx.at(i);
@@ -4206,13 +4444,22 @@ unsafe fn DrawFootprint(windowId: u8, dexNum: u16) {
             tileIdx += 1;
         }
     }
-    CopyToWindowPixelBuffer(windowId, footprint4bpp.as_mut_ptr() as *mut c_void, 128, 0);
+    CopyToWindowPixelBuffer(
+        windowId,
+        crate::global::Loan::items(&mut footprint4bpp).cast(),
+        128,
+        0,
+    );
 }
-unsafe fn RS_DrawFootprint(offset: u16, tileNum: u16) {
-    *((VRAM + offset as i32 * 0x800 + 0x232) as usize as *mut u16) = 0xF000 + tileNum;
-    *((VRAM + offset as i32 * 0x800 + 0x234) as usize as *mut u16) = 0xF000 + tileNum + 1;
-    *((VRAM + offset as i32 * 0x800 + 0x272) as usize as *mut u16) = 0xF000 + tileNum + 2;
-    *((VRAM + offset as i32 * 0x800 + 0x274) as usize as *mut u16) = 0xF000 + tileNum + 3;
+fn RS_DrawFootprint(offset: u16, tileNum: u16) {
+    *crate::global::Link::<u16>::video((VRAM + offset as i32 * 0x800 + 0x232) as usize) =
+        0xF000 + tileNum;
+    *crate::global::Link::<u16>::video((VRAM + offset as i32 * 0x800 + 0x234) as usize) =
+        0xF000 + tileNum + 1;
+    *crate::global::Link::<u16>::video((VRAM + offset as i32 * 0x800 + 0x272) as usize) =
+        0xF000 + tileNum + 2;
+    *crate::global::Link::<u16>::video((VRAM + offset as i32 * 0x800 + 0x274) as usize) =
+        0xF000 + tileNum + 3;
 }
 fn GetNextPosition(direction: u8, mut position: u16, min: u16, max: u16) -> u16 {
     match direction {
@@ -4244,12 +4491,12 @@ fn GetNextPosition(direction: u8, mut position: u16, min: u16, max: u16) -> u16 
     }
     position
 }
-unsafe fn GetPokedexMonPersonality(species: u16) -> u32 {
+fn GetPokedexMonPersonality(species: u16) -> u32 {
     if species == SPECIES_UNOWN || species == SPECIES_SPINDA {
         if species == SPECIES_UNOWN {
-            return (*crate::gl!(gSaveBlock2Ptr)).pokedex.unownPersonality;
+            return crate::gl!((crate::save_blocks::save2()).pokedex.unownPersonality);
         } else {
-            return (*crate::gl!(gSaveBlock2Ptr)).pokedex.spindaPersonality;
+            return crate::gl!((crate::save_blocks::save2()).pokedex.spindaPersonality);
         }
     } else {
         return 0;
@@ -4259,7 +4506,7 @@ unsafe fn GetPokedexMonPersonality(species: u16) -> u32 {
         0
     }
 }
-pub unsafe fn CreateMonSpriteFromNationalDexNumber(
+pub fn CreateMonSpriteFromNationalDexNumber(
     mut nationalNum: u16,
     x: i16,
     y: i16,
@@ -4277,10 +4524,10 @@ pub unsafe fn CreateMonSpriteFromNationalDexNumber(
         TAG_NONE,
     )
 }
-unsafe fn CreateSizeScreenTrainerPic(species: u16, x: i16, y: i16, paletteSlot: i8) -> u16 {
+fn CreateSizeScreenTrainerPic(species: u16, x: i16, y: i16, paletteSlot: i8) -> u16 {
     CreateTrainerPicSprite(species, TRUE, x, y, paletteSlot as u8, TAG_NONE)
 }
-unsafe fn DoPokedexSearch(
+fn DoPokedexSearch(
     dexMode: u8,
     order: u8,
     abcGroup: u8,
@@ -4294,22 +4541,25 @@ unsafe fn DoPokedexSearch(
     let mut i: u16 = 0;
     let mut resultsCount: u16 = 0;
     while i < NATIONAL_DEX_DEOXYS {
-        if (*crate::gl!(sPokedexView)).pokedexList[i].seen() != 0 {
-            (*crate::gl!(sPokedexView)).pokedexList[resultsCount] =
-                (*crate::gl!(sPokedexView)).pokedexList[i];
+        if crate::gl!((sPokedexView.r()).pokedexList[i].seen()) != 0 {
+            crate::gl!(
+                (sPokedexView.r()).pokedexList[resultsCount] =
+                    crate::gl!((sPokedexView.r()).pokedexList[i])
+            );
             resultsCount += 1;
         }
         i += 1;
     }
-    (*crate::gl!(sPokedexView)).pokemonListCount = resultsCount;
+    crate::gl!((sPokedexView.r()).pokemonListCount = resultsCount);
     if abcGroup != 0xFF {
         i = 0;
         resultsCount = 0;
-        while i < (*crate::gl!(sPokedexView)).pokemonListCount {
+        while i < crate::gl!((sPokedexView.r()).pokemonListCount) {
             species =
-                NationalPokedexNumToSpecies((*crate::gl!(sPokedexView)).pokedexList[i].dexNum);
-            let firstLetter: u8 = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species][0];
+                NationalPokedexNumToSpecies(crate::gl!((sPokedexView.r()).pokedexList[i].dexNum));
+            let firstLetter: u8 = (*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species][0];
             if firstLetter >= sLetterSearchRanges[abcGroup][0]
                 && (firstLetter as i32)
                     < sLetterSearchRanges[abcGroup][0] as i32
@@ -4319,32 +4569,37 @@ unsafe fn DoPokedexSearch(
                         < sLetterSearchRanges[abcGroup][2] as i32
                             + sLetterSearchRanges[abcGroup][3] as i32
             {
-                (*crate::gl!(sPokedexView)).pokedexList[resultsCount] =
-                    (*crate::gl!(sPokedexView)).pokedexList[i];
+                crate::gl!(
+                    (sPokedexView.r()).pokedexList[resultsCount] =
+                        crate::gl!((sPokedexView.r()).pokedexList[i])
+                );
                 resultsCount += 1;
             }
             i += 1;
         }
-        (*crate::gl!(sPokedexView)).pokemonListCount = resultsCount;
+        crate::gl!((sPokedexView.r()).pokemonListCount = resultsCount);
     }
     if bodyColor != 0xFF {
         i = 0;
         resultsCount = 0;
-        while i < (*crate::gl!(sPokedexView)).pokemonListCount {
+        while i < crate::gl!((sPokedexView.r()).pokemonListCount) {
             species =
-                NationalPokedexNumToSpecies((*crate::gl!(sPokedexView)).pokedexList[i].dexNum);
+                NationalPokedexNumToSpecies(crate::gl!((sPokedexView.r()).pokedexList[i].dexNum));
             if bodyColor
-                == (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+                == (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .bodyColor()
             {
-                (*crate::gl!(sPokedexView)).pokedexList[resultsCount] =
-                    (*crate::gl!(sPokedexView)).pokedexList[i];
+                crate::gl!(
+                    (sPokedexView.r()).pokedexList[resultsCount] =
+                        crate::gl!((sPokedexView.r()).pokedexList[i])
+                );
                 resultsCount += 1;
             }
             i += 1;
         }
-        (*crate::gl!(sPokedexView)).pokemonListCount = resultsCount;
+        crate::gl!((sPokedexView.r()).pokemonListCount = resultsCount);
     }
     if type1 != TYPE_NONE || type2 != TYPE_NONE {
         if type1 == TYPE_NONE {
@@ -4354,22 +4609,24 @@ unsafe fn DoPokedexSearch(
         if type2 == TYPE_NONE {
             i = 0;
             resultsCount = 0;
-            while i < (*crate::gl!(sPokedexView)).pokemonListCount {
-                if (*crate::gl!(sPokedexView)).pokedexList[i].owned() != 0 {
-                    species = NationalPokedexNumToSpecies(
-                        (*crate::gl!(sPokedexView)).pokedexList[i].dexNum,
-                    );
-                    types[0] =
-                        (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                            .cast::<CArray<SpeciesInfo, 0>>())[species]
-                            .types[0];
-                    types[1] =
-                        (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                            .cast::<CArray<SpeciesInfo, 0>>())[species]
-                            .types[1];
+            while i < crate::gl!((sPokedexView.r()).pokemonListCount) {
+                if crate::gl!((sPokedexView.r()).pokedexList[i].owned()) != 0 {
+                    species = NationalPokedexNumToSpecies(crate::gl!(
+                        (sPokedexView.r()).pokedexList[i].dexNum
+                    ));
+                    types[0] = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                        &crate::data::pokemon::gSpeciesInfo,
+                    ))[species]
+                        .types[0];
+                    types[1] = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                        &crate::data::pokemon::gSpeciesInfo,
+                    ))[species]
+                        .types[1];
                     if types[0] == type1 || types[1] == type1 {
-                        (*crate::gl!(sPokedexView)).pokedexList[resultsCount] =
-                            (*crate::gl!(sPokedexView)).pokedexList[i];
+                        crate::gl!(
+                            (sPokedexView.r()).pokedexList[resultsCount] =
+                                crate::gl!((sPokedexView.r()).pokedexList[i])
+                        );
                         resultsCount += 1;
                     }
                 }
@@ -4378,45 +4635,47 @@ unsafe fn DoPokedexSearch(
         } else {
             i = 0;
             resultsCount = 0;
-            while i < (*crate::gl!(sPokedexView)).pokemonListCount {
-                if (*crate::gl!(sPokedexView)).pokedexList[i].owned() != 0 {
-                    species = NationalPokedexNumToSpecies(
-                        (*crate::gl!(sPokedexView)).pokedexList[i].dexNum,
-                    );
-                    types[0] =
-                        (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                            .cast::<CArray<SpeciesInfo, 0>>())[species]
-                            .types[0];
-                    types[1] =
-                        (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                            .cast::<CArray<SpeciesInfo, 0>>())[species]
-                            .types[1];
+            while i < crate::gl!((sPokedexView.r()).pokemonListCount) {
+                if crate::gl!((sPokedexView.r()).pokedexList[i].owned()) != 0 {
+                    species = NationalPokedexNumToSpecies(crate::gl!(
+                        (sPokedexView.r()).pokedexList[i].dexNum
+                    ));
+                    types[0] = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                        &crate::data::pokemon::gSpeciesInfo,
+                    ))[species]
+                        .types[0];
+                    types[1] = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                        &crate::data::pokemon::gSpeciesInfo,
+                    ))[species]
+                        .types[1];
                     if types[0] == type1 && types[1] == type2
                         || types[0] == type2 && types[1] == type1
                     {
-                        (*crate::gl!(sPokedexView)).pokedexList[resultsCount] =
-                            (*crate::gl!(sPokedexView)).pokedexList[i];
+                        crate::gl!(
+                            (sPokedexView.r()).pokedexList[resultsCount] =
+                                crate::gl!((sPokedexView.r()).pokedexList[i])
+                        );
                         resultsCount += 1;
                     }
                 }
                 i += 1;
             }
         }
-        (*crate::gl!(sPokedexView)).pokemonListCount = resultsCount;
+        crate::gl!((sPokedexView.r()).pokemonListCount = resultsCount);
     }
-    if (*crate::gl!(sPokedexView)).pokemonListCount != 0 {
-        for i in (*crate::gl!(sPokedexView)).pokemonListCount..NATIONAL_DEX_DEOXYS {
-            (*crate::gl!(sPokedexView)).pokedexList[i].dexNum = 0xFFFF;
-            (*crate::gl!(sPokedexView)).pokedexList[i].set_seen(FALSE as u16);
-            (*crate::gl!(sPokedexView)).pokedexList[i].set_owned(FALSE as u16);
+    if crate::gl!((sPokedexView.r()).pokemonListCount) != 0 {
+        for i in crate::gl!((sPokedexView.r()).pokemonListCount)..NATIONAL_DEX_DEOXYS {
+            crate::gl!((sPokedexView.r()).pokedexList[i].dexNum = 0xFFFF);
+            crate::gl!((sPokedexView.r()).pokedexList[i].set_seen(FALSE as u16));
+            crate::gl!((sPokedexView.r()).pokedexList[i].set_owned(FALSE as u16));
         }
     }
     resultsCount as i32
 }
-unsafe fn LoadSearchMenu() -> u8 {
+fn LoadSearchMenu() -> u8 {
     CreateTask(Some(Task_LoadSearchMenu), 0)
 }
-unsafe fn PrintSearchText(str: *mut u8, x: u32, y: u32) {
+fn PrintSearchText(str: crate::global::Link<u8>, x: u32, y: u32) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -4428,19 +4687,19 @@ unsafe fn PrintSearchText(str: *mut u8, x: u32, y: u32) {
         y as u8,
         0,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         str,
     );
 }
-unsafe fn ClearSearchMenuRect(x: u32, y: u32, width: u32, height: u32) {
+fn ClearSearchMenuRect(x: u32, y: u32, width: u32, height: u32) {
     FillWindowPixelRect(0, 0, x as u16, y as u16, width as u16, height as u16);
 }
-pub(crate) unsafe fn Task_LoadSearchMenu(taskId: u8) {
+pub(crate) fn Task_LoadSearchMenu(taskId: u8) {
     match crate::gl!(gMain.state) {
         1 => {
-            LoadCompressedSpriteSheet(sInterfaceSpriteSheet.as_ptr().cast_mut());
-            LoadSpritePalettes(sInterfaceSpritePalette.as_ptr().cast_mut());
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sInterfaceSpriteSheet).link().r());
+            LoadSpritePalettes(crate::global::Link::first(&sInterfaceSpritePalette));
             CreateSearchParameterScrollArrows(taskId);
             for i in 0..(NUM_TASK_DATA as u16) {
                 task_set(taskId, i, 0);
@@ -4470,30 +4729,32 @@ pub(crate) unsafe fn Task_LoadSearchMenu(taskId: u8) {
             crate::gl!(gMain.state += 1);
         }
         4 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set_func(taskId, Some(Task_SwitchToSearchMenuTopBar));
                 crate::gl!(gMain.state = 0);
             }
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sPokedexView)).currentPage = PAGE_SEARCH;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sPokedexView.r()).currentPage = PAGE_SEARCH);
                 ResetOtherVideoRegisters(0);
                 ResetBgsAndClearDma3BusyFlags(0);
-                InitBgsFromTemplates(0, sSearchMenu_BgTemplate.as_ptr().cast_mut(), 4);
-                SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
-                SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
-                SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
-                SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
-                InitWindows(sSearchMenu_WindowTemplate.as_ptr().cast_mut());
+                InitBgsFromTemplates(0, crate::global::Link::first(&sSearchMenu_BgTemplate), 4);
+                SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE).cast());
+                SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE).cast());
+                SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE).cast());
+                SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE).cast());
+                InitWindows(crate::global::Rom::of(&sSearchMenu_WindowTemplate[0]));
                 DeactivateAllTextPrinters();
                 PutWindowTilemap(0);
                 DecompressAndLoadBgGfxUsingHeap(
                     3,
-                    (*(&raw const crate::data::graphics::gPokedexSearchMenu_Gfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u32>::table(
+                            &crate::data::graphics::gPokedexSearchMenu_Gfx,
+                        )
+                        .cast()
+                    },
                     0x2000,
                     0,
                     0,
@@ -4501,30 +4762,36 @@ pub(crate) unsafe fn Task_LoadSearchMenu(taskId: u8) {
                 if IsNationalPokedexEnabled() == 0 {
                     CopyToBgTilemapBuffer(
                         3,
-                        (*(&raw const crate::data::graphics::gPokedexSearchMenuHoenn_Tilemap)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut() as *mut c_void,
+                        {
+                            crate::global::Link::<u32>::table(
+                                &crate::data::graphics::gPokedexSearchMenuHoenn_Tilemap,
+                            )
+                            .cast()
+                        },
                         0,
                         0,
                     );
                 } else {
                     CopyToBgTilemapBuffer(
                         3,
-                        (*(&raw const crate::data::graphics::gPokedexSearchMenuNational_Tilemap)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut() as *mut c_void,
+                        {
+                            crate::global::Link::<u32>::table(
+                                &crate::data::graphics::gPokedexSearchMenuNational_Tilemap,
+                            )
+                            .cast()
+                        },
                         0,
                         0,
                     );
                 }
                 LoadPalette(
-                    (*(&raw const crate::data::graphics::gPokedexSearchMenu_Pal)
-                        .cast::<CArray<u16, 0>>())
-                    .as_ptr()
-                    .cast_mut()
-                    .at(1) as *mut c_void,
+                    {
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gPokedexSearchMenu_Pal,
+                        )
+                        .at(1)
+                        .cast()
+                    },
                     1,
                     126,
                 );
@@ -4533,33 +4800,33 @@ pub(crate) unsafe fn Task_LoadSearchMenu(taskId: u8) {
         }
     }
 }
-unsafe fn FreeSearchWindowAndBgBuffers() {
+fn FreeSearchWindowAndBgBuffers() {
     FreeAllWindowBuffers();
-    let mut tilemapBuffer: *mut c_void = GetBgTilemapBuffer(0);
+    let mut tilemapBuffer: crate::global::Loan<'_, u8> = GetBgTilemapBuffer(0);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(1);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(2);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
     tilemapBuffer = GetBgTilemapBuffer(3);
     if !tilemapBuffer.is_null() {
-        Free(tilemapBuffer);
+        Free(tilemapBuffer.cast());
     }
 }
-pub(crate) unsafe fn Task_SwitchToSearchMenuTopBar(taskId: u8) {
+pub(crate) fn Task_SwitchToSearchMenuTopBar(taskId: u8) {
     HighlightSelectedSearchTopBarItem(task_get(taskId, tTopBarItem) as u8);
     PrintSelectedSearchParameters(taskId);
     CopyWindowToVram(0, COPYWIN_GFX);
     CopyBgTilemapBufferToVram(3);
     task_set_func(taskId, Some(Task_HandleSearchTopBarInput));
 }
-pub(crate) unsafe fn Task_HandleSearchTopBarInput(taskId: u8) {
+pub(crate) fn Task_HandleSearchTopBarInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         PlaySE(SE_PC_OFF);
         task_set_func(taskId, Some(Task_ExitSearch));
@@ -4604,7 +4871,7 @@ pub(crate) unsafe fn Task_HandleSearchTopBarInput(taskId: u8) {
         CopyBgTilemapBufferToVram(3);
     }
 }
-pub(crate) unsafe fn Task_SwitchToSearchMenu(taskId: u8) {
+pub(crate) fn Task_SwitchToSearchMenu(taskId: u8) {
     HighlightSelectedSearchMenuItem(
         task_get(taskId, tTopBarItem) as u8,
         task_get(taskId, tMenuItem) as u8,
@@ -4614,19 +4881,27 @@ pub(crate) unsafe fn Task_SwitchToSearchMenu(taskId: u8) {
     CopyBgTilemapBufferToVram(3);
     task_set_func(taskId, Some(Task_HandleSearchMenuInput));
 }
-pub(crate) unsafe fn Task_HandleSearchMenuInput(taskId: u8) {
-    let mut movementMap: *mut CArray<u8, 4> = null_mut();
+pub(crate) fn Task_HandleSearchMenuInput(taskId: u8) {
+    let mut movementMap: crate::global::Loan<'_, CArray<u8, 4>> = crate::global::Link::NULL;
     if task_get(taskId, tTopBarItem) != SEARCH_TOPBAR_SEARCH as i16 {
         if IsNationalPokedexEnabled() == 0 {
-            movementMap = sSearchMovementMap_ShiftHoennDex.as_ptr().cast_mut();
+            movementMap = crate::global::Rom::of(&*sSearchMovementMap_ShiftHoennDex)
+                .link()
+                .cast();
         } else {
-            movementMap = sSearchMovementMap_ShiftNatDex.as_ptr().cast_mut();
+            movementMap = crate::global::Rom::of(&*sSearchMovementMap_ShiftNatDex)
+                .link()
+                .cast();
         }
     } else {
         if IsNationalPokedexEnabled() == 0 {
-            movementMap = sSearchMovementMap_SearchHoennDex.as_ptr().cast_mut();
+            movementMap = crate::global::Rom::of(&*sSearchMovementMap_SearchHoennDex)
+                .link()
+                .cast();
         } else {
-            movementMap = sSearchMovementMap_SearchNatDex.as_ptr().cast_mut();
+            movementMap = crate::global::Rom::of(&*sSearchMovementMap_SearchNatDex)
+                .link()
+                .cast();
         }
     }
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
@@ -4639,29 +4914,36 @@ pub(crate) unsafe fn Task_HandleSearchMenuInput(taskId: u8) {
         if task_get(taskId, tMenuItem) == SEARCH_OK {
             if task_get(taskId, tTopBarItem) != SEARCH_TOPBAR_SEARCH as i16 {
                 sPokeBallRotation.set(POKEBALL_ROTATION_TOP);
-                (*crate::gl!(sPokedexView)).pokeBallRotationBackup = POKEBALL_ROTATION_TOP as u16;
+                crate::gl!(
+                    (sPokedexView.r()).pokeBallRotationBackup = POKEBALL_ROTATION_TOP as u16
+                );
                 sLastSelectedPokemon.set(0);
-                (*crate::gl!(sPokedexView)).selectedPokemonBackup = 0;
-                (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode =
-                    GetSearchModeSelection(taskId, SEARCH_MODE);
+                crate::gl!((sPokedexView.r()).selectedPokemonBackup = 0);
+                crate::gl!(
+                    (crate::save_blocks::save2()).pokedex.mode =
+                        GetSearchModeSelection(taskId, SEARCH_MODE)
+                );
                 if IsNationalPokedexEnabled() == 0 {
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode = DEX_MODE_HOENN as u8;
+                    crate::gl!((crate::save_blocks::save2()).pokedex.mode = DEX_MODE_HOENN as u8);
                 }
-                (*crate::gl!(sPokedexView)).dexModeBackup =
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.mode as u16;
-                (*crate::gl!(gSaveBlock2Ptr)).pokedex.order =
-                    GetSearchModeSelection(taskId, SEARCH_ORDER);
-                (*crate::gl!(sPokedexView)).dexOrderBackup =
-                    (*crate::gl!(gSaveBlock2Ptr)).pokedex.order as u16;
+                crate::gl!(
+                    (sPokedexView.r()).dexModeBackup =
+                        crate::gl!((crate::save_blocks::save2()).pokedex.mode) as u16
+                );
+                crate::gl!(
+                    (crate::save_blocks::save2()).pokedex.order =
+                        GetSearchModeSelection(taskId, SEARCH_ORDER)
+                );
+                crate::gl!(
+                    (sPokedexView.r()).dexOrderBackup =
+                        crate::gl!((crate::save_blocks::save2()).pokedex.order) as u16
+                );
                 PlaySE(SE_PC_OFF);
                 task_set_func(taskId, Some(Task_ExitSearch));
             } else {
-                EraseAndPrintSearchTextBox(
-                    (*(&raw const crate::data::strings::gText_SearchingPleaseWait)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                EraseAndPrintSearchTextBox(crate::global::Link::table(
+                    &crate::data::strings::gText_SearchingPleaseWait,
+                ));
                 task_set_func(taskId, Some(Task_StartPokedexSearch));
                 PlaySE(SE_DEX_SEARCH);
                 CopyWindowToVram(0, COPYWIN_GFX);
@@ -4737,7 +5019,7 @@ pub(crate) unsafe fn Task_HandleSearchMenuInput(taskId: u8) {
         CopyBgTilemapBufferToVram(3);
     }
 }
-pub(crate) unsafe fn Task_StartPokedexSearch(taskId: u8) {
+pub(crate) fn Task_StartPokedexSearch(taskId: u8) {
     let dexMode: u8 = GetSearchModeSelection(taskId, SEARCH_MODE);
     let order: u8 = GetSearchModeSelection(taskId, SEARCH_ORDER);
     let abcGroup: u8 = GetSearchModeSelection(taskId, SEARCH_NAME);
@@ -4747,36 +5029,33 @@ pub(crate) unsafe fn Task_StartPokedexSearch(taskId: u8) {
     DoPokedexSearch(dexMode, order, abcGroup, bodyColor, type1, type2);
     task_set_func(taskId, Some(Task_WaitAndCompleteSearch));
 }
-pub(crate) unsafe fn Task_WaitAndCompleteSearch(taskId: u8) {
+pub(crate) fn Task_WaitAndCompleteSearch(taskId: u8) {
     if IsSEPlaying() == 0 {
-        if (*crate::gl!(sPokedexView)).pokemonListCount != 0 {
+        if crate::gl!((sPokedexView.r()).pokemonListCount) != 0 {
             PlaySE(SE_SUCCESS);
-            EraseAndPrintSearchTextBox(
-                (*(&raw const crate::data::strings::gText_SearchCompleted).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            EraseAndPrintSearchTextBox(crate::global::Link::table(
+                &crate::data::strings::gText_SearchCompleted,
+            ));
         } else {
             PlaySE(SE_FAILURE);
-            EraseAndPrintSearchTextBox(
-                (*(&raw const crate::data::strings::gText_NoMatchingPkmnWereFound)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            EraseAndPrintSearchTextBox(crate::global::Link::table(
+                &crate::data::strings::gText_NoMatchingPkmnWereFound,
+            ));
         }
         task_set_func(taskId, Some(Task_SearchCompleteWaitForInput));
         CopyWindowToVram(0, COPYWIN_GFX);
     }
 }
-pub(crate) unsafe fn Task_SearchCompleteWaitForInput(taskId: u8) {
+pub(crate) fn Task_SearchCompleteWaitForInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        if (*crate::gl!(sPokedexView)).pokemonListCount != 0 {
-            (*crate::gl!(sPokedexView)).screenSwitchState = 1;
-            (*crate::gl!(sPokedexView)).dexMode =
-                GetSearchModeSelection(taskId, SEARCH_MODE) as u16;
-            (*crate::gl!(sPokedexView)).dexOrder =
-                GetSearchModeSelection(taskId, SEARCH_ORDER) as u16;
+        if crate::gl!((sPokedexView.r()).pokemonListCount) != 0 {
+            crate::gl!((sPokedexView.r()).screenSwitchState = 1);
+            crate::gl!(
+                (sPokedexView.r()).dexMode = GetSearchModeSelection(taskId, SEARCH_MODE) as u16
+            );
+            crate::gl!(
+                (sPokedexView.r()).dexOrder = GetSearchModeSelection(taskId, SEARCH_ORDER) as u16
+            );
             task_set_func(taskId, Some(Task_ExitSearch));
             PlaySE(SE_PC_OFF);
         } else {
@@ -4785,13 +5064,13 @@ pub(crate) unsafe fn Task_SearchCompleteWaitForInput(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_SelectSearchMenuItem(taskId: u8) {
+pub(crate) fn Task_SelectSearchMenuItem(taskId: u8) {
     DrawOrEraseSearchParameterBox(FALSE);
     let menuItem: u8 = task_get(taskId, tMenuItem) as u8;
-    let cursorPos: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataCursorPos) as *mut u16;
-    let scrollOffset: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset) as *mut u16;
+    let cursorPos: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataCursorPos).cast();
+    let scrollOffset: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset).cast();
     task_set(taskId, tCursorPos, *cursorPos as i16);
     task_set(taskId, tScrollOffset, *scrollOffset as i16);
     PrintSearchParameterText(taskId);
@@ -4800,14 +5079,14 @@ pub(crate) unsafe fn Task_SelectSearchMenuItem(taskId: u8) {
     CopyWindowToVram(0, COPYWIN_GFX);
     CopyBgTilemapBufferToVram(3);
 }
-pub(crate) unsafe fn Task_HandleSearchParameterInput(taskId: u8) {
-    let mut texts: *mut SearchOptionText = null_mut();
+pub(crate) fn Task_HandleSearchParameterInput(taskId: u8) {
+    let mut texts: crate::global::Loan<'_, SearchOptionText> = crate::global::Link::NULL;
     let menuItem: u8 = task_get(taskId, tMenuItem) as u8;
     texts = sSearchOptions[menuItem].texts;
-    let cursorPos: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataCursorPos) as *mut u16;
-    let scrollOffset: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset) as *mut u16;
+    let mut cursorPos: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataCursorPos).cast();
+    let mut scrollOffset: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset).cast();
     let maxOption: u16 = sSearchOptions[menuItem].numOptions - 1;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_PIN);
@@ -4874,31 +5153,43 @@ pub(crate) unsafe fn Task_HandleSearchParameterInput(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ExitSearch(taskId: u8) {
+pub(crate) fn Task_ExitSearch(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_ExitSearchWaitForFade));
 }
-pub(crate) unsafe fn Task_ExitSearchWaitForFade(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ExitSearchWaitForFade(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         FreeSearchWindowAndBgBuffers();
         DestroyTask(taskId);
     }
 }
-pub unsafe fn SetSearchRectHighlight(flags: u8, x: u8, y: u8, width: u8) {
+pub fn SetSearchRectHighlight(flags: u8, x: u8, y: u8, width: u8) {
     let mut temp: u16 = 0;
-    let ptr: u32 = GetBgTilemapBuffer(3) as usize as u32;
+    let ptr: u32 = GetBgTilemapBuffer(3).addr() as u32;
     for i in 0..(width as u16) {
-        temp = *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16);
+        temp = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16)
+        };
         temp &= 0x0fff;
         temp |= (flags as u16) << 12;
-        *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp;
-        temp = *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16);
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp
+        };
+        temp = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16)
+        };
         temp &= 0x0fff;
         temp |= (flags as u16) << 12;
-        *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp;
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp
+        };
     }
 }
-unsafe fn DrawSearchMenuItemBgHighlight(searchBg: u8, unselected: u8, disabled: u8) {
+fn DrawSearchMenuItemBgHighlight(searchBg: u8, unselected: u8, disabled: u8) {
     let highlightFlags: u8 = unselected & 1 | (disabled & 1) << 1;
     'l1: {
         let sw1: u8 = searchBg;
@@ -4960,7 +5251,7 @@ unsafe fn DrawSearchMenuItemBgHighlight(searchBg: u8, unselected: u8, disabled: 
         }
     }
 }
-unsafe fn SetInitialSearchMenuBgHighlights(topBarItem: u8) {
+fn SetInitialSearchMenuBgHighlights(topBarItem: u8) {
     match topBarItem {
         SEARCH_TOPBAR_SEARCH => {
             DrawSearchMenuItemBgHighlight(SEARCH_TOPBAR_SEARCH, FALSE, FALSE);
@@ -5004,11 +5295,11 @@ unsafe fn SetInitialSearchMenuBgHighlights(topBarItem: u8) {
         _ => {}
     }
 }
-unsafe fn HighlightSelectedSearchTopBarItem(topBarItem: u8) {
+fn HighlightSelectedSearchTopBarItem(topBarItem: u8) {
     SetInitialSearchMenuBgHighlights(topBarItem);
     EraseAndPrintSearchTextBox(sSearchMenuTopBarItems[topBarItem].description);
 }
-unsafe fn HighlightSelectedSearchMenuItem(topBarItem: u8, menuItem: u8) {
+fn HighlightSelectedSearchMenuItem(topBarItem: u8, menuItem: u8) {
     SetInitialSearchMenuBgHighlights(topBarItem);
     match menuItem {
         SEARCH_NAME => {
@@ -5038,7 +5329,7 @@ unsafe fn HighlightSelectedSearchMenuItem(topBarItem: u8, menuItem: u8) {
     }
     EraseAndPrintSearchTextBox(sSearchMenuItems[menuItem].description);
 }
-unsafe fn PrintSelectedSearchParameters(taskId: u8) {
+fn PrintSelectedSearchParameters(taskId: u8) {
     ClearSearchMenuRect(40, 16, 96, 80);
     let mut searchParamId: u16 =
         task_get(taskId, tCursorPos_Name) as u16 + task_get(taskId, tScrollOffset_Name) as u16;
@@ -5061,9 +5352,9 @@ unsafe fn PrintSelectedSearchParameters(taskId: u8) {
         PrintSearchText(sDexModeOptions[searchParamId].title, 0x2D, 0x51);
     }
 }
-unsafe fn DrawOrEraseSearchParameterBox(erase: u8) {
+fn DrawOrEraseSearchParameterBox(erase: u8) {
     let mut i: u16 = 0;
-    let ptr: *mut u16 = GetBgTilemapBuffer(3) as *mut u16;
+    let ptr: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(3).cast();
     if erase == 0 {
         *ptr.at(17) = 0xC0B;
         i = 0x12;
@@ -5089,14 +5380,17 @@ unsafe fn DrawOrEraseSearchParameterBox(erase: u8) {
         }
     }
 }
-unsafe fn PrintSearchParameterText(taskId: u8) {
-    let texts: *mut SearchOptionText = sSearchOptions[task_get(taskId, tMenuItem)].texts;
-    let cursorPos: *mut u16 = &raw mut (*gTasks.as_ptr())[taskId].data
-        [sSearchOptions[task_get(taskId, tMenuItem)].taskDataCursorPos]
-        as *mut u16;
-    let scrollOffset: *mut u16 = &raw mut (*gTasks.as_ptr())[taskId].data
-        [sSearchOptions[task_get(taskId, tMenuItem)].taskDataScrollOffset]
-        as *mut u16;
+fn PrintSearchParameterText(taskId: u8) {
+    let texts: crate::global::Loan<'_, SearchOptionText> =
+        sSearchOptions[task_get(taskId, tMenuItem)].texts;
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gTasks[taskId].data[sSearchOptions[task_get(taskId, tMenuItem)].taskDataCursorPos]
+    ))
+    .cast();
+    let scrollOffset: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gTasks[taskId].data[sSearchOptions[task_get(taskId, tMenuItem)].taskDataScrollOffset]
+    ))
+    .cast();
     ClearSearchParameterBoxText();
     let mut i: u16 = 0;
     let mut j: u16 = *scrollOffset;
@@ -5107,11 +5401,11 @@ unsafe fn PrintSearchParameterText(taskId: u8) {
     }
     EraseAndPrintSearchTextBox((*texts.at(*cursorPos as i32 + *scrollOffset as i32)).description);
 }
-unsafe fn GetSearchModeSelection(taskId: u8, option: u8) -> u8 {
-    let cursorPos: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[option].taskDataCursorPos) as *mut u16;
-    let scrollOffset: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[option].taskDataScrollOffset) as *mut u16;
+fn GetSearchModeSelection(taskId: u8, option: u8) -> u8 {
+    let cursorPos: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[option].taskDataCursorPos).cast();
+    let scrollOffset: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[option].taskDataScrollOffset).cast();
     let id: u16 = *cursorPos + *scrollOffset;
     'l1: {
         let sw1: u8 = option;
@@ -5154,9 +5448,9 @@ unsafe fn GetSearchModeSelection(taskId: u8, option: u8) -> u8 {
         0
     }
 }
-unsafe fn SetDefaultSearchModeAndOrder(taskId: u8) {
+fn SetDefaultSearchModeAndOrder(taskId: u8) {
     let mut selected: u16 = 0;
-    match (*crate::gl!(sPokedexView)).dexModeBackup {
+    match crate::gl!((sPokedexView.r()).dexModeBackup) {
         DEX_MODE_NATIONAL => {
             selected = DEX_MODE_NATIONAL;
         }
@@ -5165,7 +5459,7 @@ unsafe fn SetDefaultSearchModeAndOrder(taskId: u8) {
         }
     }
     task_set(taskId, tCursorPos_Mode, selected as i16);
-    match (*crate::gl!(sPokedexView)).dexOrderBackup {
+    match crate::gl!((sPokedexView.r()).dexOrderBackup) {
         ORDER_ALPHABETICAL => {
             selected = ORDER_ALPHABETICAL;
         }
@@ -5187,10 +5481,10 @@ unsafe fn SetDefaultSearchModeAndOrder(taskId: u8) {
     }
     task_set(taskId, tCursorPos_Order, selected as i16);
 }
-unsafe fn SearchParamCantScrollUp(taskId: u8) -> u8 {
+fn SearchParamCantScrollUp(taskId: u8) -> u8 {
     let menuItem: u8 = task_get(taskId, tMenuItem) as u8;
-    let scrollOffset: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset) as *mut u16;
+    let scrollOffset: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset).cast();
     let lastOption: u16 = sSearchOptions[menuItem].numOptions - 1;
     if lastOption > MAX_SEARCH_PARAM_CURSOR_POS && *scrollOffset != 0 {
         return FALSE;
@@ -5202,10 +5496,10 @@ unsafe fn SearchParamCantScrollUp(taskId: u8) -> u8 {
         0
     }
 }
-unsafe fn SearchParamCantScrollDown(taskId: u8) -> u8 {
+fn SearchParamCantScrollDown(taskId: u8) -> u8 {
     let menuItem: u8 = task_get(taskId, tMenuItem) as u8;
-    let scrollOffset: *mut u16 =
-        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset) as *mut u16;
+    let scrollOffset: crate::global::Loan<'_, u16> =
+        task_data_ptr(taskId, sSearchOptions[menuItem].taskDataScrollOffset).cast();
     let lastOption: u16 = sSearchOptions[menuItem].numOptions - 1;
     if lastOption > MAX_SEARCH_PARAM_CURSOR_POS
         && (*scrollOffset as i32) < lastOption as i32 - MAX_SEARCH_PARAM_CURSOR_POS as i32
@@ -5219,32 +5513,36 @@ unsafe fn SearchParamCantScrollDown(taskId: u8) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn SpriteCB_SearchParameterScrollArrow(sprite: *mut Sprite) {
-    if task_func((*sprite).data[sTaskId]) == Some(Task_HandleSearchParameterInput as unsafe fn(u8))
+pub(crate) fn SpriteCB_SearchParameterScrollArrow(sprite: &crate::global::Global<Sprite>) {
+    if task_func(crate::gl!(sprite.data[sTaskId]))
+        == Some(Task_HandleSearchParameterInput as fn(u8))
     {
-        if (*sprite).data[sIsDownArrow] != 0 {
-            if SearchParamCantScrollDown((*sprite).data[sTaskId] as u8) != 0 {
-                (*sprite).set_invisible(TRUE as u16);
+        if crate::gl!(sprite.data[sIsDownArrow]) != 0 {
+            if SearchParamCantScrollDown(crate::gl!(sprite.data[sTaskId]) as u8) != 0 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             } else {
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
             }
         } else {
-            if SearchParamCantScrollUp((*sprite).data[sTaskId] as u8) != 0 {
-                (*sprite).set_invisible(TRUE as u16);
+            if SearchParamCantScrollUp(crate::gl!(sprite.data[sTaskId]) as u8) != 0 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             } else {
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
             }
         }
-        let val: u8 = (*sprite).data[2] as u8 + (*sprite).data[sIsDownArrow] as u8 * 128;
-        (*sprite).y2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[val] / 128;
-        (*sprite).data[2] += 8;
+        let val: u8 =
+            crate::gl!(sprite.data[2]) as u8 + crate::gl!(sprite.data[sIsDownArrow]) as u8 * 128;
+        crate::gl!(
+            sprite.y2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[val] / 128
+        );
+        crate::gl!(sprite.data[2] += 8);
     } else {
-        (*sprite).set_invisible(TRUE as u16);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
 }
-unsafe fn CreateSearchParameterScrollArrows(taskId: u8) {
+fn CreateSearchParameterScrollArrows(taskId: u8) {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sScrollArrowSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sScrollArrowSpriteTemplate),
         184,
         4,
         0,
@@ -5259,7 +5557,7 @@ unsafe fn CreateSearchParameterScrollArrows(taskId: u8) {
     };
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_SearchParameterScrollArrow));
     spriteId = CreateSprite(
-        (&raw const *sScrollArrowSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sScrollArrowSpriteTemplate),
         184,
         108,
         0,
@@ -5272,28 +5570,26 @@ unsafe fn CreateSearchParameterScrollArrows(taskId: u8) {
         let gl_i12 = sIsDownArrow;
         crate::gl!(gSprites[spriteId].data[gl_i12] = TRUE as i16)
     };
-    (*gSprites.as_ptr())[spriteId].set_vFlip(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_vFlip(TRUE as u16));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_SearchParameterScrollArrow));
 }
-unsafe fn EraseAndPrintSearchTextBox(str: *mut u8) {
+fn EraseAndPrintSearchTextBox(str: crate::global::Link<u8>) {
     ClearSearchMenuRect(8, 120, 224, 32);
     PrintSearchText(str, 8, 121);
 }
-unsafe fn EraseSelectorArrow(y: u32) {
+fn EraseSelectorArrow(y: u32) {
     ClearSearchMenuRect(144, y * 16 + 8, 8, 16);
 }
-pub(crate) unsafe fn PrintSelectorArrow(y: u32) {
+pub(crate) fn PrintSelectorArrow(y: u32) {
     PrintSearchText(
-        (*(&raw const crate::data::strings::gText_SelectorArrow).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SelectorArrow),
         144,
         y * 16 + 9,
     );
 }
-unsafe fn PrintSearchParameterTitle(y: u32, str: *mut u8) {
+fn PrintSearchParameterTitle(y: u32, str: crate::global::Link<u8>) {
     PrintSearchText(str, 152, y * 16 + 9);
 }
-unsafe fn ClearSearchParameterBoxText() {
+fn ClearSearchParameterBoxText() {
     ClearSearchMenuRect(144, 8, 96, 96);
 }

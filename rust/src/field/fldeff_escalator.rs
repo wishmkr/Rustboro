@@ -2,6 +2,9 @@
 //! metatiles under the player through a three-frame cycle.
 
 use crate::ffi::{CreateTask, DestroyTask, TaskFunc, set_task_data, task_data};
+use crate::field_camera::DrawWholeMapView;
+use crate::fieldmap::MapGridGetMetatileIdAt;
+use crate::fieldmap::MapGridSetMetatileIdAt;
 
 const ESCALATOR_STAGES: i16 = 3;
 const LAST_ESCALATOR_STAGE: i16 = ESCALATOR_STAGES - 1;
@@ -30,40 +33,21 @@ const ESCALATOR_2F_2: [i16; 3] = [0x2a8, 0x2aa, 0x2ac];
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static ESCALATOR_ANIM_TASK_ID: crate::global::Global<u8> = crate::global::Global::new(0);
 
-/// `MapGridGetMetatileIdAt` with this module's view of its types.
-#[inline]
-unsafe fn MapGridGetMetatileIdAt(a0: i32, a1: i32) -> i32 {
-    unsafe { crate::fieldmap::MapGridGetMetatileIdAt(a0, a1) }
-}
-/// `MapGridSetMetatileIdAt` with this module's view of its types.
-#[inline]
-unsafe fn MapGridSetMetatileIdAt(a0: i32, a1: i32, a2: u16) {
-    unsafe {
-        crate::fieldmap::MapGridSetMetatileIdAt(a0, a1, a2);
-    }
-}
-/// `DrawWholeMapView` with this module's view of its types.
-#[inline]
-unsafe fn DrawWholeMapView() {
-    unsafe {
-        crate::field_camera::DrawWholeMapView();
-    }
-}
 /// `PlayerGetDestCoords` with this module's view of its types.
 #[inline]
-unsafe fn PlayerGetDestCoords(a0: *mut i16, a1: *mut i16) {
-    unsafe {
+fn PlayerGetDestCoords(a0: crate::global::Loan<'_, i16>, a1: crate::global::Loan<'_, i16>) {
+    {
         crate::field_player_avatar::PlayerGetDestCoords(a0 as _, a1 as _);
     }
 }
 
 /// Advances whichever of the 3x3 tiles around the player currently shows
 /// this section's frame, leaving the others alone.
-unsafe fn set_escalator_metatile(task_id: u8, metatile_ids: &[i16; 3], metatile_masks: u16) {
-    let x = unsafe { task_data(task_id, T_PLAYER_X) } - 1;
-    let y = unsafe { task_data(task_id, T_PLAYER_Y) } - 1;
-    let stage = unsafe { task_data(task_id, T_TRANSITION_STAGE) };
-    let going_up = unsafe { task_data(task_id, T_GOING_UP) } != 0;
+fn set_escalator_metatile(task_id: u8, metatile_ids: &[i16; 3], metatile_masks: u16) {
+    let x = { task_data(task_id, T_PLAYER_X) } - 1;
+    let y = { task_data(task_id, T_PLAYER_Y) } - 1;
+    let stage = { task_data(task_id, T_TRANSITION_STAGE) };
+    let going_up = { task_data(task_id, T_GOING_UP) } != 0;
 
     // Going up walks the frame list in reverse. The stage is always 0..=2;
     // reducing it modulo 3 lets the compiler prove the indices in bounds so no
@@ -89,74 +73,108 @@ unsafe fn set_escalator_metatile(task_id: u8, metatile_ids: &[i16; 3], metatile_
         for j in 0..3i32 {
             let tile_x = i32::from(x) + j;
             let tile_y = i32::from(y) + i;
-            if unsafe { MapGridGetMetatileIdAt(tile_x, tile_y) } as i16 == looked_for {
-                unsafe { MapGridSetMetatileIdAt(tile_x, tile_y, metatile_masks | next as u16) };
+            if { MapGridGetMetatileIdAt(tile_x, tile_y) } as i16 == looked_for {
+                {
+                    MapGridSetMetatileIdAt(tile_x, tile_y, metatile_masks | next as u16)
+                };
             }
         }
     }
 }
 
-unsafe fn task_draw_escalator(task_id: u8) {
-    unsafe { set_task_data(task_id, T_DRAWING_ESCALATOR, 1) };
+fn task_draw_escalator(task_id: u8) {
+    {
+        set_task_data(task_id, T_DRAWING_ESCALATOR, 1)
+    };
 
     // One escalator section per frame, in sequence.
-    match unsafe { task_data(task_id, T_STATE) } {
-        0 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_1F_0, 0) },
-        1 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_1F_1, 0) },
-        2 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_1F_2, MAPGRID_IMPASSABLE) },
-        3 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_1F_3, 0) },
-        4 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_2F_0, MAPGRID_IMPASSABLE) },
-        5 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_2F_1, 0) },
-        6 => unsafe { set_escalator_metatile(task_id, &ESCALATOR_2F_2, 0) },
+    match { task_data(task_id, T_STATE) } {
+        0 => set_escalator_metatile(task_id, &ESCALATOR_1F_0, 0),
+        1 => set_escalator_metatile(task_id, &ESCALATOR_1F_1, 0),
+        2 => set_escalator_metatile(task_id, &ESCALATOR_1F_2, MAPGRID_IMPASSABLE),
+        3 => set_escalator_metatile(task_id, &ESCALATOR_1F_3, 0),
+        4 => set_escalator_metatile(task_id, &ESCALATOR_2F_0, MAPGRID_IMPASSABLE),
+        5 => set_escalator_metatile(task_id, &ESCALATOR_2F_1, 0),
+        6 => set_escalator_metatile(task_id, &ESCALATOR_2F_2, 0),
         _ => {}
     }
 
     // Eight states for seven sections, so there is one idle frame per cycle.
-    let state = (unsafe { task_data(task_id, T_STATE) } + 1) & 7;
-    unsafe { set_task_data(task_id, T_STATE, state) };
+    let state = ({ task_data(task_id, T_STATE) } + 1) & 7;
+    {
+        set_task_data(task_id, T_STATE, state)
+    };
 
     if state == 0 {
-        unsafe { DrawWholeMapView() };
-        let stage = (unsafe { task_data(task_id, T_TRANSITION_STAGE) } + 1) % ESCALATOR_STAGES;
-        unsafe { set_task_data(task_id, T_TRANSITION_STAGE, stage) };
-        unsafe { set_task_data(task_id, T_DRAWING_ESCALATOR, 0) };
+        {
+            DrawWholeMapView()
+        };
+        let stage = ({ task_data(task_id, T_TRANSITION_STAGE) } + 1) % ESCALATOR_STAGES;
+        {
+            set_task_data(task_id, T_TRANSITION_STAGE, stage)
+        };
+        {
+            set_task_data(task_id, T_DRAWING_ESCALATOR, 0)
+        };
     }
 }
 
-unsafe fn create_escalator_task(going_up: u16) -> u8 {
-    let task_id = unsafe { CreateTask(task_draw_escalator, 0) };
+fn create_escalator_task(going_up: u16) -> u8 {
+    let task_id = { CreateTask(task_draw_escalator, 0) };
 
     let mut x = 0i16;
     let mut y = 0i16;
-    unsafe { PlayerGetDestCoords(&raw mut x, &raw mut y) };
-    unsafe { set_task_data(task_id, T_PLAYER_X, x) };
-    unsafe { set_task_data(task_id, T_PLAYER_Y, y) };
-    unsafe { set_task_data(task_id, T_STATE, 0) };
-    unsafe { set_task_data(task_id, T_TRANSITION_STAGE, 0) };
-    unsafe { set_task_data(task_id, T_GOING_UP, going_up as i16) };
+    {
+        PlayerGetDestCoords(
+            crate::global::Loan::of(&mut x),
+            crate::global::Loan::of(&mut y),
+        )
+    };
+    {
+        set_task_data(task_id, T_PLAYER_X, x)
+    };
+    {
+        set_task_data(task_id, T_PLAYER_Y, y)
+    };
+    {
+        set_task_data(task_id, T_STATE, 0)
+    };
+    {
+        set_task_data(task_id, T_TRANSITION_STAGE, 0)
+    };
+    {
+        set_task_data(task_id, T_GOING_UP, going_up as i16)
+    };
 
-    unsafe { task_draw_escalator(task_id) };
+    {
+        task_draw_escalator(task_id)
+    };
     task_id
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StartEscalator(going_up: u8) {
-    let task_id = unsafe { create_escalator_task(u16::from(going_up)) };
-    unsafe { (ESCALATOR_ANIM_TASK_ID.as_ptr()).write_volatile(task_id) };
+pub fn StartEscalator(going_up: u8) {
+    let task_id = { create_escalator_task(u16::from(going_up)) };
+    {
+        ESCALATOR_ANIM_TASK_ID.write_volatile(task_id)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StopEscalator() {
-    let task_id = unsafe { (ESCALATOR_ANIM_TASK_ID.as_ptr().cast_const()).read_volatile() };
-    unsafe { DestroyTask(task_id) };
+pub fn StopEscalator() {
+    let task_id = { ESCALATOR_ANIM_TASK_ID.read_volatile() };
+    {
+        DestroyTask(task_id)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsEscalatorMoving() -> u8 {
-    let task_id = unsafe { (ESCALATOR_ANIM_TASK_ID.as_ptr().cast_const()).read_volatile() };
+pub fn IsEscalatorMoving() -> u8 {
+    let task_id = { ESCALATOR_ANIM_TASK_ID.read_volatile() };
     // Only stopped once a full cycle has finished on the last stage.
-    let finished = unsafe { task_data(task_id, T_DRAWING_ESCALATOR) } == 0
-        && unsafe { task_data(task_id, T_TRANSITION_STAGE) } == LAST_ESCALATOR_STAGE;
+    let finished = { task_data(task_id, T_DRAWING_ESCALATOR) } == 0 && {
+        task_data(task_id, T_TRANSITION_STAGE)
+    } == LAST_ESCALATOR_STAGE;
     u8::from(!finished)
 }
 

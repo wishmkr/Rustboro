@@ -17,12 +17,13 @@
 use crate::agb_main::gMain;
 use crate::bg::{ChangeBgY, HideBg, SetBgAttribute, ShowBg};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::event_data::{FlagGet, VarGet};
 use crate::gpu_regs::{SetGpuReg, SetGpuRegBits};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::menu::{DecompressAndCopyTileDataToVram, FreeTempTileDataBuffersIfPossible};
 use crate::overworld::Overworld_GetMapHeaderByGroupAndId;
 use crate::palette::{BeginNormalPaletteFade, gPaletteFade};
@@ -35,6 +36,8 @@ use crate::region_map::{
 };
 use crate::roamer::GetRoamerLocation;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::gSprites;
 use crate::sprite::{
     FreeAllSpritePalettes, FreeSpritePaletteByTag, FreeSpriteTilesByTag, ResetSpriteData,
@@ -47,54 +50,38 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `LoadBgTilemap` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTilemap(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTilemap(a0, a1 as _, a2, a3) }
+fn LoadBgTilemap(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTilemap(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadPokedexAreaMapGfx` with this module's view of its types.
 #[inline]
-fn LoadPokedexAreaMapGfx(a0: *mut PokedexAreaMapTemplate) {
-    unsafe {
-        crate::pokedex_area_region_map::LoadPokedexAreaMapGfx(a0 as _);
-    }
+fn LoadPokedexAreaMapGfx(a0: &crate::global::Global<PokedexAreaMapTemplate>) {
+    crate::pokedex_area_region_map::LoadPokedexAreaMapGfx(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -104,9 +91,9 @@ const tState: usize = 0;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct typeof___sPokedexAreaScreen_0_t {
-    pub callback: Option<unsafe fn()>,
-    pub prev: Option<unsafe fn()>,
-    pub next: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
+    pub prev: Option<fn()>,
+    pub next: Option<fn()>,
     pub state: u16,
     pub species: u16,
     pub overworldAreasWithMons: CArray<OverworldArea, 64>,
@@ -121,16 +108,19 @@ pub struct typeof___sPokedexAreaScreen_0_t {
     pub showingMarkers: u8,
     pub markerFlashCounter: u8,
     pub specialAreaRegionMapSectionIds: CArray<u16, 32>,
-    pub areaMarkerSprites: CArray<*mut Sprite, 32>,
+    pub areaMarkerSprites: CArray<crate::global::Link<Sprite>, 32>,
     pub numAreaMarkerSprites: u16,
     pub alteringCaveCounter: u16,
     pub alteringCaveId: u16,
-    pub screenSwitchState: *mut u8,
+    pub screenSwitchState: crate::global::Link<u8>,
     pub regionMap: RegionMap,
     pub charBuffer: CArray<u8, 64>,
-    pub areaUnknownSprites: CArray<*mut Sprite, 3>,
+    pub areaUnknownSprites: CArray<crate::global::Link<Sprite>, 3>,
     pub areaUnknownGraphicsBuffer: CArray<u8, 1536>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for typeof___sPokedexAreaScreen_0_t {}
 
 unsafe impl Sync for typeof___sPokedexAreaScreen_0_t {}
 
@@ -142,6 +132,9 @@ pub struct OverworldArea {
     pub mapNum: u8,
     pub regionMapSectionId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for OverworldArea {}
 
 unsafe impl Sync for OverworldArea {}
 
@@ -233,8 +226,8 @@ static sSpeciesHiddenFromAreaScreen: Table<CArray<u16, 1>> =
     Table((&raw const crate::data::pokedex_area_screen::sSpeciesHiddenFromAreaScreen).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokedexAreaScreen: crate::global::Global<*mut typeof___sPokedexAreaScreen_0_t> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokedexAreaScreen: crate::global::Slot<typeof___sPokedexAreaScreen_0_t> =
+    crate::global::Slot::new();
 static CreateAreaMarkerSprites_x: crate::global::Global<i16> = crate::global::Global::new(0);
 static CreateAreaMarkerSprites_y: crate::global::Global<i16> = crate::global::Global::new(0);
 static CreateAreaMarkerSprites_i: crate::global::Global<i16> = crate::global::Global::new(0);
@@ -244,31 +237,27 @@ static CreateAreaMarkerSprites_numSprites: crate::global::Global<i16> =
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-unsafe fn ResetDrawAreaGlowState() {
-    (*crate::gl!(sPokedexAreaScreen)).drawAreaGlowState = 0;
+fn ResetDrawAreaGlowState() {
+    crate::gl!((sPokedexAreaScreen.r()).drawAreaGlowState = 0);
 }
-unsafe fn DrawAreaGlow() -> u8 {
-    match (*crate::gl!(sPokedexAreaScreen)).drawAreaGlowState {
+fn DrawAreaGlow() -> u8 {
+    match crate::gl!((sPokedexAreaScreen.r()).drawAreaGlowState) {
         0 => {
-            FindMapsWithMon((*crate::gl!(sPokedexAreaScreen)).species);
+            FindMapsWithMon(crate::gl!((sPokedexAreaScreen.r()).species));
         }
         1 => {
             BuildAreaGlowTilemap();
@@ -276,16 +265,15 @@ unsafe fn DrawAreaGlow() -> u8 {
         2 => {
             DecompressAndCopyTileDataToVram(
                 2,
-                sAreaGlow_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sAreaGlow_Gfx).link().cast(),
                 0,
                 0,
                 0,
             );
             LoadBgTilemap(
                 2,
-                (*crate::gl!(sPokedexAreaScreen))
-                    .areaGlowTilemap
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sPokedexAreaScreen.r()).areaGlowTilemap[0]))
+                    .cast(),
                 1280,
                 0,
             );
@@ -293,14 +281,14 @@ unsafe fn DrawAreaGlow() -> u8 {
         3 => {
             if FreeTempTileDataBuffersIfPossible() == 0 {
                 CpuSet(
-                    sAreaGlow_Pal.as_ptr().cast_mut() as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[160] as *mut c_void,
+                    crate::global::Rom::of(&*sAreaGlow_Pal).link().cast(),
+                    crate::global::Loan::to(
+                        crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[160]),
+                    )
+                    .cast(),
                     0x4000008,
                 );
-                (*crate::gl!(sPokedexAreaScreen)).drawAreaGlowState += 1;
+                crate::gl!((sPokedexAreaScreen.r()).drawAreaGlowState += 1);
             }
             return TRUE;
         }
@@ -311,21 +299,21 @@ unsafe fn DrawAreaGlow() -> u8 {
             return FALSE;
         }
     }
-    (*crate::gl!(sPokedexAreaScreen)).drawAreaGlowState += 1;
+    crate::gl!((sPokedexAreaScreen.r()).drawAreaGlowState += 1);
     TRUE
 }
-unsafe fn FindMapsWithMon(species: u16) {
+fn FindMapsWithMon(species: u16) {
     let mut i: u16 = 0;
-    let mut roamer: *mut Roamer = null_mut();
-    (*crate::gl!(sPokedexAreaScreen)).alteringCaveCounter = 0;
-    (*crate::gl!(sPokedexAreaScreen)).alteringCaveId = VarGet(VAR_ALTERING_CAVE_WILD_SET);
-    if (*crate::gl!(sPokedexAreaScreen)).alteringCaveId >= NUM_ALTERING_CAVE_TABLES {
-        (*crate::gl!(sPokedexAreaScreen)).alteringCaveId = 0;
+    let mut roamer: &crate::global::Global<Roamer> = crate::global::nothing();
+    crate::gl!((sPokedexAreaScreen.r()).alteringCaveCounter = 0);
+    crate::gl!((sPokedexAreaScreen.r()).alteringCaveId = VarGet(VAR_ALTERING_CAVE_WILD_SET));
+    if crate::gl!((sPokedexAreaScreen.r()).alteringCaveId) >= NUM_ALTERING_CAVE_TABLES {
+        crate::gl!((sPokedexAreaScreen.r()).alteringCaveId = 0);
     }
-    roamer = &raw mut (*crate::gl!(gSaveBlock1Ptr)).roamer;
-    if species != (*roamer).species {
-        (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas = 0;
-        (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas = 0;
+    roamer = crate::gl!(&(crate::save_blocks::save1()).roamer);
+    if species != crate::gl!(roamer.species) {
+        crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas = 0);
+        crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas = 0);
         for i in 0..1u16 {
             if sSpeciesHiddenFromAreaScreen[i] == species {
                 return;
@@ -347,42 +335,49 @@ unsafe fn FindMapsWithMon(species: u16) {
             i += 1;
         }
         i = 0;
-        while (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-            .cast::<CArray<WildPokemonHeader, 0>>())[i]
+        while (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+            &crate::data::wild_encounter::gWildMonHeaders,
+        ))[i]
             .mapGroup
             != 255
         {
             if MapHasSpecies(
-                (&raw const (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                    .cast::<CArray<WildPokemonHeader, 0>>())[i])
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                        &crate::data::wild_encounter::gWildMonHeaders,
+                    ))[i],
+                )
+                .link()
+                .r(),
                 species,
             ) != 0
             {
-                match (*(&raw const crate::data::wild_encounter::gWildMonHeaders).cast::<CArray<
-                    WildPokemonHeader,
-                    0,
-                >>(
+                match (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                    &crate::data::wild_encounter::gWildMonHeaders,
                 ))[i]
                     .mapGroup
                 {
                     0 => {
                         SetAreaHasMon(
-                            (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+                            (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                                &crate::data::wild_encounter::gWildMonHeaders,
+                            ))[i]
                                 .mapGroup as u16,
-                            (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+                            (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                                &crate::data::wild_encounter::gWildMonHeaders,
+                            ))[i]
                                 .mapNum as u16,
                         );
                     }
                     24 | 26 => {
                         SetSpecialMapHasMon(
-                            (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+                            (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                                &crate::data::wild_encounter::gWildMonHeaders,
+                            ))[i]
                                 .mapGroup as u16,
-                            (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+                            (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                                &crate::data::wild_encounter::gWildMonHeaders,
+                            ))[i]
                                 .mapNum as u16,
                         );
                     }
@@ -392,43 +387,57 @@ unsafe fn FindMapsWithMon(species: u16) {
             i += 1;
         }
     } else {
-        (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas = 0;
-        if (*roamer).active != 0 {
+        crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas = 0);
+        if crate::gl!(roamer.active) != 0 {
             GetRoamerLocation(
-                &raw mut (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[0].mapGroup,
-                &raw mut (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[0].mapNum,
+                crate::global::Loan::to(crate::gl!(
+                    &(sPokedexAreaScreen.r()).overworldAreasWithMons[0].mapGroup
+                )),
+                crate::global::Loan::to(crate::gl!(
+                    &(sPokedexAreaScreen.r()).overworldAreasWithMons[0].mapNum
+                )),
             );
-            (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[0].regionMapSectionId =
-                (*Overworld_GetMapHeaderByGroupAndId(
-                    (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[0].mapGroup as u16,
-                    (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[0].mapNum as u16,
-                ))
-                .regionMapSectionId as u16;
-            (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas = 1;
+            crate::gl!(
+                (sPokedexAreaScreen.r()).overworldAreasWithMons[0].regionMapSectionId =
+                    (*Overworld_GetMapHeaderByGroupAndId(
+                        crate::gl!((sPokedexAreaScreen.r()).overworldAreasWithMons[0].mapGroup)
+                            as u16,
+                        crate::gl!((sPokedexAreaScreen.r()).overworldAreasWithMons[0].mapNum)
+                            as u16,
+                    ))
+                    .regionMapSectionId as u16
+            );
+            crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas = 1);
         } else {
-            (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas = 0;
+            crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas = 0);
         }
     }
 }
-unsafe fn SetAreaHasMon(mapGroup: u16, mapNum: u16) {
-    if (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas < MAX_AREA_HIGHLIGHTS {
-        (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons
-            [(*crate::gl!(sPokedexAreaScreen)).numOverworldAreas]
-            .mapGroup = mapGroup as u8;
-        (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons
-            [(*crate::gl!(sPokedexAreaScreen)).numOverworldAreas]
-            .mapNum = mapNum as u8;
-        (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons
-            [(*crate::gl!(sPokedexAreaScreen)).numOverworldAreas]
-            .regionMapSectionId = CorrectSpecialMapSecId(
-            (*Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)).regionMapSectionId as u16,
+fn SetAreaHasMon(mapGroup: u16, mapNum: u16) {
+    if crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas) < MAX_AREA_HIGHLIGHTS {
+        crate::gl!(
+            (sPokedexAreaScreen.r()).overworldAreasWithMons
+                [crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas)]
+            .mapGroup = mapGroup as u8
         );
-        (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas += 1;
+        crate::gl!(
+            (sPokedexAreaScreen.r()).overworldAreasWithMons
+                [crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas)]
+            .mapNum = mapNum as u8
+        );
+        crate::gl!(
+            (sPokedexAreaScreen.r()).overworldAreasWithMons
+                [crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas)]
+            .regionMapSectionId = CorrectSpecialMapSecId(
+                (*Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)).regionMapSectionId as u16,
+            )
+        );
+        crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas += 1);
     }
 }
-unsafe fn SetSpecialMapHasMon(mapGroup: u16, mapNum: u16) {
+fn SetSpecialMapHasMon(mapGroup: u16, mapNum: u16) {
     let mut i: i32 = 0;
-    if (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas < MAX_AREA_MARKERS {
+    if crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) < MAX_AREA_MARKERS {
         let regionMapSectionId: u16 = GetRegionMapSectionId(mapGroup as u8, mapNum as u8);
         if regionMapSectionId < MAPSEC_NONE {
             for i in 0..3i32 {
@@ -444,47 +453,39 @@ unsafe fn SetSpecialMapHasMon(mapGroup: u16, mapNum: u16) {
                 i += 1;
             }
             i = 0;
-            while i < (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas as i32 {
-                if (*crate::gl!(sPokedexAreaScreen)).specialAreaRegionMapSectionIds[i]
+            while i < crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) as i32 {
+                if crate::gl!((sPokedexAreaScreen.r()).specialAreaRegionMapSectionIds[i])
                     == regionMapSectionId
                 {
                     break;
                 }
                 i += 1;
             }
-            if i == (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas as i32 {
-                (*crate::gl!(sPokedexAreaScreen)).specialAreaRegionMapSectionIds[i] =
-                    regionMapSectionId;
-                (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas += 1;
+            if i == crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) as i32 {
+                crate::gl!(
+                    (sPokedexAreaScreen.r()).specialAreaRegionMapSectionIds[i] = regionMapSectionId
+                );
+                crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas += 1);
             }
         }
     }
 }
-unsafe fn GetRegionMapSectionId(mapGroup: u8, mapNum: u8) -> u16 {
+fn GetRegionMapSectionId(mapGroup: u8, mapNum: u8) -> u16 {
     (*Overworld_GetMapHeaderByGroupAndId(mapGroup as u16, mapNum as u16)).regionMapSectionId as u16
 }
-unsafe fn MapHasSpecies(info: *mut WildPokemonHeader, species: u16) -> u8 {
-    if GetRegionMapSectionId((*info).mapGroup, (*info).mapNum) == MAPSEC_ALTERING_CAVE {
-        (*crate::gl!(sPokedexAreaScreen)).alteringCaveCounter += 1;
-        if (*crate::gl!(sPokedexAreaScreen)).alteringCaveCounter as i32
-            != (*crate::gl!(sPokedexAreaScreen)).alteringCaveId as i32 + 1
+fn MapHasSpecies(info: &crate::global::Global<WildPokemonHeader>, species: u16) -> u8 {
+    if GetRegionMapSectionId(crate::gl!(info.mapGroup), crate::gl!(info.mapNum))
+        == MAPSEC_ALTERING_CAVE
+    {
+        crate::gl!((sPokedexAreaScreen.r()).alteringCaveCounter += 1);
+        if crate::gl!((sPokedexAreaScreen.r()).alteringCaveCounter) as i32
+            != crate::gl!((sPokedexAreaScreen.r()).alteringCaveId) as i32 + 1
         {
             return FALSE;
         }
     }
-    if MonListHasSpecies((*info).landMonsInfo, species, NUM_LAND_MONS_ENCOUNTER_SLOTS) != 0 {
-        return TRUE;
-    }
     if MonListHasSpecies(
-        (*info).waterMonsInfo,
-        species,
-        NUM_WATER_MONS_ENCOUNTER_SLOTS,
-    ) != 0
-    {
-        return TRUE;
-    }
-    if MonListHasSpecies(
-        (*info).fishingMonsInfo,
+        crate::gl!(info.landMonsInfo),
         species,
         NUM_LAND_MONS_ENCOUNTER_SLOTS,
     ) != 0
@@ -492,7 +493,23 @@ unsafe fn MapHasSpecies(info: *mut WildPokemonHeader, species: u16) -> u8 {
         return TRUE;
     }
     if MonListHasSpecies(
-        (*info).rockSmashMonsInfo,
+        crate::gl!(info.waterMonsInfo),
+        species,
+        NUM_WATER_MONS_ENCOUNTER_SLOTS,
+    ) != 0
+    {
+        return TRUE;
+    }
+    if MonListHasSpecies(
+        crate::gl!(info.fishingMonsInfo),
+        species,
+        NUM_LAND_MONS_ENCOUNTER_SLOTS,
+    ) != 0
+    {
+        return TRUE;
+    }
+    if MonListHasSpecies(
+        crate::gl!(info.rockSmashMonsInfo),
         species,
         NUM_ROCK_SMASH_MONS_ENCOUNTER_SLOTS,
     ) != 0
@@ -501,31 +518,36 @@ unsafe fn MapHasSpecies(info: *mut WildPokemonHeader, species: u16) -> u8 {
     }
     FALSE
 }
-unsafe fn MonListHasSpecies(info: *mut WildPokemonInfo, species: u16, size: u16) -> u8 {
+fn MonListHasSpecies(
+    info: crate::global::Loan<'_, WildPokemonInfo>,
+    species: u16,
+    size: u16,
+) -> u8 {
     if !info.is_null() {
         for i in 0..size {
-            if (*(*info).wildPokemon.at(i)).species == species {
+            if crate::gl!(((*info).wildPokemon.at(i).r()).species) == species {
                 return TRUE;
             }
         }
     }
     FALSE
 }
-unsafe fn BuildAreaGlowTilemap() {
+fn BuildAreaGlowTilemap() {
     let mut j: u16 = 0;
     for i in 0..640u16 {
-        (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] = 0;
+        crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] = 0);
     }
     let mut i: u16 = 0;
-    while i < (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas {
+    while i < crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas) {
         j = 0;
         for y in 0..AREA_SCREEN_HEIGHT {
             for x in 0..(AREA_SCREEN_WIDTH as u16) {
                 if GetRegionMapSecIdAt(x, y)
-                    == (*crate::gl!(sPokedexAreaScreen)).overworldAreasWithMons[i]
-                        .regionMapSectionId
+                    == crate::gl!(
+                        (sPokedexAreaScreen.r()).overworldAreasWithMons[i].regionMapSectionId
+                    )
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j] = GLOW_FULL;
+                    crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j] = GLOW_FULL);
                 }
                 j += 1;
             }
@@ -535,176 +557,200 @@ unsafe fn BuildAreaGlowTilemap() {
     j = 0;
     for y in 0..AREA_SCREEN_HEIGHT {
         for x in 0..(AREA_SCREEN_WIDTH as u16) {
-            if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j] == GLOW_FULL {
+            if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j]) == GLOW_FULL {
                 if x != 0
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j as i32 - 1] != GLOW_FULL
+                    && crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - 1])
+                        != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j as i32 - 1] |= GLOW_EDGE_L;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - 1] |= GLOW_EDGE_L
+                    );
                 }
                 if x != 31
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j as i32 + 1] != GLOW_FULL
+                    && crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + 1])
+                        != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j as i32 + 1] |= 1;
+                    crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + 1] |= 1);
                 }
                 if y != 0
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - AREA_SCREEN_WIDTH]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH] |= GLOW_EDGE_T;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - AREA_SCREEN_WIDTH] |=
+                            GLOW_EDGE_T
+                    );
                 }
                 if y != 19
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 + AREA_SCREEN_WIDTH]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + AREA_SCREEN_WIDTH]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 + AREA_SCREEN_WIDTH] |= GLOW_EDGE_B;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + AREA_SCREEN_WIDTH] |=
+                            GLOW_EDGE_B
+                    );
                 }
                 if x != 0
                     && y != 0
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH - 1]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - AREA_SCREEN_WIDTH - 1]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH - 1] |= GLOW_CORNER_TL;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap
+                            [j as i32 - AREA_SCREEN_WIDTH - 1] |= GLOW_CORNER_TL
+                    );
                 }
                 if x != 31
                     && y != 0
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH + 1]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 - AREA_SCREEN_WIDTH + 1]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 - AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_TR;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap
+                            [j as i32 - AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_TR
+                    );
                 }
                 if x != 0
                     && y != 19
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 + AREA_SCREEN_WIDTH - 1]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + AREA_SCREEN_WIDTH - 1]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[j as i32 + 32 - 1] |= 32;
+                    crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + 32 - 1] |= 32);
                 }
                 if x != 31
                     && y != 19
-                    && (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 + AREA_SCREEN_WIDTH + 1]
-                        != GLOW_FULL
+                    && crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap[j as i32 + AREA_SCREEN_WIDTH + 1]
+                    ) != GLOW_FULL
                 {
-                    (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap
-                        [j as i32 + AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_BR;
+                    crate::gl!(
+                        (sPokedexAreaScreen.r()).areaGlowTilemap
+                            [j as i32 + AREA_SCREEN_WIDTH + 1] |= GLOW_CORNER_BR
+                    );
                 }
             }
             j += 1;
         }
     }
     for i in 0..640u16 {
-        if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] == GLOW_FULL {
-            (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] = GLOW_TILE_FULL;
-            (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] |= 40960;
-        } else if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] != 0 {
-            if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] as i32 & GLOW_EDGE_L as i32 != 0
+        if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) == GLOW_FULL {
+            crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] = GLOW_TILE_FULL);
+            crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] |= 40960);
+        } else if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) != 0 {
+            if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) as i32 & GLOW_EDGE_L as i32
+                != 0
             {
-                (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] &= 65487;
+                crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] &= 65487);
             }
-            if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] as i32 & GLOW_EDGE_R != 0 {
-                (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] &= 65343;
+            if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) as i32 & GLOW_EDGE_R != 0 {
+                crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] &= 65343);
             }
-            if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] as i32 & GLOW_EDGE_T as i32 != 0
+            if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) as i32 & GLOW_EDGE_T as i32
+                != 0
             {
-                (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] &= 65455;
+                crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] &= 65455);
             }
-            if (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] as i32 & GLOW_EDGE_B as i32 != 0
+            if crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i]) as i32 & GLOW_EDGE_B as i32
+                != 0
             {
-                (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] &= 65375;
+                crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] &= 65375);
             }
-            (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] = sAreaGlowTilemapMapping
-                [(*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i]]
-                as u16;
-            (*crate::gl!(sPokedexAreaScreen)).areaGlowTilemap[i] |= 40960;
+            crate::gl!(
+                (sPokedexAreaScreen.r()).areaGlowTilemap[i] = sAreaGlowTilemapMapping
+                    [crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i])]
+                    as u16
+            );
+            crate::gl!((sPokedexAreaScreen.r()).areaGlowTilemap[i] |= 40960);
         }
     }
 }
-unsafe fn StartAreaGlow() {
-    if (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas != 0
-        && (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas == 0
+fn StartAreaGlow() {
+    if crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) != 0
+        && crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas) == 0
     {
-        (*crate::gl!(sPokedexAreaScreen)).showingMarkers = TRUE;
+        crate::gl!((sPokedexAreaScreen.r()).showingMarkers = TRUE);
     } else {
-        (*crate::gl!(sPokedexAreaScreen)).showingMarkers = FALSE;
+        crate::gl!((sPokedexAreaScreen.r()).showingMarkers = FALSE);
     }
-    (*crate::gl!(sPokedexAreaScreen)).markerTimer = 0;
-    (*crate::gl!(sPokedexAreaScreen)).glowTimer = 0;
-    (*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgLo = 0;
-    (*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgHi = 64;
-    (*crate::gl!(sPokedexAreaScreen)).markerFlashCounter = 1;
+    crate::gl!((sPokedexAreaScreen.r()).markerTimer = 0);
+    crate::gl!((sPokedexAreaScreen.r()).glowTimer = 0);
+    crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgLo = 0);
+    crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgHi = 64);
+    crate::gl!((sPokedexAreaScreen.r()).markerFlashCounter = 1);
     SetGpuReg(REG_OFFSET_BLDCNT, 16196);
     SetGpuReg(REG_OFFSET_BLDALPHA, 4096);
     DoAreaGlow();
 }
-unsafe fn DoAreaGlow() {
+fn DoAreaGlow() {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     let mut i: u16 = 0;
-    if (*crate::gl!(sPokedexAreaScreen)).showingMarkers == 0 {
-        if (*crate::gl!(sPokedexAreaScreen)).markerTimer == 0 {
-            (*crate::gl!(sPokedexAreaScreen)).glowTimer += 1;
-            if (*crate::gl!(sPokedexAreaScreen)).glowTimer as i32 & 1 != 0 {
-                (*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgLo =
-                    ((*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgLo + 4) & 0x7f;
+    if crate::gl!((sPokedexAreaScreen.r()).showingMarkers) == 0 {
+        if crate::gl!((sPokedexAreaScreen.r()).markerTimer) == 0 {
+            crate::gl!((sPokedexAreaScreen.r()).glowTimer += 1);
+            if crate::gl!((sPokedexAreaScreen.r()).glowTimer) as i32 & 1 != 0 {
+                crate::gl!(
+                    (sPokedexAreaScreen.r()).areaShadeBldArgLo =
+                        (crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgLo) + 4) & 0x7f
+                );
             } else {
-                (*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgHi =
-                    ((*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgHi + 4) & 0x7f;
+                crate::gl!(
+                    (sPokedexAreaScreen.r()).areaShadeBldArgHi =
+                        (crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgHi) + 4) & 0x7f
+                );
             }
-            x = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                [(*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgLo]
+            x = ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                [crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgLo)]
                 >> 4) as u16;
-            y = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                [(*crate::gl!(sPokedexAreaScreen)).areaShadeBldArgHi]
+            y = ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                [crate::gl!((sPokedexAreaScreen.r()).areaShadeBldArgHi)]
                 >> 4) as u16;
             SetGpuReg(REG_OFFSET_BLDALPHA, y << 8 | x);
-            (*crate::gl!(sPokedexAreaScreen)).markerTimer = 0;
-            if (*crate::gl!(sPokedexAreaScreen)).glowTimer == 64 {
-                (*crate::gl!(sPokedexAreaScreen)).glowTimer = 0;
-                if (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas != 0 {
-                    (*crate::gl!(sPokedexAreaScreen)).showingMarkers = TRUE;
+            crate::gl!((sPokedexAreaScreen.r()).markerTimer = 0);
+            if crate::gl!((sPokedexAreaScreen.r()).glowTimer) == 64 {
+                crate::gl!((sPokedexAreaScreen.r()).glowTimer = 0);
+                if crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) != 0 {
+                    crate::gl!((sPokedexAreaScreen.r()).showingMarkers = TRUE);
                 }
             }
         } else {
-            (*crate::gl!(sPokedexAreaScreen)).markerTimer -= 1;
+            crate::gl!((sPokedexAreaScreen.r()).markerTimer -= 1);
         }
     } else {
-        (*crate::gl!(sPokedexAreaScreen)).markerTimer += 1;
-        if (*crate::gl!(sPokedexAreaScreen)).markerTimer > 12 {
-            (*crate::gl!(sPokedexAreaScreen)).markerTimer = 0;
-            (*crate::gl!(sPokedexAreaScreen)).markerFlashCounter += 1;
+        crate::gl!((sPokedexAreaScreen.r()).markerTimer += 1);
+        if crate::gl!((sPokedexAreaScreen.r()).markerTimer) > 12 {
+            crate::gl!((sPokedexAreaScreen.r()).markerTimer = 0);
+            crate::gl!((sPokedexAreaScreen.r()).markerFlashCounter += 1);
             i = 0;
-            while i < (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas {
-                (*(*crate::gl!(sPokedexAreaScreen)).areaMarkerSprites[i])
-                    .set_invisible((*crate::gl!(sPokedexAreaScreen)).markerFlashCounter as u16 & 1);
+            while i < crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) {
+                (*crate::gl!((sPokedexAreaScreen.r()).areaMarkerSprites[i])).set_invisible(
+                    crate::gl!((sPokedexAreaScreen.r()).markerFlashCounter) as u16 & 1,
+                );
                 i += 1;
             }
-            if (*crate::gl!(sPokedexAreaScreen)).markerFlashCounter > 4 {
-                (*crate::gl!(sPokedexAreaScreen)).markerFlashCounter = 1;
-                if (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas != 0 {
-                    (*crate::gl!(sPokedexAreaScreen)).showingMarkers = FALSE;
+            if crate::gl!((sPokedexAreaScreen.r()).markerFlashCounter) > 4 {
+                crate::gl!((sPokedexAreaScreen.r()).markerFlashCounter = 1);
+                if crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas) != 0 {
+                    crate::gl!((sPokedexAreaScreen.r()).showingMarkers = FALSE);
                 }
             }
         }
     }
 }
-pub unsafe fn ShowPokedexAreaScreen(species: u16, screenSwitchState: *mut u8) {
-    crate::gl!(sPokedexAreaScreen = AllocZeroed(5564) as *mut typeof___sPokedexAreaScreen_0_t);
-    (*crate::gl!(sPokedexAreaScreen)).species = species;
-    (*crate::gl!(sPokedexAreaScreen)).screenSwitchState = screenSwitchState;
+pub fn ShowPokedexAreaScreen(species: u16, mut screenSwitchState: crate::global::Link<u8>) {
+    sPokedexAreaScreen.alloc_zeroed(5564);
+    crate::gl!((sPokedexAreaScreen.r()).species = species);
+    crate::gl!((sPokedexAreaScreen.r()).screenSwitchState = screenSwitchState);
     *screenSwitchState = 0;
     let taskId: u8 = CreateTask(Some(Task_ShowPokedexAreaScreen), 0);
     task_set(taskId, tState, 0);
 }
-pub(crate) unsafe fn Task_ShowPokedexAreaScreen(taskId: u8) {
+pub(crate) fn Task_ShowPokedexAreaScreen(taskId: u8) {
     match task_get(taskId, tState) {
         0 => {
             ResetSpriteData();
@@ -715,9 +761,9 @@ pub(crate) unsafe fn Task_ShowPokedexAreaScreen(taskId: u8) {
         }
         1 => {
             SetBgAttribute(3, BG_ATTR_CHARBASEINDEX, 3);
-            LoadPokedexAreaMapGfx((&raw const *sPokedexAreaMapTemplate).cast_mut());
+            LoadPokedexAreaMapGfx(crate::global::Rom::of(&*sPokedexAreaMapTemplate).link().r());
             StringFill(
-                (*crate::gl!(sPokedexAreaScreen)).charBuffer.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sPokedexAreaScreen.r()).charBuffer[0])),
                 CHAR_SPACE,
                 16,
             );
@@ -737,7 +783,7 @@ pub(crate) unsafe fn Task_ShowPokedexAreaScreen(taskId: u8) {
             }
         }
         5 => {
-            ShowRegionMapForPokedexAreaScreen(&raw mut (*crate::gl!(sPokedexAreaScreen)).regionMap);
+            ShowRegionMapForPokedexAreaScreen(crate::gl!(&(sPokedexAreaScreen.r()).regionMap));
             CreateRegionMapPlayerIcon(1, 1);
             PokedexAreaScreen_UpdateRegionMapVariablesAndVideoRegs(0, -8);
         }
@@ -769,7 +815,7 @@ pub(crate) unsafe fn Task_ShowPokedexAreaScreen(taskId: u8) {
     }
     task_set(taskId, tState, task_get(taskId, tState) + 1);
 }
-pub(crate) unsafe fn Task_HandlePokedexAreaScreenInput(taskId: u8) {
+pub(crate) fn Task_HandlePokedexAreaScreenInput(taskId: u8) {
     DoAreaGlow();
     'l1: {
         let sw1: i16 = task_get(taskId, tState);
@@ -780,7 +826,7 @@ pub(crate) unsafe fn Task_HandlePokedexAreaScreenInput(taskId: u8) {
             task_set(taskId, tState, 0);
         }
         if fall || sw1 == 0 {
-            if (*gPaletteFade.as_ptr()).active() != 0 {
+            if crate::gl!(gPaletteFade.active()) != 0 {
                 return;
             }
             break 'l1;
@@ -791,7 +837,8 @@ pub(crate) unsafe fn Task_HandlePokedexAreaScreenInput(taskId: u8) {
                 PlaySE(SE_PC_OFF);
             } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0
                 || crate::gl!(gMain.newKeys) as i32 & R_BUTTON != 0
-                    && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR
+                    && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+                        == OPTIONS_BUTTON_MODE_LR
             {
                 task_set(taskId, 1, 2);
                 PlaySE(SE_DEX_PAGE);
@@ -805,149 +852,156 @@ pub(crate) unsafe fn Task_HandlePokedexAreaScreenInput(taskId: u8) {
             break 'l1;
         }
         if sw1 == 3 {
-            if (*gPaletteFade.as_ptr()).active() != 0 {
+            if crate::gl!(gPaletteFade.active()) != 0 {
                 return;
             }
             DestroyAreaScreenSprites();
-            *(*crate::gl!(sPokedexAreaScreen)).screenSwitchState = task_get(taskId, 1) as u8;
+            *crate::gl!((sPokedexAreaScreen.r()).screenSwitchState) = task_get(taskId, 1) as u8;
             ResetPokedexAreaMapBg();
             DestroyTask(taskId);
             FreePokedexAreaMapBgNum();
-            Free(crate::gl!(sPokedexAreaScreen) as *mut c_void);
-            crate::gl!(sPokedexAreaScreen = null_mut());
+            Free(sPokedexAreaScreen.link().cast());
+            sPokedexAreaScreen.clear();
             return;
         }
     }
     task_set(taskId, tState, task_get(taskId, tState) + 1);
 }
-unsafe fn ResetPokedexAreaMapBg() {
+fn ResetPokedexAreaMapBg() {
     SetBgAttribute(3, BG_ATTR_CHARBASEINDEX, 0);
     SetBgAttribute(3, BG_ATTR_PALETTEMODE, 0);
 }
-unsafe fn CreateAreaMarkerSprites() {
+fn CreateAreaMarkerSprites() {
     let mut spriteId: u8 = 0;
-    LoadSpriteSheet((&raw const *sAreaMarkerSpriteSheet).cast_mut());
-    LoadSpritePalette((&raw const *sAreaMarkerSpritePalette).cast_mut());
+    LoadSpriteSheet(crate::global::Rom::of(&*sAreaMarkerSpriteSheet).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sAreaMarkerSpritePalette).link());
     CreateAreaMarkerSprites_numSprites.set(0);
     CreateAreaMarkerSprites_i.set(0);
     while (CreateAreaMarkerSprites_i.get() as i32)
-        < (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas as i32
+        < crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) as i32
     {
-        CreateAreaMarkerSprites_mapSecId.set(
-            (*crate::gl!(sPokedexAreaScreen)).specialAreaRegionMapSectionIds
-                [CreateAreaMarkerSprites_i.get()] as i16,
-        );
+        CreateAreaMarkerSprites_mapSecId.set(crate::gl!(
+            (sPokedexAreaScreen.r()).specialAreaRegionMapSectionIds
+                [CreateAreaMarkerSprites_i.get()]
+        ) as i16);
         CreateAreaMarkerSprites_x.set(
-            8 * ((*(&raw const crate::data::region_map::gRegionMapEntries)
-                .cast::<CArray<RegionMapLocation, 0>>())[CreateAreaMarkerSprites_mapSecId.get()]
+            8 * ((*crate::c::view::<CArray<RegionMapLocation, 0>, _>(
+                &crate::data::region_map::gRegionMapEntries,
+            ))[CreateAreaMarkerSprites_mapSecId.get()]
             .x as i16
                 + 1)
                 + 4,
         );
         CreateAreaMarkerSprites_y.set(
-            8 * (*(&raw const crate::data::region_map::gRegionMapEntries)
-                .cast::<CArray<RegionMapLocation, 0>>())[CreateAreaMarkerSprites_mapSecId.get()]
+            8 * (*crate::c::view::<CArray<RegionMapLocation, 0>, _>(
+                &crate::data::region_map::gRegionMapEntries,
+            ))[CreateAreaMarkerSprites_mapSecId.get()]
             .y as i16
                 + 28,
         );
         CreateAreaMarkerSprites_x.set(
             CreateAreaMarkerSprites_x.get()
-                + (4 * ((*(&raw const crate::data::region_map::gRegionMapEntries).cast::<CArray<
-                    RegionMapLocation,
-                    0,
-                >>(
+                + (4 * ((*crate::c::view::<CArray<RegionMapLocation, 0>, _>(
+                    &crate::data::region_map::gRegionMapEntries,
                 ))[CreateAreaMarkerSprites_mapSecId.get()]
                 .width as i16
                     - 1)),
         );
         CreateAreaMarkerSprites_y.set(
             CreateAreaMarkerSprites_y.get()
-                + (4 * ((*(&raw const crate::data::region_map::gRegionMapEntries).cast::<CArray<
-                    RegionMapLocation,
-                    0,
-                >>(
+                + (4 * ((*crate::c::view::<CArray<RegionMapLocation, 0>, _>(
+                    &crate::data::region_map::gRegionMapEntries,
                 ))[CreateAreaMarkerSprites_mapSecId.get()]
                 .height as i16
                     - 1)),
         );
         spriteId = CreateSprite(
-            (&raw const *sAreaMarkerSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sAreaMarkerSpriteTemplate),
             CreateAreaMarkerSprites_x.get(),
             CreateAreaMarkerSprites_y.get(),
             0,
         );
         if spriteId != MAX_SPRITES {
-            (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-            (*crate::gl!(sPokedexAreaScreen)).areaMarkerSprites[{
-                let t1 = CreateAreaMarkerSprites_numSprites.get();
-                CreateAreaMarkerSprites_numSprites
-                    .set(CreateAreaMarkerSprites_numSprites.get() + 1);
-                t1
-            }] = crate::gl!(&raw gSprites[spriteId]);
+            crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+            crate::gl!(
+                (sPokedexAreaScreen.r()).areaMarkerSprites[{
+                    let t1 = CreateAreaMarkerSprites_numSprites.get();
+                    CreateAreaMarkerSprites_numSprites
+                        .set(CreateAreaMarkerSprites_numSprites.get() + 1);
+                    t1
+                }] = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+            );
         }
         CreateAreaMarkerSprites_i.set(CreateAreaMarkerSprites_i.get() + 1);
     }
-    (*crate::gl!(sPokedexAreaScreen)).numAreaMarkerSprites =
-        CreateAreaMarkerSprites_numSprites.get() as u16;
+    crate::gl!(
+        (sPokedexAreaScreen.r()).numAreaMarkerSprites =
+            CreateAreaMarkerSprites_numSprites.get() as u16
+    );
 }
-unsafe fn DestroyAreaScreenSprites() {
+fn DestroyAreaScreenSprites() {
     FreeSpriteTilesByTag(TAG_AREA_MARKER);
     FreeSpritePaletteByTag(TAG_AREA_MARKER);
     let mut i: u16 = 0;
-    while i < (*crate::gl!(sPokedexAreaScreen)).numAreaMarkerSprites {
-        DestroySprite((*crate::gl!(sPokedexAreaScreen)).areaMarkerSprites[i]);
+    while i < crate::gl!((sPokedexAreaScreen.r()).numAreaMarkerSprites) {
+        DestroySprite(crate::gl!((sPokedexAreaScreen.r()).areaMarkerSprites[i]).r());
         i += 1;
     }
     FreeSpriteTilesByTag(TAG_AREA_UNKNOWN);
     FreeSpritePaletteByTag(TAG_AREA_UNKNOWN);
     for i in 0..3u16 {
-        if !(*crate::gl!(sPokedexAreaScreen)).areaUnknownSprites[i].is_null() {
-            DestroySprite((*crate::gl!(sPokedexAreaScreen)).areaUnknownSprites[i]);
+        if !crate::gl!((sPokedexAreaScreen.r()).areaUnknownSprites[i]).is_null() {
+            DestroySprite(crate::gl!((sPokedexAreaScreen.r()).areaUnknownSprites[i]).r());
         }
     }
 }
-unsafe fn LoadAreaUnknownGraphics() {
+fn LoadAreaUnknownGraphics() {
     let mut spriteSheet: SpriteSheet = zeroed();
-    spriteSheet.data = (*crate::gl!(sPokedexAreaScreen))
-        .areaUnknownGraphicsBuffer
-        .as_mut_ptr() as *mut c_void;
+    spriteSheet.data = crate::global::Loan::to(crate::gl!(
+        &(sPokedexAreaScreen.r()).areaUnknownGraphicsBuffer[0]
+    ))
+    .cast();
     spriteSheet.size = 1536;
     spriteSheet.tag = TAG_AREA_UNKNOWN;
     LZ77UnCompWram(
-        (*(&raw const crate::data::graphics::gPokedexAreaScreenAreaUnknown_Gfx)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut(),
-        (*crate::gl!(sPokedexAreaScreen))
-            .areaUnknownGraphicsBuffer
-            .as_mut_ptr() as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gPokedexAreaScreenAreaUnknown_Gfx),
+        crate::global::Loan::to(crate::gl!(
+            &(sPokedexAreaScreen.r()).areaUnknownGraphicsBuffer[0]
+        ))
+        .cast(),
     );
-    LoadSpriteSheet(&raw mut spriteSheet);
-    LoadSpritePalette((&raw const *sAreaUnknownSpritePalette).cast_mut());
+    LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet));
+    LoadSpritePalette(crate::global::Rom::of(&*sAreaUnknownSpritePalette).link());
 }
-unsafe fn CreateAreaUnknownSprites() {
-    if (*crate::gl!(sPokedexAreaScreen)).numOverworldAreas != 0
-        || (*crate::gl!(sPokedexAreaScreen)).numSpecialAreas != 0
+fn CreateAreaUnknownSprites() {
+    if crate::gl!((sPokedexAreaScreen.r()).numOverworldAreas) != 0
+        || crate::gl!((sPokedexAreaScreen.r()).numSpecialAreas) != 0
     {
         for i in 0..3u16 {
-            (*crate::gl!(sPokedexAreaScreen)).areaUnknownSprites[i] = null_mut();
+            crate::gl!((sPokedexAreaScreen.r()).areaUnknownSprites[i] = crate::global::Link::NULL);
         }
     } else {
         for i in 0..3u16 {
             let spriteId: u8 = CreateSprite(
-                (&raw const *sAreaUnknownSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sAreaUnknownSpriteTemplate),
                 i as i16 * 32 + 160,
                 140,
                 0,
             );
             if spriteId != MAX_SPRITES {
-                (*gSprites.as_ptr())[spriteId]
-                    .oam
-                    .set_tileNum((*gSprites.as_ptr())[spriteId].oam.tileNum() + i * 16);
-                (*crate::gl!(sPokedexAreaScreen)).areaUnknownSprites[i] =
-                    crate::gl!(&raw gSprites[spriteId]);
+                crate::gl!(
+                    gSprites[spriteId]
+                        .oam
+                        .set_tileNum(crate::gl!(gSprites[spriteId].oam.tileNum()) + i * 16)
+                );
+                crate::gl!(
+                    (sPokedexAreaScreen.r()).areaUnknownSprites[i] =
+                        crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+                );
             } else {
-                (*crate::gl!(sPokedexAreaScreen)).areaUnknownSprites[i] = null_mut();
+                crate::gl!(
+                    (sPokedexAreaScreen.r()).areaUnknownSprites[i] = crate::global::Link::NULL
+                );
             }
         }
     }

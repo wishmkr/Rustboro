@@ -22,6 +22,8 @@ use crate::battle_tower::{
     gFacilityTrainerMons, gFacilityTrainers,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -30,7 +32,6 @@ use crate::ffi::{gSpecialVar_0x8005, gSpecialVar_Result};
 use crate::fieldmap::gMapHeader;
 use crate::frontier_util::SaveGameFrontier;
 use crate::item::{AddBagItem, CopyItemName};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::overworld::SetDynamicWarp;
 use crate::pokemon::ZeroPlayerPartyMons;
 use crate::random::Random;
@@ -40,20 +41,18 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sVerdanturfTentFuncs sVerdanturfTentRewards sFallarborTentFuncs sFallarborTentRewards sSlateportTentFuncs sSlateportTentRewards
 
-static sFallarborTentFuncs: Table<CArray<Option<unsafe fn()>, 7>> =
+static sFallarborTentFuncs: Table<CArray<Option<fn()>, 7>> =
     Table((&raw const crate::data::battle_tent::sFallarborTentFuncs).cast());
 static sFallarborTentRewards: Table<CArray<u16, 1>> =
     Table((&raw const crate::data::battle_tent::sFallarborTentRewards).cast());
-static sSlateportTentFuncs: Table<CArray<Option<unsafe fn()>, 10>> =
+static sSlateportTentFuncs: Table<CArray<Option<fn()>, 10>> =
     Table((&raw const crate::data::battle_tent::sSlateportTentFuncs).cast());
 static sSlateportTentRewards: Table<CArray<u16, 1>> =
     Table((&raw const crate::data::battle_tent::sSlateportTentRewards).cast());
-static sVerdanturfTentFuncs: Table<CArray<Option<unsafe fn()>, 8>> =
+static sVerdanturfTentFuncs: Table<CArray<Option<fn()>, 8>> =
     Table((&raw const crate::data::battle_tent::sVerdanturfTentFuncs).cast());
 static sVerdanturfTentRewards: Table<CArray<u16, 1>> =
     Table((&raw const crate::data::battle_tent::sVerdanturfTentRewards).cast());
@@ -61,187 +60,226 @@ static sVerdanturfTentRewards: Table<CArray<u16, 1>> =
 pub(crate) static sRandMonId: crate::global::Global<u16> = crate::global::Global::new(0);
 
 #[unsafe(no_mangle)]
-pub unsafe fn CallVerdanturfTentFunction() {
-    sVerdanturfTentFuncs[*(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()]
-    .unwrap_unchecked()();
+pub fn CallVerdanturfTentFunction() {
+    sVerdanturfTentFuncs[crate::ffi::gSpecialVar_0x8004.get()]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn InitVerdanturfTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum = 0;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(FALSE);
+pub(crate) fn InitVerdanturfTentChallenge() {
+    crate::gl!((crate::save_blocks::save2()).frontier.challengeStatus = 0);
+    crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum = 0);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(FALSE)
+    );
     SetDynamicWarp(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
     );
 }
-pub(crate) unsafe fn GetVerdanturfTentPrize() {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize;
+pub(crate) fn GetVerdanturfTentPrize() {
+    gSpecialVar_Result.set(crate::gl!(
+        (crate::save_blocks::save2()).frontier.verdanturfTentPrize
+    ));
 }
-pub(crate) unsafe fn SetVerdanturfTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize =
-        *(&raw const crate::ffi::gSpecialVar_0x8006)
-            .cast::<u16>()
-            .cast_mut();
+pub(crate) fn SetVerdanturfTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.verdanturfTentPrize =
+            crate::ffi::gSpecialVar_0x8006.get()
+    );
 }
-pub(crate) unsafe fn SetVerdanturfTentTrainerGfx() {
+pub(crate) fn SetVerdanturfTentTrainerGfx() {
     gTrainerBattleOpponent_A.set(((Random() as i32 % 255) as u32 * 5 / 64) as u16);
     SetBattleFacilityTrainerGfxId(gTrainerBattleOpponent_A.get(), 0);
 }
-pub(crate) unsafe fn BufferVerdanturfTentTrainerIntro() {
+pub(crate) fn BufferVerdanturfTentTrainerIntro() {
     if gTrainerBattleOpponent_A.get() < FRONTIER_TRAINERS_COUNT {
-        FrontierSpeechToString(
-            (*(*gFacilityTrainers.as_ptr()).at(gTrainerBattleOpponent_A.get()))
-                .speechBefore
-                .as_mut_ptr(),
-        );
+        FrontierSpeechToString(crate::global::Loan::to(crate::gl!(
+            &(gFacilityTrainers
+                .link()
+                .at(gTrainerBattleOpponent_A.get())
+                .r())
+            .speechBefore[0]
+        )));
     }
 }
-pub(crate) unsafe fn SaveVerdanturfTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = gSpecialVar_0x8005 as u8;
+pub(crate) fn SaveVerdanturfTentChallenge() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.challengeStatus = gSpecialVar_0x8005.get() as u8
+    );
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(TRUE);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(TRUE)
+    );
     SaveGameFrontier();
 }
-pub(crate) unsafe fn SetRandomVerdanturfTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize =
-        sVerdanturfTentRewards[Random() % 1];
+pub(crate) fn SetRandomVerdanturfTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.verdanturfTentPrize =
+            sVerdanturfTentRewards[Random() % 1]
+    );
 }
-pub(crate) unsafe fn GiveVerdanturfTentPrize() {
+pub(crate) fn GiveVerdanturfTentPrize() {
     if AddBagItem(
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize,
+        crate::gl!((crate::save_blocks::save2()).frontier.verdanturfTentPrize),
         1,
     ) == 1
     {
         CopyItemName(
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize,
-            gStringVar1.as_mut_ptr(),
+            crate::gl!((crate::save_blocks::save2()).frontier.verdanturfTentPrize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         );
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.verdanturfTentPrize = ITEM_NONE;
-        gSpecialVar_Result = TRUE as u16;
+        crate::gl!((crate::save_blocks::save2()).frontier.verdanturfTentPrize = ITEM_NONE);
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CallFallarborTentFunction() {
-    sFallarborTentFuncs[*(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()]
-    .unwrap_unchecked()();
+pub fn CallFallarborTentFunction() {
+    sFallarborTentFuncs[crate::ffi::gSpecialVar_0x8004.get()]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn InitFallarborTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum = 0;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(FALSE);
+pub(crate) fn InitFallarborTentChallenge() {
+    crate::gl!((crate::save_blocks::save2()).frontier.challengeStatus = 0);
+    crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum = 0);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(FALSE)
+    );
     SetDynamicWarp(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
     );
 }
-pub(crate) unsafe fn GetFallarborTentPrize() {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize;
+pub(crate) fn GetFallarborTentPrize() {
+    gSpecialVar_Result.set(crate::gl!(
+        (crate::save_blocks::save2()).frontier.fallarborTentPrize
+    ));
 }
-pub(crate) unsafe fn SetFallarborTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize =
-        *(&raw const crate::ffi::gSpecialVar_0x8006)
-            .cast::<u16>()
-            .cast_mut();
+pub(crate) fn SetFallarborTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.fallarborTentPrize =
+            crate::ffi::gSpecialVar_0x8006.get()
+    );
 }
-pub(crate) unsafe fn SaveFallarborTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = gSpecialVar_0x8005 as u8;
+pub(crate) fn SaveFallarborTentChallenge() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.challengeStatus = gSpecialVar_0x8005.get() as u8
+    );
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(TRUE);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(TRUE)
+    );
     SaveGameFrontier();
 }
-pub(crate) unsafe fn SetRandomFallarborTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize = sFallarborTentRewards[Random() % 1];
+pub(crate) fn SetRandomFallarborTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.fallarborTentPrize =
+            sFallarborTentRewards[Random() % 1]
+    );
 }
-pub(crate) unsafe fn GiveFallarborTentPrize() {
-    if AddBagItem((*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize, 1) == 1 {
+pub(crate) fn GiveFallarborTentPrize() {
+    if AddBagItem(
+        crate::gl!((crate::save_blocks::save2()).frontier.fallarborTentPrize),
+        1,
+    ) == 1
+    {
         CopyItemName(
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize,
-            gStringVar1.as_mut_ptr(),
+            crate::gl!((crate::save_blocks::save2()).frontier.fallarborTentPrize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         );
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.fallarborTentPrize = ITEM_NONE;
-        gSpecialVar_Result = TRUE as u16;
+        crate::gl!((crate::save_blocks::save2()).frontier.fallarborTentPrize = ITEM_NONE);
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
-pub(crate) unsafe fn BufferFallarborTentTrainerName() {
-    GetFrontierTrainerName(gStringVar1.as_mut_ptr(), gTrainerBattleOpponent_A.get());
+pub(crate) fn BufferFallarborTentTrainerName() {
+    GetFrontierTrainerName(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        gTrainerBattleOpponent_A.get(),
+    );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CallSlateportTentFunction() {
-    sSlateportTentFuncs[*(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()]
-    .unwrap_unchecked()();
+pub fn CallSlateportTentFunction() {
+    sSlateportTentFuncs[crate::ffi::gSpecialVar_0x8004.get()]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn InitSlateportTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum = 0;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(FALSE);
+pub(crate) fn InitSlateportTentChallenge() {
+    crate::gl!((crate::save_blocks::save2()).frontier.challengeStatus = 0);
+    crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum = 0);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(FALSE)
+    );
     SetDynamicWarp(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
     );
 }
-pub(crate) unsafe fn GetSlateportTentPrize() {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize;
+pub(crate) fn GetSlateportTentPrize() {
+    gSpecialVar_Result.set(crate::gl!(
+        (crate::save_blocks::save2()).frontier.slateportTentPrize
+    ));
 }
-pub(crate) unsafe fn SetSlateportTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize =
-        *(&raw const crate::ffi::gSpecialVar_0x8006)
-            .cast::<u16>()
-            .cast_mut();
+pub(crate) fn SetSlateportTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.slateportTentPrize =
+            crate::ffi::gSpecialVar_0x8006.get()
+    );
 }
-pub(crate) unsafe fn SaveSlateportTentChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = gSpecialVar_0x8005 as u8;
+pub(crate) fn SaveSlateportTentChallenge() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.challengeStatus = gSpecialVar_0x8005.get() as u8
+    );
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(TRUE);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(TRUE)
+    );
     SaveGameFrontier();
 }
-pub(crate) unsafe fn SetRandomSlateportTentPrize() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize = sSlateportTentRewards[Random() % 1];
+pub(crate) fn SetRandomSlateportTentPrize() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.slateportTentPrize =
+            sSlateportTentRewards[Random() % 1]
+    );
 }
-pub(crate) unsafe fn GiveSlateportTentPrize() {
-    if AddBagItem((*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize, 1) == 1 {
+pub(crate) fn GiveSlateportTentPrize() {
+    if AddBagItem(
+        crate::gl!((crate::save_blocks::save2()).frontier.slateportTentPrize),
+        1,
+    ) == 1
+    {
         CopyItemName(
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize,
-            gStringVar1.as_mut_ptr(),
+            crate::gl!((crate::save_blocks::save2()).frontier.slateportTentPrize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         );
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.slateportTentPrize = ITEM_NONE;
-        gSpecialVar_Result = TRUE as u16;
+        crate::gl!((crate::save_blocks::save2()).frontier.slateportTentPrize = ITEM_NONE);
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
-pub(crate) unsafe fn SelectInitialRentalMons() {
+pub(crate) fn SelectInitialRentalMons() {
     ZeroPlayerPartyMons();
     DoBattleFactorySelectScreen();
 }
-pub(crate) unsafe fn SwapRentalMons() {
+pub(crate) fn SwapRentalMons() {
     DoBattleFactorySwapScreen();
 }
 pub fn InSlateportBattleTent() -> u8 {
@@ -249,30 +287,24 @@ pub fn InSlateportBattleTent() -> u8 {
         && (crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_TENT_CORRIDOR
             || crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_TENT_BATTLE_ROOM)) as u8
 }
-pub(crate) unsafe fn GenerateInitialRentalMons() {
+pub(crate) fn GenerateInitialRentalMons() {
     let mut j: i32 = 0;
     let mut monSetId: u16 = 0;
     let mut species: CArray<u16, 6> = zeroed();
     let mut monIds: CArray<u16, 6> = zeroed();
     let mut heldItems: CArray<u16, 6> = zeroed();
     let firstMonId: u8 = 0;
-    crate::gl!(
-        gFacilityTrainers = (*(&raw const crate::data::battle_tower::gSlateportBattleTentTrainers)
-            .cast::<CArray<BattleFrontierTrainer, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
+    gFacilityTrainers.follow(crate::global::Link::<BattleFrontierTrainer>::table(
+        &crate::data::battle_tower::gSlateportBattleTentTrainers,
+    ));
     for i in 0..PARTY_SIZE {
         species[i] = 0;
         monIds[i] = 0;
         heldItems[i] = 0;
     }
-    crate::gl!(
-        gFacilityTrainerMons = (*(&raw const crate::data::battle_tower::gSlateportBattleTentMons)
-            .cast::<CArray<FacilityMon, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
+    gFacilityTrainerMons.follow(crate::global::Link::<FacilityMon>::table(
+        &crate::data::battle_tower::gSlateportBattleTentMons,
+    ));
     let mut currSpecies: u16 = SPECIES_NONE;
     let mut i: i32 = 0;
     while i != PARTY_SIZE {
@@ -282,9 +314,9 @@ pub(crate) unsafe fn GenerateInitialRentalMons() {
             if monIds[j] == monSetId {
                 break;
             }
-            if species[j] == (*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).species {
+            if species[j] == (*gFacilityTrainerMons.link().at(monSetId)).species {
                 if currSpecies == SPECIES_NONE {
-                    currSpecies = (*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).species;
+                    currSpecies = (*gFacilityTrainerMons.link().at(monSetId)).species;
                 } else {
                     break;
                 }
@@ -298,11 +330,11 @@ pub(crate) unsafe fn GenerateInitialRentalMons() {
         while j < i + firstMonId as i32 {
             if heldItems[j] != 0
                 && heldItems[j]
-                    == (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-                        .cast::<CArray<u16, 0>>())
-                        [(*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).itemTableId]
+                    == (*crate::c::view::<CArray<u16, 0>, _>(
+                        &crate::data::battle_tower::gBattleFrontierHeldItems,
+                    ))[(*gFacilityTrainerMons.link().at(monSetId)).itemTableId]
             {
-                if (*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).species == currSpecies {
+                if (*gFacilityTrainerMons.link().at(monSetId)).species == currSpecies {
                     currSpecies = SPECIES_NONE;
                 }
                 break;
@@ -312,52 +344,49 @@ pub(crate) unsafe fn GenerateInitialRentalMons() {
         if j != i + firstMonId as i32 {
             continue;
         }
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].monId = monSetId;
-        species[i] = (*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).species;
-        heldItems[i] = (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-            .cast::<CArray<u16, 0>>())
-            [(*(*gFacilityTrainerMons.as_ptr()).at(monSetId)).itemTableId];
+        crate::gl!((crate::save_blocks::save2()).frontier.rentalMons[i].monId = monSetId);
+        species[i] = (*gFacilityTrainerMons.link().at(monSetId)).species;
+        heldItems[i] = (*crate::c::view::<CArray<u16, 0>, _>(
+            &crate::data::battle_tower::gBattleFrontierHeldItems,
+        ))[(*gFacilityTrainerMons.link().at(monSetId)).itemTableId];
         monIds[i] = monSetId;
         i += 1;
     }
 }
-pub(crate) unsafe fn GenerateOpponentMons() {
+pub(crate) fn GenerateOpponentMons() {
     let mut trainerId: u16 = 0;
     let mut i: i32 = 0;
     let mut j: i32 = 0;
     let mut k: i32 = 0;
-    let mut monSet: *mut u16 = null_mut();
+    let mut monSet: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut species: CArray<u16, 3> = zeroed();
     let mut heldItems: CArray<u16, 3> = zeroed();
     let mut numMons: i32 = 0;
-    crate::gl!(
-        gFacilityTrainers = (*(&raw const crate::data::battle_tower::gSlateportBattleTentTrainers)
-            .cast::<CArray<BattleFrontierTrainer, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
-    crate::gl!(
-        gFacilityTrainerMons = (*(&raw const crate::data::battle_tower::gSlateportBattleTentMons)
-            .cast::<CArray<FacilityMon, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
+    gFacilityTrainers.follow(crate::global::Link::<BattleFrontierTrainer>::table(
+        &crate::data::battle_tower::gSlateportBattleTentTrainers,
+    ));
+    gFacilityTrainerMons.follow(crate::global::Link::<FacilityMon>::table(
+        &crate::data::battle_tower::gSlateportBattleTentMons,
+    ));
     loop {
         loop {
             trainerId = (Random() as i32 % 30) as u16;
             i = 0;
-            while i < (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as i32 {
-                if (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[i] == trainerId {
+            while i < crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum)
+                as i32
+            {
+                if crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[i]) == trainerId {
                     break;
                 }
                 i += 1;
             }
-            if i == (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as i32 {
+            if i == crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) as i32
+            {
                 break;
             }
         }
         gTrainerBattleOpponent_A.set(trainerId);
-        monSet = (*(*gFacilityTrainers.as_ptr()).at(gTrainerBattleOpponent_A.get())).monSet;
+        monSet = (*gFacilityTrainers.link().at(gTrainerBattleOpponent_A.get())).monSet;
         while *monSet.at(numMons) != 0xFFFF {
             numMons += 1;
         }
@@ -366,20 +395,23 @@ pub(crate) unsafe fn GenerateOpponentMons() {
         }
         numMons = 0;
     }
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum < 2 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds
-            [(*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum] =
-            gTrainerBattleOpponent_A.get();
+    if crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) < 2 {
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.trainerIds
+                [crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum)] =
+                gTrainerBattleOpponent_A.get()
+        );
     }
-    monSet = (*(*gFacilityTrainers.as_ptr()).at(gTrainerBattleOpponent_A.get())).monSet;
+    monSet = (*gFacilityTrainers.link().at(gTrainerBattleOpponent_A.get())).monSet;
     i = 0;
     while i != FRONTIER_PARTY_SIZE {
         sRandMonId.set(*monSet.at(rem_i32(Random() as i32, numMons)));
         j = 0;
         while j < 6 {
-            if (*(*gFacilityTrainerMons.as_ptr()).at(sRandMonId.get())).species
-                == (*(*gFacilityTrainerMons.as_ptr())
-                    .at((*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[j].monId))
+            if (*gFacilityTrainerMons.link().at(sRandMonId.get())).species
+                == (*gFacilityTrainerMons.link().at(crate::gl!(
+                    (crate::save_blocks::save2()).frontier.rentalMons[j].monId
+                )))
                 .species
             {
                 break;
@@ -391,7 +423,7 @@ pub(crate) unsafe fn GenerateOpponentMons() {
         }
         k = 0;
         while k < i {
-            if species[k] == (*(*gFacilityTrainerMons.as_ptr()).at(sRandMonId.get())).species {
+            if species[k] == (*gFacilityTrainerMons.link().at(sRandMonId.get())).species {
                 break;
             }
             k += 1;
@@ -403,9 +435,9 @@ pub(crate) unsafe fn GenerateOpponentMons() {
         while k < i {
             if heldItems[k] != ITEM_NONE
                 && heldItems[k]
-                    == (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-                        .cast::<CArray<u16, 0>>())
-                        [(*(*gFacilityTrainerMons.as_ptr()).at(sRandMonId.get())).itemTableId]
+                    == (*crate::c::view::<CArray<u16, 0>, _>(
+                        &crate::data::battle_tower::gBattleFrontierHeldItems,
+                    ))[(*gFacilityTrainerMons.link().at(sRandMonId.get())).itemTableId]
             {
                 break;
             }
@@ -414,10 +446,10 @@ pub(crate) unsafe fn GenerateOpponentMons() {
         if k != i {
             continue;
         }
-        species[i] = (*(*gFacilityTrainerMons.as_ptr()).at(sRandMonId.get())).species;
-        heldItems[i] = (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-            .cast::<CArray<u16, 0>>())
-            [(*(*gFacilityTrainerMons.as_ptr()).at(sRandMonId.get())).itemTableId];
+        species[i] = (*gFacilityTrainerMons.link().at(sRandMonId.get())).species;
+        heldItems[i] = (*crate::c::view::<CArray<u16, 0>, _>(
+            &crate::data::battle_tower::gBattleFrontierHeldItems,
+        ))[(*gFacilityTrainerMons.link().at(sRandMonId.get())).itemTableId];
         crate::gl!(gFrontierTempParty[i] = sRandMonId.get());
         i += 1;
     }

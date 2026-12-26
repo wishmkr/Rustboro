@@ -18,12 +18,17 @@
 
 use crate::agb_main::gMain;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::menu::{AddTextPrinterParameterized4, ClearStdWindowAndFrame};
 use crate::palette::LoadPalette;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{FreeSpritePaletteByTag, FreeSpriteTilesByTag};
 use crate::task::DestroyTask;
@@ -32,6 +37,7 @@ use crate::text::{GetFontAttribute, GetMenuCursorDimensionByFont};
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FillWindowPixelRect,
     GetWindowAttribute, PutWindowRectTilemapOverridePalette, PutWindowTilemap, RemoveWindow,
@@ -40,60 +46,34 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `SetSubspriteTables` with this module's view of its types.
 #[inline]
-unsafe fn SetSubspriteTables(a0: *mut Sprite, a1: *mut SubspriteTable) {
-    unsafe {
-        crate::sprite::SetSubspriteTables(a0 as _, a1 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
+fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<SubspriteTable>) {
+    {
+        crate::sprite::SetSubspriteTables(a0, a1.rom());
     }
 }
 // The C's names for task and sprite data slots.
@@ -115,6 +95,9 @@ pub struct sMysteryGiftLinkMenu_t {
     pub listTaskId: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sMysteryGiftLinkMenu_t {}
+
 unsafe impl Sync for sMysteryGiftLinkMenu_t {}
 
 /// `__typeof__(gListMenuOverride)`
@@ -127,6 +110,9 @@ pub struct gListMenuOverride_t {
     bits_3: u8,
     bits_4: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for gListMenuOverride_t {}
 
 impl gListMenuOverride_t {
     #[inline(always)]
@@ -187,6 +173,9 @@ impl gListMenuOverride_t {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for gListMenuOverride_t {}
+
 unsafe impl Sync for gListMenuOverride_t {}
 
 /// `struct ScrollIndicatorPair`
@@ -194,7 +183,7 @@ unsafe impl Sync for gListMenuOverride_t {}
 #[derive(Clone, Copy)]
 pub struct ScrollIndicatorPair {
     pub field_0: u8,
-    pub scrollOffset: *mut u16,
+    pub scrollOffset: crate::global::Link<u16>,
     pub fullyUpThreshold: u16,
     pub fullyDownThreshold: u16,
     pub topSpriteId: u8,
@@ -203,6 +192,9 @@ pub struct ScrollIndicatorPair {
     pub palTag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScrollIndicatorPair {}
+
 unsafe impl Sync for ScrollIndicatorPair {}
 
 /// `struct RedOutlineCursor`
@@ -210,11 +202,14 @@ unsafe impl Sync for ScrollIndicatorPair {}
 #[derive(Clone, Copy)]
 pub struct RedOutlineCursor {
     pub subspriteTable: SubspriteTable,
-    pub subspritesPtr: *mut Subsprite,
+    pub subspritesPtr: crate::global::Link<Subsprite>,
     pub spriteId: u8,
     pub tileTag: u16,
     pub palTag: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RedOutlineCursor {}
 
 unsafe impl Sync for RedOutlineCursor {}
 
@@ -227,6 +222,9 @@ pub struct RedArrowCursor {
     pub palTag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RedArrowCursor {}
+
 unsafe impl Sync for RedArrowCursor {}
 
 /// `__typeof__(sScrollIndicatorTemplates[0])`
@@ -237,6 +235,9 @@ pub struct sScrollIndicatorTemplates_0_t {
     pub multiplier: u8,
     pub frequency: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sScrollIndicatorTemplates_0_t {}
 
 impl sScrollIndicatorTemplates_0_t {
     #[inline(always)]
@@ -256,6 +257,9 @@ impl sScrollIndicatorTemplates_0_t {
         self.bits_0 = (self.bits_0 & !(0xf << 4)) | ((v & 0xf) << 4);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for sScrollIndicatorTemplates_0_t {}
 
 unsafe impl Sync for sScrollIndicatorTemplates_0_t {}
 
@@ -331,26 +335,26 @@ static sSubsprite_RedOutline8: Table<Subsprite> =
     Table((&raw const crate::data::list_menu::sSubsprite_RedOutline8).cast());
 
 pub(crate) static sMysteryGiftLinkMenu: crate::global::Global<sMysteryGiftLinkMenu_t> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gTempScrollArrowTemplate: crate::global::Global<ScrollArrowsTemplate> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 pub static gListMenuOverride: crate::global::Global<gListMenuOverride_t> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMultiuseListMenuTemplate: crate::global::Global<ListMenuTemplate> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 
 pub(crate) fn ListMenuDummyTask(taskId: u8) {}
-pub unsafe fn DoMysteryGiftListMenu(
-    windowTemplate: *mut WindowTemplate,
-    listMenuTemplate: *mut ListMenuTemplate,
+pub fn DoMysteryGiftListMenu(
+    windowTemplate: &crate::global::Global<WindowTemplate>,
+    listMenuTemplate: &crate::global::Global<ListMenuTemplate>,
     drawMode: u8,
     tileNum: u16,
     palOffset: u16,
@@ -394,15 +398,15 @@ pub unsafe fn DoMysteryGiftListMenu(
         2 => {
             DestroyListMenuTask(
                 crate::gl!(sMysteryGiftLinkMenu.listTaskId),
-                null_mut(),
-                null_mut(),
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
             );
             RemoveWindow(crate::gl!(sMysteryGiftLinkMenu.windowId));
             crate::gl!(sMysteryGiftLinkMenu.state = 0);
             return crate::gl!(sMysteryGiftLinkMenu.currItemId);
         }
         _ => {
-            crate::gl!(sMysteryGiftLinkMenu.windowId = AddWindow(windowTemplate) as u8);
+            crate::gl!(sMysteryGiftLinkMenu.windowId = AddWindow(&windowTemplate.get()) as u8);
             'l2: {
                 let sw1: u8 = drawMode;
                 let mut fall = false;
@@ -423,13 +427,13 @@ pub unsafe fn DoMysteryGiftListMenu(
                     break 'l2;
                 }
             }
-            crate::gl!(gMultiuseListMenuTemplate = *listMenuTemplate);
+            crate::gl!(gMultiuseListMenuTemplate = listMenuTemplate.get());
             crate::gl!(
                 gMultiuseListMenuTemplate.windowId = crate::gl!(sMysteryGiftLinkMenu.windowId)
             );
             crate::gl!(
                 sMysteryGiftLinkMenu.listTaskId =
-                    ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0)
+                    ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
             );
             CopyWindowToVram(crate::gl!(sMysteryGiftLinkMenu.windowId), COPYWIN_MAP);
             crate::gl!(sMysteryGiftLinkMenu.state = 1);
@@ -437,19 +441,19 @@ pub unsafe fn DoMysteryGiftListMenu(
     }
     LIST_NOTHING_CHOSEN
 }
-pub unsafe fn ListMenuInit(
-    listMenuTemplate: *mut ListMenuTemplate,
+pub fn ListMenuInit(
+    listMenuTemplate: &crate::global::Global<ListMenuTemplate>,
     scrollOffset: u16,
     selectedRow: u16,
 ) -> u8 {
     let taskId: u8 = ListMenuInitInternal(listMenuTemplate, scrollOffset, selectedRow);
-    PutWindowTilemap((*listMenuTemplate).windowId);
-    CopyWindowToVram((*listMenuTemplate).windowId, COPYWIN_GFX);
+    PutWindowTilemap(crate::gl!(listMenuTemplate.windowId));
+    CopyWindowToVram(crate::gl!(listMenuTemplate.windowId), COPYWIN_GFX);
     taskId
 }
-pub unsafe fn ListMenuInitInRect(
-    listMenuTemplate: *mut ListMenuTemplate,
-    rect: *mut ListMenuWindowRect,
+pub fn ListMenuInitInRect(
+    listMenuTemplate: &crate::global::Global<ListMenuTemplate>,
+    rect: crate::global::Loan<'_, ListMenuWindowRect>,
     scrollOffset: u16,
     selectedRow: u16,
 ) -> u8 {
@@ -457,7 +461,7 @@ pub unsafe fn ListMenuInitInRect(
     let mut i: i32 = 0;
     while (*rect.at(i)).palNum != 0xFF {
         PutWindowRectTilemapOverridePalette(
-            (*listMenuTemplate).windowId,
+            crate::gl!(listMenuTemplate.windowId),
             (*rect.at(i)).x,
             (*rect.at(i)).y,
             (*rect.at(i)).width,
@@ -466,18 +470,19 @@ pub unsafe fn ListMenuInitInRect(
         );
         i += 1;
     }
-    CopyWindowToVram((*listMenuTemplate).windowId, COPYWIN_GFX);
+    CopyWindowToVram(crate::gl!(listMenuTemplate.windowId), COPYWIN_GFX);
     taskId
 }
-pub unsafe fn ListMenu_ProcessInput(listTaskId: u8) -> i32 {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+pub fn ListMenu_ProcessInput(listTaskId: u8) -> i32 {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        return (*(*list)
-            .template
-            .items
-            .at((*list).scrollOffset as i32 + (*list).selectedRow as i32))
-        .id;
+        return crate::gl!(
+            (crate::gl!(list.template.items)
+                .at(crate::gl!(list.scrollOffset) as i32 + crate::gl!(list.selectedRow) as i32)
+                .r())
+            .id
+        );
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         return LIST_CANCEL;
     } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
@@ -489,7 +494,7 @@ pub unsafe fn ListMenu_ProcessInput(listTaskId: u8) -> i32 {
     } else {
         let mut rightButton: u16 = 0;
         let mut leftButton: u16 = 0;
-        match (*list).template.scrollMultiple() {
+        match crate::gl!(list.template.scrollMultiple()) {
             LIST_MULTIPLE_SCROLL_DPAD => {
                 leftButton = crate::gl!(gMain.newAndRepeatedKeys) & DPAD_LEFT as u16;
                 rightButton = crate::gl!(gMain.newAndRepeatedKeys) & DPAD_RIGHT as u16;
@@ -504,10 +509,10 @@ pub unsafe fn ListMenu_ProcessInput(listTaskId: u8) -> i32 {
             }
         }
         if leftButton != 0 {
-            ListMenuChangeSelection(list, TRUE, (*list).template.maxShowed as u8, FALSE);
+            ListMenuChangeSelection(list, TRUE, crate::gl!(list.template.maxShowed) as u8, FALSE);
             return LIST_NOTHING_CHOSEN;
         } else if rightButton != 0 {
-            ListMenuChangeSelection(list, TRUE, (*list).template.maxShowed as u8, TRUE);
+            ListMenuChangeSelection(list, TRUE, crate::gl!(list.template.maxShowed) as u8, TRUE);
             return LIST_NOTHING_CHOSEN;
         } else {
             return LIST_NOTHING_CHOSEN;
@@ -518,71 +523,83 @@ pub unsafe fn ListMenu_ProcessInput(listTaskId: u8) -> i32 {
         0
     }
 }
-pub unsafe fn DestroyListMenuTask(listTaskId: u8, scrollOffset: *mut u16, selectedRow: *mut u16) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+pub fn DestroyListMenuTask(
+    listTaskId: u8,
+    mut scrollOffset: crate::global::Loan<'_, u16>,
+    mut selectedRow: crate::global::Loan<'_, u16>,
+) {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
     if !scrollOffset.is_null() {
-        *scrollOffset = (*list).scrollOffset;
+        *scrollOffset = crate::gl!(list.scrollOffset);
     }
     if !selectedRow.is_null() {
-        *selectedRow = (*list).selectedRow;
+        *selectedRow = crate::gl!(list.selectedRow);
     }
-    if (*list).taskId != TASK_NONE {
+    if crate::gl!(list.taskId) != TASK_NONE {
         ListMenuRemoveCursorObject(
-            (*list).taskId,
-            (*list).template.cursorKind() as u32 - CURSOR_RED_OUTLINE,
+            crate::gl!(list.taskId),
+            crate::gl!(list.template.cursorKind()) as u32 - CURSOR_RED_OUTLINE,
         );
     }
     DestroyTask(listTaskId);
 }
-pub unsafe fn RedrawListMenu(listTaskId: u8) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+pub fn RedrawListMenu(listTaskId: u8) {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
     FillWindowPixelBuffer(
-        (*list).template.windowId,
-        (*list).template.fillValue() | (*list).template.fillValue() << 4,
+        crate::gl!(list.template.windowId),
+        crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
     );
-    ListMenuPrintEntries(list, (*list).scrollOffset, 0, (*list).template.maxShowed);
+    ListMenuPrintEntries(
+        list,
+        crate::gl!(list.scrollOffset),
+        0,
+        crate::gl!(list.template.maxShowed),
+    );
     ListMenuDrawCursor(list);
-    CopyWindowToVram((*list).template.windowId, COPYWIN_GFX);
+    CopyWindowToVram(crate::gl!(list.template.windowId), COPYWIN_GFX);
 }
-pub unsafe fn ChangeListMenuPals(
-    listTaskId: u8,
-    cursorPal: u8,
-    fillValue: u8,
-    cursorShadowPal: u8,
-) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
-    (*list).template.set_cursorPal(cursorPal);
-    (*list).template.set_fillValue(fillValue);
-    (*list).template.set_cursorShadowPal(cursorShadowPal);
+pub fn ChangeListMenuPals(listTaskId: u8, cursorPal: u8, fillValue: u8, cursorShadowPal: u8) {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
+    crate::gl!(list.template.set_cursorPal(cursorPal));
+    crate::gl!(list.template.set_fillValue(fillValue));
+    crate::gl!(list.template.set_cursorShadowPal(cursorShadowPal));
 }
-pub unsafe fn ChangeListMenuCoords(listTaskId: u8, x: u8, y: u8) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
-    SetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_LEFT, x as u32);
-    SetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_TOP, y as u32);
+pub fn ChangeListMenuCoords(listTaskId: u8, x: u8, y: u8) {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
+    SetWindowAttribute(
+        crate::gl!(list.template.windowId),
+        WINDOW_TILEMAP_LEFT,
+        x as u32,
+    );
+    SetWindowAttribute(
+        crate::gl!(list.template.windowId),
+        WINDOW_TILEMAP_TOP,
+        y as u32,
+    );
 }
-pub unsafe fn ListMenuTestInput(
-    template: *mut ListMenuTemplate,
+pub fn ListMenuTestInput(
+    template: crate::global::Ref<ListMenuTemplate>,
     scrollOffset: u32,
     selectedRow: u32,
     keys: u16,
-    newScrollOffset: *mut u16,
-    newSelectedRow: *mut u16,
+    mut newScrollOffset: crate::global::Link<u16>,
+    mut newSelectedRow: crate::global::Link<u16>,
 ) -> i32 {
     let mut list: ListMenu = zeroed();
-    list.template = *template;
+    list.template = template.get();
     list.scrollOffset = scrollOffset as u16;
     list.selectedRow = selectedRow as u16;
     list.unk_1C = 0;
     list.unk_1D = 0;
     if keys == DPAD_UP as u16 {
-        ListMenuChangeSelection(&raw mut list, FALSE, 1, FALSE);
+        ListMenuChangeSelection(crate::global::cell(&raw mut list), FALSE, 1, FALSE);
     }
     if keys == DPAD_DOWN as u16 {
-        ListMenuChangeSelection(&raw mut list, FALSE, 1, 1);
+        ListMenuChangeSelection(crate::global::cell(&raw mut list), FALSE, 1, 1);
     }
     if !newScrollOffset.is_null() {
         *newScrollOffset = list.scrollOffset;
@@ -592,164 +609,189 @@ pub unsafe fn ListMenuTestInput(
     }
     LIST_NOTHING_CHOSEN
 }
-pub unsafe fn ListMenuGetCurrentItemArrayId(listTaskId: u8, arrayId: *mut u16) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+pub fn ListMenuGetCurrentItemArrayId(listTaskId: u8, mut arrayId: crate::global::Loan<'_, u16>) {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
     if !arrayId.is_null() {
-        *arrayId = (*list).scrollOffset + (*list).selectedRow;
+        *arrayId = crate::gl!(list.scrollOffset) + crate::gl!(list.selectedRow);
     }
 }
-pub unsafe fn ListMenuGetScrollAndRow(
+pub fn ListMenuGetScrollAndRow(
     listTaskId: u8,
-    scrollOffset: *mut u16,
-    selectedRow: *mut u16,
+    mut scrollOffset: crate::global::Loan<'_, u16>,
+    mut selectedRow: crate::global::Loan<'_, u16>,
 ) {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
     if !scrollOffset.is_null() {
-        *scrollOffset = (*list).scrollOffset;
+        *scrollOffset = crate::gl!(list.scrollOffset);
     }
     if !selectedRow.is_null() {
-        *selectedRow = (*list).selectedRow;
+        *selectedRow = crate::gl!(list.selectedRow);
     }
 }
-pub unsafe fn ListMenuGetYCoordForPrintingArrowCursor(listTaskId: u8) -> u16 {
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
-    let yMultiplier: u8 = GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT)
-        + (*list).template.itemVerticalPadding();
-    (*list).selectedRow * yMultiplier as u16 + (*list).template.upText_Y() as u16
+pub fn ListMenuGetYCoordForPrintingArrowCursor(listTaskId: u8) -> u16 {
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
+    let yMultiplier: u8 = GetFontAttribute(
+        crate::gl!(list.template.fontId()),
+        FONTATTR_MAX_LETTER_HEIGHT,
+    ) + crate::gl!(list.template.itemVerticalPadding());
+    crate::gl!(list.selectedRow) * yMultiplier as u16 + crate::gl!(list.template.upText_Y()) as u16
 }
-unsafe fn ListMenuInitInternal(
-    listMenuTemplate: *mut ListMenuTemplate,
+fn ListMenuInitInternal(
+    listMenuTemplate: &crate::global::Global<ListMenuTemplate>,
     scrollOffset: u16,
     selectedRow: u16,
 ) -> u8 {
     let listTaskId: u8 = CreateTask(Some(ListMenuDummyTask), 0);
-    let list: *mut ListMenu =
-        (*gTasks.as_ptr())[listTaskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
-    (*list).template = *listMenuTemplate;
-    (*list).scrollOffset = scrollOffset;
-    (*list).selectedRow = selectedRow;
-    (*list).unk_1C = 0;
-    (*list).unk_1D = 0;
-    (*list).taskId = TASK_NONE;
-    (*list).unk_1F = 0;
-    (*gListMenuOverride.as_ptr()).set_cursorPal((*list).template.cursorPal());
-    (*gListMenuOverride.as_ptr()).set_fillValue((*list).template.fillValue());
-    (*gListMenuOverride.as_ptr()).set_cursorShadowPal((*list).template.cursorShadowPal());
-    (*gListMenuOverride.as_ptr()).set_lettersSpacing((*list).template.lettersSpacing());
-    (*gListMenuOverride.as_ptr()).set_fontId((*list).template.fontId());
-    (*gListMenuOverride.as_ptr()).set_enabled(FALSE);
-    if (*list).template.totalItems < (*list).template.maxShowed {
-        (*list).template.maxShowed = (*list).template.totalItems;
+    let list: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[listTaskId].data[0])).seen();
+    crate::gl!(list.template = listMenuTemplate.get());
+    crate::gl!(list.scrollOffset = scrollOffset);
+    crate::gl!(list.selectedRow = selectedRow);
+    crate::gl!(list.unk_1C = 0);
+    crate::gl!(list.unk_1D = 0);
+    crate::gl!(list.taskId = TASK_NONE);
+    crate::gl!(list.unk_1F = 0);
+    crate::gl!(gListMenuOverride.set_cursorPal(crate::gl!(list.template.cursorPal())));
+    crate::gl!(gListMenuOverride.set_fillValue(crate::gl!(list.template.fillValue())));
+    crate::gl!(gListMenuOverride.set_cursorShadowPal(crate::gl!(list.template.cursorShadowPal())));
+    crate::gl!(gListMenuOverride.set_lettersSpacing(crate::gl!(list.template.lettersSpacing())));
+    crate::gl!(gListMenuOverride.set_fontId(crate::gl!(list.template.fontId())));
+    crate::gl!(gListMenuOverride.set_enabled(FALSE));
+    if crate::gl!(list.template.totalItems) < crate::gl!(list.template.maxShowed) {
+        crate::gl!(list.template.maxShowed = crate::gl!(list.template.totalItems));
     }
     FillWindowPixelBuffer(
-        (*list).template.windowId,
-        (*list).template.fillValue() | (*list).template.fillValue() << 4,
+        crate::gl!(list.template.windowId),
+        crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
     );
-    ListMenuPrintEntries(list, (*list).scrollOffset, 0, (*list).template.maxShowed);
+    ListMenuPrintEntries(
+        list,
+        crate::gl!(list.scrollOffset),
+        0,
+        crate::gl!(list.template.maxShowed),
+    );
     ListMenuDrawCursor(list);
     ListMenuCallSelectionChangedCallback(list, TRUE);
     listTaskId
 }
-unsafe fn ListMenuPrint(list: *mut ListMenu, str: *mut u8, x: u8, y: u8) {
+fn ListMenuPrint(list: crate::global::Ref<ListMenu>, str: crate::global::Link<u8>, x: u8, y: u8) {
     let mut colors: CArray<u8, 3> = zeroed();
-    if (*gListMenuOverride.as_ptr()).enabled() != 0 {
-        colors[0] = (*gListMenuOverride.as_ptr()).fillValue();
-        colors[1] = (*gListMenuOverride.as_ptr()).cursorPal();
-        colors[2] = (*gListMenuOverride.as_ptr()).cursorShadowPal();
+    if crate::gl!(gListMenuOverride.enabled()) != 0 {
+        colors[0] = crate::gl!(gListMenuOverride.fillValue());
+        colors[1] = crate::gl!(gListMenuOverride.cursorPal());
+        colors[2] = crate::gl!(gListMenuOverride.cursorShadowPal());
         AddTextPrinterParameterized4(
-            (*list).template.windowId,
-            (*gListMenuOverride.as_ptr()).fontId(),
+            crate::gl!(list.template.windowId),
+            crate::gl!(gListMenuOverride.fontId()),
             x,
             y,
-            (*gListMenuOverride.as_ptr()).lettersSpacing(),
+            crate::gl!(gListMenuOverride.lettersSpacing()),
             0,
-            colors.as_mut_ptr(),
+            crate::global::Loan::items(&mut colors),
             TEXT_SKIP_DRAW as i8,
             str,
         );
-        (*gListMenuOverride.as_ptr()).set_enabled(FALSE);
+        crate::gl!(gListMenuOverride.set_enabled(FALSE));
     } else {
-        colors[0] = (*list).template.fillValue();
-        colors[1] = (*list).template.cursorPal();
-        colors[2] = (*list).template.cursorShadowPal();
+        colors[0] = crate::gl!(list.template.fillValue());
+        colors[1] = crate::gl!(list.template.cursorPal());
+        colors[2] = crate::gl!(list.template.cursorShadowPal());
         AddTextPrinterParameterized4(
-            (*list).template.windowId,
-            (*list).template.fontId(),
+            crate::gl!(list.template.windowId),
+            crate::gl!(list.template.fontId()),
             x,
             y,
-            (*list).template.lettersSpacing(),
+            crate::gl!(list.template.lettersSpacing()),
             0,
-            colors.as_mut_ptr(),
+            crate::global::Loan::items(&mut colors),
             TEXT_SKIP_DRAW as i8,
             str,
         );
     }
 }
-unsafe fn ListMenuPrintEntries(list: *mut ListMenu, mut startIndex: u16, yOffset: u16, count: u16) {
+fn ListMenuPrintEntries(
+    list: crate::global::Ref<ListMenu>,
+    mut startIndex: u16,
+    yOffset: u16,
+    count: u16,
+) {
     let mut x: u8 = 0;
     let mut y: u8 = 0;
-    let yMultiplier: u8 = GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT)
-        + (*list).template.itemVerticalPadding();
+    let yMultiplier: u8 = GetFontAttribute(
+        crate::gl!(list.template.fontId()),
+        FONTATTR_MAX_LETTER_HEIGHT,
+    ) + crate::gl!(list.template.itemVerticalPadding());
     for i in 0..(count as i32) {
-        if (*(*list).template.items.at(startIndex)).id != LIST_HEADER {
-            x = (*list).template.item_X;
+        if crate::gl!((crate::gl!(list.template.items).at(startIndex).r()).id) != LIST_HEADER {
+            x = crate::gl!(list.template.item_X);
         } else {
-            x = (*list).template.header_X;
+            x = crate::gl!(list.template.header_X);
         }
-        y = (yOffset as u8 + i as u8) * yMultiplier + (*list).template.upText_Y();
-        if (*list).template.itemPrintFunc.is_some() {
-            (*list).template.itemPrintFunc.unwrap_unchecked()(
-                (*list).template.windowId,
-                (*(*list).template.items.at(startIndex)).id as u32,
+        y = (yOffset as u8 + i as u8) * yMultiplier + crate::gl!(list.template.upText_Y());
+        if crate::gl!(list.template.itemPrintFunc).is_some() {
+            crate::gl!(list.template.itemPrintFunc).unwrap_or_else(|| crate::c::missing())(
+                crate::gl!(list.template.windowId),
+                crate::gl!((crate::gl!(list.template.items).at(startIndex).r()).id) as u32,
                 y,
             );
         }
-        ListMenuPrint(list, (*(*list).template.items.at(startIndex)).name, x, y);
+        ListMenuPrint(
+            list,
+            crate::gl!((crate::gl!(list.template.items).at(startIndex).r()).name),
+            x,
+            y,
+        );
         startIndex += 1;
     }
 }
-unsafe fn ListMenuDrawCursor(list: *mut ListMenu) {
-    let yMultiplier: u8 = GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT)
-        + (*list).template.itemVerticalPadding();
-    let x: u8 = (*list).template.cursor_X;
-    let y: u8 = (*list).selectedRow as u8 * yMultiplier + (*list).template.upText_Y();
-    match (*list).template.cursorKind() {
+fn ListMenuDrawCursor(list: crate::global::Ref<ListMenu>) {
+    let yMultiplier: u8 = GetFontAttribute(
+        crate::gl!(list.template.fontId()),
+        FONTATTR_MAX_LETTER_HEIGHT,
+    ) + crate::gl!(list.template.itemVerticalPadding());
+    let x: u8 = crate::gl!(list.template.cursor_X);
+    let y: u8 =
+        crate::gl!(list.selectedRow) as u8 * yMultiplier + crate::gl!(list.template.upText_Y());
+    match crate::gl!(list.template.cursorKind()) {
         CURSOR_BLACK_ARROW => {
             ListMenuPrint(
                 list,
-                (*(&raw const crate::data::strings::gText_SelectorArrow2).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_SelectorArrow2),
                 x,
                 y,
             );
         }
         1 => {}
         2 => {
-            if (*list).taskId == TASK_NONE {
-                (*list).taskId = ListMenuAddCursorObject(list, 0);
+            if crate::gl!(list.taskId) == TASK_NONE {
+                crate::gl!(list.taskId = ListMenuAddCursorObject(list, 0));
             }
             ListMenuUpdateCursorObject(
-                (*list).taskId,
-                GetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_LEFT) as u16 * 8 - 1,
-                GetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_TOP) as u16 * 8
+                crate::gl!(list.taskId),
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_TILEMAP_LEFT) as u16
+                    * 8
+                    - 1,
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_TILEMAP_TOP) as u16
+                    * 8
                     + y as u16
                     - 1,
                 0,
             );
         }
         CURSOR_RED_ARROW => {
-            if (*list).taskId == TASK_NONE {
-                (*list).taskId = ListMenuAddCursorObject(list, 1);
+            if crate::gl!(list.taskId) == TASK_NONE {
+                crate::gl!(list.taskId = ListMenuAddCursorObject(list, 1));
             }
             ListMenuUpdateCursorObject(
-                (*list).taskId,
-                GetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_LEFT) as u16 * 8
+                crate::gl!(list.taskId),
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_TILEMAP_LEFT) as u16
+                    * 8
                     + x as u16,
-                GetWindowAttribute((*list).template.windowId, WINDOW_TILEMAP_TOP) as u16 * 8
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_TILEMAP_TOP) as u16
+                    * 8
                     + y as u16,
                 1,
             );
@@ -757,60 +799,69 @@ unsafe fn ListMenuDrawCursor(list: *mut ListMenu) {
         _ => {}
     }
 }
-unsafe fn ListMenuAddCursorObject(list: *mut ListMenu, cursorObjId: u32) -> u8 {
+fn ListMenuAddCursorObject(list: &crate::global::Global<ListMenu>, cursorObjId: u32) -> u8 {
     let mut cursor: CursorStruct = zeroed();
     cursor.left = 0;
     cursor.top = DISPLAY_HEIGHT as u8;
-    cursor.rowWidth = GetWindowAttribute((*list).template.windowId, WINDOW_WIDTH) as u16 * 8 + 2;
-    cursor.rowHeight =
-        GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT) as u16 + 2;
+    cursor.rowWidth =
+        GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_WIDTH) as u16 * 8 + 2;
+    cursor.rowHeight = GetFontAttribute(
+        crate::gl!(list.template.fontId()),
+        FONTATTR_MAX_LETTER_HEIGHT,
+    ) as u16
+        + 2;
     cursor.tileTag = 0x4000;
     cursor.palTag = TAG_NONE;
     cursor.palNum = 15;
-    ListMenuAddCursorObjectInternal(&raw mut cursor, cursorObjId)
+    ListMenuAddCursorObjectInternal(crate::global::lend(&mut cursor), cursorObjId)
 }
-unsafe fn ListMenuErasePrintedCursor(list: *mut ListMenu, selectedRow: u16) {
-    let cursorKind: u8 = (*list).template.cursorKind();
+fn ListMenuErasePrintedCursor(list: &crate::global::Global<ListMenu>, selectedRow: u16) {
+    let cursorKind: u8 = crate::gl!(list.template.cursorKind());
     if cursorKind == CURSOR_BLACK_ARROW {
-        let yMultiplier: u8 =
-            GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT)
-                + (*list).template.itemVerticalPadding();
-        let width: u8 = GetMenuCursorDimensionByFont((*list).template.fontId(), 0);
-        let height: u8 = GetMenuCursorDimensionByFont((*list).template.fontId(), 1);
+        let yMultiplier: u8 = GetFontAttribute(
+            crate::gl!(list.template.fontId()),
+            FONTATTR_MAX_LETTER_HEIGHT,
+        ) + crate::gl!(list.template.itemVerticalPadding());
+        let width: u8 = GetMenuCursorDimensionByFont(crate::gl!(list.template.fontId()), 0);
+        let height: u8 = GetMenuCursorDimensionByFont(crate::gl!(list.template.fontId()), 1);
         FillWindowPixelRect(
-            (*list).template.windowId,
-            (*list).template.fillValue() | (*list).template.fillValue() << 4,
-            (*list).template.cursor_X as u16,
-            selectedRow * yMultiplier as u16 + (*list).template.upText_Y() as u16,
+            crate::gl!(list.template.windowId),
+            crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
+            crate::gl!(list.template.cursor_X) as u16,
+            selectedRow * yMultiplier as u16 + crate::gl!(list.template.upText_Y()) as u16,
             width as u16,
             height as u16,
         );
     }
 }
-unsafe fn ListMenuUpdateSelectedRowIndexAndScrollOffset(list: *mut ListMenu, movingDown: u8) -> u8 {
-    let mut selectedRow: u16 = (*list).selectedRow;
-    let scrollOffset: u16 = (*list).scrollOffset;
+fn ListMenuUpdateSelectedRowIndexAndScrollOffset(
+    list: &crate::global::Global<ListMenu>,
+    movingDown: u8,
+) -> u8 {
+    let mut selectedRow: u16 = crate::gl!(list.selectedRow);
+    let scrollOffset: u16 = crate::gl!(list.scrollOffset);
     let mut newRow: u16 = 0;
     let mut newScroll: u32 = 0;
     if movingDown == 0 {
-        if (*list).template.maxShowed == 1 {
+        if crate::gl!(list.template.maxShowed) == 1 {
             newRow = 0;
         } else {
-            newRow = (*list).template.maxShowed
-                - (((*list).template.maxShowed as i32 / 2) as u16
-                    + ((*list).template.maxShowed as i32 % 2) as u16)
+            newRow = crate::gl!(list.template.maxShowed)
+                - ((crate::gl!(list.template.maxShowed) as i32 / 2) as u16
+                    + (crate::gl!(list.template.maxShowed) as i32 % 2) as u16)
                 - 1;
         }
         if scrollOffset == 0 {
             while selectedRow != 0 {
                 selectedRow -= 1;
-                if (*(*list)
-                    .template
-                    .items
-                    .at(scrollOffset as i32 + selectedRow as i32))
-                .id != LIST_HEADER
+                if crate::gl!(
+                    (crate::gl!(list.template.items)
+                        .at(scrollOffset as i32 + selectedRow as i32)
+                        .r())
+                    .id
+                ) != LIST_HEADER
                 {
-                    (*list).selectedRow = selectedRow;
+                    crate::gl!(list.selectedRow = selectedRow);
                     return 1;
                 }
             }
@@ -818,37 +869,40 @@ unsafe fn ListMenuUpdateSelectedRowIndexAndScrollOffset(list: *mut ListMenu, mov
         } else {
             while selectedRow > newRow {
                 selectedRow -= 1;
-                if (*(*list)
-                    .template
-                    .items
-                    .at(scrollOffset as i32 + selectedRow as i32))
-                .id != LIST_HEADER
+                if crate::gl!(
+                    (crate::gl!(list.template.items)
+                        .at(scrollOffset as i32 + selectedRow as i32)
+                        .r())
+                    .id
+                ) != LIST_HEADER
                 {
-                    (*list).selectedRow = selectedRow;
+                    crate::gl!(list.selectedRow = selectedRow);
                     return 1;
                 }
             }
             newScroll = scrollOffset as u32 - 1;
         }
     } else {
-        if (*list).template.maxShowed == 1 {
+        if crate::gl!(list.template.maxShowed) == 1 {
             newRow = 0;
         } else {
-            newRow = ((*list).template.maxShowed as i32 / 2) as u16
-                + ((*list).template.maxShowed as i32 % 2) as u16;
+            newRow = (crate::gl!(list.template.maxShowed) as i32 / 2) as u16
+                + (crate::gl!(list.template.maxShowed) as i32 % 2) as u16;
         }
         if scrollOffset as i32
-            == (*list).template.totalItems as i32 - (*list).template.maxShowed as i32
+            == crate::gl!(list.template.totalItems) as i32
+                - crate::gl!(list.template.maxShowed) as i32
         {
-            while (selectedRow as i32) < (*list).template.maxShowed as i32 - 1 {
+            while (selectedRow as i32) < crate::gl!(list.template.maxShowed) as i32 - 1 {
                 selectedRow += 1;
-                if (*(*list)
-                    .template
-                    .items
-                    .at(scrollOffset as i32 + selectedRow as i32))
-                .id != LIST_HEADER
+                if crate::gl!(
+                    (crate::gl!(list.template.items)
+                        .at(scrollOffset as i32 + selectedRow as i32)
+                        .r())
+                    .id
+                ) != LIST_HEADER
                 {
-                    (*list).selectedRow = selectedRow;
+                    crate::gl!(list.selectedRow = selectedRow);
                     return 1;
                 }
             }
@@ -856,50 +910,59 @@ unsafe fn ListMenuUpdateSelectedRowIndexAndScrollOffset(list: *mut ListMenu, mov
         } else {
             while selectedRow < newRow {
                 selectedRow += 1;
-                if (*(*list)
-                    .template
-                    .items
-                    .at(scrollOffset as i32 + selectedRow as i32))
-                .id != LIST_HEADER
+                if crate::gl!(
+                    (crate::gl!(list.template.items)
+                        .at(scrollOffset as i32 + selectedRow as i32)
+                        .r())
+                    .id
+                ) != LIST_HEADER
                 {
-                    (*list).selectedRow = selectedRow;
+                    crate::gl!(list.selectedRow = selectedRow);
                     return 1;
                 }
             }
             newScroll = scrollOffset as u32 + 1;
         }
     }
-    (*list).selectedRow = newRow;
-    (*list).scrollOffset = newScroll as u16;
+    crate::gl!(list.selectedRow = newRow);
+    crate::gl!(list.scrollOffset = newScroll as u16);
     2
 }
-unsafe fn ListMenuScroll(list: *mut ListMenu, count: u8, movingDown: u8) {
-    if count as u16 >= (*list).template.maxShowed {
+fn ListMenuScroll(list: crate::global::Ref<ListMenu>, count: u8, movingDown: u8) {
+    if count as u16 >= crate::gl!(list.template.maxShowed) {
         FillWindowPixelBuffer(
-            (*list).template.windowId,
-            (*list).template.fillValue() | (*list).template.fillValue() << 4,
+            crate::gl!(list.template.windowId),
+            crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
         );
-        ListMenuPrintEntries(list, (*list).scrollOffset, 0, (*list).template.maxShowed);
+        ListMenuPrintEntries(
+            list,
+            crate::gl!(list.scrollOffset),
+            0,
+            crate::gl!(list.template.maxShowed),
+        );
     } else {
-        let yMultiplier: u8 =
-            GetFontAttribute((*list).template.fontId(), FONTATTR_MAX_LETTER_HEIGHT)
-                + (*list).template.itemVerticalPadding();
+        let yMultiplier: u8 = GetFontAttribute(
+            crate::gl!(list.template.fontId()),
+            FONTATTR_MAX_LETTER_HEIGHT,
+        ) + crate::gl!(list.template.itemVerticalPadding());
         if movingDown == 0 {
             ScrollWindow(
-                (*list).template.windowId,
+                crate::gl!(list.template.windowId),
                 1,
                 count * yMultiplier,
-                (*list).template.fillValue() | (*list).template.fillValue() << 4,
+                crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
             );
-            ListMenuPrintEntries(list, (*list).scrollOffset, 0, count as u16);
-            let y: u16 = (*list).template.maxShowed * yMultiplier as u16
-                + (*list).template.upText_Y() as u16;
-            let width: u16 = GetWindowAttribute((*list).template.windowId, WINDOW_WIDTH) as u16 * 8;
+            ListMenuPrintEntries(list, crate::gl!(list.scrollOffset), 0, count as u16);
+            let y: u16 = crate::gl!(list.template.maxShowed) * yMultiplier as u16
+                + crate::gl!(list.template.upText_Y()) as u16;
+            let width: u16 =
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_WIDTH) as u16 * 8;
             let height: u16 =
-                GetWindowAttribute((*list).template.windowId, WINDOW_HEIGHT) as u16 * 8 - y;
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_HEIGHT) as u16 * 8
+                    - y;
             FillWindowPixelRect(
-                (*list).template.windowId,
-                (*list).template.fillValue() | (*list).template.fillValue() << 4,
+                crate::gl!(list.template.windowId),
+                crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
                 0,
                 y,
                 width,
@@ -907,36 +970,38 @@ unsafe fn ListMenuScroll(list: *mut ListMenu, count: u8, movingDown: u8) {
             );
         } else {
             ScrollWindow(
-                (*list).template.windowId,
+                crate::gl!(list.template.windowId),
                 0,
                 count * yMultiplier,
-                (*list).template.fillValue() | (*list).template.fillValue() << 4,
+                crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
             );
             ListMenuPrintEntries(
                 list,
-                (*list).scrollOffset + ((*list).template.maxShowed - count as u16),
-                (*list).template.maxShowed - count as u16,
+                crate::gl!(list.scrollOffset)
+                    + (crate::gl!(list.template.maxShowed) - count as u16),
+                crate::gl!(list.template.maxShowed) - count as u16,
                 count as u16,
             );
-            let width: u16 = GetWindowAttribute((*list).template.windowId, WINDOW_WIDTH) as u16 * 8;
+            let width: u16 =
+                GetWindowAttribute(crate::gl!(list.template.windowId), WINDOW_WIDTH) as u16 * 8;
             FillWindowPixelRect(
-                (*list).template.windowId,
-                (*list).template.fillValue() | (*list).template.fillValue() << 4,
+                crate::gl!(list.template.windowId),
+                crate::gl!(list.template.fillValue()) | crate::gl!(list.template.fillValue()) << 4,
                 0,
                 0,
                 width,
-                (*list).template.upText_Y() as u16,
+                crate::gl!(list.template.upText_Y()) as u16,
             );
         }
     }
 }
-unsafe fn ListMenuChangeSelection(
-    list: *mut ListMenu,
+fn ListMenuChangeSelection(
+    list: crate::global::Ref<ListMenu>,
     updateCursorAndCallCallback: u8,
     count: u8,
     movingDown: u8,
 ) -> u8 {
-    let oldSelectedRow: u16 = (*list).selectedRow;
+    let oldSelectedRow: u16 = crate::gl!(list.selectedRow);
     let mut cursorCount: u8 = 0;
     let mut selectionChange: u8 = 0;
     for i in 0..count {
@@ -947,11 +1012,12 @@ unsafe fn ListMenuChangeSelection(
                 break;
             }
             cursorCount += 1;
-            if (*(*list)
-                .template
-                .items
-                .at((*list).scrollOffset as i32 + (*list).selectedRow as i32))
-            .id != LIST_HEADER
+            if crate::gl!(
+                (crate::gl!(list.template.items)
+                    .at(crate::gl!(list.scrollOffset) as i32 + crate::gl!(list.selectedRow) as i32)
+                    .r())
+                .id
+            ) != LIST_HEADER
             {
                 break;
             }
@@ -963,14 +1029,14 @@ unsafe fn ListMenuChangeSelection(
                 ListMenuErasePrintedCursor(list, oldSelectedRow);
                 ListMenuDrawCursor(list);
                 ListMenuCallSelectionChangedCallback(list, FALSE);
-                CopyWindowToVram((*list).template.windowId, COPYWIN_GFX);
+                CopyWindowToVram(crate::gl!(list.template.windowId), COPYWIN_GFX);
             }
             2 | 3 => {
                 ListMenuErasePrintedCursor(list, oldSelectedRow);
                 ListMenuScroll(list, cursorCount, movingDown);
                 ListMenuDrawCursor(list);
                 ListMenuCallSelectionChangedCallback(list, FALSE);
-                CopyWindowToVram((*list).template.windowId, COPYWIN_GFX);
+                CopyWindowToVram(crate::gl!(list.template.windowId), COPYWIN_GFX);
             }
             _ => {
                 return TRUE;
@@ -979,81 +1045,89 @@ unsafe fn ListMenuChangeSelection(
     }
     FALSE
 }
-unsafe fn ListMenuCallSelectionChangedCallback(list: *mut ListMenu, onInit: u8) {
-    if (*list).template.moveCursorFunc.is_some() {
-        (*list).template.moveCursorFunc.unwrap_unchecked()(
-            (*(*list)
-                .template
-                .items
-                .at((*list).scrollOffset as i32 + (*list).selectedRow as i32))
-            .id,
+fn ListMenuCallSelectionChangedCallback(list: crate::global::Ref<ListMenu>, onInit: u8) {
+    if crate::gl!(list.template.moveCursorFunc).is_some() {
+        crate::gl!(list.template.moveCursorFunc).unwrap_or_else(|| crate::c::missing())(
+            crate::gl!(
+                (crate::gl!(list.template.items)
+                    .at(crate::gl!(list.scrollOffset) as i32 + crate::gl!(list.selectedRow) as i32)
+                    .r())
+                .id
+            ),
             onInit,
             list,
         );
     }
 }
-pub unsafe fn ListMenuOverrideSetColors(cursorPal: u8, fillValue: u8, cursorShadowPal: u8) {
-    (*gListMenuOverride.as_ptr()).set_cursorPal(cursorPal);
-    (*gListMenuOverride.as_ptr()).set_fillValue(fillValue);
-    (*gListMenuOverride.as_ptr()).set_cursorShadowPal(cursorShadowPal);
-    (*gListMenuOverride.as_ptr()).set_enabled(TRUE);
+pub fn ListMenuOverrideSetColors(cursorPal: u8, fillValue: u8, cursorShadowPal: u8) {
+    crate::gl!(gListMenuOverride.set_cursorPal(cursorPal));
+    crate::gl!(gListMenuOverride.set_fillValue(fillValue));
+    crate::gl!(gListMenuOverride.set_cursorShadowPal(cursorShadowPal));
+    crate::gl!(gListMenuOverride.set_enabled(TRUE));
 }
-pub unsafe fn ListMenuDefaultCursorMoveFunc(itemIndex: i32, onInit: u8, list: *mut ListMenu) {
+pub fn ListMenuDefaultCursorMoveFunc(
+    itemIndex: i32,
+    onInit: u8,
+    list: &crate::global::Global<ListMenu>,
+) {
     if onInit == 0 {
         PlaySE(SE_SELECT);
     }
 }
-pub unsafe fn ListMenuGetTemplateField(taskId: u8, field: u8) -> i32 {
-    let data: *mut ListMenu =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut ListMenu;
+pub fn ListMenuGetTemplateField(taskId: u8, field: u8) -> i32 {
+    let data: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
     match field {
         LISTFIELD_MOVECURSORFUNC | LISTFIELD_MOVECURSORFUNC2 => {
-            return core::mem::transmute::<_, usize>((*data).template.moveCursorFunc) as i32;
+            return unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, usize>(crate::gl!(data.template.moveCursorFunc))
+            } as i32;
         }
         LISTFIELD_TOTALITEMS => {
-            return (*data).template.totalItems as i32;
+            return crate::gl!(data.template.totalItems) as i32;
         }
         LISTFIELD_MAXSHOWED => {
-            return (*data).template.maxShowed as i32;
+            return crate::gl!(data.template.maxShowed) as i32;
         }
         LISTFIELD_WINDOWID => {
-            return (*data).template.windowId as i32;
+            return crate::gl!(data.template.windowId) as i32;
         }
         LISTFIELD_HEADERX => {
-            return (*data).template.header_X as i32;
+            return crate::gl!(data.template.header_X) as i32;
         }
         LISTFIELD_ITEMX => {
-            return (*data).template.item_X as i32;
+            return crate::gl!(data.template.item_X) as i32;
         }
         LISTFIELD_CURSORX => {
-            return (*data).template.cursor_X as i32;
+            return crate::gl!(data.template.cursor_X) as i32;
         }
         LISTFIELD_UPTEXTY => {
-            return (*data).template.upText_Y() as i32;
+            return crate::gl!(data.template.upText_Y()) as i32;
         }
         LISTFIELD_CURSORPAL => {
-            return (*data).template.cursorPal() as i32;
+            return crate::gl!(data.template.cursorPal()) as i32;
         }
         LISTFIELD_FILLVALUE => {
-            return (*data).template.fillValue() as i32;
+            return crate::gl!(data.template.fillValue()) as i32;
         }
         LISTFIELD_CURSORSHADOWPAL => {
-            return (*data).template.cursorShadowPal() as i32;
+            return crate::gl!(data.template.cursorShadowPal()) as i32;
         }
         LISTFIELD_LETTERSPACING => {
-            return (*data).template.lettersSpacing() as i32;
+            return crate::gl!(data.template.lettersSpacing()) as i32;
         }
         LISTFIELD_ITEMVERTICALPADDING => {
-            return (*data).template.itemVerticalPadding() as i32;
+            return crate::gl!(data.template.itemVerticalPadding()) as i32;
         }
         LISTFIELD_SCROLLMULTIPLE => {
-            return (*data).template.scrollMultiple() as i32;
+            return crate::gl!(data.template.scrollMultiple()) as i32;
         }
         LISTFIELD_FONTID => {
-            return (*data).template.fontId() as i32;
+            return crate::gl!(data.template.fontId()) as i32;
         }
         LISTFIELD_CURSORKIND => {
-            return (*data).template.cursorKind() as i32;
+            return crate::gl!(data.template.cursorKind()) as i32;
         }
         _ => {
             return -1;
@@ -1064,106 +1138,120 @@ pub unsafe fn ListMenuGetTemplateField(taskId: u8, field: u8) -> i32 {
         0
     }
 }
-pub unsafe fn ListMenuSetTemplateField(taskId: u8, field: u8, value: i32) {
-    let data: *mut ListMenu =
-        &raw mut (*gTasks.as_ptr())[taskId].data as *mut c_void as *mut ListMenu;
+pub fn ListMenuSetTemplateField(taskId: u8, field: u8, value: i32) {
+    let data: &crate::global::Global<ListMenu> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data)).seen();
     match field {
         LISTFIELD_MOVECURSORFUNC | LISTFIELD_MOVECURSORFUNC2 => {
-            (*data).template.moveCursorFunc = core::mem::transmute::<
-                _,
-                Option<unsafe fn(i32, u8, *mut ListMenu)>,
-            >(value as usize as *mut c_void);
+            crate::gl!(
+                data.template.moveCursorFunc = unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<_, Option<fn(i32, u8, crate::global::Ref<ListMenu>)>>(
+                        value as usize as *mut c_void,
+                    )
+                }
+            );
         }
         LISTFIELD_TOTALITEMS => {
-            (*data).template.totalItems = value as u16;
+            crate::gl!(data.template.totalItems = value as u16);
         }
         LISTFIELD_MAXSHOWED => {
-            (*data).template.maxShowed = value as u16;
+            crate::gl!(data.template.maxShowed = value as u16);
         }
         LISTFIELD_WINDOWID => {
-            (*data).template.windowId = value as u8;
+            crate::gl!(data.template.windowId = value as u8);
         }
         LISTFIELD_HEADERX => {
-            (*data).template.header_X = value as u8;
+            crate::gl!(data.template.header_X = value as u8);
         }
         LISTFIELD_ITEMX => {
-            (*data).template.item_X = value as u8;
+            crate::gl!(data.template.item_X = value as u8);
         }
         LISTFIELD_CURSORX => {
-            (*data).template.cursor_X = value as u8;
+            crate::gl!(data.template.cursor_X = value as u8);
         }
         LISTFIELD_UPTEXTY => {
-            (*data).template.set_upText_Y(value as u8);
+            crate::gl!(data.template.set_upText_Y(value as u8));
         }
         LISTFIELD_CURSORPAL => {
-            (*data).template.set_cursorPal(value as u8);
+            crate::gl!(data.template.set_cursorPal(value as u8));
         }
         LISTFIELD_FILLVALUE => {
-            (*data).template.set_fillValue(value as u8);
+            crate::gl!(data.template.set_fillValue(value as u8));
         }
         LISTFIELD_CURSORSHADOWPAL => {
-            (*data).template.set_cursorShadowPal(value as u8);
+            crate::gl!(data.template.set_cursorShadowPal(value as u8));
         }
         LISTFIELD_LETTERSPACING => {
-            (*data).template.set_lettersSpacing(value as u8);
+            crate::gl!(data.template.set_lettersSpacing(value as u8));
         }
         LISTFIELD_ITEMVERTICALPADDING => {
-            (*data).template.set_itemVerticalPadding(value as u8);
+            crate::gl!(data.template.set_itemVerticalPadding(value as u8));
         }
         LISTFIELD_SCROLLMULTIPLE => {
-            (*data).template.set_scrollMultiple(value as u8);
+            crate::gl!(data.template.set_scrollMultiple(value as u8));
         }
         LISTFIELD_FONTID => {
-            (*data).template.set_fontId(value as u8);
+            crate::gl!(data.template.set_fontId(value as u8));
         }
         LISTFIELD_CURSORKIND => {
-            (*data).template.set_cursorKind(value as u8);
+            crate::gl!(data.template.set_cursorKind(value as u8));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCallback_ScrollIndicatorArrow(sprite: *mut Sprite) {
+pub(crate) fn SpriteCallback_ScrollIndicatorArrow(sprite: &crate::global::Global<Sprite>) {
     let mut multiplier: i32 = 0;
-    match (*sprite).data[tState] {
+    match crate::gl!(sprite.data[tState]) {
         0 => {
-            StartSpriteAnim(sprite, (*sprite).data[tAnimNum] as u8);
-            (*sprite).data[tState] += 1;
+            StartSpriteAnim(sprite, crate::gl!(sprite.data[tAnimNum]) as u8);
+            crate::gl!(sprite.data[tState] += 1);
         }
         1 => {
-            match (*sprite).data[tBounceDir] {
+            match crate::gl!(sprite.data[tBounceDir]) {
                 0 => {
-                    multiplier = (*sprite).data[tMultiplier] as i32;
-                    (*sprite).x2 = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                        [(*sprite).data[tSinePos] as u8] as i32
-                        * multiplier
-                        / 256) as i16;
+                    multiplier = crate::gl!(sprite.data[tMultiplier]) as i32;
+                    crate::gl!(
+                        sprite.x2 =
+                            ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                                [crate::gl!(sprite.data[tSinePos]) as u8]
+                                as i32
+                                * multiplier
+                                / 256) as i16
+                    );
                 }
                 1 => {
-                    multiplier = (*sprite).data[tMultiplier] as i32;
-                    (*sprite).y2 = ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                        [(*sprite).data[tSinePos] as u8] as i32
-                        * multiplier
-                        / 256) as i16;
+                    multiplier = crate::gl!(sprite.data[tMultiplier]) as i32;
+                    crate::gl!(
+                        sprite.y2 =
+                            ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                                [crate::gl!(sprite.data[tSinePos]) as u8]
+                                as i32
+                                * multiplier
+                                / 256) as i16
+                    );
                 }
                 _ => {}
             }
-            (*sprite).data[tSinePos] += (*sprite).data[tFrequency];
+            crate::gl!(sprite.data[tSinePos] += crate::gl!(sprite.data[tFrequency]));
         }
         _ => {}
     }
 }
-unsafe fn AddScrollIndicatorArrowObject(
-    arrowDir: u8,
-    x: u8,
-    y: u8,
-    tileTag: u16,
-    palTag: u16,
-) -> u8 {
+fn AddScrollIndicatorArrowObject(arrowDir: u8, x: u8, y: u8, tileTag: u16, palTag: u16) -> u8 {
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_ScrollArrowIndicator;
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;
-    let spriteId: u8 = CreateSprite(&raw mut spriteTemplate, x as i16, y as i16, 0);
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+    let spriteId: u8 = CreateSprite(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const spriteTemplate)
+        },
+        x as i16,
+        y as i16,
+        0,
+    );
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     {
         let gl_i0 = tState;
         crate::gl!(gSprites[spriteId].data[gl_i0] = 0)
@@ -1196,61 +1284,69 @@ unsafe fn AddScrollIndicatorArrowObject(
     };
     spriteId
 }
-pub unsafe fn AddScrollIndicatorArrowPair(
-    arrowInfo: *mut ScrollArrowsTemplate,
-    scrollOffset: *mut u16,
+pub fn AddScrollIndicatorArrowPair(
+    arrowInfo: &crate::global::Global<ScrollArrowsTemplate>,
+    scrollOffset: crate::global::Link<u16>,
 ) -> u8 {
     let mut spriteSheet: CompressedSpriteSheet = zeroed();
     let mut spritePal: SpritePalette = zeroed();
-    let mut data: *mut ScrollIndicatorPair = null_mut();
-    spriteSheet.data = sScrollIndicator_Gfx.as_ptr().cast_mut();
+    let mut data: &crate::global::Global<ScrollIndicatorPair> = crate::global::nothing();
+    spriteSheet.data = crate::global::Rom::of(&*sScrollIndicator_Gfx).link().cast();
     spriteSheet.size = 0x100;
-    spriteSheet.tag = (*arrowInfo).tileTag;
-    LoadCompressedSpriteSheet(&raw mut spriteSheet);
-    if (*arrowInfo).palTag == TAG_NONE {
+    spriteSheet.tag = crate::gl!(arrowInfo.tileTag);
+    LoadCompressedSpriteSheet(crate::global::lend(&mut spriteSheet));
+    if crate::gl!(arrowInfo.palTag) == TAG_NONE {
         LoadPalette(
-            sRedInterface_Pal.as_ptr().cast_mut() as *mut c_void,
-            0x100 + (*arrowInfo).palNum as u16 * 16,
+            crate::global::Rom::of(&*sRedInterface_Pal).link().cast(),
+            0x100 + crate::gl!(arrowInfo.palNum) as u16 * 16,
             32,
         );
     } else {
-        spritePal.data = sRedInterface_Pal.as_ptr().cast_mut();
-        spritePal.tag = (*arrowInfo).palTag;
-        LoadSpritePalette(&raw mut spritePal);
+        spritePal.data = crate::global::Rom::of(&*sRedInterface_Pal).link().cast();
+        spritePal.tag = crate::gl!(arrowInfo.palTag);
+        LoadSpritePalette(crate::global::Loan::of(&mut spritePal));
     }
     let taskId: u8 = CreateTask(Some(Task_ScrollIndicatorArrowPair), 0);
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut ScrollIndicatorPair;
-    (*data).field_0 = 0;
-    (*data).scrollOffset = scrollOffset;
-    (*data).fullyUpThreshold = (*arrowInfo).fullyUpThreshold;
-    (*data).fullyDownThreshold = (*arrowInfo).fullyDownThreshold;
-    (*data).tileTag = (*arrowInfo).tileTag;
-    (*data).palTag = (*arrowInfo).palTag;
-    (*data).topSpriteId = AddScrollIndicatorArrowObject(
-        (*arrowInfo).firstArrowType,
-        (*arrowInfo).firstX,
-        (*arrowInfo).firstY,
-        (*arrowInfo).tileTag,
-        (*arrowInfo).palTag,
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    crate::gl!(data.field_0 = 0);
+    crate::gl!(data.scrollOffset = scrollOffset);
+    crate::gl!(data.fullyUpThreshold = crate::gl!(arrowInfo.fullyUpThreshold));
+    crate::gl!(data.fullyDownThreshold = crate::gl!(arrowInfo.fullyDownThreshold));
+    crate::gl!(data.tileTag = crate::gl!(arrowInfo.tileTag));
+    crate::gl!(data.palTag = crate::gl!(arrowInfo.palTag));
+    crate::gl!(
+        data.topSpriteId = AddScrollIndicatorArrowObject(
+            crate::gl!(arrowInfo.firstArrowType),
+            crate::gl!(arrowInfo.firstX),
+            crate::gl!(arrowInfo.firstY),
+            crate::gl!(arrowInfo.tileTag),
+            crate::gl!(arrowInfo.palTag),
+        )
     );
-    (*data).bottomSpriteId = AddScrollIndicatorArrowObject(
-        (*arrowInfo).secondArrowType,
-        (*arrowInfo).secondX,
-        (*arrowInfo).secondY,
-        (*arrowInfo).tileTag,
-        (*arrowInfo).palTag,
+    crate::gl!(
+        data.bottomSpriteId = AddScrollIndicatorArrowObject(
+            crate::gl!(arrowInfo.secondArrowType),
+            crate::gl!(arrowInfo.secondX),
+            crate::gl!(arrowInfo.secondY),
+            crate::gl!(arrowInfo.tileTag),
+            crate::gl!(arrowInfo.palTag),
+        )
     );
-    if (*arrowInfo).palTag == TAG_NONE {
-        (*gSprites.as_ptr())[(*data).topSpriteId]
-            .oam
-            .set_paletteNum((*arrowInfo).palNum as u16);
-        (*gSprites.as_ptr())[(*data).bottomSpriteId]
-            .oam
-            .set_paletteNum((*arrowInfo).palNum as u16);
+    if crate::gl!(arrowInfo.palTag) == TAG_NONE {
+        crate::gl!(
+            gSprites[crate::gl!(data.topSpriteId)]
+                .oam
+                .set_paletteNum(crate::gl!(arrowInfo.palNum) as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!(data.bottomSpriteId)]
+                .oam
+                .set_paletteNum(crate::gl!(arrowInfo.palNum) as u16)
+        );
     }
     taskId
 }
-pub unsafe fn AddScrollIndicatorArrowPairParameterized(
+pub fn AddScrollIndicatorArrowPairParameterized(
     arrowType: u32,
     commonPos: i32,
     firstPos: i32,
@@ -1258,7 +1354,7 @@ pub unsafe fn AddScrollIndicatorArrowPairParameterized(
     fullyDownThreshold: i32,
     tileTag: i32,
     palTag: i32,
-    scrollOffset: *mut u16,
+    scrollOffset: crate::global::Link<u16>,
 ) -> u8 {
     if arrowType == SCROLL_ARROW_UP || arrowType == SCROLL_ARROW_DOWN {
         crate::gl!(gTempScrollArrowTemplate.firstArrowType = SCROLL_ARROW_UP as u8);
@@ -1280,54 +1376,58 @@ pub unsafe fn AddScrollIndicatorArrowPairParameterized(
     crate::gl!(gTempScrollArrowTemplate.tileTag = tileTag as u16);
     crate::gl!(gTempScrollArrowTemplate.palTag = palTag as u16);
     crate::gl!(gTempScrollArrowTemplate.palNum = 0);
-    AddScrollIndicatorArrowPair(crate::gl!(&raw gTempScrollArrowTemplate), scrollOffset)
+    AddScrollIndicatorArrowPair(crate::gl!(&gTempScrollArrowTemplate), scrollOffset)
 }
-pub(crate) unsafe fn Task_ScrollIndicatorArrowPair(taskId: u8) {
-    let data: *mut ScrollIndicatorPair =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut ScrollIndicatorPair;
-    let currItem: u16 = *(*data).scrollOffset;
-    if currItem == (*data).fullyUpThreshold && currItem != 0xFFFF {
-        (*gSprites.as_ptr())[(*data).topSpriteId].set_invisible(TRUE as u16);
+pub(crate) fn Task_ScrollIndicatorArrowPair(taskId: u8) {
+    let data: &crate::global::Global<ScrollIndicatorPair> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    let currItem: u16 = *crate::gl!(data.scrollOffset);
+    if currItem == crate::gl!(data.fullyUpThreshold) && currItem != 0xFFFF {
+        crate::gl!(gSprites[crate::gl!(data.topSpriteId)].set_invisible(TRUE as u16));
     } else {
-        (*gSprites.as_ptr())[(*data).topSpriteId].set_invisible(FALSE as u16);
+        crate::gl!(gSprites[crate::gl!(data.topSpriteId)].set_invisible(FALSE as u16));
     }
-    if currItem == (*data).fullyDownThreshold {
-        (*gSprites.as_ptr())[(*data).bottomSpriteId].set_invisible(TRUE as u16);
+    if currItem == crate::gl!(data.fullyDownThreshold) {
+        crate::gl!(gSprites[crate::gl!(data.bottomSpriteId)].set_invisible(TRUE as u16));
     } else {
-        (*gSprites.as_ptr())[(*data).bottomSpriteId].set_invisible(FALSE as u16);
+        crate::gl!(gSprites[crate::gl!(data.bottomSpriteId)].set_invisible(FALSE as u16));
     }
 }
-pub unsafe fn Task_ScrollIndicatorArrowPairOnMainMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollData: *mut ScrollIndicatorPair = data as *mut c_void as *mut ScrollIndicatorPair;
+pub fn Task_ScrollIndicatorArrowPairOnMainMenu(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollData: &crate::global::Global<ScrollIndicatorPair> = data.seen();
     if *data.at(15) != 0 {
-        (*gSprites.as_ptr())[(*scrollData).topSpriteId].set_invisible(FALSE as u16);
-        (*gSprites.as_ptr())[(*scrollData).bottomSpriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[crate::gl!(scrollData.topSpriteId)].set_invisible(FALSE as u16));
+        crate::gl!(gSprites[crate::gl!(scrollData.bottomSpriteId)].set_invisible(TRUE as u16));
     } else {
-        (*gSprites.as_ptr())[(*scrollData).topSpriteId].set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*scrollData).bottomSpriteId].set_invisible(FALSE as u16);
+        crate::gl!(gSprites[crate::gl!(scrollData.topSpriteId)].set_invisible(TRUE as u16));
+        crate::gl!(gSprites[crate::gl!(scrollData.bottomSpriteId)].set_invisible(FALSE as u16));
     }
 }
-pub unsafe fn RemoveScrollIndicatorArrowPair(taskId: u8) {
-    let data: *mut ScrollIndicatorPair =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut ScrollIndicatorPair;
-    if (*data).tileTag != TAG_NONE {
-        FreeSpriteTilesByTag((*data).tileTag);
+pub fn RemoveScrollIndicatorArrowPair(taskId: u8) {
+    let data: &crate::global::Global<ScrollIndicatorPair> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    if crate::gl!(data.tileTag) != TAG_NONE {
+        FreeSpriteTilesByTag(crate::gl!(data.tileTag));
     }
-    if (*data).palTag != TAG_NONE {
-        FreeSpritePaletteByTag((*data).palTag);
+    if crate::gl!(data.palTag) != TAG_NONE {
+        FreeSpritePaletteByTag(crate::gl!(data.palTag));
     }
     DestroySprite({
-        let gl_i6 = (*data).topSpriteId;
-        crate::gl!(&raw gSprites[gl_i6])
+        let gl_i6 = crate::gl!(data.topSpriteId);
+        crate::gl!(&gSprites[gl_i6])
     });
     DestroySprite({
-        let gl_i7 = (*data).bottomSpriteId;
-        crate::gl!(&raw gSprites[gl_i7])
+        let gl_i7 = crate::gl!(data.bottomSpriteId);
+        crate::gl!(&gSprites[gl_i7])
     });
     DestroyTask(taskId);
 }
-unsafe fn ListMenuAddCursorObjectInternal(cursor: *mut CursorStruct, cursorObjId: u32) -> u8 {
+fn ListMenuAddCursorObjectInternal(
+    cursor: &crate::global::Global<CursorStruct>,
+    cursorObjId: u32,
+) -> u8 {
     match cursorObjId {
         1 => {
             return ListMenuAddRedArrowCursorObject(cursor);
@@ -1341,7 +1441,7 @@ unsafe fn ListMenuAddCursorObjectInternal(cursor: *mut CursorStruct, cursorObjId
         0
     }
 }
-unsafe fn ListMenuUpdateCursorObject(taskId: u8, x: u16, y: u16, cursorObjId: u32) {
+fn ListMenuUpdateCursorObject(taskId: u8, x: u16, y: u16, cursorObjId: u32) {
     match cursorObjId {
         0 => {
             ListMenuUpdateRedOutlineCursorObject(taskId, x, y);
@@ -1352,7 +1452,7 @@ unsafe fn ListMenuUpdateCursorObject(taskId: u8, x: u16, y: u16, cursorObjId: u3
         _ => {}
     }
 }
-unsafe fn ListMenuRemoveCursorObject(taskId: u8, cursorObjId: u32) {
+fn ListMenuRemoveCursorObject(taskId: u8, cursorObjId: u32) {
     match cursorObjId {
         0 => {
             ListMenuRemoveRedOutlineCursorObject(taskId);
@@ -1364,7 +1464,7 @@ unsafe fn ListMenuRemoveCursorObject(taskId: u8, cursorObjId: u32) {
     }
 }
 pub(crate) fn Task_RedOutlineCursor(taskId: u8) {}
-pub unsafe fn ListMenuGetRedOutlineCursorSpriteCount(rowWidth: u16, rowHeight: u16) -> u8 {
+pub fn ListMenuGetRedOutlineCursorSpriteCount(rowWidth: u16, rowHeight: u16) -> u8 {
     let mut i: i32 = 0;
     let mut count: i32 = 4;
     if rowWidth > 16 {
@@ -1383,10 +1483,10 @@ pub unsafe fn ListMenuGetRedOutlineCursorSpriteCount(rowWidth: u16, rowHeight: u
     }
     count as u8
 }
-pub unsafe fn ListMenuSetUpRedOutlineCursorSpriteOamTable(
+pub fn ListMenuSetUpRedOutlineCursorSpriteOamTable(
     rowWidth: u16,
     rowHeight: u16,
-    subsprites: *mut Subsprite,
+    subsprites: crate::global::Loan<'_, Subsprite>,
 ) {
     let mut i: i32 = 0;
     let mut j: i32 = 0;
@@ -1436,177 +1536,203 @@ pub unsafe fn ListMenuSetUpRedOutlineCursorSpriteOamTable(
         }
     }
 }
-unsafe fn ListMenuAddRedOutlineCursorObject(cursor: *mut CursorStruct) -> u8 {
+fn ListMenuAddRedOutlineCursorObject(cursor: &crate::global::Global<CursorStruct>) -> u8 {
     let mut spriteSheet: CompressedSpriteSheet = zeroed();
     let mut spritePal: SpritePalette = zeroed();
-    let mut data: *mut RedOutlineCursor = null_mut();
-    spriteSheet.data = sOutlineCursor_Gfx.as_ptr().cast_mut();
+    let mut data: &crate::global::Global<RedOutlineCursor> = crate::global::nothing();
+    spriteSheet.data = crate::global::Rom::of(&*sOutlineCursor_Gfx).link().cast();
     spriteSheet.size = 0x100;
-    spriteSheet.tag = (*cursor).tileTag;
-    LoadCompressedSpriteSheet(&raw mut spriteSheet);
-    if (*cursor).palTag == TAG_NONE {
+    spriteSheet.tag = crate::gl!(cursor.tileTag);
+    LoadCompressedSpriteSheet(crate::global::lend(&mut spriteSheet));
+    if crate::gl!(cursor.palTag) == TAG_NONE {
         LoadPalette(
-            sRedInterface_Pal.as_ptr().cast_mut() as *mut c_void,
-            0x100 + (*cursor).palNum as u16 * 16,
+            crate::global::Rom::of(&*sRedInterface_Pal).link().cast(),
+            0x100 + crate::gl!(cursor.palNum) as u16 * 16,
             32,
         );
     } else {
-        spritePal.data = sRedInterface_Pal.as_ptr().cast_mut();
-        spritePal.tag = (*cursor).palTag;
-        LoadSpritePalette(&raw mut spritePal);
+        spritePal.data = crate::global::Rom::of(&*sRedInterface_Pal).link().cast();
+        spritePal.tag = crate::gl!(cursor.palTag);
+        LoadSpritePalette(crate::global::Loan::of(&mut spritePal));
     }
     let taskId: u8 = CreateTask(Some(Task_RedOutlineCursor), 0);
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedOutlineCursor;
-    (*data).tileTag = (*cursor).tileTag;
-    (*data).palTag = (*cursor).palTag;
-    (*data).subspriteTable.subspriteCount =
-        ListMenuGetRedOutlineCursorSpriteCount((*cursor).rowWidth, (*cursor).rowHeight);
-    (*data).subspriteTable.subsprites = {
-        (*data).subspritesPtr =
-            Alloc((*data).subspriteTable.subspriteCount as u32 * 4) as *mut Subsprite;
-        (*data).subspritesPtr
-    };
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    crate::gl!(data.tileTag = crate::gl!(cursor.tileTag));
+    crate::gl!(data.palTag = crate::gl!(cursor.palTag));
+    crate::gl!(
+        data.subspriteTable.subspriteCount = ListMenuGetRedOutlineCursorSpriteCount(
+            crate::gl!(cursor.rowWidth),
+            crate::gl!(cursor.rowHeight)
+        )
+    );
+    crate::gl!(
+        data.subspriteTable.subsprites = {
+            crate::gl!(
+                data.subspritesPtr =
+                    Alloc(crate::gl!(data.subspriteTable.subspriteCount) as u32 * 4).cast()
+            );
+            crate::gl!(data.subspritesPtr).rom()
+        }
+    );
     ListMenuSetUpRedOutlineCursorSpriteOamTable(
-        (*cursor).rowWidth,
-        (*cursor).rowHeight,
-        (*data).subspritesPtr,
+        crate::gl!(cursor.rowWidth),
+        crate::gl!(cursor.rowHeight),
+        crate::gl!(data.subspritesPtr),
     );
     let mut spriteTemplate: SpriteTemplate =
-        *(&raw const crate::sprite::gDummySpriteTemplate).cast::<SpriteTemplate>();
-    spriteTemplate.tileTag = (*cursor).tileTag;
-    spriteTemplate.paletteTag = (*cursor).palTag;
-    (*data).spriteId = CreateSprite(
-        &raw mut spriteTemplate,
-        (*cursor).left as i16 + 120,
-        (*cursor).top as i16 + 120,
-        0,
+        *crate::global::Rom::of(&crate::sprite::gDummySpriteTemplate)
+            .link()
+            .cast::<SpriteTemplate>();
+    spriteTemplate.tileTag = crate::gl!(cursor.tileTag);
+    spriteTemplate.paletteTag = crate::gl!(cursor.palTag);
+    crate::gl!(
+        data.spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            crate::gl!(cursor.left) as i16 + 120,
+            crate::gl!(cursor.top) as i16 + 120,
+            0,
+        )
     );
     SetSubspriteTables(
         {
-            let gl_i8 = (*data).spriteId;
-            crate::gl!(&raw gSprites[gl_i8])
+            let gl_i8 = crate::gl!(data.spriteId);
+            crate::gl!(&gSprites[gl_i8])
         },
-        &raw mut (*data).subspriteTable,
+        crate::global::Loan::to(crate::gl!(&data.subspriteTable)),
     );
-    (*gSprites.as_ptr())[(*data).spriteId].oam.set_priority(0);
+    crate::gl!(gSprites[crate::gl!(data.spriteId)].oam.set_priority(0));
     {
-        let gl_i9 = (*data).spriteId;
+        let gl_i9 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i9].subpriority = 0)
     };
-    (*gSprites.as_ptr())[(*data).spriteId].set_subspriteTableNum(0);
-    if (*cursor).palTag == TAG_NONE {
-        (*gSprites.as_ptr())[(*data).spriteId]
-            .oam
-            .set_paletteNum((*cursor).palNum as u16);
+    crate::gl!(gSprites[crate::gl!(data.spriteId)].set_subspriteTableNum(0));
+    if crate::gl!(cursor.palTag) == TAG_NONE {
+        crate::gl!(
+            gSprites[crate::gl!(data.spriteId)]
+                .oam
+                .set_paletteNum(crate::gl!(cursor.palNum) as u16)
+        );
     }
     taskId
 }
-unsafe fn ListMenuUpdateRedOutlineCursorObject(taskId: u8, x: u16, y: u16) {
-    let data: *mut RedOutlineCursor =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedOutlineCursor;
+fn ListMenuUpdateRedOutlineCursorObject(taskId: u8, x: u16, y: u16) {
+    let data: &crate::global::Global<RedOutlineCursor> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
     {
-        let gl_i10 = (*data).spriteId;
+        let gl_i10 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i10].x = x as i16 + 120)
     };
     {
-        let gl_i11 = (*data).spriteId;
+        let gl_i11 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i11].y = y as i16 + 120)
     };
 }
-unsafe fn ListMenuRemoveRedOutlineCursorObject(taskId: u8) {
-    let data: *mut RedOutlineCursor =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedOutlineCursor;
-    Free((*data).subspritesPtr as *mut c_void);
-    if (*data).tileTag != TAG_NONE {
-        FreeSpriteTilesByTag((*data).tileTag);
+fn ListMenuRemoveRedOutlineCursorObject(taskId: u8) {
+    let data: &crate::global::Global<RedOutlineCursor> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    Free(crate::gl!(data.subspritesPtr).cast());
+    if crate::gl!(data.tileTag) != TAG_NONE {
+        FreeSpriteTilesByTag(crate::gl!(data.tileTag));
     }
-    if (*data).palTag != TAG_NONE {
-        FreeSpritePaletteByTag((*data).palTag);
+    if crate::gl!(data.palTag) != TAG_NONE {
+        FreeSpritePaletteByTag(crate::gl!(data.palTag));
     }
     DestroySprite({
-        let gl_i12 = (*data).spriteId;
-        crate::gl!(&raw gSprites[gl_i12])
+        let gl_i12 = crate::gl!(data.spriteId);
+        crate::gl!(&gSprites[gl_i12])
     });
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn SpriteCallback_RedArrowCursor(sprite: *mut Sprite) {
-    (*sprite).x2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-        [(*sprite).data[0] as u8]
-        / 64;
-    (*sprite).data[0] += 8;
+pub(crate) fn SpriteCallback_RedArrowCursor(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.x2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!(sprite.data[0]) as u8]
+            / 64
+    );
+    crate::gl!(sprite.data[0] += 8);
 }
 pub(crate) fn Task_RedArrowCursor(taskId: u8) {}
-unsafe fn ListMenuAddRedArrowCursorObject(cursor: *mut CursorStruct) -> u8 {
+fn ListMenuAddRedArrowCursorObject(cursor: &crate::global::Global<CursorStruct>) -> u8 {
     let mut spriteSheet: CompressedSpriteSheet = zeroed();
     let mut spritePal: SpritePalette = zeroed();
-    let mut data: *mut RedArrowCursor = null_mut();
-    spriteSheet.data = sArrowCursor_Gfx.as_ptr().cast_mut();
+    let mut data: &crate::global::Global<RedArrowCursor> = crate::global::nothing();
+    spriteSheet.data = crate::global::Rom::of(&*sArrowCursor_Gfx).link().cast();
     spriteSheet.size = 0x80;
-    spriteSheet.tag = (*cursor).tileTag;
-    LoadCompressedSpriteSheet(&raw mut spriteSheet);
-    if (*cursor).palTag == TAG_NONE {
+    spriteSheet.tag = crate::gl!(cursor.tileTag);
+    LoadCompressedSpriteSheet(crate::global::lend(&mut spriteSheet));
+    if crate::gl!(cursor.palTag) == TAG_NONE {
         LoadPalette(
-            sRedInterface_Pal.as_ptr().cast_mut() as *mut c_void,
-            0x100 + (*cursor).palNum as u16 * 16,
+            crate::global::Rom::of(&*sRedInterface_Pal).link().cast(),
+            0x100 + crate::gl!(cursor.palNum) as u16 * 16,
             32,
         );
     } else {
-        spritePal.data = sRedInterface_Pal.as_ptr().cast_mut();
-        spritePal.tag = (*cursor).palTag;
-        LoadSpritePalette(&raw mut spritePal);
+        spritePal.data = crate::global::Rom::of(&*sRedInterface_Pal).link().cast();
+        spritePal.tag = crate::gl!(cursor.palTag);
+        LoadSpritePalette(crate::global::Loan::of(&mut spritePal));
     }
     let taskId: u8 = CreateTask(Some(Task_RedArrowCursor), 0);
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedArrowCursor;
-    (*data).tileTag = (*cursor).tileTag;
-    (*data).palTag = (*cursor).palTag;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    crate::gl!(data.tileTag = crate::gl!(cursor.tileTag));
+    crate::gl!(data.palTag = crate::gl!(cursor.palTag));
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_RedArrowCursor;
-    spriteTemplate.tileTag = (*cursor).tileTag;
-    spriteTemplate.paletteTag = (*cursor).palTag;
-    (*data).spriteId = CreateSprite(
-        &raw mut spriteTemplate,
-        (*cursor).left as i16,
-        (*cursor).top as i16,
-        0,
+    spriteTemplate.tileTag = crate::gl!(cursor.tileTag);
+    spriteTemplate.paletteTag = crate::gl!(cursor.palTag);
+    crate::gl!(
+        data.spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            crate::gl!(cursor.left) as i16,
+            crate::gl!(cursor.top) as i16,
+            0,
+        )
     );
     {
-        let gl_i13 = (*data).spriteId;
+        let gl_i13 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i13].x2 = 8)
     };
     {
-        let gl_i14 = (*data).spriteId;
+        let gl_i14 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i14].y2 = 8)
     };
-    if (*cursor).palTag == TAG_NONE {
-        (*gSprites.as_ptr())[(*data).spriteId]
-            .oam
-            .set_paletteNum((*cursor).palNum as u16);
+    if crate::gl!(cursor.palTag) == TAG_NONE {
+        crate::gl!(
+            gSprites[crate::gl!(data.spriteId)]
+                .oam
+                .set_paletteNum(crate::gl!(cursor.palNum) as u16)
+        );
     }
     taskId
 }
-unsafe fn ListMenuUpdateRedArrowCursorObject(taskId: u8, x: u16, y: u16) {
-    let data: *mut RedArrowCursor =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedArrowCursor;
+fn ListMenuUpdateRedArrowCursorObject(taskId: u8, x: u16, y: u16) {
+    let data: &crate::global::Global<RedArrowCursor> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
     {
-        let gl_i15 = (*data).spriteId;
+        let gl_i15 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i15].x = x as i16)
     };
     {
-        let gl_i16 = (*data).spriteId;
+        let gl_i16 = crate::gl!(data.spriteId);
         crate::gl!(gSprites[gl_i16].y = y as i16)
     };
 }
-unsafe fn ListMenuRemoveRedArrowCursorObject(taskId: u8) {
-    let data: *mut RedArrowCursor =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void as *mut RedArrowCursor;
-    if (*data).tileTag != TAG_NONE {
-        FreeSpriteTilesByTag((*data).tileTag);
+fn ListMenuRemoveRedArrowCursorObject(taskId: u8) {
+    let data: &crate::global::Global<RedArrowCursor> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    if crate::gl!(data.tileTag) != TAG_NONE {
+        FreeSpriteTilesByTag(crate::gl!(data.tileTag));
     }
-    if (*data).palTag != TAG_NONE {
-        FreeSpritePaletteByTag((*data).palTag);
+    if crate::gl!(data.palTag) != TAG_NONE {
+        FreeSpritePaletteByTag(crate::gl!(data.palTag));
     }
     DestroySprite({
-        let gl_i17 = (*data).spriteId;
-        crate::gl!(&raw gSprites[gl_i17])
+        let gl_i17 = crate::gl!(data.spriteId);
+        crate::gl!(&gSprites[gl_i17])
     });
     DestroyTask(taskId);
 }

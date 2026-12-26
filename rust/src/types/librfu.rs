@@ -12,6 +12,9 @@ pub struct RfuPacket8 {
     pub data: CArray<u8, 116>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPacket8 {}
+
 unsafe impl Sync for RfuPacket8 {}
 
 /// `struct RfuPacket32`
@@ -22,6 +25,9 @@ pub struct RfuPacket32 {
     pub data: CArray<u32, 28>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPacket32 {}
+
 unsafe impl Sync for RfuPacket32 {}
 
 /// `union RfuPacket`
@@ -31,6 +37,9 @@ pub union RfuPacket {
     pub rfuPacket32: RfuPacket32,
     pub rfuPacket8: RfuPacket8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPacket {}
 
 unsafe impl Sync for RfuPacket {}
 
@@ -55,13 +64,16 @@ pub struct STWIStatus {
     pub recoveryCount: u8,
     pub unk_16: u8,
     pub unk_17: u8,
-    pub callbackM: Option<unsafe fn()>,
-    pub callbackS: Option<unsafe fn(u16)>,
-    pub callbackID: Option<unsafe fn()>,
-    pub txPacket: *mut RfuPacket,
-    pub rxPacket: *mut RfuPacket,
+    pub callbackM: Option<fn(u8, u16)>,
+    pub callbackS: Option<fn(u16)>,
+    pub callbackID: Option<fn()>,
+    pub txPacket: crate::global::Link<RfuPacket>,
+    pub rxPacket: crate::global::Link<RfuPacket>,
     pub sending: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for STWIStatus {}
 
 unsafe impl Sync for STWIStatus {}
 
@@ -75,6 +87,9 @@ pub struct RfuIntrStruct {
     pub block2: STWIStatus,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuIntrStruct {}
+
 unsafe impl Sync for RfuIntrStruct {}
 
 /// `struct UNISend`
@@ -85,8 +100,11 @@ pub struct UNISend {
     pub dataReadyFlag: u8,
     pub bmSlot: u8,
     pub payloadSize: u16,
-    pub src: *mut core::ffi::c_void,
+    pub src: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UNISend {}
 
 unsafe impl Sync for UNISend {}
 
@@ -101,6 +119,9 @@ pub struct UNIRecv {
     pub dataBlockFlag: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UNIRecv {}
+
 unsafe impl Sync for UNIRecv {}
 
 /// `struct RfuSlotStatusUNI`
@@ -109,9 +130,12 @@ unsafe impl Sync for UNIRecv {}
 pub struct RfuSlotStatusUNI {
     pub send: UNISend,
     pub recv: UNIRecv,
-    pub recvBuffer: *mut core::ffi::c_void,
+    pub recvBuffer: crate::global::Link<u8>,
     pub recvBufferSize: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuSlotStatusUNI {}
 
 unsafe impl Sync for RfuSlotStatusUNI {}
 
@@ -121,7 +145,7 @@ unsafe impl Sync for RfuSlotStatusUNI {}
 pub struct NIComm {
     pub state: u16,
     pub failCounter: u16,
-    pub now_p: CArray<*mut u8, 4>,
+    pub now_p: CArray<crate::global::Link<u8>, 4>,
     pub remainSize: u32,
     pub errorCode: u16,
     pub bmSlot: u8,
@@ -129,12 +153,15 @@ pub struct NIComm {
     pub ack: u8,
     pub phase: u8,
     pub n: CArray<u8, 4>,
-    pub src: *mut core::ffi::c_void,
+    pub src: crate::global::Link<u8>,
     pub bmSlotOrg: u8,
     pub dataType: u8,
     pub payloadSize: u16,
     pub dataSize: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for NIComm {}
 
 unsafe impl Sync for NIComm {}
 
@@ -144,9 +171,12 @@ unsafe impl Sync for NIComm {}
 pub struct RfuSlotStatusNI {
     pub send: NIComm,
     pub recv: NIComm,
-    pub recvBuffer: *mut core::ffi::c_void,
+    pub recvBuffer: crate::global::Link<u8>,
     pub recvBufferSize: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuSlotStatusNI {}
 
 unsafe impl Sync for RfuSlotStatusNI {}
 
@@ -161,6 +191,9 @@ pub struct RfuTgtData {
     pub gname: CArray<u8, 15>,
     pub uname: CArray<u8, 9>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuTgtData {}
 
 unsafe impl Sync for RfuTgtData {}
 
@@ -186,19 +219,25 @@ pub struct RfuLinkStatus {
     pub my: RfuTgtData,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuLinkStatus {}
+
 unsafe impl Sync for RfuLinkStatus {}
 
 /// `struct RfuFixed`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct RfuFixed {
-    pub reqCallback: Option<unsafe fn(u16, u16)>,
-    pub fastCopyPtr: Option<unsafe fn(*mut *mut u8, *mut *mut u8, i32)>,
+    pub reqCallback: Option<fn(u16, u16)>,
+    pub fastCopyPtr: Option<fn(*mut *mut u8, *mut *mut u8, i32)>,
     pub fastCopyBuffer: CArray<u16, 24>,
     pub fastCopyBuffer2: CArray<u32, 12>,
     pub LLFBuffer: CArray<u32, 29>,
-    pub STWIBuffer: *mut RfuIntrStruct,
+    pub STWIBuffer: crate::global::Link<RfuIntrStruct>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuFixed {}
 
 unsafe impl Sync for RfuFixed {}
 
@@ -225,6 +264,9 @@ pub struct RfuStatic {
     pub watchdogTimer: u16,
     pub totalPacketSize: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuStatic {}
 
 unsafe impl Sync for RfuStatic {}
 

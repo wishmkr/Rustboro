@@ -19,14 +19,19 @@
 )]
 
 use crate::AgbRfu_LinkManager::rfu_LMAN_REQBN_softReset_and_checkID;
+use crate::agb_main::DoSoftReset;
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{
     RestoreSerialTimer3IntrHandlers, SetVBlankCallback, gGameLanguage, gGameVersion,
     gLinkTransferringData, gLinkVSyncDisabled, gSoftResetDisabled,
 };
 use crate::battle_main::gBattleTypeFlags;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{CopyBgTilemapBufferToVram, ResetBgsAndClearDma3BusyFlags, ShowBg};
 use crate::bg::{CopyToBgTilemapBuffer, LoadBgTiles};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -44,7 +49,6 @@ use crate::link_rfu_2::{
     Rfu_SetBerryBlenderLinkCallback, Rfu_SetBlockReceivedFlag, Rfu_SetCloseLinkCallback,
     Rfu_SetLinkStandbyCallback, RfuMain1, RfuMain2, StartSendingKeysToRfu,
 };
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::{gMPlayInfo_SE1, gMPlayInfo_SE2, gMPlayInfo_SE3, m4aMPlayStop};
 use crate::menu::{
     AddTextPrinterParameterized3, DecompressAndLoadBgGfxUsingHeap, ResetTempTileDataBuffers,
@@ -71,43 +75,21 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::trade::GetGameProgressForLinkTrade;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitHeap` with this module's view of its types.
-#[inline]
-fn InitHeap(a0: *mut c_void, a1: u32) {
-    unsafe {
-        crate::malloc::InitHeap(a0 as _, a1);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 // Data tables (translate with cdata.py): sWirelessLinkDisplayPal sWirelessLinkDisplayGfx sWirelessLinkDisplayTilemap sLinkTestDigitsPal sLinkTestDigitsGfx sUnusedTransparentWhite sCommErrorBg_Gfx sBlockRequests sBGControlRegs sASCIIGameFreakInc sASCIITestPrint sLinkErrorBgTemplates sLinkErrorWindowTemplates sTextColors sUnusedData
 
@@ -117,10 +99,13 @@ unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
 pub struct BlockTransfer {
     pub pos: u16,
     pub size: u16,
-    pub src: *mut u8,
+    pub src: crate::global::Link<u8>,
     pub active: u8,
     pub multiplayerId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BlockTransfer {}
 
 unsafe impl Sync for BlockTransfer {}
 
@@ -134,6 +119,9 @@ pub struct LinkTestBGInfo {
     pub unused: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkTestBGInfo {}
+
 unsafe impl Sync for LinkTestBGInfo {}
 
 /// `__typeof__(sLinkErrorBuffer)`
@@ -145,6 +133,9 @@ pub struct sLinkErrorBuffer_t {
     pub lastSendQueueCount: u8,
     pub disconnected: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sLinkErrorBuffer_t {}
 
 unsafe impl Sync for sLinkErrorBuffer_t {}
 
@@ -202,9 +193,9 @@ static sWirelessLinkDisplayTilemap: Table<CArray<u32, 123>> =
     Table((&raw const crate::data::link::sWirelessLinkDisplayTilemap).cast());
 
 pub(crate) static sBlockSend: crate::global::Global<BlockTransfer> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 pub(crate) static sBlockRecv: crate::global::Global<CArray<BlockTransfer, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 pub(crate) static sBlockSendDelayCounter: crate::global::Global<u32> =
     crate::global::Global::new(0);
 pub(crate) static sDummy1: crate::global::Global<u32> = crate::global::Global::new(0);
@@ -215,7 +206,7 @@ pub(crate) static sDummy3: crate::global::Global<u32> = crate::global::Global::n
 pub(crate) static sLinkTestLastBlockSendPos: crate::global::Global<u8> =
     crate::global::Global::new(0);
 pub(crate) static sLinkTestLastBlockRecvPos: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 pub(crate) static sNumVBlanksWithoutSerialIntr: crate::global::Global<u8> =
     crate::global::Global::new(0);
 pub(crate) static sSendBufferEmpty: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -226,12 +217,12 @@ pub(crate) static sHandshakePlayerCount: crate::global::Global<u8> = crate::glob
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkPartnersHeldKeys: crate::global::Global<Aligned<CArray<u16, 6>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkDebugSeed: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLocalLinkPlayerBlock: crate::global::Global<LinkPlayerBlock> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkErrorOccurred: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -240,10 +231,10 @@ pub static gLinkDebugFlags: crate::global::Global<u32> = crate::global::Global::
 pub static gLinkFiller1: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRemoteLinkPlayersNotReceived: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gBlockReceivedStatus: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkFiller2: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -251,7 +242,7 @@ pub static gLinkHeldKeys: crate::global::Global<u16> = crate::global::Global::ne
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRecvCmds: crate::global::Global<Aligned<CArray<CArray<u16, 8>, 5>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkStatus: crate::global::Global<u32> = crate::global::Global::new(0);
@@ -261,10 +252,10 @@ pub static gLinkDummy1: crate::global::Global<u8> = crate::global::Global::new(0
 pub static gLinkDummy2: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gReadyToExitStandby: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gReadyToCloseLink: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gReadyCloseLinkType: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -277,7 +268,7 @@ pub static gSavedLinkPlayerCount: crate::global::Global<u8> = crate::global::Glo
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gSendCmd: crate::global::Global<Aligned<CArray<u16, 8>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gSavedMultiplayerId: crate::global::Global<u8> = crate::global::Global::new(0);
 #[unsafe(no_mangle)]
@@ -285,15 +276,14 @@ pub static gSavedMultiplayerId: crate::global::Global<u8> = crate::global::Globa
 pub static gReceivedRemoteLinkPlayers: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkTestBGInfo: crate::global::Global<LinkTestBGInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gLinkCallback: crate::global::Global<Option<unsafe fn()>> =
-    crate::global::Global::new(None);
+pub static gLinkCallback: crate::global::Global<Option<fn()>> = crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gShouldAdvanceLinkState: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLinkTestBlockChecksums: crate::global::Global<Aligned<CArray<u16, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gBlockRequestType: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -305,7 +295,7 @@ pub static gLinkFiller5: crate::global::Global<u32> = crate::global::Global::new
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLastSendQueueCount: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gLink: crate::global::Global<Link> = crate::global::Global::new(unsafe { zeroed() });
+pub static gLink: crate::global::Global<Link> = crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLastRecvQueueCount: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -320,11 +310,11 @@ pub static gBerryBlenderKeySendAttempts: crate::global::Global<u32> = crate::glo
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gBlockRecvBuffer: crate::global::Global<Aligned<CArray<CArray<u16, 128>, 5>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gBlockSendBuffer: crate::global::Global<Aligned<CArray<u8, 256>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sLinkOpen: crate::global::Global<u8> = crate::global::Global::new(0);
 #[unsafe(no_mangle)]
@@ -334,16 +324,16 @@ pub static gLinkType: crate::global::Global<u16> = crate::global::Global::new(0)
 pub(crate) static sTimeOutCounter: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gLocalLinkPlayer: crate::global::Global<LinkPlayer> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gLinkPlayers: crate::global::Global<CArray<LinkPlayer, 5>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedLinkPlayers: crate::global::Global<CArray<LinkPlayer, 5>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 pub(crate) static sLinkErrorBuffer: crate::global::Global<sLinkErrorBuffer_t> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sReadyCloseLinkAttempts: crate::global::Global<u16> =
     crate::global::Global::new(0);
@@ -353,33 +343,17 @@ pub(crate) static sLinkErrorBgTilemapBuffer: crate::global::Global<*mut c_void> 
 
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `DoSoftReset` with this module's view of its types.
-#[inline]
-fn DoSoftReset() {
-    unsafe {
-        crate::agb_main::DoSoftReset();
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsWirelessAdapterConnected() -> u8 {
+pub fn IsWirelessAdapterConnected() -> u8 {
     SetWirelessCommType1();
     InitRFUAPI();
     if rfu_LMAN_REQBN_softReset_and_checkID() == RFU_ID {
@@ -396,7 +370,7 @@ pub unsafe fn IsWirelessAdapterConnected() -> u8 {
 pub fn Task_DestroySelf(taskId: u8) {
     DestroyTask(taskId);
 }
-unsafe fn InitLinkTestBG(
+fn InitLinkTestBG(
     paletteNum: u8,
     bgNum: u8,
     screenBaseBlock: u8,
@@ -404,24 +378,21 @@ unsafe fn InitLinkTestBG(
     baseChar: u16,
 ) {
     LoadPalette(
-        sLinkTestDigitsPal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sLinkTestDigitsPal).link().cast(),
         paletteNum as u16 * 16,
         32,
     );
     {
         {
             {
-                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                volatile_write(
-                    dmaRegs,
-                    sLinkTestDigitsGfx.as_ptr().cast_mut() as usize as u32,
-                );
-                volatile_write(
-                    dmaRegs.at(1),
+                let dmaRegs: crate::global::Loan<'_, u32> =
+                    crate::global::Link::<u32>::io(67109076_);
+                dmaRegs.write_volatile(sLinkTestDigitsGfx.as_ptr().cast_mut() as usize as u32);
+                (dmaRegs.at(1)).write_volatile(
                     ((0x6000000 + 0x4000 * charBaseBlock as i32) as usize as *mut u16)
                         .at(16 * baseChar as i32) as usize as u32,
                 );
-                volatile_write(dmaRegs.at(2), 0x80000110);
+                dmaRegs.at(2).write_volatile(0x80000110);
                 let _ = (dmaRegs.at(2)).read_volatile();
             }
         }
@@ -453,26 +424,23 @@ unsafe fn InitLinkTestBG(
     SetGpuReg(REG_OFFSET_BG0HOFS + bgNum * 4, 0);
     SetGpuReg(REG_OFFSET_BG0VOFS + bgNum * 4, 0);
 }
-unsafe fn LoadLinkTestBgGfx(paletteNum: u8, bgNum: u8, screenBaseBlock: u8, charBaseBlock: u8) {
+fn LoadLinkTestBgGfx(paletteNum: u8, bgNum: u8, screenBaseBlock: u8, charBaseBlock: u8) {
     LoadPalette(
-        sLinkTestDigitsPal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sLinkTestDigitsPal).link().cast(),
         paletteNum as u16 * 16,
         32,
     );
     {
         {
             {
-                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                volatile_write(
-                    dmaRegs,
-                    sLinkTestDigitsGfx.as_ptr().cast_mut() as usize as u32,
-                );
-                volatile_write(
-                    dmaRegs.at(1),
+                let dmaRegs: crate::global::Loan<'_, u32> =
+                    crate::global::Link::<u32>::io(67109076_);
+                dmaRegs.write_volatile(sLinkTestDigitsGfx.as_ptr().cast_mut() as usize as u32);
+                (dmaRegs.at(1)).write_volatile(
                     (0x6000000 + 0x4000 * charBaseBlock as i32) as usize as *mut u16 as usize
                         as u32,
                 );
-                volatile_write(dmaRegs.at(2), 0x80000110);
+                dmaRegs.at(2).write_volatile(0x80000110);
                 let _ = (dmaRegs.at(2)).read_volatile();
             }
         }
@@ -485,7 +453,7 @@ unsafe fn LoadLinkTestBgGfx(paletteNum: u8, bgNum: u8, screenBaseBlock: u8, char
         (screenBaseBlock as u16) << 8 | (charBaseBlock as u16) << 2,
     );
 }
-unsafe fn LinkTestScreen() {
+fn LinkTestScreen() {
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetTasks();
@@ -495,7 +463,9 @@ unsafe fn LinkTestScreen() {
     OpenLink();
     SeedRng(crate::gl!(gMain.vblankCounter2) as u16);
     for i in 0..(TRAINER_ID_LENGTH as i32) {
-        (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[i] = (Random() as i32 % 256) as u8;
+        crate::gl!(
+            (crate::save_blocks::save2()).playerTrainerId[i] = (Random() as i32 % 256) as u8
+        );
     }
     InitLinkTestBG(0, 2, 4, 0, 0);
     SetGpuReg(0x0, 5440);
@@ -509,21 +479,22 @@ unsafe fn LinkTestScreen() {
     CreateTask(Some(Task_PrintTestData), 0);
     SetMainCallback2(Some(CB2_LinkTest));
 }
-pub unsafe fn SetLocalLinkPlayerId(playerId: u8) {
+pub fn SetLocalLinkPlayerId(playerId: u8) {
     crate::gl!(gLocalLinkPlayer.id = playerId as u16);
 }
-unsafe fn InitLocalLinkPlayer() {
+fn InitLocalLinkPlayer() {
     crate::gl!(
-        gLocalLinkPlayer.trainerId = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u32
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u32) << 8
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[2] as u32) << 16
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[3] as u32) << 24
+        gLocalLinkPlayer.trainerId = crate::gl!((crate::save_blocks::save2()).playerTrainerId[0])
+            as u32
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u32) << 8
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[2]) as u32) << 16
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[3]) as u32) << 24
     );
     StringCopy(
-        (*gLocalLinkPlayer.as_ptr()).name.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gLocalLinkPlayer.name[0])),
+        crate::global::View::of_cell(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
     );
-    crate::gl!(gLocalLinkPlayer.gender = (*crate::gl!(gSaveBlock2Ptr)).playerGender);
+    crate::gl!(gLocalLinkPlayer.gender = crate::gl!((crate::save_blocks::save2()).playerGender));
     crate::gl!(gLocalLinkPlayer.linkType = gLinkType.get() as u32);
     crate::gl!(gLocalLinkPlayer.language = gGameLanguage as u16);
     crate::gl!(gLocalLinkPlayer.version = gGameVersion as u16 + 0x4000);
@@ -533,12 +504,12 @@ unsafe fn InitLocalLinkPlayer() {
         crate::gl!(gLocalLinkPlayer.progressFlags |= 0x10);
     }
 }
-pub(crate) unsafe fn VBlankCB_LinkError() {
+pub(crate) fn VBlankCB_LinkError() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-unsafe fn InitLink() {
+fn InitLink() {
     for i in 0..(CMD_LENGTH as i32) {
         crate::gl!(gSendCmd[i] = LINKCMD_NONE);
     }
@@ -556,7 +527,7 @@ pub(crate) fn Task_TriggerHandshake(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn OpenLink() {
+pub fn OpenLink() {
     if gWirelessCommType.get() == 0 {
         ResetSerial();
         InitLink();
@@ -582,7 +553,7 @@ pub unsafe fn OpenLink() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CloseLink() {
+pub fn CloseLink() {
     gReceivedRemoteLinkPlayers.set(FALSE);
     if gWirelessCommType.get() != 0 {
         LinkRfu_Shutdown();
@@ -590,7 +561,7 @@ pub unsafe fn CloseLink() {
     sLinkOpen.set(FALSE);
     DisableSerial();
 }
-unsafe fn TestBlockTransfer(nothing: u8, is: u8, used: u8) {
+fn TestBlockTransfer(nothing: u8, is: u8, used: u8) {
     if sLinkTestLastBlockSendPos.get() as u16 != crate::gl!(sBlockSend.pos) {
         LinkTest_PrintHex(crate::gl!(sBlockSend.pos) as u32, 2, 3, 2);
         sLinkTestLastBlockSendPos.set(crate::gl!(sBlockSend.pos) as u8);
@@ -609,7 +580,7 @@ unsafe fn TestBlockTransfer(nothing: u8, is: u8, used: u8) {
             if shr_i32(status as i32, i as u32) & 1 != 0 {
                 crate::gl!(
                     gLinkTestBlockChecksums[i] = LinkTestCalcBlockChecksum(
-                        (*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0])),
                         crate::gl!(sBlockRecv[i].size)
                     )
                 );
@@ -622,17 +593,18 @@ unsafe fn TestBlockTransfer(nothing: u8, is: u8, used: u8) {
         }
     }
 }
-unsafe fn LinkTestProcessKeyInput() {
+fn LinkTestProcessKeyInput() {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         gShouldAdvanceLinkState.set(1);
     }
     if crate::gl!(gMain.heldKeys) as i32 & B_BUTTON != 0 {
         InitBlockSend(
-            (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())
-            .as_mut_ptr()
-            .at(16384) as *mut c_void,
+            {
+                crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                    .cast::<u8>()
+                    .at(16384)
+                    .cast()
+            },
             0x00002004,
         );
     }
@@ -651,7 +623,7 @@ unsafe fn LinkTestProcessKeyInput() {
     if sLinkTestDebugValuesEnabled.get() != 0 {
         SetLinkDebugValues(
             crate::gl!(gMain.vblankCounter2),
-            (if (*gLinkCallback.as_ptr()).is_some() {
+            (if gLinkCallback.get().is_some() {
                 gLinkVSyncDisabled.get() as i32
             } else {
                 gLinkVSyncDisabled.get() as i32 | 0x10
@@ -659,7 +631,7 @@ unsafe fn LinkTestProcessKeyInput() {
         );
     }
 }
-pub(crate) unsafe fn CB2_LinkTest() {
+pub(crate) fn CB2_LinkTest() {
     LinkTestProcessKeyInput();
     TestBlockTransfer(1, 1, 0);
     RunTasks();
@@ -667,7 +639,7 @@ pub(crate) unsafe fn CB2_LinkTest() {
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub unsafe fn LinkMain2(heldKeys: *mut u16) -> u16 {
+pub fn LinkMain2(heldKeys: crate::global::Loan<'_, u16>) -> u16 {
     if sLinkOpen.get() == 0 {
         return 0;
     }
@@ -676,15 +648,18 @@ pub unsafe fn LinkMain2(heldKeys: *mut u16) -> u16 {
     }
     gLinkHeldKeys.set(*heldKeys);
     if gLinkStatus.get() & LINK_STAT_CONN_ESTABLISHED != 0 {
-        ProcessRecvCmds((*(67109160_usize as *mut SioMultiCnt)).id() as u8);
-        if (*gLinkCallback.as_ptr()).is_some() {
-            (*gLinkCallback.as_ptr()).unwrap_unchecked()();
+        ProcessRecvCmds(unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(67109160_usize as *mut SioMultiCnt)).id()
+        } as u8);
+        if gLinkCallback.get().is_some() {
+            gLinkCallback.get().unwrap_or_else(|| crate::c::missing())();
         }
         TrySetLinkErrorBuffer();
     }
     gLinkStatus.get() as u16
 }
-unsafe fn HandleReceiveRemoteLinkPlayer(who: u8) {
+fn HandleReceiveRemoteLinkPlayer(who: u8) {
     let mut count: i32 = 0;
     crate::gl!(gRemoteLinkPlayersNotReceived[who] = FALSE);
     let mut i: i32 = 0;
@@ -696,7 +671,7 @@ unsafe fn HandleReceiveRemoteLinkPlayer(who: u8) {
         gReceivedRemoteLinkPlayers.set(1);
     }
 }
-unsafe fn ProcessRecvCmds(unused: u8) {
+fn ProcessRecvCmds(unused: u8) {
     for i in 0..(MAX_LINK_PLAYERS as u16) {
         'l1: {
             crate::gl!(gLinkPartnersHeldKeys[i] = 0);
@@ -707,19 +682,20 @@ unsafe fn ProcessRecvCmds(unused: u8) {
                 match crate::gl!(gRecvCmds[i][0]) {
                     LINKCMD_SEND_LINK_TYPE => {
                         InitLocalLinkPlayer();
-                        let block: *mut LinkPlayerBlock = crate::gl!(&raw gLocalLinkPlayerBlock);
+                        let mut block: crate::global::Loan<'_, LinkPlayerBlock> =
+                            crate::global::Loan::to(crate::gl!(&gLocalLinkPlayerBlock));
                         (*block).linkPlayer = crate::gl!(gLocalLinkPlayer);
                         memcpy(
-                            (*block).magic1.as_mut_ptr(),
-                            sASCIIGameFreakInc.as_ptr().cast_mut(),
+                            crate::global::Loan::items(&mut (*block).magic1),
+                            crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
                             15,
                         );
                         memcpy(
-                            (*block).magic2.as_mut_ptr(),
-                            sASCIIGameFreakInc.as_ptr().cast_mut(),
+                            crate::global::Loan::items(&mut (*block).magic2),
+                            crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
                             15,
                         );
-                        InitBlockSend(block as *mut c_void, 60);
+                        InitBlockSend(block.cast(), 60);
                         break 'l3;
                     }
                     LINKCMD_BLENDER_SEND_KEYS => {
@@ -732,20 +708,19 @@ unsafe fn ProcessRecvCmds(unused: u8) {
                         gLinkDummy2.set(TRUE);
                     }
                     LINKCMD_INIT_BLOCK => {
-                        let blockRecv: *mut BlockTransfer = crate::gl!(&raw sBlockRecv[i]);
-                        (*blockRecv).pos = 0;
-                        (*blockRecv).size = crate::gl!(gRecvCmds[i][1]);
-                        (*blockRecv).multiplayerId = crate::gl!(gRecvCmds[i][2]) as u8;
+                        let blockRecv: &crate::global::Global<BlockTransfer> =
+                            crate::gl!(&sBlockRecv[i]);
+                        crate::gl!(blockRecv.pos = 0);
+                        crate::gl!(blockRecv.size = crate::gl!(gRecvCmds[i][1]));
+                        crate::gl!(blockRecv.multiplayerId = crate::gl!(gRecvCmds[i][2]) as u8);
                         break 'l3;
                     }
                     LINKCMD_CONT_BLOCK => {
                         if crate::gl!(sBlockRecv[i].size) > BLOCK_BUFFER_SIZE as u16 {
-                            let buffer: *mut u16 =
-                                (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                                    .cast_const())
-                                .cast::<CArray<u8, 16384>>()
-                                .cast_mut())
-                                .as_mut_ptr() as *mut u16;
+                            let buffer: crate::global::Loan<'_, u16> = crate::global::Loan::to(
+                                crate::gl!(&(crate::global::decompression_buffer())[0]),
+                            )
+                            .cast();
                             for j in 0..7u16 {
                                 *buffer.at(crate::gl!(sBlockRecv[i].pos) as i32 / 2 + j as i32) = {
                                     let gl_i0 = j as i32 + 1;
@@ -754,35 +729,40 @@ unsafe fn ProcessRecvCmds(unused: u8) {
                             }
                         } else {
                             for j in 0..7u16 {
-                                (*gBlockRecvBuffer.as_ptr())[i]
-                                    [crate::gl!(sBlockRecv[i].pos) as i32 / 2 + j as i32] = {
-                                    let gl_i1 = j as i32 + 1;
-                                    crate::gl!(gRecvCmds[i][gl_i1])
-                                };
+                                crate::gl!(
+                                    gBlockRecvBuffer[i]
+                                        [crate::gl!(sBlockRecv[i].pos) as i32 / 2 + j as i32] = {
+                                        let gl_i1 = j as i32 + 1;
+                                        crate::gl!(gRecvCmds[i][gl_i1])
+                                    }
+                                );
                             }
                         }
                         crate::gl!(sBlockRecv[i].pos += 14);
                         if crate::gl!(sBlockRecv[i].pos) >= crate::gl!(sBlockRecv[i].size) {
                             if crate::gl!(gRemoteLinkPlayersNotReceived[i]) == TRUE {
-                                let block: *mut LinkPlayerBlock =
-                                    crate::gl!(&raw gBlockRecvBuffer[i]) as *mut LinkPlayerBlock;
-                                let linkPlayer: *mut LinkPlayer = crate::gl!(&raw gLinkPlayers[i]);
-                                *linkPlayer = (*block).linkPlayer;
-                                if (*linkPlayer).version as i32 & 0xFF == VERSION_RUBY
-                                    || (*linkPlayer).version as i32 & 0xFF == VERSION_SAPPHIRE
+                                let mut block: crate::global::Loan<'_, LinkPlayerBlock> =
+                                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i]))
+                                        .cast();
+                                let linkPlayer: &crate::global::Global<LinkPlayer> =
+                                    crate::gl!(&gLinkPlayers[i]);
+                                linkPlayer.set((*block).linkPlayer);
+                                if crate::gl!(linkPlayer.version) as i32 & 0xFF == VERSION_RUBY
+                                    || crate::gl!(linkPlayer.version) as i32 & 0xFF
+                                        == VERSION_SAPPHIRE
                                 {
-                                    (*linkPlayer).progressFlagsCopy = 0;
-                                    (*linkPlayer).neverRead = 0;
-                                    (*linkPlayer).progressFlags = 0;
+                                    crate::gl!(linkPlayer.progressFlagsCopy = 0);
+                                    crate::gl!(linkPlayer.neverRead = 0);
+                                    crate::gl!(linkPlayer.progressFlags = 0);
                                 }
                                 ConvertLinkPlayerName(linkPlayer);
                                 if strcmp(
-                                    (*block).magic1.as_mut_ptr(),
-                                    sASCIIGameFreakInc.as_ptr().cast_mut(),
+                                    crate::global::Loan::items(&mut (*block).magic1),
+                                    crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
                                 ) != 0
                                     || strcmp(
-                                        (*block).magic2.as_mut_ptr(),
-                                        sASCIIGameFreakInc.as_ptr().cast_mut(),
+                                        crate::global::Loan::items(&mut (*block).magic2),
+                                        crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
                                     ) != 0
                                 {
                                     SetMainCallback2(Some(CB2_LinkError));
@@ -806,7 +786,7 @@ unsafe fn ProcessRecvCmds(unused: u8) {
                     LINKCMD_SEND_BLOCK_REQ => {
                         SendBlock(
                             0,
-                            sBlockRequests[crate::gl!(gRecvCmds[i][1])].address,
+                            sBlockRequests[crate::gl!(gRecvCmds[i][1])].address.cast(),
                             sBlockRequests[crate::gl!(gRecvCmds[i][1])].size as u16,
                         );
                     }
@@ -895,7 +875,7 @@ pub fn IsSendingKeysToLink() -> u32 {
     if gWirelessCommType.get() != 0 {
         return IsSendingKeysToRfu();
     }
-    if crate::gl!(gLinkCallback) == Some(LinkCB_SendHeldKeys as unsafe fn()) {
+    if crate::gl!(gLinkCallback) == Some(LinkCB_SendHeldKeys as fn()) {
         return TRUE as u32;
     }
     FALSE as u32
@@ -920,13 +900,13 @@ pub fn ClearLinkCallback_2() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetLinkPlayerCount() -> u8 {
+pub fn GetLinkPlayerCount() -> u8 {
     if gWirelessCommType.get() != 0 {
         return Rfu_GetLinkPlayerCount();
     }
     ((gLinkStatus.get() & 0x0000001C) >> 2) as u8
 }
-unsafe fn AreAnyLinkPlayersUsingVersions(version1: u32, version2: u32) -> i32 {
+fn AreAnyLinkPlayersUsingVersions(version1: u32, version2: u32) -> i32 {
     let nPlayers: u8 = GetLinkPlayerCount();
     for i in 0..(nPlayers as i32) {
         if crate::gl!(gLinkPlayers[i].version) as u32 & 0xFF == version1
@@ -940,7 +920,7 @@ unsafe fn AreAnyLinkPlayersUsingVersions(version1: u32, version2: u32) -> i32 {
 pub fn LinkDummy_Return2() -> u32 {
     2
 }
-unsafe fn IsFullLinkGroupWithNoRS() -> u32 {
+fn IsFullLinkGroupWithNoRS() -> u32 {
     if GetLinkPlayerCount() != MAX_LINK_PLAYERS as u8
         || AreAnyLinkPlayersUsingVersions(VERSION_RUBY as u32, VERSION_SAPPHIRE as u32) < 0
     {
@@ -948,26 +928,26 @@ unsafe fn IsFullLinkGroupWithNoRS() -> u32 {
     }
     TRUE as u32
 }
-pub unsafe fn Link_AnyPartnersPlayingRubyOrSapphire() -> u32 {
+pub fn Link_AnyPartnersPlayingRubyOrSapphire() -> u32 {
     if AreAnyLinkPlayersUsingVersions(VERSION_RUBY as u32, VERSION_SAPPHIRE as u32) >= 0 {
         return TRUE as u32;
     }
     FALSE as u32
 }
-pub unsafe fn Link_AnyPartnersPlayingFRLG_JP() -> u32 {
+pub fn Link_AnyPartnersPlayingFRLG_JP() -> u32 {
     let i: i32 = AreAnyLinkPlayersUsingVersions(VERSION_FIRE_RED as u32, VERSION_LEAF_GREEN as u32);
     if i >= 0 && crate::gl!(gLinkPlayers[i].language) == LANGUAGE_JAPANESE as u16 {
         return TRUE as u32;
     }
     FALSE as u32
 }
-pub unsafe fn OpenLinkTimed() {
+pub fn OpenLinkTimed() {
     sPlayerDataExchangeStatus.set(EXCHANGE_NOT_STARTED);
     sTimeOutCounter.set(0);
     OpenLink();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetLinkPlayerDataExchangeStatusTimed(minPlayers: i32, maxPlayers: i32) -> u8 {
+pub fn GetLinkPlayerDataExchangeStatusTimed(minPlayers: i32, maxPlayers: i32) -> u8 {
     let mut i: i32 = 0;
     let mut index: u32 = 0;
     let mut numPlayers: u8 = 0;
@@ -1026,7 +1006,7 @@ pub unsafe fn GetLinkPlayerDataExchangeStatusTimed(minPlayers: i32, maxPlayers: 
                     || linkType1 == LINKTYPE_BATTLE_TOWER_OPEN as u32
                         && linkType2 == LINKTYPE_BATTLE_TOWER_50 as u32
                 {
-                    gSpecialVar_0x8005 = 3;
+                    gSpecialVar_0x8005.set(3);
                 }
             }
         }
@@ -1039,7 +1019,7 @@ pub unsafe fn GetLinkPlayerDataExchangeStatusTimed(minPlayers: i32, maxPlayers: 
     }
     sPlayerDataExchangeStatus.get() as u8
 }
-pub unsafe fn IsLinkPlayerDataExchangeComplete() -> u8 {
+pub fn IsLinkPlayerDataExchangeComplete() -> u8 {
     let mut retval: u8 = 0;
     let mut count: u8 = 0;
     let mut i: u8 = 0;
@@ -1061,7 +1041,7 @@ pub unsafe fn IsLinkPlayerDataExchangeComplete() -> u8 {
 pub fn GetLinkPlayerTrainerId(who: u8) -> u32 {
     crate::gl!(gLinkPlayers[who].trainerId)
 }
-pub unsafe fn ResetLinkPlayers() {
+pub fn ResetLinkPlayers() {
     let mut i: i32 = 0;
     while i <= MAX_LINK_PLAYERS {
         crate::gl!(
@@ -1078,9 +1058,9 @@ fn ResetBlockSend() {
     crate::gl!(sBlockSend.active = FALSE);
     crate::gl!(sBlockSend.pos = 0);
     crate::gl!(sBlockSend.size = 0);
-    crate::gl!(sBlockSend.src = null_mut());
+    crate::gl!(sBlockSend.src = crate::global::Link::NULL);
 }
-unsafe fn InitBlockSend(src: *mut c_void, size: u32) -> u32 {
+fn InitBlockSend(src: crate::global::Link<u8>, size: u32) -> u32 {
     if crate::gl!(sBlockSend.active) != 0 {
         return FALSE as u32;
     }
@@ -1089,16 +1069,16 @@ unsafe fn InitBlockSend(src: *mut c_void, size: u32) -> u32 {
     crate::gl!(sBlockSend.size = size as u16);
     crate::gl!(sBlockSend.pos = 0);
     if size > BLOCK_BUFFER_SIZE {
-        crate::gl!(sBlockSend.src = src as *mut u8);
+        crate::gl!(sBlockSend.src = src);
     } else {
-        if !core::ptr::addr_eq(src, (*gBlockSendBuffer.as_ptr()).as_mut_ptr()) {
+        if !core::ptr::addr_eq(src.ptr(), crate::gl!(&raw gBlockSendBuffer[0])) {
             memcpy(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr(),
-                src as *mut u8,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
+                src.cast(),
                 size,
             );
         }
-        crate::gl!(sBlockSend.src = (*gBlockSendBuffer.as_ptr()).as_mut_ptr());
+        crate::gl!(sBlockSend.src = crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])));
     }
     BuildSendCmd(LINKCMD_INIT_BLOCK);
     crate::gl!(gLinkCallback = Some(LinkCB_BlockSendBegin));
@@ -1114,8 +1094,8 @@ pub(crate) fn LinkCB_BlockSendBegin() {
         crate::gl!(gLinkCallback = Some(LinkCB_BlockSend));
     }
 }
-pub(crate) unsafe fn LinkCB_BlockSend() {
-    let mut src: *mut u8 = null_mut();
+pub(crate) fn LinkCB_BlockSend() {
+    let mut src: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     src = crate::gl!(sBlockSend.src);
     crate::gl!(gSendCmd[0] = LINKCMD_CONT_BLOCK);
     for i in 0..7i32 {
@@ -1135,12 +1115,12 @@ pub(crate) unsafe fn LinkCB_BlockSend() {
 pub(crate) fn LinkCB_BlockSendEnd() {
     crate::gl!(gLinkCallback = None);
 }
-pub(crate) unsafe fn LinkCB_BerryBlenderSendHeldKeys() {
+pub(crate) fn LinkCB_BerryBlenderSendHeldKeys() {
     GetMultiplayerId();
     BuildSendCmd(LINKCMD_BLENDER_SEND_KEYS);
     gBerryBlenderKeySendAttempts.set(gBerryBlenderKeySendAttempts.get() + (1));
 }
-pub unsafe fn SetBerryBlenderLinkCallback() {
+pub fn SetBerryBlenderLinkCallback() {
     gBerryBlenderKeySendAttempts.set(0);
     if gWirelessCommType.get() != 0 {
         Rfu_SetBerryBlenderLinkCallback();
@@ -1155,28 +1135,31 @@ fn SendBerryBlenderNoSpaceForPokeblocks() {
     BuildSendCmd(LINKCMD_BLENDER_NO_PBLOCK_SPACE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMultiplayerId() -> u8 {
+pub fn GetMultiplayerId() -> u8 {
     if gWirelessCommType.get() == TRUE {
         return Rfu_GetMultiplayerId();
     }
-    (*(67109160_usize as *mut SioMultiCnt)).id() as u8
+    (unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*(67109160_usize as *mut SioMultiCnt)).id()
+    }) as u8
 }
-pub unsafe fn BitmaskAllOtherLinkPlayers() -> u8 {
+pub fn BitmaskAllOtherLinkPlayers() -> u8 {
     let mpId: u8 = GetMultiplayerId();
     15 ^ shl_i32(1, mpId as u32) as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SendBlock(unused: u8, src: *mut c_void, size: u16) -> u8 {
+pub fn SendBlock(unused: u8, src: crate::global::Link<u8>, size: u16) -> u8 {
     if gWirelessCommType.get() == TRUE {
-        return Rfu_InitBlockSend(src as *mut u8, size as u32) as u8;
+        return Rfu_InitBlockSend(src, size as u32) as u8;
     }
     InitBlockSend(src, size as u32) as u8
 }
-pub unsafe fn SendBlockRequest(blockReqType: u8) -> u8 {
+pub fn SendBlockRequest(blockReqType: u8) -> u8 {
     if gWirelessCommType.get() == TRUE {
         return Rfu_SendBlockRequest(blockReqType);
     }
-    if (*gLinkCallback.as_ptr()).is_none() {
+    if gLinkCallback.get().is_none() {
         gBlockRequestType.set(blockReqType);
         BuildSendCmd(LINKCMD_SEND_BLOCK_REQ);
         return TRUE;
@@ -1184,14 +1167,14 @@ pub unsafe fn SendBlockRequest(blockReqType: u8) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsLinkTaskFinished() -> u8 {
+pub fn IsLinkTaskFinished() -> u8 {
     if gWirelessCommType.get() == TRUE {
         return IsLinkRfuTaskFinished();
     }
-    (*gLinkCallback.as_ptr()).is_none() as u8
+    gLinkCallback.get().is_none() as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetBlockReceivedStatus() -> u8 {
+pub fn GetBlockReceivedStatus() -> u8 {
     if gWirelessCommType.get() == TRUE {
         return Rfu_GetBlockReceivedStatus();
     }
@@ -1220,7 +1203,7 @@ pub fn ResetBlockReceivedFlags() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ResetBlockReceivedFlag(who: u8) {
+pub fn ResetBlockReceivedFlag(who: u8) {
     if gWirelessCommType.get() == TRUE {
         Rfu_ResetBlockReceivedFlag(who);
     } else if crate::gl!(gBlockReceivedStatus[who]) != 0 {
@@ -1233,7 +1216,7 @@ pub fn CheckShouldAdvanceLinkState() {
         gShouldAdvanceLinkState.set(1);
     }
 }
-unsafe fn LinkTestCalcBlockChecksum(src: *mut u16, size: u16) -> u16 {
+fn LinkTestCalcBlockChecksum(src: crate::global::Loan<'_, u16>, size: u16) -> u16 {
     let mut chksum: u16 = 0;
     let mut i: u16 = 0;
     while (i as i32) < size as i32 / 2 {
@@ -1242,19 +1225,21 @@ unsafe fn LinkTestCalcBlockChecksum(src: *mut u16, size: u16) -> u16 {
     }
     chksum
 }
-unsafe fn LinkTest_PrintNumChar(val: u8, x: u8, y: u8) {
-    let vAddr: *mut u16 =
-        (0x6000000 + 0x800 * crate::gl!(gLinkTestBGInfo.screenBaseBlock)) as usize as *mut u16;
+fn LinkTest_PrintNumChar(val: u8, x: u8, y: u8) {
+    let vAddr: crate::global::Loan<'_, u16> = crate::global::Link::<u16>::video(
+        (0x6000000 + 0x800 * crate::gl!(gLinkTestBGInfo.screenBaseBlock)) as usize,
+    );
     *vAddr.at(y as i32 * 32 + x as i32) = ((crate::gl!(gLinkTestBGInfo.paletteNum) as u16) << 12)
         | (val as u16 + 1 + crate::gl!(gLinkTestBGInfo.baseChar) as u16);
 }
-unsafe fn LinkTest_PrintChar(val: u8, x: u8, y: u8) {
-    let vAddr: *mut u16 =
-        (0x6000000 + 0x800 * crate::gl!(gLinkTestBGInfo.screenBaseBlock)) as usize as *mut u16;
+fn LinkTest_PrintChar(val: u8, x: u8, y: u8) {
+    let vAddr: crate::global::Loan<'_, u16> = crate::global::Link::<u16>::video(
+        (0x6000000 + 0x800 * crate::gl!(gLinkTestBGInfo.screenBaseBlock)) as usize,
+    );
     *vAddr.at(y as i32 * 32 + x as i32) = ((crate::gl!(gLinkTestBGInfo.paletteNum) as u16) << 12)
         | (val as u16 + crate::gl!(gLinkTestBGInfo.baseChar) as u16);
 }
-unsafe fn LinkTest_PrintHex(mut num: u32, mut x: u8, y: u8, length: u8) {
+fn LinkTest_PrintHex(mut num: u32, mut x: u8, y: u8, length: u8) {
     let mut buff: CArray<u8, 16> = zeroed();
     for i in 0..(length as i32) {
         buff[i] = num as u8 & 0xF;
@@ -1267,7 +1252,7 @@ unsafe fn LinkTest_PrintHex(mut num: u32, mut x: u8, y: u8, length: u8) {
         i -= 1;
     }
 }
-unsafe fn LinkTest_PrintInt(mut num: i32, mut x: u8, y: u8, length: u8) {
+fn LinkTest_PrintInt(mut num: i32, mut x: u8, y: u8, length: u8) {
     let mut buff: CArray<u8, 16> = zeroed();
     let mut negX: i32 = -1;
     if num < 0 {
@@ -1285,15 +1270,27 @@ unsafe fn LinkTest_PrintInt(mut num: i32, mut x: u8, y: u8, length: u8) {
         i -= 1;
     }
     if negX != -1 {
-        LinkTest_PrintNumChar(*b"\x0a\0".as_ptr().cast_mut(), negX as u8, y);
+        LinkTest_PrintNumChar(
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                *b"\x0a\0".as_ptr().cast_mut()
+            },
+            negX as u8,
+            y,
+        );
     }
 }
-unsafe fn LinkTest_PrintString(mut str: *mut u8, x: u8, y: u8) {
+fn LinkTest_PrintString(mut str: crate::global::Loan<'_, u8>, x: u8, y: u8) {
     let mut yOffset: i32 = 0;
     let mut xOffset: i32 = 0;
     let i: i32 = 0;
     while *str.at(i) != 0 {
-        if *str.at(i) == *b"\x0a\0".as_ptr().cast_mut() {
+        if *str.at(i)
+            == unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                *b"\x0a\0".as_ptr().cast_mut()
+            }
+        {
             yOffset += 1;
             xOffset = 0;
         } else {
@@ -1309,10 +1306,13 @@ pub(crate) fn LinkCB_RequestPlayerDataExchange() {
     }
     crate::gl!(gLinkCallback = None);
 }
-pub(crate) unsafe fn Task_PrintTestData(taskId: u8) {
+pub(crate) fn Task_PrintTestData(taskId: u8) {
     let mut testTitle: CArray<u8, 32> = zeroed();
-    strcpy(testTitle.as_mut_ptr(), sASCIITestPrint.as_ptr().cast_mut());
-    LinkTest_PrintString(testTitle.as_mut_ptr(), 5, 2);
+    strcpy(
+        crate::global::Loan::items(&mut testTitle),
+        crate::global::Rom::of(&*sASCIITestPrint).link().cast(),
+    );
+    LinkTest_PrintString(crate::global::Loan::items(&mut testTitle), 5, 2);
     LinkTest_PrintHex(gShouldAdvanceLinkState.get() as u32, 2, 1, 2);
     LinkTest_PrintHex(gLinkStatus.get(), 15, 1, 8);
     LinkTest_PrintHex(crate::gl!(gLink.state) as u32, 2, 10, 2);
@@ -1349,7 +1349,7 @@ pub fn GetSavedLinkPlayerCountAsBitFlags() -> u8 {
     }
     flags
 }
-pub unsafe fn GetLinkPlayerCountAsBitFlags() -> u8 {
+pub fn GetLinkPlayerCountAsBitFlags() -> u8 {
     let mut flags: u8 = 0;
     let mut i: i32 = 0;
     while i < GetLinkPlayerCount() as i32 {
@@ -1358,7 +1358,7 @@ pub unsafe fn GetLinkPlayerCountAsBitFlags() -> u8 {
     }
     flags
 }
-pub unsafe fn SaveLinkPlayers(playerCount: u8) {
+pub fn SaveLinkPlayers(playerCount: u8) {
     gSavedLinkPlayerCount.set(playerCount);
     gSavedMultiplayerId.set(GetMultiplayerId());
     for i in 0..MAX_RFU_PLAYERS {
@@ -1371,7 +1371,7 @@ pub fn GetSavedPlayerCount() -> u8 {
 fn GetSavedMultiplayerId() -> u8 {
     gSavedMultiplayerId.get()
 }
-pub unsafe fn DoesLinkPlayerCountMatchSaved() -> u8 {
+pub fn DoesLinkPlayerCountMatchSaved() -> u8 {
     let mut count: u32 = 0;
     for i in 0..(gSavedLinkPlayerCount.get() as i32) {
         if crate::gl!(gLinkPlayers[i].trainerId) == crate::gl!(sSavedLinkPlayers[i].trainerId) {
@@ -1391,20 +1391,20 @@ pub unsafe fn DoesLinkPlayerCountMatchSaved() -> u8 {
     }
     FALSE
 }
-pub unsafe fn ClearSavedLinkPlayers() {
-    memset(
-        (*sSavedLinkPlayers.as_ptr()).as_mut_ptr() as *mut u8,
+pub fn ClearSavedLinkPlayers() {
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&sSavedLinkPlayers[0])).cast::<u8>(),
         0,
         140,
     );
 }
-pub unsafe fn CheckLinkPlayersMatchSaved() {
+pub fn CheckLinkPlayersMatchSaved() {
     let mut i: u8 = 0;
     while i < gSavedLinkPlayerCount.get() {
         if crate::gl!(sSavedLinkPlayers[i].trainerId) != crate::gl!(gLinkPlayers[i].trainerId)
             || StringCompare(
-                (*sSavedLinkPlayers.as_ptr())[i].name.as_mut_ptr(),
-                (*gLinkPlayers.as_ptr())[i].name.as_mut_ptr(),
+                crate::global::View::of_cell(crate::gl!(&sSavedLinkPlayers[i].name[0])),
+                crate::global::View::of_cell(crate::gl!(&gLinkPlayers[i].name[0])),
             ) != 0
         {
             gLinkErrorOccurred.set(TRUE);
@@ -1419,11 +1419,11 @@ pub fn ResetLinkPlayerCount() {
     gSavedMultiplayerId.set(0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetLinkPlayerCount_2() -> u8 {
+pub fn GetLinkPlayerCount_2() -> u8 {
     ((gLinkStatus.get() & 0x0000001C) >> 2) as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsLinkMaster() -> u8 {
+pub fn IsLinkMaster() -> u8 {
     if gWirelessCommType.get() != 0 {
         return Rfu_IsMaster();
     }
@@ -1432,11 +1432,11 @@ pub unsafe fn IsLinkMaster() -> u8 {
 fn GetDummy2() -> u8 {
     sDummy2.get()
 }
-pub unsafe fn SetCloseLinkCallbackAndType(r#type: u16) {
+pub fn SetCloseLinkCallbackAndType(r#type: u16) {
     if gWirelessCommType.get() == TRUE {
         Rfu_SetCloseLinkCallback();
     } else {
-        if (*gLinkCallback.as_ptr()).is_none() {
+        if gLinkCallback.get().is_none() {
             crate::gl!(gLinkCallback = Some(LinkCB_ReadyCloseLink));
             gLinkDummy1.set(FALSE);
             gReadyCloseLinkType.set(r#type);
@@ -1444,11 +1444,11 @@ pub unsafe fn SetCloseLinkCallbackAndType(r#type: u16) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetCloseLinkCallback() {
+pub fn SetCloseLinkCallback() {
     if gWirelessCommType.get() == TRUE {
         Rfu_SetCloseLinkCallback();
     } else {
-        if (*gLinkCallback.as_ptr()).is_some() {
+        if gLinkCallback.get().is_some() {
             sReadyCloseLinkAttempts.set(sReadyCloseLinkAttempts.get() + 1);
         } else {
             crate::gl!(gLinkCallback = Some(LinkCB_ReadyCloseLink));
@@ -1463,7 +1463,7 @@ pub(crate) fn LinkCB_ReadyCloseLink() {
         crate::gl!(gLinkCallback = Some(LinkCB_WaitCloseLink));
     }
 }
-pub(crate) unsafe fn LinkCB_WaitCloseLink() {
+pub(crate) fn LinkCB_WaitCloseLink() {
     let linkPlayerCount: u8 = GetLinkPlayerCount();
     let mut count: u32 = 0;
     for i in 0..(linkPlayerCount as i32) {
@@ -1479,11 +1479,11 @@ pub(crate) unsafe fn LinkCB_WaitCloseLink() {
         gLinkDummy1.set(TRUE);
     }
 }
-pub unsafe fn SetCloseLinkCallbackHandleJP() {
+pub fn SetCloseLinkCallbackHandleJP() {
     if gWirelessCommType.get() == TRUE {
         Rfu_SetCloseLinkCallback();
     } else {
-        if (*gLinkCallback.as_ptr()).is_some() {
+        if gLinkCallback.get().is_some() {
             sReadyCloseLinkAttempts.set(sReadyCloseLinkAttempts.get() + 1);
         } else {
             crate::gl!(gLinkCallback = Some(LinkCB_ReadyCloseLinkWithJP));
@@ -1498,7 +1498,7 @@ pub(crate) fn LinkCB_ReadyCloseLinkWithJP() {
         crate::gl!(gLinkCallback = Some(LinkCB_WaitCloseLinkWithJP));
     }
 }
-pub(crate) unsafe fn LinkCB_WaitCloseLinkWithJP() {
+pub(crate) fn LinkCB_WaitCloseLinkWithJP() {
     let linkPlayerCount: u8 = GetLinkPlayerCount();
     let mut count: u32 = 0;
     for i in 0..(linkPlayerCount as i32) {
@@ -1517,11 +1517,11 @@ pub(crate) unsafe fn LinkCB_WaitCloseLinkWithJP() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetLinkStandbyCallback() {
+pub fn SetLinkStandbyCallback() {
     if gWirelessCommType.get() == TRUE {
         Rfu_SetLinkStandbyCallback();
     } else {
-        if (*gLinkCallback.as_ptr()).is_none() {
+        if gLinkCallback.get().is_none() {
             crate::gl!(gLinkCallback = Some(LinkCB_Standby));
         }
         gLinkDummy1.set(FALSE);
@@ -1533,7 +1533,7 @@ pub(crate) fn LinkCB_Standby() {
         crate::gl!(gLinkCallback = Some(LinkCB_StandbyForAll));
     }
 }
-pub(crate) unsafe fn LinkCB_StandbyForAll() {
+pub(crate) fn LinkCB_StandbyForAll() {
     let linkPlayerCount: u8 = GetLinkPlayerCount();
     let mut i: u8 = 0;
     while i < linkPlayerCount {
@@ -1549,7 +1549,7 @@ pub(crate) unsafe fn LinkCB_StandbyForAll() {
         crate::gl!(gLinkCallback = None);
     }
 }
-unsafe fn TrySetLinkErrorBuffer() {
+fn TrySetLinkErrorBuffer() {
     if sLinkOpen.get() != 0 && (gLinkStatus.get() & 0x0007F000) >> 12 != 0 {
         if gSuppressLinkErrorMessage.get() == 0 {
             crate::gl!(sLinkErrorBuffer.status = gLinkStatus.get());
@@ -1572,19 +1572,13 @@ pub fn SetLinkErrorBuffer(
     crate::gl!(sLinkErrorBuffer.lastRecvQueueCount = lastRecvQueueCount);
     crate::gl!(sLinkErrorBuffer.disconnected = disconnected);
 }
-pub unsafe fn CB2_LinkError() {
-    let mut tilemapBuffer: *mut u8 = null_mut();
+pub fn CB2_LinkError() {
+    let mut tilemapBuffer: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     SetGpuReg(0x0, 0);
-    m4aMPlayStop(crate::gl!(&raw gMPlayInfo_SE1));
-    m4aMPlayStop(crate::gl!(&raw gMPlayInfo_SE2));
-    m4aMPlayStop(crate::gl!(&raw gMPlayInfo_SE3));
-    InitHeap(
-        (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
-        HEAP_SIZE,
-    );
+    m4aMPlayStop(crate::gl!(&gMPlayInfo_SE1));
+    m4aMPlayStop(crate::gl!(&gMPlayInfo_SE2));
+    m4aMPlayStop(crate::gl!(&gMPlayInfo_SE3));
+    crate::malloc::InitHeap();
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetPaletteFadeControl();
@@ -1599,15 +1593,16 @@ pub unsafe fn CB2_LinkError() {
     }
     SetVBlankCallback(Some(VBlankCB_LinkError));
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sLinkErrorBgTemplates.as_ptr().cast_mut(), 2);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sLinkErrorBgTemplates), 2);
     crate::gl!(
         sLinkErrorBgTilemapBuffer = ({
-            tilemapBuffer = Alloc(BG_SCREEN_SIZE) as *mut u8;
+            tilemapBuffer = Alloc(BG_SCREEN_SIZE);
             tilemapBuffer
-        }) as *mut c_void
+        })
+        .ptr() as *mut c_void
     );
-    SetBgTilemapBuffer(1, tilemapBuffer as *mut c_void);
-    if InitWindows(sLinkErrorWindowTemplates.as_ptr().cast_mut()) != 0 {
+    SetBgTilemapBuffer(1, tilemapBuffer.cast());
+    if InitWindows(crate::global::Rom::of(&sLinkErrorWindowTemplates[0])) != 0 {
         DeactivateAllTextPrinters();
         ResetTempTileDataBuffers();
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
@@ -1618,9 +1613,7 @@ pub unsafe fn CB2_LinkError() {
         SetGpuReg(REG_OFFSET_BG1VOFS, 0);
         ClearGpuRegBits(REG_OFFSET_DISPCNT, 57344);
         LoadPalette(
-            (*(&raw const crate::data::menu::gStandardMenuPalette).cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+            crate::global::Link::<u16>::table(&crate::data::menu::gStandardMenuPalette).cast(),
             240,
             32,
         );
@@ -1635,29 +1628,33 @@ pub unsafe fn CB2_LinkError() {
         SetMainCallback2(Some(CB2_PrintErrorMessage));
     }
 }
-unsafe fn ErrorMsg_MoveCloserToPartner() {
+fn ErrorMsg_MoveCloserToPartner() {
     LoadBgTiles(
         0,
-        sCommErrorBg_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCommErrorBg_Gfx).cast(),
         0x20,
         0,
     );
     DecompressAndLoadBgGfxUsingHeap(
         1,
-        sWirelessLinkDisplayGfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sWirelessLinkDisplayGfx)
+            .link()
+            .cast(),
         0,
         0,
         0,
     );
     CopyToBgTilemapBuffer(
         1,
-        sWirelessLinkDisplayTilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sWirelessLinkDisplayTilemap).cast(),
         0,
         0,
     );
     CopyBgTilemapBufferToVram(1);
     LoadPalette(
-        sWirelessLinkDisplayPal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sWirelessLinkDisplayPal)
+            .link()
+            .cast(),
         0,
         32,
     );
@@ -1668,32 +1665,28 @@ unsafe fn ErrorMsg_MoveCloserToPartner() {
         FONT_SHORT_COPY_1,
         2,
         6,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_CommErrorEllipsis).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_CommErrorEllipsis),
     );
     AddTextPrinterParameterized3(
         WIN_LINK_ERROR_BOTTOM,
         FONT_SHORT_COPY_1,
         2,
         1,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_MoveCloserToLinkPartner).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MoveCloserToLinkPartner),
     );
     PutWindowTilemap(WIN_LINK_ERROR_TOP);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
     CopyWindowToVram(WIN_LINK_ERROR_TOP, COPYWIN_NONE);
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
-unsafe fn ErrorMsg_CheckConnections() {
+fn ErrorMsg_CheckConnections() {
     LoadBgTiles(
         0,
-        sCommErrorBg_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCommErrorBg_Gfx).cast(),
         0x20,
         0,
     );
@@ -1704,19 +1697,16 @@ unsafe fn ErrorMsg_CheckConnections() {
         FONT_SHORT_COPY_1,
         2,
         0,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_CommErrorCheckConnections)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_CommErrorCheckConnections),
     );
     PutWindowTilemap(WIN_LINK_ERROR_MID);
     PutWindowTilemap(WIN_LINK_ERROR_BOTTOM);
     CopyWindowToVram(WIN_LINK_ERROR_MID, COPYWIN_NONE);
     CopyWindowToVram(WIN_LINK_ERROR_BOTTOM, COPYWIN_FULL);
 }
-pub(crate) unsafe fn CB2_PrintErrorMessage() {
+pub(crate) fn CB2_PrintErrorMessage() {
     match crate::gl!(gMain.state) {
         0 => {
             if crate::gl!(sLinkErrorBuffer.disconnected) != 0 {
@@ -1747,12 +1737,9 @@ pub(crate) unsafe fn CB2_PrintErrorMessage() {
                     FONT_SHORT_COPY_1,
                     2,
                     20,
-                    sTextColors.as_ptr().cast_mut(),
+                    crate::global::Link::first(&sTextColors),
                     0,
-                    (*(&raw const crate::data::strings::gText_ABtnTitleScreen)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::strings::gText_ABtnTitleScreen),
                 );
             } else if gWirelessCommType.get() == 1 {
                 AddTextPrinterParameterized3(
@@ -1760,12 +1747,11 @@ pub(crate) unsafe fn CB2_PrintErrorMessage() {
                     FONT_SHORT_COPY_1,
                     2,
                     20,
-                    sTextColors.as_ptr().cast_mut(),
+                    crate::global::Link::first(&sTextColors),
                     0,
-                    (*(&raw const crate::data::strings::gText_ABtnRegistrationCounter)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::strings::gText_ABtnRegistrationCounter,
+                    ),
                 );
             }
         }
@@ -1789,12 +1775,13 @@ pub(crate) unsafe fn CB2_PrintErrorMessage() {
         crate::gl!(gMain.state += 1);
     }
 }
-pub unsafe fn GetSioMultiSI() -> u8 {
-    ((67109160_usize as *mut u16).read_volatile() as i32 & SIO_MULTI_SI != 0) as u8
+pub fn GetSioMultiSI() -> u8 {
+    (crate::global::Link::<u16>::io(67109160_).read_volatile() as i32 & SIO_MULTI_SI != 0) as u8
 }
-unsafe fn IsSioMultiMaster() -> u8 {
-    ((67109160_usize as *mut u16).read_volatile() as i32 & SIO_MULTI_SD != 0
-        && (67109160_usize as *mut u16).read_volatile() as i32 & SIO_MULTI_SI == 0) as u8
+fn IsSioMultiMaster() -> u8 {
+    (crate::global::Link::<u16>::io(67109160_).read_volatile() as i32 & SIO_MULTI_SD != 0
+        && crate::global::Link::<u16>::io(67109160_).read_volatile() as i32 & SIO_MULTI_SI == 0)
+        as u8
 }
 #[unsafe(no_mangle)]
 pub fn IsLinkConnectionEstablished() -> u8 {
@@ -1806,56 +1793,57 @@ pub fn SetSuppressLinkErrorMessage(flag: u8) {
 pub fn HasLinkErrorOccurred() -> u8 {
     gLinkErrorOccurred.get()
 }
-pub unsafe fn LocalLinkPlayerToBlock() {
+pub fn LocalLinkPlayerToBlock() {
     InitLocalLinkPlayer();
-    let block: *mut LinkPlayerBlock = crate::gl!(&raw gLocalLinkPlayerBlock);
+    let mut block: crate::global::Loan<'_, LinkPlayerBlock> =
+        crate::global::Loan::to(crate::gl!(&gLocalLinkPlayerBlock));
     (*block).linkPlayer = crate::gl!(gLocalLinkPlayer);
     memcpy(
-        (*block).magic1.as_mut_ptr(),
-        sASCIIGameFreakInc.as_ptr().cast_mut(),
+        crate::global::Loan::items(&mut (*block).magic1),
+        crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
         15,
     );
     memcpy(
-        (*block).magic2.as_mut_ptr(),
-        sASCIIGameFreakInc.as_ptr().cast_mut(),
+        crate::global::Loan::items(&mut (*block).magic2),
+        crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
         15,
     );
-    memcpy(
-        (*gBlockSendBuffer.as_ptr()).as_mut_ptr(),
-        block as *mut u8,
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast::<u8>(),
+        block.cast::<u8>(),
         60,
     );
 }
-pub unsafe fn LinkPlayerFromBlock(who: u32) {
+pub fn LinkPlayerFromBlock(who: u32) {
     let who_: u8 = who as u8;
-    let block: *mut LinkPlayerBlock =
-        (*gBlockRecvBuffer.as_ptr())[who_].as_mut_ptr() as *mut LinkPlayerBlock;
-    let player: *mut LinkPlayer = crate::gl!(&raw gLinkPlayers[who_]);
-    *player = (*block).linkPlayer;
+    let block: &crate::global::Global<LinkPlayerBlock> =
+        crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[who_][0])).seen();
+    let player: &crate::global::Global<LinkPlayer> = crate::gl!(&gLinkPlayers[who_]);
+    player.set(crate::gl!(block.linkPlayer));
     ConvertLinkPlayerName(player);
     if strcmp(
-        (*block).magic1.as_mut_ptr(),
-        sASCIIGameFreakInc.as_ptr().cast_mut(),
+        crate::global::Loan::to(crate::gl!(&block.magic1[0])).cast(),
+        crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
     ) != 0
         || strcmp(
-            (*block).magic2.as_mut_ptr(),
-            sASCIIGameFreakInc.as_ptr().cast_mut(),
+            crate::global::Loan::to(crate::gl!(&block.magic2[0])).cast(),
+            crate::global::Rom::of(&*sASCIIGameFreakInc).link().cast(),
         ) != 0
     {
         SetMainCallback2(Some(CB2_LinkError));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HandleLinkConnection() -> u8 {
+pub fn HandleLinkConnection() -> u8 {
     let mut main1Failed: u32 = 0;
     let mut main2Failed: u32 = 0;
     if gWirelessCommType.get() == 0 {
         gLinkStatus.set(LinkMain1(
-            gShouldAdvanceLinkState.as_ptr(),
-            (*gSendCmd.as_ptr()).as_mut_ptr(),
-            (*gRecvCmds.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(&gShouldAdvanceLinkState),
+            crate::global::Loan::to(crate::gl!(&gSendCmd[0])),
+            crate::global::Loan::to(crate::gl!(&gRecvCmds[0])).cast(),
         ));
-        LinkMain2(crate::gl!(&raw gMain.heldKeys));
+        LinkMain2(crate::global::Loan::to(crate::gl!(&gMain.heldKeys)));
         if gLinkStatus.get() & LINK_STAT_RECEIVED_NOTHING != 0
             && IsSendingKeysOverCable() == TRUE as u32
         {
@@ -1887,13 +1875,13 @@ pub fn SetWirelessCommType0() {
         gWirelessCommType.set(0);
     }
 }
-pub unsafe fn GetLinkRecvQueueLength() -> u32 {
+pub fn GetLinkRecvQueueLength() -> u32 {
     if gWirelessCommType.get() != 0 {
         return GetRfuRecvQueueLength();
     }
     crate::gl!(gLink.recvQueue.count) as u32
 }
-pub unsafe fn IsLinkRecvQueueAtOverworldMax() -> u32 {
+pub fn IsLinkRecvQueueAtOverworldMax() -> u32 {
     if GetLinkRecvQueueLength() >= OVERWORLD_RECV_QUEUE_MAX {
         return TRUE as u32;
     }
@@ -1903,46 +1891,50 @@ pub unsafe fn IsLinkRecvQueueAtOverworldMax() -> u32 {
 pub fn GetWirelessCommType() -> u8 {
     gWirelessCommType.get()
 }
-pub unsafe fn ConvertLinkPlayerName(player: *mut LinkPlayer) {
-    (*player).progressFlagsCopy = (*player).progressFlags;
-    ConvertInternationalString((*player).name.as_mut_ptr(), (*player).language as u8);
+pub fn ConvertLinkPlayerName(player: &crate::global::Global<LinkPlayer>) {
+    crate::gl!(player.progressFlagsCopy = crate::gl!(player.progressFlags));
+    ConvertInternationalString(
+        crate::global::Loan::to(crate::gl!(&player.name[0])),
+        crate::gl!(player.language) as u8,
+    );
 }
-unsafe fn DisableSerial() {
+fn DisableSerial() {
     DisableInterrupts(192);
-    volatile_write(67109160_usize as *mut u16, SIO_MULTI_MODE);
-    volatile_write(67109134_usize as *mut u16, 0);
-    volatile_write(67109378_usize as *mut u16, 192);
-    volatile_write(67109162_usize as *mut u16, 0);
-    volatile_write(67109152_usize as *mut u64, 0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(SIO_MULTI_MODE);
+    crate::global::Link::<u16>::io(67109134_).write_volatile(0);
+    crate::global::Link::<u16>::io(67109378_).write_volatile(192);
+    crate::global::Link::<u16>::io(67109162_).write_volatile(0);
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        volatile_write(67109152_usize as *mut u64, 0)
+    };
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                crate::gl!(&raw gLink) as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&gLink)).cast(),
                 0x50003f0,
             );
         }
     }
 }
-unsafe fn EnableSerial() {
+fn EnableSerial() {
     DisableInterrupts(192);
-    volatile_write(67109172_usize as *mut u16, 0);
-    volatile_write(67109160_usize as *mut u16, SIO_MULTI_MODE);
-    volatile_write(
-        67109160_usize as *mut u16,
-        (67109160_usize as *mut u16).read_volatile() | 16387,
-    );
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(SIO_MULTI_MODE);
+    crate::global::Link::<u16>::io(67109160_)
+        .write_volatile(crate::global::Link::<u16>::io(67109160_).read_volatile() | 16387);
     EnableInterrupts(INTR_FLAG_SERIAL);
-    volatile_write(67109162_usize as *mut u16, 0);
+    crate::global::Link::<u16>::io(67109162_).write_volatile(0);
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                crate::gl!(&raw gLink) as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&gLink)).cast(),
                 0x50003f0,
             );
         }
@@ -1955,14 +1947,14 @@ unsafe fn EnableSerial() {
     gLastSendQueueCount.set(0);
     gLastRecvQueueCount.set(0);
 }
-pub unsafe fn ResetSerial() {
+pub fn ResetSerial() {
     EnableSerial();
     DisableSerial();
 }
-pub unsafe fn LinkMain1(
-    shouldAdvanceLinkState: *mut u8,
-    sendCmd: *mut u16,
-    recvCmds: *mut CArray<u16, 8>,
+pub fn LinkMain1(
+    mut shouldAdvanceLinkState: crate::global::Loan<'_, u8>,
+    sendCmd: crate::global::Loan<'_, u16>,
+    recvCmds: crate::global::Loan<'_, CArray<u16, 8>>,
 ) -> u32 {
     'l1: {
         let sw1: u8 = crate::gl!(gLink.state);
@@ -1990,7 +1982,7 @@ pub unsafe fn LinkMain1(
                 }
                 2 => {
                     crate::gl!(gLink.state = LINK_STATE_START0);
-                    volatile_write(67109162_usize as *mut u16, 0);
+                    crate::global::Link::<u16>::io(67109162_).write_volatile(0);
                 }
                 _ => {
                     CheckMasterOrSlave();
@@ -2052,25 +2044,28 @@ pub unsafe fn LinkMain1(
     }
     retVal2
 }
-unsafe fn CheckMasterOrSlave() {
-    let terminals: u32 = (REG_ADDR_SIOCNT as usize as *mut u32).read_volatile() & 12;
+fn CheckMasterOrSlave() {
+    let terminals: u32 = unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        (REG_ADDR_SIOCNT as usize as *mut u32).read_volatile()
+    } & 12;
     if terminals == SIO_MULTI_SD as u32 && crate::gl!(gLink.localId) == 0 {
         crate::gl!(gLink.isMaster = LINK_MASTER);
     } else {
         crate::gl!(gLink.isMaster = LINK_SLAVE);
     }
 }
-unsafe fn InitTimer() {
+fn InitTimer() {
     if crate::gl!(gLink.isMaster) != 0 {
-        volatile_write(67109132_usize as *mut u16, 65339);
-        volatile_write(67109134_usize as *mut u16, 65);
+        crate::global::Link::<u16>::io(67109132_).write_volatile(65339);
+        crate::global::Link::<u16>::io(67109134_).write_volatile(65);
         EnableInterrupts(INTR_FLAG_TIMER3);
     }
 }
-unsafe fn EnqueueSendCmd(mut sendCmd: *mut u16) {
+fn EnqueueSendCmd(mut sendCmd: crate::global::Loan<'_, u16>) {
     let mut offset: u8 = 0;
-    gLinkSavedIme.set((67109384_usize as *mut u16).read_volatile());
-    volatile_write(67109384_usize as *mut u16, 0);
+    gLinkSavedIme.set(crate::global::Link::<u16>::io(67109384_).read_volatile());
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     if crate::gl!(gLink.sendQueue.count) < QUEUE_CAPACITY {
         offset = crate::gl!(gLink.sendQueue.pos) + crate::gl!(gLink.sendQueue.count);
         if offset >= QUEUE_CAPACITY {
@@ -2089,12 +2084,12 @@ unsafe fn EnqueueSendCmd(mut sendCmd: *mut u16) {
         crate::gl!(gLink.sendQueue.count += 1);
         sSendNonzeroCheck.set(0);
     }
-    volatile_write(67109384_usize as *mut u16, gLinkSavedIme.get());
+    crate::global::Link::<u16>::io(67109384_).write_volatile(gLinkSavedIme.get());
     gLastSendQueueCount.set(crate::gl!(gLink.sendQueue.count));
 }
-unsafe fn DequeueRecvCmds(recvCmds: *mut CArray<u16, 8>) {
-    gLinkSavedIme.set((67109384_usize as *mut u16).read_volatile());
-    volatile_write(67109384_usize as *mut u16, 0);
+fn DequeueRecvCmds(recvCmds: crate::global::Loan<'_, CArray<u16, 8>>) {
+    gLinkSavedIme.set(crate::global::Link::<u16>::io(67109384_).read_volatile());
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     if crate::gl!(gLink.recvQueue.count) == 0 {
         for i in 0..crate::gl!(gLink.playerCount) {
             for j in 0..CMD_LENGTH {
@@ -2106,7 +2101,7 @@ unsafe fn DequeueRecvCmds(recvCmds: *mut CArray<u16, 8>) {
         for i in 0..crate::gl!(gLink.playerCount) {
             for j in 0..CMD_LENGTH {
                 (*recvCmds.at(i))[j] =
-                    (*gLink.as_ptr()).recvQueue.data[i][j][crate::gl!(gLink.recvQueue.pos)];
+                    crate::gl!(gLink.recvQueue.data[i][j][crate::gl!(gLink.recvQueue.pos)]);
             }
         }
         crate::gl!(gLink.recvQueue.count -= 1);
@@ -2116,10 +2111,10 @@ unsafe fn DequeueRecvCmds(recvCmds: *mut CArray<u16, 8>) {
         }
         crate::gl!(gLink.receivedNothing = FALSE);
     }
-    volatile_write(67109384_usize as *mut u16, gLinkSavedIme.get());
+    crate::global::Link::<u16>::io(67109384_).write_volatile(gLinkSavedIme.get());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LinkVSync() {
+pub fn LinkVSync() {
     if crate::gl!(gLink.isMaster) != 0 {
         match crate::gl!(gLink.state) {
             LINK_STATE_CONN_ESTABLISHED => {
@@ -2156,15 +2151,25 @@ pub unsafe fn LinkVSync() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Timer3Intr() {
+pub extern "C" fn Timer3Intr() {
     StopTimer();
     StartTransfer();
 }
-pub unsafe fn SerialCB() {
-    crate::gl!(gLink.localId = (*(67109160_usize as *mut SioMultiCnt)).id() as u8);
+pub fn SerialCB() {
+    crate::gl!(
+        gLink.localId = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(67109160_usize as *mut SioMultiCnt)).id()
+        } as u8
+    );
     match crate::gl!(gLink.state) {
         LINK_STATE_CONN_ESTABLISHED => {
-            crate::gl!(gLink.hardwareError = (*(67109160_usize as *mut SioMultiCnt)).error() as u8);
+            crate::gl!(
+                gLink.hardwareError = unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(67109160_usize as *mut SioMultiCnt)).error()
+                } as u8
+            );
             DoRecv();
             DoSend();
             SendRecvDone();
@@ -2185,27 +2190,31 @@ pub unsafe fn SerialCB() {
         gLastRecvQueueCount.set(crate::gl!(gLink.recvQueue.count));
     }
 }
-unsafe fn StartTransfer() {
-    volatile_write(
-        67109160_usize as *mut u16,
-        (67109160_usize as *mut u16).read_volatile() | SIO_START,
-    );
+fn StartTransfer() {
+    crate::global::Link::<u16>::io(67109160_)
+        .write_volatile(crate::global::Link::<u16>::io(67109160_).read_volatile() | SIO_START);
 }
-unsafe fn DoHandshake() -> u8 {
+fn DoHandshake() -> u8 {
     let mut playerCount: u8 = 0;
     let mut minRecv: u16 = 0xFFFF;
     if crate::gl!(gLink.handshakeAsMaster) == TRUE {
-        volatile_write(67109162_usize as *mut u16, MASTER_HANDSHAKE);
+        crate::global::Link::<u16>::io(67109162_).write_volatile(MASTER_HANDSHAKE);
     } else {
-        volatile_write(67109162_usize as *mut u16, SLAVE_HANDSHAKE);
+        crate::global::Link::<u16>::io(67109162_).write_volatile(SLAVE_HANDSHAKE);
     }
-    let mut recvSiomlt: u64 = (67109152_usize as *mut u64).read_volatile();
-    memcpy(
-        (*gLink.as_ptr()).handshakeBuffer.as_mut_ptr() as *mut u8,
-        &raw mut recvSiomlt as *mut u8,
+    let recvSiomlt: u64 = unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        (67109152_usize as *mut u64).read_volatile()
+    };
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(&gLink.handshakeBuffer[0])).cast::<u8>(),
+        &recvSiomlt,
         8,
     );
-    volatile_write(67109152_usize as *mut u64, 0);
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        volatile_write(67109152_usize as *mut u64, 0)
+    };
     crate::gl!(gLink.handshakeAsMaster = FALSE);
     for i in 0..(MAX_LINK_PLAYERS as u8) {
         if crate::gl!(gLink.handshakeBuffer[i]) as i32 & -4 == SLAVE_HANDSHAKE as i32
@@ -2239,16 +2248,15 @@ unsafe fn DoHandshake() -> u8 {
     sHandshakePlayerCount.set(crate::gl!(gLink.playerCount));
     FALSE
 }
-unsafe fn DoRecv() {
+fn DoRecv() {
     let mut recv: CArray<u16, 4> = zeroed();
     let mut i: u8 = 0;
     let mut index: u8 = 0;
-    let mut recvSiomlt: u64 = (67109152_usize as *mut u64).read_volatile();
-    memcpy(
-        recv.as_mut_ptr() as *mut u8,
-        &raw mut recvSiomlt as *mut u8,
-        8,
-    );
+    let recvSiomlt: u64 = unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        (67109152_usize as *mut u64).read_volatile()
+    };
+    crate::c::copy(&mut recv, &recvSiomlt, 8);
     if crate::gl!(gLink.sendCmdIndex) == 0 {
         i = 0;
         while i < crate::gl!(gLink.playerCount) {
@@ -2269,8 +2277,9 @@ unsafe fn DoRecv() {
             while i < crate::gl!(gLink.playerCount) {
                 crate::gl!(gLink.checksum += recv[i]);
                 sRecvNonzeroCheck.set(sRecvNonzeroCheck.get() | (recv[i]));
-                (*gLink.as_ptr()).recvQueue.data[i][crate::gl!(gLink.recvCmdIndex)][index] =
-                    recv[i];
+                crate::gl!(
+                    gLink.recvQueue.data[i][crate::gl!(gLink.recvCmdIndex)][index] = recv[i]
+                );
                 i += 1;
             }
         } else {
@@ -2283,9 +2292,9 @@ unsafe fn DoRecv() {
         }
     }
 }
-unsafe fn DoSend() {
+fn DoSend() {
     if crate::gl!(gLink.sendCmdIndex) == CMD_LENGTH {
-        volatile_write(67109162_usize as *mut u16, crate::gl!(gLink.checksum));
+        crate::global::Link::<u16>::io(67109162_).write_volatile(crate::gl!(gLink.checksum));
         if sSendBufferEmpty.get() == 0 {
             crate::gl!(gLink.sendQueue.count -= 1);
             crate::gl!(gLink.sendQueue.pos += 1);
@@ -2300,34 +2309,30 @@ unsafe fn DoSend() {
             sSendBufferEmpty.set(TRUE);
         }
         if sSendBufferEmpty.get() != 0 {
-            volatile_write(67109162_usize as *mut u16, 0);
+            crate::global::Link::<u16>::io(67109162_).write_volatile(0);
         } else {
-            volatile_write(
-                67109162_usize as *mut u16,
-                (*gLink.as_ptr()).sendQueue.data[crate::gl!(gLink.sendCmdIndex)]
-                    [crate::gl!(gLink.sendQueue.pos)],
-            );
+            crate::global::Link::<u16>::io(67109162_).write_volatile(crate::gl!(
+                gLink.sendQueue.data[crate::gl!(gLink.sendCmdIndex)]
+                    [crate::gl!(gLink.sendQueue.pos)]
+            ));
         }
         crate::gl!(gLink.sendCmdIndex += 1);
     }
 }
-unsafe fn StopTimer() {
+fn StopTimer() {
     if crate::gl!(gLink.isMaster) != 0 {
-        volatile_write(
-            67109134_usize as *mut u16,
-            (67109134_usize as *mut u16).read_volatile() & 65407,
-        );
-        volatile_write(67109132_usize as *mut u16, 65339);
+        crate::global::Link::<u16>::io(67109134_)
+            .write_volatile(crate::global::Link::<u16>::io(67109134_).read_volatile() & 65407);
+        crate::global::Link::<u16>::io(67109132_).write_volatile(65339);
     }
 }
-unsafe fn SendRecvDone() {
+fn SendRecvDone() {
     if crate::gl!(gLink.recvCmdIndex) == CMD_LENGTH {
         crate::gl!(gLink.sendCmdIndex = 0);
         crate::gl!(gLink.recvCmdIndex = 0);
     } else if crate::gl!(gLink.isMaster) != 0 {
-        volatile_write(
-            67109134_usize as *mut u16,
-            (67109134_usize as *mut u16).read_volatile() | TIMER_ENABLE,
+        crate::global::Link::<u16>::io(67109134_).write_volatile(
+            crate::global::Link::<u16>::io(67109134_).read_volatile() | TIMER_ENABLE,
         );
     }
 }
@@ -2351,6 +2356,6 @@ pub fn ResetRecvBuffer() {
         }
     }
 }
-pub(crate) unsafe fn SetBackdropFromColor(color: u16) {
+pub(crate) fn SetBackdropFromColor(color: u16) {
     FillPalette(color, 0, 2);
 }

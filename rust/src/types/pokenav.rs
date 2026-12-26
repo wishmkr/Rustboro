@@ -14,6 +14,9 @@ pub struct PokenavMonListItem {
     pub data: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavMonListItem {}
+
 unsafe impl Sync for PokenavMonListItem {}
 
 /// `struct PokenavMatchCallEntry`
@@ -25,6 +28,9 @@ pub struct PokenavMatchCallEntry {
     pub headerId: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavMatchCallEntry {}
+
 unsafe impl Sync for PokenavMatchCallEntry {}
 
 /// `struct PokenavListItem`
@@ -34,13 +40,16 @@ pub struct PokenavListItem {
     pub item: PokenavListItem_item,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavListItem {}
+
 unsafe impl Sync for PokenavListItem {}
 
 /// `struct PokenavListTemplate`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PokenavListTemplate {
-    pub list: *mut PokenavListItem,
+    pub list: crate::global::Link<PokenavListItem>,
     pub count: u16,
     pub startIndex: u16,
     pub itemSize: u8,
@@ -50,9 +59,12 @@ pub struct PokenavListTemplate {
     pub maxShowed: u8,
     pub fillValue: u8,
     pub fontId: u8,
-    pub bufferItemFunc: Option<unsafe fn(*mut PokenavListItem, *mut u8)>,
-    pub iconDrawFunc: Option<unsafe fn(u16, u32, u32)>,
+    pub bufferItemFunc: Option<fn(crate::global::Ref<PokenavListItem>, crate::global::Link<u8>)>,
+    pub iconDrawFunc: Option<fn(u16, u32, u32)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavListTemplate {}
 
 unsafe impl Sync for PokenavListTemplate {}
 
@@ -65,6 +77,9 @@ pub struct PokenavMonList {
     pub monData: CArray<PokenavMonListItem, 426>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavMonList {}
+
 unsafe impl Sync for PokenavMonList {}
 
 /// The anonymous type of `PokenavListItem::item`.
@@ -74,6 +89,9 @@ pub union PokenavListItem_item {
     pub mon: PokenavMonListItem,
     pub call: PokenavMatchCallEntry,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokenavListItem_item {}
 
 unsafe impl Sync for PokenavListItem_item {}
 

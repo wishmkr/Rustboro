@@ -15,9 +15,12 @@ pub struct Decoration {
     pub shape: u8,
     pub category: u8,
     pub price: u16,
-    pub description: *mut u8,
-    pub tiles: *mut u16,
+    pub description: crate::global::Link<u8>,
+    pub tiles: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Decoration {}
 
 unsafe impl Sync for Decoration {}
 

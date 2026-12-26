@@ -13,6 +13,9 @@ pub struct InitialPlayerAvatarState {
     pub direction: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for InitialPlayerAvatarState {}
+
 unsafe impl Sync for InitialPlayerAvatarState {}
 
 /// `struct LinkPlayerObjectEvent`
@@ -24,6 +27,9 @@ pub struct LinkPlayerObjectEvent {
     pub objEventId: u8,
     pub movementMode: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkPlayerObjectEvent {}
 
 unsafe impl Sync for LinkPlayerObjectEvent {}
 

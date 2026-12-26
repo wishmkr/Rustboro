@@ -3,6 +3,8 @@
 //! Writes are staged in `GPU_REG_BUFFER` and flushed to hardware during
 //! vblank or forced blank, so mid-frame changes never tear.
 
+#![allow(dangerous_implicit_autorefs)]
+
 use crate::ffi::{
     DISPCNT_FORCED_BLANK, DISPSTAT_HBLANK_INTR, DISPSTAT_VBLANK_INTR, INTR_FLAG_HBLANK,
     INTR_FLAG_VBLANK, REG_OFFSET_DISPCNT, REG_OFFSET_DISPSTAT, REG_OFFSET_IE, REG_OFFSET_IME,
@@ -29,208 +31,273 @@ static SHOULD_SYNC_REG_IE: crate::global::Global<bool> = crate::global::Global::
 static REG_IE_SHADOW: crate::global::Global<u16> = crate::global::Global::new(0);
 
 /// `GPU_REG_BUF(offset)`
-#[inline]
-unsafe fn buffered(reg_offset: u8) -> u16 {
+fn buffered(reg_offset: u8) -> u16 {
+    let i = (reg_offset as usize).min(GPU_REG_BUF_SIZE - 2);
+    // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
     unsafe {
-        (crate::gl!(&raw GPU_REG_BUFFER).cast_const())
+        GPU_REG_BUFFER
+            .as_ptr()
             .cast::<u8>()
-            .add(reg_offset as usize)
+            .add(i)
             .cast::<u16>()
             .read_volatile()
     }
 }
 
-#[inline]
-unsafe fn set_buffered(reg_offset: u8, value: u16) {
+fn set_buffered(reg_offset: u8, value: u16) {
+    let i = (reg_offset as usize).min(GPU_REG_BUF_SIZE - 2);
+    // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
     unsafe {
-        (crate::gl!(&raw GPU_REG_BUFFER))
+        GPU_REG_BUFFER
+            .as_ptr()
             .cast::<u8>()
-            .add(reg_offset as usize)
+            .add(i)
             .cast::<u16>()
             .write_volatile(value)
     };
 }
 
-#[inline]
-unsafe fn waiting(index: usize) -> u8 {
+fn waiting(index: usize) -> u8 {
+    let index = index.min(GPU_REG_BUF_SIZE - 1);
+    // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
     unsafe {
-        (crate::gl!(&raw GPU_REG_WAITING_LIST).cast_const())
+        GPU_REG_WAITING_LIST
+            .as_ptr()
             .cast::<u8>()
             .add(index)
             .read_volatile()
     }
 }
 
-#[inline]
-unsafe fn set_waiting(index: usize, value: u8) {
-    unsafe {
-        (crate::gl!(&raw GPU_REG_WAITING_LIST))
-            .cast::<u8>()
-            .add(index)
-            .write_volatile(value)
-    };
+fn set_waiting(index: usize, value: u8) {
+    if index < GPU_REG_BUF_SIZE {
+        // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
+        unsafe {
+            GPU_REG_WAITING_LIST
+                .as_ptr()
+                .cast::<u8>()
+                .add(index)
+                .write_volatile(value)
+        };
+    }
 }
 
-#[inline]
-unsafe fn set_locked(locked: bool) {
-    unsafe { (GPU_REG_BUFFER_LOCKED.as_ptr()).write_volatile(locked) };
+fn set_locked(locked: bool) {
+    // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
+    unsafe { GPU_REG_BUFFER_LOCKED.as_ptr().write_volatile(locked) };
+}
+
+fn is_locked() -> bool {
+    // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
+    unsafe { GPU_REG_BUFFER_LOCKED.as_ptr().read_volatile() }
+}
+
+/// A display or interrupt register. The ones this module writes can't break
+/// memory: they are not DMA registers.
+fn read_reg(offset: usize) -> u16 {
+    // SAFETY: a hardware register.
+    read_reg16(offset)
+}
+
+fn write_reg(offset: usize, value: u16) {
+    // SAFETY: as above.
+    {
+        write_reg16(offset, value)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitGpuRegManager() {
+pub fn InitGpuRegManager() {
     let mut i = 0usize;
     while i < GPU_REG_BUF_SIZE {
-        unsafe {
-            (crate::gl!(&raw GPU_REG_BUFFER))
-                .cast::<u8>()
-                .add(i)
-                .write_volatile(0)
+        crate::gl!((GPU_REG_BUFFER).0[i] = 0);
+        {
+            set_waiting(i, EMPTY_SLOT)
         };
-        unsafe { set_waiting(i, EMPTY_SLOT) };
         i += 1;
     }
 
-    unsafe { set_locked(false) };
-    unsafe { (SHOULD_SYNC_REG_IE.as_ptr()).write_volatile(false) };
-    unsafe { (REG_IE_SHADOW.as_ptr()).write_volatile(0) };
+    {
+        set_locked(false)
+    };
+    {
+        SHOULD_SYNC_REG_IE.set(false)
+    };
+    {
+        REG_IE_SHADOW.set(0)
+    };
 }
 
-unsafe fn copy_buffered_value_to_gpu_reg(reg_offset: u8) {
+fn copy_buffered_value_to_gpu_reg(reg_offset: u8) {
     if reg_offset as usize == REG_OFFSET_DISPSTAT {
         // Only the interrupt-enable bits of DISPSTAT are ours to set; the
         // status bits below them belong to the hardware.
-        let current = unsafe { read_reg16(REG_OFFSET_DISPSTAT) };
-        unsafe {
-            write_reg16(
+        let current = { read_reg(REG_OFFSET_DISPSTAT) };
+        {
+            write_reg(
                 REG_OFFSET_DISPSTAT,
                 current & !(DISPSTAT_HBLANK_INTR | DISPSTAT_VBLANK_INTR),
             )
         };
-        let cleared = unsafe { read_reg16(REG_OFFSET_DISPSTAT) };
-        unsafe {
-            write_reg16(
+        let cleared = { read_reg(REG_OFFSET_DISPSTAT) };
+        {
+            write_reg(
                 REG_OFFSET_DISPSTAT,
                 cleared | buffered(REG_OFFSET_DISPSTAT as u8),
             )
         };
     } else {
-        unsafe { write_reg16(reg_offset as usize, buffered(reg_offset)) };
+        {
+            write_reg(reg_offset as usize, buffered(reg_offset))
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyBufferedValuesToGpuRegs() {
-    if unsafe { (GPU_REG_BUFFER_LOCKED.as_ptr().cast_const()).read_volatile() } {
+pub fn CopyBufferedValuesToGpuRegs() {
+    if is_locked() {
         return;
     }
 
     let mut i = 0usize;
     while i < GPU_REG_BUF_SIZE {
-        let reg_offset = unsafe { waiting(i) };
+        let reg_offset = { waiting(i) };
         if reg_offset == EMPTY_SLOT {
             return;
         }
-        unsafe { copy_buffered_value_to_gpu_reg(reg_offset) };
-        unsafe { set_waiting(i, EMPTY_SLOT) };
+        {
+            copy_buffered_value_to_gpu_reg(reg_offset)
+        };
+        {
+            set_waiting(i, EMPTY_SLOT)
+        };
         i += 1;
     }
 }
 
 /// Appends `reg_offset` to the waiting list unless it is already queued.
-unsafe fn queue_register(reg_offset: u8) {
-    unsafe { set_locked(true) };
+fn queue_register(reg_offset: u8) {
+    {
+        set_locked(true)
+    };
 
     let mut i = 0usize;
-    while i < GPU_REG_BUF_SIZE && unsafe { waiting(i) } != EMPTY_SLOT {
-        if unsafe { waiting(i) } == reg_offset {
-            unsafe { set_locked(false) };
+    while i < GPU_REG_BUF_SIZE && { waiting(i) } != EMPTY_SLOT {
+        if { waiting(i) } == reg_offset {
+            {
+                set_locked(false)
+            };
             return;
         }
         i += 1;
     }
 
-    unsafe { set_waiting(i, reg_offset) };
-    unsafe { set_locked(false) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn SetGpuReg(reg_offset: u8, value: u16) {
-    if reg_offset as usize >= GPU_REG_BUF_SIZE {
-        return;
-    }
-
-    unsafe { set_buffered(reg_offset, value) };
-    let vcount = unsafe { read_reg16(REG_OFFSET_VCOUNT) } & 0xff;
-
-    if (VBLANK_FIRST_LINE..=VBLANK_LAST_LINE).contains(&vcount)
-        || unsafe { read_reg16(REG_OFFSET_DISPCNT) } & DISPCNT_FORCED_BLANK != 0
     {
-        unsafe { copy_buffered_value_to_gpu_reg(reg_offset) };
-    } else {
-        unsafe { queue_register(reg_offset) };
-    }
+        set_waiting(i, reg_offset)
+    };
+    {
+        set_locked(false)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetGpuReg_ForcedBlank(reg_offset: u8, value: u16) {
+pub fn SetGpuReg(reg_offset: u8, value: u16) {
     if reg_offset as usize >= GPU_REG_BUF_SIZE {
         return;
     }
 
-    unsafe { set_buffered(reg_offset, value) };
+    {
+        set_buffered(reg_offset, value)
+    };
+    let vcount = { read_reg(REG_OFFSET_VCOUNT) } & 0xff;
 
-    if unsafe { read_reg16(REG_OFFSET_DISPCNT) } & DISPCNT_FORCED_BLANK != 0 {
-        unsafe { copy_buffered_value_to_gpu_reg(reg_offset) };
+    if (VBLANK_FIRST_LINE..=VBLANK_LAST_LINE).contains(&vcount) || { read_reg(REG_OFFSET_DISPCNT) }
+        & DISPCNT_FORCED_BLANK
+        != 0
+    {
+        {
+            copy_buffered_value_to_gpu_reg(reg_offset)
+        };
     } else {
-        unsafe { queue_register(reg_offset) };
+        {
+            queue_register(reg_offset)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetGpuReg(reg_offset: u8) -> u16 {
+pub fn SetGpuReg_ForcedBlank(reg_offset: u8, value: u16) {
+    if reg_offset as usize >= GPU_REG_BUF_SIZE {
+        return;
+    }
+
+    {
+        set_buffered(reg_offset, value)
+    };
+
+    if { read_reg(REG_OFFSET_DISPCNT) } & DISPCNT_FORCED_BLANK != 0 {
+        {
+            copy_buffered_value_to_gpu_reg(reg_offset)
+        };
+    } else {
+        {
+            queue_register(reg_offset)
+        };
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn GetGpuReg(reg_offset: u8) -> u16 {
     if reg_offset as usize == REG_OFFSET_DISPSTAT {
-        return unsafe { read_reg16(REG_OFFSET_DISPSTAT) };
+        return read_reg(REG_OFFSET_DISPSTAT);
     }
     if reg_offset as usize == REG_OFFSET_VCOUNT {
-        return unsafe { read_reg16(REG_OFFSET_VCOUNT) };
+        return read_reg(REG_OFFSET_VCOUNT);
     }
-    unsafe { buffered(reg_offset) }
+    buffered(reg_offset)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetGpuRegBits(reg_offset: u8, mask: u16) {
-    let value = unsafe { buffered(reg_offset) };
-    unsafe { SetGpuReg(reg_offset, value | mask) };
+pub fn SetGpuRegBits(reg_offset: u8, mask: u16) {
+    let value = { buffered(reg_offset) };
+    {
+        SetGpuReg(reg_offset, value | mask)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearGpuRegBits(reg_offset: u8, mask: u16) {
-    let value = unsafe { buffered(reg_offset) };
-    unsafe { SetGpuReg(reg_offset, value & !mask) };
+pub fn ClearGpuRegBits(reg_offset: u8, mask: u16) {
+    let value = { buffered(reg_offset) };
+    {
+        SetGpuReg(reg_offset, value & !mask)
+    };
 }
 
-unsafe fn sync_reg_ie() {
-    if !unsafe { (SHOULD_SYNC_REG_IE.as_ptr().cast_const()).read_volatile() } {
+fn sync_reg_ie() {
+    if !{ SHOULD_SYNC_REG_IE.get() } {
         return;
     }
 
     // Interrupts are masked around the write so REG_IE is never observed
     // half-updated.
-    let ime = unsafe { read_reg16(REG_OFFSET_IME) };
-    unsafe { write_reg16(REG_OFFSET_IME, 0) };
-    unsafe {
-        write_reg16(
-            REG_OFFSET_IE,
-            (REG_IE_SHADOW.as_ptr().cast_const()).read_volatile(),
-        )
+    let ime = { read_reg(REG_OFFSET_IME) };
+    {
+        write_reg(REG_OFFSET_IME, 0)
     };
-    unsafe { write_reg16(REG_OFFSET_IME, ime) };
-    unsafe { (SHOULD_SYNC_REG_IE.as_ptr()).write_volatile(false) };
+    {
+        write_reg(REG_OFFSET_IE, REG_IE_SHADOW.get())
+    };
+    {
+        write_reg(REG_OFFSET_IME, ime)
+    };
+    {
+        SHOULD_SYNC_REG_IE.set(false)
+    };
 }
 
-unsafe fn update_reg_dispstat_intr_bits(reg_ie: u16) {
-    let old_value = unsafe { GetGpuReg(REG_OFFSET_DISPSTAT as u8) }
-        & (DISPSTAT_HBLANK_INTR | DISPSTAT_VBLANK_INTR);
+fn update_reg_dispstat_intr_bits(reg_ie: u16) {
+    let old_value =
+        { GetGpuReg(REG_OFFSET_DISPSTAT as u8) } & (DISPSTAT_HBLANK_INTR | DISPSTAT_VBLANK_INTR);
     let mut new_value = 0u16;
 
     if reg_ie & INTR_FLAG_VBLANK != 0 {
@@ -241,26 +308,44 @@ unsafe fn update_reg_dispstat_intr_bits(reg_ie: u16) {
     }
 
     if old_value != new_value {
-        unsafe { SetGpuReg(REG_OFFSET_DISPSTAT as u8, new_value) };
+        {
+            SetGpuReg(REG_OFFSET_DISPSTAT as u8, new_value)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn EnableInterrupts(mask: u16) {
-    let value = unsafe { (REG_IE_SHADOW.as_ptr().cast_const()).read_volatile() } | mask;
-    unsafe { (REG_IE_SHADOW.as_ptr()).write_volatile(value) };
-    unsafe { (SHOULD_SYNC_REG_IE.as_ptr()).write_volatile(true) };
-    unsafe { sync_reg_ie() };
-    unsafe { update_reg_dispstat_intr_bits(value) };
+pub fn EnableInterrupts(mask: u16) {
+    let value = { REG_IE_SHADOW.get() } | mask;
+    {
+        REG_IE_SHADOW.set(value)
+    };
+    {
+        SHOULD_SYNC_REG_IE.set(true)
+    };
+    {
+        sync_reg_ie()
+    };
+    {
+        update_reg_dispstat_intr_bits(value)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DisableInterrupts(mask: u16) {
-    let value = unsafe { (REG_IE_SHADOW.as_ptr().cast_const()).read_volatile() } & !mask;
-    unsafe { (REG_IE_SHADOW.as_ptr()).write_volatile(value) };
-    unsafe { (SHOULD_SYNC_REG_IE.as_ptr()).write_volatile(true) };
-    unsafe { sync_reg_ie() };
-    unsafe { update_reg_dispstat_intr_bits(value) };
+pub fn DisableInterrupts(mask: u16) {
+    let value = { REG_IE_SHADOW.get() } & !mask;
+    {
+        REG_IE_SHADOW.set(value)
+    };
+    {
+        SHOULD_SYNC_REG_IE.set(true)
+    };
+    {
+        sync_reg_ie()
+    };
+    {
+        update_reg_dispstat_intr_bits(value)
+    };
 }
 
 #[cfg(test)]

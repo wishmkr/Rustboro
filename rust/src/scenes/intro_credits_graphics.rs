@@ -17,12 +17,18 @@
 
 use crate::agb_main::gMain;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::gpu_regs::SetGpuReg;
 use crate::palette::gPlttBufferUnfaded;
 use crate::palette::{LoadPalette, gPaletteFade};
+use crate::sprite::CalcCenterToCornerVec;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gReservedSpritePaletteCount;
 use crate::sprite::gSprites;
 use crate::task::{task_get, task_set};
@@ -31,44 +37,16 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CalcCenterToCornerVec` with this module's view of its types.
-#[inline]
-unsafe fn CalcCenterToCornerVec(a0: *mut Sprite, a1: u8, a2: u8, a3: u8) {
-    unsafe {
-        crate::sprite::CalcCenterToCornerVec(a0 as _, a1, a2, a3);
-    }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 // The C's names for task and sprite data slots.
 const sLeftSpriteId: usize = 0;
@@ -99,6 +77,9 @@ pub struct IntroCreditsSpriteMetadata {
     pub xOff: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for IntroCreditsSpriteMetadata {}
+
 impl IntroCreditsSpriteMetadata {
     #[inline(always)]
     pub fn animNum(&self) -> u8 {
@@ -126,6 +107,9 @@ impl IntroCreditsSpriteMetadata {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for IntroCreditsSpriteMetadata {}
+
 unsafe impl Sync for IntroCreditsSpriteMetadata {}
 
 #[cfg(target_arch = "arm")]
@@ -140,11 +124,11 @@ const _: () = {
     assert!(offset_of!(IntroCreditsSpriteMetadata, xOff) == 4);
 };
 
-static sAnims_Clouds: Table<CArray<*mut AnimCmd, 4>> =
+static sAnims_Clouds: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
     Table((&raw const crate::data::intro_credits_graphics::sAnims_Clouds).cast());
-static sAnims_HouseSilhouette: Table<CArray<*mut AnimCmd, 1>> =
+static sAnims_HouseSilhouette: Table<CArray<crate::global::Rom<AnimCmd>, 1>> =
     Table((&raw const crate::data::intro_credits_graphics::sAnims_HouseSilhouette).cast());
-static sAnims_Trees: Table<CArray<*mut AnimCmd, 3>> =
+static sAnims_Trees: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
     Table((&raw const crate::data::intro_credits_graphics::sAnims_Trees).cast());
 static sCloudsBgSunset_Pal: Table<CArray<u16, 48>> =
     Table((&raw const crate::data::intro_credits_graphics::sCloudsBgSunset_Pal).cast());
@@ -227,57 +211,60 @@ pub static gIntroCredits_MovingSceneryState: crate::global::Global<i16> =
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn LoadIntroPart2Graphics(scenery: u8) {
+pub fn LoadIntroPart2Graphics(scenery: u8) {
     LZ77UnCompVram(
-        sGrass_Gfx.as_ptr().cast_mut(),
-        0x6004000_usize as *mut c_void,
+        crate::global::Link::first(&sGrass_Gfx),
+        crate::global::Link::<u8>::vram(0x6004000),
     );
     LZ77UnCompVram(
-        sGrass_Tilemap.as_ptr().cast_mut(),
-        0x6007800_usize as *mut c_void,
+        crate::global::Link::first(&sGrass_Tilemap),
+        crate::global::Link::<u8>::vram(0x6007800),
     );
-    LoadPalette((&raw const *sGrass_Pal).cast_mut() as *mut c_void, 240, 32);
+    LoadPalette(crate::global::Rom::of(&*sGrass_Pal).link().cast(), 240, 32);
     match scenery {
         1 => {
-            LZ77UnCompVram(sTrees_Gfx.as_ptr().cast_mut(), VRAM as usize as *mut c_void);
+            LZ77UnCompVram(crate::global::Link::first(&sTrees_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sTrees_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
+                crate::global::Link::first(&sTrees_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
-            LoadPalette((&raw const *sTrees_Pal).cast_mut() as *mut c_void, 0, 32);
-            LoadCompressedSpriteSheet(sSpriteSheet_TreesSmall.as_ptr().cast_mut());
+            LoadPalette(crate::global::Rom::of(&*sTrees_Pal).link().cast(), 0, 32);
+            LoadCompressedSpriteSheet(
+                crate::global::Rom::first(&sSpriteSheet_TreesSmall)
+                    .link()
+                    .r(),
+            );
             LoadPalette(
-                (&raw const *sTreesSmall_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreesSmall_Pal).link().cast(),
                 256,
                 32,
             );
             CreateTreeSprites();
         }
         _ => {
+            LZ77UnCompVram(crate::global::Link::first(&sCloudsBg_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sCloudsBg_Gfx.as_ptr().cast_mut(),
-                VRAM as usize as *mut c_void,
+                crate::global::Link::first(&sCloudsBg_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
-            LZ77UnCompVram(
-                sCloudsBg_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
-            );
-            LoadPalette((&raw const *sCloudsBg_Pal).cast_mut() as *mut c_void, 0, 96);
-            LoadCompressedSpriteSheet(sSpriteSheet_Clouds.as_ptr().cast_mut());
-            LoadPalette((&raw const *sClouds_Pal).cast_mut() as *mut c_void, 256, 32);
+            LoadPalette(crate::global::Rom::of(&*sCloudsBg_Pal).link().cast(), 0, 96);
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Clouds).link().r());
+            LoadPalette(crate::global::Rom::of(&*sClouds_Pal).link().cast(), 256, 32);
             CreateCloudSprites();
         }
     }
     gIntroCredits_MovingSceneryState.set(INTROCRED_SCENERY_NORMAL);
     gReservedSpritePaletteCount.set(8);
 }
-pub unsafe fn SetIntroPart2BgCnt(scenery: u8) {
+pub fn SetIntroPart2BgCnt(scenery: u8) {
     match scenery {
         1 => {
             SetGpuReg(REG_OFFSET_BG3CNT, 1539);
@@ -299,42 +286,40 @@ pub unsafe fn SetIntroPart2BgCnt(scenery: u8) {
         }
     }
 }
-pub unsafe fn LoadCreditsSceneGraphics(scene: u8) {
+pub fn LoadCreditsSceneGraphics(scene: u8) {
     LZ77UnCompVram(
-        sGrass_Gfx.as_ptr().cast_mut(),
-        0x6004000_usize as *mut c_void,
+        crate::global::Link::first(&sGrass_Gfx),
+        crate::global::Link::<u8>::vram(0x6004000),
     );
     LZ77UnCompVram(
-        sGrass_Tilemap.as_ptr().cast_mut(),
-        0x6007800_usize as *mut c_void,
+        crate::global::Link::first(&sGrass_Tilemap),
+        crate::global::Link::<u8>::vram(0x6007800),
     );
     match scene {
         1 => {
             LoadPalette(
-                (&raw const *sGrassSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sGrassSunset_Pal).link().cast(),
                 240,
                 32,
             );
+            LZ77UnCompVram(crate::global::Link::first(&sCloudsBg_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sCloudsBg_Gfx.as_ptr().cast_mut(),
-                VRAM as usize as *mut c_void,
-            );
-            LZ77UnCompVram(
-                sCloudsBg_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
+                crate::global::Link::first(&sCloudsBg_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
             LoadPalette(
-                (&raw const *sCloudsBgSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sCloudsBgSunset_Pal).link().cast(),
                 0,
                 96,
             );
-            LoadCompressedSpriteSheet(sSpriteSheet_Clouds.as_ptr().cast_mut());
-            LZ77UnCompVram(
-                sClouds_Gfx.as_ptr().cast_mut(),
-                OBJ_VRAM0 as usize as *mut c_void,
-            );
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Clouds).link().r());
+            LZ77UnCompVram(crate::global::Link::first(&sClouds_Gfx), {
+                crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast()
+            });
             LoadPalette(
-                (&raw const *sCloudsSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sCloudsSunset_Pal).link().cast(),
                 256,
                 32,
             );
@@ -342,23 +327,29 @@ pub unsafe fn LoadCreditsSceneGraphics(scene: u8) {
         }
         SCENE_FOREST_RIVAL_ARRIVE | 3 => {
             LoadPalette(
-                (&raw const *sGrassSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sGrassSunset_Pal).link().cast(),
                 240,
                 32,
             );
-            LZ77UnCompVram(sTrees_Gfx.as_ptr().cast_mut(), VRAM as usize as *mut c_void);
+            LZ77UnCompVram(crate::global::Link::first(&sTrees_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sTrees_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
+                crate::global::Link::first(&sTrees_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
             LoadPalette(
-                (&raw const *sTreesSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreesSunset_Pal).link().cast(),
                 0,
                 32,
             );
-            LoadCompressedSpriteSheet(sSpriteSheet_TreesSmall.as_ptr().cast_mut());
+            LoadCompressedSpriteSheet(
+                crate::global::Rom::first(&sSpriteSheet_TreesSmall)
+                    .link()
+                    .r(),
+            );
             LoadPalette(
-                (&raw const *sTreesSunset_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreesSunset_Pal).link().cast(),
                 256,
                 32,
             );
@@ -366,62 +357,58 @@ pub unsafe fn LoadCreditsSceneGraphics(scene: u8) {
         }
         4 => {
             LoadPalette(
-                (&raw const *sGrassNight_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sGrassNight_Pal).link().cast(),
                 240,
                 32,
             );
+            LZ77UnCompVram(crate::global::Link::first(&sHouses_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sHouses_Gfx.as_ptr().cast_mut(),
-                VRAM as usize as *mut c_void,
+                crate::global::Link::first(&sHouses_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
-            LZ77UnCompVram(
-                sHouses_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
+            LoadPalette(crate::global::Rom::of(&*sHouses_Pal).link().cast(), 0, 64);
+            LoadCompressedSpriteSheet(
+                crate::global::Rom::first(&sSpriteSheet_HouseSilhouette)
+                    .link()
+                    .r(),
             );
-            LoadPalette((&raw const *sHouses_Pal).cast_mut() as *mut c_void, 0, 64);
-            LoadCompressedSpriteSheet(sSpriteSheet_HouseSilhouette.as_ptr().cast_mut());
             LoadPalette(
-                (&raw const *sHouseSilhouette_Pal).cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sHouseSilhouette_Pal).link().cast(),
                 256,
                 32,
             );
             CreateHouseSprites();
         }
         _ => {
-            LoadPalette((&raw const *sGrass_Pal).cast_mut() as *mut c_void, 240, 32);
+            LoadPalette(crate::global::Rom::of(&*sGrass_Pal).link().cast(), 240, 32);
+            LZ77UnCompVram(crate::global::Link::first(&sCloudsBg_Gfx), {
+                crate::global::Link::<u8>::vram(VRAM as usize).cast()
+            });
             LZ77UnCompVram(
-                sCloudsBg_Gfx.as_ptr().cast_mut(),
-                VRAM as usize as *mut c_void,
+                crate::global::Link::first(&sCloudsBg_Tilemap),
+                crate::global::Link::<u8>::vram(0x6003000),
             );
-            LZ77UnCompVram(
-                sCloudsBg_Tilemap.as_ptr().cast_mut(),
-                0x6003000_usize as *mut c_void,
-            );
-            LoadPalette((&raw const *sCloudsBg_Pal).cast_mut() as *mut c_void, 0, 96);
-            LoadCompressedSpriteSheet(sSpriteSheet_Clouds.as_ptr().cast_mut());
-            LZ77UnCompVram(
-                sClouds_Gfx.as_ptr().cast_mut(),
-                OBJ_VRAM0 as usize as *mut c_void,
-            );
-            LoadPalette((&raw const *sClouds_Pal).cast_mut() as *mut c_void, 256, 32);
+            LoadPalette(crate::global::Rom::of(&*sCloudsBg_Pal).link().cast(), 0, 96);
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Clouds).link().r());
+            LZ77UnCompVram(crate::global::Link::first(&sClouds_Gfx), {
+                crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast()
+            });
+            LoadPalette(crate::global::Rom::of(&*sClouds_Pal).link().cast(), 256, 32);
             CreateCloudSprites();
         }
     }
     gReservedSpritePaletteCount.set(8);
     gIntroCredits_MovingSceneryState.set(INTROCRED_SCENERY_NORMAL);
 }
-pub unsafe fn SetCreditsSceneBgCnt(scene: u8) {
+pub fn SetCreditsSceneBgCnt(scene: u8) {
     SetGpuReg(REG_OFFSET_BG3CNT, 1539);
     SetGpuReg(REG_OFFSET_BG2CNT, 1794);
     SetGpuReg(REG_OFFSET_BG1CNT, 3845);
     SetGpuReg(0x0, 8000);
 }
-pub unsafe fn CreateBicycleBgAnimationTask(
-    mode: u8,
-    bg1Speed: u16,
-    bg2Speed: u16,
-    bg3Speed: u16,
-) -> u8 {
+pub fn CreateBicycleBgAnimationTask(mode: u8, bg1Speed: u16, bg2Speed: u16, bg3Speed: u16) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_BicycleBgAnimation), 0);
     task_set(taskId, tMode, mode as i16);
     task_set(taskId, tBg1Speed, bg1Speed as i16);
@@ -436,7 +423,7 @@ pub unsafe fn CreateBicycleBgAnimationTask(
     Task_BicycleBgAnimation(taskId);
     taskId
 }
-pub(crate) unsafe fn Task_BicycleBgAnimation(taskId: u8) {
+pub(crate) fn Task_BicycleBgAnimation(taskId: u8) {
     let mut offset: i32 = 0;
     let bg1Speed: i16 = task_get(taskId, tBg1Speed);
     if bg1Speed != 0 {
@@ -481,14 +468,14 @@ pub(crate) unsafe fn Task_BicycleBgAnimation(taskId: u8) {
         SetGpuReg(REG_OFFSET_BG3VOFS, gIntroCredits_MovingSceneryVBase.get());
     }
 }
-pub unsafe fn CycleSceneryPalette(mode: u8) {
+pub fn CycleSceneryPalette(mode: u8) {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     'l1: {
         match mode {
             2 => {
                 if crate::gl!(gMain.vblankCounter1) & 3 != 0
-                    || (*gPaletteFade.as_ptr()).active() != 0
+                    || crate::gl!(gPaletteFade.active()) != 0
                 {
                     break 'l1;
                 }
@@ -499,13 +486,13 @@ pub unsafe fn CycleSceneryPalette(mode: u8) {
                     x = 796;
                     y = 15655;
                 }
-                LoadPalette(&raw mut x as *mut c_void, 12, 2);
-                LoadPalette(&raw mut y as *mut c_void, 13, 2);
+                LoadPalette(crate::global::Loan::of(&mut x).cast(), 12, 2);
+                LoadPalette(crate::global::Loan::of(&mut y).cast(), 13, 2);
             }
             1 => {}
             _ => {
                 if crate::gl!(gMain.vblankCounter1) & 3 != 0
-                    || (*gPaletteFade.as_ptr()).active() != 0
+                    || crate::gl!(gPaletteFade.active()) != 0
                 {
                     break 'l1;
                 }
@@ -516,30 +503,33 @@ pub unsafe fn CycleSceneryPalette(mode: u8) {
                     x = crate::gl!(gPlttBufferUnfaded[10]);
                     y = crate::gl!(gPlttBufferUnfaded[9]);
                 }
-                LoadPalette(&raw mut x as *mut c_void, 9, 2);
-                LoadPalette(&raw mut y as *mut c_void, 10, 2);
+                LoadPalette(crate::global::Loan::of(&mut x).cast(), 9, 2);
+                LoadPalette(crate::global::Loan::of(&mut y).cast(), 10, 2);
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_MovingScenery(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_MovingScenery(sprite: &crate::global::Global<Sprite>) {
     let mut x: i32 = 0;
     let state: i16 = gIntroCredits_MovingSceneryState.get();
     if state != INTROCRED_SCENERY_FROZEN {
         match state {
             INTROCRED_SCENERY_NORMAL => {
-                x = (((*sprite).x as i32) << 16 | (*sprite).data[tXPos] as u16 as i32)
-                    + (*sprite).data[tXOffset] as u16 as i32;
-                (*sprite).x = (x >> 16) as i16;
-                (*sprite).data[tXPos] = x as i16;
-                if (*sprite).x > 255 {
-                    (*sprite).x = -32;
+                x = ((crate::gl!(sprite.x) as i32) << 16
+                    | crate::gl!(sprite.data[tXPos]) as u16 as i32)
+                    + crate::gl!(sprite.data[tXOffset]) as u16 as i32;
+                crate::gl!(sprite.x = (x >> 16) as i16);
+                crate::gl!(sprite.data[tXPos] = x as i16);
+                if crate::gl!(sprite.x) > 255 {
+                    crate::gl!(sprite.x = -32);
                 }
-                if (*sprite).data[tHasVerticalMove] != 0 {
-                    (*sprite).y2 = -(gIntroCredits_MovingSceneryVBase.get() as i16
-                        + gIntroCredits_MovingSceneryVOffset.get());
+                if crate::gl!(sprite.data[tHasVerticalMove]) != 0 {
+                    crate::gl!(
+                        sprite.y2 = -(gIntroCredits_MovingSceneryVBase.get() as i16
+                            + gIntroCredits_MovingSceneryVOffset.get())
+                    );
                 } else {
-                    (*sprite).y2 = -(gIntroCredits_MovingSceneryVBase.get() as i16);
+                    crate::gl!(sprite.y2 = -(gIntroCredits_MovingSceneryVBase.get() as i16));
                 }
             }
             _ => {
@@ -548,38 +538,39 @@ pub(crate) unsafe fn SpriteCB_MovingScenery(sprite: *mut Sprite) {
         }
     }
 }
-unsafe fn CreateMovingScenerySprites(
+fn CreateMovingScenerySprites(
     hasVerticalMove: u8,
-    metadata: *mut IntroCreditsSpriteMetadata,
-    anims: *mut *mut AnimCmd,
+    metadata: crate::global::Loan<'_, IntroCreditsSpriteMetadata>,
+    anims: crate::global::Rom<crate::global::Rom<AnimCmd>>,
     numSprites: u8,
 ) {
     for i in 0..numSprites {
         let sprite: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_MovingScenery).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_MovingScenery),
             (*metadata.at(i)).x as i16,
             (*metadata.at(i)).y as i16,
             (*metadata.at(i)).subpriority,
         );
         CalcCenterToCornerVec(
-            crate::gl!(&raw gSprites[sprite]),
+            crate::gl!(&gSprites[sprite]),
             (*metadata.at(i)).shape(),
             (*metadata.at(i)).size(),
             ST_OAM_AFFINE_OFF as u8,
         );
-        (*gSprites.as_ptr())[sprite].oam.set_priority(3);
-        (*gSprites.as_ptr())[sprite]
-            .oam
-            .set_shape((*metadata.at(i)).shape() as u32);
-        (*gSprites.as_ptr())[sprite]
-            .oam
-            .set_size((*metadata.at(i)).size() as u32);
-        (*gSprites.as_ptr())[sprite].oam.set_paletteNum(0);
-        crate::gl!(gSprites[sprite].anims = anims);
-        StartSpriteAnim(
-            crate::gl!(&raw gSprites[sprite]),
-            (*metadata.at(i)).animNum(),
+        crate::gl!(gSprites[sprite].oam.set_priority(3));
+        crate::gl!(
+            gSprites[sprite]
+                .oam
+                .set_shape((*metadata.at(i)).shape() as u32)
         );
+        crate::gl!(
+            gSprites[sprite]
+                .oam
+                .set_size((*metadata.at(i)).size() as u32)
+        );
+        crate::gl!(gSprites[sprite].oam.set_paletteNum(0));
+        crate::gl!(gSprites[sprite].anims = anims);
+        StartSpriteAnim(crate::gl!(&gSprites[sprite]), (*metadata.at(i)).animNum());
         {
             let gl_i0 = tHasVerticalMove;
             crate::gl!(gSprites[sprite].data[gl_i0] = hasVerticalMove as i16)
@@ -594,55 +585,65 @@ unsafe fn CreateMovingScenerySprites(
         };
     }
 }
-pub(crate) unsafe fn CreateCloudSprites() {
+pub(crate) fn CreateCloudSprites() {
     CreateMovingScenerySprites(
         FALSE,
-        sSpriteMetadata_Clouds.as_ptr().cast_mut(),
-        sAnims_Clouds.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSpriteMetadata_Clouds),
+        crate::global::Rom::of(&sAnims_Clouds[0]),
         9,
     );
 }
-unsafe fn CreateTreeSprites() {
+fn CreateTreeSprites() {
     CreateMovingScenerySprites(
         TRUE,
-        sSpriteMetadata_Trees.as_ptr().cast_mut(),
-        sAnims_Trees.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSpriteMetadata_Trees),
+        crate::global::Rom::of(&sAnims_Trees[0]),
         12,
     );
 }
-unsafe fn CreateHouseSprites() {
+fn CreateHouseSprites() {
     CreateMovingScenerySprites(
         TRUE,
-        sSpriteMetadata_HouseSilhouette.as_ptr().cast_mut(),
-        sAnims_HouseSilhouette.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSpriteMetadata_HouseSilhouette),
+        crate::global::Rom::of(&sAnims_HouseSilhouette[0]),
         6,
     );
 }
-pub(crate) fn SpriteCB_Player(sprite: *mut Sprite) {}
-pub(crate) unsafe fn SpriteCB_Bicycle(sprite: *mut Sprite) {
-    (*sprite).set_invisible((*gSprites.as_ptr())[(*sprite).data[sPlayerSpriteId]].invisible());
-    (*sprite).x = {
-        let gl_i3 = (*sprite).data[sPlayerSpriteId];
-        crate::gl!(gSprites[gl_i3].x)
-    };
-    (*sprite).y = ({
-        let gl_i4 = (*sprite).data[sPlayerSpriteId];
-        crate::gl!(gSprites[gl_i4].y)
-    }) + 8;
-    (*sprite).x2 = {
-        let gl_i5 = (*sprite).data[sPlayerSpriteId];
-        crate::gl!(gSprites[gl_i5].x2)
-    };
-    (*sprite).y2 = {
-        let gl_i6 = (*sprite).data[sPlayerSpriteId];
-        crate::gl!(gSprites[gl_i6].y2)
-    };
+pub(crate) fn SpriteCB_Player(sprite: &crate::global::Global<Sprite>) {}
+pub(crate) fn SpriteCB_Bicycle(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_invisible(crate::gl!(
+        gSprites[crate::gl!(sprite.data[sPlayerSpriteId])].invisible()
+    )));
+    crate::gl!(
+        sprite.x = {
+            let gl_i3 = crate::gl!(sprite.data[sPlayerSpriteId]);
+            crate::gl!(gSprites[gl_i3].x)
+        }
+    );
+    crate::gl!(
+        sprite.y = ({
+            let gl_i4 = crate::gl!(sprite.data[sPlayerSpriteId]);
+            crate::gl!(gSprites[gl_i4].y)
+        }) + 8
+    );
+    crate::gl!(
+        sprite.x2 = {
+            let gl_i5 = crate::gl!(sprite.data[sPlayerSpriteId]);
+            crate::gl!(gSprites[gl_i5].x2)
+        }
+    );
+    crate::gl!(
+        sprite.y2 = {
+            let gl_i6 = crate::gl!(sprite.data[sPlayerSpriteId]);
+            crate::gl!(gSprites[gl_i6].y2)
+        }
+    );
 }
-pub unsafe fn CreateIntroBrendanSprite(x: i16, y: i16) -> u8 {
+pub fn CreateIntroBrendanSprite(x: i16, y: i16) -> u8 {
     let playerSpriteId: u8 =
-        CreateSprite((&raw const *sSpriteTemplate_Brendan).cast_mut(), x, y, 2);
+        CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Brendan), x, y, 2);
     let bicycleSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_BrendanBicycle).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_BrendanBicycle),
         x,
         y + 8,
         3,
@@ -653,10 +654,10 @@ pub unsafe fn CreateIntroBrendanSprite(x: i16, y: i16) -> u8 {
     };
     playerSpriteId
 }
-pub unsafe fn CreateIntroMaySprite(x: i16, y: i16) -> u8 {
-    let playerSpriteId: u8 = CreateSprite((&raw const *sSpriteTemplate_May).cast_mut(), x, y, 2);
+pub fn CreateIntroMaySprite(x: i16, y: i16) -> u8 {
+    let playerSpriteId: u8 = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_May), x, y, 2);
     let bicycleSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_MayBicycle).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_MayBicycle),
         x,
         y + 8,
         3,
@@ -667,31 +668,39 @@ pub unsafe fn CreateIntroMaySprite(x: i16, y: i16) -> u8 {
     };
     playerSpriteId
 }
-pub(crate) fn SpriteCB_FlygonLeftHalf(sprite: *mut Sprite) {}
-pub(crate) unsafe fn SpriteCB_FlygonRightHalf(sprite: *mut Sprite) {
-    (*sprite).set_invisible((*gSprites.as_ptr())[(*sprite).data[sLeftSpriteId]].invisible());
-    (*sprite).y = {
-        let gl_i9 = (*sprite).data[sLeftSpriteId];
-        crate::gl!(gSprites[gl_i9].y)
-    };
-    (*sprite).x2 = {
-        let gl_i10 = (*sprite).data[sLeftSpriteId];
-        crate::gl!(gSprites[gl_i10].x2)
-    };
-    (*sprite).y2 = {
-        let gl_i11 = (*sprite).data[sLeftSpriteId];
-        crate::gl!(gSprites[gl_i11].y2)
-    };
+pub(crate) fn SpriteCB_FlygonLeftHalf(sprite: &crate::global::Global<Sprite>) {}
+pub(crate) fn SpriteCB_FlygonRightHalf(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_invisible(crate::gl!(
+        gSprites[crate::gl!(sprite.data[sLeftSpriteId])].invisible()
+    )));
+    crate::gl!(
+        sprite.y = {
+            let gl_i9 = crate::gl!(sprite.data[sLeftSpriteId]);
+            crate::gl!(gSprites[gl_i9].y)
+        }
+    );
+    crate::gl!(
+        sprite.x2 = {
+            let gl_i10 = crate::gl!(sprite.data[sLeftSpriteId]);
+            crate::gl!(gSprites[gl_i10].x2)
+        }
+    );
+    crate::gl!(
+        sprite.y2 = {
+            let gl_i11 = crate::gl!(sprite.data[sLeftSpriteId]);
+            crate::gl!(gSprites[gl_i11].y2)
+        }
+    );
 }
-unsafe fn CreateIntroFlygonSprite_Unused(x: i16, y: i16) -> u8 {
+fn CreateIntroFlygonSprite_Unused(x: i16, y: i16) -> u8 {
     let leftSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_FlygonLatios).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_FlygonLatios),
         x - 32,
         y,
         5,
     );
     let rightSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_FlygonLatios).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_FlygonLatios),
         x + 32,
         y,
         6,
@@ -700,21 +709,22 @@ unsafe fn CreateIntroFlygonSprite_Unused(x: i16, y: i16) -> u8 {
         let gl_i12 = sLeftSpriteId;
         crate::gl!(gSprites[rightSpriteId].data[gl_i12] = leftSpriteId as i16)
     };
-    StartSpriteAnim(crate::gl!(&raw gSprites[rightSpriteId]), 1);
+    StartSpriteAnim(crate::gl!(&gSprites[rightSpriteId]), 1);
     crate::gl!(
-        gSprites[rightSpriteId].callback = Some(SpriteCB_FlygonRightHalf as unsafe fn(*mut Sprite))
+        gSprites[rightSpriteId].callback =
+            Some(SpriteCB_FlygonRightHalf as fn(crate::global::Ref<Sprite>))
     );
     leftSpriteId
 }
-pub unsafe fn CreateIntroFlygonSprite(x: i16, y: i16) -> u8 {
+pub fn CreateIntroFlygonSprite(x: i16, y: i16) -> u8 {
     let leftSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_FlygonLatias).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_FlygonLatias),
         x - 32,
         y,
         5,
     );
     let rightSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_FlygonLatias).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_FlygonLatias),
         x + 32,
         y,
         6,
@@ -723,9 +733,10 @@ pub unsafe fn CreateIntroFlygonSprite(x: i16, y: i16) -> u8 {
         let gl_i13 = sLeftSpriteId;
         crate::gl!(gSprites[rightSpriteId].data[gl_i13] = leftSpriteId as i16)
     };
-    StartSpriteAnim(crate::gl!(&raw gSprites[rightSpriteId]), 1);
+    StartSpriteAnim(crate::gl!(&gSprites[rightSpriteId]), 1);
     crate::gl!(
-        gSprites[rightSpriteId].callback = Some(SpriteCB_FlygonRightHalf as unsafe fn(*mut Sprite))
+        gSprites[rightSpriteId].callback =
+            Some(SpriteCB_FlygonRightHalf as fn(crate::global::Ref<Sprite>))
     );
     leftSpriteId
 }

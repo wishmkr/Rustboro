@@ -13,7 +13,7 @@
 #[unsafe(no_mangle)]
 #[unsafe(naked)]
 #[instruction_set(arm::a32)]
-pub unsafe extern "C" fn Init() {
+pub extern "C" fn Init() {
     core::arch::naked_asm!(
         "mov r0, #0x12",           // PSR_IRQ_MODE
         "msr cpsr_cf, r0",
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn Init() {
 #[unsafe(no_mangle)]
 #[unsafe(naked)]
 #[instruction_set(arm::a32)]
-pub unsafe extern "C" fn IntrMain() {
+pub extern "C" fn IntrMain() {
     core::arch::naked_asm!(
         "mov r3, #0x04000000",     // REG_BASE
         "add r3, r3, #0x200",      // REG_IE
@@ -155,8 +155,8 @@ pub unsafe extern "C" fn IntrMain() {
 /// Host builds (unit tests) never boot.
 #[cfg(not(target_arch = "arm"))]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn Init() {}
+pub extern "C" fn Init() {}
 
 #[cfg(not(target_arch = "arm"))]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn IntrMain() {}
+pub extern "C" fn IntrMain() {}

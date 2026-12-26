@@ -13,6 +13,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -21,29 +23,27 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 
 pub(crate) static MultiBoot_required_data: crate::global::Global<Aligned<CArray<u16, 3>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 
 /// `MultiBoot` with this module's view of its types.
 #[inline]
-fn MultiBoot(a0: *mut MultiBootParam) -> i32 {
-    unsafe { crate::syscall::MultiBoot(a0 as _) }
+fn MultiBoot(a0: &crate::global::Global<MultiBootParam>) -> i32 {
+    unsafe { crate::syscall::MultiBoot(a0.as_ptr() as _) }
 }
 
-pub unsafe fn MultiBootInit(mp: *mut MultiBootParam) {
-    (*mp).client_bit = 0;
-    (*mp).probe_count = 0;
-    (*mp).response_bit = 0;
-    (*mp).check_wait = MULTIBOOT_CONNECTION_CHECK_WAIT;
-    (*mp).sendflag = 0;
-    (*mp).handshake_timeout = 0;
-    volatile_write(67109172_usize as *mut u16, 0);
-    volatile_write(67109160_usize as *mut u16, 8195);
-    volatile_write(67109162_usize as *mut u16, 0);
+pub fn MultiBootInit(mp: &crate::global::Global<MultiBootParam>) {
+    crate::gl!(mp.client_bit = 0);
+    crate::gl!(mp.probe_count = 0);
+    crate::gl!(mp.response_bit = 0);
+    crate::gl!(mp.check_wait = MULTIBOOT_CONNECTION_CHECK_WAIT);
+    crate::gl!(mp.sendflag = 0);
+    crate::gl!(mp.handshake_timeout = 0);
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(8195);
+    crate::global::Link::<u16>::io(67109162_).write_volatile(0);
 }
 // hand-written: tools/rustport/overrides/multiboot/MultiBootMain.rs
 // c2rs-uses: MultiBootCheckComplete MultiBootInit MultiBootHandShake MultiBootWaitSendDone MultiBootStartProbe MultiBootSend MultiBoot
@@ -54,7 +54,7 @@ pub unsafe fn MultiBootInit(mp: *mut MultiBootParam) {
 /// the jump back is `continue 'output_burst`.
 /// struct MultiBootParam offsets are GCC-probed (see the constants).
 #[unsafe(no_mangle)]
-pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
+pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
     const HANDSHAKE_DATA: usize = 0x14;
     const HANDSHAKE_TIMEOUT: usize = 0x16;
     const PROBE_COUNT: usize = 0x18;
@@ -94,17 +94,21 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
         Header,
     }
 
-    unsafe {
+    {
         let b = |off: usize| mp.add(off);
         let get = |off: usize| mp.add(off).read();
         let set = |off: usize, v: u8| mp.add(off).write(v);
-        let siocnt = || i32::from((0x0400_0128 as *const u16).read_volatile());
-        let siomulti =
-            |i: i32| i32::from((0x0400_0120 as *const u16).add(i as usize).read_volatile());
+        let siocnt = || i32::from(crate::global::Link::<u16>::io(0x0400_0128).read_volatile());
+        let siomulti = |i: i32| {
+            i32::from(unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                (0x0400_0120 as *const u16).add(i as usize).read_volatile()
+            })
+        };
         let required = (crate::gl!(&raw MultiBoot_required_data)).cast::<u16>();
-        let masterp = || b(MASTERP).cast::<*const u8>().read();
+        let masterp = || b(MASTERP).cast::<crate::global::Rom<u8>>().read();
 
-        if MultiBootCheckComplete(mp.cast()) != 0 {
+        if MultiBootCheckComplete(mp.seen()) != 0 {
             return 0;
         }
         if get(CHECK_WAIT) > MULTIBOOT_CONNECTION_CHECK_WAIT {
@@ -118,7 +122,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                 let i =
                     siocnt() & (SIO_MULTI_BUSY | SIO_ERROR | SIO_ID | SIO_MULTI_SD | SIO_MULTI_SI);
                 if i != SIO_MULTI_SD {
-                    MultiBootInit(mp.cast());
+                    MultiBootInit(mp.seen());
                     return i ^ SIO_MULTI_SD;
                 }
             }
@@ -130,15 +134,15 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                 }
                 if get(SERVER_TYPE) == MULTIBOOT_SERVER_TYPE_QUICK
                     && get(PROBE_COUNT) > 0xE1
-                    && MultiBootCheckComplete(mp.cast()) == 0
+                    && MultiBootCheckComplete(mp.seen()) == 0
                 {
                     MultiBootWaitSendDone();
                     continue 'output_burst;
                 }
-                if MultiBootCheckComplete(mp.cast()) == 0 {
+                if MultiBootCheckComplete(mp.seen()) == 0 {
                     let timeout = b(HANDSHAKE_TIMEOUT).cast::<u16>();
                     if timeout.read() == 0 {
-                        MultiBootInit(mp.cast());
+                        MultiBootInit(mp.seen());
                         return MULTIBOOT_ERROR_HANDSHAKE_FAILURE;
                     }
                     timeout.write(timeout.read().wrapping_sub(1));
@@ -179,7 +183,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                         set(CHECK_WAIT, get(CHECK_WAIT).wrapping_sub(1));
                         Tail::MasterInfo
                     } else if get(RESPONSE_BIT) != get(CLIENT_BIT) {
-                        MultiBootStartProbe(mp.cast());
+                        MultiBootStartProbe(mp.seen());
                         Tail::Case1 // goto case_1
                     } else {
                         Tail::MasterInfo
@@ -191,7 +195,10 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                     while i != 0 {
                         if i32::from(get(PROBE_TARGET_BIT)) & (1 << i) != 0 {
                             let j = siomulti(i);
-                            if j != i32::from(required.add((i - 1) as usize).read()) {
+                            if j != i32::from(unsafe {
+                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                required.add((i - 1) as usize).read()
+                            }) {
                                 set(PROBE_TARGET_BIT, get(PROBE_TARGET_BIT) ^ (1 << i) as u8);
                             }
                         }
@@ -209,10 +216,13 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                             if (j >> 8) != MULTIBOOT_CLIENT_INFO
                                 && (j >> 8) != MULTIBOOT_CLIENT_DLREADY
                             {
-                                MultiBootInit(mp.cast());
+                                MultiBootInit(mp.seen());
                                 return MULTIBOOT_ERROR_NO_DLREADY;
                             }
-                            if j == i32::from(required.add((i - 1) as usize).read()) {
+                            if j == i32::from(unsafe {
+                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                required.add((i - 1) as usize).read()
+                            }) {
                                 k = 0;
                             }
                         }
@@ -220,7 +230,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                     }
                     if k == 0 {
                         return MultiBootSend(
-                            mp.cast(),
+                            mp.seen(),
                             ((MULTIBOOT_MASTER_REQUEST_DLREADY << 8) | i32::from(get(PALETTE_DATA)))
                                 as u16,
                         );
@@ -234,7 +244,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                     }
                     set(HANDSHAKE_DATA, k as u8);
                     return MultiBootSend(
-                        mp.cast(),
+                        mp.seen(),
                         ((MULTIBOOT_MASTER_START_DL << 8) | (k & 0xFF)) as u16,
                     );
                 }
@@ -245,12 +255,12 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                         if i32::from(get(PROBE_TARGET_BIT)) & (1 << i) != 0
                             && (j >> 8) != MULTIBOOT_CLIENT_DLREADY
                         {
-                            MultiBootInit(mp.cast());
+                            MultiBootInit(mp.seen());
                             return MULTIBOOT_ERROR_NO_DLREADY;
                         }
                         i -= 1;
                     }
-                    let i = MultiBoot(mp.cast());
+                    let i = MultiBoot(mp.seen());
                     if i == 0 {
                         set(PROBE_COUNT, 0xE0);
                         b(HANDSHAKE_TIMEOUT)
@@ -258,7 +268,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                             .write(MULTIBOOT_HANDSHAKE_TIMEOUT);
                         return 0;
                     }
-                    MultiBootInit(mp.cast());
+                    MultiBootInit(mp.seen());
                     set(CHECK_WAIT, MULTIBOOT_CONNECTION_CHECK_WAIT * 2);
                     return MULTIBOOT_ERROR_BOOT_FAILURE;
                 }
@@ -295,7 +305,10 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                     while i != 0 {
                         let mut j = siomulti(i);
                         if (j >> 8) == MULTIBOOT_CLIENT_INFO {
-                            required.add((i - 1) as usize).write(j as u16);
+                            unsafe {
+                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                required.add((i - 1) as usize).write(j as u16)
+                            };
                             j &= 0xFF;
                             if j == (1 << i) {
                                 set(PROBE_TARGET_BIT, get(PROBE_TARGET_BIT) | j as u8);
@@ -308,7 +321,7 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
                     } else {
                         set(PROBE_COUNT, 2);
                         return MultiBootSend(
-                            mp.cast(),
+                            mp.seen(),
                             ((MULTIBOOT_MASTER_START_PROBE << 8) | i32::from(get(PROBE_TARGET_BIT)))
                                 as u16,
                         );
@@ -320,27 +333,27 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
             match tail {
                 Tail::MasterInfo | Tail::Case1 => {
                     return MultiBootSend(
-                        mp.cast(),
+                        mp.seen(),
                         ((MULTIBOOT_MASTER_INFO << 8) | i32::from(get(CLIENT_BIT))) as u16,
                     );
                 }
                 Tail::Header => {
                     // output_header:
                     if get(PROBE_TARGET_BIT) == 0 {
-                        MultiBootInit(mp.cast());
+                        MultiBootInit(mp.seen());
                         return MULTIBOOT_ERROR_NO_PROBE_TARGET;
                     }
                     set(PROBE_COUNT, get(PROBE_COUNT).wrapping_add(2));
                     if get(PROBE_COUNT) == 0xC4 {
                         return MultiBootSend(
-                            mp.cast(),
+                            mp.seen(),
                             ((MULTIBOOT_MASTER_INFO << 8) | i32::from(get(CLIENT_BIT))) as u16,
                         );
                     }
                     let n = usize::from(get(PROBE_COUNT));
                     let m = masterp();
                     let i = MultiBootSend(
-                        mp.cast(),
+                        mp.seen(),
                         ((u16::from(m.add(n - 4 + 1).read())) << 8)
                             | u16::from(m.add(n - 4).read()),
                     );
@@ -358,45 +371,48 @@ pub unsafe fn MultiBootMain(mp: *mut u8) -> i32 {
     }
 }
 
-unsafe fn MultiBootSend(mp: *mut MultiBootParam, data: u16) -> i32 {
-    let i: i32 = (67109160_usize as *mut u16).read_volatile() as i32 & 140;
+fn MultiBootSend(mp: &crate::global::Global<MultiBootParam>, data: u16) -> i32 {
+    let i: i32 = crate::global::Link::<u16>::io(67109160_).read_volatile() as i32 & 140;
     if i != SIO_MULTI_SD {
         MultiBootInit(mp);
         return i ^ SIO_MULTI_SD;
     }
-    volatile_write(67109162_usize as *mut u16, data);
-    volatile_write(67109160_usize as *mut u16, 8323);
-    (*mp).sendflag = 1;
+    crate::global::Link::<u16>::io(67109162_).write_volatile(data);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(8323);
+    crate::gl!(mp.sendflag = 1);
     0
 }
-pub unsafe fn MultiBootStartProbe(mp: *mut MultiBootParam) {
-    if (*mp).probe_count != 0 {
+pub fn MultiBootStartProbe(mp: &crate::global::Global<MultiBootParam>) {
+    if crate::gl!(mp.probe_count) != 0 {
         MultiBootInit(mp);
         return;
     }
-    (*mp).check_wait = 0;
-    (*mp).client_bit = 0;
-    (*mp).probe_count = 1;
+    crate::gl!(mp.check_wait = 0);
+    crate::gl!(mp.client_bit = 0);
+    crate::gl!(mp.probe_count = 1);
 }
-pub unsafe fn MultiBootStartMaster(
-    mp: *mut MultiBootParam,
-    srcp: *mut u8,
+pub fn MultiBootStartMaster(
+    mp: &crate::global::Global<MultiBootParam>,
+    srcp: crate::global::Link<u8>,
     mut length: i32,
     palette_color: u8,
     palette_speed: i8,
 ) {
     let mut i: i32 = 0;
-    if (*mp).probe_count != 0 || (*mp).client_bit == 0 || (*mp).check_wait != 0 {
+    if crate::gl!(mp.probe_count) != 0
+        || crate::gl!(mp.client_bit) == 0
+        || crate::gl!(mp.check_wait) != 0
+    {
         MultiBootInit(mp);
         return;
     }
-    (*mp).boot_srcp = srcp;
+    crate::gl!(mp.boot_srcp = srcp);
     length = (length + 15) & -16;
     if !(MULTIBOOT_SEND_SIZE_MIN..=MULTIBOOT_SEND_SIZE_MAX).contains(&length) {
         MultiBootInit(mp);
         return;
     }
-    (*mp).boot_endp = srcp.at(length);
+    crate::gl!(mp.boot_endp = srcp.at(length));
     match palette_speed {
         -4..=-1 => {
             i = ((palette_color as i32) << 3) | (3 - palette_speed as i32);
@@ -409,11 +425,11 @@ pub unsafe fn MultiBootStartMaster(
         }
         _ => {}
     }
-    (*mp).palette_data = (i as u8 & 0x3f) << 1 | 0x81;
-    (*mp).probe_count = 0xd0;
+    crate::gl!(mp.palette_data = (i as u8 & 0x3f) << 1 | 0x81);
+    crate::gl!(mp.probe_count = 0xd0);
 }
-pub unsafe fn MultiBootCheckComplete(mp: *mut MultiBootParam) -> i32 {
-    if (*mp).probe_count == 0xe9 {
+pub fn MultiBootCheckComplete(mp: &crate::global::Global<MultiBootParam>) -> i32 {
+    if crate::gl!(mp.probe_count) == 0xe9 {
         return 1;
     }
     0
@@ -425,7 +441,7 @@ pub unsafe fn MultiBootCheckComplete(mp: *mut MultiBootParam) -> i32 {
 /// (`goto output_common`); both become explicit steps here.
 /// struct MultiBootParam: system_work @0 (send_data = [0], must_data = [1]),
 /// probe_count @0x18, client_bit @0x1E, masterp @0x28.
-fn MultiBootHandShake(mp: *mut u8) -> i32 {
+fn MultiBootHandShake(mp: crate::global::Loan<'_, u8>) -> i32 {
     const MULTIBOOT_NCHILD: i32 = 3;
     const MULTIBOOT_ERROR_HANDSHAKE_FAILURE: i32 = 0x71;
     enum Step {
@@ -437,7 +453,7 @@ fn MultiBootHandShake(mp: *mut u8) -> i32 {
         let must_data = mp.cast::<u32>().add(1);
         let probe_count = mp.add(0x18);
         let client_bit = mp.add(0x1E).read();
-        let masterp = mp.add(0x28).cast::<*const u8>().read();
+        let masterp = mp.add(0x28).cast::<crate::global::Rom<u8>>().read();
         let siomulti =
             |i: i32| i32::from((0x0400_0120 as *const u16).add(i as usize).read_volatile());
 
@@ -448,7 +464,7 @@ fn MultiBootHandShake(mp: *mut u8) -> i32 {
                 while i != 0 {
                     let j = siomulti(i);
                     if i32::from(client_bit) & (1 << i) != 0 && j as u32 != must_data.read() {
-                        MultiBootInit(mp.cast());
+                        MultiBootInit(mp.seen());
                         return MULTIBOOT_ERROR_HANDSHAKE_FAILURE;
                     }
                     i -= 1;
@@ -497,9 +513,9 @@ fn MultiBootHandShake(mp: *mut u8) -> i32 {
                 probe_count.write(0xE1);
                 must_data.write(0);
                 send_data.write(0x10_0000);
-                MultiBootSend(mp.cast(), 0)
+                MultiBootSend(mp.seen(), 0)
             }
-            Step::OutputCommon => MultiBootSend(mp.cast(), send_data.read() as u16),
+            Step::OutputCommon => MultiBootSend(mp.seen(), send_data.read() as u16),
         }
     }
 }
@@ -533,11 +549,15 @@ unsafe extern "C" fn MultiBootWaitCycles(cycles: u32) {
 #[cfg(not(target_arch = "arm"))]
 unsafe extern "C" fn MultiBootWaitCycles(_cycles: u32) {}
 
-unsafe fn MultiBootWaitSendDone() {
+fn MultiBootWaitSendDone() {
     for i in 0..31069i32 {
-        if (67109160_usize as *mut u16).read_volatile() as i32 & SIO_START as i32 == 0 {
+        if crate::global::Link::<u16>::io(67109160_).read_volatile() as i32 & SIO_START as i32 == 0
+        {
             break;
         }
     }
-    MultiBootWaitCycles(600);
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        MultiBootWaitCycles(600)
+    };
 }

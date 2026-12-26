@@ -25,6 +25,9 @@ pub struct MysteryGiftLinkGameData {
     pub romHeaderSoftwareVersion: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftLinkGameData {}
+
 unsafe impl Sync for MysteryGiftLinkGameData {}
 
 #[cfg(target_arch = "arm")]

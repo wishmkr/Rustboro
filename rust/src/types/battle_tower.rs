@@ -19,6 +19,9 @@ pub struct RSBattleTowerRecord {
     pub checksum: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RSBattleTowerRecord {}
+
 unsafe impl Sync for RSBattleTowerRecord {}
 
 /// `struct BattleFrontierTrainer`
@@ -31,8 +34,11 @@ pub struct BattleFrontierTrainer {
     pub speechBefore: CArray<u16, 6>,
     pub speechWin: CArray<u16, 6>,
     pub speechLose: CArray<u16, 6>,
-    pub monSet: *mut u16,
+    pub monSet: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleFrontierTrainer {}
 
 unsafe impl Sync for BattleFrontierTrainer {}
 
@@ -46,6 +52,9 @@ pub struct FacilityMon {
     pub evSpread: u8,
     pub nature: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FacilityMon {}
 
 unsafe impl Sync for FacilityMon {}
 

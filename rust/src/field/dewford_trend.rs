@@ -4,8 +4,10 @@
 //! header comment for the whole design.
 
 use crate::Random;
+use crate::easy_chat::GetRandomEasyChatWordFromGroup;
 use crate::event_data::{FlagGet, FlagSet};
 use crate::ffi::{gSpecialVar_0x8004, gSpecialVar_Result, gStringVar1};
+use crate::link::GetLinkPlayerCount;
 use crate::load_save::gSaveBlock1Ptr;
 use crate::malloc::{Alloc, Free};
 
@@ -33,6 +35,9 @@ pub struct DewfordTrend {
     words: [u16; 2],
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DewfordTrend {}
+
 impl DewfordTrend {
     fn trendiness(&self) -> u16 {
         self.bits & 0x7f
@@ -54,37 +59,40 @@ impl DewfordTrend {
     }
 }
 
-/// `GetRandomEasyChatWordFromGroup` with this module's view of its types.
-#[inline]
-unsafe fn GetRandomEasyChatWordFromGroup(a0: u16) -> u16 {
-    unsafe { crate::easy_chat::GetRandomEasyChatWordFromGroup(a0) }
-}
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for DewfordTrend {}
+
 /// `TryPutTrendWatcherOnAir` with this module's view of its types.
 #[inline]
-unsafe fn TryPutTrendWatcherOnAir(a0: *const u16) {
-    unsafe {
-        crate::tv::TryPutTrendWatcherOnAir(a0 as _);
+fn TryPutTrendWatcherOnAir(a0: crate::global::View<'_, u16>) {
+    {
+        crate::tv::TryPutTrendWatcherOnAir(a0.link().cast());
     }
 }
 /// `ConvertEasyChatWordsToString` with this module's view of its types.
 #[inline]
-unsafe fn ConvertEasyChatWordsToString(a0: *mut u8, a1: *const u16, a2: u16, a3: u16) -> *mut u8 {
-    unsafe { crate::easy_chat::ConvertEasyChatWordsToString(a0 as _, a1 as _, a2, a3) as *mut u8 }
-}
-/// `GetLinkPlayerCount` with this module's view of its types.
-#[inline]
-unsafe fn GetLinkPlayerCount() -> u8 {
-    unsafe { crate::link::GetLinkPlayerCount() }
+fn ConvertEasyChatWordsToString<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::View<'a, u16>,
+    a2: u16,
+    a3: u16,
+) -> crate::global::Loan<'a, u8> {
+    crate::easy_chat::ConvertEasyChatWordsToString(a0 as _, a1.link().cast(), a2, a3).cast()
 }
 
 #[inline]
-unsafe fn saved_trends() -> *mut DewfordTrend {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock1Ptr).cast_const())
-            .read()
-            .cast::<u8>()
-            .add(SB1_DEWFORD_TRENDS)
-            .cast()
+fn saved_trends() -> crate::global::Link<DewfordTrend> {
+    {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                (gSaveBlock1Ptr.as_ptr().cast_const())
+                    .read()
+                    .cast::<u8>()
+                    .add(SB1_DEWFORD_TRENDS)
+                    .cast(),
+            )
+        }
     }
 }
 
@@ -94,32 +102,34 @@ fn random_bit() -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitDewfordTrend() {
-    let trends = unsafe { saved_trends() };
+pub fn InitDewfordTrend() {
+    let trends = { saved_trends() };
     for i in 0..SAVED_TRENDS_COUNT {
-        let trend = unsafe { &mut *trends.add(i) };
-        trend.words[0] = unsafe { GetRandomEasyChatWordFromGroup(EC_GROUP_CONDITIONS) };
+        let trend = { &mut *trends.add(i) };
+        trend.words[0] = GetRandomEasyChatWordFromGroup(EC_GROUP_CONDITIONS);
         let group = if random_bit() != 0 {
             EC_GROUP_LIFESTYLE
         } else {
             EC_GROUP_HOBBIES
         };
-        trend.words[1] = unsafe { GetRandomEasyChatWordFromGroup(group) };
+        trend.words[1] = GetRandomEasyChatWordFromGroup(group);
         trend.set_gaining(random_bit());
         seed_trend_rng(trend);
     }
-    unsafe { sort_trends(trends, SAVED_TRENDS_COUNT as u16, SORT_MODE_NORMAL) };
+    {
+        sort_trends(trends, SAVED_TRENDS_COUNT as u16, SORT_MODE_NORMAL)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn UpdateDewfordTrendPerDay(days: u16) {
+pub fn UpdateDewfordTrendPerDay(days: u16) {
     if days == 0 {
         return;
     }
     let clock_rand = u32::from(days) * 5;
-    let trends = unsafe { saved_trends() };
+    let trends = { saved_trends() };
     for i in 0..SAVED_TRENDS_COUNT {
-        let trend = unsafe { &mut *trends.add(i) };
+        let trend = { &mut *trends.add(i) };
         let mut rand = clock_rand;
         if !trend.gaining() {
             // A "boring" trend loses trendiness until it reaches 0.
@@ -154,24 +164,30 @@ pub unsafe fn UpdateDewfordTrendPerDay(days: u16) {
             }
         }
     }
-    unsafe { sort_trends(trends, SAVED_TRENDS_COUNT as u16, SORT_MODE_NORMAL) };
+    {
+        sort_trends(trends, SAVED_TRENDS_COUNT as u16, SORT_MODE_NORMAL)
+    };
 }
 
 /// Saves the phrase among the trends, and says whether it became the
 /// current trendy phrase.
 #[unsafe(no_mangle)]
-pub unsafe fn TrySetTrendyPhrase(phrase: *const u16) -> u8 {
-    if unsafe { is_phrase_in_saved_trends(phrase) } {
+pub fn TrySetTrendyPhrase(phrase: crate::global::View<'_, u16>) -> u8 {
+    if is_phrase_in_saved_trends(phrase) {
         return 0;
     }
-    let trends = unsafe { saved_trends() };
-    let words = unsafe { [phrase.read(), phrase.add(1).read()] };
-    if unsafe { FlagGet(FLAG_SYS_CHANGED_DEWFORD_TREND) } == 0 {
-        unsafe { FlagSet(FLAG_SYS_CHANGED_DEWFORD_TREND) };
+    let mut trends = { saved_trends() };
+    let words = { [phrase.get(), phrase.at(1).get()] };
+    if { FlagGet(FLAG_SYS_CHANGED_DEWFORD_TREND) } == 0 {
+        {
+            FlagSet(FLAG_SYS_CHANGED_DEWFORD_TREND)
+        };
         // The very first submission (and no phrases received by mixing
         // records) just replaces the words.
-        if unsafe { FlagGet(FLAG_SYS_MIX_RECORD) } == 0 {
-            unsafe { (*trends).words = words };
+        if { FlagGet(FLAG_SYS_MIX_RECORD) } == 0 {
+            {
+                (*trends).words = words
+            };
             return 1;
         }
     }
@@ -183,32 +199,46 @@ pub unsafe fn TrySetTrendyPhrase(phrase: *const u16) -> u8 {
     trend.set_gaining(1);
     seed_trend_rng(&mut trend);
     for i in 0..SAVED_TRENDS_COUNT {
-        if unsafe { compare_trends(&trend, &*trends.add(i), SORT_MODE_NORMAL) } {
+        if compare_trends(&trend, &*trends.add(i), SORT_MODE_NORMAL) {
             // Trendier than trend i: shift the rest down and insert it.
             let mut j = SAVED_TRENDS_COUNT - 1;
             while j > i {
-                unsafe { trends.add(j).write(trends.add(j - 1).read()) };
+                {
+                    *trends.at(j) = *trends.at(j - 1)
+                };
                 j -= 1;
             }
-            unsafe { trends.add(i).write(trend) };
+            {
+                *trends.at(i) = trend
+            };
             if i == SAVED_TRENDS_COUNT - 1 {
-                unsafe { TryPutTrendWatcherOnAir(phrase) };
+                {
+                    TryPutTrendWatcherOnAir(phrase)
+                };
             }
             return u8::from(i == 0);
         }
     }
-    unsafe { trends.add(SAVED_TRENDS_COUNT - 1).write(trend) };
-    unsafe { TryPutTrendWatcherOnAir(phrase) };
+    {
+        *trends.at(SAVED_TRENDS_COUNT - 1) = trend
+    };
+    {
+        TryPutTrendWatcherOnAir(phrase)
+    };
     0
 }
 
-unsafe fn sort_trends(trends: *mut DewfordTrend, count: u16, mode: u8) {
+fn sort_trends(trends: crate::global::Loan<'_, DewfordTrend>, count: u16, mode: u8) {
     for i in 0..usize::from(count) {
         for j in i + 1..usize::from(count) {
-            let (a, b) = unsafe { (trends.add(j).read(), trends.add(i).read()) };
+            let (a, b) = { ((*trends.at(j)), (*trends.at(i))) };
             if compare_trends(&a, &b, mode) {
-                unsafe { trends.add(j).write(b) };
-                unsafe { trends.add(i).write(a) };
+                {
+                    *trends.at(j) = b
+                };
+                {
+                    *trends.at(i) = a
+                };
             }
         }
     }
@@ -216,61 +246,115 @@ unsafe fn sort_trends(trends: *mut DewfordTrend, count: u16, mode: u8) {
 
 /// Merges the trends received by record mixing with our own.
 #[unsafe(no_mangle)]
-pub unsafe fn ReceiveDewfordTrendData(linked_trends: *const u8, size: usize, _unused: u8) {
-    let linked = unsafe { Alloc(BUFFER_SIZE) }.cast::<DewfordTrend>();
+pub fn ReceiveDewfordTrendData(
+    linked_trends: crate::global::View<'_, u8>,
+    size: usize,
+    _unused: u8,
+) {
+    let linked = { Alloc(BUFFER_SIZE) }.cast::<DewfordTrend>();
     if linked.is_null() {
         return;
     }
-    let saved = unsafe { Alloc(BUFFER_SIZE) }.cast::<DewfordTrend>();
+    let saved = { Alloc(BUFFER_SIZE) }.cast::<DewfordTrend>();
     if saved.is_null() {
-        unsafe { Free(linked.cast()) };
+        {
+            Free(linked.cast())
+        };
         return;
     }
 
-    let players = usize::from(unsafe { GetLinkPlayerCount() });
+    let players = usize::from(GetLinkPlayerCount());
     for i in 0..players {
-        unsafe {
-            core::ptr::copy_nonoverlapping(
-                linked_trends.add(i * size),
-                linked.add(i * SAVED_TRENDS_COUNT).cast::<u8>(),
-                SAVED_TRENDS_COUNT * core::mem::size_of::<DewfordTrend>(),
-            )
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                core::ptr::copy_nonoverlapping(
+                    (linked_trends.at(i * size)).as_ptr(),
+                    linked.add(i * SAVED_TRENDS_COUNT).cast::<u8>(),
+                    SAVED_TRENDS_COUNT * core::mem::size_of::<DewfordTrend>(),
+                )
+            }
         };
     }
 
     // Keep each distinct phrase once, preferring the trendier copy.
     let mut num_trends = 0usize;
     for k in 0..players * SAVED_TRENDS_COUNT {
-        let src = unsafe { linked.add(k).read() };
-        match unsafe { saved_trend_index(saved, &src, num_trends) } {
+        let src = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                linked.add(k).read()
+            }
+        };
+        match {
+            saved_trend_index(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(saved)
+                },
+                &src,
+                num_trends,
+            )
+        } {
             None => {
-                unsafe { saved.add(num_trends).write(src) };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        saved.add(num_trends).write(src)
+                    }
+                };
                 num_trends += 1;
             }
             Some(index) => {
-                let existing = unsafe { &mut *saved.add(index) };
+                let existing = {
+                    unsafe {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        &mut *saved.add(index)
+                    }
+                };
                 if existing.trendiness() < src.trendiness() {
                     *existing = src;
                 }
             }
         }
     }
-    unsafe { sort_trends(saved, num_trends as u16, SORT_MODE_FULL) };
+    {
+        sort_trends(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(saved)
+            },
+            num_trends as u16,
+            SORT_MODE_FULL,
+        )
+    };
 
-    let trends = unsafe { saved_trends() };
-    unsafe { core::ptr::copy_nonoverlapping(saved, trends, SAVED_TRENDS_COUNT) };
-    unsafe { Free(linked.cast()) };
-    unsafe { Free(saved.cast()) };
+    let trends = { saved_trends() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(saved, trends.ptr(), SAVED_TRENDS_COUNT)
+        }
+    };
+    {
+        Free(linked.cast())
+    };
+    {
+        Free(saved.cast())
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BufferTrendyPhraseString() {
-    let index = usize::from(unsafe { (&raw const gSpecialVar_0x8004).read() });
-    let trend = unsafe { saved_trends().add(index) };
-    unsafe {
+pub fn BufferTrendyPhraseString() {
+    let index = usize::from(gSpecialVar_0x8004.get());
+    let trend = { saved_trends().add(index) };
+    {
         ConvertEasyChatWordsToString(
-            (&raw mut gStringVar1).cast(),
-            (&raw const (*trend).words).cast(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((&raw const (*trend).words).cast())
+            },
             2,
             1,
         )
@@ -279,20 +363,24 @@ pub unsafe fn BufferTrendyPhraseString() {
 
 /// Whether the current phrase is "boring" (only changes an NPC's comment).
 #[unsafe(no_mangle)]
-pub unsafe fn IsTrendyPhraseBoring() {
-    let trends = unsafe { saved_trends() };
-    let (first, second) = unsafe { (trends.read(), trends.add(1).read()) };
+pub fn IsTrendyPhraseBoring() {
+    let trends = { saved_trends() };
+    let (first, second) = { ((*trends), (*trends.at(1))) };
     let boring = i32::from(first.trendiness()) - i32::from(second.trendiness()) <= 1
         && !first.gaining()
         && second.gaining();
-    unsafe { (&raw mut gSpecialVar_Result).write(u16::from(boring)) };
+    {
+        gSpecialVar_Result.set(u16::from(boring))
+    };
 }
 
 /// The Dewford Hall painting's title depends on the current phrase.
 #[unsafe(no_mangle)]
-pub unsafe fn GetDewfordHallPaintingNameIndex() {
-    let words = unsafe { (*saved_trends()).words };
-    unsafe { (&raw mut gSpecialVar_Result).write(words[0].wrapping_add(words[1]) & 7) };
+pub fn GetDewfordHallPaintingNameIndex() {
+    let words = { (*saved_trends()).words };
+    {
+        gSpecialVar_Result.set(words[0].wrapping_add(words[1]) & 7)
+    };
 }
 
 /// Whether `a` is trendier than `b`. Ties are broken at random, except in
@@ -344,18 +432,18 @@ fn seed_trend_rng(trend: &mut DewfordTrend) {
     trend.rand = Random();
 }
 
-unsafe fn is_phrase_in_saved_trends(phrase: *const u16) -> bool {
-    let words = unsafe { [phrase.read(), phrase.add(1).read()] };
-    let trends = unsafe { saved_trends() };
-    (0..SAVED_TRENDS_COUNT).any(|i| unsafe { (*trends.add(i)).words } == words)
+fn is_phrase_in_saved_trends(phrase: crate::global::View<'_, u16>) -> bool {
+    let words = { [phrase.get(), phrase.at(1).get()] };
+    let trends = { saved_trends() };
+    (0..SAVED_TRENDS_COUNT).any(|i| { (*trends.add(i)).words } == words)
 }
 
-unsafe fn saved_trend_index(
-    saved: *const DewfordTrend,
+fn saved_trend_index(
+    saved: crate::global::View<'_, DewfordTrend>,
     trend: &DewfordTrend,
     count: usize,
 ) -> Option<usize> {
-    (0..count).find(|&i| unsafe { (*saved.add(i)).words } == trend.words)
+    (0..count).find(|&i| { (*saved.at(i)).words } == trend.words)
 }
 
 #[cfg(test)]

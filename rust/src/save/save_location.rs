@@ -24,13 +24,13 @@ const RELOAD_MAPS: [u16; 1] = [0x1a05];
 
 fn current_map() -> u16 {
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    let location = &unsafe { save_block1() }.location;
+    let location = &{ save_block1() }.location;
     u16::from(location.mapGroup as u8) << 8 | u16::from(location.mapNum as u8)
 }
 
 fn set_save_warp_flag(flag: u8, on: bool) {
     // SAFETY: as in current_map.
-    let flags = &mut unsafe { save_block2() }.specialSaveWarpFlags;
+    let flags = &mut { save_block2() }.specialSaveWarpFlags;
     if on {
         *flags |= flag;
     } else {
@@ -47,7 +47,7 @@ pub fn try_set_map_save_warp_status() {
 
 pub fn set_unlocked_pokedex_flags() {
     // SAFETY: as in current_map.
-    unsafe { save_block2() }.gcnLinkFlags |= UNLOCKED_POKEDEX_FLAGS;
+    { save_block2() }.gcnLinkFlags |= UNLOCKED_POKEDEX_FLAGS;
 }
 
 pub fn set_champion_save_warp() {

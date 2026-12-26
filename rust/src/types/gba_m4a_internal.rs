@@ -17,6 +17,9 @@ pub struct WaveData {
     pub data: CArray<i8, 1>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WaveData {}
+
 unsafe impl Sync for WaveData {}
 
 /// `struct ToneData`
@@ -27,12 +30,15 @@ pub struct ToneData {
     pub key: u8,
     pub length: u8,
     pub pan_sweep: u8,
-    pub wav: *mut WaveData,
+    pub wav: crate::global::Link<WaveData>,
     pub attack: u8,
     pub decay: u8,
     pub sustain: u8,
     pub release: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ToneData {}
 
 unsafe impl Sync for ToneData {}
 
@@ -71,13 +77,16 @@ pub struct CgbChannel {
     pub length: u8,
     pub sweep: u8,
     pub frequency: u32,
-    pub wavePointer: *mut u32,
-    pub currentPointer: *mut u32,
-    pub track: *mut MusicPlayerTrack,
-    pub prevChannelPointer: *mut core::ffi::c_void,
-    pub nextChannelPointer: *mut core::ffi::c_void,
+    pub wavePointer: crate::global::Link<u32>,
+    pub currentPointer: crate::global::Link<u32>,
+    pub track: crate::global::Link<MusicPlayerTrack>,
+    pub prevChannelPointer: crate::global::Link<u8>,
+    pub nextChannelPointer: crate::global::Link<u8>,
     pub dummy4: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CgbChannel {}
 
 unsafe impl Sync for CgbChannel {}
 
@@ -110,15 +119,18 @@ pub struct SoundChannel {
     pub count: u32,
     pub fw: u32,
     pub frequency: u32,
-    pub wav: *mut WaveData,
-    pub currentPointer: *mut i8,
-    pub track: *mut MusicPlayerTrack,
-    pub prevChannelPointer: *mut core::ffi::c_void,
-    pub nextChannelPointer: *mut core::ffi::c_void,
+    pub wav: crate::global::Link<WaveData>,
+    pub currentPointer: crate::global::Link<i8>,
+    pub track: crate::global::Link<MusicPlayerTrack>,
+    pub prevChannelPointer: crate::global::Link<u8>,
+    pub nextChannelPointer: crate::global::Link<u8>,
     pub dummy4: u32,
     pub xpi: u16,
     pub xpc: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SoundChannel {}
 
 unsafe impl Sync for SoundChannel {}
 
@@ -140,19 +152,23 @@ pub struct SoundInfo {
     pub pcmSamplesPerVBlank: i32,
     pub pcmFreq: i32,
     pub divFreq: i32,
-    pub cgbChans: *mut CgbChannel,
-    pub MPlayMainHead: Option<unsafe fn(*mut MusicPlayerInfo)>,
-    pub musicPlayerHead: *mut MusicPlayerInfo,
-    pub CgbSound: Option<unsafe fn()>,
-    pub CgbOscOff: Option<unsafe fn(u8)>,
-    pub MidiKeyToCgbFreq: Option<unsafe fn(u8, u8, u8) -> u32>,
-    pub MPlayJumpTable: *mut Option<unsafe fn()>,
-    pub plynote: Option<unsafe fn(u32, *mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-    pub ExtVolPit: Option<unsafe fn()>,
+    pub cgbChans: crate::global::Link<CgbChannel>,
+    pub MPlayMainHead: Option<fn(crate::global::Ref<MusicPlayerInfo>)>,
+    pub musicPlayerHead: crate::global::Link<MusicPlayerInfo>,
+    pub CgbSound: Option<fn()>,
+    pub CgbOscOff: Option<fn(u8)>,
+    pub MidiKeyToCgbFreq: Option<fn(u8, u8, u8) -> u32>,
+    pub MPlayJumpTable: *mut Option<fn()>,
+    pub plynote:
+        Option<fn(u32, crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>)>,
+    pub ExtVolPit: Option<fn()>,
     pub gap2: CArray<u8, 16>,
     pub chans: CArray<SoundChannel, 12>,
     pub pcmBuffer: CArray<i8, 3168>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SoundInfo {}
 
 unsafe impl Sync for SoundInfo {}
 
@@ -164,9 +180,12 @@ pub struct SongHeader {
     pub blockCount: u8,
     pub priority: u8,
     pub reverb: u8,
-    pub tone: *mut ToneData,
-    pub part: CArray<*mut u8, 1>,
+    pub tone: crate::global::Link<ToneData>,
+    pub part: CArray<crate::global::Link<u8>, 1>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SongHeader {}
 
 unsafe impl Sync for SongHeader {}
 
@@ -178,8 +197,8 @@ pub struct PokemonCrySong {
     pub blockCount: u8,
     pub priority: u8,
     pub reverb: u8,
-    pub tone: *mut ToneData,
-    pub part: CArray<*mut u8, 2>,
+    pub tone: crate::global::Link<ToneData>,
+    pub part: CArray<crate::global::Link<u8>, 2>,
     pub gap: u8,
     pub part0: u8,
     pub tuneValue: u8,
@@ -203,6 +222,9 @@ pub struct PokemonCrySong {
     pub length: u16,
     pub end: CArray<u8, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonCrySong {}
 
 unsafe impl Sync for PokemonCrySong {}
 
@@ -242,14 +264,17 @@ pub struct MusicPlayerTrack {
     pub priority: u8,
     pub pseudoEchoVolume: u8,
     pub pseudoEchoLength: u8,
-    pub chan: *mut SoundChannel,
+    pub chan: crate::global::Link<SoundChannel>,
     pub tone: ToneData,
     pub gap: CArray<u8, 10>,
     pub timer: u16,
     pub unk_3C: u32,
-    pub cmdPtr: *mut u8,
-    pub patternStack: CArray<*mut u8, 3>,
+    pub cmdPtr: crate::global::Link<u8>,
+    pub patternStack: CArray<crate::global::Link<u8>, 3>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MusicPlayerTrack {}
 
 unsafe impl Sync for MusicPlayerTrack {}
 
@@ -257,7 +282,7 @@ unsafe impl Sync for MusicPlayerTrack {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MusicPlayerInfo {
-    pub songHeader: *mut SongHeader,
+    pub songHeader: crate::global::Link<SongHeader>,
     pub status: u32,
     pub trackCount: u8,
     pub priority: u8,
@@ -265,7 +290,7 @@ pub struct MusicPlayerInfo {
     pub unk_B: u8,
     pub clock: u32,
     pub gap: CArray<u8, 8>,
-    pub memAccArea: *mut u8,
+    pub memAccArea: crate::global::Link<u8>,
     pub tempoD: u16,
     pub tempoU: u16,
     pub tempoI: u16,
@@ -273,12 +298,15 @@ pub struct MusicPlayerInfo {
     pub fadeOI: u16,
     pub fadeOC: u16,
     pub fadeOV: u16,
-    pub tracks: *mut MusicPlayerTrack,
-    pub tone: *mut ToneData,
+    pub tracks: crate::global::Link<MusicPlayerTrack>,
+    pub tone: crate::global::Link<ToneData>,
     pub ident: u32,
-    pub MPlayMainNext: Option<unsafe fn(*mut MusicPlayerInfo)>,
-    pub musicPlayerNext: *mut MusicPlayerInfo,
+    pub MPlayMainNext: Option<fn(crate::global::Ref<MusicPlayerInfo>)>,
+    pub musicPlayerNext: crate::global::Link<MusicPlayerInfo>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MusicPlayerInfo {}
 
 unsafe impl Sync for MusicPlayerInfo {}
 
@@ -286,11 +314,14 @@ unsafe impl Sync for MusicPlayerInfo {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MusicPlayer {
-    pub info: *mut MusicPlayerInfo,
-    pub track: *mut MusicPlayerTrack,
+    pub info: crate::global::Link<MusicPlayerInfo>,
+    pub track: crate::global::Link<MusicPlayerTrack>,
     pub numTracks: u8,
     pub unk_A: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MusicPlayer {}
 
 unsafe impl Sync for MusicPlayer {}
 
@@ -298,10 +329,13 @@ unsafe impl Sync for MusicPlayer {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Song {
-    pub header: *mut SongHeader,
+    pub header: crate::global::Link<SongHeader>,
     pub ms: u16,
     pub me: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Song {}
 
 unsafe impl Sync for Song {}
 

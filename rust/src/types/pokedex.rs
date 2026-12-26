@@ -12,13 +12,16 @@ pub struct PokedexEntry {
     pub categoryName: CArray<u8, 12>,
     pub height: u16,
     pub weight: u16,
-    pub description: *mut u8,
+    pub description: crate::global::Link<u8>,
     pub unused: u16,
     pub pokemonScale: u16,
     pub pokemonOffset: u16,
     pub trainerScale: u16,
     pub trainerOffset: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokedexEntry {}
 
 unsafe impl Sync for PokedexEntry {}
 

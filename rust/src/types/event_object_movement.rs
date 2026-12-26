@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct StepAnimTable {
-    pub anims: *mut *mut AnimCmd,
+    pub anims: crate::global::Rom<crate::global::Rom<AnimCmd>>,
     pub animPos: CArray<u8, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for StepAnimTable {}
 
 unsafe impl Sync for StepAnimTable {}
 
@@ -20,8 +23,11 @@ unsafe impl Sync for StepAnimTable {}
 #[derive(Clone, Copy)]
 pub struct PairedPalettes {
     pub tag: u16,
-    pub data: *mut u16,
+    pub data: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PairedPalettes {}
 
 unsafe impl Sync for PairedPalettes {}
 
@@ -32,6 +38,9 @@ pub struct LockedAnimObjectEvents {
     pub localIds: CArray<u8, 16>,
     pub count: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LockedAnimObjectEvents {}
 
 unsafe impl Sync for LockedAnimObjectEvents {}
 

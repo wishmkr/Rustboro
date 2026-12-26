@@ -17,7 +17,10 @@
 )]
 
 use crate::bg::CopyToBgTilemapBufferRect;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, HideBg, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -39,8 +42,8 @@ use crate::mon_markings::{
 use crate::palette::{LoadPalette, TransferPlttBuffer};
 use crate::pokenav::CreateLoopedTask;
 use crate::pokenav::{
-    AllocSubstruct, FreePokenavSubstruct, GetSubstructPtr, IsLoopedTaskActive,
-    SetPokenavVBlankCallback, SetVBlankCallback_,
+    AllocSubstruct, FreePokenavSubstruct, IsLoopedTaskActive, SetPokenavVBlankCallback,
+    SetVBlankCallback_,
 };
 use crate::pokenav_conditions::{
     GetConditionGraphCurrentListIndex, GetConditionGraphPtr, GetConditionMonDataBuffer,
@@ -55,6 +58,10 @@ use crate::pokenav_main_menu::{
     ShowLeftHeaderGfx, SlideMenuHeaderDown, WaitForHelpBar,
 };
 use crate::scanline_effect::ScanlineEffect_InitHBlankDmaTransfer;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     FreeSpritePaletteByTag, FreeSpriteTilesByTag, IndexOfSpritePaletteTag, LoadOam,
@@ -64,67 +71,26 @@ use crate::string_util::{ConvertIntToDecimalStringN, StringCopy};
 use crate::text::DeactivateAllTextPrinters;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 // Data tables (translate with cdata.py): gConditionGraphData_Pal gConditionText_Pal sConditionGraphData_Gfx sConditionGraphData_Tilemap sMonMarkings_Pal sMenuBgTemplates sMonNameGenderWindowTemplate sListIndexWindowTemplate sUnusedWindowTemplate1 sUnusedWindowTemplate2 sLoopedTaskFuncs
 
@@ -136,22 +102,25 @@ pub struct Pokenav_ConditionMenuGfx {
     pub tilemapBuffers: CArray<CArray<u8, 2048>, 3>,
     pub filler: CArray<u8, 2>,
     pub partyPokeballSpriteIds: CArray<u8, 7>,
-    pub callback: Option<unsafe fn() -> u32>,
+    pub callback: Option<fn() -> u32>,
     pub monTransitionX: i16,
     pub monPicSpriteId: u8,
     pub monPalIndex: u16,
     pub monGfxTileStart: u16,
-    pub monGfxPtr: *mut core::ffi::c_void,
+    pub monGfxPtr: crate::global::Link<u8>,
     pub nameGenderWindowId: u8,
     pub listIndexWindowId: u8,
     pub unusedWindowId1: u8,
     pub unusedWindowId2: u8,
     pub marksMenu: MonMarkingsMenu,
-    pub monMarksSprite: *mut Sprite,
-    pub conditionSparkleSprites: CArray<*mut Sprite, 10>,
+    pub monMarksSprite: crate::global::Link<Sprite>,
+    pub conditionSparkleSprites: CArray<crate::global::Link<Sprite>, 10>,
     pub windowModeState: u8,
     pub filler2: CArray<u8, 4003>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_ConditionMenuGfx {}
 
 unsafe impl Sync for Pokenav_ConditionMenuGfx {}
 
@@ -191,7 +160,7 @@ static sConditionGraphData_Tilemap: Table<CArray<u32, 63>> =
     Table((&raw const crate::data::pokenav_conditions_gfx::sConditionGraphData_Tilemap).cast());
 static sListIndexWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::pokenav_conditions_gfx::sListIndexWindowTemplate).cast());
-static sLoopedTaskFuncs: Table<CArray<Option<unsafe fn(i32) -> u32>, 7>> =
+static sLoopedTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> =
     Table((&raw const crate::data::pokenav_conditions_gfx::sLoopedTaskFuncs).cast());
 static sMenuBgTemplates: Table<CArray<BgTemplate, 3>> =
     Table((&raw const crate::data::pokenav_conditions_gfx::sMenuBgTemplates).cast());
@@ -208,51 +177,36 @@ pub(crate) static sInitialLoadId: crate::global::Global<u8> = crate::global::Glo
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetConditionGraphMenuCurrentLoadIndex` with this module's view of its types.
 #[inline]
-unsafe fn GetConditionGraphMenuCurrentLoadIndex() -> i8 {
-    unsafe { crate::pokenav_conditions::GetConditionGraphMenuCurrentLoadIndex() as i8 }
+fn GetConditionGraphMenuCurrentLoadIndex() -> i8 {
+    crate::pokenav_conditions::GetConditionGraphMenuCurrentLoadIndex() as i8
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn OpenConditionGraphMenu() -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        AllocSubstruct(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX, 14508)
-            as *mut Pokenav_ConditionMenuGfx;
+pub fn OpenConditionGraphMenu() -> u32 {
+    let mut menu: crate::global::Loan<'_, Pokenav_ConditionMenuGfx> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX, 14508).cast();
     if menu.is_null() {
         return FALSE as u32;
     }
@@ -262,29 +216,37 @@ pub unsafe fn OpenConditionGraphMenu() -> u32 {
     (*menu).windowModeState = 0;
     TRUE as u32
 }
-pub unsafe fn CreateConditionGraphMenuLoopedTask(id: i32) {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    (*menu).loopedTaskId = CreateLoopedTask(sLoopedTaskFuncs[id], 1);
-    (*menu).callback = Some(GetConditionGraphMenuLoopedTaskActive);
+pub fn CreateConditionGraphMenuLoopedTask(id: i32) {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    crate::gl!(menu.loopedTaskId = CreateLoopedTask(sLoopedTaskFuncs[id], 1));
+    crate::gl!(menu.callback = Some(GetConditionGraphMenuLoopedTaskActive));
 }
-pub unsafe fn IsConditionGraphMenuLoopedTaskActive() -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    (*menu).callback.unwrap_unchecked()()
+pub fn IsConditionGraphMenuLoopedTaskActive() -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    crate::gl!(menu.callback).unwrap_or_else(|| crate::c::missing())()
 }
-pub(crate) unsafe fn GetConditionGraphMenuLoopedTaskActive() -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    IsLoopedTaskActive((*menu).loopedTaskId)
+pub(crate) fn GetConditionGraphMenuLoopedTaskActive() -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    IsLoopedTaskActive(crate::gl!(menu.loopedTaskId))
 }
-pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+pub(crate) fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     match state {
         0 => {
             if LoadConditionGraphMenuGfx() != TRUE as u32 {
@@ -293,7 +255,7 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             return LT_INC_AND_PAUSE;
         }
         1 => {
-            InitBgTemplates(sMenuBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgTemplates(crate::global::Link::first(&sMenuBgTemplates), 3);
             ChangeBgX(1, 0, BG_COORD_SET);
             ChangeBgY(1, 0, BG_COORD_SET);
             ChangeBgX(2, 0, BG_COORD_SET);
@@ -305,10 +267,10 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             SetGpuReg(REG_OFFSET_BLDALPHA, 1035);
             DecompressAndCopyTileDataToVram(
                 3,
-                (*(&raw const crate::data::graphics::gPokenavCondition_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gPokenavCondition_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
@@ -321,7 +283,9 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             }
             DecompressAndCopyTileDataToVram(
                 2,
-                sConditionGraphData_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sConditionGraphData_Gfx)
+                    .link()
+                    .cast(),
                 0,
                 0,
                 0,
@@ -333,20 +297,22 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
                 return LT_PAUSE;
             }
             LZ77UnCompVram(
-                (*(&raw const crate::data::graphics::gPokenavCondition_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                (*menu).tilemapBuffers[0].as_mut_ptr() as *mut c_void,
+                crate::global::Link::table(&crate::data::graphics::gPokenavCondition_Tilemap),
+                crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[0][0])).cast(),
             );
-            SetBgTilemapBuffer(3, (*menu).tilemapBuffers[0].as_mut_ptr() as *mut c_void);
+            SetBgTilemapBuffer(
+                3,
+                crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[0][0])).cast(),
+            );
             if IsConditionMenuSearchMode() == TRUE as u32 {
                 CopyToBgTilemapBufferRect(
                     3,
-                    (*(&raw const crate::data::graphics::gPokenavOptions_Tilemap)
-                        .cast::<CArray<u16, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Rom::<u16>::table(
+                            &crate::data::graphics::gPokenavOptions_Tilemap,
+                        )
+                        .cast()
+                    },
                     0,
                     5,
                     9,
@@ -355,15 +321,12 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             }
             CopyBgTilemapBufferToVram(3);
             CopyPaletteIntoBufferUnfaded(
-                (*(&raw const crate::data::graphics::gPokenavCondition_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::graphics::gPokenavCondition_Pal),
                 16,
                 32,
             );
-            CopyPaletteIntoBufferUnfaded(gConditionText_Pal.as_ptr().cast_mut(), 240, 32);
-            (*menu).monTransitionX = -80;
+            CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&gConditionText_Pal), 240, 32);
+            crate::gl!(menu.monTransitionX = -80);
             return LT_INC_AND_PAUSE;
         }
         4 => {
@@ -371,12 +334,19 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
                 return LT_PAUSE;
             }
             LZ77UnCompVram(
-                sConditionGraphData_Tilemap.as_ptr().cast_mut(),
-                (*menu).tilemapBuffers[2].as_mut_ptr() as *mut c_void,
+                crate::global::Link::first(&sConditionGraphData_Tilemap),
+                crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[2][0])).cast(),
             );
-            SetBgTilemapBuffer(2, (*menu).tilemapBuffers[2].as_mut_ptr() as *mut c_void);
+            SetBgTilemapBuffer(
+                2,
+                crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[2][0])).cast(),
+            );
             CopyBgTilemapBufferToVram(2);
-            CopyPaletteIntoBufferUnfaded(gConditionGraphData_Pal.as_ptr().cast_mut(), 48, 32);
+            CopyPaletteIntoBufferUnfaded(
+                crate::global::Link::first(&gConditionGraphData_Pal),
+                48,
+                32,
+            );
             ConditionGraph_InitWindow(2);
             return LT_INC_AND_PAUSE;
         }
@@ -386,30 +356,29 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        (*menu).tilemapBuffers[1].as_mut_ptr() as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[1][0])).cast(),
                         0x5000200,
                     );
                 }
             }
-            SetBgTilemapBuffer(1, (*menu).tilemapBuffers[1].as_mut_ptr() as *mut c_void);
+            SetBgTilemapBuffer(
+                1,
+                crate::global::Loan::to(crate::gl!(&menu.tilemapBuffers[1][0])).cast(),
+            );
             return LT_INC_AND_PAUSE;
         }
         6 => {
             if FreeTempTileDataBuffersIfPossible() != 0 {
                 return LT_PAUSE;
             }
-            (*menu).nameGenderWindowId =
-                AddWindow((&raw const *sMonNameGenderWindowTemplate).cast_mut()) as u8;
+            crate::gl!(menu.nameGenderWindowId = AddWindow(&*sMonNameGenderWindowTemplate) as u8);
             if IsConditionMenuSearchMode() == TRUE as u32 {
-                (*menu).listIndexWindowId =
-                    AddWindow((&raw const *sListIndexWindowTemplate).cast_mut()) as u8;
-                (*menu).unusedWindowId1 =
-                    AddWindow((&raw const *sUnusedWindowTemplate1).cast_mut()) as u8;
-                (*menu).unusedWindowId2 =
-                    AddWindow((&raw const *sUnusedWindowTemplate2).cast_mut()) as u8;
+                crate::gl!(menu.listIndexWindowId = AddWindow(&*sListIndexWindowTemplate) as u8);
+                crate::gl!(menu.unusedWindowId1 = AddWindow(&*sUnusedWindowTemplate1) as u8);
+                crate::gl!(menu.unusedWindowId2 = AddWindow(&*sUnusedWindowTemplate2) as u8);
             }
             DeactivateAllTextPrinters();
             return LT_INC_AND_PAUSE;
@@ -457,11 +426,11 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             {
                 return LT_PAUSE;
             }
-            PutWindowTilemap((*menu).nameGenderWindowId);
+            PutWindowTilemap(crate::gl!(menu.nameGenderWindowId));
             if IsConditionMenuSearchMode() == TRUE as u32 {
-                PutWindowTilemap((*menu).listIndexWindowId);
-                PutWindowTilemap((*menu).unusedWindowId1);
-                PutWindowTilemap((*menu).unusedWindowId2);
+                PutWindowTilemap(crate::gl!(menu.listIndexWindowId));
+                PutWindowTilemap(crate::gl!(menu.unusedWindowId1));
+                PutWindowTilemap(crate::gl!(menu.unusedWindowId2));
             }
             return LT_INC_AND_PAUSE;
         }
@@ -495,11 +464,11 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
         }
         17 => {
             DoConditionGraphEnterTransition();
-            ConditionGraph_InitResetScanline(GetConditionGraphPtr());
+            ConditionGraph_InitResetScanline(GetConditionGraphPtr().r());
             return LT_INC_AND_PAUSE;
         }
         18 => {
-            if ConditionGraph_ResetScanline(GetConditionGraphPtr()) != 0 {
+            if ConditionGraph_ResetScanline(GetConditionGraphPtr().r()) != 0 {
                 return LT_PAUSE;
             }
             return LT_INC_AND_PAUSE;
@@ -509,16 +478,20 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
             return LT_INC_AND_PAUSE;
         }
         20 => {
-            if ConditionMenu_UpdateMonEnter(GetConditionGraphPtr(), &raw mut (*menu).monTransitionX)
-                == 0
+            if ConditionMenu_UpdateMonEnter(
+                GetConditionGraphPtr().r(),
+                crate::global::Loan::to(crate::gl!(&menu.monTransitionX)),
+            ) == 0
             {
-                ResetConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+                ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                    &menu.conditionSparkleSprites[0]
+                )));
                 if IsConditionMenuSearchMode() == TRUE as u32
                     || GetConditionGraphCurrentListIndex() != GetMonListCount()
                 {
                     CreateConditionSparkleSprites(
-                        (*menu).conditionSparkleSprites.as_mut_ptr(),
-                        (*menu).monPicSpriteId,
+                        crate::global::Loan::to(crate::gl!(&menu.conditionSparkleSprites[0])),
+                        crate::gl!(menu.monPicSpriteId),
                         GetNumConditionMonSparkles(),
                     );
                 }
@@ -530,19 +503,25 @@ pub(crate) unsafe fn LoopedTask_OpenConditionGraphMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_ExitConditionGraphMenu(state: i32) -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+pub(crate) fn LoopedTask_ExitConditionGraphMenu(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     match state {
         0 => {
             DoConditionGraphExitTransition();
-            DestroyConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+            DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &menu.conditionSparkleSprites[0]
+            )));
             return LT_INC_AND_CONTINUE;
         }
         1 => {
-            if ConditionMenu_UpdateMonExit(GetConditionGraphPtr(), &raw mut (*menu).monTransitionX)
-                != 0
+            if ConditionMenu_UpdateMonExit(
+                GetConditionGraphPtr().r(),
+                crate::global::Loan::to(crate::gl!(&menu.monTransitionX)),
+            ) != 0
             {
                 return 2;
             }
@@ -560,7 +539,9 @@ pub(crate) unsafe fn LoopedTask_ExitConditionGraphMenu(state: i32) -> u32 {
             if IsPaletteFadeActive() != 0 || MainMenuLoopedTaskIsBusy() != 0 {
                 return LT_PAUSE;
             }
-            FreeConditionSparkles((*menu).conditionSparkleSprites.as_mut_ptr());
+            FreeConditionSparkles(crate::global::Loan::to(crate::gl!(
+                &menu.conditionSparkleSprites[0]
+            )));
             HideBg(1);
             HideBg(2);
             HideBg(3);
@@ -570,11 +551,13 @@ pub(crate) unsafe fn LoopedTask_ExitConditionGraphMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_TransitionMons(state: i32) -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    let mut graph: *mut ConditionGraph = GetConditionGraphPtr();
+pub(crate) fn LoopedTask_TransitionMons(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    let mut graph: &crate::global::Global<ConditionGraph> = GetConditionGraphPtr().r();
     match state {
         0 => {
             LoadNextConditionMenuMonData(CONDITION_LOAD_MON_INFO);
@@ -586,7 +569,9 @@ pub(crate) unsafe fn LoopedTask_TransitionMons(state: i32) -> u32 {
         }
         2 => {
             LoadNextConditionMenuMonData(CONDITION_LOAD_MON_PIC);
-            DestroyConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+            DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &menu.conditionSparkleSprites[0]
+            )));
             return LT_INC_AND_CONTINUE;
         }
         3 => {
@@ -594,7 +579,9 @@ pub(crate) unsafe fn LoopedTask_TransitionMons(state: i32) -> u32 {
             return LT_INC_AND_CONTINUE;
         }
         4 => {
-            if MoveConditionMonOffscreen(&raw mut (*menu).monTransitionX) == 0 {
+            if MoveConditionMonOffscreen(crate::global::Loan::to(crate::gl!(&menu.monTransitionX)))
+                == 0
+            {
                 CreateConditionMonPic(GetConditionGraphMenuCurrentLoadIndex() as u8);
                 return LT_INC_AND_CONTINUE;
             }
@@ -632,17 +619,23 @@ pub(crate) unsafe fn LoopedTask_TransitionMons(state: i32) -> u32 {
             return LT_PAUSE;
         }
         9 => {
-            graph = GetConditionGraphPtr();
-            if ConditionMenu_UpdateMonEnter(graph, &raw mut (*menu).monTransitionX) == 0 {
-                ResetConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+            graph = GetConditionGraphPtr().r();
+            if ConditionMenu_UpdateMonEnter(
+                graph,
+                crate::global::Loan::to(crate::gl!(&menu.monTransitionX)),
+            ) == 0
+            {
+                ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                    &menu.conditionSparkleSprites[0]
+                )));
                 if IsConditionMenuSearchMode() != TRUE as u32
                     && GetConditionGraphCurrentListIndex() == GetMonListCount()
                 {
                     return LT_INC_AND_CONTINUE;
                 }
                 CreateConditionSparkleSprites(
-                    (*menu).conditionSparkleSprites.as_mut_ptr(),
-                    (*menu).monPicSpriteId,
+                    crate::global::Loan::to(crate::gl!(&menu.conditionSparkleSprites[0])),
+                    crate::gl!(menu.monPicSpriteId),
                     GetNumConditionMonSparkles(),
                 );
                 return LT_INC_AND_CONTINUE;
@@ -653,10 +646,12 @@ pub(crate) unsafe fn LoopedTask_TransitionMons(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_MoveCursorNoTransition(state: i32) -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+pub(crate) fn LoopedTask_MoveCursorNoTransition(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     match state {
         0 => {
             LoadNextConditionMenuMonData(CONDITION_LOAD_MON_INFO);
@@ -706,13 +701,17 @@ pub(crate) unsafe fn LoopedTask_MoveCursorNoTransition(state: i32) -> u32 {
             return LT_PAUSE;
         }
         8 => {
-            if ConditionMenu_UpdateMonEnter(GetConditionGraphPtr(), &raw mut (*menu).monTransitionX)
-                == 0
+            if ConditionMenu_UpdateMonEnter(
+                GetConditionGraphPtr().r(),
+                crate::global::Loan::to(crate::gl!(&menu.monTransitionX)),
+            ) == 0
             {
-                ResetConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+                ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                    &menu.conditionSparkleSprites[0]
+                )));
                 CreateConditionSparkleSprites(
-                    (*menu).conditionSparkleSprites.as_mut_ptr(),
-                    (*menu).monPicSpriteId,
+                    crate::global::Loan::to(crate::gl!(&menu.conditionSparkleSprites[0])),
+                    crate::gl!(menu.monPicSpriteId),
                     GetNumConditionMonSparkles(),
                 );
                 return LT_INC_AND_CONTINUE;
@@ -723,10 +722,12 @@ pub(crate) unsafe fn LoopedTask_MoveCursorNoTransition(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_SlideMonOut(state: i32) -> u32 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+pub(crate) fn LoopedTask_SlideMonOut(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     match state {
         0 => {
             LoadNextConditionMenuMonData(CONDITION_LOAD_MON_INFO);
@@ -738,12 +739,16 @@ pub(crate) unsafe fn LoopedTask_SlideMonOut(state: i32) -> u32 {
         }
         2 => {
             LoadNextConditionMenuMonData(CONDITION_LOAD_MON_PIC);
-            DestroyConditionSparkleSprites((*menu).conditionSparkleSprites.as_mut_ptr());
+            DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &menu.conditionSparkleSprites[0]
+            )));
             return LT_INC_AND_CONTINUE;
         }
         3 => {
-            if ConditionMenu_UpdateMonExit(GetConditionGraphPtr(), &raw mut (*menu).monTransitionX)
-                == 0
+            if ConditionMenu_UpdateMonExit(
+                GetConditionGraphPtr().r(),
+                crate::global::Loan::to(crate::gl!(&menu.monTransitionX)),
+            ) == 0
             {
                 return LT_INC_AND_CONTINUE;
             }
@@ -784,7 +789,7 @@ pub(crate) unsafe fn LoopedTask_SlideMonOut(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_OpenMonMarkingsWindow(state: i32) -> u32 {
+pub(crate) fn LoopedTask_OpenMonMarkingsWindow(state: i32) -> u32 {
     match state {
         0 => {
             OpenMonMarkingsMenu(TryGetMonMarkId(), 176, 32);
@@ -804,7 +809,7 @@ pub(crate) unsafe fn LoopedTask_OpenMonMarkingsWindow(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_CloseMonMarkingsWindow(state: i32) -> u32 {
+pub(crate) fn LoopedTask_CloseMonMarkingsWindow(state: i32) -> u32 {
     match state {
         0 => {
             FreeMonMarkingsMenu();
@@ -824,28 +829,31 @@ pub(crate) unsafe fn LoopedTask_CloseMonMarkingsWindow(state: i32) -> u32 {
     }
     LT_FINISH
 }
-unsafe fn UnusedPrintNumberString(dst: *mut u8, num: u16) -> *mut u8 {
-    let mut txtPtr: *mut u8 =
+fn UnusedPrintNumberString<'a>(
+    dst: crate::global::Loan<'a, u8>,
+    num: u16,
+) -> crate::global::Loan<'a, u8> {
+    let mut txtPtr: crate::global::Loan<'_, u8> =
         ConvertIntToDecimalStringN(dst, num as i32, STR_CONV_MODE_RIGHT_ALIGN, 4);
     txtPtr = StringCopy(
         txtPtr,
-        (*(&raw const crate::data::strings::gText_Number2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_Number2),
     );
     txtPtr
 }
-unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u8) -> u32 {
+fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u8) -> u32 {
     let mut text: CArray<u8, 32> = zeroed();
-    let mut str: *mut u8 = null_mut();
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     match mode {
         0 => {
-            FillWindowPixelBuffer((*menu).nameGenderWindowId, 0);
+            FillWindowPixelBuffer(crate::gl!(menu.nameGenderWindowId), 0);
             if IsConditionMenuSearchMode() == TRUE as u32 {
-                FillWindowPixelBuffer((*menu).listIndexWindowId, 0);
+                FillWindowPixelBuffer(crate::gl!(menu.listIndexWindowId), 0);
             }
         }
         1 => {
@@ -854,7 +862,7 @@ unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u
             {
                 str = GetConditionMonNameText(bufferIndex as u8);
                 AddTextPrinterParameterized(
-                    (*menu).nameGenderWindowId,
+                    crate::gl!(menu.nameGenderWindowId),
                     FONT_NORMAL,
                     str,
                     0,
@@ -868,7 +876,7 @@ unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u
             if IsConditionMenuSearchMode() == TRUE as u32 {
                 str = GetConditionMonLocationText(bufferIndex as u8);
                 AddTextPrinterParameterized(
-                    (*menu).nameGenderWindowId,
+                    crate::gl!(menu.nameGenderWindowId),
                     FONT_NORMAL,
                     str,
                     0,
@@ -882,30 +890,37 @@ unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u
                 text[3] = TEXT_COLOR_TRANSPARENT;
                 text[4] = TEXT_COLOR_LIGHT_BLUE;
                 StringCopy(
-                    &raw mut text[5],
-                    (*(&raw const crate::data::strings::gText_Number2).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::items(&mut text).at(5),
+                    crate::global::Rom::table(&crate::data::strings::gText_Number2),
                 );
                 AddTextPrinterParameterized(
-                    (*menu).listIndexWindowId,
+                    crate::gl!(menu.listIndexWindowId),
                     FONT_NORMAL,
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     4,
                     1,
                     0,
                     None,
                 );
                 ConvertIntToDecimalStringN(
-                    &raw mut text[5],
+                    unsafe {
+                        /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                        crate::global::Link::new(&raw mut text[5])
+                    },
                     GetConditionMonDataBuffer() as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     4,
                 );
                 AddTextPrinterParameterized(
-                    (*menu).listIndexWindowId,
+                    crate::gl!(menu.listIndexWindowId),
                     FONT_NORMAL,
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     28,
                     1,
                     0,
@@ -914,29 +929,29 @@ unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u
             }
         }
         3 => 'l2: {
-            let sw1: u8 = (*menu).windowModeState;
+            let sw1: u8 = crate::gl!(menu.windowModeState);
             let fall = false;
             if sw1 == 0 {
                 if winMode != 0 {
-                    CopyWindowToVram((*menu).nameGenderWindowId, COPYWIN_FULL);
+                    CopyWindowToVram(crate::gl!(menu.nameGenderWindowId), COPYWIN_FULL);
                 } else {
-                    CopyWindowToVram((*menu).nameGenderWindowId, COPYWIN_GFX);
+                    CopyWindowToVram(crate::gl!(menu.nameGenderWindowId), COPYWIN_GFX);
                 }
                 if IsConditionMenuSearchMode() == TRUE as u32 {
-                    (*menu).windowModeState += 1;
+                    crate::gl!(menu.windowModeState += 1);
                     return FALSE as u32;
                 } else {
-                    (*menu).windowModeState = 0;
+                    crate::gl!(menu.windowModeState = 0);
                     return TRUE as u32;
                 }
             }
             if fall || sw1 == 1 {
                 if winMode != 0 {
-                    CopyWindowToVram((*menu).listIndexWindowId, COPYWIN_FULL);
+                    CopyWindowToVram(crate::gl!(menu.listIndexWindowId), COPYWIN_FULL);
                 } else {
-                    CopyWindowToVram((*menu).listIndexWindowId, COPYWIN_GFX);
+                    CopyWindowToVram(crate::gl!(menu.listIndexWindowId), COPYWIN_GFX);
                 }
-                (*menu).windowModeState = 0;
+                crate::gl!(menu.windowModeState = 0);
                 return TRUE as u32;
             }
         }
@@ -944,115 +959,157 @@ unsafe fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u
     }
     FALSE as u32
 }
-unsafe fn CopyUnusedConditionWindowsToVram() {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    CopyWindowToVram((*menu).unusedWindowId1, COPYWIN_FULL);
-    CopyWindowToVram((*menu).unusedWindowId2, COPYWIN_FULL);
+fn CopyUnusedConditionWindowsToVram() {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    CopyWindowToVram(crate::gl!(menu.unusedWindowId1), COPYWIN_FULL);
+    CopyWindowToVram(crate::gl!(menu.unusedWindowId2), COPYWIN_FULL);
 }
-pub(crate) unsafe fn SpriteCB_PartyPokeball(sprite: *mut Sprite) {
-    if (*sprite).data[0] as i32 == GetConditionGraphCurrentListIndex() as i32 {
+pub(crate) fn SpriteCB_PartyPokeball(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[0]) as i32 == GetConditionGraphCurrentListIndex() as i32 {
         StartSpriteAnim(sprite, CONDITION_ICON_SELECTED);
     } else {
         StartSpriteAnim(sprite, CONDITION_ICON_UNSELECTED);
     }
 }
-pub unsafe fn HighlightCurrentPartyIndexPokeball(sprite: *mut Sprite) {
+pub fn HighlightCurrentPartyIndexPokeball(sprite: &crate::global::Global<Sprite>) {
     if GetConditionGraphCurrentListIndex() as i32 == GetMonListCount() as i32 - 1 {
-        (*sprite)
-            .oam
-            .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_BALL) as u16);
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_BALL) as u16)
+        );
     } else {
-        (*sprite)
-            .oam
-            .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL) as u16);
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL) as u16)
+        );
     }
 }
-pub unsafe fn MonMarkingsCallback(sprite: *mut Sprite) {
+pub fn MonMarkingsCallback(sprite: &crate::global::Global<Sprite>) {
     StartSpriteAnim(sprite, TryGetMonMarkId());
 }
-unsafe fn CreateMonMarkingsOrPokeballIndicators() {
+fn CreateMonMarkingsOrPokeballIndicators() {
     let mut sprSheets: CArray<SpriteSheet, 4> = zeroed();
     let mut sprTemplate: SpriteTemplate = zeroed();
     let mut sprPals: CArray<SpritePalette, 3> = zeroed();
     let mut sprSheet: SpriteSheet = zeroed();
-    let mut sprite: *mut Sprite = null_mut();
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
     let mut i: u16 = 0;
     let mut spriteId: u16 = 0;
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     LoadConditionSelectionIcons(
-        sprSheets.as_mut_ptr(),
-        &raw mut sprTemplate,
-        sprPals.as_mut_ptr(),
+        crate::global::Loan::items(&mut sprSheets),
+        crate::global::lend(&mut sprTemplate),
+        crate::global::Loan::items(&mut sprPals),
     );
     if IsConditionMenuSearchMode() == TRUE as u32 {
-        (*menu).marksMenu.baseTileTag = TAG_CONDITION_MARKINGS_MENU;
-        (*menu).marksMenu.basePaletteTag = TAG_CONDITION_MARKINGS_MENU;
-        InitMonMarkingsMenu(&raw mut (*menu).marksMenu);
+        crate::gl!(menu.marksMenu.baseTileTag = TAG_CONDITION_MARKINGS_MENU);
+        crate::gl!(menu.marksMenu.basePaletteTag = TAG_CONDITION_MARKINGS_MENU);
+        InitMonMarkingsMenu(crate::gl!(&menu.marksMenu));
         BufferMonMarkingsMenuTiles();
-        sprite = CreateMonMarkingAllCombosSprite(
+        sprite = (CreateMonMarkingAllCombosSprite(
             TAG_CONDITION_MON_MARKINGS,
             TAG_CONDITION_MON_MARKINGS,
-            sMonMarkings_Pal.as_ptr().cast_mut(),
-        );
-        (*sprite).oam.set_priority(3);
-        (*sprite).x = 192;
-        (*sprite).y = 32;
-        (*sprite).callback = Some(MonMarkingsCallback);
-        (*menu).monMarksSprite = sprite;
+            crate::global::Link::first(&sMonMarkings_Pal),
+        ))
+        .r();
+        crate::gl!(sprite.oam.set_priority(3));
+        crate::gl!(sprite.x = 192);
+        crate::gl!(sprite.y = 32);
+        crate::gl!(sprite.callback = Some(MonMarkingsCallback));
+        crate::gl!(menu.monMarksSprite = crate::global::Loan::to(sprite));
         PokenavFillPalette(
             IndexOfSpritePaletteTag(TAG_CONDITION_MON_MARKINGS) as u32,
             0,
         );
     } else {
-        LoadSpriteSheets(sprSheets.as_mut_ptr());
-        Pokenav_AllocAndLoadPalettes(sprPals.as_mut_ptr());
+        LoadSpriteSheets(crate::global::Loan::items(&mut sprSheets));
+        Pokenav_AllocAndLoadPalettes({
+            /* SAFETY: a local, which `Pokenav_AllocAndLoadPalettes` doesn't keep. */
+            crate::global::cell(sprPals.as_mut_ptr())
+        });
         i = 0;
         while (i as i32) < GetMonListCount() as i32 - 1 {
-            spriteId = CreateSprite(&raw mut sprTemplate, 226, i as i16 * 20 + 8, 0) as u16;
+            spriteId = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const sprTemplate)
+                },
+                226,
+                i as i16 * 20 + 8,
+                0,
+            ) as u16;
             if spriteId != MAX_SPRITES as u16 {
-                (*menu).partyPokeballSpriteIds[i] = spriteId as u8;
+                crate::gl!(menu.partyPokeballSpriteIds[i] = spriteId as u8);
                 crate::gl!(gSprites[spriteId].data[0] = i as i16);
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PartyPokeball));
             } else {
-                (*menu).partyPokeballSpriteIds[i] = SPRITE_NONE;
+                crate::gl!(menu.partyPokeballSpriteIds[i] = SPRITE_NONE);
             }
             i += 1;
         }
         sprTemplate.tileTag = TAG_CONDITION_BALL_PLACEHOLDER;
         sprTemplate.callback = Some(SpriteCallbackDummy);
         while i < PARTY_SIZE as u16 {
-            spriteId = CreateSprite(&raw mut sprTemplate, 230, i as i16 * 20 + 8, 0) as u16;
+            spriteId = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const sprTemplate)
+                },
+                230,
+                i as i16 * 20 + 8,
+                0,
+            ) as u16;
             if spriteId != MAX_SPRITES as u16 {
-                (*menu).partyPokeballSpriteIds[i] = spriteId as u8;
-                (*gSprites.as_ptr())[spriteId].oam.set_size(0);
+                crate::gl!(menu.partyPokeballSpriteIds[i] = spriteId as u8);
+                crate::gl!(gSprites[spriteId].oam.set_size(0));
             } else {
-                (*menu).partyPokeballSpriteIds[i] = SPRITE_NONE;
+                crate::gl!(menu.partyPokeballSpriteIds[i] = SPRITE_NONE);
             }
             i += 1;
         }
         sprTemplate.tileTag = TAG_CONDITION_CANCEL;
         sprTemplate.callback = Some(HighlightCurrentPartyIndexPokeball);
-        spriteId = CreateSprite(&raw mut sprTemplate, 222, i as i16 * 20 + 8, 0) as u16;
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const sprTemplate)
+            },
+            222,
+            i as i16 * 20 + 8,
+            0,
+        ) as u16;
         if spriteId != MAX_SPRITES as u16 {
-            (*menu).partyPokeballSpriteIds[i] = spriteId as u8;
-            (*gSprites.as_ptr())[spriteId].oam.set_shape(1);
-            (*gSprites.as_ptr())[spriteId].oam.set_size(2);
+            crate::gl!(menu.partyPokeballSpriteIds[i] = spriteId as u8);
+            crate::gl!(gSprites[spriteId].oam.set_shape(1));
+            crate::gl!(gSprites[spriteId].oam.set_size(2));
         } else {
-            (*menu).partyPokeballSpriteIds[i] = SPRITE_NONE;
+            crate::gl!(menu.partyPokeballSpriteIds[i] = SPRITE_NONE);
         }
     }
-    LoadConditionSparkle(&raw mut sprSheet, &raw mut sprPals[0]);
-    LoadSpriteSheet(&raw mut sprSheet);
-    sprPals[1].data = null_mut();
-    Pokenav_AllocAndLoadPalettes(sprPals.as_mut_ptr());
+    LoadConditionSparkle(crate::global::lend(&mut sprSheet), {
+        /* SAFETY: a local, which `LoadConditionSparkle` doesn't keep. */
+        crate::global::cell(&raw mut sprPals[0])
+    });
+    LoadSpriteSheet(crate::global::Loan::of(&mut sprSheet));
+    sprPals[1].data = crate::global::Link::NULL;
+    Pokenav_AllocAndLoadPalettes({
+        /* SAFETY: a local, which `Pokenav_AllocAndLoadPalettes` doesn't keep. */
+        crate::global::cell(sprPals.as_mut_ptr())
+    });
 }
-unsafe fn FreeConditionMenuGfx(menu: *mut Pokenav_ConditionMenuGfx) {
+fn FreeConditionMenuGfx(menu: &crate::global::Global<Pokenav_ConditionMenuGfx>) {
     if IsConditionMenuSearchMode() == TRUE as u32 {
-        DestroySprite((*menu).monMarksSprite);
+        DestroySprite(crate::gl!(menu.monMarksSprite).r());
         FreeSpriteTilesByTag(TAG_CONDITION_MARKINGS_MENU);
         FreeSpriteTilesByTag(TAG_CONDITION_MON_MARKINGS);
         FreeSpritePaletteByTag(TAG_CONDITION_MARKINGS_MENU);
@@ -1060,8 +1117,8 @@ unsafe fn FreeConditionMenuGfx(menu: *mut Pokenav_ConditionMenuGfx) {
     } else {
         for i in 0..7u8 {
             DestroySprite({
-                let gl_i0 = (*menu).partyPokeballSpriteIds[i];
-                crate::gl!(&raw gSprites[gl_i0])
+                let gl_i0 = crate::gl!(menu.partyPokeballSpriteIds[i]);
+                crate::gl!(&gSprites[gl_i0])
             });
         }
         FreeSpriteTilesByTag(TAG_CONDITION_BALL);
@@ -1070,24 +1127,26 @@ unsafe fn FreeConditionMenuGfx(menu: *mut Pokenav_ConditionMenuGfx) {
         FreeSpritePaletteByTag(TAG_CONDITION_BALL);
         FreeSpritePaletteByTag(TAG_CONDITION_CANCEL);
     }
-    if (*menu).monPicSpriteId != SPRITE_NONE {
+    if crate::gl!(menu.monPicSpriteId) != SPRITE_NONE {
         DestroySprite({
-            let gl_i1 = (*menu).monPicSpriteId;
-            crate::gl!(&raw gSprites[gl_i1])
+            let gl_i1 = crate::gl!(menu.monPicSpriteId);
+            crate::gl!(&gSprites[gl_i1])
         });
         FreeSpriteTilesByTag(TAG_CONDITION_MON);
         FreeSpritePaletteByTag(TAG_CONDITION_MON);
     }
 }
-pub unsafe fn FreeConditionGraphMenuSubstruct2() {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    RemoveWindow((*menu).nameGenderWindowId);
+pub fn FreeConditionGraphMenuSubstruct2() {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    RemoveWindow(crate::gl!(menu.nameGenderWindowId));
     if IsConditionMenuSearchMode() == TRUE as u32 {
-        RemoveWindow((*menu).listIndexWindowId);
-        RemoveWindow((*menu).unusedWindowId1);
-        RemoveWindow((*menu).unusedWindowId2);
+        RemoveWindow(crate::gl!(menu.listIndexWindowId));
+        RemoveWindow(crate::gl!(menu.unusedWindowId1));
+        RemoveWindow(crate::gl!(menu.unusedWindowId2));
     } else {
         SetLeftHeaderSpritesInvisibility();
     }
@@ -1096,110 +1155,141 @@ pub unsafe fn FreeConditionGraphMenuSubstruct2() {
     SetExitVBlank();
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX);
 }
-pub unsafe fn MonPicGfxSpriteCallback(sprite: *mut Sprite) {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    (*sprite).x = (*menu).monTransitionX + 38;
+pub fn MonPicGfxSpriteCallback(sprite: &crate::global::Global<Sprite>) {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    crate::gl!(sprite.x = crate::gl!(menu.monTransitionX) + 38);
 }
-unsafe fn CreateConditionMonPic(id: u8) {
+fn CreateConditionMonPic(id: u8) {
     let mut sprTemplate: SpriteTemplate = zeroed();
     let mut sprSheet: SpriteSheet = zeroed();
     let mut sprPal: SpritePalette = zeroed();
     let mut spriteId: u8 = 0;
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
-    if (*menu).monPicSpriteId == SPRITE_NONE {
-        LoadConditionMonPicTemplate(&raw mut sprSheet, &raw mut sprTemplate, &raw mut sprPal);
-        sprSheet.data = GetConditionMonPicGfx(id);
-        sprPal.data = GetConditionMonPal(id) as *mut u16;
-        (*menu).monPalIndex = LoadSpritePalette(&raw mut sprPal) as u16;
-        (*menu).monGfxTileStart = LoadSpriteSheet(&raw mut sprSheet);
-        spriteId = CreateSprite(&raw mut sprTemplate, 38, 104, 0);
-        (*menu).monPicSpriteId = spriteId;
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
+    if crate::gl!(menu.monPicSpriteId) == SPRITE_NONE {
+        LoadConditionMonPicTemplate(
+            crate::global::lend(&mut sprSheet),
+            crate::global::lend(&mut sprTemplate),
+            crate::global::lend(&mut sprPal),
+        );
+        sprSheet.data = GetConditionMonPicGfx(id).cast();
+        sprPal.data = GetConditionMonPal(id).cast();
+        crate::gl!(
+            menu.monPalIndex = LoadSpritePalette(crate::global::Loan::of(&mut sprPal)) as u16
+        );
+        crate::gl!(menu.monGfxTileStart = LoadSpriteSheet(crate::global::Loan::of(&mut sprSheet)));
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const sprTemplate)
+            },
+            38,
+            104,
+            0,
+        );
+        crate::gl!(menu.monPicSpriteId = spriteId);
         if spriteId == MAX_SPRITES {
             FreeSpriteTilesByTag(TAG_CONDITION_MON);
             FreeSpritePaletteByTag(TAG_CONDITION_MON);
-            (*menu).monPicSpriteId = SPRITE_NONE;
+            crate::gl!(menu.monPicSpriteId = SPRITE_NONE);
         } else {
-            (*menu).monPicSpriteId = spriteId;
+            crate::gl!(menu.monPicSpriteId = spriteId);
             {
-                let gl_i2 = (*menu).monPicSpriteId;
+                let gl_i2 = crate::gl!(menu.monPicSpriteId);
                 crate::gl!(gSprites[gl_i2].callback = Some(MonPicGfxSpriteCallback))
             };
-            (*menu).monGfxPtr =
-                ((VRAM as usize as *mut c_void as *mut u8).at(0x10000) as *mut c_void as *mut u8)
-                    .at((*menu).monGfxTileStart as i32 * 32) as *mut c_void;
-            (*menu).monPalIndex = 0x100 + (*menu).monPalIndex * 16;
+            crate::gl!(
+                menu.monGfxPtr = {
+                    crate::global::Link::<u8>::video(
+                        (((VRAM as usize as *mut c_void as *mut u8).at(0x10000) as *mut c_void
+                            as *mut u8)
+                            .at(crate::gl!(menu.monGfxTileStart) as i32 * 32))
+                            as usize,
+                    )
+                    .cast()
+                }
+            );
+            crate::gl!(menu.monPalIndex = 0x100 + crate::gl!(menu.monPalIndex) * 16);
         }
     } else {
         {
-            let mut _src: *mut c_void = GetConditionMonPicGfx(id);
-            let mut _dest: *mut c_void = (*menu).monGfxPtr;
+            let mut _src: crate::global::Loan<'_, u8> = GetConditionMonPicGfx(id);
+            let mut _dest: crate::global::Loan<'_, u8> = crate::gl!(menu.monGfxPtr);
             let mut _size: u32 = MON_PIC_SIZE as u32;
             {
                 {
                     {
-                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                        volatile_write(dmaRegs, _src as usize as u32);
-                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                        volatile_write(dmaRegs.at(2), 0x80000000 | (_size / 2));
+                        let dmaRegs: crate::global::Loan<'_, u32> =
+                            crate::global::Link::<u32>::io(67109076_);
+                        dmaRegs.write_volatile(_src.addr() as u32);
+                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                        (dmaRegs.at(2)).write_volatile(0x80000000 | (_size / 2));
                         let _ = (dmaRegs.at(2)).read_volatile();
                     }
                 }
             }
         }
-        LoadPalette(GetConditionMonPal(id), (*menu).monPalIndex, 32);
+        LoadPalette(GetConditionMonPal(id), crate::gl!(menu.monPalIndex), 32);
     }
 }
-pub(crate) unsafe fn VBlankCB_PokenavConditionGraph() {
-    let graph: *mut ConditionGraph = GetConditionGraphPtr();
+pub(crate) fn VBlankCB_PokenavConditionGraph() {
+    let graph: &crate::global::Global<ConditionGraph> = GetConditionGraphPtr().r();
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
     ConditionGraph_Draw(graph);
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-unsafe fn SetExitVBlank() {
+fn SetExitVBlank() {
     SetPokenavVBlankCallback();
 }
-unsafe fn ToggleGraphData(showBg: u8) {
+fn ToggleGraphData(showBg: u8) {
     if showBg != 0 {
         ShowBg(2);
     } else {
         HideBg(2);
     }
 }
-unsafe fn DoConditionGraphEnterTransition() {
-    let graph: *mut ConditionGraph = GetConditionGraphPtr();
+fn DoConditionGraphEnterTransition() {
+    let graph: &crate::global::Global<ConditionGraph> = GetConditionGraphPtr().r();
     let id: u8 = GetConditionGraphMenuCurrentLoadIndex() as u8;
     sInitialLoadId.set(id);
     ConditionGraph_SetNewPositions(
         graph,
-        (*graph).savedPositions[3].as_mut_ptr(),
-        (*graph).savedPositions[id].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&graph.savedPositions[3][0])),
+        crate::global::Loan::to(crate::gl!(&graph.savedPositions[id][0])),
     );
     ConditionGraph_TryUpdate(graph);
 }
-unsafe fn DoConditionGraphExitTransition() {
-    let graph: *mut ConditionGraph = GetConditionGraphPtr();
+fn DoConditionGraphExitTransition() {
+    let graph: &crate::global::Global<ConditionGraph> = GetConditionGraphPtr().r();
     if IsConditionMenuSearchMode() != 0
         || GetConditionGraphCurrentListIndex() as i32 != GetMonListCount() as i32 - 1
     {
         ConditionGraph_SetNewPositions(
             graph,
-            (*graph).savedPositions[GetConditionGraphMenuCurrentLoadIndex()].as_mut_ptr(),
-            (*graph).savedPositions[3].as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(
+                &graph.savedPositions[GetConditionGraphMenuCurrentLoadIndex()][0]
+            )),
+            crate::global::Loan::to(crate::gl!(&graph.savedPositions[3][0])),
         );
     }
 }
-pub unsafe fn GetMonMarkingsData() -> u8 {
-    let menu: *mut Pokenav_ConditionMenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX)
-            as *mut Pokenav_ConditionMenuGfx;
+pub fn GetMonMarkingsData() -> u8 {
+    let menu: &crate::global::Global<Pokenav_ConditionMenuGfx> =
+        crate::global::Link::<Pokenav_ConditionMenuGfx>::substruct(
+            POKENAV_SUBSTRUCT_CONDITION_GRAPH_MENU_GFX,
+        )
+        .r();
     if IsConditionMenuSearchMode() == 1 {
-        return (*menu).marksMenu.markings;
+        return crate::gl!(menu.marksMenu.markings);
     } else {
         return 0;
     }

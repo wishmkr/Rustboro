@@ -24,10 +24,11 @@ use crate::battle_main::{gBattlerPartyIndexes, gLastHitBy, gLastLandedMoves};
 use crate::battle_script_commands::{AI_CalcDmg, AI_TypeCalc, TypeCalc};
 use crate::battle_util::AbilityBattleEffects;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
-use crate::load_save::gSaveBlock1Ptr;
 use crate::pokemon::{GetItemEffectParamOffset, GetMonData2, gEnemyParty, gPlayerParty};
 use crate::random::Random;
 #[allow(unused_imports)]
@@ -36,21 +37,17 @@ use crate::util::gBitTable;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 
-unsafe fn ShouldSwitchIfPerishSong() -> u8 {
+fn ShouldSwitchIfPerishSong() -> u8 {
     if {
         let gl_i0 = gActiveBattler.get();
         crate::gl!(gStatuses3[gl_i0])
     } & STATUS3_PERISH_SONG
         != 0
-        && (*gDisableStructs.as_ptr())[gActiveBattler.get()].perishSongTimer() == 0
+        && crate::gl!(gDisableStructs[gActiveBattler.get()].perishSongTimer()) == 0
     {
-        *(*crate::gl!(gBattleStruct))
-            .AI_monToSwitchIntoId
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
             .at(gActiveBattler.get()) = PARTY_SIZE as u8;
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
         return TRUE;
@@ -62,11 +59,11 @@ unsafe fn ShouldSwitchIfPerishSong() -> u8 {
         0
     }
 }
-unsafe fn ShouldSwitchIfWonderGuard() -> u8 {
+fn ShouldSwitchIfWonderGuard() -> u8 {
     let mut moveFlags: u8 = 0;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
-    let mut party: *mut Pokemon = null_mut();
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     let mut r#move: u16 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0 {
         return FALSE;
@@ -114,19 +111,19 @@ unsafe fn ShouldSwitchIfWonderGuard() -> u8 {
         lastId = PARTY_SIZE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     for i in firstId..lastId {
         'l3: {
-            if GetMonData2(party.at(i), MON_DATA_HP) == 0 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_HP) == 0 {
                 break 'l3;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
                 break 'l3;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
                 break 'l3;
             }
             if i == ({
@@ -136,12 +133,12 @@ unsafe fn ShouldSwitchIfWonderGuard() -> u8 {
             {
                 break 'l3;
             }
-            GetMonData2(party.at(i), MON_DATA_SPECIES);
-            GetMonData2(party.at(i), MON_DATA_ABILITY_NUM);
+            GetMonData2((party.at(i)).r(), MON_DATA_SPECIES);
+            GetMonData2((party.at(i)).r(), MON_DATA_ABILITY_NUM);
             opposingBattler = GetBattlerAtPosition(opposingPosition);
             for j in 0..MAX_MON_MOVES {
                 'l5: {
-                    r#move = GetMonData2(party.at(i), MON_DATA_MOVE1 + j) as u16;
+                    r#move = GetMonData2((party.at(i)).r(), MON_DATA_MOVE1 + j) as u16;
                     if r#move == MOVE_NONE {
                         break 'l5;
                     }
@@ -151,10 +148,10 @@ unsafe fn ShouldSwitchIfWonderGuard() -> u8 {
                         crate::gl!(gBattleMons[opposingBattler].ability),
                     );
                     if moveFlags as i32 & 2 != 0 && Random() as i32 % 3 < 2 {
-                        *(*crate::gl!(gBattleStruct))
-                            .AI_monToSwitchIntoId
-                            .as_mut_ptr()
-                            .at(gActiveBattler.get()) = i as u8;
+                        *crate::global::Loan::to(crate::gl!(
+                            &(gBattleStruct.r()).AI_monToSwitchIntoId[0]
+                        ))
+                        .at(gActiveBattler.get()) = i as u8;
                         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
                         return TRUE;
                     }
@@ -164,13 +161,13 @@ unsafe fn ShouldSwitchIfWonderGuard() -> u8 {
     }
     FALSE
 }
-unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
+fn FindMonThatAbsorbsOpponentsMove() -> u8 {
     let mut battlerIn1: u8 = 0;
     let mut battlerIn2: u8 = 0;
     let mut absorbingTypeAbility: u8 = 0;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
-    let mut party: *mut Pokemon = null_mut();
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     if HasSuperEffectiveMoveAgainstOpponents(TRUE) != 0 && Random() as i32 % 3 != 0 {
         return FALSE;
     }
@@ -188,7 +185,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
     {
         return FALSE;
     }
-    if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i3 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i3])
     }]
@@ -200,7 +197,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0 {
         battlerIn1 = gActiveBattler.get();
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                 [GetBattlerAtPosition(GetBattlerPosition(gActiveBattler.get()) ^ 2)]
             != 0
         {
@@ -212,7 +209,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
         battlerIn1 = gActiveBattler.get();
         battlerIn2 = gActiveBattler.get();
     }
-    if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i4 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i4])
     }]
@@ -220,7 +217,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
         == TYPE_FIRE
     {
         absorbingTypeAbility = ABILITY_FLASH_FIRE;
-    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i5 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i5])
     }]
@@ -228,7 +225,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
         == TYPE_WATER
     {
         absorbingTypeAbility = ABILITY_WATER_ABSORB;
-    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i6 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i6])
     }]
@@ -259,20 +256,20 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
         lastId = PARTY_SIZE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     for i in firstId..lastId {
         'l1: {
             let mut monAbility: u8 = 0;
-            if GetMonData2(party.at(i), MON_DATA_HP) == 0 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_HP) == 0 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
                 break 'l1;
             }
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32 {
@@ -281,35 +278,33 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn2]) as i32 {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn1) as i32
             {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn2) as i32
             {
                 break 'l1;
             }
-            let species: u16 = GetMonData2(party.at(i), MON_DATA_SPECIES) as u16;
-            if GetMonData2(party.at(i), MON_DATA_ABILITY_NUM) != 0 {
-                monAbility = (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+            let species: u16 = GetMonData2((party.at(i)).r(), MON_DATA_SPECIES) as u16;
+            if GetMonData2((party.at(i)).r(), MON_DATA_ABILITY_NUM) != 0 {
+                monAbility = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .abilities[1];
             } else {
-                monAbility = (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+                monAbility = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .abilities[0];
             }
             if absorbingTypeAbility == monAbility && Random() as i32 & 1 != 0 {
-                *(*crate::gl!(gBattleStruct))
-                    .AI_monToSwitchIntoId
-                    .as_mut_ptr()
-                    .at(gActiveBattler.get()) = i as u8;
+                *crate::global::Loan::to(crate::gl!(
+                    &(gBattleStruct.r()).AI_monToSwitchIntoId[0]
+                ))
+                .at(gActiveBattler.get()) = i as u8;
                 BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
                 return TRUE;
             }
@@ -317,7 +312,7 @@ unsafe fn FindMonThatAbsorbsOpponentsMove() -> u8 {
     }
     FALSE
 }
-unsafe fn ShouldSwitchIfNaturalCure() -> u8 {
+fn ShouldSwitchIfNaturalCure() -> u8 {
     if ({
         let gl_i4 = gActiveBattler.get();
         crate::gl!(gBattleMons[gl_i4].status1)
@@ -355,13 +350,11 @@ unsafe fn ShouldSwitchIfNaturalCure() -> u8 {
         } == MOVE_UNAVAILABLE)
         && Random() as i32 & 1 != 0
     {
-        *(*crate::gl!(gBattleStruct))
-            .AI_monToSwitchIntoId
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
             .at(gActiveBattler.get()) = PARTY_SIZE as u8;
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
         return TRUE;
-    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i9 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i9])
     }]
@@ -369,9 +362,7 @@ unsafe fn ShouldSwitchIfNaturalCure() -> u8 {
         == 0
         && Random() as i32 & 1 != 0
     {
-        *(*crate::gl!(gBattleStruct))
-            .AI_monToSwitchIntoId
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
             .at(gActiveBattler.get()) = PARTY_SIZE as u8;
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
         return TRUE;
@@ -383,22 +374,20 @@ unsafe fn ShouldSwitchIfNaturalCure() -> u8 {
         return TRUE;
     }
     if Random() as i32 & 1 != 0 {
-        *(*crate::gl!(gBattleStruct))
-            .AI_monToSwitchIntoId
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
             .at(gActiveBattler.get()) = PARTY_SIZE as u8;
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
         return TRUE;
     }
     FALSE
 }
-unsafe fn HasSuperEffectiveMoveAgainstOpponents(noRng: u8) -> u8 {
+fn HasSuperEffectiveMoveAgainstOpponents(noRng: u8) -> u8 {
     let mut moveFlags: u8 = 0;
     let mut r#move: u16 = 0;
     let opposingPosition: u8 = GetBattlerPosition(gActiveBattler.get()) ^ 1;
     let mut opposingBattler: u8 = GetBattlerAtPosition(opposingPosition);
     if gAbsentBattlerFlags.get() as u32
-        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[opposingBattler]
+        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[opposingBattler]
         == 0
     {
         for i in 0..MAX_MON_MOVES {
@@ -431,7 +420,7 @@ unsafe fn HasSuperEffectiveMoveAgainstOpponents(noRng: u8) -> u8 {
     }
     opposingBattler = GetBattlerAtPosition(opposingPosition ^ 2);
     if gAbsentBattlerFlags.get() as u32
-        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[opposingBattler]
+        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[opposingBattler]
         == 0
     {
         for i in 0..MAX_MON_MOVES {
@@ -478,12 +467,12 @@ fn AreStatsRaised() -> u8 {
     }
     (buffedStatsValue > 3) as u8
 }
-unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 {
+fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 {
     let mut battlerIn1: u8 = 0;
     let mut battlerIn2: u8 = 0;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
-    let mut party: *mut Pokemon = null_mut();
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     let mut r#move: u16 = 0;
     let mut moveFlags: u8 = 0;
     if {
@@ -507,7 +496,7 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
     {
         return FALSE;
     }
-    if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[{
+    if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[{
         let gl_i13 = gActiveBattler.get();
         crate::gl!(gLastLandedMoves[gl_i13])
     }]
@@ -519,7 +508,7 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0 {
         battlerIn1 = gActiveBattler.get();
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                 [GetBattlerAtPosition(GetBattlerPosition(gActiveBattler.get()) ^ 2)]
             != 0
         {
@@ -544,20 +533,20 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
         lastId = PARTY_SIZE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     for i in firstId..lastId {
         'l1: {
             let mut monAbility: u8 = 0;
-            if GetMonData2(party.at(i), MON_DATA_HP) == 0 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_HP) == 0 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
                 break 'l1;
             }
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32 {
@@ -566,28 +555,26 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn2]) as i32 {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn1) as i32
             {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn2) as i32
             {
                 break 'l1;
             }
-            let species: u16 = GetMonData2(party.at(i), MON_DATA_SPECIES) as u16;
-            if GetMonData2(party.at(i), MON_DATA_ABILITY_NUM) != 0 {
-                monAbility = (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+            let species: u16 = GetMonData2((party.at(i)).r(), MON_DATA_SPECIES) as u16;
+            if GetMonData2((party.at(i)).r(), MON_DATA_ABILITY_NUM) != 0 {
+                monAbility = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .abilities[1];
             } else {
-                monAbility = (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+                monAbility = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .abilities[0];
             }
             moveFlags = AI_TypeCalc(
@@ -605,7 +592,7 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
                 };
                 for j in 0..MAX_MON_MOVES {
                     'l3: {
-                        r#move = GetMonData2(party.at(i), MON_DATA_MOVE1 + j) as u16;
+                        r#move = GetMonData2((party.at(i)).r(), MON_DATA_MOVE1 + j) as u16;
                         if r#move == 0 {
                             break 'l3;
                         }
@@ -617,10 +604,10 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
                         if moveFlags as i32 & MOVE_RESULT_SUPER_EFFECTIVE != 0
                             && rem_i32(Random() as i32, moduloPercent as i32) == 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_monToSwitchIntoId
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get()) = i as u8;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_monToSwitchIntoId[0]
+                            ))
+                            .at(gActiveBattler.get()) = i as u8;
                             BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
                             return TRUE;
                         }
@@ -631,16 +618,16 @@ unsafe fn FindMonWithFlagsAndSuperEffective(flags: u8, moduloPercent: u8) -> u8 
     }
     FALSE
 }
-unsafe fn ShouldSwitch() -> u8 {
+fn ShouldSwitch() -> u8 {
     let mut battlerIn1: u8 = 0;
     let mut battlerIn2: u8 = 0;
-    let mut activeBattlerPtr: *mut u8 = null_mut();
+    let mut activeBattlerPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
-    let mut party: *mut Pokemon = null_mut();
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     if ({
         let gl_i12 = *({
-            activeBattlerPtr = gActiveBattler.as_ptr();
+            activeBattlerPtr = crate::global::Loan::to(&gActiveBattler);
             activeBattlerPtr
         });
         crate::gl!(gBattleMons[gl_i12].status2)
@@ -682,7 +669,7 @@ unsafe fn ShouldSwitch() -> u8 {
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0 {
         battlerIn1 = *activeBattlerPtr;
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                 [GetBattlerAtPosition(GetBattlerPosition(*activeBattlerPtr) ^ 2)]
             != 0
         {
@@ -707,19 +694,19 @@ unsafe fn ShouldSwitch() -> u8 {
         lastId = PARTY_SIZE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     for i in firstId..lastId {
         'l1: {
-            if GetMonData2(party.at(i), MON_DATA_HP) == 0 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_HP) == 0 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_NONE as u32 {
                 break 'l1;
             }
-            if GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) == SPECIES_EGG {
                 break 'l1;
             }
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32 {
@@ -728,16 +715,12 @@ unsafe fn ShouldSwitch() -> u8 {
             if i == crate::gl!(gBattlerPartyIndexes[battlerIn2]) as i32 {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn1) as i32
             {
                 break 'l1;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn2) as i32
             {
                 break 'l1;
@@ -773,27 +756,25 @@ unsafe fn ShouldSwitch() -> u8 {
     }
     FALSE
 }
-pub unsafe fn AI_TrySwitchOrUseItem() {
-    let mut party: *mut Pokemon = null_mut();
+pub fn AI_TrySwitchOrUseItem() {
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     let mut battlerIn1: u8 = 0;
     let mut battlerIn2: u8 = 0;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
     let battlerIdentity: u8 = GetBattlerPosition(gActiveBattler.get());
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
         if ShouldSwitch() != 0 {
-            if *(*crate::gl!(gBattleStruct))
-                .AI_monToSwitchIntoId
-                .as_mut_ptr()
+            if *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
                 .at(gActiveBattler.get())
                 == PARTY_SIZE as u8
             {
-                let monToSwitchId: i32 = GetMostSuitableMonToSwitchInto() as i32;
+                let mut monToSwitchId: i32 = GetMostSuitableMonToSwitchInto() as i32;
                 if monToSwitchId == PARTY_SIZE {
                     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE == 0 {
                         battlerIn1 = GetBattlerAtPosition(battlerIdentity);
@@ -814,9 +795,10 @@ pub unsafe fn AI_TrySwitchOrUseItem() {
                         firstId = 0;
                         lastId = PARTY_SIZE;
                     }
-                    'l2: for monToSwitchId in firstId..lastId {
+                    monToSwitchId = firstId;
+                    'l2: while monToSwitchId < lastId {
                         'l1: {
-                            if GetMonData2(party.at(monToSwitchId), MON_DATA_HP) == 0 {
+                            if GetMonData2((party.at(monToSwitchId)).r(), MON_DATA_HP) == 0 {
                                 break 'l1;
                             }
                             if monToSwitchId == crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32
@@ -828,37 +810,35 @@ pub unsafe fn AI_TrySwitchOrUseItem() {
                                 break 'l1;
                             }
                             if monToSwitchId
-                                == *(*crate::gl!(gBattleStruct))
-                                    .monToSwitchIntoId
-                                    .as_mut_ptr()
-                                    .at(battlerIn1) as i32
+                                == *crate::global::Loan::to(crate::gl!(
+                                    &(gBattleStruct.r()).monToSwitchIntoId[0]
+                                ))
+                                .at(battlerIn1) as i32
                             {
                                 break 'l1;
                             }
                             if monToSwitchId
-                                == *(*crate::gl!(gBattleStruct))
-                                    .monToSwitchIntoId
-                                    .as_mut_ptr()
-                                    .at(battlerIn2) as i32
+                                == *crate::global::Loan::to(crate::gl!(
+                                    &(gBattleStruct.r()).monToSwitchIntoId[0]
+                                ))
+                                .at(battlerIn2) as i32
                             {
                                 break 'l1;
                             }
                             break 'l2;
                         }
+                        monToSwitchId += 1;
                     }
                 }
-                *(*crate::gl!(gBattleStruct))
-                    .AI_monToSwitchIntoId
-                    .as_mut_ptr()
-                    .at(gActiveBattler.get()) = monToSwitchId as u8;
+                *crate::global::Loan::to(crate::gl!(
+                    &(gBattleStruct.r()).AI_monToSwitchIntoId[0]
+                ))
+                .at(gActiveBattler.get()) = monToSwitchId as u8;
             }
-            *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
-                .at(gActiveBattler.get()) = *(*crate::gl!(gBattleStruct))
-                .AI_monToSwitchIntoId
-                .as_mut_ptr()
-                .at(gActiveBattler.get());
+            *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
+                .at(gActiveBattler.get()) =
+                *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_monToSwitchIntoId[0]))
+                    .at(gActiveBattler.get());
             return;
         } else if ShouldUseItem() != 0 {
             return;
@@ -870,44 +850,54 @@ pub unsafe fn AI_TrySwitchOrUseItem() {
         (gActiveBattler.get() as u16 ^ 1) << 8,
     );
 }
-unsafe fn ModulateByTypeEffectiveness(atkType: u8, defType1: u8, defType2: u8, var: *mut u8) {
+fn ModulateByTypeEffectiveness(
+    atkType: u8,
+    defType1: u8,
+    defType2: u8,
+    mut var: crate::global::Loan<'_, u8>,
+) {
     let mut i: i32 = 0;
-    while (*(&raw const crate::data::battle_main::gTypeEffectiveness).cast::<CArray<u8, 336>>())[i]
+    while (*crate::c::view::<CArray<u8, 336>, _>(&crate::data::battle_main::gTypeEffectiveness))[i]
         != TYPE_ENDTABLE
     {
-        if (*(&raw const crate::data::battle_main::gTypeEffectiveness).cast::<CArray<u8, 336>>())[i]
+        if (*crate::c::view::<CArray<u8, 336>, _>(&crate::data::battle_main::gTypeEffectiveness))[i]
             == TYPE_FORESIGHT
         {
             i += 3;
             continue;
-        } else if (*(&raw const crate::data::battle_main::gTypeEffectiveness)
-            .cast::<CArray<u8, 336>>())[i]
+        } else if (*crate::c::view::<CArray<u8, 336>, _>(
+            &crate::data::battle_main::gTypeEffectiveness,
+        ))[i]
             == atkType
         {
-            if (*(&raw const crate::data::battle_main::gTypeEffectiveness)
-                .cast::<CArray<u8, 336>>())[i + 1]
+            if (*crate::c::view::<CArray<u8, 336>, _>(
+                &crate::data::battle_main::gTypeEffectiveness,
+            ))[i + 1]
                 == defType1
             {
                 *var = (*var as i32
-                    * (*(&raw const crate::data::battle_main::gTypeEffectiveness)
-                        .cast::<CArray<u8, 336>>())[i + 2] as i32
+                    * (*crate::c::view::<CArray<u8, 336>, _>(
+                        &crate::data::battle_main::gTypeEffectiveness,
+                    ))[i + 2] as i32
                     / 10) as u8;
             }
-            if (*(&raw const crate::data::battle_main::gTypeEffectiveness)
-                .cast::<CArray<u8, 336>>())[i + 1]
+            if (*crate::c::view::<CArray<u8, 336>, _>(
+                &crate::data::battle_main::gTypeEffectiveness,
+            ))[i + 1]
                 == defType2
                 && defType1 != defType2
             {
                 *var = (*var as i32
-                    * (*(&raw const crate::data::battle_main::gTypeEffectiveness)
-                        .cast::<CArray<u8, 336>>())[i + 2] as i32
+                    * (*crate::c::view::<CArray<u8, 336>, _>(
+                        &crate::data::battle_main::gTypeEffectiveness,
+                    ))[i + 2] as i32
                     / 10) as u8;
             }
         }
         i += 3;
     }
 }
-pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
+pub fn GetMostSuitableMonToSwitchInto() -> u8 {
     let mut opposingBattler: u8 = 0;
     let mut bestDmg: u8 = 0;
     let mut bestMonId: u8 = 0;
@@ -915,18 +905,14 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
     let mut battlerIn2: u8 = 0;
     let mut firstId: i32 = 0;
     let mut lastId: i32 = 0;
-    let mut party: *mut Pokemon = null_mut();
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     let mut i: i32 = 0;
     let mut r#move: u16 = 0;
-    if *(*crate::gl!(gBattleStruct))
-        .monToSwitchIntoId
-        .as_mut_ptr()
+    if *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
         .at(gActiveBattler.get())
         != PARTY_SIZE as u8
     {
-        return *(*crate::gl!(gBattleStruct))
-            .monToSwitchIntoId
-            .as_mut_ptr()
+        return *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
             .at(gActiveBattler.get());
     }
     if gBattleTypeFlags.get() & BATTLE_TYPE_ARENA != 0 {
@@ -939,7 +925,7 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0 {
         battlerIn1 = gActiveBattler.get();
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                 [GetBattlerAtPosition(GetBattlerPosition(gActiveBattler.get()) ^ 2)]
             != 0
         {
@@ -949,7 +935,7 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
         }
         opposingBattler = Random() as u8 & BIT_FLANK;
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[opposingBattler]
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[opposingBattler]
             != 0
         {
             opposingBattler ^= BIT_FLANK;
@@ -972,9 +958,9 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
         lastId = PARTY_SIZE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     let mut invalidMons: u8 = 0;
     while invalidMons != 63 {
@@ -982,43 +968,43 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
         bestMonId = PARTY_SIZE as u8;
         i = firstId;
         while i < lastId {
-            let species: u16 = GetMonData2(party.at(i), MON_DATA_SPECIES) as u16;
+            let species: u16 = GetMonData2((party.at(i)).r(), MON_DATA_SPECIES) as u16;
             if species != SPECIES_NONE
-                && GetMonData2(party.at(i), MON_DATA_HP) != 0
-                && (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[i]
+                && GetMonData2((party.at(i)).r(), MON_DATA_HP) != 0
+                && (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[i]
                     & invalidMons as u32
                     == 0
                 && crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32 != i
                 && crate::gl!(gBattlerPartyIndexes[battlerIn2]) as i32 != i
-                && i != *(*crate::gl!(gBattleStruct))
-                    .monToSwitchIntoId
-                    .as_mut_ptr()
-                    .at(battlerIn1) as i32
-                && i != *(*crate::gl!(gBattleStruct))
-                    .monToSwitchIntoId
-                    .as_mut_ptr()
-                    .at(battlerIn2) as i32
+                && i != *crate::global::Loan::to(crate::gl!(
+                    &(gBattleStruct.r()).monToSwitchIntoId[0]
+                ))
+                .at(battlerIn1) as i32
+                && i != *crate::global::Loan::to(crate::gl!(
+                    &(gBattleStruct.r()).monToSwitchIntoId[0]
+                ))
+                .at(battlerIn2) as i32
             {
-                let type1: u8 =
-                    (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                        .cast::<CArray<SpeciesInfo, 0>>())[species]
-                        .types[0];
-                let type2: u8 =
-                    (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                        .cast::<CArray<SpeciesInfo, 0>>())[species]
-                        .types[1];
+                let type1: u8 = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
+                    .types[0];
+                let type2: u8 = (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
+                    .types[1];
                 let mut typeDmg: u8 = TYPE_MUL_NORMAL;
                 ModulateByTypeEffectiveness(
                     crate::gl!(gBattleMons[opposingBattler].types[0]),
                     type1,
                     type2,
-                    &raw mut typeDmg,
+                    crate::global::Loan::of(&mut typeDmg),
                 );
                 ModulateByTypeEffectiveness(
                     crate::gl!(gBattleMons[opposingBattler].types[1]),
                     type1,
                     type2,
-                    &raw mut typeDmg,
+                    crate::global::Loan::of(&mut typeDmg),
                 );
                 if bestDmg < typeDmg {
                     bestDmg = typeDmg;
@@ -1032,7 +1018,7 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
         if bestMonId != PARTY_SIZE as u8 {
             i = 0;
             while i < MAX_MON_MOVES {
-                r#move = GetMonData2(party.at(bestMonId), MON_DATA_MOVE1 + i) as u16;
+                r#move = GetMonData2((party.at(bestMonId)).r(), MON_DATA_MOVE1 + i) as u16;
                 if r#move != MOVE_NONE
                     && TypeCalc(r#move, gActiveBattler.get(), opposingBattler) as i32
                         & MOVE_RESULT_SUPER_EFFECTIVE
@@ -1051,7 +1037,7 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
         }
     }
     gDynamicBasePower.set(0);
-    (*crate::gl!(gBattleStruct)).dynamicMoveType = 0;
+    crate::gl!((gBattleStruct.r()).dynamicMoveType = 0);
     crate::gl!(gBattleScripting.dmgMultiplier = 1);
     gMoveResultFlags.set(0);
     gCritMultiplier.set(1);
@@ -1059,10 +1045,10 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
     bestMonId = PARTY_SIZE as u8;
     for i in firstId..lastId {
         'l4: {
-            if GetMonData2(party.at(i), MON_DATA_SPECIES) as u16 == SPECIES_NONE {
+            if GetMonData2((party.at(i)).r(), MON_DATA_SPECIES) as u16 == SPECIES_NONE {
                 break 'l4;
             }
-            if GetMonData2(party.at(i), MON_DATA_HP) == 0 {
+            if GetMonData2((party.at(i)).r(), MON_DATA_HP) == 0 {
                 break 'l4;
             }
             if crate::gl!(gBattlerPartyIndexes[battlerIn1]) as i32 == i {
@@ -1071,26 +1057,23 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
             if crate::gl!(gBattlerPartyIndexes[battlerIn2]) as i32 == i {
                 break 'l4;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn1) as i32
             {
                 break 'l4;
             }
-            if i == *(*crate::gl!(gBattleStruct))
-                .monToSwitchIntoId
-                .as_mut_ptr()
+            if i == *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).monToSwitchIntoId[0]))
                 .at(battlerIn2) as i32
             {
                 break 'l4;
             }
             for j in 0..MAX_MON_MOVES {
-                r#move = GetMonData2(party.at(i), MON_DATA_MOVE1 + j) as u16;
+                r#move = GetMonData2((party.at(i)).r(), MON_DATA_MOVE1 + j) as u16;
                 gBattleMoveDamage.set(0);
                 if r#move != MOVE_NONE
-                    && (*(&raw const crate::data::pokemon::gBattleMoves)
-                        .cast::<CArray<BattleMove, 0>>())[r#move]
+                    && (*crate::c::view::<CArray<BattleMove, 0>, _>(
+                        &crate::data::pokemon::gBattleMoves,
+                    ))[r#move]
                         .power
                         != 1
                 {
@@ -1106,7 +1089,7 @@ pub unsafe fn GetMostSuitableMonToSwitchInto() -> u8 {
     }
     bestMonId
 }
-unsafe fn GetAI_ItemType(itemId: u8, itemEffect: *mut u8) -> u8 {
+fn GetAI_ItemType(itemId: u8, itemEffect: crate::global::Loan<'_, u8>) -> u8 {
     if itemId == ITEM_FULL_RESTORE {
         return AI_ITEM_FULL_RESTORE;
     } else if *itemEffect.at(4) as i32 & 0x4 != 0 {
@@ -1125,8 +1108,8 @@ unsafe fn GetAI_ItemType(itemId: u8, itemEffect: *mut u8) -> u8 {
         0
     }
 }
-unsafe fn ShouldUseItem() -> u8 {
-    let mut party: *mut Pokemon = null_mut();
+fn ShouldUseItem() -> u8 {
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     let mut validMons: u8 = 0;
     let mut shouldUse: u8 = FALSE;
     if gBattleTypeFlags.get() & BATTLE_TYPE_INGAME_PARTNER != 0
@@ -1135,15 +1118,15 @@ unsafe fn ShouldUseItem() -> u8 {
         return FALSE;
     }
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     let mut i: i32 = 0;
     while i < PARTY_SIZE {
-        if GetMonData2(party.at(i), MON_DATA_HP) != 0
-            && GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE as u32
-            && GetMonData2(party.at(i), MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
+        if GetMonData2((party.at(i)).r(), MON_DATA_HP) != 0
+            && GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE as u32
+            && GetMonData2((party.at(i)).r(), MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
         {
             validMons += 1;
         }
@@ -1151,43 +1134,40 @@ unsafe fn ShouldUseItem() -> u8 {
     }
     for i in 0..MAX_TRAINER_ITEMS {
         'l2: {
-            let mut itemEffects: *mut u8 = null_mut();
+            let mut itemEffects: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
             let mut paramOffset: u8 = 0;
             let mut battlerSide: u8 = 0;
             if i != 0
                 && validMons as i32
-                    > (*(*crate::gl!(gBattleResources)).battleHistory).itemsNo as i32 - i + 1
+                    > crate::gl!((crate::gl!((gBattleResources.r()).battleHistory).r()).itemsNo)
+                        as i32
+                        - i
+                        + 1
             {
                 break 'l2;
             }
-            let item: u16 = (*(*crate::gl!(gBattleResources)).battleHistory).trainerItems[i];
+            let item: u16 =
+                crate::gl!((crate::gl!((gBattleResources.r()).battleHistory).r()).trainerItems[i]);
             if item == ITEM_NONE {
                 break 'l2;
             }
-            if (*(&raw const crate::data::pokemon::gItemEffectTable).cast::<CArray<*mut u8, 0>>())
+            if (*crate::c::view::<CArray<*mut u8, 0>, _>(&crate::data::pokemon::gItemEffectTable))
                 [item as i32 - ITEM_POTION]
                 .is_null()
             {
                 break 'l2;
             }
             if item == ITEM_ENIGMA_BERRY {
-                itemEffects = (*crate::gl!(gSaveBlock1Ptr))
-                    .enigmaBerry
-                    .itemEffect
-                    .as_mut_ptr();
+                itemEffects = crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).enigmaBerry.itemEffect[0]
+                ));
             } else {
-                itemEffects =
-                    (*(&raw const crate::data::pokemon::gItemEffectTable)
-                        .cast::<CArray<*mut u8, 0>>())[item as i32 - ITEM_POTION];
+                itemEffects = crate::pokemon::gItemEffectTable[item as i32 - ITEM_POTION];
             }
-            *(*crate::gl!(gBattleStruct))
-                .AI_itemType
-                .as_mut_ptr()
+            *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_itemType[0]))
                 .at(gActiveBattler.get() as i32 / 2) = GetAI_ItemType(item as u8, itemEffects);
             'l4: {
-                match *(*crate::gl!(gBattleStruct))
-                    .AI_itemType
-                    .as_mut_ptr()
+                match *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).AI_itemType[0]))
                     .at(gActiveBattler.get() as i32 / 2)
                 {
                     AI_ITEM_FULL_RESTORE => {
@@ -1247,10 +1227,10 @@ unsafe fn ShouldUseItem() -> u8 {
                         }
                     }
                     AI_ITEM_CURE_CONDITION => {
-                        *(*crate::gl!(gBattleStruct))
-                            .AI_itemFlags
-                            .as_mut_ptr()
-                            .at(gActiveBattler.get() as i32 / 2) = 0;
+                        *crate::global::Loan::to(crate::gl!(
+                            &(gBattleStruct.r()).AI_itemFlags[0]
+                        ))
+                        .at(gActiveBattler.get() as i32 / 2) = 0;
                         if *itemEffects.at(3) as i32 & ITEM3_SLEEP != 0
                             && ({
                                 let gl_i24 = gActiveBattler.get();
@@ -1258,10 +1238,10 @@ unsafe fn ShouldUseItem() -> u8 {
                             }) & STATUS1_SLEEP
                                 != 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 32;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 32;
                             shouldUse = TRUE;
                         }
                         if *itemEffects.at(3) as i32 & ITEM3_POISON != 0
@@ -1276,10 +1256,10 @@ unsafe fn ShouldUseItem() -> u8 {
                                 }) & STATUS1_TOXIC_POISON
                                     != 0)
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 16;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 16;
                             shouldUse = TRUE;
                         }
                         if *itemEffects.at(3) as i32 & ITEM3_BURN != 0
@@ -1289,10 +1269,10 @@ unsafe fn ShouldUseItem() -> u8 {
                             }) & STATUS1_BURN
                                 != 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 8;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 8;
                             shouldUse = TRUE;
                         }
                         if *itemEffects.at(3) as i32 & ITEM3_FREEZE != 0
@@ -1302,10 +1282,10 @@ unsafe fn ShouldUseItem() -> u8 {
                             }) & STATUS1_FREEZE
                                 != 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 4;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 4;
                             shouldUse = TRUE;
                         }
                         if *itemEffects.at(3) as i32 & ITEM3_PARALYSIS != 0
@@ -1315,10 +1295,10 @@ unsafe fn ShouldUseItem() -> u8 {
                             }) & STATUS1_PARALYSIS
                                 != 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 2;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 2;
                             shouldUse = TRUE;
                         }
                         if *itemEffects.at(3) as i32 & ITEM3_CONFUSION != 0
@@ -1328,18 +1308,18 @@ unsafe fn ShouldUseItem() -> u8 {
                             }) & STATUS2_CONFUSION
                                 != 0
                         {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 1;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 1;
                             shouldUse = TRUE;
                         }
                     }
                     AI_ITEM_X_STAT => {
-                        *(*crate::gl!(gBattleStruct))
-                            .AI_itemFlags
-                            .as_mut_ptr()
-                            .at(gActiveBattler.get() as i32 / 2) = 0;
+                        *crate::global::Loan::to(crate::gl!(
+                            &(gBattleStruct.r()).AI_itemFlags[0]
+                        ))
+                        .at(gActiveBattler.get() as i32 / 2) = 0;
                         if ({
                             let gl_i31 = gActiveBattler.get();
                             crate::gl!(gDisableStructs[gl_i31].isFirstTurn)
@@ -1348,40 +1328,40 @@ unsafe fn ShouldUseItem() -> u8 {
                             break 'l4;
                         }
                         if *itemEffects as i32 & ITEM0_X_ATTACK != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 1;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 1;
                         }
                         if *itemEffects.at(1) as i32 & ITEM1_X_DEFEND != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 2;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 2;
                         }
                         if *itemEffects.at(1) as i32 & ITEM1_X_SPEED != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 4;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 4;
                         }
                         if *itemEffects.at(2) as i32 & ITEM2_X_SPATK != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 8;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 8;
                         }
                         if *itemEffects.at(2) as i32 & ITEM2_X_ACCURACY != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 32;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 32;
                         }
                         if *itemEffects as i32 & ITEM0_DIRE_HIT != 0 {
-                            *(*crate::gl!(gBattleStruct))
-                                .AI_itemFlags
-                                .as_mut_ptr()
-                                .at(gActiveBattler.get() as i32 / 2) |= 128;
+                            *crate::global::Loan::to(crate::gl!(
+                                &(gBattleStruct.r()).AI_itemFlags[0]
+                            ))
+                            .at(gActiveBattler.get() as i32 / 2) |= 128;
                         }
                         shouldUse = TRUE;
                     }
@@ -1404,11 +1384,12 @@ unsafe fn ShouldUseItem() -> u8 {
             }
             if shouldUse != 0 {
                 BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_USE_ITEM, 0);
-                *(*crate::gl!(gBattleStruct))
-                    .chosenItem
-                    .as_mut_ptr()
+                *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).chosenItem[0]))
                     .at(gActiveBattler.get() as i32 / 2 * 2) = item as u8;
-                (*(*crate::gl!(gBattleResources)).battleHistory).trainerItems[i] = ITEM_NONE;
+                crate::gl!(
+                    (crate::gl!((gBattleResources.r()).battleHistory).r()).trainerItems[i] =
+                        ITEM_NONE
+                );
                 return shouldUse;
             }
         }

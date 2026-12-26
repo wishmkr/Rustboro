@@ -11,9 +11,12 @@ use core::mem::{offset_of, size_of};
 pub struct ApproachingTrainer {
     pub objectEventId: u8,
     pub radius: u8,
-    pub trainerScriptPtr: *mut u8,
+    pub trainerScriptPtr: crate::global::Link<u8>,
     pub taskId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ApproachingTrainer {}
 
 unsafe impl Sync for ApproachingTrainer {}
 

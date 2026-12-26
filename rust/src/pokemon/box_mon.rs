@@ -59,6 +59,9 @@ pub struct Substructs {
     pub misc: PokemonSubstruct3,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Substructs {}
+
 type Words = [u32; 12];
 
 impl Substructs {
@@ -186,7 +189,13 @@ impl BoxPokemon {
     pub fn nickname(&mut self, out: &mut [u8; POKEMON_NAME_LENGTH + 1]) {
         // SAFETY: `out` has room for the longest name (a Japanese one:
         // 2 + 5 + 2 characters and EOS).
-        unsafe { get_box_mon_data(self, MON_DATA_NICKNAME, out.as_mut_ptr()) };
+        unsafe {
+            get_box_mon_data(
+                self,
+                MON_DATA_NICKNAME,
+                crate::global::Link::new(out.as_mut_ptr()),
+            )
+        };
     }
 }
 
@@ -205,37 +214,42 @@ const MAX_IV_MASK: u32 = 31;
 
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *const u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1 as _).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *const u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::View<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0 as _)
 }
 
 /// Copies up to `max` characters of `name` to `data` at `at`, stopping at
 /// EOS if `stop_at_eos`; returns how many it copied.
 ///
-/// # Safety
+/// Relies on:
 /// `name` must be readable up to its EOS or `max`, and `data` must have
 /// room (or be null: the GBA ignores writes to address 0, which is where C
 /// writes for a call without a buffer).
-unsafe fn write_name(
-    data: *mut u8,
+fn write_name(
+    data: crate::global::Loan<'_, u8>,
     at: usize,
-    name: *const u8,
+    name: crate::global::View<'_, u8>,
     max: usize,
     stop_at_eos: bool,
 ) -> usize {
     let mut n = 0;
     while n < max {
-        let c = unsafe { *name.add(n) };
+        let c = { *name.at(n) };
         if stop_at_eos && c == EOS {
             break;
         }
         if !data.is_null() {
-            unsafe { *data.add(at + n) = c };
+            {
+                *data.add(at + n) = c
+            };
         }
         n += 1;
     }
@@ -245,13 +259,19 @@ unsafe fn write_name(
 /// C's `GetBoxMonData`: field `field` of `mon`. Name fields are copied to
 /// `data`, `MON_DATA_KNOWN_MOVES` reads a move list from it.
 ///
-/// # Safety
+/// Relies on:
 /// `data` must be what the field expects (see above), or null for the
 /// others.
-pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) -> u32 {
+pub fn get_box_mon_data(
+    mon: &mut BoxPokemon,
+    field: i32,
+    data: crate::global::Loan<'_, u8>,
+) -> u32 {
     let put = |i: usize, c: u8| {
         if !data.is_null() {
-            unsafe { *data.add(i) = c };
+            {
+                *data.add(i) = c
+            };
         }
     };
     if field <= MON_DATA_ENCRYPT_SEPARATOR {
@@ -261,13 +281,11 @@ pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) 
             MON_DATA_NICKNAME => {
                 if mon.isBadEgg() != 0 {
                     // SAFETY: the text ends in EOS within 10 characters.
-                    let n = unsafe {
+                    let n = {
                         write_name(
                             data,
                             0,
-                            (*(&raw const crate::data::battle_message::gText_BadEgg)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr(),
+                            crate::global::Rom::table(&crate::data::battle_message::gText_BadEgg),
                             POKEMON_NAME_LENGTH,
                             true,
                         )
@@ -276,25 +294,38 @@ pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) 
                     n as u32
                 } else if mon.isEgg() != 0 {
                     // SAFETY: data has room for a name (the caller's promise).
-                    unsafe {
-                        StringCopy(
-                            data,
-                            &raw const (*(&raw const crate::data::strings::gText_EggNickname)
-                                .cast::<u8>()),
-                        );
-                        u32::from(StringLength(data))
-                    }
+                    StringCopy(
+                        data,
+                        crate::global::Rom::of(crate::c::view::<u8, _>(
+                            &crate::data::strings::gText_EggNickname,
+                        )),
+                    );
+                    u32::from(StringLength(data.rom()))
                 } else if mon.language == LANGUAGE_JAPANESE {
                     put(0, EXT_CTRL_CODE_BEGIN);
                     put(1, EXT_CTRL_CODE_JPN);
-                    let n = unsafe { write_name(data, 2, mon.nickname.as_ptr(), 5, true) };
+                    let n = {
+                        write_name(
+                            data,
+                            2,
+                            crate::global::Loan::items(&mut mon.nickname).rom(),
+                            5,
+                            true,
+                        )
+                    };
                     put(2 + n, EXT_CTRL_CODE_BEGIN);
                     put(3 + n, EXT_CTRL_CODE_ENG);
                     put(4 + n, EOS);
                     (4 + n) as u32
                 } else {
-                    let n = unsafe {
-                        write_name(data, 0, mon.nickname.as_ptr(), POKEMON_NAME_LENGTH, false)
+                    let n = {
+                        write_name(
+                            data,
+                            0,
+                            crate::global::Loan::items(&mut mon.nickname).rom(),
+                            POKEMON_NAME_LENGTH,
+                            false,
+                        )
                     };
                     put(n, EOS);
                     n as u32
@@ -305,8 +336,15 @@ pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) 
             MON_DATA_SANITY_HAS_SPECIES => mon.hasSpecies().into(),
             MON_DATA_SANITY_IS_EGG => mon.isEgg().into(),
             MON_DATA_OT_NAME => {
-                let n =
-                    unsafe { write_name(data, 0, mon.otName.as_ptr(), PLAYER_NAME_LENGTH, false) };
+                let n = {
+                    write_name(
+                        data,
+                        0,
+                        crate::global::Loan::items(&mut mon.otName).rom(),
+                        PLAYER_NAME_LENGTH,
+                        false,
+                    )
+                };
                 put(n, EOS);
                 n as u32
             }
@@ -392,18 +430,26 @@ pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) 
         MON_DATA_KNOWN_MOVES if has_species && misc.isEgg() == 0 => {
             // `data` is a list of moves ending in MOVES_COUNT: a bit for each
             // one the Pokémon knows
-            let moves = data.cast::<u16>();
+            let moves = data.ptr().cast::<u16>();
             let mut known = 0;
             let mut i = 0;
             loop {
                 // SAFETY: the caller passes a MOVES_COUNT-terminated list.
-                let m = unsafe { *moves.add(i) };
+                let m = {
+                    unsafe {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        *moves.add(i)
+                    }
+                };
                 if m == MOVES_COUNT {
                     break known;
                 }
                 if attacks.moves.0.contains(&m) {
-                    known |= unsafe {
-                        (&*(&raw const crate::util::gBitTable).cast::<CArray<u32, 32>>())[i]
+                    known |= {
+                        unsafe {
+                            /* SAFETY: a pointer the game made itself, as in C. */
+                            (&*(&raw const crate::util::gBitTable).cast::<CArray<u32, 32>>())[i]
+                        }
                     };
                 }
                 i += 1;
@@ -454,11 +500,11 @@ pub unsafe fn get_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *mut u8) 
 /// C's `SetBoxMonData`: sets field `field` of `mon` from the bytes at `data`
 /// (little-endian for 16- and 32-bit fields, as C reads them).
 ///
-/// # Safety
+/// Relies on:
 /// `data` must hold as many bytes as the field needs.
-pub unsafe fn set_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *const u8) {
+pub fn set_box_mon_data(mon: &mut BoxPokemon, field: i32, data: crate::global::View<'_, u8>) {
     // SAFETY: the caller's promise.
-    let byte = |i: usize| unsafe { *data.add(i) };
+    let byte = |i: usize| *data.at(i);
     let u16_ = || u16::from(byte(0)) | u16::from(byte(1)) << 8;
     let u32_ = || {
         u32::from(byte(0))
@@ -575,18 +621,32 @@ pub unsafe fn set_box_mon_data(mon: &mut BoxPokemon, field: i32, data: *const u8
 // ------------------------------------------------------------------ C names
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetBoxMonData3(mon: *mut BoxPokemon, field: i32, data: *mut u8) -> u32 {
-    unsafe { get_box_mon_data(&mut *mon, field, data) }
+pub fn GetBoxMonData3(
+    mon: &crate::global::Global<BoxPokemon>,
+    field: i32,
+    data: crate::global::Loan<'_, u8>,
+) -> u32 {
+    get_box_mon_data(&mut *crate::global::Loan::to(mon), field, data)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetBoxMonData2(mon: *mut BoxPokemon, field: i32) -> u32 {
-    unsafe { get_box_mon_data(&mut *mon, field, core::ptr::null_mut()) }
+pub fn GetBoxMonData2(mon: &crate::global::Global<BoxPokemon>, field: i32) -> u32 {
+    {
+        get_box_mon_data(
+            &mut *crate::global::Loan::to(mon),
+            field,
+            crate::global::Link::NULL,
+        )
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetBoxMonData(mon: *mut BoxPokemon, field: i32, data: *const u8) {
-    unsafe { set_box_mon_data(&mut *mon, field, data) }
+pub fn SetBoxMonData(
+    mon: &crate::global::Global<BoxPokemon>,
+    field: i32,
+    data: crate::global::View<'_, u8>,
+) {
+    set_box_mon_data(&mut *crate::global::Loan::to(mon), field, data)
 }
 
 #[cfg(test)]
@@ -595,7 +655,7 @@ mod tests {
 
     fn blank_mon(personality: u32, ot_id: u32) -> BoxPokemon {
         // SAFETY: plain data; all zeroes is valid.
-        let mut mon: BoxPokemon = unsafe { core::mem::zeroed() };
+        let mut mon: BoxPokemon = crate::c::zeroed();
         mon.personality = personality;
         mon.otId = ot_id;
         // an all-zero Pokémon: encrypt zeroes with a matching checksum
@@ -609,24 +669,32 @@ mod tests {
         for personality in [0, 1, 7, 23, 24, 0xdead_beef] {
             let mut mon = blank_mon(personality, 0x1234_5678);
             unsafe {
-                set_box_mon_data(&mut mon, MON_DATA_SPECIES, 25u16.to_le_bytes().as_ptr());
-                set_box_mon_data(&mut mon, MON_DATA_EXP, 1_000_000u32.to_le_bytes().as_ptr());
-                set_box_mon_data(&mut mon, MON_DATA_MOVE3, 85u16.to_le_bytes().as_ptr());
-                set_box_mon_data(&mut mon, MON_DATA_ATK_IV, [31u8].as_ptr());
+                set_box_mon_data(&mut mon, MON_DATA_SPECIES, {
+                    crate::global::Rom::new(25u16.to_le_bytes().as_ptr())
+                });
+                set_box_mon_data(&mut mon, MON_DATA_EXP, {
+                    crate::global::Rom::new(1_000_000u32.to_le_bytes().as_ptr())
+                });
+                set_box_mon_data(&mut mon, MON_DATA_MOVE3, {
+                    crate::global::Rom::new(85u16.to_le_bytes().as_ptr())
+                });
+                set_box_mon_data(&mut mon, MON_DATA_ATK_IV, {
+                    crate::global::Rom::new([31u8].as_ptr())
+                });
                 assert_eq!(
-                    get_box_mon_data(&mut mon, MON_DATA_SPECIES, core::ptr::null_mut()),
+                    get_box_mon_data(&mut mon, MON_DATA_SPECIES, crate::global::Link::NULL),
                     25
                 );
                 assert_eq!(
-                    get_box_mon_data(&mut mon, MON_DATA_EXP, core::ptr::null_mut()),
+                    get_box_mon_data(&mut mon, MON_DATA_EXP, crate::global::Link::NULL),
                     1_000_000
                 );
                 assert_eq!(
-                    get_box_mon_data(&mut mon, MON_DATA_MOVE3, core::ptr::null_mut()),
+                    get_box_mon_data(&mut mon, MON_DATA_MOVE3, crate::global::Link::NULL),
                     85
                 );
                 assert_eq!(
-                    get_box_mon_data(&mut mon, MON_DATA_ATK_IV, core::ptr::null_mut()),
+                    get_box_mon_data(&mut mon, MON_DATA_ATK_IV, crate::global::Link::NULL),
                     31
                 );
             }
@@ -639,13 +707,12 @@ mod tests {
     fn a_wrong_checksum_makes_a_bad_egg() {
         let mut mon = blank_mon(5, 6);
         mon.checksum ^= 1;
-        let species =
-            unsafe { get_box_mon_data(&mut mon, MON_DATA_SPECIES, core::ptr::null_mut()) };
+        let species = { get_box_mon_data(&mut mon, MON_DATA_SPECIES, crate::global::Link::NULL) };
         assert_eq!(species, u32::from(SPECIES_EGG));
         assert_eq!(mon.isBadEgg(), 1);
         assert_eq!(mon.isEgg(), 1);
         assert_eq!(
-            unsafe { get_box_mon_data(&mut mon, MON_DATA_IS_EGG, core::ptr::null_mut()) },
+            { get_box_mon_data(&mut mon, MON_DATA_IS_EGG, crate::global::Link::NULL) },
             1
         );
     }

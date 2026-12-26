@@ -18,6 +18,7 @@
     unused_variables
 )]
 
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -27,7 +28,6 @@ use crate::international_string_util::ConvertInternationalPlayerName;
 use crate::list_menu::{
     AddScrollIndicatorArrowPairParameterized, ListMenuInit, gMultiuseListMenuTemplate,
 };
-use crate::load_save::gSaveBlock1Ptr;
 use crate::menu::{
     AddTextPrinterParameterized2, AddTextPrinterParameterized3, AddTextPrinterParameterized4,
     ClearStdWindowAndFrameToTransparent, CreateYesNoMenu, DrawStdFrameWithCustomTileAndPalette,
@@ -44,6 +44,10 @@ use crate::pokemon_storage_system::{
 };
 use crate::scanline_effect::ScanlineEffect_Clear;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SeekSpriteAnim;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::sprite::{FreeSpritePaletteByTag, FreeSpriteTilesByTag};
 use crate::string_util::{ConvertInternationalString, StringGet_Nickname};
@@ -51,116 +55,101 @@ use crate::text::{DeactivateAllTextPrinters, IsTextPrinterActive, RunTextPrinter
 use crate::text_window::LoadUserWindowBorderGfx;
 #[allow(unused_imports)]
 use crate::types::*;
+#[allow(unused_imports)]
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
+
+/// `gContestMoveTypeTextPointers`: texts, whose addresses the data file keeps as plain pointers.
+pub(crate) static gContestMoveTypeTextPointers: crate::c::Table<
+    crate::c::CArray<crate::global::Link<u8>, 5>,
+> = crate::c::Table((&raw const crate::data::contest::gContestMoveTypeTextPointers).cast());
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetMaxWidthInMenuTable` with this module's view of its types.
 #[inline]
-fn GetMaxWidthInMenuTable(a0: *mut MenuAction, a1: i32) -> i32 {
-    unsafe { crate::international_string_util::GetMaxWidthInMenuTable(a0 as _, a1) }
+fn GetMaxWidthInMenuTable(a0: crate::global::Loan<'_, MenuAction>, a1: i32) -> i32 {
+    crate::international_string_util::GetMaxWidthInMenuTable(a0.rom().cast(), a1)
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `LoadSpecialPokePic` with this module's view of its types.
 #[inline]
-fn LoadSpecialPokePic(a0: *mut CompressedSpriteSheet, a1: *mut c_void, a2: i32, a3: u32, a4: u8) {
-    unsafe {
-        crate::decompress::LoadSpecialPokePic(a0 as _, a1 as _, a2, a3, a4);
-    }
+fn LoadSpecialPokePic(
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+    a3: u32,
+    a4: u8,
+) {
+    crate::decompress::LoadSpecialPokePic(crate::global::View::of_cell(a0).cast(), a1, a2, a3, a4);
 }
 /// `ScanlineEffect_SetParams` with this module's view of its types.
 #[inline]
 fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
-    unsafe {
-        crate::scanline_effect::ScanlineEffect_SetParams(core::mem::transmute(a0));
-    }
-}
-/// `SeekSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn SeekSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::SeekSpriteAnim(a0 as _, a1);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
+    crate::scanline_effect::ScanlineEffect_SetParams(a0.into());
 }
 /// `StringCompare` with this module's view of its types.
 #[inline]
-unsafe fn StringCompare(a0: *mut u8, a1: *mut u8) -> i32 {
-    unsafe { crate::string_util::StringCompare(a0 as _, a1 as _) }
+fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>) -> i32 {
+    crate::string_util::StringCompare(a0.rom().cast(), a1.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopyPadded` with this module's view of its types.
 #[inline]
-unsafe fn StringCopyPadded(a0: *mut u8, a1: *mut u8, a2: u8, a3: u16) -> *mut u8 {
-    unsafe { crate::string_util::StringCopyPadded(a0 as _, a1 as _, a2, a3) as *mut u8 }
+fn StringCopyPadded<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+    a2: u8,
+    a3: u16,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopyPadded(a0 as _, a1.rom().cast(), a2, a3).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *mut u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::Loan<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sSparkleId: usize = 0;
@@ -171,7 +160,7 @@ const sMonSpriteId: usize = 4;
 const sNextSparkleSpriteId: usize = 5;
 // Data tables (translate with cdata.py): sWindowTemplates_MailboxMenu sPlayerNameTextColors sEmptyItemName sConditionGraphScanline sConditionToLineLength sMoveRelearnerWindowTemplates sMoveRelearnerYesNoMenuTemplate sMoveRelearnerMovesListTemplate sConditionPokeball_Gfx sConditionPokeballPlaceholder_Gfx sConditionSparkle_Gfx sConditionSparkle_Pal sOam_ConditionMonPic sOam_ConditionSelectionIcon sAnim_ConditionSelectionIcon_Selected sAnim_ConditionSelectionIcon_Unselected sAnims_ConditionSelectionIcon sOam_ConditionSparkle sAnim_ConditionSparkle sAnims_ConditionSparkle sSpriteTemplate_ConditionSparkle sConditionSparkleCoords sLvlUpStatStrings
 
-static sAnims_ConditionSelectionIcon: Table<CArray<*mut AnimCmd, 2>> =
+static sAnims_ConditionSelectionIcon: Table<CArray<crate::global::Rom<AnimCmd>, 2>> =
     Table((&raw const crate::data::menu_specialized::sAnims_ConditionSelectionIcon).cast());
 static sConditionGraphScanline: Table<ScanlineEffectParams> =
     Table((&raw const crate::data::menu_specialized::sConditionGraphScanline).cast());
@@ -189,7 +178,7 @@ static sConditionToLineLength: Table<CArray<u8, 256>> =
     Table((&raw const crate::data::menu_specialized::sConditionToLineLength).cast());
 static sEmptyItemName: Table<CArray<u8, 1>> =
     Table((&raw const crate::data::menu_specialized::sEmptyItemName).cast());
-static sLvlUpStatStrings: Table<CArray<*mut u8, 6>> =
+static sLvlUpStatStrings: Table<CArray<crate::global::Link<u8>, 6>> =
     Table((&raw const crate::data::menu_specialized::sLvlUpStatStrings).cast());
 static sMoveRelearnerMovesListTemplate: Table<ListMenuTemplate> =
     Table((&raw const crate::data::menu_specialized::sMoveRelearnerMovesListTemplate).cast());
@@ -210,50 +199,37 @@ static sWindowTemplates_MailboxMenu: Table<CArray<WindowTemplate, 3>> =
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMailboxWindowIds: crate::global::Global<Aligned<CArray<u8, 3>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMailboxList: crate::global::Global<*mut ListMenuItem> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMailboxList: crate::global::Slot<ListMenuItem> = crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn MailboxMenu_Alloc(count: u8) -> u8 {
-    crate::gl!(sMailboxList = Alloc((count as u32 + 1) * 8) as *mut ListMenuItem);
-    if (*sMailboxList.as_ptr()).is_null() {
+pub fn MailboxMenu_Alloc(count: u8) -> u8 {
+    sMailboxList.alloc((count as u32 + 1) * 8);
+    if sMailboxList.link().is_null() {
         return FALSE;
     }
     for i in 0..3u8 {
@@ -261,29 +237,35 @@ pub unsafe fn MailboxMenu_Alloc(count: u8) -> u8 {
     }
     TRUE
 }
-pub unsafe fn MailboxMenu_AddWindow(windowIdx: u8) -> u8 {
+pub fn MailboxMenu_AddWindow(windowIdx: u8) -> u8 {
     if crate::gl!(sMailboxWindowIds[windowIdx]) == WINDOW_NONE {
         if windowIdx == MAILBOXWIN_OPTIONS {
             let mut template: WindowTemplate = sWindowTemplates_MailboxMenu[windowIdx];
             template.width = GetMaxWidthInMenuTable(
-                (&raw const (*(&raw const crate::data::player_pc::gMailboxMailOptions)
-                    .cast::<CArray<MenuAction, 0>>())[0])
-                    .cast_mut(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        (&raw const (*crate::global::Rom::of(
+                            &crate::data::player_pc::gMailboxMailOptions,
+                        )
+                        .cast::<CArray<MenuAction, 0>>())[0])
+                            .cast_mut(),
+                    )
+                },
                 4,
             ) as u8;
-            crate::gl!(sMailboxWindowIds[windowIdx] = AddWindow(&raw mut template) as u8);
+            crate::gl!(sMailboxWindowIds[windowIdx] = AddWindow(&template) as u8);
         } else {
             crate::gl!(
                 sMailboxWindowIds[windowIdx] =
-                    AddWindow((&raw const sWindowTemplates_MailboxMenu[windowIdx]).cast_mut())
-                        as u8
+                    AddWindow(&sWindowTemplates_MailboxMenu[windowIdx]) as u8
             );
         }
         SetStandardWindowBorderStyle(crate::gl!(sMailboxWindowIds[windowIdx]), FALSE);
     }
     crate::gl!(sMailboxWindowIds[windowIdx])
 }
-pub unsafe fn MailboxMenu_RemoveWindow(windowIdx: u8) {
+pub fn MailboxMenu_RemoveWindow(windowIdx: u8) {
     ClearStdWindowAndFrameToTransparent(crate::gl!(sMailboxWindowIds[windowIdx]), FALSE);
     ClearWindowTilemap(crate::gl!(sMailboxWindowIds[windowIdx]));
     RemoveWindow(crate::gl!(sMailboxWindowIds[windowIdx]));
@@ -292,21 +274,21 @@ pub unsafe fn MailboxMenu_RemoveWindow(windowIdx: u8) {
 fn MailboxMenu_GetWindowId(windowIdx: u8) -> u8 {
     crate::gl!(sMailboxWindowIds[windowIdx])
 }
-pub(crate) unsafe fn MailboxMenu_ItemPrintFunc(windowId: u8, itemId: u32, y: u8) {
+pub(crate) fn MailboxMenu_ItemPrintFunc(windowId: u8, itemId: u32, y: u8) {
     let mut buffer: CArray<u8, 30> = zeroed();
     if itemId == LIST_CANCEL as u32 {
         return;
     }
     StringCopy(
-        buffer.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock1Ptr)).mail[PARTY_SIZE as u32 + itemId]
-            .playerName
-            .as_mut_ptr(),
+        crate::global::Loan::items(&mut buffer),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).mail[PARTY_SIZE as u32 + itemId].playerName[0]
+        )),
     );
-    ConvertInternationalPlayerName(buffer.as_mut_ptr());
-    let length: u16 = StringLength(buffer.as_mut_ptr());
+    ConvertInternationalPlayerName(crate::global::Loan::items(&mut buffer));
+    let length: u16 = StringLength(crate::global::Loan::items(&mut buffer));
     if length < 6 {
-        ConvertInternationalString(buffer.as_mut_ptr(), LANGUAGE_JAPANESE);
+        ConvertInternationalString(crate::global::Loan::items(&mut buffer), LANGUAGE_JAPANESE);
     }
     AddTextPrinterParameterized4(
         windowId,
@@ -315,91 +297,98 @@ pub(crate) unsafe fn MailboxMenu_ItemPrintFunc(windowId: u8, itemId: u32, y: u8)
         y,
         0,
         0,
-        sPlayerNameTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerNameTextColors),
         TEXT_SKIP_DRAW as i8,
-        buffer.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        },
     );
 }
-pub unsafe fn MailboxMenu_CreateList(page: *mut PlayerPCItemPageStruct) -> u8 {
+pub fn MailboxMenu_CreateList(page: &crate::global::Global<PlayerPCItemPageStruct>) -> u8 {
     let mut i: u16 = 0;
-    while i < (*page).count as u16 {
-        (*(*sMailboxList.as_ptr()).at(i)).name = sEmptyItemName.as_ptr().cast_mut();
-        (*(*sMailboxList.as_ptr()).at(i)).id = i as i32;
+    while i < crate::gl!(page.count) as u16 {
+        (*sMailboxList.link().at(i)).name = crate::global::Link::first(&sEmptyItemName);
+        (*sMailboxList.link().at(i)).id = i as i32;
         i += 1;
     }
-    (*(*sMailboxList.as_ptr()).at(i)).name = (*(&raw const crate::data::strings::gText_Cancel2)
-        .cast::<CArray<u8, 0>>())
-    .as_ptr()
-    .cast_mut();
-    (*(*sMailboxList.as_ptr()).at(i)).id = LIST_CANCEL;
-    crate::gl!(gMultiuseListMenuTemplate.items = crate::gl!(sMailboxList));
-    crate::gl!(gMultiuseListMenuTemplate.totalItems = (*page).count as u16 + 1);
+    (*sMailboxList.link().at(i)).name =
+        crate::global::Link::table(&crate::data::strings::gText_Cancel2);
+    (*sMailboxList.link().at(i)).id = LIST_CANCEL;
+    crate::gl!(gMultiuseListMenuTemplate.items = sMailboxList.link());
+    crate::gl!(gMultiuseListMenuTemplate.totalItems = crate::gl!(page.count) as u16 + 1);
     crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(sMailboxWindowIds[1]));
     crate::gl!(gMultiuseListMenuTemplate.header_X = 0);
     crate::gl!(gMultiuseListMenuTemplate.item_X = 8);
     crate::gl!(gMultiuseListMenuTemplate.cursor_X = 0);
     crate::gl!(gMultiuseListMenuTemplate.maxShowed = 8);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_upText_Y(9);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_cursorPal(2);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_fillValue(1);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_cursorShadowPal(3);
+    crate::gl!(gMultiuseListMenuTemplate.set_upText_Y(9));
+    crate::gl!(gMultiuseListMenuTemplate.set_cursorPal(2));
+    crate::gl!(gMultiuseListMenuTemplate.set_fillValue(1));
+    crate::gl!(gMultiuseListMenuTemplate.set_cursorShadowPal(3));
     crate::gl!(gMultiuseListMenuTemplate.moveCursorFunc = Some(MailboxMenu_MoveCursorFunc));
     crate::gl!(gMultiuseListMenuTemplate.itemPrintFunc = Some(MailboxMenu_ItemPrintFunc));
-    (*gMultiuseListMenuTemplate.as_ptr()).set_fontId(FONT_NORMAL);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_cursorKind(CURSOR_BLACK_ARROW);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_lettersSpacing(0);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_itemVerticalPadding(0);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_scrollMultiple(LIST_NO_MULTIPLE_SCROLL);
+    crate::gl!(gMultiuseListMenuTemplate.set_fontId(FONT_NORMAL));
+    crate::gl!(gMultiuseListMenuTemplate.set_cursorKind(CURSOR_BLACK_ARROW));
+    crate::gl!(gMultiuseListMenuTemplate.set_lettersSpacing(0));
+    crate::gl!(gMultiuseListMenuTemplate.set_itemVerticalPadding(0));
+    crate::gl!(gMultiuseListMenuTemplate.set_scrollMultiple(LIST_NO_MULTIPLE_SCROLL));
     ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
-        (*page).itemsAbove,
-        (*page).cursorPos,
+        crate::gl!(&gMultiuseListMenuTemplate),
+        crate::gl!(page.itemsAbove),
+        crate::gl!(page.cursorPos),
     )
 }
-pub(crate) unsafe fn MailboxMenu_MoveCursorFunc(itemIndex: i32, onInit: u8, list: *mut ListMenu) {
+pub(crate) fn MailboxMenu_MoveCursorFunc(
+    itemIndex: i32,
+    onInit: u8,
+    list: &crate::global::Global<ListMenu>,
+) {
     if onInit != TRUE {
         PlaySE(SE_SELECT);
     }
 }
-pub unsafe fn MailboxMenu_AddScrollArrows(page: *mut PlayerPCItemPageStruct) {
-    (*page).scrollIndicatorTaskId = AddScrollIndicatorArrowPairParameterized(
-        2,
-        0xC8,
-        12,
-        0x94,
-        (*page).count as i32 - (*page).pageItems as i32 + 1,
-        0x6E,
-        0x6E,
-        &raw mut (*page).itemsAbove,
+pub fn MailboxMenu_AddScrollArrows(page: crate::global::Ref<PlayerPCItemPageStruct>) {
+    crate::gl!(
+        page.scrollIndicatorTaskId = AddScrollIndicatorArrowPairParameterized(
+            2,
+            0xC8,
+            12,
+            0x94,
+            crate::gl!(page.count) as i32 - crate::gl!(page.pageItems) as i32 + 1,
+            0x6E,
+            0x6E,
+            crate::global::Loan::to(crate::gl!(&page.itemsAbove)),
+        )
     );
 }
-pub unsafe fn MailboxMenu_Free() {
-    Free(crate::gl!(sMailboxList) as *mut c_void);
+pub fn MailboxMenu_Free() {
+    Free(sMailboxList.link().cast());
 }
-pub unsafe fn ConditionGraph_Init(graph: *mut ConditionGraph) {
+pub fn ConditionGraph_Init(graph: &crate::global::Global<ConditionGraph>) {
     let mut i: u8 = 0;
     for j in 0..(CONDITION_COUNT as u8) {
         i = 0;
         while i < CONDITION_GRAPH_UPDATE_STEPS as u8 {
-            (*graph).newPositions[i][j].x = 0;
-            (*graph).newPositions[i][j].y = 0;
+            crate::gl!(graph.newPositions[i][j].x = 0);
+            crate::gl!(graph.newPositions[i][j].y = 0);
             i += 1;
         }
         for i in 0..CONDITION_GRAPH_LOAD_MAX {
-            (*graph).conditions[i][j] = 0;
-            (*graph).savedPositions[i][j].x = CONDITION_GRAPH_CENTER_X;
-            (*graph).savedPositions[i][j].y = CONDITION_GRAPH_CENTER_Y;
+            crate::gl!(graph.conditions[i][j] = 0);
+            crate::gl!(graph.savedPositions[i][j].x = CONDITION_GRAPH_CENTER_X);
+            crate::gl!(graph.savedPositions[i][j].y = CONDITION_GRAPH_CENTER_Y);
         }
-        (*graph).curPositions[j].x = 0;
-        (*graph).curPositions[j].y = 0;
+        crate::gl!(graph.curPositions[j].x = 0);
+        crate::gl!(graph.curPositions[j].y = 0);
     }
-    (*graph).needsDraw = FALSE;
-    (*graph).updateCounter = 0;
+    crate::gl!(graph.needsDraw = FALSE);
+    crate::gl!(graph.updateCounter = 0);
 }
-pub unsafe fn ConditionGraph_SetNewPositions(
-    graph: *mut ConditionGraph,
-    old: *mut UCoords16,
-    new: *mut UCoords16,
+pub fn ConditionGraph_SetNewPositions(
+    graph: &crate::global::Global<ConditionGraph>,
+    old: crate::global::Loan<'_, UCoords16>,
+    new: crate::global::Loan<'_, UCoords16>,
 ) {
     let mut j: u16 = 0;
     let mut coord: i32 = 0;
@@ -409,29 +398,33 @@ pub unsafe fn ConditionGraph_SetNewPositions(
         increment = (((*new.at(i)).x as i32 - (*old.at(i)).x as i32) << 8) / 10;
         j = 0;
         while j < 9 {
-            (*graph).newPositions[j][i].x = (coord >> 8) as u16 + ((coord >> 7) as u16 & 1);
+            crate::gl!(
+                graph.newPositions[j][i].x = (coord >> 8) as u16 + ((coord >> 7) as u16 & 1)
+            );
             coord += increment;
             j += 1;
         }
-        (*graph).newPositions[j][i].x = (*new.at(i)).x;
+        crate::gl!(graph.newPositions[j][i].x = (*new.at(i)).x);
         coord = ((*old.at(i)).y as i32) << 8;
         increment = (((*new.at(i)).y as i32 - (*old.at(i)).y as i32) << 8) / 10;
         j = 0;
         while j < 9 {
-            (*graph).newPositions[j][i].y = (coord >> 8) as u16 + ((coord >> 7) as u16 & 1);
+            crate::gl!(
+                graph.newPositions[j][i].y = (coord >> 8) as u16 + ((coord >> 7) as u16 & 1)
+            );
             coord += increment;
             j += 1;
         }
-        (*graph).newPositions[j][i].y = (*new.at(i)).y;
+        crate::gl!(graph.newPositions[j][i].y = (*new.at(i)).y);
     }
-    (*graph).updateCounter = 0;
+    crate::gl!(graph.updateCounter = 0);
 }
-pub unsafe fn ConditionGraph_TryUpdate(graph: *mut ConditionGraph) -> u8 {
-    if (*graph).updateCounter < CONDITION_GRAPH_UPDATE_STEPS {
+pub fn ConditionGraph_TryUpdate(graph: &crate::global::Global<ConditionGraph>) -> u8 {
+    if crate::gl!(graph.updateCounter) < CONDITION_GRAPH_UPDATE_STEPS {
         ConditionGraph_Update(graph);
         return (({
-            (*graph).updateCounter += 1;
-            (*graph).updateCounter
+            crate::gl!(graph.updateCounter += 1);
+            crate::gl!(graph.updateCounter)
         }) != CONDITION_GRAPH_UPDATE_STEPS) as u8;
     } else {
         return FALSE;
@@ -441,21 +434,21 @@ pub unsafe fn ConditionGraph_TryUpdate(graph: *mut ConditionGraph) -> u8 {
         0
     }
 }
-pub unsafe fn ConditionGraph_InitResetScanline(graph: *mut ConditionGraph) {
-    (*graph).scanlineResetState = 0;
+pub fn ConditionGraph_InitResetScanline(graph: &crate::global::Global<ConditionGraph>) {
+    crate::gl!(graph.scanlineResetState = 0);
 }
-pub unsafe fn ConditionGraph_ResetScanline(graph: *mut ConditionGraph) -> u8 {
+pub fn ConditionGraph_ResetScanline(graph: &crate::global::Global<ConditionGraph>) -> u8 {
     let mut params: ScanlineEffectParams = zeroed();
-    match (*graph).scanlineResetState {
+    match crate::gl!(graph.scanlineResetState) {
         0 => {
             ScanlineEffect_Clear();
-            (*graph).scanlineResetState += 1;
+            crate::gl!(graph.scanlineResetState += 1);
             return TRUE;
         }
         1 => {
             params = *sConditionGraphScanline;
             ScanlineEffect_SetParams(params);
-            (*graph).scanlineResetState += 1;
+            crate::gl!(graph.scanlineResetState += 1);
             return FALSE;
         }
         _ => {
@@ -467,43 +460,47 @@ pub unsafe fn ConditionGraph_ResetScanline(graph: *mut ConditionGraph) -> u8 {
         0
     }
 }
-pub unsafe fn ConditionGraph_Draw(graph: *mut ConditionGraph) {
-    if (*graph).needsDraw == 0 {
+pub fn ConditionGraph_Draw(graph: &crate::global::Global<ConditionGraph>) {
+    if crate::gl!(graph.needsDraw) == 0 {
         return;
     }
     ConditionGraph_CalcRightHalf(graph);
     ConditionGraph_CalcLeftHalf(graph);
     for i in 0..CONDITION_GRAPH_HEIGHT {
-        (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[1][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2] = {
-            (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2] =
-                (*graph).scanlineRight[i][0] << 8 | (*graph).scanlineRight[i][1];
-            (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2]
+        (*crate::global::Loan::to(
+            crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+        )
+        .cast::<CArray<CArray<u16, 960>, 2>>())[1][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2] = {
+            (*crate::global::Loan::to(
+                crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+            )
+            .cast::<CArray<CArray<u16, 960>, 2>>())[0]
+                [(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2] =
+                crate::gl!(graph.scanlineRight[i][0]) << 8 | crate::gl!(graph.scanlineRight[i][1]);
+            crate::gl!(
+                (crate::global::scanline_buffers())[0][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2]
+            )
         };
-        (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[1][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1] = {
-            (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1] =
-                (*graph).scanlineLeft[i][0] << 8 | (*graph).scanlineLeft[i][1];
-            (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0][(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1]
+        (*crate::global::Loan::to(
+            crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+        )
+        .cast::<CArray<CArray<u16, 960>, 2>>())[1]
+            [(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1] = {
+            (*crate::global::Loan::to(
+                crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+            )
+            .cast::<CArray<CArray<u16, 960>, 2>>())[0]
+                [(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1] =
+                crate::gl!(graph.scanlineLeft[i][0]) << 8 | crate::gl!(graph.scanlineLeft[i][1]);
+            crate::gl!(
+                (crate::global::scanline_buffers())[0]
+                    [(i as i32 + CONDITION_GRAPH_TOP_Y - 1) * 2 + 1]
+            )
         };
     }
-    (*graph).needsDraw = FALSE;
+    crate::gl!(graph.needsDraw = FALSE);
 }
-pub unsafe fn ConditionGraph_InitWindow(mut bg: u8) {
+pub fn ConditionGraph_InitWindow(mut bg: u8) {
     if bg >= NUM_BACKGROUNDS {
         bg = 0;
     }
@@ -515,45 +512,48 @@ pub unsafe fn ConditionGraph_InitWindow(mut bg: u8) {
     SetGpuReg(REG_OFFSET_WININ, 16191);
     SetGpuReg(REG_OFFSET_WINOUT, flags as u16);
 }
-pub unsafe fn ConditionGraph_Update(graph: *mut ConditionGraph) {
+pub fn ConditionGraph_Update(graph: &crate::global::Global<ConditionGraph>) {
     for i in 0..CONDITION_COUNT {
-        (*graph).curPositions[i] = (*graph).newPositions[(*graph).updateCounter][i];
+        crate::gl!(
+            graph.curPositions[i] =
+                crate::gl!(graph.newPositions[crate::gl!(graph.updateCounter)][i])
+        );
     }
-    (*graph).needsDraw = TRUE;
+    crate::gl!(graph.needsDraw = TRUE);
 }
-unsafe fn ConditionGraph_CalcLine(
-    graph: *mut ConditionGraph,
-    mut scanline: *mut u16,
-    pos1: *mut UCoords16,
-    pos2: *mut UCoords16,
+fn ConditionGraph_CalcLine(
+    graph: &crate::global::Global<ConditionGraph>,
+    mut scanline: crate::global::Loan<'_, u16>,
+    pos1: &crate::global::Global<UCoords16>,
+    pos2: &crate::global::Global<UCoords16>,
     dir: u8,
-    mut overflowScanline: *mut u16,
+    mut overflowScanline: crate::global::Loan<'_, u16>,
 ) {
     let mut i: u16 = 0;
     let mut height: u16 = 0;
     let mut top: u16 = 0;
     let mut bottom: u16 = 0;
     let mut x2: u16 = 0;
-    let mut ptr: *mut u16 = null_mut();
+    let mut ptr: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut x: i32 = 0;
     let mut xIncrement: i32 = 0;
-    if (*pos1).y < (*pos2).y {
-        top = (*pos1).y;
-        bottom = (*pos2).y;
-        x = ((*pos1).x as i32) << 10;
-        x2 = (*pos2).x;
+    if crate::gl!(pos1.y) < crate::gl!(pos2.y) {
+        top = crate::gl!(pos1.y);
+        bottom = crate::gl!(pos2.y);
+        x = (crate::gl!(pos1.x) as i32) << 10;
+        x2 = crate::gl!(pos2.x);
         height = bottom - top;
         if height != 0 {
-            xIncrement = div_i32((x2 as i32 - (*pos1).x as i32) << 10, height as i32);
+            xIncrement = div_i32((x2 as i32 - crate::gl!(pos1.x) as i32) << 10, height as i32);
         }
     } else {
-        bottom = (*pos1).y;
-        top = (*pos2).y;
-        x = ((*pos2).x as i32) << 10;
-        x2 = (*pos1).x;
+        bottom = crate::gl!(pos1.y);
+        top = crate::gl!(pos2.y);
+        x = (crate::gl!(pos2.x) as i32) << 10;
+        x2 = crate::gl!(pos1.x);
         height = bottom - top;
         if height != 0 {
-            xIncrement = div_i32((x2 as i32 - (*pos2).x as i32) << 10, height as i32);
+            xIncrement = div_i32((x2 as i32 - crate::gl!(pos2.x) as i32) << 10, height as i32);
         }
     }
     height += 1;
@@ -577,8 +577,8 @@ unsafe fn ConditionGraph_CalcLine(
             overflowScanline = overflowScanline.at(2);
             i += 1;
         }
-        (*graph).bottom = top + i;
-        scanline = scanline.at(((*graph).bottom as i32 - CONDITION_GRAPH_TOP_Y) * 2);
+        crate::gl!(graph.bottom = top + i);
+        scanline = scanline.at((crate::gl!(graph.bottom) as i32 - CONDITION_GRAPH_TOP_Y) * 2);
         while i < height {
             *scanline.at(dir) = (x >> 10) as u16 + ((x >> 9) as u16 & 1) + dir as u16;
             x += xIncrement;
@@ -599,9 +599,9 @@ unsafe fn ConditionGraph_CalcLine(
             scanline = scanline.at(2);
             i += 1;
         }
-        (*graph).bottom = top + i;
+        crate::gl!(graph.bottom = top + i);
         overflowScanline =
-            overflowScanline.at(((*graph).bottom as i32 - CONDITION_GRAPH_TOP_Y) * 2);
+            overflowScanline.at((crate::gl!(graph.bottom) as i32 - CONDITION_GRAPH_TOP_Y) * 2);
         while i < height {
             *overflowScanline.at(dir) = (x >> 10) as u16 + ((x >> 9) as u16 & 1) + dir as u16;
             x += xIncrement;
@@ -610,147 +610,155 @@ unsafe fn ConditionGraph_CalcLine(
         }
         ptr = overflowScanline.at(-2);
     } else {
-        (*graph).bottom = top;
+        crate::gl!(graph.bottom = top);
         scanline = scanline.at((top as i32 - CONDITION_GRAPH_TOP_Y) * 2);
         overflowScanline = overflowScanline.at((top as i32 - CONDITION_GRAPH_TOP_Y) * 2);
-        *scanline.at(1) = (*pos1).x + 1;
-        *overflowScanline = (*pos2).x;
+        *scanline.at(1) = crate::gl!(pos1.x) + 1;
+        *overflowScanline = crate::gl!(pos2.x);
         *overflowScanline.at(1) = CONDITION_GRAPH_CENTER_X;
         return;
     }
     *ptr.at(dir) = dir as u16 + x2;
 }
-unsafe fn ConditionGraph_CalcRightHalf(graph: *mut ConditionGraph) {
+fn ConditionGraph_CalcRightHalf(graph: &crate::global::Global<ConditionGraph>) {
     let mut y: u16 = 0;
     let mut bottom: u16 = 0;
-    if (*graph).curPositions[0].y < (*graph).curPositions[1].y {
-        y = (*graph).curPositions[0].y;
+    if crate::gl!(graph.curPositions[0].y) < crate::gl!(graph.curPositions[1].y) {
+        y = crate::gl!(graph.curPositions[0].y);
         ConditionGraph_CalcLine(
             graph,
-            (*graph).scanlineRight[0].as_mut_ptr(),
-            &raw mut (*graph).curPositions[0],
-            &raw mut (*graph).curPositions[1],
+            crate::global::Loan::to(crate::gl!(&graph.scanlineRight[0][0])),
+            crate::gl!(&graph.curPositions[0]),
+            crate::gl!(&graph.curPositions[1]),
             TRUE,
-            null_mut(),
+            crate::global::Link::NULL,
         );
     } else {
-        y = (*graph).curPositions[1].y;
+        y = crate::gl!(graph.curPositions[1].y);
         ConditionGraph_CalcLine(
             graph,
-            (*graph).scanlineRight[0].as_mut_ptr(),
-            &raw mut (*graph).curPositions[1],
-            &raw mut (*graph).curPositions[0],
+            crate::global::Loan::to(crate::gl!(&graph.scanlineRight[0][0])),
+            crate::gl!(&graph.curPositions[1]),
+            crate::gl!(&graph.curPositions[0]),
             0,
-            null_mut(),
+            crate::global::Link::NULL,
         );
     }
     ConditionGraph_CalcLine(
         graph,
-        (*graph).scanlineRight[0].as_mut_ptr(),
-        &raw mut (*graph).curPositions[1],
-        &raw mut (*graph).curPositions[2],
+        crate::global::Loan::to(crate::gl!(&graph.scanlineRight[0][0])),
+        crate::gl!(&graph.curPositions[1]),
+        crate::gl!(&graph.curPositions[2]),
         TRUE,
-        null_mut(),
+        crate::global::Link::NULL,
     );
-    let mut i: u16 = ((*graph).curPositions[2].y <= (*graph).curPositions[3].y) as u16;
+    let mut i: u16 =
+        (crate::gl!(graph.curPositions[2].y) <= crate::gl!(graph.curPositions[3].y)) as u16;
     ConditionGraph_CalcLine(
         graph,
-        (*graph).scanlineRight[0].as_mut_ptr(),
-        &raw mut (*graph).curPositions[2],
-        &raw mut (*graph).curPositions[3],
+        crate::global::Loan::to(crate::gl!(&graph.scanlineRight[0][0])),
+        crate::gl!(&graph.curPositions[2]),
+        crate::gl!(&graph.curPositions[3]),
         i as u8,
-        (*graph).scanlineLeft[0].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&graph.scanlineLeft[0][0])),
     );
     for i in (CONDITION_GRAPH_TOP_Y as u16)..y {
-        (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = 0;
-        (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1] = 0;
+        crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = 0);
+        crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1] = 0);
     }
-    i = (*graph).curPositions[0].y;
-    while i <= (*graph).bottom {
-        (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = CONDITION_GRAPH_CENTER_X;
+    i = crate::gl!(graph.curPositions[0].y);
+    while i <= crate::gl!(graph.bottom) {
+        crate::gl!(
+            graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = CONDITION_GRAPH_CENTER_X
+        );
         i += 1;
     }
-    bottom = if (*graph).bottom >= (*graph).curPositions[2].y {
-        (*graph).bottom
+    bottom = if crate::gl!(graph.bottom) >= crate::gl!(graph.curPositions[2].y) {
+        crate::gl!(graph.bottom)
     } else {
-        (*graph).curPositions[2].y
+        crate::gl!(graph.curPositions[2].y)
     };
     i = bottom + 1;
     while i <= CONDITION_GRAPH_BOTTOM_Y {
-        (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = 0;
-        (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1] = 0;
+        crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = 0);
+        crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1] = 0);
         i += 1;
     }
     i = CONDITION_GRAPH_TOP_Y as u16;
     while i <= CONDITION_GRAPH_BOTTOM_Y {
-        if (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] == 0
-            && (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1] != 0
+        if crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0]) == 0
+            && crate::gl!(graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][1]) != 0
         {
-            (*graph).scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = CONDITION_GRAPH_CENTER_X;
+            crate::gl!(
+                graph.scanlineRight[i as i32 - CONDITION_GRAPH_TOP_Y][0] = CONDITION_GRAPH_CENTER_X
+            );
         }
         i += 1;
     }
 }
-unsafe fn ConditionGraph_CalcLeftHalf(graph: *mut ConditionGraph) {
+fn ConditionGraph_CalcLeftHalf(graph: &crate::global::Global<ConditionGraph>) {
     let mut y: i32 = 0;
     let mut bottom: i32 = 0;
-    if (*graph).curPositions[0].y < (*graph).curPositions[4].y {
-        y = (*graph).curPositions[0].y as i32;
+    if crate::gl!(graph.curPositions[0].y) < crate::gl!(graph.curPositions[4].y) {
+        y = crate::gl!(graph.curPositions[0].y) as i32;
         ConditionGraph_CalcLine(
             graph,
-            (*graph).scanlineLeft[0].as_mut_ptr(),
-            &raw mut (*graph).curPositions[0],
-            &raw mut (*graph).curPositions[4],
+            crate::global::Loan::to(crate::gl!(&graph.scanlineLeft[0][0])),
+            crate::gl!(&graph.curPositions[0]),
+            crate::gl!(&graph.curPositions[4]),
             0,
-            null_mut(),
+            crate::global::Link::NULL,
         );
     } else {
-        y = (*graph).curPositions[4].y as i32;
+        y = crate::gl!(graph.curPositions[4].y) as i32;
         ConditionGraph_CalcLine(
             graph,
-            (*graph).scanlineLeft[0].as_mut_ptr(),
-            &raw mut (*graph).curPositions[4],
-            &raw mut (*graph).curPositions[0],
+            crate::global::Loan::to(crate::gl!(&graph.scanlineLeft[0][0])),
+            crate::gl!(&graph.curPositions[4]),
+            crate::gl!(&graph.curPositions[0]),
             TRUE,
-            null_mut(),
+            crate::global::Link::NULL,
         );
     }
     ConditionGraph_CalcLine(
         graph,
-        (*graph).scanlineLeft[0].as_mut_ptr(),
-        &raw mut (*graph).curPositions[4],
-        &raw mut (*graph).curPositions[3],
+        crate::global::Loan::to(crate::gl!(&graph.scanlineLeft[0][0])),
+        crate::gl!(&graph.curPositions[4]),
+        crate::gl!(&graph.curPositions[3]),
         0,
-        null_mut(),
+        crate::global::Link::NULL,
     );
     for i in CONDITION_GRAPH_TOP_Y..y {
-        (*graph).scanlineLeft[i - CONDITION_GRAPH_TOP_Y][0] = 0;
-        (*graph).scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = 0;
+        crate::gl!(graph.scanlineLeft[i - CONDITION_GRAPH_TOP_Y][0] = 0);
+        crate::gl!(graph.scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = 0);
     }
-    let mut i: i32 = (*graph).curPositions[0].y as i32;
-    while i <= (*graph).bottom as i32 {
-        (*graph).scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = CONDITION_GRAPH_CENTER_X;
+    let mut i: i32 = crate::gl!(graph.curPositions[0].y) as i32;
+    while i <= crate::gl!(graph.bottom) as i32 {
+        crate::gl!(graph.scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = CONDITION_GRAPH_CENTER_X);
         i += 1;
     }
-    bottom = if (*graph).bottom as i32 >= (*graph).curPositions[3].y as i32 + 1 {
-        (*graph).bottom as i32
+    bottom = if crate::gl!(graph.bottom) as i32 >= crate::gl!(graph.curPositions[3].y) as i32 + 1 {
+        crate::gl!(graph.bottom) as i32
     } else {
-        (*graph).curPositions[3].y as i32 + 1
+        crate::gl!(graph.curPositions[3].y) as i32 + 1
     };
     i = bottom;
     while i <= CONDITION_GRAPH_BOTTOM_Y as i32 {
-        (*graph).scanlineLeft[i - CONDITION_GRAPH_TOP_Y][0] = 0;
-        (*graph).scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = 0;
+        crate::gl!(graph.scanlineLeft[i - CONDITION_GRAPH_TOP_Y][0] = 0);
+        crate::gl!(graph.scanlineLeft[i - CONDITION_GRAPH_TOP_Y][1] = 0);
         i += 1;
     }
     for i in 0..(CONDITION_GRAPH_HEIGHT as i32) {
-        if (*graph).scanlineLeft[i][0] >= (*graph).scanlineLeft[i][1] {
-            (*graph).scanlineLeft[i][1] = 0;
-            (*graph).scanlineLeft[i][0] = 0;
+        if crate::gl!(graph.scanlineLeft[i][0]) >= crate::gl!(graph.scanlineLeft[i][1]) {
+            crate::gl!(graph.scanlineLeft[i][1] = 0);
+            crate::gl!(graph.scanlineLeft[i][0] = 0);
         }
     }
 }
-pub unsafe fn ConditionGraph_CalcPositions(mut conditions: *mut u8, positions: *mut UCoords16) {
+pub fn ConditionGraph_CalcPositions(
+    mut conditions: crate::global::Loan<'_, u8>,
+    mut positions: crate::global::Loan<'_, UCoords16>,
+) {
     let mut lineLength: u8 = sConditionToLineLength[*({
         let t2 = conditions;
         conditions = conditions.at(1);
@@ -779,26 +787,24 @@ pub unsafe fn ConditionGraph_CalcPositions(mut conditions: *mut u8, positions: *
         })];
         (*positions.at(posIdx)).x = CONDITION_GRAPH_CENTER_X
             + ((lineLength as i32
-                * (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+                * (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
                     [64 + sinIdx as i32] as i32)
                 >> 8) as u16;
         (*positions.at(posIdx)).y = CONDITION_GRAPH_CENTER_Y
             - ((lineLength as i32
-                * (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[sinIdx] as i32)
+                * (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[sinIdx] as i32)
                 >> 8) as u16;
         if posIdx <= GRAPH_CUTE && (lineLength != 32 || posIdx != GRAPH_CUTE) {
             (*positions.at(posIdx)).x += 1;
         }
     }
 }
-pub unsafe fn InitMoveRelearnerWindows(useContestWindow: u8) {
-    InitWindows(sMoveRelearnerWindowTemplates.as_ptr().cast_mut());
+pub fn InitMoveRelearnerWindows(useContestWindow: u8) {
+    InitWindows(crate::global::Rom::of(&sMoveRelearnerWindowTemplates[0]));
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 1, 224);
     LoadPalette(
-        (*(&raw const crate::data::menu::gStandardMenuPalette).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::menu::gStandardMenuPalette).cast(),
         240,
         32,
     );
@@ -820,10 +826,10 @@ pub unsafe fn InitMoveRelearnerWindows(useContestWindow: u8) {
     ScheduleBgCopyTilemapToVram(1);
 }
 fn MoveRelearnerDummy() {}
-pub unsafe fn LoadMoveRelearnerMovesList(items: *mut ListMenuItem, numChoices: u16) -> u8 {
+pub fn LoadMoveRelearnerMovesList(items: crate::global::Ref<ListMenuItem>, numChoices: u16) -> u8 {
     crate::gl!(gMultiuseListMenuTemplate = *sMoveRelearnerMovesListTemplate);
     crate::gl!(gMultiuseListMenuTemplate.totalItems = numChoices);
-    crate::gl!(gMultiuseListMenuTemplate.items = items);
+    crate::gl!(gMultiuseListMenuTemplate.items = crate::global::Loan::to(items));
     if numChoices < 6 {
         crate::gl!(gMultiuseListMenuTemplate.maxShowed = numChoices);
     } else {
@@ -831,13 +837,11 @@ pub unsafe fn LoadMoveRelearnerMovesList(items: *mut ListMenuItem, numChoices: u
     }
     crate::gl!(gMultiuseListMenuTemplate.maxShowed) as u8
 }
-unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
+fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
     let mut buffer: CArray<u8, 32> = zeroed();
     FillWindowPixelBuffer(RELEARNERWIN_DESC_BATTLE, 17);
-    let mut str: *mut u8 = (*(&raw const crate::data::strings::gText_MoveRelearnerBattleMoves)
-        .cast::<CArray<u8, 0>>())
-    .as_ptr()
-    .cast_mut();
+    let mut str: crate::global::Loan<'_, u8> =
+        { crate::global::Link::<u8>::table(&crate::data::strings::gText_MoveRelearnerBattleMoves) };
     let mut x: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, str, 128);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -848,9 +852,7 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::strings::gText_MoveRelearnerPP).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    str = crate::global::Link::<u8>::table(&crate::data::strings::gText_MoveRelearnerPP);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
         FONT_NORMAL,
@@ -860,9 +862,7 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::strings::gText_MoveRelearnerPower).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    str = crate::global::Link::<u8>::table(&crate::data::strings::gText_MoveRelearnerPower);
     x = GetStringRightAlignXOffset(FONT_NORMAL as i32, str, 106);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -873,9 +873,7 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::strings::gText_MoveRelearnerAccuracy).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    str = crate::global::Link::<u8>::table(&crate::data::strings::gText_MoveRelearnerAccuracy);
     x = GetStringRightAlignXOffset(FONT_NORMAL as i32, str, 106);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -890,13 +888,16 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         CopyWindowToVram(RELEARNERWIN_DESC_BATTLE, COPYWIN_GFX);
         return;
     }
-    let r#move: *mut BattleMove = (&raw const (*(&raw const crate::data::pokemon::gBattleMoves)
-        .cast::<CArray<BattleMove, 0>>())[chosenMove])
-        .cast_mut();
-    str = (*(&raw const crate::data::battle_main::gTypeNames).cast::<CArray<CArray<u8, 7>, 18>>())
-        [(*r#move).r#type]
-        .as_ptr()
-        .cast_mut();
+    let r#move: crate::global::Link<BattleMove> = {
+        crate::global::Link::<BattleMove>::table(&crate::data::pokemon::gBattleMoves).at(chosenMove)
+    };
+    str = {
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 7>, 18>, _>(
+                &crate::data::battle_main::gTypeNames,
+            ))[(*r#move).r#type],
+        )
+    };
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
         FONT_NORMAL,
@@ -908,13 +909,11 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
     );
     x = 4 + GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MoveRelearnerPP).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MoveRelearnerPP),
         0,
     );
     ConvertIntToDecimalStringN(
-        buffer.as_mut_ptr(),
+        crate::global::Loan::items(&mut buffer),
         (*r#move).pp as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         2,
@@ -922,24 +921,33 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
         FONT_NORMAL,
-        buffer.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        },
         x as u8,
         41,
         TEXT_SKIP_DRAW,
         None,
     );
     if (*r#move).power < 2 {
-        str = (*(&raw const crate::data::strings::gText_ThreeDashes).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        str = crate::global::Link::<u8>::table(&crate::data::strings::gText_ThreeDashes);
     } else {
         ConvertIntToDecimalStringN(
-            buffer.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(buffer.as_mut_ptr())
+            },
             (*r#move).power as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
-        str = buffer.as_mut_ptr();
+        str = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(buffer.as_mut_ptr())
+            }
+        };
     }
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -951,17 +959,23 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         None,
     );
     if (*r#move).accuracy == 0 {
-        str = (*(&raw const crate::data::strings::gText_ThreeDashes).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        str = crate::global::Link::<u8>::table(&crate::data::strings::gText_ThreeDashes);
     } else {
         ConvertIntToDecimalStringN(
-            buffer.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(buffer.as_mut_ptr())
+            },
             (*r#move).accuracy as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
-        str = buffer.as_mut_ptr();
+        str = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(buffer.as_mut_ptr())
+            }
+        };
     }
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -972,18 +986,14 @@ unsafe fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::pokemon_summary_screen::gMoveDescriptionPointers)
-        .cast::<CArray<*mut u8, 0>>())[chosenMove - 1];
+    str = crate::pokemon_summary_screen::gMoveDescriptionPointers[chosenMove - 1];
     AddTextPrinterParameterized(RELEARNERWIN_DESC_BATTLE, FONT_NARROW, str, 0, 65, 0, None);
 }
-unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
+fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
     MoveRelearnerShowHideHearts(chosenMove as i32);
     FillWindowPixelBuffer(RELEARNERWIN_DESC_CONTEST, 17);
-    let mut str: *mut u8 =
-        (*(&raw const crate::data::strings::gText_MoveRelearnerContestMovesTitle)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    let mut str: crate::global::Loan<'_, u8> =
+        crate::global::Link::table(&crate::data::strings::gText_MoveRelearnerContestMovesTitle);
     let mut x: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, str, 128);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_CONTEST,
@@ -994,9 +1004,7 @@ unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::strings::gText_MoveRelearnerAppeal).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    str = crate::global::Link::table(&crate::data::strings::gText_MoveRelearnerAppeal);
     x = GetStringRightAlignXOffset(FONT_NORMAL as i32, str, 92);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_CONTEST,
@@ -1007,9 +1015,7 @@ unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::strings::gText_MoveRelearnerJam).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    str = crate::global::Link::table(&crate::data::strings::gText_MoveRelearnerJam);
     x = GetStringRightAlignXOffset(FONT_NORMAL as i32, str, 92);
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_CONTEST,
@@ -1024,12 +1030,13 @@ unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
         CopyWindowToVram(RELEARNERWIN_DESC_CONTEST, COPYWIN_GFX);
         return;
     }
-    let r#move: *mut ContestMove =
-        (&raw const (*(&raw const crate::data::contest_effect::gContestMoves)
-            .cast::<CArray<ContestMove, 0>>())[chosenMove])
-            .cast_mut();
-    str = (*(&raw const crate::data::contest::gContestMoveTypeTextPointers)
-        .cast::<CArray<*mut u8, 0>>())[(*r#move).contestCategory()];
+    let r#move: crate::global::Link<ContestMove> = crate::global::Rom::of(
+        &(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[chosenMove],
+    )
+    .link();
+    str = crate::menu_specialized::gContestMoveTypeTextPointers[(*r#move).contestCategory()];
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_CONTEST,
         FONT_NORMAL,
@@ -1039,8 +1046,7 @@ unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
         TEXT_SKIP_DRAW,
         None,
     );
-    str = (*(&raw const crate::data::contest::gContestEffectDescriptionPointers)
-        .cast::<CArray<*mut u8, 0>>())[(*r#move).effect];
+    str = crate::contest::gContestEffectDescriptionPointers[(*r#move).effect];
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_CONTEST,
         FONT_NARROW,
@@ -1052,19 +1058,21 @@ unsafe fn MoveRelearnerMenuLoadContestMoveDescription(chosenMove: u32) {
     );
     CopyWindowToVram(RELEARNERWIN_DESC_CONTEST, COPYWIN_GFX);
 }
-pub(crate) unsafe fn MoveRelearnerCursorCallback(itemIndex: i32, onInit: u8, list: *mut ListMenu) {
+pub(crate) fn MoveRelearnerCursorCallback(
+    itemIndex: i32,
+    onInit: u8,
+    list: &crate::global::Global<ListMenu>,
+) {
     if onInit != TRUE {
         PlaySE(SE_SELECT);
     }
     MoveRelearnerLoadBattleMoveDescription(itemIndex as u32);
     MoveRelearnerMenuLoadContestMoveDescription(itemIndex as u32);
 }
-pub unsafe fn MoveRelearnerPrintMessage(str: *mut u8) {
+pub fn MoveRelearnerPrintMessage(str: crate::global::Link<u8>) {
     FillWindowPixelBuffer(RELEARNERWIN_MSG, 17);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(TRUE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(TRUE);
     let speed: u8 = GetPlayerTextSpeedDelay();
     AddTextPrinterParameterized2(
         RELEARNERWIN_MSG,
@@ -1077,40 +1085,50 @@ pub unsafe fn MoveRelearnerPrintMessage(str: *mut u8) {
         3,
     );
 }
-pub unsafe fn MoveRelearnerRunTextPrinters() -> u16 {
+pub fn MoveRelearnerRunTextPrinters() -> u16 {
     RunTextPrinters();
     IsTextPrinterActive(RELEARNERWIN_MSG)
 }
-pub unsafe fn MoveRelearnerCreateYesNoMenu() {
+pub fn MoveRelearnerCreateYesNoMenu() {
     CreateYesNoMenu(
-        (&raw const *sMoveRelearnerYesNoMenuTemplate).cast_mut(),
+        crate::global::Rom::of(&*sMoveRelearnerYesNoMenuTemplate)
+            .link()
+            .r(),
         1,
         0xE,
         0,
     );
 }
-pub unsafe fn GetBoxOrPartyMonData(boxId: u16, monId: u16, request: i32, dst: *mut u8) -> i32 {
+pub fn GetBoxOrPartyMonData(
+    boxId: u16,
+    monId: u16,
+    request: i32,
+    dst: crate::global::Loan<'_, u8>,
+) -> i32 {
     let mut ret: i32 = 0;
     if boxId == TOTAL_BOXES_COUNT as u16 {
         if request == MON_DATA_NICKNAME || request == MON_DATA_OT_NAME {
-            ret = GetMonData3(crate::gl!(&raw gPlayerParty[monId]), request, dst) as i32;
+            ret = GetMonData3(crate::gl!(&gPlayerParty[monId]), request, dst) as i32;
         } else {
-            ret = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), request) as i32;
+            ret = GetMonData2(crate::gl!(&gPlayerParty[monId]), request) as i32;
         }
     } else {
         if request == MON_DATA_NICKNAME || request == MON_DATA_OT_NAME {
-            ret = GetAndCopyBoxMonDataAt(boxId as u8, monId as u8, request, dst as *mut c_void)
-                as i32;
+            ret = GetAndCopyBoxMonDataAt(boxId as u8, monId as u8, request, dst.cast()) as i32;
         } else {
             ret = GetBoxMonDataAt(boxId as u8, monId as u8, request) as i32;
         }
     }
     ret
 }
-unsafe fn GetConditionMenuMonString(mut dst: *mut u8, boxId: u16, monId: u16) -> *mut u8 {
+fn GetConditionMenuMonString<'a>(
+    mut dst: crate::global::Loan<'a, u8>,
+    boxId: u16,
+    monId: u16,
+) -> crate::global::Loan<'a, u8> {
     let mut level: u16 = 0;
     let mut gender: u16 = 0;
-    let mut boxMon: *mut BoxPokemon = null_mut();
+    let mut boxMon: &crate::global::Global<BoxPokemon> = crate::global::nothing();
     let r#box: u16 = boxId;
     let mon: u16 = monId;
     *({
@@ -1138,39 +1156,39 @@ unsafe fn GetConditionMenuMonString(mut dst: *mut u8, boxId: u16, monId: u16) ->
         dst = dst.at(1);
         t5
     }) = TEXT_COLOR_LIGHT_BLUE;
-    if GetBoxOrPartyMonData(r#box, mon, MON_DATA_IS_EGG, null_mut()) != 0 {
+    if GetBoxOrPartyMonData(r#box, mon, MON_DATA_IS_EGG, crate::global::Link::NULL) != 0 {
         return StringCopyPadded(
             dst,
-            (*(&raw const crate::data::strings::gText_EggNickname).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_EggNickname),
             0,
             12,
         );
     }
     GetBoxOrPartyMonData(r#box, mon, MON_DATA_NICKNAME, dst);
     StringGet_Nickname(dst);
-    let species: u16 = GetBoxOrPartyMonData(r#box, mon, MON_DATA_SPECIES, null_mut()) as u16;
+    let species: u16 =
+        GetBoxOrPartyMonData(r#box, mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
     if r#box == TOTAL_BOXES_COUNT as u16 {
-        level = GetMonData2(crate::gl!(&raw gPlayerParty[mon]), MON_DATA_LEVEL) as u16;
-        gender = GetMonGender(crate::gl!(&raw gPlayerParty[mon])) as u16;
+        level = GetMonData2(crate::gl!(&gPlayerParty[mon]), MON_DATA_LEVEL) as u16;
+        gender = GetMonGender(crate::gl!(&gPlayerParty[mon])) as u16;
     } else {
-        boxMon = GetBoxedMonPtr(r#box as u8, mon as u8);
+        boxMon = (GetBoxedMonPtr(r#box as u8, mon as u8)).r();
         gender = GetBoxMonGender(boxMon) as u16;
         level = GetLevelFromBoxMonExp(boxMon) as u16;
     }
     if (species == SPECIES_NIDORAN_F || species == SPECIES_NIDORAN_M)
         && StringCompare(
             dst,
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
         ) == 0
     {
         gender = MON_GENDERLESS as u16;
     }
-    let mut str: *mut u8 = dst;
+    let mut str: crate::global::Loan<'_, u8> = dst;
     while *str != EOS {
         str = str.at(1);
     }
@@ -1321,11 +1339,11 @@ unsafe fn GetConditionMenuMonString(mut dst: *mut u8, boxId: u16, monId: u16) ->
     *str = EOS;
     str
 }
-unsafe fn BufferConditionMenuSpacedStringN(
-    mut dst: *mut u8,
-    mut src: *mut u8,
+fn BufferConditionMenuSpacedStringN<'a>(
+    mut dst: crate::global::Link<u8>,
+    mut src: crate::global::Loan<'a, u8>,
     mut n: i16,
-) -> *mut u8 {
+) -> crate::global::Loan<'a, u8> {
     while *src != EOS {
         *({
             let t1 = dst;
@@ -1353,9 +1371,9 @@ unsafe fn BufferConditionMenuSpacedStringN(
     *dst = EOS;
     dst
 }
-pub unsafe fn GetConditionMenuMonNameAndLocString(
-    locationDst: *mut u8,
-    nameDst: *mut u8,
+pub fn GetConditionMenuMonNameAndLocString(
+    mut locationDst: crate::global::Link<u8>,
+    nameDst: crate::global::Loan<'_, u8>,
     boxId: u16,
     monId: u16,
     partyId: u16,
@@ -1378,9 +1396,7 @@ pub unsafe fn GetConditionMenuMonNameAndLocString(
         if r#box == TOTAL_BOXES_COUNT as u16 {
             BufferConditionMenuSpacedStringN(
                 locationDst.at(5),
-                (*(&raw const crate::data::strings::gText_InParty).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_InParty),
                 BOX_NAME_LENGTH,
             );
         } else {
@@ -1405,9 +1421,9 @@ pub unsafe fn GetConditionMenuMonNameAndLocString(
         *locationDst.at(i) = EOS;
     }
 }
-pub unsafe fn GetConditionMenuMonConditions(
-    graph: *mut ConditionGraph,
-    numSparkles: *mut u8,
+pub fn GetConditionMenuMonConditions(
+    graph: &crate::global::Global<ConditionGraph>,
+    numSparkles: crate::global::Loan<'_, u8>,
     boxId: u16,
     monId: u16,
     partyId: u16,
@@ -1419,37 +1435,53 @@ pub unsafe fn GetConditionMenuMonConditions(
         numMons -= 1;
     }
     if partyId != numMons {
-        (*graph).conditions[id][0] =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_COOL, null_mut()) as u8;
-        (*graph).conditions[id][1] =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_TOUGH, null_mut()) as u8;
-        (*graph).conditions[id][2] =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_SMART, null_mut()) as u8;
-        (*graph).conditions[id][3] =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_CUTE, null_mut()) as u8;
-        (*graph).conditions[id][4] =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_BEAUTY, null_mut()) as u8;
-        *numSparkles.at(id) =
-            (if GetBoxOrPartyMonData(boxId, monId, MON_DATA_SHEEN, null_mut()) != 255 {
-                GetBoxOrPartyMonData(boxId, monId, MON_DATA_SHEEN, null_mut()) / 29
-            } else {
-                9
-            }) as u8;
+        crate::gl!(
+            graph.conditions[id][0] =
+                GetBoxOrPartyMonData(boxId, monId, MON_DATA_COOL, crate::global::Link::NULL) as u8
+        );
+        crate::gl!(
+            graph.conditions[id][1] =
+                GetBoxOrPartyMonData(boxId, monId, MON_DATA_TOUGH, crate::global::Link::NULL) as u8
+        );
+        crate::gl!(
+            graph.conditions[id][2] =
+                GetBoxOrPartyMonData(boxId, monId, MON_DATA_SMART, crate::global::Link::NULL) as u8
+        );
+        crate::gl!(
+            graph.conditions[id][3] =
+                GetBoxOrPartyMonData(boxId, monId, MON_DATA_CUTE, crate::global::Link::NULL) as u8
+        );
+        crate::gl!(
+            graph.conditions[id][4] =
+                GetBoxOrPartyMonData(boxId, monId, MON_DATA_BEAUTY, crate::global::Link::NULL)
+                    as u8
+        );
+        *numSparkles.at(id) = (if GetBoxOrPartyMonData(
+            boxId,
+            monId,
+            MON_DATA_SHEEN,
+            crate::global::Link::NULL,
+        ) != 255
+        {
+            GetBoxOrPartyMonData(boxId, monId, MON_DATA_SHEEN, crate::global::Link::NULL) / 29
+        } else {
+            9
+        }) as u8;
         ConditionGraph_CalcPositions(
-            (*graph).conditions[id].as_mut_ptr(),
-            (*graph).savedPositions[id].as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&graph.conditions[id][0])),
+            crate::global::Loan::to(crate::gl!(&graph.savedPositions[id][0])),
         );
     } else {
         for i in 0..CONDITION_COUNT {
-            (*graph).conditions[id][i] = 0;
-            (*graph).savedPositions[id][i].x = CONDITION_GRAPH_CENTER_X;
-            (*graph).savedPositions[id][i].y = CONDITION_GRAPH_CENTER_Y;
+            crate::gl!(graph.conditions[id][i] = 0);
+            crate::gl!(graph.savedPositions[id][i].x = CONDITION_GRAPH_CENTER_X);
+            crate::gl!(graph.savedPositions[id][i].y = CONDITION_GRAPH_CENTER_Y);
         }
     }
 }
-pub unsafe fn GetConditionMenuMonGfx(
-    tilesDst: *mut c_void,
-    palDst: *mut c_void,
+pub fn GetConditionMenuMonGfx(
+    tilesDst: crate::global::Loan<'_, u8>,
+    palDst: crate::global::Loan<'_, u8>,
     boxId: u16,
     monId: u16,
     partyId: u16,
@@ -1460,123 +1492,130 @@ pub unsafe fn GetConditionMenuMonGfx(
         numMons -= 1;
     }
     if partyId != numMons {
-        let species: u16 =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
-        let trainerId: u32 = GetBoxOrPartyMonData(boxId, monId, MON_DATA_OT_ID, null_mut()) as u32;
-        let personality: u32 =
-            GetBoxOrPartyMonData(boxId, monId, MON_DATA_PERSONALITY, null_mut()) as u32;
+        let species: u16 = GetBoxOrPartyMonData(
+            boxId,
+            monId,
+            MON_DATA_SPECIES_OR_EGG,
+            crate::global::Link::NULL,
+        ) as u16;
+        let trainerId: u32 =
+            GetBoxOrPartyMonData(boxId, monId, MON_DATA_OT_ID, crate::global::Link::NULL) as u32;
+        let personality: u32 = GetBoxOrPartyMonData(
+            boxId,
+            monId,
+            MON_DATA_PERSONALITY,
+            crate::global::Link::NULL,
+        ) as u32;
         LoadSpecialPokePic(
-            (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable).cast::<CArray<
-                CompressedSpriteSheet,
-                0,
-            >>(
-            ))[species])
-                .cast_mut(),
-            tilesDst,
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                    &crate::data::data_tables::gMonFrontPicTable,
+                ))[species],
+            )
+            .link()
+            .r(),
+            tilesDst.cast(),
             species as i32,
             personality,
             TRUE,
         );
         LZ77UnCompWram(
             GetMonSpritePalFromSpeciesAndPersonality(species, trainerId, personality),
-            palDst,
+            palDst.cast(),
         );
     }
 }
-pub unsafe fn MoveConditionMonOnscreen(x: *mut i16) -> u8 {
+pub fn MoveConditionMonOnscreen(mut x: crate::global::Loan<'_, i16>) -> u8 {
     *x += 24;
     if *x > 0 {
         *x = 0;
     }
     (*x != 0) as u8
 }
-pub unsafe fn MoveConditionMonOffscreen(x: *mut i16) -> u8 {
+pub fn MoveConditionMonOffscreen(mut x: crate::global::Loan<'_, i16>) -> u8 {
     *x -= 24;
     if *x < -80 {
         *x = -80;
     }
     (*x != -80) as u8
 }
-pub unsafe fn ConditionMenu_UpdateMonEnter(graph: *mut ConditionGraph, x: *mut i16) -> u8 {
+pub fn ConditionMenu_UpdateMonEnter(
+    graph: &crate::global::Global<ConditionGraph>,
+    x: crate::global::Loan<'_, i16>,
+) -> u8 {
     let graphUpdating: u8 = ConditionGraph_TryUpdate(graph);
     let monUpdating: u8 = MoveConditionMonOnscreen(x);
     (graphUpdating != 0 || monUpdating != 0) as u8
 }
-pub unsafe fn ConditionMenu_UpdateMonExit(graph: *mut ConditionGraph, x: *mut i16) -> u8 {
+pub fn ConditionMenu_UpdateMonExit(
+    graph: &crate::global::Global<ConditionGraph>,
+    x: crate::global::Loan<'_, i16>,
+) -> u8 {
     let graphUpdating: u8 = ConditionGraph_TryUpdate(graph);
     let monUpdating: u8 = MoveConditionMonOffscreen(x);
     (graphUpdating != 0 || monUpdating != 0) as u8
 }
-pub unsafe fn LoadConditionMonPicTemplate(
-    sheet: *mut SpriteSheet,
-    template: *mut SpriteTemplate,
-    pal: *mut SpritePalette,
+pub fn LoadConditionMonPicTemplate(
+    sheet: &crate::global::Global<SpriteSheet>,
+    template: &crate::global::Global<SpriteTemplate>,
+    pal: &crate::global::Global<SpritePalette>,
 ) {
     let mut dataSheet: SpriteSheet = zeroed();
-    dataSheet.data = null_mut();
+    dataSheet.data = crate::global::Link::NULL;
     dataSheet.size = MON_PIC_SIZE;
     dataSheet.tag = TAG_CONDITION_MON;
     let mut dataTemplate: SpriteTemplate = zeroed();
     dataTemplate.tileTag = TAG_CONDITION_MON;
     dataTemplate.paletteTag = TAG_CONDITION_MON;
-    dataTemplate.oam = (&raw const *sOam_ConditionMonPic).cast_mut();
-    dataTemplate.anims = (*(&raw const crate::sprite::gDummySpriteAnimTable)
-        .cast::<CArray<*mut AnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
-    dataTemplate.images = null_mut();
-    dataTemplate.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-        .cast::<CArray<*mut AffineAnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
+    dataTemplate.oam = crate::global::Rom::of(&*sOam_ConditionMonPic);
+    dataTemplate.anims = crate::global::Rom::of(&crate::sprite::no_anims()[0]);
+    dataTemplate.images = crate::global::Rom::NULL;
+    dataTemplate.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     dataTemplate.callback = Some(SpriteCallbackDummy);
     let mut dataPal: SpritePalette = zeroed();
-    dataPal.data = null_mut();
+    dataPal.data = crate::global::Link::NULL;
     dataPal.tag = TAG_CONDITION_MON;
-    *sheet = dataSheet;
-    *template = dataTemplate;
-    *pal = dataPal;
+    sheet.set(dataSheet);
+    template.set(dataTemplate);
+    pal.set(dataPal);
 }
-pub unsafe fn LoadConditionSelectionIcons(
-    mut sheets: *mut SpriteSheet,
-    template: *mut SpriteTemplate,
-    mut pals: *mut SpritePalette,
+pub fn LoadConditionSelectionIcons(
+    mut sheets: crate::global::Loan<'_, SpriteSheet>,
+    template: &crate::global::Global<SpriteTemplate>,
+    mut pals: crate::global::Loan<'_, SpritePalette>,
 ) {
     let mut dataSheets: CArray<SpriteSheet, 4> = zeroed();
-    dataSheets[0].data = sConditionPokeball_Gfx.as_ptr().cast_mut() as *mut c_void;
+    dataSheets[0].data = crate::global::Rom::of(&*sConditionPokeball_Gfx)
+        .link()
+        .cast();
     dataSheets[0].size = 0x100;
     dataSheets[0].tag = TAG_CONDITION_BALL;
-    dataSheets[1].data = sConditionPokeballPlaceholder_Gfx.as_ptr().cast_mut() as *mut c_void;
+    dataSheets[1].data = crate::global::Rom::of(&*sConditionPokeballPlaceholder_Gfx)
+        .link()
+        .cast();
     dataSheets[1].size = 0x20;
     dataSheets[1].tag = TAG_CONDITION_BALL_PLACEHOLDER;
-    dataSheets[2].data = (*(&raw const crate::data::graphics::gPokenavConditionCancel_Gfx)
-        .cast::<CArray<u8, 0>>())
-    .as_ptr()
-    .cast_mut() as *mut c_void;
+    dataSheets[2].data = {
+        crate::global::Link::<u8>::table(&crate::data::graphics::gPokenavConditionCancel_Gfx).cast()
+    };
     dataSheets[2].size = 0x100;
     dataSheets[2].tag = TAG_CONDITION_CANCEL;
     let mut dataPals: CArray<SpritePalette, 3> = zeroed();
-    dataPals[0].data = (*(&raw const crate::data::graphics::gPokenavConditionCancel_Pal)
-        .cast::<CArray<u16, 0>>())
-    .as_ptr()
-    .cast_mut();
+    dataPals[0].data =
+        crate::global::Link::<u16>::table(&crate::data::graphics::gPokenavConditionCancel_Pal);
     dataPals[0].tag = TAG_CONDITION_BALL;
-    dataPals[1].data = (*(&raw const crate::data::graphics::gPokenavConditionCancel_Pal)
-        .cast::<CArray<u16, 0>>())
-    .as_ptr()
-    .cast_mut()
-    .at(16);
+    dataPals[1].data = {
+        crate::global::Link::<u16>::table(&crate::data::graphics::gPokenavConditionCancel_Pal)
+            .at(16)
+    };
     dataPals[1].tag = TAG_CONDITION_CANCEL;
     let mut dataTemplate: SpriteTemplate = zeroed();
     dataTemplate.tileTag = TAG_CONDITION_BALL;
     dataTemplate.paletteTag = TAG_CONDITION_BALL;
-    dataTemplate.oam = (&raw const *sOam_ConditionSelectionIcon).cast_mut();
-    dataTemplate.anims = sAnims_ConditionSelectionIcon.as_ptr().cast_mut();
-    dataTemplate.images = null_mut();
-    dataTemplate.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-        .cast::<CArray<*mut AffineAnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
+    dataTemplate.oam = crate::global::Rom::of(&*sOam_ConditionSelectionIcon);
+    dataTemplate.anims = crate::global::Rom::of(&sAnims_ConditionSelectionIcon[0]);
+    dataTemplate.images = crate::global::Rom::NULL;
+    dataTemplate.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     dataTemplate.callback = Some(SpriteCallbackDummy);
     for i in 0..4u8 {
         *({
@@ -1585,7 +1624,7 @@ pub unsafe fn LoadConditionSelectionIcons(
             t1
         }) = dataSheets[i];
     }
-    *template = dataTemplate;
+    template.set(dataTemplate);
     for i in 0..3u8 {
         *({
             let t2 = pals;
@@ -1594,47 +1633,68 @@ pub unsafe fn LoadConditionSelectionIcons(
         }) = dataPals[i];
     }
 }
-pub unsafe fn LoadConditionSparkle(sheet: *mut SpriteSheet, pal: *mut SpritePalette) {
+pub fn LoadConditionSparkle(
+    sheet: &crate::global::Global<SpriteSheet>,
+    pal: &crate::global::Global<SpritePalette>,
+) {
     let mut dataSheet: SpriteSheet = zeroed();
-    dataSheet.data = sConditionSparkle_Pal.as_ptr().cast_mut() as *mut c_void;
+    dataSheet.data = crate::global::Rom::of(&*sConditionSparkle_Pal)
+        .link()
+        .cast();
     dataSheet.size = 0x380;
     dataSheet.tag = TAG_CONDITION_SPARKLE;
     let mut dataPal: SpritePalette = zeroed();
-    dataPal.data = sConditionSparkle_Gfx.as_ptr().cast_mut();
+    dataPal.data = crate::global::Rom::of(&*sConditionSparkle_Gfx)
+        .link()
+        .cast();
     dataPal.tag = TAG_CONDITION_SPARKLE;
-    *sheet = dataSheet;
-    *pal = dataPal;
+    sheet.set(dataSheet);
+    pal.set(dataPal);
 }
-pub(crate) unsafe fn SpriteCB_ConditionSparkle_DoNextAfterDelay(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ConditionSparkle_DoNextAfterDelay(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[sDelayTimer] += 1;
-        (*sprite).data[sDelayTimer]
+        crate::gl!(sprite.data[sDelayTimer] += 1);
+        crate::gl!(sprite.data[sDelayTimer])
     }) > 60
     {
-        (*sprite).data[sDelayTimer] = 0;
+        crate::gl!(sprite.data[sDelayTimer] = 0);
         SetNextConditionSparkle(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_ConditionSparkle_WaitForAllAnim(sprite: *mut Sprite) {
-    if (*sprite).animEnded() != 0 {
-        (*sprite).data[sDelayTimer] = 0;
-        (*sprite).callback = Some(SpriteCB_ConditionSparkle_DoNextAfterDelay);
+pub(crate) fn SpriteCB_ConditionSparkle_WaitForAllAnim(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.animEnded()) != 0 {
+        crate::gl!(sprite.data[sDelayTimer] = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_ConditionSparkle_DoNextAfterDelay));
     }
 }
-unsafe fn SetConditionSparklePosition(sprite: *mut Sprite) {
-    let mon: *mut Sprite = {
-        let gl_i0 = (*sprite).data[sMonSpriteId];
-        crate::gl!(&raw gSprites[gl_i0])
+fn SetConditionSparklePosition(sprite: &crate::global::Global<Sprite>) {
+    let mon: crate::global::Loan<'_, Sprite> = {
+        let gl_i0 = crate::gl!(sprite.data[sMonSpriteId]);
+        crate::global::Loan::to(crate::gl!(&gSprites[gl_i0]))
     };
     if !mon.is_null() {
-        (*sprite).x = (*mon).x + (*mon).x2 + sConditionSparkleCoords[(*sprite).data[sSparkleId]][0];
-        (*sprite).y = (*mon).y + (*mon).y2 + sConditionSparkleCoords[(*sprite).data[sSparkleId]][1];
+        crate::gl!(
+            sprite.x = (*mon).x
+                + (*mon).x2
+                + sConditionSparkleCoords[crate::gl!(sprite.data[sSparkleId])][0]
+        );
+        crate::gl!(
+            sprite.y = (*mon).y
+                + (*mon).y2
+                + sConditionSparkleCoords[crate::gl!(sprite.data[sSparkleId])][1]
+        );
     } else {
-        (*sprite).x = sConditionSparkleCoords[(*sprite).data[sSparkleId]][0] + 40;
-        (*sprite).y = sConditionSparkleCoords[(*sprite).data[sSparkleId]][1] + 104;
+        crate::gl!(sprite.x = sConditionSparkleCoords[crate::gl!(sprite.data[sSparkleId])][0] + 40);
+        crate::gl!(
+            sprite.y = sConditionSparkleCoords[crate::gl!(sprite.data[sSparkleId])][1] + 104
+        );
     }
 }
-unsafe fn InitConditionSparkles(count: u8, allowFirstShowAll: u8, sprites: *mut *mut Sprite) {
+fn InitConditionSparkles(
+    count: u8,
+    allowFirstShowAll: u8,
+    sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>,
+) {
     for i in 0..MAX_CONDITION_SPARKLES {
         if !(*sprites.at(i)).is_null() {
             (*(*sprites.at(i))).data[sSparkleId] = i as i16;
@@ -1644,18 +1704,18 @@ unsafe fn InitConditionSparkles(count: u8, allowFirstShowAll: u8, sprites: *mut 
             if allowFirstShowAll == 0 || count != 9 {
                 (*(*sprites.at(i))).callback = Some(SpriteCB_ConditionSparkle);
             } else {
-                SetConditionSparklePosition(*sprites.at(i));
-                ShowAllConditionSparkles(*sprites.at(i));
+                SetConditionSparklePosition((*sprites.at(i)).r());
+                ShowAllConditionSparkles((*sprites.at(i)).r());
                 (*(*sprites.at(i))).callback = Some(SpriteCB_ConditionSparkle_WaitForAllAnim);
                 (*(*sprites.at(i))).set_invisible(FALSE as u16);
             }
         }
     }
 }
-unsafe fn SetNextConditionSparkle(sprite: *mut Sprite) {
-    let mut id: u8 = (*sprite).data[sNextSparkleSpriteId] as u8;
+fn SetNextConditionSparkle(sprite: &crate::global::Global<Sprite>) {
+    let mut id: u8 = crate::gl!(sprite.data[sNextSparkleSpriteId]) as u8;
     let mut i: u16 = 0;
-    while (i as i32) < (*sprite).data[sNumExtraSparkles] as i32 + 1 {
+    while (i as i32) < crate::gl!(sprite.data[sNumExtraSparkles]) as i32 + 1 {
         {
             let gl_i1 = sDelayTimer;
             crate::gl!(
@@ -1674,13 +1734,13 @@ unsafe fn SetNextConditionSparkle(sprite: *mut Sprite) {
         i += 1;
     }
 }
-pub unsafe fn ResetConditionSparkleSprites(sprites: *mut *mut Sprite) {
+pub fn ResetConditionSparkleSprites(sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>) {
     for i in 0..(MAX_CONDITION_SPARKLES as u8) {
-        *sprites.at(i) = null_mut();
+        *sprites.at(i) = crate::global::Link::NULL;
     }
 }
-pub unsafe fn CreateConditionSparkleSprites(
-    sprites: *mut *mut Sprite,
+pub fn CreateConditionSparkleSprites(
+    sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>,
     monSpriteId: u8,
     _count: u8,
 ) {
@@ -1690,13 +1750,13 @@ pub unsafe fn CreateConditionSparkleSprites(
     let mut i: u16 = 0;
     while (i as i32) < count as i32 + 1 {
         spriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_ConditionSparkle).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_ConditionSparkle),
             0,
             0,
             0,
         ) as u16;
         if spriteId != MAX_SPRITES as u16 {
-            *sprites.at(i) = crate::gl!(&raw gSprites[spriteId]);
+            *sprites.at(i) = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]));
             (*(*sprites.at(i))).set_invisible(TRUE as u16);
             (*(*sprites.at(i))).data[sMonSpriteId] = monSpriteId as i16;
             if i != 0 {
@@ -1712,54 +1772,56 @@ pub unsafe fn CreateConditionSparkleSprites(
     (*(*sprites.at(count))).data[sNextSparkleSpriteId] = firstSpriteId as i16;
     InitConditionSparkles(count, TRUE, sprites);
 }
-pub unsafe fn DestroyConditionSparkleSprites(sprites: *mut *mut Sprite) {
+pub fn DestroyConditionSparkleSprites(
+    sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>,
+) {
     for i in 0..MAX_CONDITION_SPARKLES {
         if !(*sprites.at(i)).is_null() {
-            DestroySprite(*sprites.at(i));
-            *sprites.at(i) = null_mut();
+            DestroySprite((*sprites.at(i)).r());
+            *sprites.at(i) = crate::global::Link::NULL;
         } else {
             break;
         }
     }
 }
-pub unsafe fn FreeConditionSparkles(sprites: *mut *mut Sprite) {
+pub fn FreeConditionSparkles(sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>) {
     DestroyConditionSparkleSprites(sprites);
     FreeSpriteTilesByTag(TAG_CONDITION_SPARKLE);
     FreeSpritePaletteByTag(TAG_CONDITION_SPARKLE);
 }
-pub(crate) unsafe fn SpriteCB_ConditionSparkle(sprite: *mut Sprite) {
-    if (*sprite).data[sDelayTimer] != 0 {
+pub(crate) fn SpriteCB_ConditionSparkle(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sDelayTimer]) != 0 {
         if ({
-            (*sprite).data[sDelayTimer] -= 1;
-            (*sprite).data[sDelayTimer]
+            crate::gl!(sprite.data[sDelayTimer] -= 1);
+            crate::gl!(sprite.data[sDelayTimer])
         }) != 0
         {
             return;
         }
         SeekSpriteAnim(sprite, 0);
-        (*sprite).set_invisible(FALSE as u16);
+        crate::gl!(sprite.set_invisible(FALSE as u16));
     }
     SetConditionSparklePosition(sprite);
-    if (*sprite).animEnded() != 0 {
-        (*sprite).set_invisible(TRUE as u16);
-        if (*sprite).data[sCurSparkleId] == (*sprite).data[sNumExtraSparkles] {
-            if (*sprite).data[sCurSparkleId] == 9 {
+    if crate::gl!(sprite.animEnded()) != 0 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        if crate::gl!(sprite.data[sCurSparkleId]) == crate::gl!(sprite.data[sNumExtraSparkles]) {
+            if crate::gl!(sprite.data[sCurSparkleId]) == 9 {
                 ShowAllConditionSparkles(sprite);
-                (*sprite).callback = Some(SpriteCB_ConditionSparkle_WaitForAllAnim);
+                crate::gl!(sprite.callback = Some(SpriteCB_ConditionSparkle_WaitForAllAnim));
             } else {
-                (*sprite).callback = Some(SpriteCB_ConditionSparkle_DoNextAfterDelay);
+                crate::gl!(sprite.callback = Some(SpriteCB_ConditionSparkle_DoNextAfterDelay));
             }
         } else {
-            (*sprite).callback = Some(SpriteCallbackDummy);
+            crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
         }
     }
 }
-unsafe fn ShowAllConditionSparkles(sprite: *mut Sprite) {
-    let mut id: u8 = (*sprite).data[sNextSparkleSpriteId] as u8;
+fn ShowAllConditionSparkles(sprite: &crate::global::Global<Sprite>) {
+    let mut id: u8 = crate::gl!(sprite.data[sNextSparkleSpriteId]) as u8;
     let mut i: u8 = 0;
-    while (i as i32) < (*sprite).data[sNumExtraSparkles] as i32 + 1 {
-        SeekSpriteAnim(crate::gl!(&raw gSprites[id]), 0);
-        (*gSprites.as_ptr())[id].set_invisible(FALSE as u16);
+    while (i as i32) < crate::gl!(sprite.data[sNumExtraSparkles]) as i32 + 1 {
+        SeekSpriteAnim(crate::gl!(&gSprites[id]), 0);
+        crate::gl!(gSprites[id].set_invisible(FALSE as u16));
         id = ({
             let gl_i4 = sNextSparkleSpriteId;
             crate::gl!(gSprites[id].data[gl_i4])
@@ -1767,10 +1829,10 @@ unsafe fn ShowAllConditionSparkles(sprite: *mut Sprite) {
         i += 1;
     }
 }
-pub unsafe fn DrawLevelUpWindowPg1(
+pub fn DrawLevelUpWindowPg1(
     windowId: u16,
-    statsBefore: *mut u16,
-    statsAfter: *mut u16,
+    statsBefore: crate::global::Loan<'_, u16>,
+    statsAfter: crate::global::Loan<'_, u16>,
     bgClr: u8,
     fgClr: u8,
     shadowClr: u8,
@@ -1795,20 +1857,19 @@ pub unsafe fn DrawLevelUpWindowPg1(
             FONT_NORMAL,
             0,
             15 * i as u8,
-            color.as_mut_ptr(),
+            crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
             sLvlUpStatStrings[i],
         );
         StringCopy(
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             if statsDiff[i] >= 0 {
-                (*(&raw const crate::data::strings::gText_Plus).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut()
+                crate::global::Link::table(&crate::data::strings::gText_Plus)
             } else {
-                (*(&raw const crate::data::strings::gText_Dash).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut()
+                crate::global::Link::table(&crate::data::strings::gText_Dash)
             },
         );
         AddTextPrinterParameterized3(
@@ -1816,9 +1877,15 @@ pub unsafe fn DrawLevelUpWindowPg1(
             FONT_NORMAL,
             56,
             15 * i as u8,
-            color.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `AddTextPrinterParameterized3` doesn't keep. */
+                crate::global::Link::new(color.as_mut_ptr())
+            },
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         if (if statsDiff[i] < 0 {
             -(statsDiff[i] as i32)
@@ -1831,7 +1898,10 @@ pub unsafe fn DrawLevelUpWindowPg1(
             x = 12;
         }
         ConvertIntToDecimalStringN(
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             if statsDiff[i] < 0 {
                 -(statsDiff[i] as i32)
             } else {
@@ -1845,15 +1915,18 @@ pub unsafe fn DrawLevelUpWindowPg1(
             FONT_NORMAL,
             56 + x as u8,
             15 * i as u8,
-            color.as_mut_ptr(),
+            crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
     }
 }
-pub unsafe fn DrawLevelUpWindowPg2(
+pub fn DrawLevelUpWindowPg2(
     windowId: u16,
-    currStats: *mut u16,
+    currStats: crate::global::Loan<'_, u16>,
     bgClr: u8,
     fgClr: u8,
     shadowClr: u8,
@@ -1882,7 +1955,10 @@ pub unsafe fn DrawLevelUpWindowPg2(
             numDigits = 1;
         }
         ConvertIntToDecimalStringN(
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             stats[i] as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             numDigits as u8,
@@ -1893,7 +1969,7 @@ pub unsafe fn DrawLevelUpWindowPg2(
             FONT_NORMAL,
             0,
             15 * i as u8,
-            color.as_mut_ptr(),
+            crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
             sLvlUpStatStrings[i],
         );
@@ -1902,13 +1978,19 @@ pub unsafe fn DrawLevelUpWindowPg2(
             FONT_NORMAL,
             56 + x as u8,
             15 * i as u8,
-            color.as_mut_ptr(),
+            crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
     }
 }
-pub unsafe fn GetMonLevelUpWindowStats(mon: *mut Pokemon, currStats: *mut u16) {
+pub fn GetMonLevelUpWindowStats(
+    mon: &crate::global::Global<Pokemon>,
+    mut currStats: crate::global::Loan<'_, u16>,
+) {
     *currStats = GetMonData2(mon, MON_DATA_MAX_HP) as u16;
     *currStats.at(1) = GetMonData2(mon, MON_DATA_ATK) as u16;
     *currStats.at(2) = GetMonData2(mon, MON_DATA_DEF) as u16;

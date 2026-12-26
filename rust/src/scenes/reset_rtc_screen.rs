@@ -15,16 +15,19 @@
     unused_assignments
 )]
 
+use crate::agb_main::DoSoftReset;
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::{ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::event_data::{DisableResetRTC, VarSet};
 use crate::gpu_regs::SetGpuReg;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu::{
     ClearScheduledBgCopiesToVram, ClearStdWindowAndFrameToTransparent,
     DoScheduledBgTilemapCopiesToVram, DrawDialogFrameWithCustomTileAndPalette,
@@ -37,6 +40,8 @@ use crate::rtc::{RtcCalcLocalTime, RtcCalcLocalTimeOffset, RtcReset, gLocalTime}
 use crate::save::{TrySavingData, gSaveFileStatus};
 use crate::scanline_effect::{ScanlineEffect_Clear, ScanlineEffect_Stop};
 use crate::sound::PlaySE;
+use crate::sprite::CreateSpriteAtEnd;
+use crate::sprite::DestroySprite;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeSpritePaletteByTag, LoadOam, ProcessSpriteCopyRequests,
@@ -50,51 +55,27 @@ use crate::task::{task_get, task_set, task_set_func};
 use crate::text::DeactivateAllTextPrinters;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{CopyWindowToVram, FreeAllWindowBuffers, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `CreateSpriteAtEnd` with this module's view of its types.
-#[inline]
-fn CreateSpriteAtEnd(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSpriteAtEnd(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sTaskId: usize = 0;
@@ -114,6 +95,9 @@ pub struct ResetRtcInputMap {
     pub right: u8,
     pub unk: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ResetRtcInputMap {}
 
 unsafe impl Sync for ResetRtcInputMap {}
 
@@ -168,81 +152,57 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 3>> =
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
-}
-/// `DoSoftReset` with this module's view of its types.
-#[inline]
-fn DoSoftReset() {
-    unsafe {
-        crate::agb_main::DoSoftReset();
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-pub(crate) unsafe fn SpriteCB_Cursor_UpOrRight(sprite: *mut Sprite) {
-    let state: i32 = task_get((*sprite).data[sTaskId], tSelection) as i32;
-    if state != (*sprite).data[sState] as i32 {
-        (*sprite).data[sState] = state as i16;
+pub(crate) fn SpriteCB_Cursor_UpOrRight(sprite: &crate::global::Global<Sprite>) {
+    let state: i32 = task_get(crate::gl!(sprite.data[sTaskId]), tSelection) as i32;
+    if state != crate::gl!(sprite.data[sState]) as i32 {
+        crate::gl!(sprite.data[sState] = state as i16);
         match state {
             SELECTION_DAYS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_UP;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 53;
-                (*sprite).y = 68;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_UP);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 53);
+                crate::gl!(sprite.y = 68);
             }
             SELECTION_HOURS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_UP;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 86;
-                (*sprite).y = 68;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_UP);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 86);
+                crate::gl!(sprite.y = 68);
             }
             SELECTION_MINS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_UP;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 101;
-                (*sprite).y = 68;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_UP);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 101);
+                crate::gl!(sprite.y = 68);
             }
             SELECTION_SECS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_UP;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 116;
-                (*sprite).y = 68;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_UP);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 116);
+                crate::gl!(sprite.y = 68);
             }
             SELECTION_CONFIRM => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_RIGHT;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 153;
-                (*sprite).y = 80;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_RIGHT);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 153);
+                crate::gl!(sprite.y = 80);
             }
             SELECTION_NONE => {
                 DestroySprite(sprite);
@@ -251,41 +211,41 @@ pub(crate) unsafe fn SpriteCB_Cursor_UpOrRight(sprite: *mut Sprite) {
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Cursor_Down(sprite: *mut Sprite) {
-    let state: i32 = task_get((*sprite).data[sTaskId], tSelection) as i32;
-    if state != (*sprite).data[sState] as i32 {
-        (*sprite).data[sState] = state as i16;
+pub(crate) fn SpriteCB_Cursor_Down(sprite: &crate::global::Global<Sprite>) {
+    let state: i32 = task_get(crate::gl!(sprite.data[sTaskId]), tSelection) as i32;
+    if state != crate::gl!(sprite.data[sState]) as i32 {
+        crate::gl!(sprite.data[sState] = state as i16);
         match state {
             SELECTION_DAYS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_DOWN;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 53;
-                (*sprite).y = 92;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_DOWN);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 53);
+                crate::gl!(sprite.y = 92);
             }
             SELECTION_HOURS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_DOWN;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 86;
-                (*sprite).y = 92;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_DOWN);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 86);
+                crate::gl!(sprite.y = 92);
             }
             SELECTION_MINS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_DOWN;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 101;
-                (*sprite).y = 92;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_DOWN);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 101);
+                crate::gl!(sprite.y = 92);
             }
             SELECTION_SECS => {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).animNum = ARROW_DOWN;
-                (*sprite).set_animDelayCounter(0);
-                (*sprite).x = 116;
-                (*sprite).y = 92;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.animNum = ARROW_DOWN);
+                crate::gl!(sprite.set_animDelayCounter(0));
+                crate::gl!(sprite.x = 116);
+                crate::gl!(sprite.y = 92);
             }
             SELECTION_CONFIRM => {
-                (*sprite).set_invisible(TRUE as u16);
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             }
             SELECTION_NONE => {
                 DestroySprite(sprite);
@@ -294,10 +254,10 @@ pub(crate) unsafe fn SpriteCB_Cursor_Down(sprite: *mut Sprite) {
         }
     }
 }
-unsafe fn CreateCursor(taskId: u8) {
-    LoadSpritePalette((&raw const *sSpritePalette_Arrow).cast_mut());
+fn CreateCursor(taskId: u8) {
+    LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_Arrow).link());
     let mut spriteId: u32 =
-        CreateSpriteAtEnd((&raw const *sSpriteTemplate_Arrow).cast_mut(), 53, 68, 0) as u32;
+        CreateSpriteAtEnd(crate::global::Rom::of(&*sSpriteTemplate_Arrow), 53, 68, 0) as u32;
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Cursor_UpOrRight));
     {
         let gl_i0 = sTaskId;
@@ -307,7 +267,7 @@ unsafe fn CreateCursor(taskId: u8) {
         let gl_i1 = sState;
         crate::gl!(gSprites[spriteId].data[gl_i1] = -1)
     };
-    spriteId = CreateSpriteAtEnd((&raw const *sSpriteTemplate_Arrow).cast_mut(), 53, 68, 0) as u32;
+    spriteId = CreateSpriteAtEnd(crate::global::Rom::of(&*sSpriteTemplate_Arrow), 53, 68, 0) as u32;
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Cursor_Down));
     {
         let gl_i2 = sTaskId;
@@ -318,81 +278,86 @@ unsafe fn CreateCursor(taskId: u8) {
         crate::gl!(gSprites[spriteId].data[gl_i3] = -1)
     };
 }
-unsafe fn FreeCursorPalette() {
+fn FreeCursorPalette() {
     FreeSpritePaletteByTag(sSpritePalette_Arrow.tag);
 }
-unsafe fn HideChooseTimeWindow(windowId: u8) {
+fn HideChooseTimeWindow(windowId: u8) {
     ClearStdWindowAndFrameToTransparent(windowId, FALSE);
     RemoveWindow(windowId);
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn PrintTime(windowId: u8, x: u8, y: u8, days: u16, hours: u8, minutes: u8, seconds: u8) {
-    let mut dest: *mut u8 = gStringVar4.as_mut_ptr();
+fn PrintTime(windowId: u8, x: u8, y: u8, days: u16, hours: u8, minutes: u8, seconds: u8) {
+    let mut dest: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0]));
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         days as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         4,
     );
-    dest = StringCopy(dest, gStringVar1.as_mut_ptr());
     dest = StringCopy(
         dest,
-        (*(&raw const crate::data::strings::gText_Day).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
+    );
+    dest = StringCopy(
+        dest,
+        crate::global::Rom::table(&crate::data::strings::gText_Day),
     );
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         hours as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         3,
     );
-    dest = StringCopy(dest, gStringVar1.as_mut_ptr());
     dest = StringCopy(
         dest,
-        (*(&raw const crate::data::strings::gText_Colon3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
+    );
+    dest = StringCopy(
+        dest,
+        crate::global::Rom::table(&crate::data::strings::gText_Colon3),
     );
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         minutes as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         2,
     );
-    dest = StringCopy(dest, gStringVar1.as_mut_ptr());
     dest = StringCopy(
         dest,
-        (*(&raw const crate::data::strings::gText_Colon3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
+    );
+    dest = StringCopy(
+        dest,
+        crate::global::Rom::table(&crate::data::strings::gText_Colon3),
     );
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         seconds as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         2,
     );
-    dest = StringCopy(dest, gStringVar1.as_mut_ptr());
+    dest = StringCopy(
+        dest,
+        crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
+    );
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         x,
         y,
         TEXT_SKIP_DRAW,
         None,
     );
 }
-unsafe fn ShowChooseTimeWindow(windowId: u8, days: u16, hours: u8, minutes: u8, seconds: u8) {
+fn ShowChooseTimeWindow(windowId: u8, days: u16, hours: u8, minutes: u8, seconds: u8) {
     DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, 0x214, 0xE);
     PrintTime(windowId, 0, 1, days, hours, minutes, seconds);
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_Confirm2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Confirm2),
         126,
         1,
         0,
@@ -400,7 +365,12 @@ unsafe fn ShowChooseTimeWindow(windowId: u8, days: u16, hours: u8, minutes: u8, 
     );
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn MoveTimeUpDown(val: *mut i16, minVal: i32, maxVal: i32, keys: u16) -> u32 {
+fn MoveTimeUpDown(
+    mut val: crate::global::Loan<'_, i16>,
+    minVal: i32,
+    maxVal: i32,
+    keys: u16,
+) -> u32 {
     if keys as i32 & DPAD_DOWN != 0 {
         *val -= 1;
         if (*val as i32) < minVal {
@@ -429,17 +399,21 @@ unsafe fn MoveTimeUpDown(val: *mut i16, minVal: i32, maxVal: i32, keys: u16) -> 
 pub(crate) fn Task_ResetRtc_SetFinished(taskId: u8) {
     task_set(taskId, tFinished, TRUE as i16);
 }
-pub(crate) unsafe fn Task_ResetRtc_Exit(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ResetRtc_Exit(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     HideChooseTimeWindow(*data.at(8) as u8);
     FreeCursorPalette();
     task_set_func(taskId, Some(Task_ResetRtc_SetFinished));
 }
-pub(crate) unsafe fn Task_ResetRtc_HandleInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ResetRtc_HandleInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let selection: u8 = *data.at(2) as u8;
-    let selectionInfo: *mut ResetRtcInputMap =
-        (&raw const sInputMap[selection as i32 - 1]).cast_mut();
+    let selectionInfo: &crate::global::Global<ResetRtcInputMap> =
+        crate::global::Rom::of(&sInputMap[selection as i32 - 1])
+            .link()
+            .r();
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         task_set_func(taskId, Some(Task_ResetRtc_Exit));
         *data.at(1) = FALSE as i16;
@@ -447,13 +421,13 @@ pub(crate) unsafe fn Task_ResetRtc_HandleInput(taskId: u8) {
         PlaySE(SE_SELECT);
         return;
     }
-    if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 && (*selectionInfo).right != 0 {
-        *data.at(2) = (*selectionInfo).right as i16;
+    if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 && crate::gl!(selectionInfo.right) != 0 {
+        *data.at(2) = crate::gl!(selectionInfo.right) as i16;
         PlaySE(SE_SELECT);
         return;
     }
-    if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 && (*selectionInfo).left != 0 {
-        *data.at(2) = (*selectionInfo).left as i16;
+    if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 && crate::gl!(selectionInfo.left) != 0 {
+        *data.at(2) = crate::gl!(selectionInfo.left) as i16;
         PlaySE(SE_SELECT);
         return;
     }
@@ -469,9 +443,9 @@ pub(crate) unsafe fn Task_ResetRtc_HandleInput(taskId: u8) {
             *data.at(2) = SELECTION_NONE as i16;
         }
     } else if MoveTimeUpDown(
-        data.at((*selectionInfo).dataIndex),
-        (*selectionInfo).minVal as i32,
-        (*selectionInfo).maxVal as i32,
+        data.at(crate::gl!(selectionInfo.dataIndex)),
+        crate::gl!(selectionInfo.minVal) as i32,
+        crate::gl!(selectionInfo.maxVal) as i32,
         crate::gl!(gMain.newAndRepeatedKeys) & 192,
     ) != 0
     {
@@ -488,14 +462,15 @@ pub(crate) unsafe fn Task_ResetRtc_HandleInput(taskId: u8) {
         CopyWindowToVram(*data.at(8) as u8, COPYWIN_GFX);
     }
 }
-pub(crate) unsafe fn Task_ResetRtc_Init(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ResetRtc_Init(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data = FALSE as i16;
     *data.at(3) = crate::gl!(gLocalTime.days);
     *data.at(4) = crate::gl!(gLocalTime.hours) as i16;
     *data.at(5) = crate::gl!(gLocalTime.minutes) as i16;
     *data.at(6) = crate::gl!(gLocalTime.seconds) as i16;
-    *data.at(8) = AddWindow((&raw const *sInputTimeWindow).cast_mut()) as i16;
+    *data.at(8) = AddWindow(&*sInputTimeWindow) as i16;
     ShowChooseTimeWindow(
         *data.at(8) as u8,
         *data.at(3) as u16,
@@ -507,23 +482,25 @@ pub(crate) unsafe fn Task_ResetRtc_Init(taskId: u8) {
     *data.at(2) = SELECTION_HOURS as i16;
     task_set_func(taskId, Some(Task_ResetRtc_HandleInput));
 }
-pub unsafe fn CB2_InitResetRtcScreen() {
+pub fn CB2_InitResetRtcScreen() {
     SetGpuReg(0x0, 0);
     SetVBlankCallback(None);
     {
         {
-            let mut _dest: *mut u16 = PLTT as i32 as usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video(PLTT as usize);
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -532,37 +509,40 @@ pub unsafe fn CB2_InitResetRtcScreen() {
         }
     }
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -584,36 +564,37 @@ pub unsafe fn CB2_InitResetRtcScreen() {
     SetMainCallback2(Some(CB2_ResetRtcScreen));
     CreateTask(Some(Task_ResetRtcScreen), 80);
 }
-unsafe fn InitResetRtcScreenBgAndWindows() {
+fn InitResetRtcScreenBgAndWindows() {
     ClearScheduledBgCopiesToVram();
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 1);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 1);
     ScheduleBgCopyTilemapToVram(0);
     SetGpuReg(REG_OFFSET_DISPCNT, 4160);
     ShowBg(0);
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     DeactivateAllTextPrinters();
     LoadMessageBoxAndBorderGfx();
 }
-pub(crate) unsafe fn CB2_ResetRtcScreen() {
+pub(crate) fn CB2_ResetRtcScreen() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB() {
+pub(crate) fn VBlankCB() {
     ProcessSpriteCopyRequests();
     LoadOam();
     TransferPlttBuffer();
 }
-unsafe fn ShowMessage(str: *mut u8) {
+fn ShowMessage(str: crate::global::Link<u8>) {
     DrawDialogFrameWithCustomTileAndPalette(WIN_MSG, FALSE, 0x200, 0xF);
     AddTextPrinterParameterized(WIN_MSG, FONT_NORMAL, str, 0, 1, 0, None);
     ScheduleBgCopyTilemapToVram(0);
 }
-pub(crate) unsafe fn Task_ShowResetRtcPrompt(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ShowResetRtcPrompt(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     'l1: {
         let sw1: i16 = *data;
         let mut fall = false;
@@ -623,9 +604,7 @@ pub(crate) unsafe fn Task_ShowResetRtcPrompt(taskId: u8) {
             AddTextPrinterParameterized(
                 WIN_TIME,
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_PresentTime).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_PresentTime),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -643,9 +622,7 @@ pub(crate) unsafe fn Task_ShowResetRtcPrompt(taskId: u8) {
             AddTextPrinterParameterized(
                 WIN_TIME,
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_PreviousTime).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_PreviousTime),
                 0,
                 33,
                 TEXT_SKIP_DRAW,
@@ -655,17 +632,14 @@ pub(crate) unsafe fn Task_ShowResetRtcPrompt(taskId: u8) {
                 WIN_TIME,
                 0,
                 49,
-                (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate.days as u16,
-                (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate.hours as u8,
-                (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate.minutes as u8,
-                (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate.seconds as u8,
+                crate::gl!((crate::save_blocks::save2()).lastBerryTreeUpdate.days) as u16,
+                crate::gl!((crate::save_blocks::save2()).lastBerryTreeUpdate.hours) as u8,
+                crate::gl!((crate::save_blocks::save2()).lastBerryTreeUpdate.minutes) as u8,
+                crate::gl!((crate::save_blocks::save2()).lastBerryTreeUpdate.seconds) as u8,
             );
-            ShowMessage(
-                (*(&raw const crate::data::strings::gText_ResetRTCConfirmCancel)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ShowMessage(crate::global::Link::table(
+                &crate::data::strings::gText_ResetRTCConfirmCancel,
+            ));
             CopyWindowToVram(WIN_TIME, COPYWIN_GFX);
             ScheduleBgCopyTilemapToVram(0);
             *data += 1;
@@ -682,8 +656,9 @@ pub(crate) unsafe fn Task_ShowResetRtcPrompt(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ResetRtcScreen(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     'l1: {
         let sw1: i16 = *data;
         let mut fall = false;
@@ -693,16 +668,13 @@ pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
             break 'l1;
         }
         if sw1 == MAINSTATE_CHECK_SAVE {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 if gSaveFileStatus.get() == SAVE_STATUS_EMPTY as u16
                     || gSaveFileStatus.get() == SAVE_STATUS_CORRUPT
                 {
-                    ShowMessage(
-                        (*(&raw const crate::data::strings::gText_NoSaveFileCantSetTime)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                    );
+                    ShowMessage(crate::global::Link::table(
+                        &crate::data::strings::gText_NoSaveFileCantSetTime,
+                    ));
                     *data = MAINSTATE_WAIT_EXIT;
                 } else {
                     RtcCalcLocalTime();
@@ -713,15 +685,14 @@ pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
             break 'l1;
         }
         if sw1 == MAINSTATE_START_SET_TIME {
-            if (*gTasks.as_ptr())[*data.at(1)].isActive != TRUE {
+            if crate::gl!(gTasks[*data.at(1)].isActive) != TRUE {
                 ClearStdWindowAndFrameToTransparent(WIN_TIME, FALSE);
-                ShowMessage(
-                    (*(&raw const crate::data::strings::gText_PleaseResetTime)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                ShowMessage(crate::global::Link::table(
+                    &crate::data::strings::gText_PleaseResetTime,
+                ));
+                crate::gl!(
+                    gLocalTime = crate::gl!((crate::save_blocks::save2()).lastBerryTreeUpdate)
                 );
-                crate::gl!(gLocalTime = (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate);
                 *data.at(1) = CreateTask(Some(Task_ResetRtc_Init), 80) as i16;
                 *data = MAINSTATE_WAIT_SET_TIME;
             }
@@ -741,15 +712,14 @@ pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
                         crate::gl!(gLocalTime.minutes) as i32,
                         crate::gl!(gLocalTime.seconds) as i32,
                     );
-                    (*crate::gl!(gSaveBlock2Ptr)).lastBerryTreeUpdate = crate::gl!(gLocalTime);
+                    crate::gl!(
+                        (crate::save_blocks::save2()).lastBerryTreeUpdate = crate::gl!(gLocalTime)
+                    );
                     VarSet(VAR_DAYS, crate::gl!(gLocalTime.days) as u16);
                     DisableResetRTC();
-                    ShowMessage(
-                        (*(&raw const crate::data::strings::gText_ClockHasBeenReset)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                    );
+                    ShowMessage(crate::global::Link::table(
+                        &crate::data::strings::gText_ClockHasBeenReset,
+                    ));
                     *data = MAINSTATE_SAVE;
                 }
             }
@@ -758,19 +728,14 @@ pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
         if sw1 == MAINSTATE_SAVE {
             fall = true;
             if TrySavingData(SAVE_NORMAL) == SAVE_STATUS_OK {
-                ShowMessage(
-                    (*(&raw const crate::data::strings::gText_SaveCompleted)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                ShowMessage(crate::global::Link::table(
+                    &crate::data::strings::gText_SaveCompleted,
+                ));
                 PlaySE(SE_DING_DONG);
             } else {
-                ShowMessage(
-                    (*(&raw const crate::data::strings::gText_SaveFailed).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                );
+                ShowMessage(crate::global::Link::table(
+                    &crate::data::strings::gText_SaveFailed,
+                ));
                 PlaySE(SE_BOO);
             }
             *data = MAINSTATE_WAIT_EXIT;
@@ -784,7 +749,7 @@ pub(crate) unsafe fn Task_ResetRtcScreen(taskId: u8) {
                 break 'l1;
             }
         }
-        if (fall || sw1 == MAINSTATE_EXIT) && (*gPaletteFade.as_ptr()).active() == 0 {
+        if (fall || sw1 == MAINSTATE_EXIT) && crate::gl!(gPaletteFade.active()) == 0 {
             DestroyTask(taskId);
             FreeAllWindowBuffers();
             DoSoftReset();

@@ -22,8 +22,10 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetVBlankCallback, gKeyRepeatStartDelay};
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect,
     FillBgTilemapBufferRect_Palette0, GetBgAttribute, HideBg, IsDma3ManagerBusyWithBgCopy,
@@ -31,9 +33,12 @@ use crate::bg::{
 };
 use crate::box_mon::{GetBoxMonData2, GetBoxMonData3};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
+use crate::dma3_manager::RequestDma3Fill;
 use crate::dma3_manager::{CheckForSpaceForDma3Request, ClearDma3Requests};
 use crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_Reset;
 use crate::event_data::{FlagClear, VarSet};
@@ -47,7 +52,6 @@ use crate::fldeff_misc::{
 use crate::gpu_regs::{ClearGpuRegBits, SetGpuReg, SetGpuRegBits};
 use crate::item::{AddBagItem, RemoveBagItem};
 use crate::item_menu::{GoToBagMenu, gSpecialVar_ItemId};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::mail_data::ItemIsMail;
 use crate::menu::{
     AddTextPrinterParameterized2, AddTextPrinterParameterized3, AddTextPrinterParameterized4,
@@ -84,6 +88,13 @@ use crate::pokemon_summary_screen::{
 };
 use crate::script::{LockPlayerFieldControls, ScriptContext_Enable, UnlockPlayerFieldControls};
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAnim;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AllocSpritePalette, AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix,
@@ -98,6 +109,9 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::AddWindow8Bit;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, CopyWindowToVram8Bit, FillWindowPixelBuffer,
     FillWindowPixelBuffer8Bit, FillWindowPixelRect8Bit, FreeAllWindowBuffers, GetWindowAttribute,
@@ -106,24 +120,12 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `AddWindow8Bit` with this module's view of its types.
-#[inline]
-fn AddWindow8Bit(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow8Bit(a0 as _) }
-}
 /// `BlitBitmapRectToWindow4BitTo8Bit` with this module's view of its types.
 #[inline]
 fn BlitBitmapRectToWindow4BitTo8Bit(
     a0: u8,
-    a1: *mut u8,
+    a1: crate::global::Loan<'_, u8>,
     a2: u16,
     a3: u16,
     a4: u16,
@@ -134,22 +136,35 @@ fn BlitBitmapRectToWindow4BitTo8Bit(
     a9: u16,
     a10: u8,
 ) {
-    unsafe {
-        crate::window::BlitBitmapRectToWindow4BitTo8Bit(
-            a0, a1 as _, a2, a3, a4, a5, a6, a7, a8, a9, a10,
-        );
-    }
+    crate::window::BlitBitmapRectToWindow4BitTo8Bit(
+        a0,
+        a1.rom().cast(),
+        a2,
+        a3,
+        a4,
+        a5,
+        a6,
+        a7,
+        a8,
+        a9,
+        a10,
+    );
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyRectToBgTilemapBufferRect` with this module's view of its types.
 #[inline]
 fn CopyRectToBgTilemapBufferRect(
     a0: u8,
-    a1: *mut c_void,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u8,
     a4: u8,
@@ -162,212 +177,180 @@ fn CopyRectToBgTilemapBufferRect(
     a11: i16,
     a12: i16,
 ) {
-    unsafe {
-        crate::bg::CopyRectToBgTilemapBufferRect(
-            a0, a1 as _, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12,
-        );
-    }
+    crate::bg::CopyRectToBgTilemapBufferRect(
+        a0,
+        a1.rom().cast(),
+        a2,
+        a3,
+        a4,
+        a5,
+        a6,
+        a7,
+        a8,
+        a9,
+        a10,
+        a11,
+        a12,
+    );
 }
 /// `CopyToBgTilemapBufferRect` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect(a0: u8, a1: *mut c_void, a2: u8, a3: u8, a4: u8, a5: u8) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect(a0, a1 as _, a2, a3, a4, a5);
+fn CopyToBgTilemapBufferRect(
+    a0: u8,
+    a1: crate::global::Loan<'_, u8>,
+    a2: u8,
+    a3: u8,
+    a4: u8,
+    a5: u8,
+) {
+    {
+        crate::bg::CopyToBgTilemapBufferRect(a0, a1.rom().cast(), a2, a3, a4, a5);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `DynamicPlaceholderTextUtil_ExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_ExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe {
+fn DynamicPlaceholderTextUtil_ExpandPlaceholders(
+    a0: crate::global::Link<u8>,
+    a1: crate::global::Link<u8>,
+) -> crate::global::Link<u8> {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_ExpandPlaceholders(
-            a0 as _, a1 as _,
-        ) as *mut u8
+            a0 as _,
+            a1.rom().cast(),
+        )
+        .cast()
     }
 }
 /// `DynamicPlaceholderTextUtil_SetPlaceholderPtr` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: *mut u8) {
-    unsafe {
+fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: crate::global::Link<u8>) {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_SetPlaceholderPtr(
-            a0, a1 as _,
+            a0,
+            a1.rom().cast(),
         );
     }
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `GetMaxWidthInMenuTable` with this module's view of its types.
 #[inline]
-fn GetMaxWidthInMenuTable(a0: *mut MenuAction, a1: i32) -> i32 {
-    unsafe { crate::international_string_util::GetMaxWidthInMenuTable(a0 as _, a1) }
+fn GetMaxWidthInMenuTable(a0: crate::global::Loan<'_, MenuAction>, a1: i32) -> i32 {
+    crate::international_string_util::GetMaxWidthInMenuTable(a0.rom().cast(), a1)
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadBgTiles` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTiles(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTiles(a0, a1 as _, a2, a3) }
+fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTiles(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpecialPokePic` with this module's view of its types.
 #[inline]
-fn LoadSpecialPokePic(a0: *mut CompressedSpriteSheet, a1: *mut c_void, a2: i32, a3: u32, a4: u8) {
-    unsafe {
-        crate::decompress::LoadSpecialPokePic(a0 as _, a1 as _, a2, a3, a4);
-    }
+fn LoadSpecialPokePic(
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+    a3: u32,
+    a4: u8,
+) {
+    crate::decompress::LoadSpecialPokePic(crate::global::View::of_cell(a0).cast(), a1, a2, a3, a4);
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `RequestDma3Fill` with this module's view of its types.
-#[inline]
-unsafe fn RequestDma3Fill(a0: i32, a1: *mut c_void, a2: u16, a3: u8) -> i16 {
-    unsafe { crate::dma3_manager::RequestDma3Fill(a0, a1 as _, a2, a3) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 /// `SetBoxMonData` with this module's view of its types.
 #[inline]
-unsafe fn SetBoxMonData(a0: *mut BoxPokemon, a1: i32, a2: *mut c_void) {
-    unsafe {
-        crate::box_mon::SetBoxMonData(a0 as _, a1, a2 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
+fn SetBoxMonData(a0: &crate::global::Global<BoxPokemon>, a1: i32, a2: crate::global::Loan<'_, u8>) {
+    {
+        crate::box_mon::SetBoxMonData(a0 as _, a1, a2.rom());
     }
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopyPadded` with this module's view of its types.
 #[inline]
-unsafe fn StringCopyPadded(a0: *mut u8, a1: *mut u8, a2: u8, a3: u16) -> *mut u8 {
-    unsafe { crate::string_util::StringCopyPadded(a0 as _, a1 as _, a2, a3) as *mut u8 }
+fn StringCopyPadded<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+    a2: u8,
+    a3: u16,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopyPadded(a0 as _, a1.rom().cast(), a2, a3).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *mut u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::Loan<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0.rom().cast())
 }
 /// `StringLength_Multibyte` with this module's view of its types.
 #[inline]
-unsafe fn StringLength_Multibyte(a0: *mut u8) -> u32 {
-    unsafe { crate::string_util::StringLength_Multibyte(a0 as _) }
+fn StringLength_Multibyte(a0: crate::global::Loan<'_, u8>) -> u32 {
+    crate::string_util::StringLength_Multibyte(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sItemIconId: usize = 0;
@@ -401,10 +384,10 @@ const tWindowId: usize = 15;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ChooseBoxMenu {
-    pub menuSprite: *mut Sprite,
-    pub menuSideSprites: CArray<*mut Sprite, 4>,
+    pub menuSprite: crate::global::Link<Sprite>,
+    pub menuSideSprites: CArray<crate::global::Link<Sprite>, 4>,
     pub unused1: CArray<u32, 3>,
-    pub arrowSprites: CArray<*mut Sprite, 2>,
+    pub arrowSprites: CArray<crate::global::Link<Sprite>, 2>,
     pub unused2: CArray<u8, 532>,
     pub loadedPalette: u32,
     pub tileTag: u16,
@@ -413,6 +396,9 @@ pub struct ChooseBoxMenu {
     pub unused3: u8,
     pub subpriority: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ChooseBoxMenu {}
 
 unsafe impl Sync for ChooseBoxMenu {}
 
@@ -458,9 +444,9 @@ pub struct PokemonStorageSystemData {
     pub boxTitlePal: CArray<u16, 16>,
     pub boxTitlePalOffset: u16,
     pub boxTitleAltPalOffset: u16,
-    pub curBoxTitleSprites: CArray<*mut Sprite, 2>,
-    pub nextBoxTitleSprites: CArray<*mut Sprite, 2>,
-    pub arrowSprites: CArray<*mut Sprite, 2>,
+    pub curBoxTitleSprites: CArray<crate::global::Link<Sprite>, 2>,
+    pub nextBoxTitleSprites: CArray<crate::global::Link<Sprite>, 2>,
+    pub arrowSprites: CArray<crate::global::Link<Sprite>, 2>,
     pub wallpaperPalBits: u32,
     pub filler2: CArray<u8, 80>,
     pub unkUnused1: u16,
@@ -471,12 +457,12 @@ pub struct PokemonStorageSystemData {
     pub scrollState: u8,
     pub scrollToBoxId: u8,
     pub scrollDirection: i8,
-    pub wallpaperTiles: *mut u8,
-    pub movingMonSprite: *mut Sprite,
-    pub partySprites: CArray<*mut Sprite, 6>,
-    pub boxMonsSprites: CArray<*mut Sprite, 30>,
-    pub shiftMonSpritePtr: *mut *mut Sprite,
-    pub releaseMonSpritePtr: *mut *mut Sprite,
+    pub wallpaperTiles: crate::global::Link<u8>,
+    pub movingMonSprite: crate::global::Link<Sprite>,
+    pub partySprites: CArray<crate::global::Link<Sprite>, 6>,
+    pub boxMonsSprites: CArray<crate::global::Link<Sprite>, 30>,
+    pub shiftMonSpritePtr: crate::global::Link<crate::global::Link<Sprite>>,
+    pub releaseMonSpritePtr: crate::global::Link<crate::global::Link<Sprite>>,
     pub numIconsPerSpecies: CArray<u16, 40>,
     pub iconSpeciesList: CArray<u16, 40>,
     pub boxSpecies: CArray<u16, 30>,
@@ -498,8 +484,8 @@ pub struct PokemonStorageSystemData {
     pub menuWidth: u8,
     pub menuUnusedField: u8,
     pub menuWindowId: u16,
-    pub cursorSprite: *mut Sprite,
-    pub cursorShadowSprite: *mut Sprite,
+    pub cursorSprite: crate::global::Link<Sprite>,
+    pub cursorShadowSprite: crate::global::Link<Sprite>,
     pub cursorNewX: i32,
     pub cursorNewY: i32,
     pub cursorSpeedX: u32,
@@ -514,7 +500,7 @@ pub struct PokemonStorageSystemData {
     pub cursorPrevHorizPos: u8,
     pub cursorFlipTimer: u8,
     pub cursorPalNums: CArray<u8, 2>,
-    pub displayMonPalette: *mut u32,
+    pub displayMonPalette: crate::global::Link<u32>,
     pub displayMonPersonality: u32,
     pub displayMonSpecies: u16,
     pub displayMonItemId: u16,
@@ -528,12 +514,12 @@ pub struct PokemonStorageSystemData {
     pub displayMonSpeciesName: CArray<u8, 36>,
     pub displayMonGenderLvlText: CArray<u8, 36>,
     pub displayMonItemName: CArray<u8, 36>,
-    pub monPlaceChangeFunc: Option<unsafe fn() -> u8>,
+    pub monPlaceChangeFunc: Option<fn() -> u8>,
     pub monPlaceChangeState: u8,
     pub shiftBoxId: u8,
-    pub markingComboSprite: *mut Sprite,
-    pub waveformSprites: CArray<*mut Sprite, 2>,
-    pub markingComboTilesPtr: *mut u16,
+    pub markingComboSprite: crate::global::Link<Sprite>,
+    pub waveformSprites: CArray<crate::global::Link<Sprite>, 2>,
+    pub markingComboTilesPtr: crate::global::Link<u16>,
     pub markMenu: MonMarkingsMenu,
     pub chooseBoxMenu: ChooseBoxMenu,
     pub movingMon: Pokemon,
@@ -562,14 +548,17 @@ pub struct PokemonStorageSystemData {
     pub itemInfoWindowOffset: u16,
     pub unkUnused2: u8,
     pub displayMonPalOffset: u16,
-    pub displayMonTilePtr: *mut u16,
-    pub displayMonSprite: *mut Sprite,
+    pub displayMonTilePtr: crate::global::Link<u16>,
+    pub displayMonSprite: crate::global::Link<Sprite>,
     pub displayMonPalBuffer: CArray<u16, 64>,
     pub tileBuffer: CArray<u8, 8192>,
     pub itemIconBuffer: CArray<u8, 2048>,
     pub wallpaperBgTilemapBuffer: CArray<u8, 4096>,
     pub displayMenuTilemapBuffer: CArray<u8, 2048>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonStorageSystemData {}
 
 unsafe impl Sync for PokemonStorageSystemData {}
 
@@ -595,6 +584,9 @@ pub struct typeof___sMultiMove_0_t {
     pub boxMons: CArray<BoxPokemon, 30>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for typeof___sMultiMove_0_t {}
+
 unsafe impl Sync for typeof___sMultiMove_0_t {}
 
 /// `struct TilemapUtil`
@@ -603,8 +595,8 @@ unsafe impl Sync for typeof___sMultiMove_0_t {}
 pub struct TilemapUtil {
     pub prev: TilemapUtil_RectData,
     pub cur: TilemapUtil_RectData,
-    pub savedTilemap: *mut core::ffi::c_void,
-    pub tilemap: *mut core::ffi::c_void,
+    pub savedTilemap: crate::global::Link<u8>,
+    pub tilemap: crate::global::Link<u8>,
     pub altWidth: u16,
     pub altHeight: u16,
     pub width: u16,
@@ -615,16 +607,22 @@ pub struct TilemapUtil {
     pub active: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TilemapUtil {}
+
 unsafe impl Sync for TilemapUtil {}
 
 /// `struct UnkUtil`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct UnkUtil {
-    pub data: *mut UnkUtilData,
+    pub data: crate::global::Link<UnkUtilData>,
     pub numActive: u8,
     pub max: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UnkUtil {}
 
 unsafe impl Sync for UnkUtil {}
 
@@ -632,9 +630,12 @@ unsafe impl Sync for UnkUtil {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct sMainMenuTexts_0_t {
-    pub text: *mut u8,
-    pub desc: *mut u8,
+    pub text: crate::global::Link<u8>,
+    pub desc: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sMainMenuTexts_0_t {}
 
 unsafe impl Sync for sMainMenuTexts_0_t {}
 
@@ -642,13 +643,16 @@ unsafe impl Sync for sMainMenuTexts_0_t {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct UnkUtilData {
-    pub src: *mut u8,
-    pub dest: *mut u8,
+    pub src: crate::global::Link<u8>,
+    pub dest: crate::global::Link<u8>,
     pub size: u16,
     pub unk: u16,
     pub height: u16,
-    pub func: Option<unsafe fn(*mut UnkUtilData)>,
+    pub func: Option<fn(crate::global::Ref<UnkUtilData>)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UnkUtilData {}
 
 unsafe impl Sync for UnkUtilData {}
 
@@ -656,10 +660,13 @@ unsafe impl Sync for UnkUtilData {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Wallpaper {
-    pub tiles: *mut u32,
-    pub tilemap: *mut u32,
-    pub palettes: *mut u16,
+    pub tiles: crate::global::Link<u32>,
+    pub tilemap: crate::global::Link<u32>,
+    pub palettes: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Wallpaper {}
 
 unsafe impl Sync for Wallpaper {}
 
@@ -667,9 +674,12 @@ unsafe impl Sync for Wallpaper {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct StorageMenu {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub textId: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for StorageMenu {}
 
 unsafe impl Sync for StorageMenu {}
 
@@ -685,15 +695,21 @@ pub struct TilemapUtil_RectData {
     pub destY: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TilemapUtil_RectData {}
+
 unsafe impl Sync for TilemapUtil_RectData {}
 
 /// `__anon1`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Anon1 {
-    pub func: Option<unsafe fn() -> u8>,
+    pub func: Option<fn() -> u8>,
     pub area: i8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon1 {}
 
 unsafe impl Sync for Anon1 {}
 
@@ -701,9 +717,12 @@ unsafe impl Sync for Anon1 {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct StorageMessage {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub format: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for StorageMessage {}
 
 unsafe impl Sync for StorageMessage {}
 
@@ -716,6 +735,9 @@ pub struct sRestrictedReleaseMoves_0_t {
     pub r#move: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sRestrictedReleaseMoves_0_t {}
+
 unsafe impl Sync for sRestrictedReleaseMoves_0_t {}
 
 /// `__typeof__(sTilemapDimensions[0][0])`
@@ -726,15 +748,21 @@ pub struct sTilemapDimensions_0_0_t {
     pub height: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sTilemapDimensions_0_0_t {}
+
 unsafe impl Sync for sTilemapDimensions_0_0_t {}
 
 /// The anonymous type of `PokemonStorageSystemData::summaryMon`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union PokemonStorageSystemData_summaryMon {
-    pub mon: *mut Pokemon,
-    pub r#box: *mut BoxPokemon,
+    pub mon: crate::global::Link<Pokemon>,
+    pub r#box: crate::global::Link<BoxPokemon>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonStorageSystemData_summaryMon {}
 
 unsafe impl Sync for PokemonStorageSystemData_summaryMon {}
 
@@ -742,13 +770,16 @@ unsafe impl Sync for PokemonStorageSystemData_summaryMon {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ItemIcon {
-    pub sprite: *mut Sprite,
-    pub tiles: *mut u8,
+    pub sprite: crate::global::Link<Sprite>,
+    pub tiles: crate::global::Link<u8>,
     pub palIndex: u16,
     pub area: u8,
     pub pos: u8,
     pub active: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ItemIcon {}
 
 unsafe impl Sync for ItemIcon {}
 
@@ -1198,9 +1229,9 @@ const WIN_MESSAGE: u8 = 1;
 
 static inputFuncs_9: Table<CArray<Anon1, 5>> =
     Table((&raw const crate::data::pokemon_storage_system::inputFuncs_9).cast());
-static placeChangeFuncs_10: Table<CArray<Option<unsafe fn() -> u8>, 3>> =
+static placeChangeFuncs_10: Table<CArray<Option<fn() -> u8>, 3>> =
     Table((&raw const crate::data::pokemon_storage_system::placeChangeFuncs_10).cast());
-static sAffineAnims_ReleaseMon: Table<CArray<*mut AffineAnimCmd, 2>> =
+static sAffineAnims_ReleaseMon: Table<CArray<crate::global::Rom<AffineAnimCmd>, 2>> =
     Table((&raw const crate::data::pokemon_storage_system::sAffineAnims_ReleaseMon).cast());
 static sAnim_Cursor_Bouncing_2: Table<CArray<AnimCmd, 3>> =
     Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Bouncing_2).cast());
@@ -1210,9 +1241,9 @@ static sAnim_Cursor_Open_4: Table<CArray<AnimCmd, 2>> =
     Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Open_4).cast());
 static sAnim_Cursor_Still_3: Table<CArray<AnimCmd, 2>> =
     Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Still_3).cast());
-static sAnims_ChooseBoxMenu: Table<CArray<*mut AnimCmd, 4>> =
+static sAnims_ChooseBoxMenu: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
     Table((&raw const crate::data::pokemon_storage_system::sAnims_ChooseBoxMenu).cast());
-static sAnims_Cursor_6: Table<CArray<*mut AnimCmd, 4>> =
+static sAnims_Cursor_6: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
     Table((&raw const crate::data::pokemon_storage_system::sAnims_Cursor_6).cast());
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::pokemon_storage_system::sBgTemplates).cast());
@@ -1242,7 +1273,7 @@ static sItemInfoFrame_Gfx: Table<CArray<u32, 32>> =
     Table((&raw const crate::data::pokemon_storage_system::sItemInfoFrame_Gfx).cast());
 static sMainMenuTexts: Table<CArray<sMainMenuTexts_0_t, 5>> =
     Table((&raw const crate::data::pokemon_storage_system::sMainMenuTexts).cast());
-static sMenuTexts: Table<CArray<*mut u8, 39>> =
+static sMenuTexts: Table<CArray<crate::global::Link<u8>, 39>> =
     Table((&raw const crate::data::pokemon_storage_system::sMenuTexts).cast());
 static sMessages: Table<CArray<StorageMessage, 31>> =
     Table((&raw const crate::data::pokemon_storage_system::sMessages).cast());
@@ -1294,7 +1325,7 @@ static sText_OutOf30: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::pokemon_storage_system::sText_OutOf30).cast());
 static sTilemapDimensions: Table<CArray<CArray<sTilemapDimensions_0_0_t, 4>, 2>> =
     Table((&raw const crate::data::pokemon_storage_system::sTilemapDimensions).cast());
-static sWaldaWallpaperIcons: Table<CArray<*mut u32, 30>> =
+static sWaldaWallpaperIcons: Table<CArray<crate::global::Link<u32>, 30>> =
     Table((&raw const crate::data::pokemon_storage_system::sWaldaWallpaperIcons).cast());
 static sWaldaWallpapers: Table<CArray<Wallpaper, 16>> =
     Table((&raw const crate::data::pokemon_storage_system::sWaldaWallpapers).cast());
@@ -1312,15 +1343,14 @@ static sYesNoWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::pokemon_storage_system::sYesNoWindowTemplate).cast());
 
 pub(crate) static sItemIconGfxBuffer: crate::global::Global<CArray<u32, 98>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPreviousBoxOption: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sChooseBoxMenu: crate::global::Global<*mut ChooseBoxMenu> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sChooseBoxMenu: crate::global::Slot<ChooseBoxMenu> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sStorage: crate::global::Global<*mut PokemonStorageSystemData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sStorage: crate::global::Slot<PokemonStorageSystemData> =
+    crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sInPartyMenu: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -1335,7 +1365,7 @@ pub(crate) static sLastUsedBox: crate::global::Global<u8> = crate::global::Globa
 pub(crate) static sMovingItemId: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedMovingMon: crate::global::Global<Pokemon> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCursorArea: crate::global::Global<i8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -1350,104 +1380,85 @@ pub(crate) static sMovingMonOrigBoxPos: crate::global::Global<u8> = crate::globa
 pub(crate) static sAutoActionOn: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedCursorPosition: crate::global::Global<u8> = crate::global::Global::new(0);
-pub(crate) static sMultiMove: crate::global::Global<*mut typeof___sMultiMove_0_t> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMultiMove: crate::global::Slot<typeof___sMultiMove_0_t> =
+    crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTilemapUtil: crate::global::Global<*mut TilemapUtil> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTilemapUtil: crate::global::Slot<TilemapUtil> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sNumTilemapUtilIds: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sUnkUtil: crate::global::Global<*mut UnkUtil> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sUnkUtil: crate::global::Slot<UnkUtil> = crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetItemDescription` with this module's view of its types.
 #[inline]
-unsafe fn GetItemDescription(a0: u16) -> *mut u8 {
-    crate::item::GetItemDescription(a0) as *mut u8
+fn GetItemDescription(a0: u16) -> crate::global::Link<u8> {
+    // SAFETY: a table in ROM.
+    crate::item::GetItemDescription(a0).link().cast()
 }
 /// `GetItemIconPicOrPalette` with this module's view of its types.
 #[inline]
-fn GetItemIconPicOrPalette(a0: u16, a1: u8) -> *mut c_void {
-    crate::item_icon::GetItemIconPicOrPalette(a0, a1) as *mut c_void
+fn GetItemIconPicOrPalette(a0: u16, a1: u8) -> crate::global::Link<u8> {
+    unsafe {
+        crate::global::Link::new(
+            ((crate::item_icon::GetItemIconPicOrPalette(a0, a1)).as_ptr() as *mut c_void).cast(),
+        )
+    }
 }
 /// `GetItemName` with this module's view of its types.
 #[inline]
-unsafe fn GetItemName(a0: u16) -> *mut u8 {
-    crate::item::GetItemName(a0) as *mut u8
+fn GetItemName(a0: u16) -> crate::global::Link<u8> {
+    // SAFETY: a table in ROM.
+    crate::item::GetItemName(a0).link().cast()
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn DrawTextWindowAndBufferTiles(
-    string: *mut u8,
-    mut dst: *mut c_void,
+pub fn DrawTextWindowAndBufferTiles(
+    string: crate::global::Link<u8>,
+    mut dst: crate::global::Loan<'_, u8>,
     zero1: u8,
     zero2: u8,
     bytesToBuffer: i32,
@@ -1458,11 +1469,15 @@ pub unsafe fn DrawTextWindowAndBufferTiles(
     winTemplate.bg = 0;
     winTemplate.width = 24;
     winTemplate.height = 2;
-    let windowId: u16 = AddWindow(&raw mut winTemplate);
+    let windowId: u16 = AddWindow(&winTemplate);
     FillWindowPixelBuffer(windowId as u8, zero2 | zero2 << 4);
-    let mut tileData1: *mut u8 =
-        GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8;
-    let mut tileData2: *mut u8 = tileData1.at(winTemplate.width as i32 * 32);
+    let mut tileData1: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8,
+        )
+    };
+    let mut tileData2: crate::global::Loan<'_, u8> = tileData1.at(winTemplate.width as i32 * 32);
     if zero1 == 0 {
         txtColor[0] = 0x0;
     } else {
@@ -1477,7 +1492,7 @@ pub unsafe fn DrawTextWindowAndBufferTiles(
         1,
         0,
         0,
-        txtColor.as_mut_ptr(),
+        crate::global::Loan::items(&mut txtColor),
         TEXT_SKIP_DRAW as i8,
         string,
     );
@@ -1489,15 +1504,11 @@ pub unsafe fn DrawTextWindowAndBufferTiles(
     if tileBytesToBuffer > 0 {
         i = tileBytesToBuffer;
         while i != 0 {
-            CpuSet(tileData1 as *mut c_void, dst, 64);
-            CpuSet(
-                tileData2 as *mut c_void,
-                (dst as *mut u8).at(128) as *mut c_void,
-                64,
-            );
+            CpuSet(tileData1.cast(), dst.cast(), 64);
+            CpuSet(tileData2.cast(), dst.cast::<u8>().at(128).cast(), 64);
             tileData1 = tileData1.at(128);
             tileData2 = tileData2.at(128);
-            dst = (dst as *mut u8).at(256) as *mut c_void;
+            dst = dst.cast::<u8>().at(256).cast();
             i -= 1;
         }
     }
@@ -1505,10 +1516,10 @@ pub unsafe fn DrawTextWindowAndBufferTiles(
         {
             {
                 let mut tmp: u16 = 0;
-                volatile_write(&raw mut tmp, (zero2 as u16) << 4 | zero2 as u16);
+                crate::store!(tmp, (zero2 as u16) << 4 | zero2 as u16);
                 CpuSet(
-                    &raw mut tmp as *mut c_void,
-                    dst,
+                    crate::global::Loan::of(&mut tmp).cast(),
+                    dst.cast(),
                     0x1000000 | (remainingBytes as u32 * 0x100 / 2) & 0x1FFFFF,
                 );
             }
@@ -1516,9 +1527,9 @@ pub unsafe fn DrawTextWindowAndBufferTiles(
     }
     RemoveWindow(windowId as u8);
 }
-unsafe fn UnusedDrawTextWindow(
-    string: *mut u8,
-    dst: *mut c_void,
+fn UnusedDrawTextWindow(
+    string: crate::global::Link<u8>,
+    dst: crate::global::Loan<'_, u8>,
     offset: u16,
     bgColor: u8,
     fgColor: u8,
@@ -1530,10 +1541,13 @@ unsafe fn UnusedDrawTextWindow(
     winTemplate.width = StringLength_Multibyte(string) as u8;
     winTemplate.height = 2;
     let tilesSize: u32 = winTemplate.width as u32 * 32;
-    let windowId: u8 = AddWindow(&raw mut winTemplate) as u8;
+    let windowId: u8 = AddWindow(&winTemplate) as u8;
     FillWindowPixelBuffer(windowId, bgColor | bgColor << 4);
-    let tileData1: *mut u8 = GetWindowAttribute(windowId, WINDOW_TILE_DATA) as usize as *mut u8;
-    let tileData2: *mut u8 = tileData1.at(winTemplate.width as i32 * 32);
+    let tileData1: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(GetWindowAttribute(windowId, WINDOW_TILE_DATA) as usize as *mut u8)
+    };
+    let tileData2: crate::global::Loan<'_, u8> = tileData1.at(winTemplate.width as i32 * 32);
     txtColor[0] = bgColor;
     txtColor[1] = fgColor;
     txtColor[2] = shadowColor;
@@ -1544,19 +1558,19 @@ unsafe fn UnusedDrawTextWindow(
         2,
         0,
         0,
-        txtColor.as_mut_ptr(),
+        crate::global::Loan::items(&mut txtColor),
         TEXT_SKIP_DRAW as i8,
         string,
     );
-    CpuSet(tileData1 as *mut c_void, dst, (tilesSize / 2) & 0x1FFFFF);
+    CpuSet(tileData1.cast(), dst.cast(), (tilesSize / 2) & 0x1FFFFF);
     CpuSet(
-        tileData2 as *mut c_void,
-        (dst as *mut u8).at(offset) as *mut c_void,
+        tileData2.cast(),
+        dst.cast::<u8>().at(offset).cast(),
         (tilesSize / 2) & 0x1FFFFF,
     );
     RemoveWindow(windowId);
 }
-pub unsafe fn CountMonsInBox(boxId: u8) -> u8 {
+pub fn CountMonsInBox(boxId: u8) -> u8 {
     let mut count: u16 = 0;
     for i in 0..(IN_BOX_COUNT as u16) {
         if GetBoxMonDataAt(boxId, i as u8, MON_DATA_SPECIES) != SPECIES_NONE as u32 {
@@ -1565,7 +1579,7 @@ pub unsafe fn CountMonsInBox(boxId: u8) -> u8 {
     }
     count as u8
 }
-pub unsafe fn GetFirstFreeBoxSpot(boxId: u8) -> i16 {
+pub fn GetFirstFreeBoxSpot(boxId: u8) -> i16 {
     for i in 0..(IN_BOX_COUNT as u16) {
         if GetBoxMonDataAt(boxId, i as u8, MON_DATA_SPECIES) == SPECIES_NONE as u32 {
             return i as i16;
@@ -1574,25 +1588,24 @@ pub unsafe fn GetFirstFreeBoxSpot(boxId: u8) -> i16 {
     -1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CountPartyNonEggMons() -> u8 {
+pub fn CountPartyNonEggMons() -> u8 {
     let mut count: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0
         {
             count += 1;
         }
     }
     count as u8
 }
-pub unsafe fn CountPartyAliveNonEggMonsExcept(slotToIgnore: u8) -> u8 {
+pub fn CountPartyAliveNonEggMonsExcept(slotToIgnore: u8) -> u8 {
     let mut count: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
         if i != slotToIgnore as u16
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES)
-                != SPECIES_NONE as u32
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HP) != 0
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_HP) != 0
         {
             count += 1;
         }
@@ -1600,20 +1613,24 @@ pub unsafe fn CountPartyAliveNonEggMonsExcept(slotToIgnore: u8) -> u8 {
     count as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CountPartyAliveNonEggMons_IgnoreVar0x8004Slot() -> u16 {
-    CountPartyAliveNonEggMonsExcept(gSpecialVar_0x8004 as u8) as u16
+pub fn CountPartyAliveNonEggMons_IgnoreVar0x8004Slot() -> u16 {
+    CountPartyAliveNonEggMonsExcept(gSpecialVar_0x8004.get() as u8) as u16
 }
-pub unsafe fn CountPartyMons() -> u8 {
+pub fn CountPartyMons() -> u8 {
     let mut count: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32 {
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32 {
             count += 1;
         }
     }
     count as u8
 }
-pub unsafe fn StringCopyAndFillWithSpaces(dst: *mut u8, src: *mut u8, n: u16) -> *mut u8 {
-    let mut str: *mut u8 = StringCopy(dst, src);
+pub fn StringCopyAndFillWithSpaces<'a>(
+    dst: crate::global::Loan<'a, u8>,
+    src: crate::global::Loan<'a, u8>,
+    n: u16,
+) -> crate::global::Loan<'a, u8> {
+    let mut str: crate::global::Loan<'_, u8> = StringCopy(dst, src);
     while str < dst.at(n) {
         *str = CHAR_SPACE;
         str = str.at(1);
@@ -1622,10 +1639,10 @@ pub unsafe fn StringCopyAndFillWithSpaces(dst: *mut u8, src: *mut u8, n: u16) ->
     str
 }
 fn UnusedWriteRectCpu(
-    mut dest: *mut u16,
+    mut dest: crate::global::Loan<'_, u16>,
     dest_left: u16,
     dest_top: u16,
-    mut src: *mut u16,
+    mut src: crate::global::Loan<'_, u16>,
     src_left: u16,
     src_top: u16,
     mut dest_width: u16,
@@ -1637,16 +1654,16 @@ fn UnusedWriteRectCpu(
     src = src.at(src_top as i32 * src_width as i32 + src_left as i32);
     for i in 0..dest_height {
         CpuSet(
-            src as *mut c_void,
-            dest as *mut c_void,
+            src.cast(),
+            dest.cast(),
             (dest_width as i32 / 2) as u32 & 0x1FFFFF,
         );
         dest = dest.at(32);
         src = src.at(src_width);
     }
 }
-unsafe fn UnusedWriteRectDma(
-    mut dest: *mut u16,
+fn UnusedWriteRectDma(
+    mut dest: crate::global::Loan<'_, u16>,
     dest_left: u16,
     dest_top: u16,
     mut width: u16,
@@ -1655,20 +1672,21 @@ unsafe fn UnusedWriteRectDma(
     dest = dest.at(dest_top as i32 * 0x20 + dest_left as i32);
     width *= 2;
     for i in 0..height {
-        let mut _dest: *mut c_void = dest as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> = dest.cast();
         let mut _size: u32 = width as u32;
         loop {
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -1679,31 +1697,32 @@ unsafe fn UnusedWriteRectDma(
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
         }
         dest = dest.at(32);
     }
 }
-pub(crate) unsafe fn Task_PCMainMenu(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_PCMainMenu(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         STATE_LOAD => {
             CreateMainMenu(
-                (*task).data[tSelectedOption] as u8,
-                &raw mut (*task).data[tWindowId],
+                crate::gl!(task.data[tSelectedOption]) as u8,
+                crate::global::Loan::to(crate::gl!(&task.data[tWindowId])),
             );
             LoadMessageBoxAndBorderGfx();
             DrawDialogueFrame(0, 0);
@@ -1711,7 +1730,7 @@ pub(crate) unsafe fn Task_PCMainMenu(taskId: u8) {
             AddTextPrinterParameterized2(
                 0,
                 FONT_NORMAL,
-                sMainMenuTexts[(*task).data[tSelectedOption]].desc,
+                sMainMenuTexts[crate::gl!(task.data[tSelectedOption])].desc,
                 TEXT_SKIP_DRAW,
                 None,
                 TEXT_COLOR_DARK_GRAY,
@@ -1719,42 +1738,43 @@ pub(crate) unsafe fn Task_PCMainMenu(taskId: u8) {
                 TEXT_COLOR_LIGHT_GRAY,
             );
             CopyWindowToVram(0, COPYWIN_FULL);
-            CopyWindowToVram((*task).data[tWindowId] as u8, COPYWIN_FULL);
-            (*task).data[tState] += 1;
+            CopyWindowToVram(crate::gl!(task.data[tWindowId]) as u8, COPYWIN_FULL);
+            crate::gl!(task.data[tState] += 1);
         }
         STATE_FADE_IN => {
             if IsWeatherNotFadingIn() != 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         STATE_HANDLE_INPUT => {
-            (*task).data[tInput] = Menu_ProcessInput() as i16;
-            match (*task).data[tInput] {
+            crate::gl!(task.data[tInput] = Menu_ProcessInput() as i16);
+            match crate::gl!(task.data[tInput]) {
                 -2 => {
-                    (*task).data[tNextOption] = (*task).data[tSelectedOption];
+                    crate::gl!(task.data[tNextOption] = crate::gl!(task.data[tSelectedOption]));
                     if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0
                         && ({
-                            (*task).data[tNextOption] -= 1;
-                            (*task).data[tNextOption]
+                            crate::gl!(task.data[tNextOption] -= 1);
+                            crate::gl!(task.data[tNextOption])
                         }) < 0
                     {
-                        (*task).data[tNextOption] = 4;
+                        crate::gl!(task.data[tNextOption] = 4);
                     }
                     if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0
                         && ({
-                            (*task).data[tNextOption] += 1;
-                            (*task).data[tNextOption]
+                            crate::gl!(task.data[tNextOption] += 1);
+                            crate::gl!(task.data[tNextOption])
                         }) > 4
                     {
-                        (*task).data[tNextOption] = 0;
+                        crate::gl!(task.data[tNextOption] = 0);
                     }
-                    if (*task).data[tSelectedOption] != (*task).data[tNextOption] {
-                        (*task).data[tSelectedOption] = (*task).data[tNextOption];
+                    if crate::gl!(task.data[tSelectedOption]) != crate::gl!(task.data[tNextOption])
+                    {
+                        crate::gl!(task.data[tSelectedOption] = crate::gl!(task.data[tNextOption]));
                         FillWindowPixelBuffer(0, 17);
                         AddTextPrinterParameterized2(
                             0,
                             FONT_NORMAL,
-                            sMainMenuTexts[(*task).data[tSelectedOption]].desc,
+                            sMainMenuTexts[crate::gl!(task.data[tSelectedOption])].desc,
                             0,
                             None,
                             TEXT_COLOR_DARK_GRAY,
@@ -1764,51 +1784,46 @@ pub(crate) unsafe fn Task_PCMainMenu(taskId: u8) {
                     }
                 }
                 -1 | OPTION_EXIT => {
-                    ClearStdWindowAndFrame((*task).data[tWindowId] as u8, TRUE);
+                    ClearStdWindowAndFrame(crate::gl!(task.data[tWindowId]) as u8, TRUE);
                     UnlockPlayerFieldControls();
                     ScriptContext_Enable();
-                    RemoveWindow((*task).data[tWindowId] as u8);
+                    RemoveWindow(crate::gl!(task.data[tWindowId]) as u8);
                     DestroyTask(taskId);
                 }
                 _ => {
-                    if (*task).data[tInput] == OPTION_WITHDRAW
+                    if crate::gl!(task.data[tInput]) == OPTION_WITHDRAW
                         && CountPartyMons() == PARTY_SIZE as u8
                     {
                         FillWindowPixelBuffer(0, 17);
                         AddTextPrinterParameterized2(
                             0,
                             FONT_NORMAL,
-                            (*(&raw const crate::data::strings::gText_PartyFull)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Link::table(&crate::data::strings::gText_PartyFull),
                             0,
                             None,
                             TEXT_COLOR_DARK_GRAY,
                             TEXT_COLOR_WHITE,
                             TEXT_COLOR_LIGHT_GRAY,
                         );
-                        (*task).data[tState] = STATE_ERROR_MSG;
-                    } else if (*task).data[tInput] == OPTION_DEPOSIT as i16 && CountPartyMons() == 1
+                        crate::gl!(task.data[tState] = STATE_ERROR_MSG);
+                    } else if crate::gl!(task.data[tInput]) == OPTION_DEPOSIT as i16
+                        && CountPartyMons() == 1
                     {
                         FillWindowPixelBuffer(0, 17);
                         AddTextPrinterParameterized2(
                             0,
                             FONT_NORMAL,
-                            (*(&raw const crate::data::strings::gText_JustOnePkmn)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Link::table(&crate::data::strings::gText_JustOnePkmn),
                             0,
                             None,
                             TEXT_COLOR_DARK_GRAY,
                             TEXT_COLOR_WHITE,
                             TEXT_COLOR_LIGHT_GRAY,
                         );
-                        (*task).data[tState] = STATE_ERROR_MSG;
+                        crate::gl!(task.data[tState] = STATE_ERROR_MSG);
                     } else {
                         FadeScreen(FADE_TO_BLACK, 0);
-                        (*task).data[tState] = STATE_ENTER_PC;
+                        crate::gl!(task.data[tState] = STATE_ENTER_PC);
                     }
                 }
             }
@@ -1819,78 +1834,78 @@ pub(crate) unsafe fn Task_PCMainMenu(taskId: u8) {
                 AddTextPrinterParameterized2(
                     0,
                     FONT_NORMAL,
-                    sMainMenuTexts[(*task).data[tSelectedOption]].desc,
+                    sMainMenuTexts[crate::gl!(task.data[tSelectedOption])].desc,
                     0,
                     None,
                     TEXT_COLOR_DARK_GRAY,
                     TEXT_COLOR_WHITE,
                     TEXT_COLOR_LIGHT_GRAY,
                 );
-                (*task).data[tState] = STATE_HANDLE_INPUT;
+                crate::gl!(task.data[tState] = STATE_HANDLE_INPUT);
             } else if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
                 if ({
-                    (*task).data[tSelectedOption] -= 1;
-                    (*task).data[tSelectedOption]
+                    crate::gl!(task.data[tSelectedOption] -= 1);
+                    crate::gl!(task.data[tSelectedOption])
                 }) < 0
                 {
-                    (*task).data[tSelectedOption] = 4;
+                    crate::gl!(task.data[tSelectedOption] = 4);
                 }
                 Menu_MoveCursor(-1);
-                (*task).data[tSelectedOption] = Menu_GetCursorPos() as i16;
+                crate::gl!(task.data[tSelectedOption] = Menu_GetCursorPos() as i16);
                 FillWindowPixelBuffer(0, 17);
                 AddTextPrinterParameterized2(
                     0,
                     FONT_NORMAL,
-                    sMainMenuTexts[(*task).data[tSelectedOption]].desc,
+                    sMainMenuTexts[crate::gl!(task.data[tSelectedOption])].desc,
                     0,
                     None,
                     TEXT_COLOR_DARK_GRAY,
                     TEXT_COLOR_WHITE,
                     TEXT_COLOR_LIGHT_GRAY,
                 );
-                (*task).data[tState] = STATE_HANDLE_INPUT;
+                crate::gl!(task.data[tState] = STATE_HANDLE_INPUT);
             } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0 {
                 if ({
-                    (*task).data[tSelectedOption] += 1;
-                    (*task).data[tSelectedOption]
+                    crate::gl!(task.data[tSelectedOption] += 1);
+                    crate::gl!(task.data[tSelectedOption])
                 }) >= 4
                 {
-                    (*task).data[tSelectedOption] = 0;
+                    crate::gl!(task.data[tSelectedOption] = 0);
                 }
                 Menu_MoveCursor(1);
-                (*task).data[tSelectedOption] = Menu_GetCursorPos() as i16;
+                crate::gl!(task.data[tSelectedOption] = Menu_GetCursorPos() as i16);
                 FillWindowPixelBuffer(0, 17);
                 AddTextPrinterParameterized2(
                     0,
                     FONT_NORMAL,
-                    sMainMenuTexts[(*task).data[tSelectedOption]].desc,
+                    sMainMenuTexts[crate::gl!(task.data[tSelectedOption])].desc,
                     0,
                     None,
                     TEXT_COLOR_DARK_GRAY,
                     TEXT_COLOR_WHITE,
                     TEXT_COLOR_LIGHT_GRAY,
                 );
-                (*task).data[tState] = STATE_HANDLE_INPUT;
+                crate::gl!(task.data[tState] = STATE_HANDLE_INPUT);
             }
         }
-        STATE_ENTER_PC if (*gPaletteFade.as_ptr()).active() == 0 => {
+        STATE_ENTER_PC if crate::gl!(gPaletteFade.active()) == 0 => {
             CleanupOverworldWindowsAndTilemaps();
-            EnterPokeStorage((*task).data[tInput] as u8);
-            RemoveWindow((*task).data[tWindowId] as u8);
+            EnterPokeStorage(crate::gl!(task.data[tInput]) as u8);
+            RemoveWindow(crate::gl!(task.data[tWindowId]) as u8);
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowPokemonStorageSystemPC() {
+pub fn ShowPokemonStorageSystemPC() {
     let taskId: u8 = CreateTask(Some(Task_PCMainMenu), 80);
     task_set(taskId, tState, 0);
     task_set(taskId, tSelectedOption, 0);
     LockPlayerFieldControls();
 }
-pub(crate) unsafe fn FieldTask_ReturnToPcMenu() {
-    let vblankCb: Option<unsafe fn()> = crate::gl!(gMain.vblankCallback);
+pub(crate) fn FieldTask_ReturnToPcMenu() {
+    let vblankCb: Option<fn()> = crate::gl!(gMain.vblankCallback);
     SetVBlankCallback(None);
     let taskId: u8 = CreateTask(Some(Task_PCMainMenu), 80);
     task_set(taskId, tState, 0);
@@ -1899,29 +1914,29 @@ pub(crate) unsafe fn FieldTask_ReturnToPcMenu() {
     SetVBlankCallback(vblankCb);
     FadeInFromBlack();
 }
-unsafe fn CreateMainMenu(whichMenu: u8, windowIdPtr: *mut i16) {
+fn CreateMainMenu(whichMenu: u8, mut windowIdPtr: crate::global::Loan<'_, i16>) {
     let mut template: WindowTemplate = *sWindowTemplate_MainMenu;
     template.width = GetMaxWidthInMenuTable(
-        sMainMenuTexts.as_ptr().cast_mut() as *mut c_void as *mut MenuAction,
+        crate::global::Link::first(&sMainMenuTexts).cast::<MenuAction>(),
         OPTIONS_COUNT as i32,
     ) as u8;
-    let windowId: i16 = AddWindow(&raw mut template) as i16;
+    let windowId: i16 = AddWindow(&template) as i16;
     DrawStdWindowFrame(windowId as u8, FALSE);
     PrintMenuTable(
         windowId as u8,
         OPTIONS_COUNT,
-        sMainMenuTexts.as_ptr().cast_mut() as *mut c_void as *mut MenuAction,
+        crate::global::Link::first(&sMainMenuTexts).cast::<MenuAction>(),
     );
     InitMenuInUpperLeftCornerNormal(windowId as u8, OPTIONS_COUNT, whichMenu);
     *windowIdPtr = windowId;
 }
-pub(crate) unsafe fn CB2_ExitPokeStorage() {
+pub(crate) fn CB2_ExitPokeStorage() {
     sPreviousBoxOption.set(GetCurrentBoxOption());
     crate::gl!(gFieldCallback = Some(FieldTask_ReturnToPcMenu));
     SetMainCallback2(Some(CB2_ReturnToField));
 }
-unsafe fn StorageSystemGetNextMonIndex(
-    r#box: *mut BoxPokemon,
+fn StorageSystemGetNextMonIndex(
+    r#box: crate::global::Link<BoxPokemon>,
     startIdx: i8,
     stopIdx: u8,
     mode: u8,
@@ -1936,7 +1951,7 @@ unsafe fn StorageSystemGetNextMonIndex(
     if mode == 1 || mode == 3 {
         i = startIdx as i16 + direction;
         while i >= 0 && i <= stopIdx as i16 {
-            if GetBoxMonData2(r#box.at(i), MON_DATA_SPECIES) != 0 {
+            if GetBoxMonData2((r#box.at(i)).r(), MON_DATA_SPECIES) != 0 {
                 return i;
             }
             i += direction;
@@ -1944,8 +1959,8 @@ unsafe fn StorageSystemGetNextMonIndex(
     } else {
         i = startIdx as i16 + direction;
         while i >= 0 && i <= stopIdx as i16 {
-            if GetBoxMonData2(r#box.at(i), MON_DATA_SPECIES) != 0
-                && GetBoxMonData2(r#box.at(i), MON_DATA_IS_EGG) == 0
+            if GetBoxMonData2((r#box.at(i)).r(), MON_DATA_SPECIES) != 0
+                && GetBoxMonData2((r#box.at(i)).r(), MON_DATA_IS_EGG) == 0
             {
                 return i;
             }
@@ -1955,7 +1970,7 @@ unsafe fn StorageSystemGetNextMonIndex(
     -1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ResetPokemonStorageSystem() {
+pub fn ResetPokemonStorageSystem() {
     SetCurrentBox(0);
     for boxId in 0..(TOTAL_BOXES_COUNT as u16) {
         for boxPosition in 0..(IN_BOX_COUNT as u16) {
@@ -1964,11 +1979,9 @@ pub unsafe fn ResetPokemonStorageSystem() {
     }
     let mut boxId: u16 = 0;
     while boxId < TOTAL_BOXES_COUNT as u16 {
-        let dest: *mut u8 = StringCopy(
+        let dest: crate::global::Loan<'_, u8> = StringCopy(
             GetBoxNamePtr(boxId as u8),
-            (*(&raw const crate::data::strings::gText_Box).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_Box),
         );
         ConvertIntToDecimalStringN(dest, boxId as i32 + 1, STR_CONV_MODE_LEFT_ALIGN, 2);
         boxId += 1;
@@ -1978,54 +1991,58 @@ pub unsafe fn ResetPokemonStorageSystem() {
     }
     ResetWaldaWallpaper();
 }
-unsafe fn LoadChooseBoxMenuGfx(
-    menu: *mut ChooseBoxMenu,
+fn LoadChooseBoxMenuGfx(
+    menu: crate::global::Ref<ChooseBoxMenu>,
     tileTag: u16,
     palTag: u16,
     subpriority: u8,
     loadPal: u32,
 ) {
     let mut palette: SpritePalette = zeroed();
-    palette.data = sChooseBoxMenu_Pal.as_ptr().cast_mut();
+    palette.data = crate::global::Rom::of(&*sChooseBoxMenu_Pal).link().cast();
     palette.tag = palTag;
     let mut sheets: CArray<SpriteSheet, 3> = zeroed();
-    sheets[0].data = sChooseBoxMenuCenter_Gfx.as_ptr().cast_mut() as *mut c_void;
+    sheets[0].data = crate::global::Rom::of(&*sChooseBoxMenuCenter_Gfx)
+        .link()
+        .cast();
     sheets[0].size = 0x800;
     sheets[0].tag = tileTag;
-    sheets[1].data = sChooseBoxMenuSides_Gfx.as_ptr().cast_mut() as *mut c_void;
+    sheets[1].data = crate::global::Rom::of(&*sChooseBoxMenuSides_Gfx)
+        .link()
+        .cast();
     sheets[1].size = 0x180;
     sheets[1].tag = tileTag + 1;
     if loadPal != 0 {
-        LoadSpritePalette(&raw mut palette);
+        LoadSpritePalette(crate::global::Loan::of(&mut palette));
     }
-    LoadSpriteSheets(sheets.as_mut_ptr());
-    crate::gl!(sChooseBoxMenu = menu);
-    (*menu).tileTag = tileTag;
-    (*menu).paletteTag = palTag;
-    (*menu).subpriority = subpriority;
-    (*menu).loadedPalette = loadPal;
+    LoadSpriteSheets(crate::global::Loan::items(&mut sheets));
+    sChooseBoxMenu.follow(crate::global::Loan::to(menu));
+    crate::gl!(menu.tileTag = tileTag);
+    crate::gl!(menu.paletteTag = palTag);
+    crate::gl!(menu.subpriority = subpriority);
+    crate::gl!(menu.loadedPalette = loadPal);
 }
-unsafe fn FreeChooseBoxMenu() {
-    if (*crate::gl!(sChooseBoxMenu)).loadedPalette != 0 {
-        FreeSpritePaletteByTag((*crate::gl!(sChooseBoxMenu)).paletteTag);
+fn FreeChooseBoxMenu() {
+    if crate::gl!((sChooseBoxMenu.r()).loadedPalette) != 0 {
+        FreeSpritePaletteByTag(crate::gl!((sChooseBoxMenu.r()).paletteTag));
     }
-    FreeSpriteTilesByTag((*crate::gl!(sChooseBoxMenu)).tileTag);
-    FreeSpriteTilesByTag((*crate::gl!(sChooseBoxMenu)).tileTag + 1);
+    FreeSpriteTilesByTag(crate::gl!((sChooseBoxMenu.r()).tileTag));
+    FreeSpriteTilesByTag(crate::gl!((sChooseBoxMenu.r()).tileTag) + 1);
 }
-unsafe fn CreateChooseBoxMenuSprites(curBox: u8) {
+fn CreateChooseBoxMenuSprites(curBox: u8) {
     ChooseBoxMenu_CreateSprites(curBox);
 }
-unsafe fn DestroyChooseBoxMenuSprites() {
+fn DestroyChooseBoxMenuSprites() {
     ChooseBoxMenu_DestroySprites();
 }
-unsafe fn HandleChooseBoxMenuInput() -> u8 {
+fn HandleChooseBoxMenuInput() -> u8 {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         PlaySE(SE_SELECT);
         return BOXID_CANCELED;
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
-        return (*crate::gl!(sChooseBoxMenu)).curBox;
+        return crate::gl!((sChooseBoxMenu.r()).curBox);
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
         PlaySE(SE_SELECT);
@@ -2036,7 +2053,7 @@ unsafe fn HandleChooseBoxMenuInput() -> u8 {
     }
     BOXID_NONE_CHOSEN
 }
-unsafe fn ChooseBoxMenu_CreateSprites(curBox: u8) {
+fn ChooseBoxMenu_CreateSprites(curBox: u8) {
     let mut oamData: OamData = zeroed();
     oamData.set_size(3);
     oamData.set_paletteNum(1);
@@ -2044,111 +2061,132 @@ unsafe fn ChooseBoxMenu_CreateSprites(curBox: u8) {
         let mut lit1: SpriteTemplate = zeroed();
         lit1.tileTag = 0;
         lit1.paletteTag = 0;
-        lit1.oam = &raw mut oamData;
-        lit1.anims = (*(&raw const crate::sprite::gDummySpriteAnimTable)
-            .cast::<CArray<*mut AnimCmd, 0>>())
-        .as_ptr()
-        .cast_mut();
-        lit1.images = null_mut();
-        lit1.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-            .cast::<CArray<*mut AffineAnimCmd, 0>>())
-        .as_ptr()
-        .cast_mut();
+        lit1.oam = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw mut oamData)
+        };
+        lit1.anims = crate::global::Rom::of(&crate::sprite::no_anims()[0]);
+        lit1.images = crate::global::Rom::NULL;
+        lit1.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
         lit1.callback = Some(SpriteCallbackDummy);
         lit1
     };
-    (*crate::gl!(sChooseBoxMenu)).curBox = curBox;
-    template.tileTag = (*crate::gl!(sChooseBoxMenu)).tileTag;
-    template.paletteTag = (*crate::gl!(sChooseBoxMenu)).paletteTag;
-    let mut spriteId: u8 = CreateSprite(&raw mut template, 160, 96, 0);
-    (*crate::gl!(sChooseBoxMenu)).menuSprite = crate::gl!(&raw gSprites[spriteId]);
+    crate::gl!((sChooseBoxMenu.r()).curBox = curBox);
+    template.tileTag = crate::gl!((sChooseBoxMenu.r()).tileTag);
+    template.paletteTag = crate::gl!((sChooseBoxMenu.r()).paletteTag);
+    let mut spriteId: u8 = CreateSprite(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const template)
+        },
+        160,
+        96,
+        0,
+    );
+    crate::gl!(
+        (sChooseBoxMenu.r()).menuSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
     oamData.set_shape(2);
     oamData.set_size(1);
-    template.tileTag = (*crate::gl!(sChooseBoxMenu)).tileTag + 1;
-    template.anims = sAnims_ChooseBoxMenu.as_ptr().cast_mut();
+    template.tileTag = crate::gl!((sChooseBoxMenu.r()).tileTag) + 1;
+    template.anims = crate::global::Rom::of(&sAnims_ChooseBoxMenu[0]);
     for i in 0..4u16 {
         spriteId = CreateSprite(
-            &raw mut template,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const template)
+            },
             124,
             80,
-            (*crate::gl!(sChooseBoxMenu)).subpriority,
+            crate::gl!((sChooseBoxMenu.r()).subpriority),
         );
-        (*crate::gl!(sChooseBoxMenu)).menuSideSprites[i] = crate::gl!(&raw gSprites[spriteId]);
+        crate::gl!(
+            (sChooseBoxMenu.r()).menuSideSprites[i] =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
         let mut anim: u16 = 0;
         if i as i32 & 2 != 0 {
-            (*(*crate::gl!(sChooseBoxMenu)).menuSideSprites[i]).x = 196;
+            (*crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i])).x = 196;
             anim = 2;
         }
         if i as i32 & 1 != 0 {
-            (*(*crate::gl!(sChooseBoxMenu)).menuSideSprites[i]).y = 112;
-            (*(*crate::gl!(sChooseBoxMenu)).menuSideSprites[i])
+            (*crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i])).y = 112;
+            (*crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i]))
                 .oam
                 .set_size(0);
             anim += 1;
         }
-        StartSpriteAnim((*crate::gl!(sChooseBoxMenu)).menuSideSprites[i], anim as u8);
+        StartSpriteAnim(
+            crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i]).r(),
+            anim as u8,
+        );
     }
     for i in 0..2u16 {
-        (*crate::gl!(sChooseBoxMenu)).arrowSprites[i] = CreateChooseBoxArrows(
-            72 * i + 124,
-            88,
-            i as u8,
-            0,
-            (*crate::gl!(sChooseBoxMenu)).subpriority,
+        crate::gl!(
+            (sChooseBoxMenu.r()).arrowSprites[i] = CreateChooseBoxArrows(
+                72 * i + 124,
+                88,
+                i as u8,
+                0,
+                crate::gl!((sChooseBoxMenu.r()).subpriority),
+            )
         );
-        if !(*crate::gl!(sChooseBoxMenu)).arrowSprites[i].is_null() {
-            (*(*crate::gl!(sChooseBoxMenu)).arrowSprites[i]).data[0] =
+        if !crate::gl!((sChooseBoxMenu.r()).arrowSprites[i]).is_null() {
+            (*crate::gl!((sChooseBoxMenu.r()).arrowSprites[i])).data[0] =
                 (if i == 0 { -1 } else { 1 }) as i16;
-            (*(*crate::gl!(sChooseBoxMenu)).arrowSprites[i]).callback =
+            (*crate::gl!((sChooseBoxMenu.r()).arrowSprites[i])).callback =
                 Some(SpriteCB_ChooseBoxArrow);
         }
     }
     ChooseBoxMenu_PrintInfo();
 }
-unsafe fn ChooseBoxMenu_DestroySprites() {
-    if !(*crate::gl!(sChooseBoxMenu)).menuSprite.is_null() {
-        DestroySprite((*crate::gl!(sChooseBoxMenu)).menuSprite);
-        (*crate::gl!(sChooseBoxMenu)).menuSprite = null_mut();
+fn ChooseBoxMenu_DestroySprites() {
+    if !crate::gl!((sChooseBoxMenu.r()).menuSprite).is_null() {
+        DestroySprite(crate::gl!((sChooseBoxMenu.r()).menuSprite).r());
+        crate::gl!((sChooseBoxMenu.r()).menuSprite = crate::global::Link::NULL);
     }
     for i in 0..4u16 {
-        if !(*crate::gl!(sChooseBoxMenu)).menuSideSprites[i].is_null() {
-            DestroySprite((*crate::gl!(sChooseBoxMenu)).menuSideSprites[i]);
-            (*crate::gl!(sChooseBoxMenu)).menuSideSprites[i] = null_mut();
+        if !crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i]).is_null() {
+            DestroySprite(crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i]).r());
+            crate::gl!((sChooseBoxMenu.r()).menuSideSprites[i] = crate::global::Link::NULL);
         }
     }
     for i in 0..2u16 {
-        if !(*crate::gl!(sChooseBoxMenu)).arrowSprites[i].is_null() {
-            DestroySprite((*crate::gl!(sChooseBoxMenu)).arrowSprites[i]);
+        if !crate::gl!((sChooseBoxMenu.r()).arrowSprites[i]).is_null() {
+            DestroySprite(crate::gl!((sChooseBoxMenu.r()).arrowSprites[i]).r());
         }
     }
 }
-unsafe fn ChooseBoxMenu_MoveRight() {
+fn ChooseBoxMenu_MoveRight() {
     if ({
-        (*crate::gl!(sChooseBoxMenu)).curBox += 1;
-        (*crate::gl!(sChooseBoxMenu)).curBox
+        crate::gl!((sChooseBoxMenu.r()).curBox += 1);
+        crate::gl!((sChooseBoxMenu.r()).curBox)
     }) >= TOTAL_BOXES_COUNT
     {
-        (*crate::gl!(sChooseBoxMenu)).curBox = 0;
+        crate::gl!((sChooseBoxMenu.r()).curBox = 0);
     }
     ChooseBoxMenu_PrintInfo();
 }
-unsafe fn ChooseBoxMenu_MoveLeft() {
-    (*crate::gl!(sChooseBoxMenu)).curBox = (if (*crate::gl!(sChooseBoxMenu)).curBox == 0 {
-        13
-    } else {
-        (*crate::gl!(sChooseBoxMenu)).curBox as i32 - 1
-    }) as u8;
+fn ChooseBoxMenu_MoveLeft() {
+    crate::gl!(
+        (sChooseBoxMenu.r()).curBox = (if crate::gl!((sChooseBoxMenu.r()).curBox) == 0 {
+            13
+        } else {
+            crate::gl!((sChooseBoxMenu.r()).curBox) as i32 - 1
+        }) as u8
+    );
     ChooseBoxMenu_PrintInfo();
 }
-unsafe fn ChooseBoxMenu_PrintInfo() {
+fn ChooseBoxMenu_PrintInfo() {
     let mut numBoxMonsText: CArray<u8, 16> = zeroed();
     let mut template: WindowTemplate = zeroed();
-    let boxName: *mut u8 = GetBoxNamePtr((*crate::gl!(sChooseBoxMenu)).curBox);
-    let numInBox: u8 = CountMonsInBox((*crate::gl!(sChooseBoxMenu)).curBox);
-    memset(&raw mut template as *mut u8, 0, 8);
+    let boxName: crate::global::Loan<'_, u8> =
+        GetBoxNamePtr(crate::gl!((sChooseBoxMenu.r()).curBox));
+    let numInBox: u8 = CountMonsInBox(crate::gl!((sChooseBoxMenu.r()).curBox));
+    crate::c::fill(&mut template, 0, 8);
     template.width = 8;
     template.height = 4;
-    let windowId: u8 = AddWindow(&raw mut template) as u8;
+    let windowId: u8 = AddWindow(&template) as u8;
     FillWindowPixelBuffer(windowId, 68);
     let mut center: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, boxName, 64);
     AddTextPrinterParameterized3(
@@ -2156,66 +2194,85 @@ unsafe fn ChooseBoxMenu_PrintInfo() {
         FONT_NORMAL,
         center as u8,
         1,
-        sChooseBoxMenu_TextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sChooseBoxMenu_TextColors),
         TEXT_SKIP_DRAW as i8,
         boxName,
     );
     ConvertIntToDecimalStringN(
-        numBoxMonsText.as_mut_ptr(),
+        crate::global::Loan::items(&mut numBoxMonsText),
         numInBox as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     StringAppend(
-        numBoxMonsText.as_mut_ptr(),
-        sText_OutOf30.as_ptr().cast_mut(),
+        crate::global::Loan::items(&mut numBoxMonsText),
+        crate::global::Link::first(&sText_OutOf30),
     );
-    center = GetStringCenterAlignXOffset(FONT_NORMAL as i32, numBoxMonsText.as_mut_ptr(), 64);
+    center = GetStringCenterAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::Loan::items(&mut numBoxMonsText),
+        64,
+    );
     AddTextPrinterParameterized3(
         windowId,
         FONT_NORMAL,
         center as u8,
         17,
-        sChooseBoxMenu_TextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sChooseBoxMenu_TextColors),
         TEXT_SKIP_DRAW as i8,
-        numBoxMonsText.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(numBoxMonsText.as_mut_ptr())
+        },
     );
     let winTileData: u32 = GetWindowAttribute(windowId, WINDOW_TILE_DATA);
     CpuSet(
-        winTileData as usize as *mut c_void,
-        ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(256) as *mut c_void as *mut u8)
-            .at(GetSpriteTileStartByTag((*crate::gl!(sChooseBoxMenu)).tileTag) as i32 * 32)
-            as *mut c_void,
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((winTileData as usize as *mut c_void).cast())
+            }
+        },
+        {
+            crate::global::Link::<u8>::video(
+                (((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(256) as *mut c_void as *mut u8)
+                    .at(
+                        GetSpriteTileStartByTag(crate::gl!((sChooseBoxMenu.r()).tileTag)) as i32
+                            * 32,
+                    )) as usize,
+            )
+            .cast()
+        },
         0x4000100,
     );
     RemoveWindow(windowId);
 }
-pub(crate) unsafe fn SpriteCB_ChooseBoxArrow(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ChooseBoxArrow(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[1] += 1;
-        (*sprite).data[1]
+        crate::gl!(sprite.data[1] += 1);
+        crate::gl!(sprite.data[1])
     }) > 3
     {
-        (*sprite).data[1] = 0;
-        (*sprite).x2 += (*sprite).data[0];
+        crate::gl!(sprite.data[1] = 0);
+        crate::gl!(sprite.x2 += crate::gl!(sprite.data[0]));
         if ({
-            (*sprite).data[2] += 1;
-            (*sprite).data[2]
+            crate::gl!(sprite.data[2] += 1);
+            crate::gl!(sprite.data[2])
         }) > 5
         {
-            (*sprite).data[2] = 0;
-            (*sprite).x2 = 0;
+            crate::gl!(sprite.data[2] = 0);
+            crate::gl!(sprite.x2 = 0);
         }
     }
 }
-pub(crate) unsafe fn VBlankCB_PokeStorage() {
+pub(crate) fn VBlankCB_PokeStorage() {
     LoadOam();
     ProcessSpriteCopyRequests();
     UnkUtil_Run();
     TransferPlttBuffer();
-    SetGpuReg(REG_OFFSET_BG2HOFS, (*crate::gl!(sStorage)).bg2_X);
+    SetGpuReg(REG_OFFSET_BG2HOFS, crate::gl!((sStorage.r()).bg2_X));
 }
-pub(crate) unsafe fn CB2_PokeStorage() {
+pub(crate) fn CB2_PokeStorage() {
     RunTasks();
     DoScheduledBgTilemapCopiesToVram();
     ScrollBackground();
@@ -2223,36 +2280,36 @@ pub(crate) unsafe fn CB2_PokeStorage() {
     AnimateSprites();
     BuildOamBuffer();
 }
-unsafe fn EnterPokeStorage(boxOption: u8) {
+fn EnterPokeStorage(boxOption: u8) {
     ResetTasks();
     sCurrentBoxOption.set(boxOption);
-    crate::gl!(sStorage = Alloc(25284) as *mut PokemonStorageSystemData);
-    if (*sStorage.as_ptr()).is_null() {
+    sStorage.alloc(25284);
+    if sStorage.link().is_null() {
         SetMainCallback2(Some(CB2_ExitPokeStorage));
     } else {
-        (*crate::gl!(sStorage)).boxOption = boxOption;
-        (*crate::gl!(sStorage)).isReopening = FALSE;
+        crate::gl!((sStorage.r()).boxOption = boxOption);
+        crate::gl!((sStorage.r()).isReopening = FALSE);
         sMovingItemId.set(ITEM_NONE);
-        (*crate::gl!(sStorage)).state = 0;
-        (*crate::gl!(sStorage)).taskId = CreateTask(Some(Task_InitPokeStorage), 3);
+        crate::gl!((sStorage.r()).state = 0);
+        crate::gl!((sStorage.r()).taskId = CreateTask(Some(Task_InitPokeStorage), 3));
         sLastUsedBox.set(StorageGetCurrentBox());
         SetMainCallback2(Some(CB2_PokeStorage));
     }
 }
-pub(crate) unsafe fn CB2_ReturnToPokeStorage() {
+pub(crate) fn CB2_ReturnToPokeStorage() {
     ResetTasks();
-    crate::gl!(sStorage = Alloc(25284) as *mut PokemonStorageSystemData);
-    if (*sStorage.as_ptr()).is_null() {
+    sStorage.alloc(25284);
+    if sStorage.link().is_null() {
         SetMainCallback2(Some(CB2_ExitPokeStorage));
     } else {
-        (*crate::gl!(sStorage)).boxOption = sCurrentBoxOption.get();
-        (*crate::gl!(sStorage)).isReopening = TRUE;
-        (*crate::gl!(sStorage)).state = 0;
-        (*crate::gl!(sStorage)).taskId = CreateTask(Some(Task_InitPokeStorage), 3);
+        crate::gl!((sStorage.r()).boxOption = sCurrentBoxOption.get());
+        crate::gl!((sStorage.r()).isReopening = TRUE);
+        crate::gl!((sStorage.r()).state = 0);
+        crate::gl!((sStorage.r()).taskId = CreateTask(Some(Task_InitPokeStorage), 3));
         SetMainCallback2(Some(CB2_PokeStorage));
     }
 }
-unsafe fn ResetAllBgCoords() {
+fn ResetAllBgCoords() {
     SetGpuReg(REG_OFFSET_BG0HOFS, 0);
     SetGpuReg(REG_OFFSET_BG0VOFS, 0);
     SetGpuReg(REG_OFFSET_BG1HOFS, 0);
@@ -2262,7 +2319,7 @@ unsafe fn ResetAllBgCoords() {
     SetGpuReg(REG_OFFSET_BG3HOFS, 0);
     SetGpuReg(REG_OFFSET_BG3VOFS, 0);
 }
-unsafe fn ResetForPokeStorage() {
+fn ResetForPokeStorage() {
     ResetPaletteFade();
     ResetSpriteData();
     FreeSpriteTileRanges();
@@ -2270,8 +2327,8 @@ unsafe fn ResetForPokeStorage() {
     ClearDma3Requests();
     gReservedSpriteTileCount.set(0x280);
     UnkUtil_Init(
-        &raw mut (*crate::gl!(sStorage)).unkUtil,
-        (*crate::gl!(sStorage)).unkUtilData.as_mut_ptr(),
+        crate::gl!(&(sStorage.r()).unkUtil),
+        crate::gl!(&(sStorage.r()).unkUtilData[0]),
         8,
     );
     gKeyRepeatStartDelay.set(20);
@@ -2280,36 +2337,36 @@ unsafe fn ResetForPokeStorage() {
     TilemapUtil_SetMap(
         TILEMAPID_PKMN_DATA,
         1,
-        sPkmnData_Tilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sPkmnData_Tilemap).link().cast(),
         8,
         4,
     );
     TilemapUtil_SetPos(TILEMAPID_PKMN_DATA, 1, 0);
-    (*crate::gl!(sStorage)).closeBoxFlashing = FALSE;
+    crate::gl!((sStorage.r()).closeBoxFlashing = FALSE);
 }
-unsafe fn InitStartingPosData() {
+fn InitStartingPosData() {
     ClearSavedCursorPos();
-    sInPartyMenu.set(((*crate::gl!(sStorage)).boxOption == OPTION_DEPOSIT) as u8);
+    sInPartyMenu.set((crate::gl!((sStorage.r()).boxOption) == OPTION_DEPOSIT) as u8);
     sDepositBoxId.set(0);
 }
-unsafe fn SetMonIconTransparency() {
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+fn SetMonIconTransparency() {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL);
         SetGpuReg(REG_OFFSET_BLDALPHA, 2823);
     }
     SetGpuReg(REG_OFFSET_DISPCNT, 8000);
 }
-unsafe fn SetPokeStorageTask(newFunc: Option<unsafe fn(u8)>) {
-    task_set_func((*crate::gl!(sStorage)).taskId, newFunc);
-    (*crate::gl!(sStorage)).state = 0;
+fn SetPokeStorageTask(newFunc: Option<fn(u8)>) {
+    task_set_func(crate::gl!((sStorage.r()).taskId), newFunc);
+    crate::gl!((sStorage.r()).state = 0);
 }
-pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_InitPokeStorage(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             SetVBlankCallback(None);
             SetGpuReg(0x0, 0);
             ResetForPokeStorage();
-            if (*crate::gl!(sStorage)).isReopening != 0 {
+            if crate::gl!((sStorage.r()).isReopening) != 0 {
                 match sWhichToReshow.get() {
                     1 => {
                         LoadSavedMovingMon();
@@ -2338,10 +2395,10 @@ pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        VRAM as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                         0x5000080,
                     );
                 }
@@ -2350,13 +2407,13 @@ pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
         }
         3 => {
             ResetAllBgCoords();
-            if (*crate::gl!(sStorage)).isReopening == 0 {
+            if crate::gl!((sStorage.r()).isReopening) == 0 {
                 InitStartingPosData();
             }
         }
         4 => {
             InitMonIconFields();
-            if (*crate::gl!(sStorage)).isReopening == 0 {
+            if crate::gl!((sStorage.r()).isReopening) == 0 {
                 InitCursor();
             } else {
                 InitCursorOnReopen();
@@ -2384,10 +2441,10 @@ pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
             if IsInitBoxActive() != 0 {
                 return;
             }
-            if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-                (*crate::gl!(sStorage)).markMenu.baseTileTag = GFXTAG_MARKING_MENU;
-                (*crate::gl!(sStorage)).markMenu.basePaletteTag = PALTAG_MARKING_MENU;
-                InitMonMarkingsMenu(&raw mut (*crate::gl!(sStorage)).markMenu);
+            if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+                crate::gl!((sStorage.r()).markMenu.baseTileTag = GFXTAG_MARKING_MENU);
+                crate::gl!((sStorage.r()).markMenu.basePaletteTag = PALTAG_MARKING_MENU);
+                InitMonMarkingsMenu(crate::gl!(&(sStorage.r()).markMenu));
                 BufferMonMarkingsMenuTiles();
             } else {
                 CreateItemIconSprites();
@@ -2396,7 +2453,7 @@ pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
         }
         10 => {
             SetMonIconTransparency();
-            if (*crate::gl!(sStorage)).isReopening == 0 {
+            if crate::gl!((sStorage.r()).isReopening) == 0 {
                 BlendPalettes(PALETTES_ALL, 16, 0);
                 SetPokeStorageTask(Some(Task_ShowPokeStorage));
             } else {
@@ -2410,14 +2467,14 @@ pub(crate) unsafe fn Task_InitPokeStorage(taskId: u8) {
             return;
         }
     }
-    (*crate::gl!(sStorage)).state += 1;
+    crate::gl!((sStorage.r()).state += 1);
 }
-pub(crate) unsafe fn Task_ShowPokeStorage(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShowPokeStorage(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PlaySE(SE_PC_LOGIN);
             ComputerScreenOpenEffect(20, 0, 1);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if IsComputerScreenOpenEffectActive() == 0 => {
             SetPokeStorageTask(Some(Task_PokeStorageMain));
@@ -2425,17 +2482,17 @@ pub(crate) unsafe fn Task_ShowPokeStorage(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ReshowPokeStorage(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ReshowPokeStorage(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, -1, 0x10, 0, 0);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             if UpdatePaletteFade() == 0 {
                 if sWhichToReshow.get() == 2 && gSpecialVar_ItemId.get() != ITEM_NONE {
                     PrintMessage(MSG_ITEM_IS_HELD);
-                    (*crate::gl!(sStorage)).state += 1;
+                    crate::gl!((sStorage.r()).state += 1);
                 } else {
                     SetPokeStorageTask(Some(Task_PokeStorageMain));
                 }
@@ -2444,7 +2501,7 @@ pub(crate) unsafe fn Task_ReshowPokeStorage(taskId: u8) {
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 && crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -2453,34 +2510,34 @@ pub(crate) unsafe fn Task_ReshowPokeStorage(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_PokeStorageMain(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         MSTATE_HANDLE_INPUT => match HandleInput() {
             INPUT_MOVE_CURSOR => {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sStorage)).state = MSTATE_MOVE_CURSOR;
+                crate::gl!((sStorage.r()).state = MSTATE_MOVE_CURSOR);
             }
             INPUT_SHOW_PARTY => {
-                if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_MONS
-                    && (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS
+                if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_MONS
+                    && crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS
                 {
                     PrintMessage(MSG_WHICH_ONE_WILL_TAKE);
-                    (*crate::gl!(sStorage)).state = MSTATE_WAIT_MSG;
+                    crate::gl!((sStorage.r()).state = MSTATE_WAIT_MSG);
                 } else {
                     ClearSavedCursorPos();
                     SetPokeStorageTask(Some(Task_ShowPartyPokemon));
                 }
             }
             INPUT_HIDE_PARTY => {
-                if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_MONS {
+                if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_MONS {
                     if IsMonBeingMoved() != 0
-                        && ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) != 0
+                        && ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) != 0
                     {
-                        (*crate::gl!(sStorage)).state = MSTATE_ERROR_HAS_MAIL;
+                        crate::gl!((sStorage.r()).state = MSTATE_ERROR_HAS_MAIL);
                     } else {
                         SetPokeStorageTask(Some(Task_HidePartyPokemon));
                     }
-                } else if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+                } else if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
                     SetPokeStorageTask(Some(Task_HidePartyPokemon));
                 }
             }
@@ -2499,47 +2556,47 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
             }
             INPUT_SCROLL_RIGHT => {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sStorage)).newCurrBoxId = StorageGetCurrentBox() as i16 + 1;
-                if (*crate::gl!(sStorage)).newCurrBoxId >= TOTAL_BOXES_COUNT as i16 {
-                    (*crate::gl!(sStorage)).newCurrBoxId = 0;
+                crate::gl!((sStorage.r()).newCurrBoxId = StorageGetCurrentBox() as i16 + 1);
+                if crate::gl!((sStorage.r()).newCurrBoxId) >= TOTAL_BOXES_COUNT as i16 {
+                    crate::gl!((sStorage.r()).newCurrBoxId = 0);
                 }
-                if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-                    SetUpScrollToBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
-                    (*crate::gl!(sStorage)).state = MSTATE_SCROLL_BOX;
+                if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+                    SetUpScrollToBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
+                    crate::gl!((sStorage.r()).state = MSTATE_SCROLL_BOX);
                 } else {
                     TryHideItemAtCursor();
-                    (*crate::gl!(sStorage)).state = MSTATE_SCROLL_BOX_ITEM;
+                    crate::gl!((sStorage.r()).state = MSTATE_SCROLL_BOX_ITEM);
                 }
             }
             INPUT_SCROLL_LEFT => {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sStorage)).newCurrBoxId = StorageGetCurrentBox() as i16 - 1;
-                if (*crate::gl!(sStorage)).newCurrBoxId < 0 {
-                    (*crate::gl!(sStorage)).newCurrBoxId = 13;
+                crate::gl!((sStorage.r()).newCurrBoxId = StorageGetCurrentBox() as i16 - 1);
+                if crate::gl!((sStorage.r()).newCurrBoxId) < 0 {
+                    crate::gl!((sStorage.r()).newCurrBoxId = 13);
                 }
-                if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-                    SetUpScrollToBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
-                    (*crate::gl!(sStorage)).state = MSTATE_SCROLL_BOX;
+                if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+                    SetUpScrollToBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
+                    crate::gl!((sStorage.r()).state = MSTATE_SCROLL_BOX);
                 } else {
                     TryHideItemAtCursor();
-                    (*crate::gl!(sStorage)).state = MSTATE_SCROLL_BOX_ITEM;
+                    crate::gl!((sStorage.r()).state = MSTATE_SCROLL_BOX_ITEM);
                 }
             }
             INPUT_DEPOSIT => {
                 if IsRemovingLastPartyMon() == 0 {
-                    if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) != 0 {
-                        (*crate::gl!(sStorage)).state = MSTATE_ERROR_HAS_MAIL;
+                    if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) != 0 {
+                        crate::gl!((sStorage.r()).state = MSTATE_ERROR_HAS_MAIL);
                     } else {
                         PlaySE(SE_SELECT);
                         SetPokeStorageTask(Some(Task_DepositMenu));
                     }
                 } else {
-                    (*crate::gl!(sStorage)).state = MSTATE_ERROR_LAST_PARTY_MON;
+                    crate::gl!((sStorage.r()).state = MSTATE_ERROR_LAST_PARTY_MON);
                 }
             }
             INPUT_MOVE_MON => {
                 if IsRemovingLastPartyMon() != 0 {
-                    (*crate::gl!(sStorage)).state = MSTATE_ERROR_LAST_PARTY_MON;
+                    crate::gl!((sStorage.r()).state = MSTATE_ERROR_LAST_PARTY_MON);
                 } else {
                     PlaySE(SE_SELECT);
                     SetPokeStorageTask(Some(Task_MoveMon));
@@ -2547,7 +2604,7 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
             }
             INPUT_SHIFT_MON => {
                 if CanShiftMon() == 0 {
-                    (*crate::gl!(sStorage)).state = MSTATE_ERROR_LAST_PARTY_MON;
+                    crate::gl!((sStorage.r()).state = MSTATE_ERROR_LAST_PARTY_MON);
                 } else {
                     PlaySE(SE_SELECT);
                     SetPokeStorageTask(Some(Task_ShiftMon));
@@ -2576,30 +2633,30 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
             INPUT_MULTIMOVE_START => {
                 PlaySE(SE_SELECT);
                 MultiMove_SetFunction(MULTIMOVE_START);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN);
             }
             INPUT_MULTIMOVE_SINGLE => {
                 MultiMove_SetFunction(MULTIMOVE_CANCEL);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN_CANCEL;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN_CANCEL);
             }
             INPUT_MULTIMOVE_CHANGE_SELECTION => {
                 PlaySE(SE_SELECT);
                 MultiMove_SetFunction(MULTIMOVE_CHANGE_SELECTION);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN_MOVED;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN_MOVED);
             }
             INPUT_MULTIMOVE_GRAB_SELECTION => {
                 MultiMove_SetFunction(MULTIMOVE_GRAB_SELECTION);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN);
             }
             INPUT_MULTIMOVE_MOVE_MONS => {
                 PlaySE(SE_SELECT);
                 MultiMove_SetFunction(MULTIMOVE_MOVE_MONS);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN_MOVED;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN_MOVED);
             }
             INPUT_MULTIMOVE_PLACE_MONS => {
                 PlaySE(SE_SELECT);
                 MultiMove_SetFunction(MULTIMOVE_PLACE_MONS);
-                (*crate::gl!(sStorage)).state = MSTATE_MULTIMOVE_RUN;
+                crate::gl!((sStorage.r()).state = MSTATE_MULTIMOVE_RUN);
             }
             INPUT_MULTIMOVE_UNABLE => {
                 PlaySE(SE_FAILURE);
@@ -2613,42 +2670,42 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
                 } else {
                     StopFlashingCloseBoxButton();
                 }
-                if (*crate::gl!(sStorage)).setMosaic != 0 {
+                if crate::gl!((sStorage.r()).setMosaic) != 0 {
                     StartDisplayMonMosaicEffect();
                 }
-                (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+                crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
             }
         }
         MSTATE_SCROLL_BOX => {
             if ScrollToBox() == 0 {
-                SetCurrentBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
+                SetCurrentBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
                 if sInPartyMenu.get() == 0 && IsMonBeingMoved() == 0 {
                     RefreshDisplayMon();
                     StartDisplayMonMosaicEffect();
                 }
-                if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+                if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
                     TryShowItemAtCursor();
-                    (*crate::gl!(sStorage)).state = MSTATE_WAIT_ITEM_ANIM;
+                    crate::gl!((sStorage.r()).state = MSTATE_WAIT_ITEM_ANIM);
                 } else {
-                    (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+                    crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
                 }
             }
         }
         MSTATE_WAIT_MSG => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+                crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
             }
         }
         MSTATE_ERROR_LAST_PARTY_MON => {
             PlaySE(SE_FAILURE);
             PrintMessage(MSG_LAST_POKE);
-            (*crate::gl!(sStorage)).state = MSTATE_WAIT_ERROR_MSG;
+            crate::gl!((sStorage.r()).state = MSTATE_WAIT_ERROR_MSG);
         }
         MSTATE_ERROR_HAS_MAIL => {
             PlaySE(SE_FAILURE);
             PrintMessage(MSG_PLEASE_REMOVE_MAIL);
-            (*crate::gl!(sStorage)).state = MSTATE_WAIT_ERROR_MSG;
+            crate::gl!((sStorage.r()).state = MSTATE_WAIT_ERROR_MSG);
         }
         MSTATE_WAIT_ERROR_MSG => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
@@ -2658,7 +2715,7 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
         }
         MSTATE_MULTIMOVE_RUN => {
             if MultiMove_RunFunction() == 0 {
-                (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+                crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
             }
         }
         MSTATE_MULTIMOVE_RUN_CANCEL => {
@@ -2668,29 +2725,29 @@ pub(crate) unsafe fn Task_PokeStorageMain(taskId: u8) {
         }
         MSTATE_MULTIMOVE_RUN_MOVED => {
             if MultiMove_RunFunction() == 0 {
-                if (*crate::gl!(sStorage)).setMosaic != 0 {
+                if crate::gl!((sStorage.r()).setMosaic) != 0 {
                     StartDisplayMonMosaicEffect();
                 }
-                (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+                crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
             }
         }
         MSTATE_SCROLL_BOX_ITEM => {
             if IsItemIconAnimActive() == 0 {
-                SetUpScrollToBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
-                (*crate::gl!(sStorage)).state = MSTATE_SCROLL_BOX;
+                SetUpScrollToBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
+                crate::gl!((sStorage.r()).state = MSTATE_SCROLL_BOX);
             }
         }
         MSTATE_WAIT_ITEM_ANIM if IsItemIconAnimActive() == 0 => {
-            (*crate::gl!(sStorage)).state = MSTATE_HANDLE_INPUT;
+            crate::gl!((sStorage.r()).state = MSTATE_HANDLE_INPUT);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ShowPartyPokemon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShowPartyPokemon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             SetUpDoShowPartyMenu();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if DoShowPartyMenu() == 0 => {
             SetPokeStorageTask(Some(Task_PokeStorageMain));
@@ -2698,21 +2755,21 @@ pub(crate) unsafe fn Task_ShowPartyPokemon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_HidePartyPokemon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_HidePartyPokemon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PlaySE(SE_SELECT);
             SetUpHidePartyMenu();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             if HidePartyMenu() == 0 {
                 SetCursorBoxPosition(GetSavedCursorPos());
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         2 if UpdateCursorPos() == 0 => {
-            if (*crate::gl!(sStorage)).setMosaic != 0 {
+            if crate::gl!((sStorage.r()).setMosaic) != 0 {
                 StartDisplayMonMosaicEffect();
             }
             SetPokeStorageTask(Some(Task_PokeStorageMain));
@@ -2720,27 +2777,27 @@ pub(crate) unsafe fn Task_HidePartyPokemon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_OnSelectedMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             if IsDisplayMosaicActive() == 0 {
                 PlaySE(SE_SELECT);
-                if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+                if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
                     PrintMessage(MSG_IS_SELECTED);
                 } else if IsMovingItem() != 0
-                    || (*crate::gl!(sStorage)).displayMonItemId != ITEM_NONE
+                    || crate::gl!((sStorage.r()).displayMonItemId) != ITEM_NONE
                 {
                     PrintMessage(MSG_IS_SELECTED2);
                 } else {
                     PrintMessage(MSG_GIVE_TO_MON);
                 }
                 AddMenu();
-                (*crate::gl!(sStorage)).state = 1;
+                crate::gl!((sStorage.r()).state = 1);
             }
         }
         1 => {
             if IsMenuLoading() == 0 {
-                (*crate::gl!(sStorage)).state = 2;
+                crate::gl!((sStorage.r()).state = 2);
             }
         }
         2 => match HandleMenuInput() {
@@ -2750,7 +2807,7 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
             }
             3 => {
                 if IsRemovingLastPartyMon() != 0 {
-                    (*crate::gl!(sStorage)).state = 3;
+                    crate::gl!((sStorage.r()).state = 3);
                 } else {
                     PlaySE(SE_SELECT);
                     ClearBottomWindow();
@@ -2764,7 +2821,7 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
             }
             4 => {
                 if CanShiftMon() == 0 {
-                    (*crate::gl!(sStorage)).state = 3;
+                    crate::gl!((sStorage.r()).state = 3);
                 } else {
                     PlaySE(SE_SELECT);
                     ClearBottomWindow();
@@ -2778,9 +2835,9 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
             }
             1 => {
                 if IsRemovingLastPartyMon() != 0 {
-                    (*crate::gl!(sStorage)).state = 3;
-                } else if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) != 0 {
-                    (*crate::gl!(sStorage)).state = 4;
+                    crate::gl!((sStorage.r()).state = 3);
+                } else if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) != 0 {
+                    crate::gl!((sStorage.r()).state = 4);
                 } else {
                     PlaySE(SE_SELECT);
                     ClearBottomWindow();
@@ -2789,11 +2846,11 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
             }
             MENU_RELEASE => {
                 if IsRemovingLastPartyMon() != 0 {
-                    (*crate::gl!(sStorage)).state = 3;
-                } else if (*crate::gl!(sStorage)).displayMonIsEgg != 0 {
-                    (*crate::gl!(sStorage)).state = 5;
-                } else if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) != 0 {
-                    (*crate::gl!(sStorage)).state = 4;
+                    crate::gl!((sStorage.r()).state = 3);
+                } else if crate::gl!((sStorage.r()).displayMonIsEgg) != 0 {
+                    crate::gl!((sStorage.r()).state = 5);
+                } else if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) != 0 {
+                    crate::gl!((sStorage.r()).state = 4);
                 } else {
                     PlaySE(SE_SELECT);
                     SetPokeStorageTask(Some(Task_ReleaseMon));
@@ -2834,17 +2891,17 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
         3 => {
             PlaySE(SE_FAILURE);
             PrintMessage(MSG_LAST_POKE);
-            (*crate::gl!(sStorage)).state = 6;
+            crate::gl!((sStorage.r()).state = 6);
         }
         5 => {
             PlaySE(SE_FAILURE);
             PrintMessage(MSG_CANT_RELEASE_EGG);
-            (*crate::gl!(sStorage)).state = 6;
+            crate::gl!((sStorage.r()).state = 6);
         }
         4 => {
             PlaySE(SE_FAILURE);
             PrintMessage(MSG_PLEASE_REMOVE_MAIL);
-            (*crate::gl!(sStorage)).state = 6;
+            crate::gl!((sStorage.r()).state = 6);
         }
         6 if crate::gl!(gMain.newKeys) as i32 & 243 != 0 => {
             ClearBottomWindow();
@@ -2853,11 +2910,11 @@ pub(crate) unsafe fn Task_OnSelectedMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_MoveMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_MoveMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             InitMonPlaceChange(CHANGE_GRAB);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if DoMonPlaceChange() == 0 => {
             if sInPartyMenu.get() != 0 {
@@ -2869,11 +2926,11 @@ pub(crate) unsafe fn Task_MoveMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_PlaceMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_PlaceMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             InitMonPlaceChange(CHANGE_PLACE);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if DoMonPlaceChange() == 0 => {
             if sInPartyMenu.get() != 0 {
@@ -2885,11 +2942,11 @@ pub(crate) unsafe fn Task_PlaceMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ShiftMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShiftMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             InitMonPlaceChange(CHANGE_SHIFT);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if DoMonPlaceChange() == 0 => {
             StartDisplayMonMosaicEffect();
@@ -2898,16 +2955,16 @@ pub(crate) unsafe fn Task_ShiftMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_WithdrawMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_WithdrawMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             if CalculatePlayerPartyCount() == PARTY_SIZE as u8 {
                 PrintMessage(MSG_PARTY_FULL);
-                (*crate::gl!(sStorage)).state = 1;
+                crate::gl!((sStorage.r()).state = 1);
             } else {
                 SaveCursorPos();
                 InitMonPlaceChange(CHANGE_GRAB);
-                (*crate::gl!(sStorage)).state = 2;
+                crate::gl!((sStorage.r()).state = 2);
             }
         }
         1 => {
@@ -2920,19 +2977,19 @@ pub(crate) unsafe fn Task_WithdrawMon(taskId: u8) {
             if DoMonPlaceChange() == 0 {
                 SetMovingMonPriority(1);
                 SetUpDoShowPartyMenu();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 => {
             if DoShowPartyMenu() == 0 {
                 InitMonPlaceChange(CHANGE_PLACE);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         4 => {
             if DoMonPlaceChange() == 0 {
                 UpdatePartySlotColors();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         5 => {
@@ -2941,20 +2998,20 @@ pub(crate) unsafe fn Task_WithdrawMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_DepositMenu(taskId: u8) {
+pub(crate) fn Task_DepositMenu(taskId: u8) {
     let mut boxId: u8 = 0;
-    match (*crate::gl!(sStorage)).state {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PrintMessage(MSG_DEPOSIT_IN_WHICH_BOX);
             LoadChooseBoxMenuGfx(
-                &raw mut (*crate::gl!(sStorage)).chooseBoxMenu,
+                crate::gl!(&(sStorage.r()).chooseBoxMenu),
                 GFXTAG_CHOOSE_BOX_MENU,
                 PALTAG_MISC_1,
                 3,
                 FALSE as u32,
             );
             CreateChooseBoxMenuSprites(sDepositBoxId.get());
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             boxId = HandleChooseBoxMenuInput();
@@ -2972,10 +3029,10 @@ pub(crate) unsafe fn Task_DepositMenu(taskId: u8) {
                         ClearBottomWindow();
                         DestroyChooseBoxMenuSprites();
                         FreeChooseBoxMenu();
-                        (*crate::gl!(sStorage)).state = 2;
+                        crate::gl!((sStorage.r()).state = 2);
                     } else {
                         PrintMessage(MSG_BOX_IS_FULL);
-                        (*crate::gl!(sStorage)).state = 4;
+                        crate::gl!((sStorage.r()).state = 4);
                     }
                 }
             }
@@ -2983,7 +3040,7 @@ pub(crate) unsafe fn Task_DepositMenu(taskId: u8) {
         2 => {
             CompactPartySlots();
             CompactPartySprites();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         3 => {
             if GetNumPartySpritesCompacting() == 0 {
@@ -2995,20 +3052,20 @@ pub(crate) unsafe fn Task_DepositMenu(taskId: u8) {
         }
         4 if crate::gl!(gMain.newKeys) as i32 & 243 != 0 => {
             PrintMessage(MSG_DEPOSIT_IN_WHICH_BOX);
-            (*crate::gl!(sStorage)).state = 1;
+            crate::gl!((sStorage.r()).state = 1);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
+pub(crate) fn Task_ReleaseMon(taskId: u8) {
     'l1: {
-        let sw1: u8 = (*crate::gl!(sStorage)).state;
+        let sw1: u8 = crate::gl!((sStorage.r()).state);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
             PrintMessage(MSG_RELEASE_POKE);
             ShowYesNoWindow(1);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         if fall || sw1 == 1 {
             match Menu_ProcessInputNoWrapClearOnChoose() {
@@ -3020,7 +3077,7 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
                     ClearBottomWindow();
                     InitCanReleaseMonVars();
                     InitReleaseMon();
-                    (*crate::gl!(sStorage)).state += 1;
+                    crate::gl!((sStorage.r()).state += 1);
                 }
                 _ => {}
             }
@@ -3032,10 +3089,10 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
                 loop {
                     let canRelease: i8 = RunCanReleaseMon();
                     if canRelease == TRUE as i8 {
-                        (*crate::gl!(sStorage)).state += 1;
+                        crate::gl!((sStorage.r()).state += 1);
                         break;
                     } else if canRelease == 0 {
-                        (*crate::gl!(sStorage)).state = 8;
+                        crate::gl!((sStorage.r()).state = 8);
                         break;
                     }
                 }
@@ -3046,13 +3103,13 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
             ReleaseMon();
             RefreshDisplayMonData();
             PrintMessage(MSG_WAS_RELEASED);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
             break 'l1;
         }
         if sw1 == 4 {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 PrintMessage(MSG_BYE_BYE);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
@@ -3062,9 +3119,9 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
                 if sInPartyMenu.get() != 0 {
                     CompactPartySlots();
                     CompactPartySprites();
-                    (*crate::gl!(sStorage)).state += 1;
+                    crate::gl!((sStorage.r()).state += 1);
                 } else {
-                    (*crate::gl!(sStorage)).state = 7;
+                    crate::gl!((sStorage.r()).state = 7);
                 }
             }
             break 'l1;
@@ -3074,7 +3131,7 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
                 RefreshDisplayMon();
                 StartDisplayMonMosaicEffect();
                 UpdatePartySlotColors();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
@@ -3084,13 +3141,13 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
         }
         if sw1 == 8 {
             PrintMessage(MSG_WAS_RELEASED);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
             break 'l1;
         }
         if sw1 == 9 {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 PrintMessage(MSG_SURPRISE);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
@@ -3098,7 +3155,7 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
                 ReshowReleaseMon();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
@@ -3106,14 +3163,14 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
             if ResetReleaseMonSpritePtr() == 0 {
                 TrySetCursorFistAnim();
                 PrintMessage(MSG_CAME_BACK);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
         if sw1 == 12 {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 PrintMessage(MSG_WORRIED);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             break 'l1;
         }
@@ -3126,30 +3183,32 @@ pub(crate) unsafe fn Task_ReleaseMon(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ShowMarkMenu(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShowMarkMenu(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PrintMessage(MSG_MARK_POKE);
-            (*crate::gl!(sStorage)).markMenu.markings = (*crate::gl!(sStorage)).displayMonMarkings;
-            OpenMonMarkingsMenu((*crate::gl!(sStorage)).displayMonMarkings, 0xb0, 0x10);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!(
+                (sStorage.r()).markMenu.markings = crate::gl!((sStorage.r()).displayMonMarkings)
+            );
+            OpenMonMarkingsMenu(crate::gl!((sStorage.r()).displayMonMarkings), 0xb0, 0x10);
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if HandleMonMarkingsMenuInput() == 0 => {
             FreeMonMarkingsMenu();
             ClearBottomWindow();
-            SetMonMarkings((*crate::gl!(sStorage)).markMenu.markings);
+            SetMonMarkings(crate::gl!((sStorage.r()).markMenu.markings));
             RefreshDisplayMonData();
             SetPokeStorageTask(Some(Task_PokeStorageMain));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_TakeItemForMoving(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_TakeItemForMoving(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
-            if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) == 0 {
+            if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) == 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             } else {
                 SetPokeStorageTask(Some(Task_PrintCantStoreMail));
             }
@@ -3164,7 +3223,7 @@ pub(crate) unsafe fn Task_TakeItemForMoving(taskId: u8) {
                 }) as u8,
                 GetCursorPosition(),
             );
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         2 => {
             if IsItemIconAnimActive() == 0 {
@@ -3172,7 +3231,7 @@ pub(crate) unsafe fn Task_TakeItemForMoving(taskId: u8) {
                 ClearBottomWindow();
                 RefreshDisplayMon();
                 PrintDisplayMonInfo();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -3181,11 +3240,11 @@ pub(crate) unsafe fn Task_TakeItemForMoving(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_GiveMovingItemToMon(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_GiveMovingItemToMon(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             ClearBottomWindow();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             StartCursorAnim(CURSOR_ANIM_OPEN);
@@ -3197,7 +3256,7 @@ pub(crate) unsafe fn Task_GiveMovingItemToMon(taskId: u8) {
                 }) as u8,
                 GetCursorPosition(),
             );
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         2 => {
             if IsItemIconAnimActive() == 0 {
@@ -3205,13 +3264,13 @@ pub(crate) unsafe fn Task_GiveMovingItemToMon(taskId: u8) {
                 RefreshDisplayMon();
                 PrintDisplayMonInfo();
                 PrintMessage(MSG_ITEM_IS_HELD);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         4 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -3220,13 +3279,13 @@ pub(crate) unsafe fn Task_GiveMovingItemToMon(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ItemToBag(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ItemToBag(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
-            if AddBagItem((*crate::gl!(sStorage)).displayMonItemId, 1) == 0 {
+            if AddBagItem(crate::gl!((sStorage.r()).displayMonItemId), 1) == 0 {
                 PlaySE(SE_FAILURE);
                 PrintMessage(MSG_BAG_FULL);
-                (*crate::gl!(sStorage)).state = 3;
+                crate::gl!((sStorage.r()).state = 3);
             } else {
                 PlaySE(SE_SELECT);
                 MoveItemFromMonToBag(
@@ -3237,13 +3296,13 @@ pub(crate) unsafe fn Task_ItemToBag(taskId: u8) {
                     }) as u8,
                     GetCursorPosition(),
                 );
-                (*crate::gl!(sStorage)).state = 1;
+                crate::gl!((sStorage.r()).state = 1);
             }
         }
         1 => {
             if IsItemIconAnimActive() == 0 {
                 PrintMessage(MSG_PLACED_IN_BAG);
-                (*crate::gl!(sStorage)).state = 2;
+                crate::gl!((sStorage.r()).state = 2);
             }
         }
         2 => {
@@ -3251,7 +3310,7 @@ pub(crate) unsafe fn Task_ItemToBag(taskId: u8) {
                 ClearBottomWindow();
                 RefreshDisplayMon();
                 PrintDisplayMonInfo();
-                (*crate::gl!(sStorage)).state = 4;
+                crate::gl!((sStorage.r()).state = 4);
             }
         }
         4 => {
@@ -3266,12 +3325,12 @@ pub(crate) unsafe fn Task_ItemToBag(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_SwitchSelectedItem(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_SwitchSelectedItem(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
-            if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) == 0 {
+            if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) == 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             } else {
                 SetPokeStorageTask(Some(Task_PrintCantStoreMail));
             }
@@ -3286,7 +3345,7 @@ pub(crate) unsafe fn Task_SwitchSelectedItem(taskId: u8) {
                 }) as u8,
                 GetCursorPosition(),
             );
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         2 => {
             if IsItemIconAnimActive() == 0 {
@@ -3294,13 +3353,13 @@ pub(crate) unsafe fn Task_SwitchSelectedItem(taskId: u8) {
                 RefreshDisplayMon();
                 PrintDisplayMonInfo();
                 PrintMessage(MSG_CHANGED_TO_ITEM);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         4 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -3309,39 +3368,39 @@ pub(crate) unsafe fn Task_SwitchSelectedItem(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ShowItemInfo(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShowItemInfo(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             ClearBottomWindow();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 PlaySE(SE_WIN_OPEN);
                 PrintItemDescription();
                 InitItemInfoWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         2 => {
             if UpdateItemInfoWindowSlideIn() == 0 {
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         4 => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 PlaySE(SE_WIN_OPEN);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         5 => {
             if UpdateItemInfoWindowSlideOut() == 0 {
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         6 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -3350,13 +3409,13 @@ pub(crate) unsafe fn Task_ShowItemInfo(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_CloseBoxWhileHoldingItem(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_CloseBoxWhileHoldingItem(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PlaySE(SE_SELECT);
             PrintMessage(MSG_PUT_IN_BAG);
             ShowYesNoWindow(0);
-            (*crate::gl!(sStorage)).state = 1;
+            crate::gl!((sStorage.r()).state = 1);
         }
         1 => match Menu_ProcessInputNoWrapClearOnChoose() {
             MENU_B_PRESSED | 1 => {
@@ -3364,12 +3423,12 @@ pub(crate) unsafe fn Task_CloseBoxWhileHoldingItem(taskId: u8) {
                 SetPokeStorageTask(Some(Task_PokeStorageMain));
             }
             0 => {
-                if AddBagItem((*crate::gl!(sStorage)).movingItemId, 1) == 1 {
+                if AddBagItem(crate::gl!((sStorage.r()).movingItemId), 1) == 1 {
                     ClearBottomWindow();
-                    (*crate::gl!(sStorage)).state = 3;
+                    crate::gl!((sStorage.r()).state = 3);
                 } else {
                     PrintMessage(MSG_BAG_FULL);
-                    (*crate::gl!(sStorage)).state = 2;
+                    crate::gl!((sStorage.r()).state = 2);
                 }
             }
             _ => {}
@@ -3377,12 +3436,12 @@ pub(crate) unsafe fn Task_CloseBoxWhileHoldingItem(taskId: u8) {
         2 => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state = 5;
+                crate::gl!((sStorage.r()).state = 5);
             }
         }
         3 => {
             MoveItemFromCursorToBag();
-            (*crate::gl!(sStorage)).state = 4;
+            crate::gl!((sStorage.r()).state = 4);
         }
         4 => {
             if IsItemIconAnimActive() == 0 {
@@ -3396,12 +3455,12 @@ pub(crate) unsafe fn Task_CloseBoxWhileHoldingItem(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_HandleMovingMonFromParty(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_HandleMovingMonFromParty(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             CompactPartySlots();
             CompactPartySprites();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if GetNumPartySpritesCompacting() == 0 => {
             UpdatePartySlotColors();
@@ -3410,21 +3469,21 @@ pub(crate) unsafe fn Task_HandleMovingMonFromParty(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_PrintCantStoreMail(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_PrintCantStoreMail(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PrintMessage(MSG_CANT_STORE_MAIL);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         2 => {
             if crate::gl!(gMain.newKeys) as i32 & 243 != 0 {
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         3 if IsDma3ManagerBusyWithBgCopy() == 0 => {
@@ -3433,14 +3492,14 @@ pub(crate) unsafe fn Task_PrintCantStoreMail(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_HandleBoxOptions(taskId: u8) {
+pub(crate) fn Task_HandleBoxOptions(taskId: u8) {
     'l1: {
-        let sw1: u8 = (*crate::gl!(sStorage)).state;
+        let sw1: u8 = crate::gl!((sStorage.r()).state);
         let mut fall = false;
         if sw1 == 0 {
             PrintMessage(MSG_WHAT_YOU_DO);
             AddMenu();
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
             break 'l1;
         }
         if sw1 == 1 {
@@ -3448,7 +3507,7 @@ pub(crate) unsafe fn Task_HandleBoxOptions(taskId: u8) {
             if IsMenuLoading() != 0 {
                 return;
             }
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         if fall || sw1 == 2 {
             match HandleMenuInput() {
@@ -3477,21 +3536,21 @@ pub(crate) unsafe fn Task_HandleBoxOptions(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_HandleWallpapers(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_HandleWallpapers(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             AddWallpaperSetsMenu();
             PrintMessage(MSG_PICK_A_THEME);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
             if IsMenuLoading() == 0 {
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         2 => {
-            (*crate::gl!(sStorage)).wallpaperSetId = HandleMenuInput();
-            match (*crate::gl!(sStorage)).wallpaperSetId {
+            crate::gl!((sStorage.r()).wallpaperSetId = HandleMenuInput());
+            match crate::gl!((sStorage.r()).wallpaperSetId) {
                 -1 => {
                     AnimateBoxScrollArrows(TRUE);
                     ClearBottomWindow();
@@ -3500,40 +3559,40 @@ pub(crate) unsafe fn Task_HandleWallpapers(taskId: u8) {
                 MENU_SCENERY_1 | MENU_SCENERY_2 | MENU_SCENERY_3 | MENU_ETCETERA => {
                     PlaySE(SE_SELECT);
                     RemoveMenu();
-                    (*crate::gl!(sStorage)).wallpaperSetId -= MENU_SCENERY_1;
-                    (*crate::gl!(sStorage)).state += 1;
+                    crate::gl!((sStorage.r()).wallpaperSetId -= MENU_SCENERY_1);
+                    crate::gl!((sStorage.r()).state += 1);
                 }
                 MENU_FRIENDS => {
                     PlaySE(SE_SELECT);
-                    (*crate::gl!(sStorage)).wallpaperId = WALLPAPER_FRIENDS;
+                    crate::gl!((sStorage.r()).wallpaperId = WALLPAPER_FRIENDS);
                     RemoveMenu();
                     ClearBottomWindow();
-                    (*crate::gl!(sStorage)).state = 6;
+                    crate::gl!((sStorage.r()).state = 6);
                 }
                 _ => {}
             }
         }
         3 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                AddWallpapersMenu((*crate::gl!(sStorage)).wallpaperSetId as u8);
+                AddWallpapersMenu(crate::gl!((sStorage.r()).wallpaperSetId) as u8);
                 PrintMessage(MSG_PICK_A_WALLPAPER);
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
         }
         4 => {
-            (*crate::gl!(sStorage)).wallpaperId = HandleMenuInput();
-            match (*crate::gl!(sStorage)).wallpaperId {
+            crate::gl!((sStorage.r()).wallpaperId = HandleMenuInput());
+            match crate::gl!((sStorage.r()).wallpaperId) {
                 -2 => {}
                 -1 => {
                     ClearBottomWindow();
-                    (*crate::gl!(sStorage)).state = 0;
+                    crate::gl!((sStorage.r()).state = 0);
                 }
                 _ => {
                     PlaySE(SE_SELECT);
                     ClearBottomWindow();
-                    (*crate::gl!(sStorage)).wallpaperId -= MENU_FOREST;
-                    SetWallpaperForCurrentBox((*crate::gl!(sStorage)).wallpaperId as u8);
-                    (*crate::gl!(sStorage)).state += 1;
+                    crate::gl!((sStorage.r()).wallpaperId -= MENU_FOREST);
+                    SetWallpaperForCurrentBox(crate::gl!((sStorage.r()).wallpaperId) as u8);
+                    crate::gl!((sStorage.r()).state += 1);
                 }
             }
         }
@@ -3544,114 +3603,114 @@ pub(crate) unsafe fn Task_HandleWallpapers(taskId: u8) {
             }
         }
         6 if IsDma3ManagerBusyWithBgCopy() == 0 => {
-            SetWallpaperForCurrentBox((*crate::gl!(sStorage)).wallpaperId as u8);
-            (*crate::gl!(sStorage)).state = 5;
+            SetWallpaperForCurrentBox(crate::gl!((sStorage.r()).wallpaperId) as u8);
+            crate::gl!((sStorage.r()).state = 5);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_JumpBox(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_JumpBox(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             PrintMessage(MSG_JUMP_TO_WHICH_BOX);
             LoadChooseBoxMenuGfx(
-                &raw mut (*crate::gl!(sStorage)).chooseBoxMenu,
+                crate::gl!(&(sStorage.r()).chooseBoxMenu),
                 GFXTAG_CHOOSE_BOX_MENU,
                 PALTAG_MISC_1,
                 3,
                 FALSE as u32,
             );
             CreateChooseBoxMenuSprites(StorageGetCurrentBox());
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 => {
-            (*crate::gl!(sStorage)).newCurrBoxId = HandleChooseBoxMenuInput() as i16;
-            match (*crate::gl!(sStorage)).newCurrBoxId {
+            crate::gl!((sStorage.r()).newCurrBoxId = HandleChooseBoxMenuInput() as i16);
+            match crate::gl!((sStorage.r()).newCurrBoxId) {
                 200 => {}
                 _ => {
                     ClearBottomWindow();
                     DestroyChooseBoxMenuSprites();
                     FreeChooseBoxMenu();
-                    if (*crate::gl!(sStorage)).newCurrBoxId == BOXID_CANCELED as i16
-                        || (*crate::gl!(sStorage)).newCurrBoxId == StorageGetCurrentBox() as i16
+                    if crate::gl!((sStorage.r()).newCurrBoxId) == BOXID_CANCELED as i16
+                        || crate::gl!((sStorage.r()).newCurrBoxId) == StorageGetCurrentBox() as i16
                     {
                         AnimateBoxScrollArrows(TRUE);
                         SetPokeStorageTask(Some(Task_PokeStorageMain));
                     } else {
-                        (*crate::gl!(sStorage)).state += 1;
+                        crate::gl!((sStorage.r()).state += 1);
                     }
                 }
             }
         }
         2 => {
-            SetUpScrollToBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
-            (*crate::gl!(sStorage)).state += 1;
+            SetUpScrollToBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
+            crate::gl!((sStorage.r()).state += 1);
         }
         3 if ScrollToBox() == 0 => {
-            SetCurrentBox((*crate::gl!(sStorage)).newCurrBoxId as u8);
+            SetCurrentBox(crate::gl!((sStorage.r()).newCurrBoxId) as u8);
             SetPokeStorageTask(Some(Task_PokeStorageMain));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_NameBox(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_NameBox(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             SaveMovingMon();
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if UpdatePaletteFade() == 0 => {
             sWhichToReshow.set(1);
-            (*crate::gl!(sStorage)).screenChangeType = SCREEN_CHANGE_NAME_BOX;
+            crate::gl!((sStorage.r()).screenChangeType = SCREEN_CHANGE_NAME_BOX);
             SetPokeStorageTask(Some(Task_ChangeScreen));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ShowMonSummary(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_ShowMonSummary(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             InitSummaryScreenData();
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if UpdatePaletteFade() == 0 => {
             sWhichToReshow.set(0);
-            (*crate::gl!(sStorage)).screenChangeType = SCREEN_CHANGE_SUMMARY_SCREEN;
+            crate::gl!((sStorage.r()).screenChangeType = SCREEN_CHANGE_SUMMARY_SCREEN);
             SetPokeStorageTask(Some(Task_ChangeScreen));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_GiveItemFromBag(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_GiveItemFromBag(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         1 if UpdatePaletteFade() == 0 => {
             sWhichToReshow.set(2);
-            (*crate::gl!(sStorage)).screenChangeType = SCREEN_CHANGE_ITEM_FROM_BAG;
+            crate::gl!((sStorage.r()).screenChangeType = SCREEN_CHANGE_ITEM_FROM_BAG);
             SetPokeStorageTask(Some(Task_ChangeScreen));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_OnCloseBoxPressed(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_OnCloseBoxPressed(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             if IsMonBeingMoved() != 0 {
                 PlaySE(SE_FAILURE);
                 PrintMessage(MSG_HOLDING_POKE);
-                (*crate::gl!(sStorage)).state = 1;
+                crate::gl!((sStorage.r()).state = 1);
             } else if IsMovingItem() != 0 {
                 SetPokeStorageTask(Some(Task_CloseBoxWhileHoldingItem));
             } else {
                 PlaySE(SE_SELECT);
                 PrintMessage(MSG_EXIT_BOX);
                 ShowYesNoWindow(0);
-                (*crate::gl!(sStorage)).state = 2;
+                crate::gl!((sStorage.r()).state = 2);
             }
         }
         1 => {
@@ -3668,37 +3727,37 @@ pub(crate) unsafe fn Task_OnCloseBoxPressed(taskId: u8) {
             0 => {
                 PlaySE(SE_PC_OFF);
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             _ => {}
         },
         3 => {
             ComputerScreenCloseEffect(20, 0, 1);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         4 if IsComputerScreenCloseEffectActive() == 0 => {
             UpdateBoxToSendMons();
             gPlayerPartyCount.set(CalculatePlayerPartyCount());
-            (*crate::gl!(sStorage)).screenChangeType = SCREEN_CHANGE_EXIT_BOX;
+            crate::gl!((sStorage.r()).screenChangeType = SCREEN_CHANGE_EXIT_BOX);
             SetPokeStorageTask(Some(Task_ChangeScreen));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_OnBPressed(taskId: u8) {
-    match (*crate::gl!(sStorage)).state {
+pub(crate) fn Task_OnBPressed(taskId: u8) {
+    match crate::gl!((sStorage.r()).state) {
         0 => {
             if IsMonBeingMoved() != 0 {
                 PlaySE(SE_FAILURE);
                 PrintMessage(MSG_HOLDING_POKE);
-                (*crate::gl!(sStorage)).state = 1;
+                crate::gl!((sStorage.r()).state = 1);
             } else if IsMovingItem() != 0 {
                 SetPokeStorageTask(Some(Task_CloseBoxWhileHoldingItem));
             } else {
                 PlaySE(SE_SELECT);
                 PrintMessage(MSG_CONTINUE_BOX);
                 ShowYesNoWindow(0);
-                (*crate::gl!(sStorage)).state = 2;
+                crate::gl!((sStorage.r()).state = 2);
             }
         }
         1 => {
@@ -3715,42 +3774,44 @@ pub(crate) unsafe fn Task_OnBPressed(taskId: u8) {
             1 | MENU_B_PRESSED => {
                 PlaySE(SE_PC_OFF);
                 ClearBottomWindow();
-                (*crate::gl!(sStorage)).state += 1;
+                crate::gl!((sStorage.r()).state += 1);
             }
             _ => {}
         },
         3 => {
             ComputerScreenCloseEffect(20, 0, 0);
-            (*crate::gl!(sStorage)).state += 1;
+            crate::gl!((sStorage.r()).state += 1);
         }
         4 if IsComputerScreenCloseEffectActive() == 0 => {
             UpdateBoxToSendMons();
             gPlayerPartyCount.set(CalculatePlayerPartyCount());
-            (*crate::gl!(sStorage)).screenChangeType = SCREEN_CHANGE_EXIT_BOX;
+            crate::gl!((sStorage.r()).screenChangeType = SCREEN_CHANGE_EXIT_BOX);
             SetPokeStorageTask(Some(Task_ChangeScreen));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ChangeScreen(taskId: u8) {
-    let mut boxMons: *mut BoxPokemon = null_mut();
+pub(crate) fn Task_ChangeScreen(taskId: u8) {
+    let mut boxMons: crate::global::Loan<'_, BoxPokemon> = crate::global::Link::NULL;
     let mut mode: u8 = 0;
     let mut monIndex: u8 = 0;
     let mut maxMonIndex: u8 = 0;
-    let screenChangeType: u8 = (*crate::gl!(sStorage)).screenChangeType;
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS && IsMovingItem() == TRUE {
+    let screenChangeType: u8 = crate::gl!((sStorage.r()).screenChangeType);
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS && IsMovingItem() == TRUE {
         sMovingItemId.set(GetMovingItemId());
     } else {
         sMovingItemId.set(ITEM_NONE);
     }
     match screenChangeType {
         SCREEN_CHANGE_SUMMARY_SCREEN => {
-            boxMons = (*crate::gl!(sStorage)).summaryMon.r#box;
-            monIndex = (*crate::gl!(sStorage)).summaryStartPos;
-            maxMonIndex = (*crate::gl!(sStorage)).summaryMaxPos;
-            mode = (*crate::gl!(sStorage)).summaryScreenMode;
+            boxMons = crate::gl!((sStorage.r()).summaryMon.r#box);
+            monIndex = crate::gl!((sStorage.r()).summaryStartPos);
+            maxMonIndex = crate::gl!((sStorage.r()).summaryMaxPos);
+            mode = crate::gl!((sStorage.r()).summaryScreenMode);
             FreePokeStorageData();
-            if mode == SUMMARY_MODE_NORMAL && boxMons == crate::gl!(&raw sSavedMovingMon.r#box) {
+            if mode == SUMMARY_MODE_NORMAL
+                && boxMons == crate::global::Loan::to(crate::gl!(&sSavedMovingMon.r#box))
+            {
                 ShowPokemonSummaryScreenHandleDeoxys(
                     mode,
                     boxMons,
@@ -3761,7 +3822,7 @@ pub(crate) unsafe fn Task_ChangeScreen(taskId: u8) {
             } else {
                 ShowPokemonSummaryScreen(
                     mode,
-                    boxMons as *mut c_void,
+                    boxMons.cast(),
                     monIndex,
                     maxMonIndex,
                     Some(CB2_ReturnToPokeStorage),
@@ -3790,75 +3851,75 @@ pub(crate) unsafe fn Task_ChangeScreen(taskId: u8) {
     }
     DestroyTask(taskId);
 }
-unsafe fn GiveChosenBagItem() {
+fn GiveChosenBagItem() {
     let mut itemId: u16 = gSpecialVar_ItemId.get();
     if itemId != ITEM_NONE {
         let pos: u8 = GetCursorPosition();
         if sInPartyMenu.get() != 0 {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[pos]),
+                crate::gl!(&gPlayerParty[pos]),
                 MON_DATA_HELD_ITEM,
-                &raw mut itemId as *mut c_void,
+                crate::global::Loan::of(&mut itemId).cast(),
             );
         } else {
-            SetCurrentBoxMonData(pos, MON_DATA_HELD_ITEM, &raw mut itemId as *mut c_void);
+            SetCurrentBoxMonData(
+                pos,
+                MON_DATA_HELD_ITEM,
+                crate::global::Loan::of(&mut itemId).cast(),
+            );
         }
         RemoveBagItem(itemId, 1);
     }
 }
-unsafe fn FreePokeStorageData() {
+fn FreePokeStorageData() {
     TilemapUtil_Free();
     MultiMove_Free();
-    Free(crate::gl!(sStorage) as *mut c_void);
-    crate::gl!(sStorage = null_mut());
+    Free(sStorage.link().cast());
+    sStorage.clear();
     FreeAllWindowBuffers();
 }
-unsafe fn SetScrollingBackground() {
+fn SetScrollingBackground() {
     SetGpuReg(REG_OFFSET_BG3CNT, 7951);
     DecompressAndLoadBgGfxUsingHeap(
         3,
-        sScrollingBg_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sScrollingBg_Gfx).link().cast(),
         0,
         0,
         0,
     );
     LZ77UnCompVram(
-        sScrollingBg_Tilemap.as_ptr().cast_mut(),
-        0x600f800_usize as *mut c_void,
+        crate::global::Link::first(&sScrollingBg_Tilemap),
+        crate::global::Link::<u8>::vram(0x600f800),
     );
 }
-unsafe fn ScrollBackground() {
+fn ScrollBackground() {
     ChangeBgX(3, 128, BG_COORD_ADD);
     ChangeBgY(3, 128, BG_COORD_SUB);
 }
-unsafe fn LoadPokeStorageMenuGfx() {
-    InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 4);
+fn LoadPokeStorageMenuGfx() {
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 4);
     DecompressAndLoadBgGfxUsingHeap(
         1,
-        (*(&raw const crate::data::graphics::gStorageSystemMenu_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u32>::table(&crate::data::graphics::gStorageSystemMenu_Gfx).cast()
+        },
         0,
         0,
         0,
     );
     LZ77UnCompWram(
-        sDisplayMenu_Tilemap.as_ptr().cast_mut(),
-        (*crate::gl!(sStorage))
-            .displayMenuTilemapBuffer
-            .as_mut_ptr() as *mut c_void,
+        crate::global::Link::first(&sDisplayMenu_Tilemap),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMenuTilemapBuffer[0])).cast(),
     );
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sStorage))
-            .displayMenuTilemapBuffer
-            .as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMenuTilemapBuffer[0])).cast(),
     );
     ShowBg(1);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn InitPokeStorageWindows() -> u8 {
-    if InitWindows(sWindowTemplates.as_ptr().cast_mut()) == 0 {
+fn InitPokeStorageWindows() -> u8 {
+    if InitWindows(crate::global::Rom::of(&sWindowTemplates[0])) == 0 {
         return FALSE;
     } else {
         DeactivateAllTextPrinters();
@@ -3869,18 +3930,36 @@ unsafe fn InitPokeStorageWindows() -> u8 {
         0
     }
 }
-unsafe fn LoadWaveformSpritePalette() {
-    LoadSpritePalette((&raw const *sWaveformSpritePalette).cast_mut());
+fn LoadWaveformSpritePalette() {
+    LoadSpritePalette(crate::global::Rom::of(&*sWaveformSpritePalette).link());
 }
-unsafe fn InitPalettesAndSprites() {
-    LoadPalette(sInterface_Pal.as_ptr().cast_mut() as *mut c_void, 0, 32);
-    LoadPalette(sPkmnDataGray_Pal.as_ptr().cast_mut() as *mut c_void, 32, 32);
-    LoadPalette(sTextWindows_Pal.as_ptr().cast_mut() as *mut c_void, 240, 32);
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-        LoadPalette(sScrollingBg_Pal.as_ptr().cast_mut() as *mut c_void, 48, 32);
+fn InitPalettesAndSprites() {
+    LoadPalette(
+        crate::global::Rom::of(&*sInterface_Pal).link().cast(),
+        0,
+        32,
+    );
+    LoadPalette(
+        crate::global::Rom::of(&*sPkmnDataGray_Pal).link().cast(),
+        32,
+        32,
+    );
+    LoadPalette(
+        crate::global::Rom::of(&*sTextWindows_Pal).link().cast(),
+        240,
+        32,
+    );
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+        LoadPalette(
+            crate::global::Rom::of(&*sScrollingBg_Pal).link().cast(),
+            48,
+            32,
+        );
     } else {
         LoadPalette(
-            sScrollingBgMoveItems_Pal.as_ptr().cast_mut() as *mut c_void,
+            crate::global::Rom::of(&*sScrollingBgMoveItems_Pal)
+                .link()
+                .cast(),
             48,
             32,
         );
@@ -3891,160 +3970,188 @@ unsafe fn InitPalettesAndSprites() {
     CreateWaveformSprites();
     RefreshDisplayMonData();
 }
-pub(crate) unsafe fn CreateMarkingComboSprite() {
-    (*crate::gl!(sStorage)).markingComboSprite =
-        CreateMonMarkingComboSprite(GFXTAG_MARKING_COMBO, PALTAG_MARKING_COMBO, null_mut());
-    (*(*crate::gl!(sStorage)).markingComboSprite)
+pub(crate) fn CreateMarkingComboSprite() {
+    crate::gl!(
+        (sStorage.r()).markingComboSprite = CreateMonMarkingComboSprite(
+            GFXTAG_MARKING_COMBO,
+            PALTAG_MARKING_COMBO,
+            crate::global::Link::NULL
+        )
+    );
+    (*crate::gl!((sStorage.r()).markingComboSprite))
         .oam
         .set_priority(1);
-    (*(*crate::gl!(sStorage)).markingComboSprite).subpriority = 1;
-    (*(*crate::gl!(sStorage)).markingComboSprite).x = 40;
-    (*(*crate::gl!(sStorage)).markingComboSprite).y = 150;
-    (*crate::gl!(sStorage)).markingComboTilesPtr = (OBJ_VRAM0 as usize as *mut c_void as *mut u8)
-        .at(32 * GetSpriteTileStartByTag(GFXTAG_MARKING_COMBO) as i32)
-        as *mut c_void as *mut u16;
+    (*crate::gl!((sStorage.r()).markingComboSprite)).subpriority = 1;
+    (*crate::gl!((sStorage.r()).markingComboSprite)).x = 40;
+    (*crate::gl!((sStorage.r()).markingComboSprite)).y = 150;
+    crate::gl!(
+        (sStorage.r()).markingComboTilesPtr = crate::global::Link::<u16>::video(
+            ((OBJ_VRAM0 as usize as *mut c_void as *mut u8)
+                .at(32 * GetSpriteTileStartByTag(GFXTAG_MARKING_COMBO) as i32)
+                as *mut c_void) as usize
+        )
+    );
 }
-unsafe fn CreateWaveformSprites() {
+fn CreateWaveformSprites() {
     let mut sheet: SpriteSheet = *sSpriteSheet_Waveform;
-    LoadSpriteSheet(&raw mut sheet);
+    LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
     for i in 0..2u16 {
         let spriteId: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_Waveform).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Waveform),
             i as i16 * 63 + 8,
             9,
             2,
         );
-        (*crate::gl!(sStorage)).waveformSprites[i] = crate::gl!(&raw gSprites[spriteId]);
+        crate::gl!(
+            (sStorage.r()).waveformSprites[i] =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
     }
 }
-unsafe fn RefreshDisplayMonData() {
+fn RefreshDisplayMonData() {
     LoadDisplayMonGfx(
-        (*crate::gl!(sStorage)).displayMonSpecies,
-        (*crate::gl!(sStorage)).displayMonPersonality,
+        crate::gl!((sStorage.r()).displayMonSpecies),
+        crate::gl!((sStorage.r()).displayMonPersonality),
     );
     PrintDisplayMonInfo();
     UpdateWaveformAnimation();
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn StartDisplayMonMosaicEffect() {
+fn StartDisplayMonMosaicEffect() {
     RefreshDisplayMonData();
-    if !(*crate::gl!(sStorage)).displayMonSprite.is_null() {
-        (*(*crate::gl!(sStorage)).displayMonSprite)
+    if !crate::gl!((sStorage.r()).displayMonSprite).is_null() {
+        (*crate::gl!((sStorage.r()).displayMonSprite))
             .oam
             .set_mosaic(TRUE as u32);
-        (*(*crate::gl!(sStorage)).displayMonSprite).data[0] = 10;
-        (*(*crate::gl!(sStorage)).displayMonSprite).data[1] = 1;
-        (*(*crate::gl!(sStorage)).displayMonSprite).callback = Some(SpriteCB_DisplayMonMosaic);
+        (*crate::gl!((sStorage.r()).displayMonSprite)).data[0] = 10;
+        (*crate::gl!((sStorage.r()).displayMonSprite)).data[1] = 1;
+        (*crate::gl!((sStorage.r()).displayMonSprite)).callback = Some(SpriteCB_DisplayMonMosaic);
         SetGpuReg(
             REG_OFFSET_MOSAIC,
-            ((*(*crate::gl!(sStorage)).displayMonSprite).data[0] as u16) << 12
-                | ((*(*crate::gl!(sStorage)).displayMonSprite).data[0] as u16) << 8,
+            ((*crate::gl!((sStorage.r()).displayMonSprite)).data[0] as u16) << 12
+                | ((*crate::gl!((sStorage.r()).displayMonSprite)).data[0] as u16) << 8,
         );
     }
 }
-unsafe fn IsDisplayMosaicActive() -> u8 {
-    (*(*crate::gl!(sStorage)).displayMonSprite).oam.mosaic() as u8
+fn IsDisplayMosaicActive() -> u8 {
+    (*crate::gl!((sStorage.r()).displayMonSprite)).oam.mosaic() as u8
 }
-pub(crate) unsafe fn SpriteCB_DisplayMonMosaic(sprite: *mut Sprite) {
-    (*sprite).data[0] -= (*sprite).data[1];
-    if (*sprite).data[0] < 0 {
-        (*sprite).data[0] = 0;
+pub(crate) fn SpriteCB_DisplayMonMosaic(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[0] -= crate::gl!(sprite.data[1]));
+    if crate::gl!(sprite.data[0]) < 0 {
+        crate::gl!(sprite.data[0] = 0);
     }
     SetGpuReg(
         REG_OFFSET_MOSAIC,
-        ((*sprite).data[0] as u16) << 12 | ((*sprite).data[0] as u16) << 8,
+        (crate::gl!(sprite.data[0]) as u16) << 12 | (crate::gl!(sprite.data[0]) as u16) << 8,
     );
-    if (*sprite).data[0] == 0 {
-        (*sprite).oam.set_mosaic(FALSE as u32);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+    if crate::gl!(sprite.data[0]) == 0 {
+        crate::gl!(sprite.oam.set_mosaic(FALSE as u32));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-unsafe fn CreateDisplayMonSprite() {
+fn CreateDisplayMonSprite() {
     let mut tileStart: u16 = 0;
     let mut palSlot: u8 = 0;
     let mut spriteId: u8 = 0;
     let mut sheet: SpriteSheet = zeroed();
-    sheet.data = (*crate::gl!(sStorage)).tileBuffer.as_mut_ptr() as *mut c_void;
+    sheet.data = crate::global::Loan::to(crate::gl!(&(sStorage.r()).tileBuffer[0])).cast();
     sheet.size = MON_PIC_SIZE;
     sheet.tag = GFXTAG_DISPLAY_MON;
     let mut palette: SpritePalette = zeroed();
-    palette.data = (*crate::gl!(sStorage)).displayMonPalBuffer.as_mut_ptr();
+    palette.data =
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonPalBuffer[0])).cast();
     palette.tag = PALTAG_DISPLAY_MON;
-    let mut template: SpriteTemplate = *sSpriteTemplate_DisplayMon;
+    let template: SpriteTemplate = *sSpriteTemplate_DisplayMon;
     for i in 0..MON_PIC_SIZE {
-        (*crate::gl!(sStorage)).tileBuffer[i] = 0;
+        crate::gl!((sStorage.r()).tileBuffer[i] = 0);
     }
     for i in 0..16u16 {
-        (*crate::gl!(sStorage)).displayMonPalBuffer[i] = 0;
+        crate::gl!((sStorage.r()).displayMonPalBuffer[i] = 0);
     }
-    (*crate::gl!(sStorage)).displayMonSprite = null_mut();
+    crate::gl!((sStorage.r()).displayMonSprite = crate::global::Link::NULL);
     'l4: {
-        tileStart = LoadSpriteSheet(&raw mut sheet);
+        tileStart = LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
         if tileStart == 0 {
             break 'l4;
         }
-        palSlot = LoadSpritePalette(&raw mut palette);
+        palSlot = LoadSpritePalette(crate::global::Loan::of(&mut palette));
         if palSlot == 0xFF {
             break 'l4;
         }
-        spriteId = CreateSprite(&raw mut template, 40, 48, 0);
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const template)
+            },
+            40,
+            48,
+            0,
+        );
         if spriteId == MAX_SPRITES {
             break 'l4;
         }
-        (*crate::gl!(sStorage)).displayMonSprite = crate::gl!(&raw gSprites[spriteId]);
-        (*crate::gl!(sStorage)).displayMonPalOffset = 0x100 + palSlot as u16 * 16;
-        (*crate::gl!(sStorage)).displayMonTilePtr = (OBJ_VRAM0 as usize as *mut c_void as *mut u8)
-            .at(tileStart as i32 * 32)
-            as *mut c_void as *mut u16;
+        crate::gl!(
+            (sStorage.r()).displayMonSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        crate::gl!((sStorage.r()).displayMonPalOffset = 0x100 + palSlot as u16 * 16);
+        crate::gl!(
+            (sStorage.r()).displayMonTilePtr = crate::global::Link::<u16>::video(
+                ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(tileStart as i32 * 32)
+                    as *mut c_void) as usize
+            )
+        );
     }
-    if (*crate::gl!(sStorage)).displayMonSprite.is_null() {
+    if crate::gl!((sStorage.r()).displayMonSprite).is_null() {
         FreeSpriteTilesByTag(GFXTAG_DISPLAY_MON);
         FreeSpritePaletteByTag(PALTAG_DISPLAY_MON);
     }
 }
-unsafe fn LoadDisplayMonGfx(species: u16, pid: u32) {
-    if (*crate::gl!(sStorage)).displayMonSprite.is_null() {
+fn LoadDisplayMonGfx(species: u16, pid: u32) {
+    if crate::gl!((sStorage.r()).displayMonSprite).is_null() {
         return;
     }
     if species != SPECIES_NONE {
         LoadSpecialPokePic(
-            (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable).cast::<CArray<
-                CompressedSpriteSheet,
-                0,
-            >>(
-            ))[species])
-                .cast_mut(),
-            (*crate::gl!(sStorage)).tileBuffer.as_mut_ptr() as *mut c_void,
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                    &crate::data::data_tables::gMonFrontPicTable,
+                ))[species],
+            )
+            .link()
+            .r(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).tileBuffer[0])).cast(),
             species as i32,
             pid,
             TRUE,
         );
         LZ77UnCompWram(
-            (*crate::gl!(sStorage)).displayMonPalette,
-            (*crate::gl!(sStorage)).displayMonPalBuffer.as_mut_ptr() as *mut c_void,
+            crate::gl!((sStorage.r()).displayMonPalette),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonPalBuffer[0])).cast(),
         );
         CpuSet(
-            (*crate::gl!(sStorage)).tileBuffer.as_mut_ptr() as *mut c_void,
-            (*crate::gl!(sStorage)).displayMonTilePtr as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).tileBuffer[0])).cast(),
+            crate::gl!((sStorage.r()).displayMonTilePtr).cast(),
             0x4000200,
         );
         LoadPalette(
-            (*crate::gl!(sStorage)).displayMonPalBuffer.as_mut_ptr() as *mut c_void,
-            (*crate::gl!(sStorage)).displayMonPalOffset,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonPalBuffer[0])).cast(),
+            crate::gl!((sStorage.r()).displayMonPalOffset),
             32,
         );
-        (*(*crate::gl!(sStorage)).displayMonSprite).set_invisible(FALSE as u16);
+        (*crate::gl!((sStorage.r()).displayMonSprite)).set_invisible(FALSE as u16);
     } else {
-        (*(*crate::gl!(sStorage)).displayMonSprite).set_invisible(TRUE as u16);
+        (*crate::gl!((sStorage.r()).displayMonSprite)).set_invisible(TRUE as u16);
     }
 }
-unsafe fn PrintDisplayMonInfo() {
+fn PrintDisplayMonInfo() {
     FillWindowPixelBuffer(WIN_DISPLAY_INFO, 17);
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_NORMAL,
-            (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
             6,
             0,
             TEXT_SKIP_DRAW,
@@ -4053,7 +4160,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SHORT,
-            (*crate::gl!(sStorage)).displayMonSpeciesName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonSpeciesName[0])),
             6,
             15,
             TEXT_SKIP_DRAW,
@@ -4062,7 +4169,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SHORT,
-            (*crate::gl!(sStorage)).displayMonGenderLvlText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonGenderLvlText[0])),
             10,
             29,
             TEXT_SKIP_DRAW,
@@ -4071,7 +4178,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SMALL,
-            (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
             6,
             43,
             TEXT_SKIP_DRAW,
@@ -4081,7 +4188,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SMALL,
-            (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
             6,
             0,
             TEXT_SKIP_DRAW,
@@ -4090,7 +4197,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_NORMAL,
-            (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
             6,
             13,
             TEXT_SKIP_DRAW,
@@ -4099,7 +4206,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SHORT,
-            (*crate::gl!(sStorage)).displayMonSpeciesName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonSpeciesName[0])),
             6,
             28,
             TEXT_SKIP_DRAW,
@@ -4108,7 +4215,7 @@ unsafe fn PrintDisplayMonInfo() {
         AddTextPrinterParameterized(
             WIN_DISPLAY_INFO,
             FONT_SHORT,
-            (*crate::gl!(sStorage)).displayMonGenderLvlText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonGenderLvlText[0])),
             10,
             42,
             TEXT_SKIP_DRAW,
@@ -4116,57 +4223,63 @@ unsafe fn PrintDisplayMonInfo() {
         );
     }
     CopyWindowToVram(WIN_DISPLAY_INFO, COPYWIN_GFX);
-    if (*crate::gl!(sStorage)).displayMonSpecies != SPECIES_NONE {
+    if crate::gl!((sStorage.r()).displayMonSpecies) != SPECIES_NONE {
         UpdateMonMarkingTiles(
-            (*crate::gl!(sStorage)).displayMonMarkings,
-            (*crate::gl!(sStorage)).markingComboTilesPtr as *mut c_void,
+            crate::gl!((sStorage.r()).displayMonMarkings),
+            crate::gl!((sStorage.r()).markingComboTilesPtr).cast(),
         );
-        (*(*crate::gl!(sStorage)).markingComboSprite).set_invisible(FALSE as u16);
+        (*crate::gl!((sStorage.r()).markingComboSprite)).set_invisible(FALSE as u16);
     } else {
-        (*(*crate::gl!(sStorage)).markingComboSprite).set_invisible(TRUE as u16);
+        (*crate::gl!((sStorage.r()).markingComboSprite)).set_invisible(TRUE as u16);
     }
 }
-unsafe fn UpdateWaveformAnimation() {
-    if (*crate::gl!(sStorage)).displayMonSpecies != SPECIES_NONE {
+fn UpdateWaveformAnimation() {
+    if crate::gl!((sStorage.r()).displayMonSpecies) != SPECIES_NONE {
         TilemapUtil_SetRect(TILEMAPID_PKMN_DATA, 0, 0, 8, 2);
         for i in 0..2u16 {
-            StartSpriteAnimIfDifferent((*crate::gl!(sStorage)).waveformSprites[i], i as u8 * 2 + 1);
+            StartSpriteAnimIfDifferent(
+                crate::gl!((sStorage.r()).waveformSprites[i]).r(),
+                i as u8 * 2 + 1,
+            );
         }
     } else {
         TilemapUtil_SetRect(TILEMAPID_PKMN_DATA, 0, 2, 8, 2);
         for i in 0..2u16 {
-            StartSpriteAnim((*crate::gl!(sStorage)).waveformSprites[i], i as u8 * 2);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).waveformSprites[i]).r(),
+                i as u8 * 2,
+            );
         }
     }
     TilemapUtil_Update(TILEMAPID_PKMN_DATA);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn InitSupplementalTilemaps() {
+fn InitSupplementalTilemaps() {
     LZ77UnCompWram(
-        (*(&raw const crate::data::graphics::gStorageSystemPartyMenu_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut(),
-        (*crate::gl!(sStorage)).partyMenuTilemapBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gStorageSystemPartyMenu_Tilemap),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).partyMenuTilemapBuffer[0])).cast(),
     );
     LoadPalette(
-        (*(&raw const crate::data::graphics::gStorageSystemPartyMenu_Pal).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u16>::table(&crate::data::graphics::gStorageSystemPartyMenu_Pal)
+                .cast()
+        },
         16,
         32,
     );
     TilemapUtil_SetMap(
         TILEMAPID_PARTY_MENU,
         1,
-        (*crate::gl!(sStorage)).partyMenuTilemapBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).partyMenuTilemapBuffer[0])).cast(),
         12,
         22,
     );
     TilemapUtil_SetMap(
         TILEMAPID_CLOSE_BUTTON,
         1,
-        sCloseBoxButton_Tilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCloseBoxButton_Tilemap)
+            .link()
+            .cast(),
         9,
         4,
     );
@@ -4185,27 +4298,27 @@ unsafe fn InitSupplementalTilemaps() {
         TilemapUtil_Update(TILEMAPID_CLOSE_BUTTON);
     }
     ScheduleBgCopyTilemapToVram(1);
-    (*crate::gl!(sStorage)).closeBoxFlashing = FALSE;
+    crate::gl!((sStorage.r()).closeBoxFlashing = FALSE);
 }
-unsafe fn SetUpShowPartyMenu() {
-    (*crate::gl!(sStorage)).partyMenuUnused1 = 20;
-    (*crate::gl!(sStorage)).partyMenuY = 2;
-    (*crate::gl!(sStorage)).partyMenuMoveTimer = 0;
+fn SetUpShowPartyMenu() {
+    crate::gl!((sStorage.r()).partyMenuUnused1 = 20);
+    crate::gl!((sStorage.r()).partyMenuY = 2);
+    crate::gl!((sStorage.r()).partyMenuMoveTimer = 0);
     CreatePartyMonsSprites(FALSE);
 }
-pub(crate) unsafe fn ShowPartyMenu() -> u8 {
-    if (*crate::gl!(sStorage)).partyMenuMoveTimer == 20 {
+pub(crate) fn ShowPartyMenu() -> u8 {
+    if crate::gl!((sStorage.r()).partyMenuMoveTimer) == 20 {
         return FALSE;
     }
-    (*crate::gl!(sStorage)).partyMenuUnused1 -= 1;
-    (*crate::gl!(sStorage)).partyMenuY += 1;
+    crate::gl!((sStorage.r()).partyMenuUnused1 -= 1);
+    crate::gl!((sStorage.r()).partyMenuY += 1);
     TilemapUtil_Move(TILEMAPID_PARTY_MENU, 3, 1);
     TilemapUtil_Update(TILEMAPID_PARTY_MENU);
     ScheduleBgCopyTilemapToVram(1);
     MovePartySprites(8);
     if ({
-        (*crate::gl!(sStorage)).partyMenuMoveTimer += 1;
-        (*crate::gl!(sStorage)).partyMenuMoveTimer
+        crate::gl!((sStorage.r()).partyMenuMoveTimer += 1);
+        crate::gl!((sStorage.r()).partyMenuMoveTimer)
     }) == 20
     {
         sInPartyMenu.set(TRUE);
@@ -4218,32 +4331,32 @@ pub(crate) unsafe fn ShowPartyMenu() -> u8 {
         0
     }
 }
-unsafe fn SetUpHidePartyMenu() {
-    (*crate::gl!(sStorage)).partyMenuUnused1 = 0;
-    (*crate::gl!(sStorage)).partyMenuY = 22;
-    (*crate::gl!(sStorage)).partyMenuMoveTimer = 0;
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+fn SetUpHidePartyMenu() {
+    crate::gl!((sStorage.r()).partyMenuUnused1 = 0);
+    crate::gl!((sStorage.r()).partyMenuY = 22);
+    crate::gl!((sStorage.r()).partyMenuMoveTimer = 0);
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         MoveHeldItemWithPartyMenu();
     }
 }
-unsafe fn HidePartyMenu() -> u8 {
-    if (*crate::gl!(sStorage)).partyMenuMoveTimer != 20 {
-        (*crate::gl!(sStorage)).partyMenuUnused1 += 1;
-        (*crate::gl!(sStorage)).partyMenuY -= 1;
+fn HidePartyMenu() -> u8 {
+    if crate::gl!((sStorage.r()).partyMenuMoveTimer) != 20 {
+        crate::gl!((sStorage.r()).partyMenuUnused1 += 1);
+        crate::gl!((sStorage.r()).partyMenuY -= 1);
         TilemapUtil_Move(TILEMAPID_PARTY_MENU, 3, -1);
         TilemapUtil_Update(TILEMAPID_PARTY_MENU);
         FillBgTilemapBufferRect_Palette0(
             1,
             0x100,
             10,
-            (*crate::gl!(sStorage)).partyMenuY as u8,
+            crate::gl!((sStorage.r()).partyMenuY) as u8,
             12,
             1,
         );
         MovePartySprites(-8);
         if ({
-            (*crate::gl!(sStorage)).partyMenuMoveTimer += 1;
-            (*crate::gl!(sStorage)).partyMenuMoveTimer
+            crate::gl!((sStorage.r()).partyMenuMoveTimer += 1);
+            crate::gl!((sStorage.r()).partyMenuMoveTimer)
         }) != 20
         {
             ScheduleBgCopyTilemapToVram(1);
@@ -4260,7 +4373,7 @@ unsafe fn HidePartyMenu() -> u8 {
     }
     FALSE
 }
-unsafe fn UpdateCloseBoxButtonTilemap(normal: u8) {
+fn UpdateCloseBoxButtonTilemap(normal: u8) {
     if normal != 0 {
         TilemapUtil_SetRect(TILEMAPID_CLOSE_BUTTON, 0, 0, 9, 2);
     } else {
@@ -4269,79 +4382,83 @@ unsafe fn UpdateCloseBoxButtonTilemap(normal: u8) {
     TilemapUtil_Update(TILEMAPID_CLOSE_BUTTON);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn StartFlashingCloseBoxButton() {
-    (*crate::gl!(sStorage)).closeBoxFlashing = TRUE;
-    (*crate::gl!(sStorage)).closeBoxFlashTimer = 30;
-    (*crate::gl!(sStorage)).closeBoxFlashState = TRUE;
+fn StartFlashingCloseBoxButton() {
+    crate::gl!((sStorage.r()).closeBoxFlashing = TRUE);
+    crate::gl!((sStorage.r()).closeBoxFlashTimer = 30);
+    crate::gl!((sStorage.r()).closeBoxFlashState = TRUE);
 }
-unsafe fn StopFlashingCloseBoxButton() {
-    if (*crate::gl!(sStorage)).closeBoxFlashing != 0 {
-        (*crate::gl!(sStorage)).closeBoxFlashing = FALSE;
+fn StopFlashingCloseBoxButton() {
+    if crate::gl!((sStorage.r()).closeBoxFlashing) != 0 {
+        crate::gl!((sStorage.r()).closeBoxFlashing = FALSE);
         UpdateCloseBoxButtonTilemap(TRUE);
     }
 }
-unsafe fn UpdateCloseBoxButtonFlash() {
-    if (*crate::gl!(sStorage)).closeBoxFlashing != 0
+fn UpdateCloseBoxButtonFlash() {
+    if crate::gl!((sStorage.r()).closeBoxFlashing) != 0
         && ({
-            (*crate::gl!(sStorage)).closeBoxFlashTimer += 1;
-            (*crate::gl!(sStorage)).closeBoxFlashTimer
+            crate::gl!((sStorage.r()).closeBoxFlashTimer += 1);
+            crate::gl!((sStorage.r()).closeBoxFlashTimer)
         }) > 30
     {
-        (*crate::gl!(sStorage)).closeBoxFlashTimer = 0;
-        (*crate::gl!(sStorage)).closeBoxFlashState =
-            ((*crate::gl!(sStorage)).closeBoxFlashState == FALSE) as u8;
-        UpdateCloseBoxButtonTilemap((*crate::gl!(sStorage)).closeBoxFlashState);
+        crate::gl!((sStorage.r()).closeBoxFlashTimer = 0);
+        crate::gl!(
+            (sStorage.r()).closeBoxFlashState =
+                (crate::gl!((sStorage.r()).closeBoxFlashState) == FALSE) as u8
+        );
+        UpdateCloseBoxButtonTilemap(crate::gl!((sStorage.r()).closeBoxFlashState));
     }
 }
-unsafe fn SetPartySlotTilemaps() {
+fn SetPartySlotTilemaps() {
     for i in 1..(PARTY_SIZE as u8) {
-        let species: i32 = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) as i32;
+        let species: i32 = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) as i32;
         SetPartySlotTilemap(i, (species != SPECIES_NONE as i32) as u8);
     }
 }
-unsafe fn SetPartySlotTilemap(partyId: u8, hasMon: u8) {
-    let mut data: *mut u16 = null_mut();
+fn SetPartySlotTilemap(partyId: u8, hasMon: u8) {
+    let mut data: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     if hasMon != 0 {
-        data = sPartySlotFilled_Tilemap.as_ptr().cast_mut();
+        data = crate::global::Link::first(&sPartySlotFilled_Tilemap);
     } else {
-        data = sPartySlotEmpty_Tilemap.as_ptr().cast_mut();
+        data = crate::global::Link::first(&sPartySlotEmpty_Tilemap);
     }
     let mut index: u16 = 3 * (3 * (partyId as u16 - 1) + 1);
     index *= 4;
     index += 7;
     for i in 0..3u16 {
         for j in 0..4u16 {
-            (*crate::gl!(sStorage)).partyMenuTilemapBuffer[index as i32 + j as i32] = *data.at(j);
+            crate::gl!(
+                (sStorage.r()).partyMenuTilemapBuffer[index as i32 + j as i32] = *data.at(j)
+            );
         }
         data = data.at(4);
         index += 12;
     }
 }
-unsafe fn UpdatePartySlotColors() {
+fn UpdatePartySlotColors() {
     SetPartySlotTilemaps();
     TilemapUtil_SetRect(TILEMAPID_PARTY_MENU, 0, 0, 12, 22);
     TilemapUtil_Update(TILEMAPID_PARTY_MENU);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn SetUpDoShowPartyMenu() {
-    (*crate::gl!(sStorage)).showPartyMenuState = 0;
+fn SetUpDoShowPartyMenu() {
+    crate::gl!((sStorage.r()).showPartyMenuState = 0);
     PlaySE(SE_WIN_OPEN);
     SetUpShowPartyMenu();
 }
-unsafe fn DoShowPartyMenu() -> u8 {
-    match (*crate::gl!(sStorage)).showPartyMenuState {
+fn DoShowPartyMenu() -> u8 {
+    match crate::gl!((sStorage.r()).showPartyMenuState) {
         0 => {
             if ShowPartyMenu() == 0 {
                 SetCursorInParty();
-                (*crate::gl!(sStorage)).showPartyMenuState += 1;
+                crate::gl!((sStorage.r()).showPartyMenuState += 1);
             }
         }
         1 => {
             if UpdateCursorPos() == 0 {
-                if (*crate::gl!(sStorage)).setMosaic != 0 {
+                if crate::gl!((sStorage.r()).setMosaic) != 0 {
                     StartDisplayMonMosaicEffect();
                 }
-                (*crate::gl!(sStorage)).showPartyMenuState += 1;
+                crate::gl!((sStorage.r()).showPartyMenuState += 1);
             }
         }
         2 => {
@@ -4351,45 +4468,45 @@ unsafe fn DoShowPartyMenu() -> u8 {
     }
     TRUE
 }
-unsafe fn UpdateBoxToSendMons() {
+fn UpdateBoxToSendMons() {
     if sLastUsedBox.get() != StorageGetCurrentBox() {
         FlagClear(FLAG_SHOWN_BOX_WAS_FULL_MESSAGE);
         VarSet(VAR_PC_BOX_TO_SEND_MON, StorageGetCurrentBox() as u16);
     }
 }
-unsafe fn InitPokeStorageBg0() {
+fn InitPokeStorageBg0() {
     SetGpuReg(REG_OFFSET_BG0CNT, 7424);
     LoadUserWindowBorderGfx(WIN_MESSAGE, 2, 208);
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 20, 17);
     CopyBgTilemapBufferToVram(0);
 }
-pub(crate) unsafe fn PrintMessage(id: u8) {
-    let mut txtPtr: *mut u8 = null_mut();
+pub(crate) fn PrintMessage(id: u8) {
+    let mut txtPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     DynamicPlaceholderTextUtil_Reset();
     match sMessages[id].format {
         MSG_VAR_NONE => {}
         MSG_VAR_MON_NAME_1 | MSG_VAR_MON_NAME_2 | MSG_VAR_MON_NAME_3 => {
             DynamicPlaceholderTextUtil_SetPlaceholderPtr(
                 0,
-                (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
             );
         }
         MSG_VAR_RELEASE_MON_1 | MSG_VAR_RELEASE_MON_2 | MSG_VAR_RELEASE_MON_3 => {
             DynamicPlaceholderTextUtil_SetPlaceholderPtr(
                 0,
-                (*crate::gl!(sStorage)).releaseMonName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).releaseMonName[0])),
             );
         }
         MSG_VAR_ITEM_NAME => {
             if IsMovingItem() != 0 {
                 txtPtr = StringCopy(
-                    (*crate::gl!(sStorage)).itemName.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemName[0])),
                     GetMovingItemName(),
                 );
             } else {
                 txtPtr = StringCopy(
-                    (*crate::gl!(sStorage)).itemName.as_mut_ptr(),
-                    (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemName[0])),
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
                 );
             }
             while *txtPtr.at(-1) == CHAR_SPACE {
@@ -4398,20 +4515,20 @@ pub(crate) unsafe fn PrintMessage(id: u8) {
             *txtPtr = EOS;
             DynamicPlaceholderTextUtil_SetPlaceholderPtr(
                 0,
-                (*crate::gl!(sStorage)).itemName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemName[0])),
             );
         }
         _ => {}
     }
     DynamicPlaceholderTextUtil_ExpandPlaceholders(
-        (*crate::gl!(sStorage)).messageText.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).messageText[0])),
         sMessages[id].text,
     );
     FillWindowPixelBuffer(WIN_MESSAGE, 17);
     AddTextPrinterParameterized(
         WIN_MESSAGE,
         FONT_NORMAL,
-        (*crate::gl!(sStorage)).messageText.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).messageText[0])),
         0,
         1,
         TEXT_SKIP_DRAW,
@@ -4422,15 +4539,20 @@ pub(crate) unsafe fn PrintMessage(id: u8) {
     CopyWindowToVram(WIN_MESSAGE, COPYWIN_GFX);
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn ShowYesNoWindow(cursorPos: i8) {
-    CreateYesNoMenu((&raw const *sYesNoWindowTemplate).cast_mut(), 11, 14, 0);
+fn ShowYesNoWindow(cursorPos: i8) {
+    CreateYesNoMenu(
+        crate::global::Rom::of(&*sYesNoWindowTemplate).link().r(),
+        11,
+        14,
+        0,
+    );
     Menu_MoveCursorNoWrapAround(cursorPos);
 }
-unsafe fn ClearBottomWindow() {
+fn ClearBottomWindow() {
     ClearStdWindowAndFrameToTransparent(WIN_MESSAGE, FALSE);
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn AddWallpaperSetsMenu() {
+fn AddWallpaperSetsMenu() {
     InitMenu();
     SetMenuText(MENU_SCENERY_1 as u8);
     SetMenuText(MENU_SCENERY_2 as u8);
@@ -4441,7 +4563,7 @@ unsafe fn AddWallpaperSetsMenu() {
     }
     AddMenu();
 }
-unsafe fn AddWallpapersMenu(wallpaperSet: u8) {
+fn AddWallpapersMenu(wallpaperSet: u8) {
     InitMenu();
     match wallpaperSet {
         0 => {
@@ -4475,7 +4597,7 @@ unsafe fn AddWallpapersMenu(wallpaperSet: u8) {
 fn GetCurrentBoxOption() -> u8 {
     sCurrentBoxOption.get()
 }
-unsafe fn InitCursorItemIcon() {
+fn InitCursorItemIcon() {
     if IsCursorOnBoxTitle() == 0 {
         if sInPartyMenu.get() != 0 {
             TryLoadItemIconAtPos(CURSOR_AREA_IN_PARTY as u8, GetCursorPosition());
@@ -4488,47 +4610,46 @@ unsafe fn InitCursorItemIcon() {
         StartCursorAnim(CURSOR_ANIM_FIST);
     }
 }
-unsafe fn InitMonIconFields() {
+fn InitMonIconFields() {
     LoadMonIconPalettes();
     let mut i: u16 = 0;
     while (i as i32) < (if 37 >= 40 { 37 } else { 40 }) {
-        (*crate::gl!(sStorage)).numIconsPerSpecies[i] = 0;
+        crate::gl!((sStorage.r()).numIconsPerSpecies[i] = 0);
         i += 1;
     }
     i = 0;
     while (i as i32) < (if 37 >= 40 { 37 } else { 40 }) {
-        (*crate::gl!(sStorage)).iconSpeciesList[i] = SPECIES_NONE;
+        crate::gl!((sStorage.r()).iconSpeciesList[i] = SPECIES_NONE);
         i += 1;
     }
     i = 0;
     while i < PARTY_SIZE as u16 {
-        (*crate::gl!(sStorage)).partySprites[i] = null_mut();
+        crate::gl!((sStorage.r()).partySprites[i] = crate::global::Link::NULL);
         i += 1;
     }
     for i in 0..(IN_BOX_COUNT as u16) {
-        (*crate::gl!(sStorage)).boxMonsSprites[i] = null_mut();
+        crate::gl!((sStorage.r()).boxMonsSprites[i] = crate::global::Link::NULL);
     }
-    (*crate::gl!(sStorage)).movingMonSprite = null_mut();
-    (*crate::gl!(sStorage)).unkUnused1 = 0;
+    crate::gl!((sStorage.r()).movingMonSprite = crate::global::Link::NULL);
+    crate::gl!((sStorage.r()).unkUnused1 = 0);
 }
 fn GetMonIconPriorityByCursorPos() -> u8 {
     (if IsCursorInBox() != 0 { 2 } else { 1 }) as u8
 }
-unsafe fn CreateMovingMonIcon() {
-    let personality: u32 = GetMonData2(
-        &raw mut (*crate::gl!(sStorage)).movingMon,
-        MON_DATA_PERSONALITY,
-    );
+fn CreateMovingMonIcon() {
+    let personality: u32 = GetMonData2(crate::gl!(&(sStorage.r()).movingMon), MON_DATA_PERSONALITY);
     let species: u16 = GetMonData2(
-        &raw mut (*crate::gl!(sStorage)).movingMon,
+        crate::gl!(&(sStorage.r()).movingMon),
         MON_DATA_SPECIES_OR_EGG,
     ) as u16;
     let priority: u8 = GetMonIconPriorityByCursorPos();
-    (*crate::gl!(sStorage)).movingMonSprite =
-        CreateMonIconSprite(species, personality, 0, 0, priority, 7);
-    (*(*crate::gl!(sStorage)).movingMonSprite).callback = Some(SpriteCB_HeldMon);
+    crate::gl!(
+        (sStorage.r()).movingMonSprite =
+            CreateMonIconSprite(species, personality, 0, 0, priority, 7)
+    );
+    (*crate::gl!((sStorage.r()).movingMonSprite)).callback = Some(SpriteCB_HeldMon);
 }
-unsafe fn InitBoxMonSprites(boxId: u8) {
+fn InitBoxMonSprites(boxId: u8) {
     let mut species: u16 = 0;
     let mut personality: u32 = 0;
     let mut count: u16 = 0;
@@ -4538,118 +4659,125 @@ unsafe fn InitBoxMonSprites(boxId: u8) {
             species = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_SPECIES_OR_EGG) as u16;
             if species != SPECIES_NONE {
                 personality = GetBoxMonDataAt(boxId, boxPosition, MON_DATA_PERSONALITY);
-                (*crate::gl!(sStorage)).boxMonsSprites[count] = CreateMonIconSprite(
-                    species,
-                    personality,
-                    8 * (3 * j as i16) + 100,
-                    8 * (3 * i as i16) + 44,
-                    2,
-                    19 - j as u8,
+                crate::gl!(
+                    (sStorage.r()).boxMonsSprites[count] = CreateMonIconSprite(
+                        species,
+                        personality,
+                        8 * (3 * j as i16) + 100,
+                        8 * (3 * i as i16) + 44,
+                        2,
+                        19 - j as u8,
+                    )
                 );
             } else {
-                (*crate::gl!(sStorage)).boxMonsSprites[count] = null_mut();
+                crate::gl!((sStorage.r()).boxMonsSprites[count] = crate::global::Link::NULL);
             }
             boxPosition += 1;
             count += 1;
         }
     }
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         for boxPosition in 0..(IN_BOX_COUNT as u8) {
             if GetBoxMonDataAt(boxId, boxPosition, MON_DATA_HELD_ITEM) == ITEM_NONE as u32 {
-                (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition])
+                (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]))
                     .oam
                     .set_objMode(ST_OAM_OBJ_BLEND);
             }
         }
     }
 }
-unsafe fn CreateBoxMonIconAtPos(boxPosition: u8) {
+fn CreateBoxMonIconAtPos(boxPosition: u8) {
     let species: u16 = GetCurrentBoxMonData(boxPosition, MON_DATA_SPECIES_OR_EGG) as u16;
     if species != SPECIES_NONE {
         let x: i16 = 8 * (3 * (boxPosition as i32 % 6) as i16) + 100;
         let y: i16 = 8 * (3 * (boxPosition as i32 / 6) as i16) + 44;
         let personality: u32 = GetCurrentBoxMonData(boxPosition, MON_DATA_PERSONALITY);
-        (*crate::gl!(sStorage)).boxMonsSprites[boxPosition] = CreateMonIconSprite(
-            species,
-            personality,
-            x,
-            y,
-            2,
-            19 - (boxPosition as i32 % 6) as u8,
+        crate::gl!(
+            (sStorage.r()).boxMonsSprites[boxPosition] = CreateMonIconSprite(
+                species,
+                personality,
+                x,
+                y,
+                2,
+                19 - (boxPosition as i32 % 6) as u8,
+            )
         );
-        if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
-            (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition])
+        if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
+            (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]))
                 .oam
                 .set_objMode(ST_OAM_OBJ_BLEND);
         }
     }
 }
-unsafe fn StartBoxMonIconsScrollOut(speed: i16) {
+fn StartBoxMonIconsScrollOut(speed: i16) {
     for i in 0..(IN_BOX_COUNT as u16) {
-        if !(*crate::gl!(sStorage)).boxMonsSprites[i].is_null() {
-            (*(*crate::gl!(sStorage)).boxMonsSprites[i]).data[2] = speed;
-            (*(*crate::gl!(sStorage)).boxMonsSprites[i]).data[sDelay] = 1;
-            (*(*crate::gl!(sStorage)).boxMonsSprites[i]).callback =
+        if !crate::gl!((sStorage.r()).boxMonsSprites[i]).is_null() {
+            (*crate::gl!((sStorage.r()).boxMonsSprites[i])).data[2] = speed;
+            (*crate::gl!((sStorage.r()).boxMonsSprites[i])).data[sDelay] = 1;
+            (*crate::gl!((sStorage.r()).boxMonsSprites[i])).callback =
                 Some(SpriteCB_BoxMonIconScrollOut);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_BoxMonIconScrollIn(sprite: *mut Sprite) {
-    if (*sprite).data[sDistance] != 0 {
-        (*sprite).data[sDistance] -= 1;
-        (*sprite).x += (*sprite).data[2];
+pub(crate) fn SpriteCB_BoxMonIconScrollIn(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sDistance]) != 0 {
+        crate::gl!(sprite.data[sDistance] -= 1);
+        crate::gl!(sprite.x += crate::gl!(sprite.data[2]));
     } else {
-        (*crate::gl!(sStorage)).iconScrollNumIncoming -= 1;
-        (*sprite).x = (*sprite).data[sScrollInDestX];
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!((sStorage.r()).iconScrollNumIncoming -= 1);
+        crate::gl!(sprite.x = crate::gl!(sprite.data[sScrollInDestX]));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_BoxMonIconScrollOut(sprite: *mut Sprite) {
-    if (*sprite).data[sDelay] != 0 {
-        (*sprite).data[sDelay] -= 1;
+pub(crate) fn SpriteCB_BoxMonIconScrollOut(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sDelay]) != 0 {
+        crate::gl!(sprite.data[sDelay] -= 1);
     } else {
-        (*sprite).x += (*sprite).data[2];
-        (*sprite).data[sScrollOutX] = (*sprite).x + (*sprite).x2;
-        if (*sprite).data[sScrollOutX] <= 68 || (*sprite).data[sScrollOutX] >= 252 {
-            (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.x += crate::gl!(sprite.data[2]));
+        crate::gl!(sprite.data[sScrollOutX] = crate::gl!(sprite.x) + crate::gl!(sprite.x2));
+        if crate::gl!(sprite.data[sScrollOutX]) <= 68 || crate::gl!(sprite.data[sScrollOutX]) >= 252
+        {
+            crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
         }
     }
 }
-unsafe fn DestroyBoxMonIconsInColumn(column: u8) {
+fn DestroyBoxMonIconsInColumn(column: u8) {
     let mut boxPosition: u8 = column;
     for row in 0..(IN_BOX_ROWS as u16) {
-        if !(*crate::gl!(sStorage)).boxMonsSprites[boxPosition].is_null() {
-            DestroyBoxMonIcon((*crate::gl!(sStorage)).boxMonsSprites[boxPosition]);
-            (*crate::gl!(sStorage)).boxMonsSprites[boxPosition] = null_mut();
+        if !crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).is_null() {
+            DestroyBoxMonIcon(crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).r());
+            crate::gl!((sStorage.r()).boxMonsSprites[boxPosition] = crate::global::Link::NULL);
         }
         boxPosition += IN_BOX_COLUMNS;
     }
 }
-unsafe fn CreateBoxMonIconsInColumn(column: u8, distance: u16, speed: i16) -> u8 {
+fn CreateBoxMonIconsInColumn(column: u8, distance: u16, speed: i16) -> u8 {
     let mut y: u16 = 44;
     let xDest: i16 = 8 * (3 * column as i16) + 100;
     let x: u16 = xDest as u16 - (distance + 1) * speed as u16;
     let subpriority: u8 = 19 - column;
     let mut iconsCreated: u8 = 0;
     let mut boxPosition: u8 = column;
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         for i in 0..IN_BOX_ROWS {
-            if (*crate::gl!(sStorage)).boxSpecies[boxPosition] != SPECIES_NONE {
-                (*crate::gl!(sStorage)).boxMonsSprites[boxPosition] = CreateMonIconSprite(
-                    (*crate::gl!(sStorage)).boxSpecies[boxPosition],
-                    (*crate::gl!(sStorage)).boxPersonalities[boxPosition],
-                    x as i16,
-                    y as i16,
-                    2,
-                    subpriority,
+            if crate::gl!((sStorage.r()).boxSpecies[boxPosition]) != SPECIES_NONE {
+                crate::gl!(
+                    (sStorage.r()).boxMonsSprites[boxPosition] = CreateMonIconSprite(
+                        crate::gl!((sStorage.r()).boxSpecies[boxPosition]),
+                        crate::gl!((sStorage.r()).boxPersonalities[boxPosition]),
+                        x as i16,
+                        y as i16,
+                        2,
+                        subpriority,
+                    )
                 );
-                if !(*crate::gl!(sStorage)).boxMonsSprites[boxPosition].is_null() {
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[sDistance] =
+                if !crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).is_null() {
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data[sDistance] =
                         distance as i16;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[2] = speed;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[sScrollInDestX] =
-                        xDest;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).callback =
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data[2] = speed;
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data
+                        [sScrollInDestX] = xDest;
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).callback =
                         Some(SpriteCB_BoxMonIconScrollIn);
                     iconsCreated += 1;
                 }
@@ -4659,30 +4787,32 @@ unsafe fn CreateBoxMonIconsInColumn(column: u8, distance: u16, speed: i16) -> u8
         }
     } else {
         for i in 0..IN_BOX_ROWS {
-            if (*crate::gl!(sStorage)).boxSpecies[boxPosition] != SPECIES_NONE {
-                (*crate::gl!(sStorage)).boxMonsSprites[boxPosition] = CreateMonIconSprite(
-                    (*crate::gl!(sStorage)).boxSpecies[boxPosition],
-                    (*crate::gl!(sStorage)).boxPersonalities[boxPosition],
-                    x as i16,
-                    y as i16,
-                    2,
-                    subpriority,
+            if crate::gl!((sStorage.r()).boxSpecies[boxPosition]) != SPECIES_NONE {
+                crate::gl!(
+                    (sStorage.r()).boxMonsSprites[boxPosition] = CreateMonIconSprite(
+                        crate::gl!((sStorage.r()).boxSpecies[boxPosition]),
+                        crate::gl!((sStorage.r()).boxPersonalities[boxPosition]),
+                        x as i16,
+                        y as i16,
+                        2,
+                        subpriority,
+                    )
                 );
-                if !(*crate::gl!(sStorage)).boxMonsSprites[boxPosition].is_null() {
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[sDistance] =
+                if !crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).is_null() {
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data[sDistance] =
                         distance as i16;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[2] = speed;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).data[sScrollInDestX] =
-                        xDest;
-                    (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition]).callback =
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data[2] = speed;
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).data
+                        [sScrollInDestX] = xDest;
+                    (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition])).callback =
                         Some(SpriteCB_BoxMonIconScrollIn);
                     if GetBoxMonDataAt(
-                        (*crate::gl!(sStorage)).incomingBoxId,
+                        crate::gl!((sStorage.r()).incomingBoxId),
                         boxPosition,
                         MON_DATA_HELD_ITEM,
                     ) == ITEM_NONE as u32
                     {
-                        (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition])
+                        (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]))
                             .oam
                             .set_objMode(ST_OAM_OBJ_BLEND);
                     }
@@ -4695,61 +4825,69 @@ unsafe fn CreateBoxMonIconsInColumn(column: u8, distance: u16, speed: i16) -> u8
     }
     iconsCreated
 }
-unsafe fn InitBoxMonIconScroll(boxId: u8, direction: i8) {
-    (*crate::gl!(sStorage)).iconScrollState = 0;
-    (*crate::gl!(sStorage)).iconScrollToBoxId = boxId;
-    (*crate::gl!(sStorage)).iconScrollDirection = direction;
-    (*crate::gl!(sStorage)).iconScrollDistance = 32;
-    (*crate::gl!(sStorage)).iconScrollSpeed = -(6 * direction as i16);
-    (*crate::gl!(sStorage)).iconScrollNumIncoming = 0;
+fn InitBoxMonIconScroll(boxId: u8, direction: i8) {
+    crate::gl!((sStorage.r()).iconScrollState = 0);
+    crate::gl!((sStorage.r()).iconScrollToBoxId = boxId);
+    crate::gl!((sStorage.r()).iconScrollDirection = direction);
+    crate::gl!((sStorage.r()).iconScrollDistance = 32);
+    crate::gl!((sStorage.r()).iconScrollSpeed = -(6 * direction as i16));
+    crate::gl!((sStorage.r()).iconScrollNumIncoming = 0);
     GetIncomingBoxMonData(boxId);
     if direction > 0 {
-        (*crate::gl!(sStorage)).iconScrollCurColumn = 0;
+        crate::gl!((sStorage.r()).iconScrollCurColumn = 0);
     } else {
-        (*crate::gl!(sStorage)).iconScrollCurColumn = 5;
+        crate::gl!((sStorage.r()).iconScrollCurColumn = 5);
     }
-    (*crate::gl!(sStorage)).iconScrollPos =
-        24 * (*crate::gl!(sStorage)).iconScrollCurColumn as i16 + 100;
-    StartBoxMonIconsScrollOut((*crate::gl!(sStorage)).iconScrollSpeed);
+    crate::gl!(
+        (sStorage.r()).iconScrollPos =
+            24 * crate::gl!((sStorage.r()).iconScrollCurColumn) as i16 + 100
+    );
+    StartBoxMonIconsScrollOut(crate::gl!((sStorage.r()).iconScrollSpeed));
 }
-unsafe fn UpdateBoxMonIconScroll() -> u8 {
-    if (*crate::gl!(sStorage)).iconScrollDistance != 0 {
-        (*crate::gl!(sStorage)).iconScrollDistance -= 1;
+fn UpdateBoxMonIconScroll() -> u8 {
+    if crate::gl!((sStorage.r()).iconScrollDistance) != 0 {
+        crate::gl!((sStorage.r()).iconScrollDistance -= 1);
     }
-    match (*crate::gl!(sStorage)).iconScrollState {
+    match crate::gl!((sStorage.r()).iconScrollState) {
         0 => {
-            (*crate::gl!(sStorage)).iconScrollPos += (*crate::gl!(sStorage)).iconScrollSpeed;
-            if (*crate::gl!(sStorage)).iconScrollPos <= 64
-                || (*crate::gl!(sStorage)).iconScrollPos >= 252
+            crate::gl!((sStorage.r()).iconScrollPos += crate::gl!((sStorage.r()).iconScrollSpeed));
+            if crate::gl!((sStorage.r()).iconScrollPos) <= 64
+                || crate::gl!((sStorage.r()).iconScrollPos) >= 252
             {
-                DestroyBoxMonIconsInColumn((*crate::gl!(sStorage)).iconScrollCurColumn);
-                (*crate::gl!(sStorage)).iconScrollPos +=
-                    (*crate::gl!(sStorage)).iconScrollDirection as i16 * 24;
-                (*crate::gl!(sStorage)).iconScrollState += 1;
+                DestroyBoxMonIconsInColumn(crate::gl!((sStorage.r()).iconScrollCurColumn));
+                crate::gl!(
+                    (sStorage.r()).iconScrollPos +=
+                        crate::gl!((sStorage.r()).iconScrollDirection) as i16 * 24
+                );
+                crate::gl!((sStorage.r()).iconScrollState += 1);
             }
         }
         1 => {
-            (*crate::gl!(sStorage)).iconScrollPos += (*crate::gl!(sStorage)).iconScrollSpeed;
-            (*crate::gl!(sStorage)).iconScrollNumIncoming += CreateBoxMonIconsInColumn(
-                (*crate::gl!(sStorage)).iconScrollCurColumn,
-                (*crate::gl!(sStorage)).iconScrollDistance,
-                (*crate::gl!(sStorage)).iconScrollSpeed,
-            ) as u16;
-            if (*crate::gl!(sStorage)).iconScrollDirection > 0
-                && (*crate::gl!(sStorage)).iconScrollCurColumn == 5
-                || (*crate::gl!(sStorage)).iconScrollDirection < 0
-                    && (*crate::gl!(sStorage)).iconScrollCurColumn == 0
+            crate::gl!((sStorage.r()).iconScrollPos += crate::gl!((sStorage.r()).iconScrollSpeed));
+            crate::gl!(
+                (sStorage.r()).iconScrollNumIncoming += CreateBoxMonIconsInColumn(
+                    crate::gl!((sStorage.r()).iconScrollCurColumn),
+                    crate::gl!((sStorage.r()).iconScrollDistance),
+                    crate::gl!((sStorage.r()).iconScrollSpeed),
+                ) as u16
+            );
+            if crate::gl!((sStorage.r()).iconScrollDirection) > 0
+                && crate::gl!((sStorage.r()).iconScrollCurColumn) == 5
+                || crate::gl!((sStorage.r()).iconScrollDirection) < 0
+                    && crate::gl!((sStorage.r()).iconScrollCurColumn) == 0
             {
-                (*crate::gl!(sStorage)).iconScrollState += 1;
+                crate::gl!((sStorage.r()).iconScrollState += 1);
             } else {
-                (*crate::gl!(sStorage)).iconScrollCurColumn +=
-                    (*crate::gl!(sStorage)).iconScrollDirection as u8;
-                (*crate::gl!(sStorage)).iconScrollState = 0;
+                crate::gl!(
+                    (sStorage.r()).iconScrollCurColumn +=
+                        crate::gl!((sStorage.r()).iconScrollDirection) as u8
+                );
+                crate::gl!((sStorage.r()).iconScrollState = 0);
             }
         }
         2 => {
-            if (*crate::gl!(sStorage)).iconScrollNumIncoming == 0 {
-                (*crate::gl!(sStorage)).iconScrollDistance += 1;
+            if crate::gl!((sStorage.r()).iconScrollNumIncoming) == 0 {
+                crate::gl!((sStorage.r()).iconScrollDistance += 1);
                 return FALSE;
             }
         }
@@ -4759,100 +4897,109 @@ unsafe fn UpdateBoxMonIconScroll() -> u8 {
     }
     TRUE
 }
-unsafe fn GetIncomingBoxMonData(boxId: u8) {
+fn GetIncomingBoxMonData(boxId: u8) {
     let mut boxPosition: i32 = 0;
     for i in 0..IN_BOX_ROWS {
         for j in 0..(IN_BOX_COLUMNS as i32) {
-            (*crate::gl!(sStorage)).boxSpecies[boxPosition] =
-                GetBoxMonDataAt(boxId, boxPosition as u8, MON_DATA_SPECIES_OR_EGG) as u16;
-            if (*crate::gl!(sStorage)).boxSpecies[boxPosition] != SPECIES_NONE {
-                (*crate::gl!(sStorage)).boxPersonalities[boxPosition] =
-                    GetBoxMonDataAt(boxId, boxPosition as u8, MON_DATA_PERSONALITY);
+            crate::gl!(
+                (sStorage.r()).boxSpecies[boxPosition] =
+                    GetBoxMonDataAt(boxId, boxPosition as u8, MON_DATA_SPECIES_OR_EGG) as u16
+            );
+            if crate::gl!((sStorage.r()).boxSpecies[boxPosition]) != SPECIES_NONE {
+                crate::gl!(
+                    (sStorage.r()).boxPersonalities[boxPosition] =
+                        GetBoxMonDataAt(boxId, boxPosition as u8, MON_DATA_PERSONALITY)
+                );
             }
             boxPosition += 1;
         }
     }
-    (*crate::gl!(sStorage)).incomingBoxId = boxId;
+    crate::gl!((sStorage.r()).incomingBoxId = boxId);
 }
-unsafe fn DestroyBoxMonIconAtPosition(boxPosition: u8) {
-    if !(*crate::gl!(sStorage)).boxMonsSprites[boxPosition].is_null() {
-        DestroyBoxMonIcon((*crate::gl!(sStorage)).boxMonsSprites[boxPosition]);
-        (*crate::gl!(sStorage)).boxMonsSprites[boxPosition] = null_mut();
+fn DestroyBoxMonIconAtPosition(boxPosition: u8) {
+    if !crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).is_null() {
+        DestroyBoxMonIcon(crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).r());
+        crate::gl!((sStorage.r()).boxMonsSprites[boxPosition] = crate::global::Link::NULL);
     }
 }
-unsafe fn SetBoxMonIconObjMode(boxPosition: u8, objMode: u8) {
-    if !(*crate::gl!(sStorage)).boxMonsSprites[boxPosition].is_null() {
-        (*(*crate::gl!(sStorage)).boxMonsSprites[boxPosition])
+fn SetBoxMonIconObjMode(boxPosition: u8, objMode: u8) {
+    if !crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]).is_null() {
+        (*crate::gl!((sStorage.r()).boxMonsSprites[boxPosition]))
             .oam
             .set_objMode(objMode as u32);
     }
 }
-unsafe fn CreatePartyMonsSprites(visible: u8) {
+fn CreatePartyMonsSprites(visible: u8) {
     let mut species: u16 =
-        GetMonData2(crate::gl!(&raw gPlayerParty[0]), MON_DATA_SPECIES_OR_EGG) as u16;
-    let mut personality: u32 = GetMonData2(crate::gl!(&raw gPlayerParty[0]), MON_DATA_PERSONALITY);
-    (*crate::gl!(sStorage)).partySprites[0] =
-        CreateMonIconSprite(species, personality, 104, 64, 1, 12);
+        GetMonData2(crate::gl!(&gPlayerParty[0]), MON_DATA_SPECIES_OR_EGG) as u16;
+    let mut personality: u32 = GetMonData2(crate::gl!(&gPlayerParty[0]), MON_DATA_PERSONALITY);
+    crate::gl!(
+        (sStorage.r()).partySprites[0] = CreateMonIconSprite(species, personality, 104, 64, 1, 12)
+    );
     let mut count: u16 = 1;
     let mut i: u16 = 1;
     while i < PARTY_SIZE as u16 {
-        species = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16;
+        species = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16;
         if species != SPECIES_NONE {
-            personality = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_PERSONALITY);
-            (*crate::gl!(sStorage)).partySprites[i] = CreateMonIconSprite(
-                species,
-                personality,
-                152,
-                8 * (3 * (i as i16 - 1)) + 16,
-                1,
-                12,
+            personality = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_PERSONALITY);
+            crate::gl!(
+                (sStorage.r()).partySprites[i] = CreateMonIconSprite(
+                    species,
+                    personality,
+                    152,
+                    8 * (3 * (i as i16 - 1)) + 16,
+                    1,
+                    12,
+                )
             );
             count += 1;
         } else {
-            (*crate::gl!(sStorage)).partySprites[i] = null_mut();
+            crate::gl!((sStorage.r()).partySprites[i] = crate::global::Link::NULL);
         }
         i += 1;
     }
     if visible == 0 {
         for i in 0..count {
-            (*(*crate::gl!(sStorage)).partySprites[i]).y -= DISPLAY_HEIGHT as i16;
-            (*(*crate::gl!(sStorage)).partySprites[i]).set_invisible(TRUE as u16);
+            (*crate::gl!((sStorage.r()).partySprites[i])).y -= DISPLAY_HEIGHT as i16;
+            (*crate::gl!((sStorage.r()).partySprites[i])).set_invisible(TRUE as u16);
         }
     }
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         for i in 0..(PARTY_SIZE as u16) {
-            if !(*crate::gl!(sStorage)).partySprites[i].is_null()
-                && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HELD_ITEM)
-                    == ITEM_NONE as u32
+            if !crate::gl!((sStorage.r()).partySprites[i]).is_null()
+                && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_HELD_ITEM) == ITEM_NONE as u32
             {
-                (*(*crate::gl!(sStorage)).partySprites[i])
+                (*crate::gl!((sStorage.r()).partySprites[i]))
                     .oam
                     .set_objMode(ST_OAM_OBJ_BLEND);
             }
         }
     }
 }
-unsafe fn CompactPartySprites() {
-    (*crate::gl!(sStorage)).numPartyToCompact = 0;
+fn CompactPartySprites() {
+    crate::gl!((sStorage.r()).numPartyToCompact = 0);
     let mut targetSlot: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
-        if !(*crate::gl!(sStorage)).partySprites[i].is_null() {
+        if !crate::gl!((sStorage.r()).partySprites[i]).is_null() {
             if i != targetSlot {
-                MovePartySpriteToNextSlot((*crate::gl!(sStorage)).partySprites[i], targetSlot);
-                (*crate::gl!(sStorage)).partySprites[i] = null_mut();
-                (*crate::gl!(sStorage)).numPartyToCompact += 1;
+                MovePartySpriteToNextSlot(
+                    crate::gl!((sStorage.r()).partySprites[i]).r(),
+                    targetSlot,
+                );
+                crate::gl!((sStorage.r()).partySprites[i] = crate::global::Link::NULL);
+                crate::gl!((sStorage.r()).numPartyToCompact += 1);
             }
             targetSlot += 1;
         }
     }
 }
-unsafe fn GetNumPartySpritesCompacting() -> u8 {
-    (*crate::gl!(sStorage)).numPartyToCompact
+fn GetNumPartySpritesCompacting() -> u8 {
+    crate::gl!((sStorage.r()).numPartyToCompact)
 }
-unsafe fn MovePartySpriteToNextSlot(sprite: *mut Sprite, partyId: u16) {
+fn MovePartySpriteToNextSlot(sprite: &crate::global::Global<Sprite>, partyId: u16) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    (*sprite).data[sPartyId] = partyId as i16;
+    crate::gl!(sprite.data[sPartyId] = partyId as i16);
     if partyId == 0 {
         x = 104;
         y = 64;
@@ -4860,250 +5007,280 @@ unsafe fn MovePartySpriteToNextSlot(sprite: *mut Sprite, partyId: u16) {
         x = 152;
         y = 8 * (3 * (partyId as i16 - 1)) + 16;
     }
-    (*sprite).data[sMonX] = (*sprite).x as u16 as i16 * 8;
-    (*sprite).data[sMonY] = (*sprite).y as u16 as i16 * 8;
-    (*sprite).data[sSpeedX] = ((x as i32 * 8 - (*sprite).data[sMonX] as i32) / 8) as i16;
-    (*sprite).data[sSpeedY] = ((y as i32 * 8 - (*sprite).data[sMonY] as i32) / 8) as i16;
-    (*sprite).data[sMoveSteps] = 8;
-    (*sprite).callback = Some(SpriteCB_MovePartyMonToNextSlot);
+    crate::gl!(sprite.data[sMonX] = crate::gl!(sprite.x) as u16 as i16 * 8);
+    crate::gl!(sprite.data[sMonY] = crate::gl!(sprite.y) as u16 as i16 * 8);
+    crate::gl!(
+        sprite.data[sSpeedX] = ((x as i32 * 8 - crate::gl!(sprite.data[sMonX]) as i32) / 8) as i16
+    );
+    crate::gl!(
+        sprite.data[sSpeedY] = ((y as i32 * 8 - crate::gl!(sprite.data[sMonY]) as i32) / 8) as i16
+    );
+    crate::gl!(sprite.data[sMoveSteps] = 8);
+    crate::gl!(sprite.callback = Some(SpriteCB_MovePartyMonToNextSlot));
 }
-pub(crate) unsafe fn SpriteCB_MovePartyMonToNextSlot(sprite: *mut Sprite) {
-    if (*sprite).data[sMoveSteps] != 0 {
+pub(crate) fn SpriteCB_MovePartyMonToNextSlot(sprite: crate::global::Ref<Sprite>) {
+    if crate::gl!(sprite.data[sMoveSteps]) != 0 {
         let x: i16 = {
-            (*sprite).data[sMonX] += (*sprite).data[sSpeedX];
-            (*sprite).data[sMonX]
+            crate::gl!(sprite.data[sMonX] += crate::gl!(sprite.data[sSpeedX]));
+            crate::gl!(sprite.data[sMonX])
         };
         let y: i16 = {
-            (*sprite).data[sMonY] += (*sprite).data[sSpeedY];
-            (*sprite).data[sMonY]
+            crate::gl!(sprite.data[sMonY] += crate::gl!(sprite.data[sSpeedY]));
+            crate::gl!(sprite.data[sMonY])
         };
-        (*sprite).x = (x as u32 / 8) as i16;
-        (*sprite).y = (y as u32 / 8) as i16;
-        (*sprite).data[sMoveSteps] -= 1;
+        crate::gl!(sprite.x = (x as u32 / 8) as i16);
+        crate::gl!(sprite.y = (y as u32 / 8) as i16);
+        crate::gl!(sprite.data[sMoveSteps] -= 1);
     } else {
-        if (*sprite).data[sPartyId] == 0 {
-            (*sprite).x = 104;
-            (*sprite).y = 64;
+        if crate::gl!(sprite.data[sPartyId]) == 0 {
+            crate::gl!(sprite.x = 104);
+            crate::gl!(sprite.y = 64);
         } else {
-            (*sprite).x = 152;
-            (*sprite).y = 8 * (3 * ((*sprite).data[sPartyId] - 1)) + 16;
+            crate::gl!(sprite.x = 152);
+            crate::gl!(sprite.y = 8 * (3 * (crate::gl!(sprite.data[sPartyId]) - 1)) + 16);
         }
-        (*sprite).callback = Some(SpriteCallbackDummy);
-        (*crate::gl!(sStorage)).partySprites[(*sprite).data[sPartyId]] = sprite;
-        (*crate::gl!(sStorage)).numPartyToCompact -= 1;
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+        crate::gl!(
+            (sStorage.r()).partySprites[crate::gl!(sprite.data[sPartyId])] = {
+                // SAFETY: a global.
+                crate::global::Loan::to(sprite)
+            }
+        );
+        crate::gl!((sStorage.r()).numPartyToCompact -= 1);
     }
 }
-unsafe fn DestroyMovingMonIcon() {
-    if !(*crate::gl!(sStorage)).movingMonSprite.is_null() {
-        DestroyBoxMonIcon((*crate::gl!(sStorage)).movingMonSprite);
-        (*crate::gl!(sStorage)).movingMonSprite = null_mut();
+fn DestroyMovingMonIcon() {
+    if !crate::gl!((sStorage.r()).movingMonSprite).is_null() {
+        DestroyBoxMonIcon(crate::gl!((sStorage.r()).movingMonSprite).r());
+        crate::gl!((sStorage.r()).movingMonSprite = crate::global::Link::NULL);
     }
 }
-unsafe fn MovePartySprites(yDelta: i16) {
+fn MovePartySprites(yDelta: i16) {
     let mut posY: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
-        if !(*crate::gl!(sStorage)).partySprites[i].is_null() {
-            (*(*crate::gl!(sStorage)).partySprites[i]).y += yDelta;
-            posY = (*(*crate::gl!(sStorage)).partySprites[i]).y as u16
-                + (*(*crate::gl!(sStorage)).partySprites[i]).y2 as u16
-                + (*(*crate::gl!(sStorage)).partySprites[i]).centerToCornerVecY as u16;
+        if !crate::gl!((sStorage.r()).partySprites[i]).is_null() {
+            (*crate::gl!((sStorage.r()).partySprites[i])).y += yDelta;
+            posY = (*crate::gl!((sStorage.r()).partySprites[i])).y as u16
+                + (*crate::gl!((sStorage.r()).partySprites[i])).y2 as u16
+                + (*crate::gl!((sStorage.r()).partySprites[i])).centerToCornerVecY as u16;
             posY += 16;
             if posY > 192 {
-                (*(*crate::gl!(sStorage)).partySprites[i]).set_invisible(TRUE as u16);
+                (*crate::gl!((sStorage.r()).partySprites[i])).set_invisible(TRUE as u16);
             } else {
-                (*(*crate::gl!(sStorage)).partySprites[i]).set_invisible(FALSE as u16);
+                (*crate::gl!((sStorage.r()).partySprites[i])).set_invisible(FALSE as u16);
             }
         }
     }
 }
-unsafe fn DestroyPartyMonIcon(partyId: u8) {
-    if !(*crate::gl!(sStorage)).partySprites[partyId].is_null() {
-        DestroyBoxMonIcon((*crate::gl!(sStorage)).partySprites[partyId]);
-        (*crate::gl!(sStorage)).partySprites[partyId] = null_mut();
+fn DestroyPartyMonIcon(partyId: u8) {
+    if !crate::gl!((sStorage.r()).partySprites[partyId]).is_null() {
+        DestroyBoxMonIcon(crate::gl!((sStorage.r()).partySprites[partyId]).r());
+        crate::gl!((sStorage.r()).partySprites[partyId] = crate::global::Link::NULL);
     }
 }
-unsafe fn DestroyAllPartyMonIcons() {
+fn DestroyAllPartyMonIcons() {
     for i in 0..(PARTY_SIZE as u16) {
-        if !(*crate::gl!(sStorage)).partySprites[i].is_null() {
-            DestroyBoxMonIcon((*crate::gl!(sStorage)).partySprites[i]);
-            (*crate::gl!(sStorage)).partySprites[i] = null_mut();
+        if !crate::gl!((sStorage.r()).partySprites[i]).is_null() {
+            DestroyBoxMonIcon(crate::gl!((sStorage.r()).partySprites[i]).r());
+            crate::gl!((sStorage.r()).partySprites[i] = crate::global::Link::NULL);
         }
     }
 }
-unsafe fn SetPartyMonIconObjMode(partyId: u8, objMode: u8) {
-    if !(*crate::gl!(sStorage)).partySprites[partyId].is_null() {
-        (*(*crate::gl!(sStorage)).partySprites[partyId])
+fn SetPartyMonIconObjMode(partyId: u8, objMode: u8) {
+    if !crate::gl!((sStorage.r()).partySprites[partyId]).is_null() {
+        (*crate::gl!((sStorage.r()).partySprites[partyId]))
             .oam
             .set_objMode(objMode as u32);
     }
 }
-unsafe fn SetMovingMonSprite(mode: u8, id: u8) {
+fn SetMovingMonSprite(mode: u8, id: u8) {
     if mode == MODE_PARTY {
-        (*crate::gl!(sStorage)).movingMonSprite = (*crate::gl!(sStorage)).partySprites[id];
-        (*crate::gl!(sStorage)).partySprites[id] = null_mut();
+        crate::gl!((sStorage.r()).movingMonSprite = crate::gl!((sStorage.r()).partySprites[id]));
+        crate::gl!((sStorage.r()).partySprites[id] = crate::global::Link::NULL);
     } else if mode == MODE_BOX {
-        (*crate::gl!(sStorage)).movingMonSprite = (*crate::gl!(sStorage)).boxMonsSprites[id];
-        (*crate::gl!(sStorage)).boxMonsSprites[id] = null_mut();
+        crate::gl!((sStorage.r()).movingMonSprite = crate::gl!((sStorage.r()).boxMonsSprites[id]));
+        crate::gl!((sStorage.r()).boxMonsSprites[id] = crate::global::Link::NULL);
     } else {
         return;
     }
-    (*(*crate::gl!(sStorage)).movingMonSprite).callback = Some(SpriteCB_HeldMon);
-    (*(*crate::gl!(sStorage)).movingMonSprite)
+    (*crate::gl!((sStorage.r()).movingMonSprite)).callback = Some(SpriteCB_HeldMon);
+    (*crate::gl!((sStorage.r()).movingMonSprite))
         .oam
         .set_priority(GetMonIconPriorityByCursorPos() as u16);
-    (*(*crate::gl!(sStorage)).movingMonSprite).subpriority = 7;
+    (*crate::gl!((sStorage.r()).movingMonSprite)).subpriority = 7;
 }
-unsafe fn SetPlacedMonSprite(boxId: u8, position: u8) {
+fn SetPlacedMonSprite(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        (*crate::gl!(sStorage)).partySprites[position] = (*crate::gl!(sStorage)).movingMonSprite;
-        (*(*crate::gl!(sStorage)).partySprites[position])
+        crate::gl!(
+            (sStorage.r()).partySprites[position] = crate::gl!((sStorage.r()).movingMonSprite)
+        );
+        (*crate::gl!((sStorage.r()).partySprites[position]))
             .oam
             .set_priority(1);
-        (*(*crate::gl!(sStorage)).partySprites[position]).subpriority = 12;
+        (*crate::gl!((sStorage.r()).partySprites[position])).subpriority = 12;
     } else {
-        (*crate::gl!(sStorage)).boxMonsSprites[position] = (*crate::gl!(sStorage)).movingMonSprite;
-        (*(*crate::gl!(sStorage)).boxMonsSprites[position])
+        crate::gl!(
+            (sStorage.r()).boxMonsSprites[position] = crate::gl!((sStorage.r()).movingMonSprite)
+        );
+        (*crate::gl!((sStorage.r()).boxMonsSprites[position]))
             .oam
             .set_priority(2);
-        (*(*crate::gl!(sStorage)).boxMonsSprites[position]).subpriority =
+        (*crate::gl!((sStorage.r()).boxMonsSprites[position])).subpriority =
             19 - (position as i32 % 6) as u8;
     }
-    (*(*crate::gl!(sStorage)).movingMonSprite).callback = Some(SpriteCallbackDummy);
-    (*crate::gl!(sStorage)).movingMonSprite = null_mut();
+    (*crate::gl!((sStorage.r()).movingMonSprite)).callback = Some(SpriteCallbackDummy);
+    crate::gl!((sStorage.r()).movingMonSprite = crate::global::Link::NULL);
 }
-unsafe fn SaveMonSpriteAtPos(boxId: u8, position: u8) {
+fn SaveMonSpriteAtPos(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        (*crate::gl!(sStorage)).shiftMonSpritePtr =
-            &raw mut (*crate::gl!(sStorage)).partySprites[position];
+        crate::gl!(
+            (sStorage.r()).shiftMonSpritePtr =
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).partySprites[position]))
+        );
     } else {
-        (*crate::gl!(sStorage)).shiftMonSpritePtr =
-            &raw mut (*crate::gl!(sStorage)).boxMonsSprites[position];
+        crate::gl!(
+            (sStorage.r()).shiftMonSpritePtr =
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxMonsSprites[position]))
+        );
     }
-    (*(*crate::gl!(sStorage)).movingMonSprite).callback = Some(SpriteCallbackDummy);
-    (*crate::gl!(sStorage)).shiftTimer = 0;
+    (*crate::gl!((sStorage.r()).movingMonSprite)).callback = Some(SpriteCallbackDummy);
+    crate::gl!((sStorage.r()).shiftTimer = 0);
 }
-unsafe fn MoveShiftingMons() -> u8 {
-    if (*crate::gl!(sStorage)).shiftTimer == 16 {
+fn MoveShiftingMons() -> u8 {
+    if crate::gl!((sStorage.r()).shiftTimer) == 16 {
         return FALSE;
     }
-    (*crate::gl!(sStorage)).shiftTimer += 1;
-    if (*crate::gl!(sStorage)).shiftTimer as i32 & 1 != 0 {
-        (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr)).y -= 1;
-        (*(*crate::gl!(sStorage)).movingMonSprite).y += 1;
+    crate::gl!((sStorage.r()).shiftTimer += 1);
+    if crate::gl!((sStorage.r()).shiftTimer) as i32 & 1 != 0 {
+        (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr))).y -= 1;
+        (*crate::gl!((sStorage.r()).movingMonSprite)).y += 1;
     }
-    (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr)).x2 = (*(&raw const crate::trig::gSineTable)
-        .cast::<CArray<i16, 0>>())[(*crate::gl!(sStorage)).shiftTimer as i32 * 8]
-        / 16;
-    (*(*crate::gl!(sStorage)).movingMonSprite).x2 = -((*(&raw const crate::trig::gSineTable)
-        .cast::<CArray<i16, 0>>())[(*crate::gl!(sStorage)).shiftTimer as i32 * 8]
-        / 16);
-    if (*crate::gl!(sStorage)).shiftTimer == 8 {
-        (*(*crate::gl!(sStorage)).movingMonSprite).oam.set_priority(
-            (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr))
-                .oam
-                .priority(),
-        );
-        (*(*crate::gl!(sStorage)).movingMonSprite).subpriority =
-            (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr)).subpriority;
-        (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr))
+    (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr))).x2 =
+        (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!((sStorage.r()).shiftTimer) as i32 * 8]
+            / 16;
+    (*crate::gl!((sStorage.r()).movingMonSprite)).x2 =
+        -((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!((sStorage.r()).shiftTimer) as i32 * 8]
+            / 16);
+    if crate::gl!((sStorage.r()).shiftTimer) == 8 {
+        (*crate::gl!((sStorage.r()).movingMonSprite))
+            .oam
+            .set_priority(
+                (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr)))
+                    .oam
+                    .priority(),
+            );
+        (*crate::gl!((sStorage.r()).movingMonSprite)).subpriority =
+            (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr))).subpriority;
+        (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr)))
             .oam
             .set_priority(GetMonIconPriorityByCursorPos() as u16);
-        (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr)).subpriority = 7;
+        (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr))).subpriority = 7;
     }
-    if (*crate::gl!(sStorage)).shiftTimer == 16 {
-        let sprite: *mut Sprite = (*crate::gl!(sStorage)).movingMonSprite;
-        (*crate::gl!(sStorage)).movingMonSprite = *(*crate::gl!(sStorage)).shiftMonSpritePtr;
-        *(*crate::gl!(sStorage)).shiftMonSpritePtr = sprite;
-        (*(*crate::gl!(sStorage)).movingMonSprite).callback = Some(SpriteCB_HeldMon);
-        (*(*(*crate::gl!(sStorage)).shiftMonSpritePtr)).callback = Some(SpriteCallbackDummy);
+    if crate::gl!((sStorage.r()).shiftTimer) == 16 {
+        let sprite: &crate::global::Global<Sprite> = crate::gl!((sStorage.r()).movingMonSprite).r();
+        crate::gl!((sStorage.r()).movingMonSprite = *crate::gl!((sStorage.r()).shiftMonSpritePtr));
+        *crate::gl!((sStorage.r()).shiftMonSpritePtr) = crate::global::Loan::to(sprite);
+        (*crate::gl!((sStorage.r()).movingMonSprite)).callback = Some(SpriteCB_HeldMon);
+        (*(*crate::gl!((sStorage.r()).shiftMonSpritePtr))).callback = Some(SpriteCallbackDummy);
     }
     TRUE
 }
-unsafe fn SetReleaseMon(mode: u8, position: u8) {
+fn SetReleaseMon(mode: u8, position: u8) {
     match mode {
         MODE_PARTY => {
-            (*crate::gl!(sStorage)).releaseMonSpritePtr =
-                &raw mut (*crate::gl!(sStorage)).partySprites[position];
+            crate::gl!(
+                (sStorage.r()).releaseMonSpritePtr =
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).partySprites[position]))
+            );
         }
         MODE_BOX => {
-            (*crate::gl!(sStorage)).releaseMonSpritePtr =
-                &raw mut (*crate::gl!(sStorage)).boxMonsSprites[position];
+            crate::gl!(
+                (sStorage.r()).releaseMonSpritePtr =
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxMonsSprites[position]))
+            );
         }
         MODE_MOVE => {
-            (*crate::gl!(sStorage)).releaseMonSpritePtr =
-                &raw mut (*crate::gl!(sStorage)).movingMonSprite;
+            crate::gl!(
+                (sStorage.r()).releaseMonSpritePtr =
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingMonSprite))
+            );
         }
         _ => {
             return;
         }
     }
-    if !(*(*crate::gl!(sStorage)).releaseMonSpritePtr).is_null() {
-        InitSpriteAffineAnim(*(*crate::gl!(sStorage)).releaseMonSpritePtr);
-        (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr))
+    if !(*crate::gl!((sStorage.r()).releaseMonSpritePtr)).is_null() {
+        InitSpriteAffineAnim((*crate::gl!((sStorage.r()).releaseMonSpritePtr)).r());
+        (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr)))
             .oam
             .set_affineMode(ST_OAM_AFFINE_NORMAL);
-        (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).affineAnims =
-            sAffineAnims_ReleaseMon.as_ptr().cast_mut();
+        (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).affineAnims =
+            crate::global::Rom::of(&sAffineAnims_ReleaseMon[0]);
         StartSpriteAffineAnim(
-            *(*crate::gl!(sStorage)).releaseMonSpritePtr,
+            (*crate::gl!((sStorage.r()).releaseMonSpritePtr)).r(),
             RELEASE_ANIM_RELEASE,
         );
     }
 }
-unsafe fn TryHideReleaseMonSprite() -> u8 {
-    if (*(*crate::gl!(sStorage)).releaseMonSpritePtr).is_null()
-        || (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).invisible() != 0
+fn TryHideReleaseMonSprite() -> u8 {
+    if (*crate::gl!((sStorage.r()).releaseMonSpritePtr)).is_null()
+        || (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).invisible() != 0
     {
         return FALSE;
     }
-    if (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).affineAnimEnded() != 0 {
-        (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).set_invisible(TRUE as u16);
+    if (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).affineAnimEnded() != 0 {
+        (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).set_invisible(TRUE as u16);
     }
     TRUE
 }
-unsafe fn DestroyReleaseMonIcon() {
-    if !(*(*crate::gl!(sStorage)).releaseMonSpritePtr).is_null() {
+fn DestroyReleaseMonIcon() {
+    if !(*crate::gl!((sStorage.r()).releaseMonSpritePtr)).is_null() {
         FreeOamMatrix(
-            (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr))
+            (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr)))
                 .oam
                 .matrixNum() as u8,
         );
-        DestroyBoxMonIcon(*(*crate::gl!(sStorage)).releaseMonSpritePtr);
-        *(*crate::gl!(sStorage)).releaseMonSpritePtr = null_mut();
+        DestroyBoxMonIcon((*crate::gl!((sStorage.r()).releaseMonSpritePtr)).r());
+        *crate::gl!((sStorage.r()).releaseMonSpritePtr) = crate::global::Link::NULL;
     }
 }
-unsafe fn ReshowReleaseMon() {
-    if !(*(*crate::gl!(sStorage)).releaseMonSpritePtr).is_null() {
-        (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).set_invisible(FALSE as u16);
+fn ReshowReleaseMon() {
+    if !(*crate::gl!((sStorage.r()).releaseMonSpritePtr)).is_null() {
+        (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).set_invisible(FALSE as u16);
         StartSpriteAffineAnim(
-            *(*crate::gl!(sStorage)).releaseMonSpritePtr,
+            (*crate::gl!((sStorage.r()).releaseMonSpritePtr)).r(),
             RELEASE_ANIM_CAME_BACK,
         );
     }
 }
-unsafe fn ResetReleaseMonSpritePtr() -> u8 {
-    if (*crate::gl!(sStorage)).releaseMonSpritePtr.is_null() {
+fn ResetReleaseMonSpritePtr() -> u8 {
+    if crate::gl!((sStorage.r()).releaseMonSpritePtr).is_null() {
         return FALSE;
     }
-    if (*(*(*crate::gl!(sStorage)).releaseMonSpritePtr)).affineAnimEnded() != 0 {
-        (*crate::gl!(sStorage)).releaseMonSpritePtr = null_mut();
+    if (*(*crate::gl!((sStorage.r()).releaseMonSpritePtr))).affineAnimEnded() != 0 {
+        crate::gl!((sStorage.r()).releaseMonSpritePtr = crate::global::Link::NULL);
     }
     TRUE
 }
-unsafe fn SetMovingMonPriority(priority: u8) {
-    (*(*crate::gl!(sStorage)).movingMonSprite)
+fn SetMovingMonPriority(priority: u8) {
+    (*crate::gl!((sStorage.r()).movingMonSprite))
         .oam
         .set_priority(priority as u16);
 }
-pub(crate) unsafe fn SpriteCB_HeldMon(sprite: *mut Sprite) {
-    (*sprite).x = (*(*crate::gl!(sStorage)).cursorSprite).x;
-    (*sprite).y =
-        (*(*crate::gl!(sStorage)).cursorSprite).y + (*(*crate::gl!(sStorage)).cursorSprite).y2 + 4;
+pub(crate) fn SpriteCB_HeldMon(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x));
+    crate::gl!(
+        sprite.y = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y)
+            + crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2)
+            + 4
+    );
 }
-unsafe fn TryLoadMonIconTiles(species: u16) -> u16 {
+fn TryLoadMonIconTiles(species: u16) -> u16 {
     let mut i: u16 = 0;
     while (i as i32) < (if 37 >= 40 { 37 } else { 40 }) {
-        if (*crate::gl!(sStorage)).iconSpeciesList[i] == species {
+        if crate::gl!((sStorage.r()).iconSpeciesList[i]) == species {
             break;
         }
         i += 1;
@@ -5111,7 +5288,7 @@ unsafe fn TryLoadMonIconTiles(species: u16) -> u16 {
     if i as i32 == (if 37 >= 40 { 37 } else { 40 }) {
         i = 0;
         while (i as i32) < (if 37 >= 40 { 37 } else { 40 }) {
-            if (*crate::gl!(sStorage)).iconSpeciesList[i] == 0 {
+            if crate::gl!((sStorage.r()).iconSpeciesList[i]) == 0 {
                 break;
             }
             i += 1;
@@ -5120,172 +5297,183 @@ unsafe fn TryLoadMonIconTiles(species: u16) -> u16 {
             return 0xFFFF;
         }
     }
-    (*crate::gl!(sStorage)).iconSpeciesList[i] = species;
-    (*crate::gl!(sStorage)).numIconsPerSpecies[i] += 1;
+    crate::gl!((sStorage.r()).iconSpeciesList[i] = species);
+    crate::gl!((sStorage.r()).numIconsPerSpecies[i] += 1);
     let offset: u16 = 16 * i;
     CpuSet(
-        GetMonIconTiles(species, TRUE as u32) as *mut c_void,
-        (OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(offset as i32 * 32) as *mut c_void,
+        (GetMonIconTiles(species, TRUE as u32)).cast(),
+        crate::global::Link::<u8>::video(
+            ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(offset as i32 * 32)) as usize,
+        )
+        .cast(),
         0x4000080,
     );
     offset
 }
-unsafe fn RemoveSpeciesFromIconList(species: u16) {
+fn RemoveSpeciesFromIconList(species: u16) {
     let mut i: u16 = 0;
     while (i as i32) < (if 37 >= 40 { 37 } else { 40 }) {
-        if (*crate::gl!(sStorage)).iconSpeciesList[i] == species {
+        if crate::gl!((sStorage.r()).iconSpeciesList[i]) == species {
             if ({
-                (*crate::gl!(sStorage)).numIconsPerSpecies[i] -= 1;
-                (*crate::gl!(sStorage)).numIconsPerSpecies[i]
+                crate::gl!((sStorage.r()).numIconsPerSpecies[i] -= 1);
+                crate::gl!((sStorage.r()).numIconsPerSpecies[i])
             }) == 0
             {
-                (*crate::gl!(sStorage)).iconSpeciesList[i] = SPECIES_NONE;
+                crate::gl!((sStorage.r()).iconSpeciesList[i] = SPECIES_NONE);
             }
             break;
         }
         i += 1;
     }
 }
-pub(crate) unsafe fn CreateMonIconSprite(
+pub(crate) fn CreateMonIconSprite(
     mut species: u16,
     personality: u32,
     x: i16,
     y: i16,
     oamPriority: u8,
     subpriority: u8,
-) -> *mut Sprite {
+) -> crate::global::Link<Sprite> {
     let mut template: SpriteTemplate = *sSpriteTemplate_MonIcon;
     species = GetIconSpecies(species, personality);
     template.paletteTag = PALTAG_MON_ICON_0
-        + (*(&raw const crate::data::pokemon_icon::gMonIconPaletteIndices).cast::<CArray<u8, 0>>())
+        + (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::pokemon_icon::gMonIconPaletteIndices))
             [species] as u16;
     let tileNum: u16 = TryLoadMonIconTiles(species);
     if tileNum == 0xFFFF {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
-    let spriteId: u8 = CreateSprite(&raw mut template, x, y, subpriority);
+    let spriteId: u8 = CreateSprite(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const template)
+        },
+        x,
+        y,
+        subpriority,
+    );
     if spriteId == MAX_SPRITES {
         RemoveSpeciesFromIconList(species);
-        return null_mut();
+        return crate::global::Link::NULL;
     }
-    (*gSprites.as_ptr())[spriteId].oam.set_tileNum(tileNum);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_priority(oamPriority as u16);
+    crate::gl!(gSprites[spriteId].oam.set_tileNum(tileNum));
+    crate::gl!(gSprites[spriteId].oam.set_priority(oamPriority as u16));
     crate::gl!(gSprites[spriteId].data[0] = species as i16);
-    crate::gl!(&raw gSprites[spriteId])
+    crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
 }
-unsafe fn DestroyBoxMonIcon(sprite: *mut Sprite) {
-    RemoveSpeciesFromIconList((*sprite).data[0] as u16);
+fn DestroyBoxMonIcon(sprite: &crate::global::Global<Sprite>) {
+    RemoveSpeciesFromIconList(crate::gl!(sprite.data[0]) as u16);
     DestroySprite(sprite);
 }
-unsafe fn CreateInitBoxTask(boxId: u8) {
+fn CreateInitBoxTask(boxId: u8) {
     let taskId: u8 = CreateTask(Some(Task_InitBox), 2);
     task_set(taskId, tBoxId, boxId as i16);
 }
-unsafe fn IsInitBoxActive() -> u8 {
+fn IsInitBoxActive() -> u8 {
     FuncIsActiveTask(Some(Task_InitBox))
 }
-pub(crate) unsafe fn Task_InitBox(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_InitBox(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*crate::gl!(sStorage)).wallpaperOffset = 0;
-            (*crate::gl!(sStorage)).bg2_X = 0;
-            (*task).data[tDmaIdx] = RequestDma3Fill(
-                0,
-                (*crate::gl!(sStorage))
-                    .wallpaperBgTilemapBuffer
-                    .as_mut_ptr() as *mut c_void,
-                4096,
-                1,
+            crate::gl!((sStorage.r()).wallpaperOffset = 0);
+            crate::gl!((sStorage.r()).bg2_X = 0);
+            crate::gl!(
+                task.data[tDmaIdx] = RequestDma3Fill(
+                    0,
+                    crate::global::Loan::to(crate::gl!(
+                        &(sStorage.r()).wallpaperBgTilemapBuffer[0]
+                    ))
+                    .cast(),
+                    4096,
+                    1,
+                )
             );
         }
         1 => {
-            if CheckForSpaceForDma3Request((*task).data[tDmaIdx]) == -1 {
+            if CheckForSpaceForDma3Request(crate::gl!(task.data[tDmaIdx])) == -1 {
                 return;
             }
             SetBgTilemapBuffer(
                 2,
-                (*crate::gl!(sStorage))
-                    .wallpaperBgTilemapBuffer
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperBgTilemapBuffer[0]))
+                    .cast(),
             );
             ShowBg(2);
         }
         2 => {
-            LoadWallpaperGfx((*task).data[tBoxId] as u8, 0);
+            LoadWallpaperGfx(crate::gl!(task.data[tBoxId]) as u8, 0);
         }
         3 => {
             if WaitForWallpaperGfxLoad() == 0 {
                 return;
             }
-            InitBoxTitle((*task).data[tBoxId] as u8);
+            InitBoxTitle(crate::gl!(task.data[tBoxId]) as u8);
             CreateBoxScrollArrows();
-            InitBoxMonSprites((*task).data[tBoxId] as u8);
+            InitBoxMonSprites(crate::gl!(task.data[tBoxId]) as u8);
             SetGpuReg(REG_OFFSET_BG2CNT, 23306);
         }
         4 => {
             DestroyTask(taskId);
         }
         _ => {
-            (*task).data[tState] = 0;
+            crate::gl!(task.data[tState] = 0);
             return;
         }
     }
-    (*task).data[tState] += 1;
+    crate::gl!(task.data[tState] += 1);
 }
-unsafe fn SetUpScrollToBox(boxId: u8) {
+fn SetUpScrollToBox(boxId: u8) {
     let direction: i8 = DetermineBoxScrollDirection(boxId);
-    (*crate::gl!(sStorage)).scrollSpeed = (if direction > 0 { 6 } else { -6 }) as i16;
-    (*crate::gl!(sStorage)).scrollUnused1 = (if direction > 0 { 1 } else { 2 }) as u8;
-    (*crate::gl!(sStorage)).scrollTimer = 32;
-    (*crate::gl!(sStorage)).scrollToBoxIdUnused = boxId;
-    (*crate::gl!(sStorage)).scrollUnused2 = (if direction <= 0 { 5 } else { 0 }) as u16;
-    (*crate::gl!(sStorage)).scrollDirectionUnused = direction as i16;
-    (*crate::gl!(sStorage)).scrollUnused3 = (if direction > 0 { 264 } else { 56 }) as u16;
-    (*crate::gl!(sStorage)).scrollUnused4 = (if direction <= 0 { 5 } else { 0 }) as u16;
-    (*crate::gl!(sStorage)).scrollUnused5 = 0;
-    (*crate::gl!(sStorage)).scrollUnused6 = 2;
-    (*crate::gl!(sStorage)).scrollToBoxId = boxId;
-    (*crate::gl!(sStorage)).scrollDirection = direction;
-    (*crate::gl!(sStorage)).scrollState = 0;
+    crate::gl!((sStorage.r()).scrollSpeed = (if direction > 0 { 6 } else { -6 }) as i16);
+    crate::gl!((sStorage.r()).scrollUnused1 = (if direction > 0 { 1 } else { 2 }) as u8);
+    crate::gl!((sStorage.r()).scrollTimer = 32);
+    crate::gl!((sStorage.r()).scrollToBoxIdUnused = boxId);
+    crate::gl!((sStorage.r()).scrollUnused2 = (if direction <= 0 { 5 } else { 0 }) as u16);
+    crate::gl!((sStorage.r()).scrollDirectionUnused = direction as i16);
+    crate::gl!((sStorage.r()).scrollUnused3 = (if direction > 0 { 264 } else { 56 }) as u16);
+    crate::gl!((sStorage.r()).scrollUnused4 = (if direction <= 0 { 5 } else { 0 }) as u16);
+    crate::gl!((sStorage.r()).scrollUnused5 = 0);
+    crate::gl!((sStorage.r()).scrollUnused6 = 2);
+    crate::gl!((sStorage.r()).scrollToBoxId = boxId);
+    crate::gl!((sStorage.r()).scrollDirection = direction);
+    crate::gl!((sStorage.r()).scrollState = 0);
 }
-unsafe fn ScrollToBox() -> u8 {
+fn ScrollToBox() -> u8 {
     let mut iconsScrolling: u8 = 0;
     'l1: {
-        let sw1: u8 = (*crate::gl!(sStorage)).scrollState;
+        let sw1: u8 = crate::gl!((sStorage.r()).scrollState);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
             LoadWallpaperGfx(
-                (*crate::gl!(sStorage)).scrollToBoxId,
-                (*crate::gl!(sStorage)).scrollDirection,
+                crate::gl!((sStorage.r()).scrollToBoxId),
+                crate::gl!((sStorage.r()).scrollDirection),
             );
-            (*crate::gl!(sStorage)).scrollState += 1;
+            crate::gl!((sStorage.r()).scrollState += 1);
         }
         if fall || sw1 == 1 {
             if WaitForWallpaperGfxLoad() == 0 {
                 return TRUE;
             }
             InitBoxMonIconScroll(
-                (*crate::gl!(sStorage)).scrollToBoxId,
-                (*crate::gl!(sStorage)).scrollDirection,
+                crate::gl!((sStorage.r()).scrollToBoxId),
+                crate::gl!((sStorage.r()).scrollDirection),
             );
             CreateIncomingBoxTitle(
-                (*crate::gl!(sStorage)).scrollToBoxId,
-                (*crate::gl!(sStorage)).scrollDirection,
+                crate::gl!((sStorage.r()).scrollToBoxId),
+                crate::gl!((sStorage.r()).scrollDirection),
             );
-            StartBoxScrollArrowsSlide((*crate::gl!(sStorage)).scrollDirection);
+            StartBoxScrollArrowsSlide(crate::gl!((sStorage.r()).scrollDirection));
             break 'l1;
         }
         if sw1 == 2 {
             iconsScrolling = UpdateBoxMonIconScroll();
-            if (*crate::gl!(sStorage)).scrollTimer != 0 {
-                (*crate::gl!(sStorage)).bg2_X += (*crate::gl!(sStorage)).scrollSpeed as u16;
+            if crate::gl!((sStorage.r()).scrollTimer) != 0 {
+                crate::gl!((sStorage.r()).bg2_X += crate::gl!((sStorage.r()).scrollSpeed) as u16);
                 if ({
-                    (*crate::gl!(sStorage)).scrollTimer -= 1;
-                    (*crate::gl!(sStorage)).scrollTimer
+                    crate::gl!((sStorage.r()).scrollTimer -= 1);
+                    crate::gl!((sStorage.r()).scrollTimer)
                 }) != 0
                 {
                     return TRUE;
@@ -5296,10 +5484,10 @@ unsafe fn ScrollToBox() -> u8 {
             return iconsScrolling;
         }
     }
-    (*crate::gl!(sStorage)).scrollState += 1;
+    crate::gl!((sStorage.r()).scrollState += 1);
     TRUE
 }
-unsafe fn DetermineBoxScrollDirection(boxId: u8) -> i8 {
+fn DetermineBoxScrollDirection(boxId: u8) -> i8 {
     let mut currentBox: u8 = StorageGetCurrentBox();
     let mut i: u8 = 0;
     while currentBox != boxId {
@@ -5311,34 +5499,40 @@ unsafe fn DetermineBoxScrollDirection(boxId: u8) -> i8 {
     }
     (if i < 7 { 1 } else { -1 }) as i8
 }
-unsafe fn SetWallpaperForCurrentBox(wallpaperId: u8) {
+fn SetWallpaperForCurrentBox(wallpaperId: u8) {
     let boxId: u8 = StorageGetCurrentBox();
     SetBoxWallpaper(boxId, wallpaperId);
-    (*crate::gl!(sStorage)).wallpaperChangeState = 0;
+    crate::gl!((sStorage.r()).wallpaperChangeState = 0);
 }
-unsafe fn DoWallpaperGfxChange() -> u8 {
-    match (*crate::gl!(sStorage)).wallpaperChangeState {
+fn DoWallpaperGfxChange() -> u8 {
+    match crate::gl!((sStorage.r()).wallpaperChangeState) {
         0 => {
-            BeginNormalPaletteFade((*crate::gl!(sStorage)).wallpaperPalBits, 1, 0, 16, 65535);
-            (*crate::gl!(sStorage)).wallpaperChangeState += 1;
+            BeginNormalPaletteFade(crate::gl!((sStorage.r()).wallpaperPalBits), 1, 0, 16, 65535);
+            crate::gl!((sStorage.r()).wallpaperChangeState += 1);
         }
         1 => {
             if UpdatePaletteFade() == 0 {
                 let curBox: u8 = StorageGetCurrentBox();
                 LoadWallpaperGfx(curBox, 0);
-                (*crate::gl!(sStorage)).wallpaperChangeState += 1;
+                crate::gl!((sStorage.r()).wallpaperChangeState += 1);
             }
         }
         2 => {
             if WaitForWallpaperGfxLoad() == TRUE as u32 {
                 CycleBoxTitleColor();
-                BeginNormalPaletteFade((*crate::gl!(sStorage)).wallpaperPalBits, 1, 16, 0, 65535);
-                (*crate::gl!(sStorage)).wallpaperChangeState += 1;
+                BeginNormalPaletteFade(
+                    crate::gl!((sStorage.r()).wallpaperPalBits),
+                    1,
+                    16,
+                    0,
+                    65535,
+                );
+                crate::gl!((sStorage.r()).wallpaperChangeState += 1);
             }
         }
         3 => {
             if UpdatePaletteFade() == 0 {
-                (*crate::gl!(sStorage)).wallpaperChangeState += 1;
+                crate::gl!((sStorage.r()).wallpaperChangeState += 1);
             }
         }
         4 => {
@@ -5348,139 +5542,155 @@ unsafe fn DoWallpaperGfxChange() -> u8 {
     }
     TRUE
 }
-unsafe fn LoadWallpaperGfx(boxId: u8, direction: i8) {
-    let mut wallpaper: *mut Wallpaper = null_mut();
-    let mut iconGfx: *mut c_void = null_mut();
+fn LoadWallpaperGfx(boxId: u8, direction: i8) {
+    let mut wallpaper: &crate::global::Global<Wallpaper> = crate::global::nothing();
+    let mut iconGfx: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut tilesSize: u32 = 0;
     let mut iconSize: u32 = 0;
-    (*crate::gl!(sStorage)).wallpaperLoadState = 0;
-    (*crate::gl!(sStorage)).wallpaperLoadBoxId = boxId;
-    (*crate::gl!(sStorage)).wallpaperLoadDir = direction;
-    if (*crate::gl!(sStorage)).wallpaperLoadDir != 0 {
-        (*crate::gl!(sStorage)).wallpaperOffset =
-            ((*crate::gl!(sStorage)).wallpaperOffset == 0) as u8;
+    crate::gl!((sStorage.r()).wallpaperLoadState = 0);
+    crate::gl!((sStorage.r()).wallpaperLoadBoxId = boxId);
+    crate::gl!((sStorage.r()).wallpaperLoadDir = direction);
+    if crate::gl!((sStorage.r()).wallpaperLoadDir) != 0 {
+        crate::gl!(
+            (sStorage.r()).wallpaperOffset =
+                (crate::gl!((sStorage.r()).wallpaperOffset) == 0) as u8
+        );
         TrimOldWallpaper(
-            (*crate::gl!(sStorage))
-                .wallpaperBgTilemapBuffer
-                .as_mut_ptr() as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperBgTilemapBuffer[0])).cast(),
         );
     }
-    let wallpaperId: u8 = GetBoxWallpaper((*crate::gl!(sStorage)).wallpaperLoadBoxId);
+    let wallpaperId: u8 = GetBoxWallpaper(crate::gl!((sStorage.r()).wallpaperLoadBoxId));
     if wallpaperId != WALLPAPER_FRIENDS as u8 {
-        wallpaper = (&raw const sWallpapers[wallpaperId]).cast_mut();
+        wallpaper = crate::global::Rom::of(&sWallpapers[wallpaperId]).link().r();
         LZ77UnCompWram(
-            (*wallpaper).tilemap,
-            (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
+            crate::gl!(wallpaper.tilemap),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
         );
         DrawWallpaper(
-            (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
-            (*crate::gl!(sStorage)).wallpaperLoadDir,
-            (*crate::gl!(sStorage)).wallpaperOffset,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
+            crate::gl!((sStorage.r()).wallpaperLoadDir),
+            crate::gl!((sStorage.r()).wallpaperOffset),
         );
-        if (*crate::gl!(sStorage)).wallpaperLoadDir != 0 {
+        if crate::gl!((sStorage.r()).wallpaperLoadDir) != 0 {
             LoadPalette(
-                (*wallpaper).palettes as *mut c_void,
-                64 + ((*crate::gl!(sStorage)).wallpaperOffset as u16 * 2 * 16),
+                crate::gl!(wallpaper.palettes).cast(),
+                64 + (crate::gl!((sStorage.r()).wallpaperOffset) as u16 * 2 * 16),
                 64,
             );
         } else {
             CpuSet(
-                (*wallpaper).palettes as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[64 + ((*crate::gl!(sStorage)).wallpaperOffset as i32 * 2 * 16)]
-                    as *mut c_void,
+                crate::gl!(wallpaper.palettes).cast(),
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[64 + (crate::gl!((sStorage.r()).wallpaperOffset) as i32 * 2 * 16)])).cast(),
                 32,
             );
         }
-        (*crate::gl!(sStorage)).wallpaperTiles =
-            malloc_and_decompress((*wallpaper).tiles as *mut c_void, &raw mut tilesSize) as *mut u8;
+        crate::gl!(
+            (sStorage.r()).wallpaperTiles = malloc_and_decompress(
+                crate::gl!(wallpaper.tiles).cast(),
+                crate::global::Loan::of(&mut tilesSize)
+            )
+        );
         LoadBgTiles(
             2,
-            (*crate::gl!(sStorage)).wallpaperTiles as *mut c_void,
+            crate::gl!((sStorage.r()).wallpaperTiles).cast(),
             tilesSize as u16,
-            ((*crate::gl!(sStorage)).wallpaperOffset as u16) << 8,
+            (crate::gl!((sStorage.r()).wallpaperOffset) as u16) << 8,
         );
     } else {
-        wallpaper = (&raw const sWaldaWallpapers[GetWaldaWallpaperPatternId()]).cast_mut();
+        wallpaper = crate::global::Rom::of(&sWaldaWallpapers[GetWaldaWallpaperPatternId()])
+            .link()
+            .r();
         LZ77UnCompWram(
-            (*wallpaper).tilemap,
-            (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
+            crate::gl!(wallpaper.tilemap),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
         );
         DrawWallpaper(
-            (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
-            (*crate::gl!(sStorage)).wallpaperLoadDir,
-            (*crate::gl!(sStorage)).wallpaperOffset,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
+            crate::gl!((sStorage.r()).wallpaperLoadDir),
+            crate::gl!((sStorage.r()).wallpaperOffset),
         );
         CpuSet(
-            (*wallpaper).palettes as *mut c_void,
-            (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
+            crate::gl!(wallpaper.palettes).cast(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
             32,
         );
         CpuSet(
-            GetWaldaWallpaperColorsPtr() as *mut c_void,
-            &raw mut (*crate::gl!(sStorage)).wallpaperTilemap[1] as *mut c_void,
+            GetWaldaWallpaperColorsPtr().cast(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[1])).cast(),
             2,
         );
         CpuSet(
-            GetWaldaWallpaperColorsPtr() as *mut c_void,
-            &raw mut (*crate::gl!(sStorage)).wallpaperTilemap[17] as *mut c_void,
+            GetWaldaWallpaperColorsPtr().cast(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[17])).cast(),
             2,
         );
-        if (*crate::gl!(sStorage)).wallpaperLoadDir != 0 {
+        if crate::gl!((sStorage.r()).wallpaperLoadDir) != 0 {
             LoadPalette(
-                (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
-                64 + ((*crate::gl!(sStorage)).wallpaperOffset as u16 * 2 * 16),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
+                64 + (crate::gl!((sStorage.r()).wallpaperOffset) as u16 * 2 * 16),
                 64,
             );
         } else {
             CpuSet(
-                (*crate::gl!(sStorage)).wallpaperTilemap.as_mut_ptr() as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[64 + ((*crate::gl!(sStorage)).wallpaperOffset as i32 * 2 * 16)]
-                    as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).wallpaperTilemap[0])).cast(),
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[64 + (crate::gl!((sStorage.r()).wallpaperOffset) as i32 * 2 * 16)])).cast(),
                 32,
             );
         }
-        (*crate::gl!(sStorage)).wallpaperTiles =
-            malloc_and_decompress((*wallpaper).tiles as *mut c_void, &raw mut tilesSize) as *mut u8;
+        crate::gl!(
+            (sStorage.r()).wallpaperTiles = malloc_and_decompress(
+                crate::gl!(wallpaper.tiles).cast(),
+                crate::global::Loan::of(&mut tilesSize)
+            )
+        );
         iconGfx = malloc_and_decompress(
-            sWaldaWallpaperIcons[GetWaldaWallpaperIconId()] as *mut c_void,
-            &raw mut iconSize,
+            (sWaldaWallpaperIcons[GetWaldaWallpaperIconId()]).cast(),
+            crate::global::Loan::of(&mut iconSize),
         );
         CpuSet(
-            iconGfx,
-            (*crate::gl!(sStorage)).wallpaperTiles.at(2048) as *mut c_void,
+            iconGfx.cast(),
+            crate::gl!((sStorage.r()).wallpaperTiles).at(2048).cast(),
             0x04000000 | (iconSize / 4) & 0x1FFFFF,
         );
-        Free(iconGfx);
+        Free(iconGfx.cast());
         LoadBgTiles(
             2,
-            (*crate::gl!(sStorage)).wallpaperTiles as *mut c_void,
+            crate::gl!((sStorage.r()).wallpaperTiles).cast(),
             tilesSize as u16,
-            ((*crate::gl!(sStorage)).wallpaperOffset as u16) << 8,
+            (crate::gl!((sStorage.r()).wallpaperOffset) as u16) << 8,
         );
     }
     CopyBgTilemapBufferToVram(2);
 }
-unsafe fn WaitForWallpaperGfxLoad() -> u32 {
+fn WaitForWallpaperGfxLoad() -> u32 {
     if IsDma3ManagerBusyWithBgCopy() != 0 {
         return FALSE as u32;
     }
-    if !(*crate::gl!(sStorage)).wallpaperTiles.is_null() {
-        Free((*crate::gl!(sStorage)).wallpaperTiles as *mut c_void);
-        (*crate::gl!(sStorage)).wallpaperTiles = null_mut();
+    if !crate::gl!((sStorage.r()).wallpaperTiles).is_null() {
+        Free(crate::gl!((sStorage.r()).wallpaperTiles).cast());
+        crate::gl!((sStorage.r()).wallpaperTiles = crate::global::Link::NULL);
     }
     TRUE as u32
 }
-unsafe fn DrawWallpaper(tilemap: *mut c_void, direction: i8, offset: u8) {
+fn DrawWallpaper(tilemap: crate::global::Loan<'_, u8>, direction: i8, offset: u8) {
     let tileOffset: i16 = offset as i16 * 256;
     let paletteNum: i16 = offset as i16 * 2 + 3;
     let mut x: i16 =
-        (((*crate::gl!(sStorage)).bg2_X as i32 / 8) as i16 + 10 + direction as i16 * 24) & 0x3F;
+        ((crate::gl!((sStorage.r()).bg2_X) as i32 / 8) as i16 + 10 + direction as i16 * 24) & 0x3F;
     CopyRectToBgTilemapBufferRect(
-        2, tilemap, 0, 0, 20, 18, x as u8, 2, 20, 18, 17, tileOffset, paletteNum,
+        2,
+        tilemap.cast(),
+        0,
+        0,
+        20,
+        18,
+        x as u8,
+        2,
+        20,
+        18,
+        17,
+        tileOffset,
+        paletteNum,
     );
     if direction == 0 {
         return;
@@ -5492,9 +5702,9 @@ unsafe fn DrawWallpaper(tilemap: *mut c_void, direction: i8, offset: u8) {
     }
     FillBgTilemapBufferRect(2, 0, x as u8, 2, 4, 0x12, 17);
 }
-unsafe fn TrimOldWallpaper(tilemap: *mut c_void) {
-    let mut dest: *mut u16 = tilemap as *mut u16;
-    let mut r3: i16 = (((*crate::gl!(sStorage)).bg2_X as i32 / 8) as i16 + 30) & 0x3F;
+fn TrimOldWallpaper(tilemap: crate::global::Loan<'_, u8>) {
+    let mut dest: crate::global::Loan<'_, u16> = tilemap.cast();
+    let mut r3: i16 = ((crate::gl!((sStorage.r()).bg2_X) as i32 / 8) as i16 + 30) & 0x3F;
     if r3 <= 31 {
         dest = dest.at(r3 as i32 + 0x260);
     } else {
@@ -5515,85 +5725,93 @@ unsafe fn TrimOldWallpaper(tilemap: *mut c_void) {
         }
     }
 }
-unsafe fn InitBoxTitle(boxId: u8) {
+fn InitBoxTitle(boxId: u8) {
     let mut spriteSheet: SpriteSheet = zeroed();
-    spriteSheet.data = (*crate::gl!(sStorage)).boxTitleTiles.as_mut_ptr() as *mut c_void;
+    spriteSheet.data = crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleTiles[0])).cast();
     spriteSheet.size = 0x200;
     spriteSheet.tag = GFXTAG_BOX_TITLE;
     let mut palettes: CArray<SpritePalette, 2> = zeroed();
-    palettes[0].data = (*crate::gl!(sStorage)).boxTitlePal.as_mut_ptr();
+    palettes[0].data = crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitlePal[0])).cast();
     palettes[0].tag = PALTAG_BOX_TITLE;
     let wallpaperId: u16 = GetBoxWallpaper(boxId) as u16;
-    (*crate::gl!(sStorage)).boxTitlePal[14] = sBoxTitleColors[wallpaperId][0];
-    (*crate::gl!(sStorage)).boxTitlePal[15] = sBoxTitleColors[wallpaperId][1];
-    LoadSpritePalettes(palettes.as_mut_ptr());
-    (*crate::gl!(sStorage)).wallpaperPalBits = 0x3f0;
+    crate::gl!((sStorage.r()).boxTitlePal[14] = sBoxTitleColors[wallpaperId][0]);
+    crate::gl!((sStorage.r()).boxTitlePal[15] = sBoxTitleColors[wallpaperId][1]);
+    LoadSpritePalettes(crate::global::Loan::items(&mut palettes));
+    crate::gl!((sStorage.r()).wallpaperPalBits = 0x3f0);
     let mut tagIndex: u8 = IndexOfSpritePaletteTag(PALTAG_BOX_TITLE);
-    (*crate::gl!(sStorage)).boxTitlePalOffset = 0x100 + tagIndex as u16 * 16 + 14;
-    (*crate::gl!(sStorage)).wallpaperPalBits |= shl_i32(0x10000, tagIndex as u32) as u32;
+    crate::gl!((sStorage.r()).boxTitlePalOffset = 0x100 + tagIndex as u16 * 16 + 14);
+    crate::gl!((sStorage.r()).wallpaperPalBits |= shl_i32(0x10000, tagIndex as u32) as u32);
     tagIndex = IndexOfSpritePaletteTag(PALTAG_BOX_TITLE);
-    (*crate::gl!(sStorage)).boxTitleAltPalOffset = 0x100 + tagIndex as u16 * 16 + 14;
-    (*crate::gl!(sStorage)).wallpaperPalBits |= shl_i32(0x10000, tagIndex as u32) as u32;
+    crate::gl!((sStorage.r()).boxTitleAltPalOffset = 0x100 + tagIndex as u16 * 16 + 14);
+    crate::gl!((sStorage.r()).wallpaperPalBits |= shl_i32(0x10000, tagIndex as u32) as u32);
     StringCopyPadded(
-        (*crate::gl!(sStorage)).boxTitleText.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleText[0])),
         GetBoxNamePtr(boxId),
         0,
         BOX_NAME_LENGTH as u16,
     );
     DrawTextWindowAndBufferTiles(
-        (*crate::gl!(sStorage)).boxTitleText.as_mut_ptr(),
-        (*crate::gl!(sStorage)).boxTitleTiles.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleText[0])),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleTiles[0])).cast(),
         0,
         0,
         2,
     );
-    LoadSpriteSheet(&raw mut spriteSheet);
+    LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet));
     let x: i16 = GetBoxTitleBaseX(GetBoxNamePtr(boxId));
     for i in 0..2u16 {
         let spriteId: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_BoxTitle).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_BoxTitle),
             x + i as i16 * 32,
             28,
             24,
         );
-        (*crate::gl!(sStorage)).curBoxTitleSprites[i] = crate::gl!(&raw gSprites[spriteId]);
-        StartSpriteAnim((*crate::gl!(sStorage)).curBoxTitleSprites[i], i as u8);
+        crate::gl!(
+            (sStorage.r()).curBoxTitleSprites[i] =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        StartSpriteAnim(
+            crate::gl!((sStorage.r()).curBoxTitleSprites[i]).r(),
+            i as u8,
+        );
     }
-    (*crate::gl!(sStorage)).boxTitleCycleId = 0;
+    crate::gl!((sStorage.r()).boxTitleCycleId = 0);
 }
-unsafe fn CreateIncomingBoxTitle(boxId: u8, direction: i8) {
+fn CreateIncomingBoxTitle(boxId: u8, direction: i8) {
     let mut palOffset: u16 = 0;
     let mut spriteSheet: SpriteSheet = zeroed();
-    spriteSheet.data = (*crate::gl!(sStorage)).boxTitleTiles.as_mut_ptr() as *mut c_void;
+    spriteSheet.data = crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleTiles[0])).cast();
     spriteSheet.size = 0x200;
     spriteSheet.tag = GFXTAG_BOX_TITLE;
     let mut template: SpriteTemplate = *sSpriteTemplate_BoxTitle;
-    (*crate::gl!(sStorage)).boxTitleCycleId = ((*crate::gl!(sStorage)).boxTitleCycleId == 0) as u8;
-    if (*crate::gl!(sStorage)).boxTitleCycleId == 0 {
+    crate::gl!(
+        (sStorage.r()).boxTitleCycleId = (crate::gl!((sStorage.r()).boxTitleCycleId) == 0) as u8
+    );
+    if crate::gl!((sStorage.r()).boxTitleCycleId) == 0 {
         spriteSheet.tag = GFXTAG_BOX_TITLE;
-        palOffset = (*crate::gl!(sStorage)).boxTitlePalOffset;
+        palOffset = crate::gl!((sStorage.r()).boxTitlePalOffset);
     } else {
         spriteSheet.tag = GFXTAG_BOX_TITLE_ALT;
-        palOffset = (*crate::gl!(sStorage)).boxTitlePalOffset;
+        palOffset = crate::gl!((sStorage.r()).boxTitlePalOffset);
         template.tileTag = GFXTAG_BOX_TITLE_ALT;
         template.paletteTag = PALTAG_BOX_TITLE;
     }
     StringCopyPadded(
-        (*crate::gl!(sStorage)).boxTitleText.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleText[0])),
         GetBoxNamePtr(boxId),
         0,
         BOX_NAME_LENGTH as u16,
     );
     DrawTextWindowAndBufferTiles(
-        (*crate::gl!(sStorage)).boxTitleText.as_mut_ptr(),
-        (*crate::gl!(sStorage)).boxTitleTiles.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleText[0])),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).boxTitleTiles[0])).cast(),
         0,
         0,
         2,
     );
-    LoadSpriteSheet(&raw mut spriteSheet);
+    LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet));
     LoadPalette(
-        sBoxTitleColors[GetBoxWallpaper(boxId)].as_ptr().cast_mut() as *mut c_void,
+        crate::global::Link::first(&sBoxTitleColors[GetBoxWallpaper(boxId)]).cast(),
         palOffset,
         4,
     );
@@ -5601,209 +5819,221 @@ unsafe fn CreateIncomingBoxTitle(boxId: u8, direction: i8) {
     let mut adjustedX: i16 = x;
     adjustedX += direction as i16 * 192;
     for i in 0..2u16 {
-        let spriteId: u8 = CreateSprite(&raw mut template, i as i16 * 32 + adjustedX, 28, 24);
-        (*crate::gl!(sStorage)).nextBoxTitleSprites[i] = crate::gl!(&raw gSprites[spriteId]);
-        (*(*crate::gl!(sStorage)).nextBoxTitleSprites[i]).data[0] = -(direction as i16) * 6;
-        (*(*crate::gl!(sStorage)).nextBoxTitleSprites[i]).data[1] = i as i16 * 32 + x;
-        (*(*crate::gl!(sStorage)).nextBoxTitleSprites[i]).data[sIncomingDelay] = 0;
-        (*(*crate::gl!(sStorage)).nextBoxTitleSprites[i]).callback =
+        let spriteId: u8 = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const template)
+            },
+            i as i16 * 32 + adjustedX,
+            28,
+            24,
+        );
+        crate::gl!(
+            (sStorage.r()).nextBoxTitleSprites[i] =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        (*crate::gl!((sStorage.r()).nextBoxTitleSprites[i])).data[0] = -(direction as i16) * 6;
+        (*crate::gl!((sStorage.r()).nextBoxTitleSprites[i])).data[1] = i as i16 * 32 + x;
+        (*crate::gl!((sStorage.r()).nextBoxTitleSprites[i])).data[sIncomingDelay] = 0;
+        (*crate::gl!((sStorage.r()).nextBoxTitleSprites[i])).callback =
             Some(SpriteCB_IncomingBoxTitle);
-        StartSpriteAnim((*crate::gl!(sStorage)).nextBoxTitleSprites[i], i as u8);
-        (*(*crate::gl!(sStorage)).curBoxTitleSprites[i]).data[0] = -(direction as i16) * 6;
-        (*(*crate::gl!(sStorage)).curBoxTitleSprites[i]).data[1] = 1;
-        (*(*crate::gl!(sStorage)).curBoxTitleSprites[i]).callback = Some(SpriteCB_OutgoingBoxTitle);
+        StartSpriteAnim(
+            crate::gl!((sStorage.r()).nextBoxTitleSprites[i]).r(),
+            i as u8,
+        );
+        (*crate::gl!((sStorage.r()).curBoxTitleSprites[i])).data[0] = -(direction as i16) * 6;
+        (*crate::gl!((sStorage.r()).curBoxTitleSprites[i])).data[1] = 1;
+        (*crate::gl!((sStorage.r()).curBoxTitleSprites[i])).callback =
+            Some(SpriteCB_OutgoingBoxTitle);
     }
 }
-unsafe fn CycleBoxTitleSprites() {
-    if (*crate::gl!(sStorage)).boxTitleCycleId == 0 {
+fn CycleBoxTitleSprites() {
+    if crate::gl!((sStorage.r()).boxTitleCycleId) == 0 {
         FreeSpriteTilesByTag(GFXTAG_BOX_TITLE_ALT);
     } else {
         FreeSpriteTilesByTag(GFXTAG_BOX_TITLE);
     }
-    (*crate::gl!(sStorage)).curBoxTitleSprites[0] = (*crate::gl!(sStorage)).nextBoxTitleSprites[0];
-    (*crate::gl!(sStorage)).curBoxTitleSprites[1] = (*crate::gl!(sStorage)).nextBoxTitleSprites[1];
+    crate::gl!(
+        (sStorage.r()).curBoxTitleSprites[0] = crate::gl!((sStorage.r()).nextBoxTitleSprites[0])
+    );
+    crate::gl!(
+        (sStorage.r()).curBoxTitleSprites[1] = crate::gl!((sStorage.r()).nextBoxTitleSprites[1])
+    );
 }
-pub(crate) unsafe fn SpriteCB_IncomingBoxTitle(sprite: *mut Sprite) {
-    if (*sprite).data[sIncomingDelay] != 0 {
-        (*sprite).data[sIncomingDelay] -= 1;
+pub(crate) fn SpriteCB_IncomingBoxTitle(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sIncomingDelay]) != 0 {
+        crate::gl!(sprite.data[sIncomingDelay] -= 1);
     } else if ({
-        (*sprite).x += (*sprite).data[0];
-        (*sprite).x
-    }) == (*sprite).data[sIncomingX]
+        crate::gl!(sprite.x += crate::gl!(sprite.data[0]));
+        crate::gl!(sprite.x)
+    }) == crate::gl!(sprite.data[sIncomingX])
     {
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_OutgoingBoxTitle(sprite: *mut Sprite) {
-    if (*sprite).data[sOutgoingDelay] != 0 {
-        (*sprite).data[sOutgoingDelay] -= 1;
+pub(crate) fn SpriteCB_OutgoingBoxTitle(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sOutgoingDelay]) != 0 {
+        crate::gl!(sprite.data[sOutgoingDelay] -= 1);
     } else {
-        (*sprite).x += (*sprite).data[0];
-        (*sprite).data[sOutgoingX] = (*sprite).x + (*sprite).x2;
-        if (*sprite).data[sOutgoingX] < 64 || (*sprite).data[sOutgoingX] > 256 {
+        crate::gl!(sprite.x += crate::gl!(sprite.data[0]));
+        crate::gl!(sprite.data[sOutgoingX] = crate::gl!(sprite.x) + crate::gl!(sprite.x2));
+        if crate::gl!(sprite.data[sOutgoingX]) < 64 || crate::gl!(sprite.data[sOutgoingX]) > 256 {
             DestroySprite(sprite);
         }
     }
 }
-unsafe fn CycleBoxTitleColor() {
+fn CycleBoxTitleColor() {
     let boxId: u8 = StorageGetCurrentBox();
     let wallpaperId: u8 = GetBoxWallpaper(boxId);
-    if (*crate::gl!(sStorage)).boxTitleCycleId == 0 {
+    if crate::gl!((sStorage.r()).boxTitleCycleId) == 0 {
         CpuSet(
-            sBoxTitleColors[wallpaperId].as_ptr().cast_mut() as *mut c_void,
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[(*crate::gl!(sStorage)).boxTitlePalOffset] as *mut c_void,
+            crate::global::Link::first(&sBoxTitleColors[wallpaperId]).cast(),
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[crate::gl!((sStorage.r()).boxTitlePalOffset)])).cast(),
             2,
         );
     } else {
         CpuSet(
-            sBoxTitleColors[wallpaperId].as_ptr().cast_mut() as *mut c_void,
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[(*crate::gl!(sStorage)).boxTitleAltPalOffset]
-                as *mut c_void,
+            crate::global::Link::first(&sBoxTitleColors[wallpaperId]).cast(),
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[crate::gl!((sStorage.r()).boxTitleAltPalOffset)])).cast(),
             2,
         );
     }
 }
-unsafe fn GetBoxTitleBaseX(string: *mut u8) -> i16 {
+fn GetBoxTitleBaseX(string: crate::global::Loan<'_, u8>) -> i16 {
     176 - (GetStringWidth(FONT_NORMAL, string, 0) / 2) as i16
 }
-unsafe fn CreateBoxScrollArrows() {
-    LoadSpriteSheet((&raw const *sSpriteSheet_Arrow).cast_mut());
+fn CreateBoxScrollArrows() {
+    LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Arrow).link());
     for i in 0..2u16 {
         let spriteId: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_Arrow).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Arrow),
             92 + i as i16 * 136,
             28,
             22,
         );
         if spriteId != MAX_SPRITES {
-            let sprite: *mut Sprite = crate::gl!(&raw gSprites[spriteId]);
+            let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
             StartSpriteAnim(sprite, i as u8);
-            (*sprite).data[3] = (if i == 0 { -1 } else { 1 }) as i16;
-            (*crate::gl!(sStorage)).arrowSprites[i] = sprite;
+            crate::gl!(sprite.data[3] = (if i == 0 { -1 } else { 1 }) as i16);
+            crate::gl!((sStorage.r()).arrowSprites[i] = crate::global::Loan::to(sprite));
         }
     }
     if IsCursorOnBoxTitle() != 0 {
         AnimateBoxScrollArrows(TRUE);
     }
 }
-unsafe fn StartBoxScrollArrowsSlide(direction: i8) {
+fn StartBoxScrollArrowsSlide(direction: i8) {
     for i in 0..2u16 {
-        (*(*crate::gl!(sStorage)).arrowSprites[i]).x2 = 0;
-        (*(*crate::gl!(sStorage)).arrowSprites[i]).data[sState] = 2;
+        (*crate::gl!((sStorage.r()).arrowSprites[i])).x2 = 0;
+        (*crate::gl!((sStorage.r()).arrowSprites[i])).data[sState] = 2;
     }
     if direction < 0 {
-        (*(*crate::gl!(sStorage)).arrowSprites[0]).data[sTimer] = 29;
-        (*(*crate::gl!(sStorage)).arrowSprites[1]).data[sTimer] = 5;
-        (*(*crate::gl!(sStorage)).arrowSprites[0]).data[2] = 72;
-        (*(*crate::gl!(sStorage)).arrowSprites[1]).data[2] = 72;
+        (*crate::gl!((sStorage.r()).arrowSprites[0])).data[sTimer] = 29;
+        (*crate::gl!((sStorage.r()).arrowSprites[1])).data[sTimer] = 5;
+        (*crate::gl!((sStorage.r()).arrowSprites[0])).data[2] = 72;
+        (*crate::gl!((sStorage.r()).arrowSprites[1])).data[2] = 72;
     } else {
-        (*(*crate::gl!(sStorage)).arrowSprites[0]).data[sTimer] = 5;
-        (*(*crate::gl!(sStorage)).arrowSprites[1]).data[sTimer] = 29;
-        (*(*crate::gl!(sStorage)).arrowSprites[0]).data[2] = 248;
-        (*(*crate::gl!(sStorage)).arrowSprites[1]).data[2] = 248;
+        (*crate::gl!((sStorage.r()).arrowSprites[0])).data[sTimer] = 5;
+        (*crate::gl!((sStorage.r()).arrowSprites[1])).data[sTimer] = 29;
+        (*crate::gl!((sStorage.r()).arrowSprites[0])).data[2] = 248;
+        (*crate::gl!((sStorage.r()).arrowSprites[1])).data[2] = 248;
     }
-    (*(*crate::gl!(sStorage)).arrowSprites[0]).data[7] = 0;
-    (*(*crate::gl!(sStorage)).arrowSprites[1]).data[7] = 1;
+    (*crate::gl!((sStorage.r()).arrowSprites[0])).data[7] = 0;
+    (*crate::gl!((sStorage.r()).arrowSprites[1])).data[7] = 1;
 }
-unsafe fn StopBoxScrollArrowsSlide() {
+fn StopBoxScrollArrowsSlide() {
     for i in 0..2u16 {
-        (*(*crate::gl!(sStorage)).arrowSprites[i]).x = 136 * i as i16 + 92;
-        (*(*crate::gl!(sStorage)).arrowSprites[i]).x2 = 0;
-        (*(*crate::gl!(sStorage)).arrowSprites[i]).set_invisible(FALSE as u16);
+        (*crate::gl!((sStorage.r()).arrowSprites[i])).x = 136 * i as i16 + 92;
+        (*crate::gl!((sStorage.r()).arrowSprites[i])).x2 = 0;
+        (*crate::gl!((sStorage.r()).arrowSprites[i])).set_invisible(FALSE as u16);
     }
     AnimateBoxScrollArrows(TRUE);
 }
-unsafe fn AnimateBoxScrollArrows(animate: u8) {
+fn AnimateBoxScrollArrows(animate: u8) {
     if animate != 0 {
         for i in 0..2u16 {
-            (*(*crate::gl!(sStorage)).arrowSprites[i]).data[sState] = 1;
-            (*(*crate::gl!(sStorage)).arrowSprites[i]).data[sTimer] = 0;
-            (*(*crate::gl!(sStorage)).arrowSprites[i]).data[2] = 0;
-            (*(*crate::gl!(sStorage)).arrowSprites[i]).data[4] = 0;
+            (*crate::gl!((sStorage.r()).arrowSprites[i])).data[sState] = 1;
+            (*crate::gl!((sStorage.r()).arrowSprites[i])).data[sTimer] = 0;
+            (*crate::gl!((sStorage.r()).arrowSprites[i])).data[2] = 0;
+            (*crate::gl!((sStorage.r()).arrowSprites[i])).data[4] = 0;
         }
     } else {
         for i in 0..2u16 {
-            (*(*crate::gl!(sStorage)).arrowSprites[i]).data[sState] = 0;
+            (*crate::gl!((sStorage.r()).arrowSprites[i])).data[sState] = 0;
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Arrow(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_Arrow(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
-            (*sprite).x2 = 0;
+            crate::gl!(sprite.x2 = 0);
         }
         1 => {
             if ({
-                (*sprite).data[sTimer] += 1;
-                (*sprite).data[sTimer]
+                crate::gl!(sprite.data[sTimer] += 1);
+                crate::gl!(sprite.data[sTimer])
             }) > 3
             {
-                (*sprite).data[sTimer] = 0;
-                (*sprite).x2 += (*sprite).data[3];
+                crate::gl!(sprite.data[sTimer] = 0);
+                crate::gl!(sprite.x2 += crate::gl!(sprite.data[3]));
                 if ({
-                    (*sprite).data[2] += 1;
-                    (*sprite).data[2]
+                    crate::gl!(sprite.data[2] += 1);
+                    crate::gl!(sprite.data[2])
                 }) > 5
                 {
-                    (*sprite).data[2] = 0;
-                    (*sprite).x2 = 0;
+                    crate::gl!(sprite.data[2] = 0);
+                    crate::gl!(sprite.x2 = 0);
                 }
             }
         }
         2 => {
-            (*sprite).data[sState] = 3;
+            crate::gl!(sprite.data[sState] = 3);
         }
         3 => {
-            (*sprite).x -= (*crate::gl!(sStorage)).scrollSpeed;
-            if (*sprite).x <= 72 || (*sprite).x >= 248 {
-                (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.x -= crate::gl!((sStorage.r()).scrollSpeed));
+            if crate::gl!(sprite.x) <= 72 || crate::gl!(sprite.x) >= 248 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             }
             if ({
-                (*sprite).data[sTimer] -= 1;
-                (*sprite).data[sTimer]
+                crate::gl!(sprite.data[sTimer] -= 1);
+                crate::gl!(sprite.data[sTimer])
             }) == 0
             {
-                (*sprite).x = (*sprite).data[2];
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).data[sState] = 4;
+                crate::gl!(sprite.x = crate::gl!(sprite.data[2]));
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.data[sState] = 4);
             }
         }
         4 => {
-            (*sprite).x -= (*crate::gl!(sStorage)).scrollSpeed;
+            crate::gl!(sprite.x -= crate::gl!((sStorage.r()).scrollSpeed));
         }
         _ => {}
     }
 }
-unsafe fn CreateChooseBoxArrows(
+fn CreateChooseBoxArrows(
     x: u16,
     y: u16,
     mut animId: u8,
     priority: u8,
     subpriority: u8,
-) -> *mut Sprite {
+) -> crate::global::Link<Sprite> {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_Arrow).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Arrow),
         x as i16,
         y as i16,
         subpriority,
     );
     if spriteId == MAX_SPRITES {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     animId = (animId as i32 % 2) as u8;
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), animId);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_priority(priority as u16);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), animId);
+    crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-    crate::gl!(&raw gSprites[spriteId])
+    crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
 }
-unsafe fn InitCursor() {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_DEPOSIT {
+fn InitCursor() {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_DEPOSIT {
         sCursorArea.set(CURSOR_AREA_IN_BOX as i8);
     } else {
         sCursorArea.set(CURSOR_AREA_IN_PARTY);
@@ -5815,21 +6045,26 @@ unsafe fn InitCursor() {
     sAutoActionOn.set(FALSE);
     ClearSavedCursorPos();
     CreateCursorSprites();
-    (*crate::gl!(sStorage)).cursorPrevHorizPos = 1;
-    (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_NORMAL;
+    crate::gl!((sStorage.r()).cursorPrevHorizPos = 1);
+    crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_NORMAL);
     TryRefreshDisplayMon();
 }
-unsafe fn InitCursorOnReopen() {
+fn InitCursorOnReopen() {
     CreateCursorSprites();
     ReshowDisplayMon();
-    (*crate::gl!(sStorage)).cursorPrevHorizPos = 1;
-    (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_NORMAL;
+    crate::gl!((sStorage.r()).cursorPrevHorizPos = 1);
+    crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_NORMAL);
     if sIsMonBeingMoved.get() != 0 {
-        (*crate::gl!(sStorage)).movingMon = crate::gl!(sSavedMovingMon);
+        crate::gl!((sStorage.r()).movingMon = crate::gl!(sSavedMovingMon));
         CreateMovingMonIcon();
     }
 }
-unsafe fn GetCursorCoordsByPos(cursorArea: u8, cursorPosition: u8, x: *mut u16, y: *mut u16) {
+fn GetCursorCoordsByPos(
+    cursorArea: u8,
+    cursorPosition: u8,
+    mut x: crate::global::Loan<'_, u16>,
+    mut y: crate::global::Loan<'_, u16>,
+) {
     match cursorArea {
         CURSOR_AREA_IN_BOX => {
             *x = (cursorPosition as i32 % 6) as u16 * 24 + 100;
@@ -5862,13 +6097,13 @@ unsafe fn GetCursorCoordsByPos(cursorArea: u8, cursorPosition: u8, x: *mut u16, 
         _ => {}
     }
 }
-unsafe fn GetSpeciesAtCursorPosition() -> u16 {
+fn GetSpeciesAtCursorPosition() -> u16 {
     match sCursorArea.get() {
         CURSOR_AREA_IN_PARTY => {
             return GetMonData2(
                 {
                     let gl_i0 = sCursorPosition.get();
-                    crate::gl!(&raw gPlayerParty[gl_i0])
+                    crate::gl!(&gPlayerParty[gl_i0])
                 },
                 MON_DATA_SPECIES,
             ) as u16;
@@ -5885,135 +6120,169 @@ unsafe fn GetSpeciesAtCursorPosition() -> u16 {
         0
     }
 }
-unsafe fn UpdateCursorPos() -> u8 {
+fn UpdateCursorPos() -> u8 {
     let mut tmp: i16 = 0;
-    if (*crate::gl!(sStorage)).cursorMoveSteps == 0 {
-        if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).cursorMoveSteps) == 0 {
+        if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
             return FALSE;
         } else {
             return IsItemIconAnimActive();
         }
     } else if ({
-        (*crate::gl!(sStorage)).cursorMoveSteps -= 1;
-        (*crate::gl!(sStorage)).cursorMoveSteps
+        crate::gl!((sStorage.r()).cursorMoveSteps -= 1);
+        crate::gl!((sStorage.r()).cursorMoveSteps)
     }) != 0
     {
-        (*crate::gl!(sStorage)).cursorNewX += (*crate::gl!(sStorage)).cursorSpeedX as i32;
-        (*crate::gl!(sStorage)).cursorNewY += (*crate::gl!(sStorage)).cursorSpeedY as i32;
-        (*(*crate::gl!(sStorage)).cursorSprite).x =
-            ((*crate::gl!(sStorage)).cursorNewX >> 8) as i16;
-        (*(*crate::gl!(sStorage)).cursorSprite).y =
-            ((*crate::gl!(sStorage)).cursorNewY >> 8) as i16;
-        if (*(*crate::gl!(sStorage)).cursorSprite).x > 256 {
-            tmp = (*(*crate::gl!(sStorage)).cursorSprite).x - 256;
-            (*(*crate::gl!(sStorage)).cursorSprite).x = tmp + 64;
+        crate::gl!((sStorage.r()).cursorNewX += crate::gl!((sStorage.r()).cursorSpeedX) as i32);
+        crate::gl!((sStorage.r()).cursorNewY += crate::gl!((sStorage.r()).cursorSpeedY) as i32);
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r()).x =
+                (crate::gl!((sStorage.r()).cursorNewX) >> 8) as i16
+        );
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r()).y =
+                (crate::gl!((sStorage.r()).cursorNewY) >> 8) as i16
+        );
+        if crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) > 256 {
+            tmp = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) - 256;
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x = tmp + 64);
         }
-        if (*(*crate::gl!(sStorage)).cursorSprite).x < 64 {
-            tmp = 64 - (*(*crate::gl!(sStorage)).cursorSprite).x;
-            (*(*crate::gl!(sStorage)).cursorSprite).x = 256 - tmp;
+        if crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) < 64 {
+            tmp = 64 - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x);
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x = 256 - tmp);
         }
-        if (*(*crate::gl!(sStorage)).cursorSprite).y > 176 {
-            tmp = (*(*crate::gl!(sStorage)).cursorSprite).y - 176;
-            (*(*crate::gl!(sStorage)).cursorSprite).y = tmp - 16;
+        if crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) > 176 {
+            tmp = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) - 176;
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y = tmp - 16);
         }
-        if (*(*crate::gl!(sStorage)).cursorSprite).y < -16 {
-            tmp = -16 - (*(*crate::gl!(sStorage)).cursorSprite).y;
-            (*(*crate::gl!(sStorage)).cursorSprite).y = 176 - tmp;
+        if crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) < -16 {
+            tmp = -16 - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y);
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y = 176 - tmp);
         }
-        if (*crate::gl!(sStorage)).cursorFlipTimer != 0
+        if crate::gl!((sStorage.r()).cursorFlipTimer) != 0
             && ({
-                (*crate::gl!(sStorage)).cursorFlipTimer -= 1;
-                (*crate::gl!(sStorage)).cursorFlipTimer
+                crate::gl!((sStorage.r()).cursorFlipTimer -= 1);
+                crate::gl!((sStorage.r()).cursorFlipTimer)
             }) == 0
         {
-            (*(*crate::gl!(sStorage)).cursorSprite).set_vFlip(
-                ((*(*crate::gl!(sStorage)).cursorSprite).vFlip() == FALSE as u16) as u16,
-            );
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).set_vFlip(
+                (crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).vFlip()) == FALSE as u16)
+                    as u16,
+            ));
         }
     } else {
-        (*(*crate::gl!(sStorage)).cursorSprite).x = (*crate::gl!(sStorage)).cursorTargetX;
-        (*(*crate::gl!(sStorage)).cursorSprite).y = (*crate::gl!(sStorage)).cursorTargetY;
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r()).x =
+                crate::gl!((sStorage.r()).cursorTargetX)
+        );
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r()).y =
+                crate::gl!((sStorage.r()).cursorTargetY)
+        );
         DoCursorNewPosUpdate();
     }
     TRUE
 }
-unsafe fn InitNewCursorPos(newCursorArea: u8, newCursorPosition: u8) {
+fn InitNewCursorPos(newCursorArea: u8, newCursorPosition: u8) {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
-    GetCursorCoordsByPos(newCursorArea, newCursorPosition, &raw mut x, &raw mut y);
-    (*crate::gl!(sStorage)).newCursorArea = newCursorArea;
-    (*crate::gl!(sStorage)).newCursorPosition = newCursorPosition;
-    (*crate::gl!(sStorage)).cursorTargetX = x as i16;
-    (*crate::gl!(sStorage)).cursorTargetY = y as i16;
+    GetCursorCoordsByPos(
+        newCursorArea,
+        newCursorPosition,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    crate::gl!((sStorage.r()).newCursorArea = newCursorArea);
+    crate::gl!((sStorage.r()).newCursorPosition = newCursorPosition);
+    crate::gl!((sStorage.r()).cursorTargetX = x as i16);
+    crate::gl!((sStorage.r()).cursorTargetY = y as i16);
 }
-unsafe fn InitCursorMove() {
+fn InitCursorMove() {
     let mut yDistance: i32 = 0;
     let mut xDistance: i32 = 0;
-    if (*crate::gl!(sStorage)).cursorVerticalWrap != 0
-        || (*crate::gl!(sStorage)).cursorHorizontalWrap != 0
+    if crate::gl!((sStorage.r()).cursorVerticalWrap) != 0
+        || crate::gl!((sStorage.r()).cursorHorizontalWrap) != 0
     {
-        (*crate::gl!(sStorage)).cursorMoveSteps = 12;
+        crate::gl!((sStorage.r()).cursorMoveSteps = 12);
     } else {
-        (*crate::gl!(sStorage)).cursorMoveSteps = 6;
+        crate::gl!((sStorage.r()).cursorMoveSteps = 6);
     }
-    if (*crate::gl!(sStorage)).cursorFlipTimer != 0 {
-        (*crate::gl!(sStorage)).cursorFlipTimer =
-            ((*crate::gl!(sStorage)).cursorMoveSteps >> 1) as u8;
+    if crate::gl!((sStorage.r()).cursorFlipTimer) != 0 {
+        crate::gl!(
+            (sStorage.r()).cursorFlipTimer =
+                (crate::gl!((sStorage.r()).cursorMoveSteps) >> 1) as u8
+        );
     }
-    match (*crate::gl!(sStorage)).cursorVerticalWrap {
+    match crate::gl!((sStorage.r()).cursorVerticalWrap) {
         -1 => {
-            yDistance = (*crate::gl!(sStorage)).cursorTargetY as i32
+            yDistance = crate::gl!((sStorage.r()).cursorTargetY) as i32
                 - 192
-                - (*(*crate::gl!(sStorage)).cursorSprite).y as i32;
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) as i32;
         }
         1 => {
-            yDistance = (*crate::gl!(sStorage)).cursorTargetY as i32 + 192
-                - (*(*crate::gl!(sStorage)).cursorSprite).y as i32;
+            yDistance = crate::gl!((sStorage.r()).cursorTargetY) as i32 + 192
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) as i32;
         }
         _ => {
-            yDistance = (*crate::gl!(sStorage)).cursorTargetY as i32
-                - (*(*crate::gl!(sStorage)).cursorSprite).y as i32;
+            yDistance = crate::gl!((sStorage.r()).cursorTargetY) as i32
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) as i32;
         }
     }
-    match (*crate::gl!(sStorage)).cursorHorizontalWrap {
+    match crate::gl!((sStorage.r()).cursorHorizontalWrap) {
         -1 => {
-            xDistance = (*crate::gl!(sStorage)).cursorTargetX as i32
+            xDistance = crate::gl!((sStorage.r()).cursorTargetX) as i32
                 - 192
-                - (*(*crate::gl!(sStorage)).cursorSprite).x as i32;
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) as i32;
         }
         1 => {
-            xDistance = (*crate::gl!(sStorage)).cursorTargetX as i32 + 192
-                - (*(*crate::gl!(sStorage)).cursorSprite).x as i32;
+            xDistance = crate::gl!((sStorage.r()).cursorTargetX) as i32 + 192
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) as i32;
         }
         _ => {
-            xDistance = (*crate::gl!(sStorage)).cursorTargetX as i32
-                - (*(*crate::gl!(sStorage)).cursorSprite).x as i32;
+            xDistance = crate::gl!((sStorage.r()).cursorTargetX) as i32
+                - crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) as i32;
         }
     }
     yDistance <<= 8;
     xDistance <<= 8;
-    (*crate::gl!(sStorage)).cursorSpeedX =
-        div_i32(xDistance, (*crate::gl!(sStorage)).cursorMoveSteps as i32) as u32;
-    (*crate::gl!(sStorage)).cursorSpeedY =
-        div_i32(yDistance, (*crate::gl!(sStorage)).cursorMoveSteps as i32) as u32;
-    (*crate::gl!(sStorage)).cursorNewX = ((*(*crate::gl!(sStorage)).cursorSprite).x as i32) << 8;
-    (*crate::gl!(sStorage)).cursorNewY = ((*(*crate::gl!(sStorage)).cursorSprite).y as i32) << 8;
+    crate::gl!(
+        (sStorage.r()).cursorSpeedX =
+            div_i32(xDistance, crate::gl!((sStorage.r()).cursorMoveSteps) as i32) as u32
+    );
+    crate::gl!(
+        (sStorage.r()).cursorSpeedY =
+            div_i32(yDistance, crate::gl!((sStorage.r()).cursorMoveSteps) as i32) as u32
+    );
+    crate::gl!(
+        (sStorage.r()).cursorNewX =
+            (crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) as i32) << 8
+    );
+    crate::gl!(
+        (sStorage.r()).cursorNewY =
+            (crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) as i32) << 8
+    );
 }
-unsafe fn SetCursorPosition(newCursorArea: u8, newCursorPosition: u8) {
+fn SetCursorPosition(newCursorArea: u8, newCursorPosition: u8) {
     InitNewCursorPos(newCursorArea, newCursorPosition);
     InitCursorMove();
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-        if (*crate::gl!(sStorage)).inBoxMovingMode == MOVE_MODE_NORMAL
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+        if crate::gl!((sStorage.r()).inBoxMovingMode) == MOVE_MODE_NORMAL
             && sIsMonBeingMoved.get() == 0
         {
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_STILL);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_STILL,
+            );
         }
     } else {
         if IsMovingItem() == 0 {
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_STILL);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_STILL,
+            );
         }
     }
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
             TryHideItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition.get() as u8);
         } else if sCursorArea.get() == CURSOR_AREA_IN_PARTY {
@@ -6026,23 +6295,35 @@ unsafe fn SetCursorPosition(newCursorArea: u8, newCursorPosition: u8) {
         }
     }
     if newCursorArea == CURSOR_AREA_IN_PARTY as u8 && sCursorArea.get() != CURSOR_AREA_IN_PARTY {
-        (*crate::gl!(sStorage)).cursorPrevHorizPos = 1;
-        (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(TRUE as u16);
+        crate::gl!((sStorage.r()).cursorPrevHorizPos = 1);
+        (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(TRUE as u16);
     }
     match newCursorArea {
         1 | CURSOR_AREA_BOX_TITLE | 3 => {
-            (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(1);
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(TRUE as u16);
-            (*(*crate::gl!(sStorage)).cursorShadowSprite)
+            crate::gl!(
+                (crate::gl!((sStorage.r()).cursorSprite).r())
+                    .oam
+                    .set_priority(1)
+            );
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(TRUE as u16);
+            (*crate::gl!((sStorage.r()).cursorShadowSprite))
                 .oam
                 .set_priority(1);
         }
         CURSOR_AREA_IN_BOX => {
-            if (*crate::gl!(sStorage)).inBoxMovingMode != MOVE_MODE_NORMAL {
-                (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(0);
-                (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(TRUE as u16);
+            if crate::gl!((sStorage.r()).inBoxMovingMode) != MOVE_MODE_NORMAL {
+                crate::gl!(
+                    (crate::gl!((sStorage.r()).cursorSprite).r())
+                        .oam
+                        .set_priority(0)
+                );
+                (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(TRUE as u16);
             } else {
-                (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(2);
+                crate::gl!(
+                    (crate::gl!((sStorage.r()).cursorSprite).r())
+                        .oam
+                        .set_priority(2)
+                );
                 if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 && sIsMonBeingMoved.get() != 0 {
                     SetMovingMonPriority(2);
                 }
@@ -6051,18 +6332,24 @@ unsafe fn SetCursorPosition(newCursorArea: u8, newCursorPosition: u8) {
         _ => {}
     }
 }
-unsafe fn DoCursorNewPosUpdate() {
-    sCursorArea.set((*crate::gl!(sStorage)).newCursorArea as i8);
-    sCursorPosition.set((*crate::gl!(sStorage)).newCursorPosition as i8);
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
-        if (*crate::gl!(sStorage)).inBoxMovingMode == MOVE_MODE_NORMAL
+fn DoCursorNewPosUpdate() {
+    sCursorArea.set(crate::gl!((sStorage.r()).newCursorArea) as i8);
+    sCursorPosition.set(crate::gl!((sStorage.r()).newCursorPosition) as i8);
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
+        if crate::gl!((sStorage.r()).inBoxMovingMode) == MOVE_MODE_NORMAL
             && sIsMonBeingMoved.get() == 0
         {
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_BOUNCE);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_BOUNCE,
+            );
         }
     } else {
         if IsMovingItem() == 0 {
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_BOUNCE);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_BOUNCE,
+            );
         }
     }
     TryRefreshDisplayMon();
@@ -6074,22 +6361,26 @@ unsafe fn DoCursorNewPosUpdate() {
             AnimateBoxScrollArrows(TRUE);
         }
         CURSOR_AREA_IN_PARTY => {
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).subpriority = 13;
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).subpriority = 13;
             SetMovingMonPriority(1);
         }
-        0 if (*crate::gl!(sStorage)).inBoxMovingMode == MOVE_MODE_NORMAL => {
-            (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(1);
-            (*(*crate::gl!(sStorage)).cursorShadowSprite)
+        0 if crate::gl!((sStorage.r()).inBoxMovingMode) == MOVE_MODE_NORMAL => {
+            crate::gl!(
+                (crate::gl!((sStorage.r()).cursorSprite).r())
+                    .oam
+                    .set_priority(1)
+            );
+            (*crate::gl!((sStorage.r()).cursorShadowSprite))
                 .oam
                 .set_priority(2);
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).subpriority = 21;
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(FALSE as u16);
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).subpriority = 21;
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(FALSE as u16);
             SetMovingMonPriority(2);
         }
         _ => {}
     }
 }
-unsafe fn SetCursorInParty() {
+fn SetCursorInParty() {
     let mut partyCount: u8 = 0;
     if sIsMonBeingMoved.get() == 0 {
         partyCount = 0;
@@ -6099,12 +6390,12 @@ unsafe fn SetCursorInParty() {
             partyCount = 5;
         }
     }
-    if (*(*crate::gl!(sStorage)).cursorSprite).vFlip() != 0 {
-        (*crate::gl!(sStorage)).cursorFlipTimer = 1;
+    if crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).vFlip()) != 0 {
+        crate::gl!((sStorage.r()).cursorFlipTimer = 1);
     }
     SetCursorPosition(CURSOR_AREA_IN_PARTY as u8, partyCount);
 }
-unsafe fn SetCursorBoxPosition(cursorBoxPosition: u8) {
+fn SetCursorBoxPosition(cursorBoxPosition: u8) {
     SetCursorPosition(CURSOR_AREA_IN_BOX, cursorBoxPosition);
 }
 fn ClearSavedCursorPos() {
@@ -6116,42 +6407,46 @@ fn SaveCursorPos() {
 fn GetSavedCursorPos() -> u8 {
     sSavedCursorPosition.get()
 }
-unsafe fn InitMonPlaceChange(r#type: u8) {
-    (*crate::gl!(sStorage)).monPlaceChangeFunc = placeChangeFuncs_10[r#type];
-    (*crate::gl!(sStorage)).monPlaceChangeState = 0;
+fn InitMonPlaceChange(r#type: u8) {
+    crate::gl!((sStorage.r()).monPlaceChangeFunc = placeChangeFuncs_10[r#type]);
+    crate::gl!((sStorage.r()).monPlaceChangeState = 0);
 }
-unsafe fn InitMultiMonPlaceChange(up: u8) {
+fn InitMultiMonPlaceChange(up: u8) {
     if up == 0 {
-        (*crate::gl!(sStorage)).monPlaceChangeFunc = Some(MultiMonPlaceChange_Down);
+        crate::gl!((sStorage.r()).monPlaceChangeFunc = Some(MultiMonPlaceChange_Down));
     } else {
-        (*crate::gl!(sStorage)).monPlaceChangeFunc = Some(MultiMonPlaceChange_Up);
+        crate::gl!((sStorage.r()).monPlaceChangeFunc = Some(MultiMonPlaceChange_Up));
     }
-    (*crate::gl!(sStorage)).monPlaceChangeState = 0;
+    crate::gl!((sStorage.r()).monPlaceChangeState = 0);
 }
-unsafe fn DoMonPlaceChange() -> u8 {
-    (*crate::gl!(sStorage))
-        .monPlaceChangeFunc
-        .unwrap_unchecked()()
+fn DoMonPlaceChange() -> u8 {
+    crate::gl!((sStorage.r()).monPlaceChangeFunc).unwrap_or_else(|| crate::c::missing())()
 }
-pub(crate) unsafe fn MonPlaceChange_Grab() -> u8 {
-    match (*crate::gl!(sStorage)).monPlaceChangeState {
+pub(crate) fn MonPlaceChange_Grab() -> u8 {
+    match crate::gl!((sStorage.r()).monPlaceChangeState) {
         0 => {
             if sIsMonBeingMoved.get() != 0 {
                 return FALSE;
             }
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_OPEN);
-            (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_OPEN,
+            );
+            crate::gl!((sStorage.r()).monPlaceChangeState += 1);
         }
         1 => {
             if MonPlaceChange_CursorDown() == 0 {
-                StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_FIST);
+                StartSpriteAnim(
+                    crate::gl!((sStorage.r()).cursorSprite).r(),
+                    CURSOR_ANIM_FIST,
+                );
                 MoveMon();
-                (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+                crate::gl!((sStorage.r()).monPlaceChangeState += 1);
             }
         }
         2 => {
             if MonPlaceChange_CursorUp() == 0 {
-                (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+                crate::gl!((sStorage.r()).monPlaceChangeState += 1);
             }
         }
         3 => {
@@ -6161,19 +6456,25 @@ pub(crate) unsafe fn MonPlaceChange_Grab() -> u8 {
     }
     TRUE
 }
-pub(crate) unsafe fn MonPlaceChange_Place() -> u8 {
-    match (*crate::gl!(sStorage)).monPlaceChangeState {
+pub(crate) fn MonPlaceChange_Place() -> u8 {
+    match crate::gl!((sStorage.r()).monPlaceChangeState) {
         0 => {
             if MonPlaceChange_CursorDown() == 0 {
-                StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_OPEN);
+                StartSpriteAnim(
+                    crate::gl!((sStorage.r()).cursorSprite).r(),
+                    CURSOR_ANIM_OPEN,
+                );
                 PlaceMon();
-                (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+                crate::gl!((sStorage.r()).monPlaceChangeState += 1);
             }
         }
         1 => {
             if MonPlaceChange_CursorUp() == 0 {
-                StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_BOUNCE);
-                (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+                StartSpriteAnim(
+                    crate::gl!((sStorage.r()).cursorSprite).r(),
+                    CURSOR_ANIM_BOUNCE,
+                );
+                crate::gl!((sStorage.r()).monPlaceChangeState += 1);
             }
         }
         2 => {
@@ -6183,35 +6484,41 @@ pub(crate) unsafe fn MonPlaceChange_Place() -> u8 {
     }
     TRUE
 }
-pub(crate) unsafe fn MonPlaceChange_Shift() -> u8 {
-    match (*crate::gl!(sStorage)).monPlaceChangeState {
+pub(crate) fn MonPlaceChange_Shift() -> u8 {
+    match crate::gl!((sStorage.r()).monPlaceChangeState) {
         0 => {
             match sCursorArea.get() {
                 CURSOR_AREA_IN_PARTY => {
-                    (*crate::gl!(sStorage)).shiftBoxId = TOTAL_BOXES_COUNT;
+                    crate::gl!((sStorage.r()).shiftBoxId = TOTAL_BOXES_COUNT);
                 }
                 0 => {
-                    (*crate::gl!(sStorage)).shiftBoxId = StorageGetCurrentBox();
+                    crate::gl!((sStorage.r()).shiftBoxId = StorageGetCurrentBox());
                 }
                 _ => {
                     return FALSE;
                 }
             }
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_OPEN);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_OPEN,
+            );
             SaveMonSpriteAtPos(
-                (*crate::gl!(sStorage)).shiftBoxId,
+                crate::gl!((sStorage.r()).shiftBoxId),
                 sCursorPosition.get() as u8,
             );
-            (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+            crate::gl!((sStorage.r()).monPlaceChangeState += 1);
         }
         1 => {
             if MoveShiftingMons() == 0 {
-                StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_FIST);
+                StartSpriteAnim(
+                    crate::gl!((sStorage.r()).cursorSprite).r(),
+                    CURSOR_ANIM_FIST,
+                );
                 SetShiftedMonData(
-                    (*crate::gl!(sStorage)).shiftBoxId,
+                    crate::gl!((sStorage.r()).shiftBoxId),
                     sCursorPosition.get() as u8,
                 );
-                (*crate::gl!(sStorage)).monPlaceChangeState += 1;
+                crate::gl!((sStorage.r()).monPlaceChangeState += 1);
             }
         }
         2 => {
@@ -6221,45 +6528,45 @@ pub(crate) unsafe fn MonPlaceChange_Shift() -> u8 {
     }
     TRUE
 }
-pub(crate) unsafe fn MultiMonPlaceChange_Down() -> u8 {
+pub(crate) fn MultiMonPlaceChange_Down() -> u8 {
     MonPlaceChange_CursorDown()
 }
-pub(crate) unsafe fn MultiMonPlaceChange_Up() -> u8 {
+pub(crate) fn MultiMonPlaceChange_Up() -> u8 {
     MonPlaceChange_CursorUp()
 }
-unsafe fn MonPlaceChange_CursorDown() -> u8 {
-    match (*(*crate::gl!(sStorage)).cursorSprite).y2 {
+fn MonPlaceChange_CursorDown() -> u8 {
+    match crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2) {
         0 => {
-            (*(*crate::gl!(sStorage)).cursorSprite).y2 += 1;
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2 += 1);
         }
         8 => {
             return FALSE;
         }
         _ => {
-            (*(*crate::gl!(sStorage)).cursorSprite).y2 += 1;
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2 += 1);
         }
     }
     TRUE
 }
-unsafe fn MonPlaceChange_CursorUp() -> u8 {
-    match (*(*crate::gl!(sStorage)).cursorSprite).y2 {
+fn MonPlaceChange_CursorUp() -> u8 {
+    match crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2) {
         0 => {
             return FALSE;
         }
         _ => {
-            (*(*crate::gl!(sStorage)).cursorSprite).y2 -= 1;
+            crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2 -= 1);
         }
     }
     TRUE
 }
-unsafe fn MoveMon() {
+fn MoveMon() {
     match sCursorArea.get() {
         CURSOR_AREA_IN_PARTY => {
             SetMovingMonData(TOTAL_BOXES_COUNT, sCursorPosition.get() as u8);
             SetMovingMonSprite(MODE_PARTY, sCursorPosition.get() as u8);
         }
         0 => {
-            if (*crate::gl!(sStorage)).inBoxMovingMode == MOVE_MODE_NORMAL {
+            if crate::gl!((sStorage.r()).inBoxMovingMode) == MOVE_MODE_NORMAL {
                 SetMovingMonData(StorageGetCurrentBox(), sCursorPosition.get() as u8);
                 SetMovingMonSprite(MODE_BOX, sCursorPosition.get() as u8);
             }
@@ -6270,7 +6577,7 @@ unsafe fn MoveMon() {
     }
     sIsMonBeingMoved.set(TRUE);
 }
-unsafe fn PlaceMon() {
+fn PlaceMon() {
     let mut boxId: u8 = 0;
     match sCursorArea.get() {
         CURSOR_AREA_IN_PARTY => {
@@ -6288,57 +6595,55 @@ unsafe fn PlaceMon() {
     }
     sIsMonBeingMoved.set(FALSE);
 }
-unsafe fn RefreshDisplayMon() {
+fn RefreshDisplayMon() {
     TryRefreshDisplayMon();
 }
-unsafe fn SetMovingMonData(boxId: u8, position: u8) {
+fn SetMovingMonData(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        (*crate::gl!(sStorage)).movingMon = {
-            let gl_i1 = sCursorPosition.get();
-            crate::gl!(gPlayerParty[gl_i1])
-        };
+        crate::gl!(
+            (sStorage.r()).movingMon = {
+                let gl_i1 = sCursorPosition.get();
+                crate::gl!(gPlayerParty[gl_i1])
+            }
+        );
     } else {
-        BoxMonAtToMon(boxId, position, &raw mut (*crate::gl!(sStorage)).movingMon);
+        BoxMonAtToMon(boxId, position, crate::gl!(&(sStorage.r()).movingMon));
     }
     PurgeMonOrBoxMon(boxId, position);
     sMovingMonOrigBoxId.set(boxId);
     sMovingMonOrigBoxPos.set(position);
 }
-unsafe fn SetPlacedMonData(boxId: u8, position: u8) {
+fn SetPlacedMonData(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        crate::gl!(gPlayerParty[position] = (*crate::gl!(sStorage)).movingMon);
+        crate::gl!(gPlayerParty[position] = crate::gl!((sStorage.r()).movingMon));
     } else {
-        BoxMonRestorePP(&raw mut (*crate::gl!(sStorage)).movingMon.r#box);
-        SetBoxMonAt(
-            boxId,
-            position,
-            &raw mut (*crate::gl!(sStorage)).movingMon.r#box,
-        );
+        BoxMonRestorePP(crate::gl!(&(sStorage.r()).movingMon.r#box));
+        SetBoxMonAt(boxId, position, crate::gl!(&(sStorage.r()).movingMon.r#box));
     }
 }
-unsafe fn PurgeMonOrBoxMon(boxId: u8, position: u8) {
+fn PurgeMonOrBoxMon(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        ZeroMonData(crate::gl!(&raw gPlayerParty[position]));
+        ZeroMonData(crate::gl!(&gPlayerParty[position]));
     } else {
         ZeroBoxMonAt(boxId, position);
     }
 }
-unsafe fn SetShiftedMonData(boxId: u8, position: u8) {
+fn SetShiftedMonData(boxId: u8, position: u8) {
     if boxId == TOTAL_BOXES_COUNT {
-        (*crate::gl!(sStorage)).tempMon = crate::gl!(gPlayerParty[position]);
+        crate::gl!((sStorage.r()).tempMon = crate::gl!(gPlayerParty[position]));
     } else {
-        BoxMonAtToMon(boxId, position, &raw mut (*crate::gl!(sStorage)).tempMon);
+        BoxMonAtToMon(boxId, position, crate::gl!(&(sStorage.r()).tempMon));
     }
     SetPlacedMonData(boxId, position);
-    (*crate::gl!(sStorage)).movingMon = (*crate::gl!(sStorage)).tempMon;
+    crate::gl!((sStorage.r()).movingMon = crate::gl!((sStorage.r()).tempMon));
     SetDisplayMonData(
-        &raw mut (*crate::gl!(sStorage)).movingMon as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingMon)).cast(),
         MODE_PARTY,
     );
     sMovingMonOrigBoxId.set(boxId);
     sMovingMonOrigBoxPos.set(position);
 }
-unsafe fn TryStorePartyMonInBox(boxId: u8) -> u8 {
+fn TryStorePartyMonInBox(boxId: u8) -> u8 {
     let boxPosition: i16 = GetFirstFreeBoxSpot(boxId);
     if boxPosition == -1 {
         return FALSE;
@@ -6355,14 +6660,20 @@ unsafe fn TryStorePartyMonInBox(boxId: u8) -> u8 {
     if boxId == StorageGetCurrentBox() {
         CreateBoxMonIconAtPos(boxPosition as u8);
     }
-    StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_STILL);
+    StartSpriteAnim(
+        crate::gl!((sStorage.r()).cursorSprite).r(),
+        CURSOR_ANIM_STILL,
+    );
     TRUE
 }
-unsafe fn ResetSelectionAfterDeposit() {
-    StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_BOUNCE);
+fn ResetSelectionAfterDeposit() {
+    StartSpriteAnim(
+        crate::gl!((sStorage.r()).cursorSprite).r(),
+        CURSOR_ANIM_BOUNCE,
+    );
     TryRefreshDisplayMon();
 }
-unsafe fn InitReleaseMon() {
+fn InitReleaseMon() {
     let mut mode: u8 = 0;
     if sIsMonBeingMoved.get() != 0 {
         mode = MODE_MOVE;
@@ -6373,13 +6684,16 @@ unsafe fn InitReleaseMon() {
     }
     SetReleaseMon(mode, sCursorPosition.get() as u8);
     StringCopy(
-        (*crate::gl!(sStorage)).releaseMonName.as_mut_ptr(),
-        (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).releaseMonName[0])),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
     );
 }
-unsafe fn TryHideReleaseMon() -> u8 {
+fn TryHideReleaseMon() -> u8 {
     if TryHideReleaseMonSprite() == 0 {
-        StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_BOUNCE);
+        StartSpriteAnim(
+            crate::gl!((sStorage.r()).cursorSprite).r(),
+            CURSOR_ANIM_BOUNCE,
+        );
         return FALSE;
     } else {
         return TRUE;
@@ -6389,7 +6703,7 @@ unsafe fn TryHideReleaseMon() -> u8 {
         0
     }
 }
-unsafe fn ReleaseMon() {
+fn ReleaseMon() {
     let mut boxId: u8 = 0;
     DestroyReleaseMonIcon();
     if sIsMonBeingMoved.get() != 0 {
@@ -6404,18 +6718,21 @@ unsafe fn ReleaseMon() {
     }
     TryRefreshDisplayMon();
 }
-unsafe fn TrySetCursorFistAnim() {
+fn TrySetCursorFistAnim() {
     if sIsMonBeingMoved.get() != 0 {
-        StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_FIST);
+        StartSpriteAnim(
+            crate::gl!((sStorage.r()).cursorSprite).r(),
+            CURSOR_ANIM_FIST,
+        );
     }
 }
-unsafe fn GetRestrictedReleaseMoves(mut moves: *mut u16) {
+fn GetRestrictedReleaseMoves(mut moves: crate::global::Loan<'_, u16>) {
     for i in 0..6i32 {
         if sRestrictedReleaseMoves[i].mapGroup == MAP_GROUPS_COUNT
             || sRestrictedReleaseMoves[i].mapGroup
-                == (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup
+                == crate::gl!((crate::save_blocks::save1()).location.mapGroup)
                 && sRestrictedReleaseMoves[i].mapNum
-                    == (*crate::gl!(gSaveBlock1Ptr)).location.mapNum
+                    == crate::gl!((crate::save_blocks::save1()).location.mapNum)
         {
             *moves = sRestrictedReleaseMoves[i].r#move;
             moves = moves.at(1);
@@ -6423,56 +6740,58 @@ unsafe fn GetRestrictedReleaseMoves(mut moves: *mut u16) {
     }
     *moves = MOVES_COUNT;
 }
-unsafe fn InitCanReleaseMonVars() {
+fn InitCanReleaseMonVars() {
     if AtLeastThreeUsableMons() == 0 {
-        (*crate::gl!(sStorage)).releaseStatusResolved = TRUE;
-        (*crate::gl!(sStorage)).canReleaseMon = FALSE as i8;
+        crate::gl!((sStorage.r()).releaseStatusResolved = TRUE);
+        crate::gl!((sStorage.r()).canReleaseMon = FALSE as i8);
         return;
     }
     if sIsMonBeingMoved.get() != 0 {
-        (*crate::gl!(sStorage)).tempMon = (*crate::gl!(sStorage)).movingMon;
-        (*crate::gl!(sStorage)).releaseBoxId = -1;
-        (*crate::gl!(sStorage)).releaseBoxPos = -1;
+        crate::gl!((sStorage.r()).tempMon = crate::gl!((sStorage.r()).movingMon));
+        crate::gl!((sStorage.r()).releaseBoxId = -1);
+        crate::gl!((sStorage.r()).releaseBoxPos = -1);
     } else {
         if sCursorArea.get() == CURSOR_AREA_IN_PARTY {
-            (*crate::gl!(sStorage)).tempMon = {
-                let gl_i2 = sCursorPosition.get();
-                crate::gl!(gPlayerParty[gl_i2])
-            };
-            (*crate::gl!(sStorage)).releaseBoxId = TOTAL_BOXES_COUNT as i8;
+            crate::gl!(
+                (sStorage.r()).tempMon = {
+                    let gl_i2 = sCursorPosition.get();
+                    crate::gl!(gPlayerParty[gl_i2])
+                }
+            );
+            crate::gl!((sStorage.r()).releaseBoxId = TOTAL_BOXES_COUNT as i8);
         } else {
             BoxMonAtToMon(
                 StorageGetCurrentBox(),
                 sCursorPosition.get() as u8,
-                &raw mut (*crate::gl!(sStorage)).tempMon,
+                crate::gl!(&(sStorage.r()).tempMon),
             );
-            (*crate::gl!(sStorage)).releaseBoxId = StorageGetCurrentBox() as i8;
+            crate::gl!((sStorage.r()).releaseBoxId = StorageGetCurrentBox() as i8);
         }
-        (*crate::gl!(sStorage)).releaseBoxPos = sCursorPosition.get();
+        crate::gl!((sStorage.r()).releaseBoxPos = sCursorPosition.get());
     }
-    GetRestrictedReleaseMoves((*crate::gl!(sStorage)).restrictedMoveList.as_mut_ptr());
-    (*crate::gl!(sStorage)).restrictedReleaseMonMoves = GetMonData3(
-        &raw mut (*crate::gl!(sStorage)).tempMon,
-        MON_DATA_KNOWN_MOVES,
-        (*crate::gl!(sStorage)).restrictedMoveList.as_mut_ptr() as *mut u8,
-    ) as u16;
-    if (*crate::gl!(sStorage)).restrictedReleaseMonMoves != 0 {
-        (*crate::gl!(sStorage)).releaseStatusResolved = FALSE;
+    GetRestrictedReleaseMoves(crate::global::Loan::to(crate::gl!(
+        &(sStorage.r()).restrictedMoveList[0]
+    )));
+    crate::gl!(
+        (sStorage.r()).restrictedReleaseMonMoves = GetMonData3(
+            crate::gl!(&(sStorage.r()).tempMon),
+            MON_DATA_KNOWN_MOVES,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).restrictedMoveList[0])).cast(),
+        ) as u16
+    );
+    if crate::gl!((sStorage.r()).restrictedReleaseMonMoves) != 0 {
+        crate::gl!((sStorage.r()).releaseStatusResolved = FALSE);
     } else {
-        (*crate::gl!(sStorage)).releaseStatusResolved = TRUE;
-        (*crate::gl!(sStorage)).canReleaseMon = TRUE as i8;
+        crate::gl!((sStorage.r()).releaseStatusResolved = TRUE);
+        crate::gl!((sStorage.r()).canReleaseMon = TRUE as i8);
     }
-    (*crate::gl!(sStorage)).releaseCheckState = 0;
+    crate::gl!((sStorage.r()).releaseCheckState = 0);
 }
-unsafe fn AtLeastThreeUsableMons() -> u32 {
+fn AtLeastThreeUsableMons() -> u32 {
     let mut count: i32 = (sIsMonBeingMoved.get() != FALSE) as i32;
     let mut j: i32 = 0;
     while j < PARTY_SIZE {
-        if GetMonData2(
-            crate::gl!(&raw gPlayerParty[j]),
-            MON_DATA_SANITY_HAS_SPECIES,
-        ) != 0
-        {
+        if GetMonData2(crate::gl!(&gPlayerParty[j]), MON_DATA_SANITY_HAS_SPECIES) != 0 {
             count += 1;
         }
         j += 1;
@@ -6494,69 +6813,70 @@ unsafe fn AtLeastThreeUsableMons() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn RunCanReleaseMon() -> i8 {
+fn RunCanReleaseMon() -> i8 {
     let mut knownMoves: u16 = 0;
-    if (*crate::gl!(sStorage)).releaseStatusResolved != 0 {
-        return (*crate::gl!(sStorage)).canReleaseMon;
+    if crate::gl!((sStorage.r()).releaseStatusResolved) != 0 {
+        return crate::gl!((sStorage.r()).canReleaseMon);
     }
-    match (*crate::gl!(sStorage)).releaseCheckState {
+    match crate::gl!((sStorage.r()).releaseCheckState) {
         0 => {
             for i in 0..(PARTY_SIZE as u16) {
-                if (*crate::gl!(sStorage)).releaseBoxId != TOTAL_BOXES_COUNT as i8
-                    || (*crate::gl!(sStorage)).releaseBoxPos as i32 != i as i32
+                if crate::gl!((sStorage.r()).releaseBoxId) != TOTAL_BOXES_COUNT as i8
+                    || crate::gl!((sStorage.r()).releaseBoxPos) as i32 != i as i32
                 {
                     knownMoves = GetMonData3(
-                        crate::gl!(&raw gPlayerParty[i]),
+                        crate::gl!(&gPlayerParty[i]),
                         MON_DATA_KNOWN_MOVES,
-                        (*crate::gl!(sStorage)).restrictedMoveList.as_mut_ptr() as *mut u8,
+                        crate::global::Loan::to(crate::gl!(&(sStorage.r()).restrictedMoveList[0]))
+                            .cast(),
                     ) as u16;
-                    (*crate::gl!(sStorage)).restrictedReleaseMonMoves &= !knownMoves;
+                    crate::gl!((sStorage.r()).restrictedReleaseMonMoves &= !knownMoves);
                 }
             }
-            if (*crate::gl!(sStorage)).restrictedReleaseMonMoves == 0 {
-                (*crate::gl!(sStorage)).releaseStatusResolved = TRUE;
-                (*crate::gl!(sStorage)).canReleaseMon = TRUE as i8;
+            if crate::gl!((sStorage.r()).restrictedReleaseMonMoves) == 0 {
+                crate::gl!((sStorage.r()).releaseStatusResolved = TRUE);
+                crate::gl!((sStorage.r()).canReleaseMon = TRUE as i8);
             } else {
-                (*crate::gl!(sStorage)).releaseCheckBoxId = 0;
-                (*crate::gl!(sStorage)).releaseCheckBoxPos = 0;
-                (*crate::gl!(sStorage)).releaseCheckState += 1;
+                crate::gl!((sStorage.r()).releaseCheckBoxId = 0);
+                crate::gl!((sStorage.r()).releaseCheckBoxPos = 0);
+                crate::gl!((sStorage.r()).releaseCheckState += 1);
             }
         }
         1 => {
             for i in 0..(IN_BOX_COUNT as u16) {
                 knownMoves = GetAndCopyBoxMonDataAt(
-                    (*crate::gl!(sStorage)).releaseCheckBoxId as u8,
-                    (*crate::gl!(sStorage)).releaseCheckBoxPos as u8,
+                    crate::gl!((sStorage.r()).releaseCheckBoxId) as u8,
+                    crate::gl!((sStorage.r()).releaseCheckBoxPos) as u8,
                     MON_DATA_KNOWN_MOVES,
-                    (*crate::gl!(sStorage)).restrictedMoveList.as_mut_ptr() as *mut u8
-                        as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&(sStorage.r()).restrictedMoveList[0]))
+                        .cast(),
                 ) as u16;
                 if knownMoves != 0
-                    && !((*crate::gl!(sStorage)).releaseBoxId
-                        == (*crate::gl!(sStorage)).releaseCheckBoxId
-                        && (*crate::gl!(sStorage)).releaseBoxPos
-                            == (*crate::gl!(sStorage)).releaseCheckBoxPos)
+                    && !(crate::gl!((sStorage.r()).releaseBoxId)
+                        == crate::gl!((sStorage.r()).releaseCheckBoxId)
+                        && crate::gl!((sStorage.r()).releaseBoxPos)
+                            == crate::gl!((sStorage.r()).releaseCheckBoxPos))
                 {
-                    (*crate::gl!(sStorage)).restrictedReleaseMonMoves &= !knownMoves;
-                    if (*crate::gl!(sStorage)).restrictedReleaseMonMoves == 0 {
-                        (*crate::gl!(sStorage)).releaseStatusResolved = TRUE;
-                        (*crate::gl!(sStorage)).canReleaseMon = TRUE as i8;
+                    crate::gl!((sStorage.r()).restrictedReleaseMonMoves &= !knownMoves);
+                    if crate::gl!((sStorage.r()).restrictedReleaseMonMoves) == 0 {
+                        crate::gl!((sStorage.r()).releaseStatusResolved = TRUE);
+                        crate::gl!((sStorage.r()).canReleaseMon = TRUE as i8);
                         break;
                     }
                 }
                 if ({
-                    (*crate::gl!(sStorage)).releaseCheckBoxPos += 1;
-                    (*crate::gl!(sStorage)).releaseCheckBoxPos
+                    crate::gl!((sStorage.r()).releaseCheckBoxPos += 1);
+                    crate::gl!((sStorage.r()).releaseCheckBoxPos)
                 }) >= IN_BOX_COUNT as i8
                 {
-                    (*crate::gl!(sStorage)).releaseCheckBoxPos = 0;
+                    crate::gl!((sStorage.r()).releaseCheckBoxPos = 0);
                     if ({
-                        (*crate::gl!(sStorage)).releaseCheckBoxId += 1;
-                        (*crate::gl!(sStorage)).releaseCheckBoxId
+                        crate::gl!((sStorage.r()).releaseCheckBoxId += 1);
+                        crate::gl!((sStorage.r()).releaseCheckBoxId)
                     }) >= TOTAL_BOXES_COUNT as i8
                     {
-                        (*crate::gl!(sStorage)).releaseStatusResolved = TRUE;
-                        (*crate::gl!(sStorage)).canReleaseMon = FALSE as i8;
+                        crate::gl!((sStorage.r()).releaseStatusResolved = TRUE);
+                        crate::gl!((sStorage.r()).canReleaseMon = FALSE as i8);
                     }
                 }
             }
@@ -6565,40 +6885,44 @@ unsafe fn RunCanReleaseMon() -> i8 {
     }
     -1
 }
-unsafe fn SaveMovingMon() {
+fn SaveMovingMon() {
     if sIsMonBeingMoved.get() != 0 {
-        crate::gl!(sSavedMovingMon = (*crate::gl!(sStorage)).movingMon);
+        crate::gl!(sSavedMovingMon = crate::gl!((sStorage.r()).movingMon));
     }
 }
-unsafe fn LoadSavedMovingMon() {
+fn LoadSavedMovingMon() {
     if sIsMonBeingMoved.get() != 0 {
         if sMovingMonOrigBoxId.get() == TOTAL_BOXES_COUNT {
-            (*crate::gl!(sStorage)).movingMon = crate::gl!(sSavedMovingMon);
+            crate::gl!((sStorage.r()).movingMon = crate::gl!(sSavedMovingMon));
         } else {
-            (*crate::gl!(sStorage)).movingMon.r#box = crate::gl!(sSavedMovingMon.r#box);
+            crate::gl!((sStorage.r()).movingMon.r#box = crate::gl!(sSavedMovingMon.r#box));
         }
     }
 }
-unsafe fn InitSummaryScreenData() {
+fn InitSummaryScreenData() {
     if sIsMonBeingMoved.get() != 0 {
         SaveMovingMon();
-        (*crate::gl!(sStorage)).summaryMon.mon = crate::gl!(&raw sSavedMovingMon);
-        (*crate::gl!(sStorage)).summaryStartPos = 0;
-        (*crate::gl!(sStorage)).summaryMaxPos = 0;
-        (*crate::gl!(sStorage)).summaryScreenMode = SUMMARY_MODE_NORMAL;
+        crate::gl!(
+            (sStorage.r()).summaryMon.mon = crate::global::Loan::to(crate::gl!(&sSavedMovingMon))
+        );
+        crate::gl!((sStorage.r()).summaryStartPos = 0);
+        crate::gl!((sStorage.r()).summaryMaxPos = 0);
+        crate::gl!((sStorage.r()).summaryScreenMode = SUMMARY_MODE_NORMAL);
     } else if sCursorArea.get() == CURSOR_AREA_IN_PARTY {
-        (*crate::gl!(sStorage)).summaryMon.mon = (*gPlayerParty.as_ptr()).as_mut_ptr();
-        (*crate::gl!(sStorage)).summaryStartPos = sCursorPosition.get() as u8;
-        (*crate::gl!(sStorage)).summaryMaxPos = CountPartyMons() - 1;
-        (*crate::gl!(sStorage)).summaryScreenMode = SUMMARY_MODE_NORMAL;
+        crate::gl!(
+            (sStorage.r()).summaryMon.mon = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]))
+        );
+        crate::gl!((sStorage.r()).summaryStartPos = sCursorPosition.get() as u8);
+        crate::gl!((sStorage.r()).summaryMaxPos = CountPartyMons() - 1);
+        crate::gl!((sStorage.r()).summaryScreenMode = SUMMARY_MODE_NORMAL);
     } else {
-        (*crate::gl!(sStorage)).summaryMon.r#box = GetBoxedMonPtr(StorageGetCurrentBox(), 0);
-        (*crate::gl!(sStorage)).summaryStartPos = sCursorPosition.get() as u8;
-        (*crate::gl!(sStorage)).summaryMaxPos = 29;
-        (*crate::gl!(sStorage)).summaryScreenMode = SUMMARY_MODE_BOX;
+        crate::gl!((sStorage.r()).summaryMon.r#box = GetBoxedMonPtr(StorageGetCurrentBox(), 0));
+        crate::gl!((sStorage.r()).summaryStartPos = sCursorPosition.get() as u8);
+        crate::gl!((sStorage.r()).summaryMaxPos = 29);
+        crate::gl!((sStorage.r()).summaryScreenMode = SUMMARY_MODE_BOX);
     }
 }
-unsafe fn SetSelectionAfterSummaryScreen() {
+fn SetSelectionAfterSummaryScreen() {
     if sIsMonBeingMoved.get() != 0 {
         LoadSavedMovingMon();
     } else {
@@ -6606,11 +6930,11 @@ unsafe fn SetSelectionAfterSummaryScreen() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CompactPartySlots() -> i16 {
+pub fn CompactPartySlots() -> i16 {
     let mut retVal: i16 = -1;
     let mut last: u16 = 0;
     for i in 0..(PARTY_SIZE as u16) {
-        let species: u16 = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) as u16;
+        let species: u16 = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) as u16;
         if species != SPECIES_NONE {
             if i != last {
                 crate::gl!(gPlayerParty[last] = crate::gl!(gPlayerParty[i]));
@@ -6621,40 +6945,36 @@ pub unsafe fn CompactPartySlots() -> i16 {
         }
     }
     while last < PARTY_SIZE as u16 {
-        ZeroMonData(crate::gl!(&raw gPlayerParty[last]));
+        ZeroMonData(crate::gl!(&gPlayerParty[last]));
         last += 1;
     }
     retVal
 }
-unsafe fn SetMonMarkings(mut markings: u8) {
-    (*crate::gl!(sStorage)).displayMonMarkings = markings;
+fn SetMonMarkings(mut markings: u8) {
+    crate::gl!((sStorage.r()).displayMonMarkings = markings);
     if sIsMonBeingMoved.get() != 0 {
-        SetMonData(
-            &raw mut (*crate::gl!(sStorage)).movingMon,
-            MON_DATA_MARKINGS,
-            &raw mut markings as *mut c_void,
-        );
+        SetMonData(crate::gl!(&(sStorage.r()).movingMon), MON_DATA_MARKINGS, {
+            crate::global::Loan::of(&mut markings).cast()
+        });
     } else {
         if sCursorArea.get() == CURSOR_AREA_IN_PARTY {
             SetMonData(
                 {
                     let gl_i3 = sCursorPosition.get();
-                    crate::gl!(&raw gPlayerParty[gl_i3])
+                    crate::gl!(&gPlayerParty[gl_i3])
                 },
                 MON_DATA_MARKINGS,
-                &raw mut markings as *mut c_void,
+                crate::global::Loan::of(&mut markings).cast(),
             );
         }
         if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
-            SetCurrentBoxMonData(
-                sCursorPosition.get() as u8,
-                MON_DATA_MARKINGS,
-                &raw mut markings as *mut c_void,
-            );
+            SetCurrentBoxMonData(sCursorPosition.get() as u8, MON_DATA_MARKINGS, {
+                crate::global::Loan::of(&mut markings).cast()
+            });
         }
     }
 }
-unsafe fn IsRemovingLastPartyMon() -> u8 {
+fn IsRemovingLastPartyMon() -> u8 {
     if sCursorArea.get() == CURSOR_AREA_IN_PARTY
         && sIsMonBeingMoved.get() == 0
         && CountPartyAliveNonEggMonsExcept(sCursorPosition.get() as u8) == 0
@@ -6668,12 +6988,12 @@ unsafe fn IsRemovingLastPartyMon() -> u8 {
         0
     }
 }
-unsafe fn CanShiftMon() -> u8 {
+fn CanShiftMon() -> u8 {
     if sIsMonBeingMoved.get() != 0 {
         if sCursorArea.get() == CURSOR_AREA_IN_PARTY
             && CountPartyAliveNonEggMonsExcept(sCursorPosition.get() as u8) == 0
-            && ((*crate::gl!(sStorage)).displayMonIsEgg != 0
-                || GetMonData2(&raw mut (*crate::gl!(sStorage)).movingMon, MON_DATA_HP) == 0)
+            && (crate::gl!((sStorage.r()).displayMonIsEgg) != 0
+                || GetMonData2(crate::gl!(&(sStorage.r()).movingMon), MON_DATA_HP) == 0)
         {
             return FALSE;
         }
@@ -6693,8 +7013,8 @@ fn IsCursorOnCloseBox() -> u8 {
 fn IsCursorInBox() -> u8 {
     (sCursorArea.get() == CURSOR_AREA_IN_BOX as i8) as u8
 }
-unsafe fn TryRefreshDisplayMon() {
-    (*crate::gl!(sStorage)).setMosaic = (sIsMonBeingMoved.get() == FALSE) as u8;
+fn TryRefreshDisplayMon() {
+    crate::gl!((sStorage.r()).setMosaic = (sIsMonBeingMoved.get() == FALSE) as u8);
     if sIsMonBeingMoved.get() == 0 {
         'l1: {
             let sw1: i8 = sCursorArea.get();
@@ -6703,23 +7023,27 @@ unsafe fn TryRefreshDisplayMon() {
                 fall = true;
                 if sCursorPosition.get() < PARTY_SIZE as i8 {
                     SetDisplayMonData(
-                        ({
-                            let gl_i4 = sCursorPosition.get();
-                            crate::gl!(&raw gPlayerParty[gl_i4])
-                        }) as *mut c_void,
+                        {
+                            crate::global::Loan::to({
+                                let gl_i4 = sCursorPosition.get();
+                                crate::gl!(&gPlayerParty[gl_i4])
+                            })
+                            .cast()
+                        },
                         MODE_PARTY,
                     );
                     break 'l1;
                 }
             }
             if fall || sw1 == CURSOR_AREA_BUTTONS || sw1 == 2 {
-                SetDisplayMonData(null_mut(), MODE_MOVE);
+                SetDisplayMonData(crate::global::Link::NULL, MODE_MOVE);
                 break 'l1;
             }
             if sw1 == 0 {
                 SetDisplayMonData(
-                    GetBoxedMonPtr(StorageGetCurrentBox(), sCursorPosition.get() as u8)
-                        as *mut c_void,
+                    {
+                        (GetBoxedMonPtr(StorageGetCurrentBox(), sCursorPosition.get() as u8)).cast()
+                    },
                     MODE_BOX,
                 );
                 break 'l1;
@@ -6727,154 +7051,176 @@ unsafe fn TryRefreshDisplayMon() {
         }
     }
 }
-unsafe fn ReshowDisplayMon() {
+fn ReshowDisplayMon() {
     if sIsMonBeingMoved.get() != 0 {
-        SetDisplayMonData(crate::gl!(&raw sSavedMovingMon) as *mut c_void, MODE_PARTY);
+        SetDisplayMonData(
+            crate::global::Loan::to(crate::gl!(&sSavedMovingMon)).cast(),
+            MODE_PARTY,
+        );
     } else {
         TryRefreshDisplayMon();
     }
 }
-unsafe fn SetDisplayMonData(pokemon: *mut c_void, mode: u8) {
-    let mut txtPtr: *mut u8 = null_mut();
-    (*crate::gl!(sStorage)).displayMonItemId = ITEM_NONE;
+fn SetDisplayMonData(pokemon: crate::global::Loan<'_, u8>, mode: u8) {
+    let mut txtPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    crate::gl!((sStorage.r()).displayMonItemId = ITEM_NONE);
     let mut gender: u16 = MON_MALE as u16;
     let mut sanityIsBadEgg: u8 = FALSE;
     if mode == MODE_PARTY {
-        let mon: *mut Pokemon = pokemon as *mut Pokemon;
-        (*crate::gl!(sStorage)).displayMonSpecies =
-            GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) as u16;
-        if (*crate::gl!(sStorage)).displayMonSpecies != SPECIES_NONE {
+        let mon: &crate::global::Global<Pokemon> = pokemon.seen();
+        crate::gl!(
+            (sStorage.r()).displayMonSpecies = GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) as u16
+        );
+        if crate::gl!((sStorage.r()).displayMonSpecies) != SPECIES_NONE {
             sanityIsBadEgg = GetMonData2(mon, MON_DATA_SANITY_IS_BAD_EGG) as u8;
             if sanityIsBadEgg != 0 {
-                (*crate::gl!(sStorage)).displayMonIsEgg = TRUE;
+                crate::gl!((sStorage.r()).displayMonIsEgg = TRUE);
             } else {
-                (*crate::gl!(sStorage)).displayMonIsEgg = GetMonData2(mon, MON_DATA_IS_EGG) as u8;
+                crate::gl!(
+                    (sStorage.r()).displayMonIsEgg = GetMonData2(mon, MON_DATA_IS_EGG) as u8
+                );
             }
             GetMonData3(
                 mon,
                 MON_DATA_NICKNAME,
-                (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
             );
-            StringGet_Nickname((*crate::gl!(sStorage)).displayMonName.as_mut_ptr());
-            (*crate::gl!(sStorage)).displayMonLevel = GetMonData2(mon, MON_DATA_LEVEL) as u8;
-            (*crate::gl!(sStorage)).displayMonMarkings = GetMonData2(mon, MON_DATA_MARKINGS) as u8;
-            (*crate::gl!(sStorage)).displayMonPersonality = GetMonData2(mon, MON_DATA_PERSONALITY);
-            (*crate::gl!(sStorage)).displayMonPalette = GetMonFrontSpritePal(mon);
+            StringGet_Nickname(crate::global::Loan::to(crate::gl!(
+                &(sStorage.r()).displayMonName[0]
+            )));
+            crate::gl!((sStorage.r()).displayMonLevel = GetMonData2(mon, MON_DATA_LEVEL) as u8);
+            crate::gl!(
+                (sStorage.r()).displayMonMarkings = GetMonData2(mon, MON_DATA_MARKINGS) as u8
+            );
+            crate::gl!(
+                (sStorage.r()).displayMonPersonality = GetMonData2(mon, MON_DATA_PERSONALITY)
+            );
+            crate::gl!((sStorage.r()).displayMonPalette = GetMonFrontSpritePal(mon));
             gender = GetMonGender(mon) as u16;
-            (*crate::gl!(sStorage)).displayMonItemId = GetMonData2(mon, MON_DATA_HELD_ITEM) as u16;
+            crate::gl!(
+                (sStorage.r()).displayMonItemId = GetMonData2(mon, MON_DATA_HELD_ITEM) as u16
+            );
         }
     } else if mode == MODE_BOX {
-        let boxMon: *mut BoxPokemon = pokemon as *mut BoxPokemon;
-        (*crate::gl!(sStorage)).displayMonSpecies =
-            GetBoxMonData2(pokemon as *mut BoxPokemon, MON_DATA_SPECIES_OR_EGG) as u16;
-        if (*crate::gl!(sStorage)).displayMonSpecies != SPECIES_NONE {
+        let boxMon: &crate::global::Global<BoxPokemon> = pokemon.seen();
+        crate::gl!(
+            (sStorage.r()).displayMonSpecies =
+                GetBoxMonData2(pokemon.seen(), MON_DATA_SPECIES_OR_EGG) as u16
+        );
+        if crate::gl!((sStorage.r()).displayMonSpecies) != SPECIES_NONE {
             let otId: u32 = GetBoxMonData2(boxMon, MON_DATA_OT_ID);
             sanityIsBadEgg = GetBoxMonData2(boxMon, MON_DATA_SANITY_IS_BAD_EGG) as u8;
             if sanityIsBadEgg != 0 {
-                (*crate::gl!(sStorage)).displayMonIsEgg = TRUE;
+                crate::gl!((sStorage.r()).displayMonIsEgg = TRUE);
             } else {
-                (*crate::gl!(sStorage)).displayMonIsEgg =
-                    GetBoxMonData2(boxMon, MON_DATA_IS_EGG) as u8;
+                crate::gl!(
+                    (sStorage.r()).displayMonIsEgg = GetBoxMonData2(boxMon, MON_DATA_IS_EGG) as u8
+                );
             }
             GetBoxMonData3(
                 boxMon,
                 MON_DATA_NICKNAME,
-                (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
             );
-            StringGet_Nickname((*crate::gl!(sStorage)).displayMonName.as_mut_ptr());
-            (*crate::gl!(sStorage)).displayMonLevel = GetLevelFromBoxMonExp(boxMon);
-            (*crate::gl!(sStorage)).displayMonMarkings =
-                GetBoxMonData2(boxMon, MON_DATA_MARKINGS) as u8;
-            (*crate::gl!(sStorage)).displayMonPersonality =
-                GetBoxMonData2(boxMon, MON_DATA_PERSONALITY);
-            (*crate::gl!(sStorage)).displayMonPalette = GetMonSpritePalFromSpeciesAndPersonality(
-                (*crate::gl!(sStorage)).displayMonSpecies,
-                otId,
-                (*crate::gl!(sStorage)).displayMonPersonality,
+            StringGet_Nickname(crate::global::Loan::to(crate::gl!(
+                &(sStorage.r()).displayMonName[0]
+            )));
+            crate::gl!((sStorage.r()).displayMonLevel = GetLevelFromBoxMonExp(boxMon));
+            crate::gl!(
+                (sStorage.r()).displayMonMarkings = GetBoxMonData2(boxMon, MON_DATA_MARKINGS) as u8
+            );
+            crate::gl!(
+                (sStorage.r()).displayMonPersonality = GetBoxMonData2(boxMon, MON_DATA_PERSONALITY)
+            );
+            crate::gl!(
+                (sStorage.r()).displayMonPalette = GetMonSpritePalFromSpeciesAndPersonality(
+                    crate::gl!((sStorage.r()).displayMonSpecies),
+                    otId,
+                    crate::gl!((sStorage.r()).displayMonPersonality),
+                )
             );
             gender = GetGenderFromSpeciesAndPersonality(
-                (*crate::gl!(sStorage)).displayMonSpecies,
-                (*crate::gl!(sStorage)).displayMonPersonality,
+                crate::gl!((sStorage.r()).displayMonSpecies),
+                crate::gl!((sStorage.r()).displayMonPersonality),
             ) as u16;
-            (*crate::gl!(sStorage)).displayMonItemId =
-                GetBoxMonData2(boxMon, MON_DATA_HELD_ITEM) as u16;
+            crate::gl!(
+                (sStorage.r()).displayMonItemId = GetBoxMonData2(boxMon, MON_DATA_HELD_ITEM) as u16
+            );
         }
     } else {
-        (*crate::gl!(sStorage)).displayMonSpecies = SPECIES_NONE;
-        (*crate::gl!(sStorage)).displayMonItemId = ITEM_NONE;
+        crate::gl!((sStorage.r()).displayMonSpecies = SPECIES_NONE);
+        crate::gl!((sStorage.r()).displayMonItemId = ITEM_NONE);
     }
-    if (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_NONE {
+    if crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_NONE {
         StringFill(
-            (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
             CHAR_SPACE,
             5,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
             CHAR_SPACE,
             8,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonSpeciesName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonSpeciesName[0])),
             CHAR_SPACE,
             8,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonGenderLvlText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonGenderLvlText[0])),
             CHAR_SPACE,
             8,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
             CHAR_SPACE,
             8,
         );
-    } else if (*crate::gl!(sStorage)).displayMonIsEgg != 0 {
+    } else if crate::gl!((sStorage.r()).displayMonIsEgg) != 0 {
         if sanityIsBadEgg != 0 {
             StringCopyPadded(
-                (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
-                (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
                 CHAR_SPACE,
                 5,
             );
         } else {
             StringCopyPadded(
-                (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_EggNickname).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
+                crate::global::Link::table(&crate::data::strings::gText_EggNickname),
                 CHAR_SPACE,
                 8,
             );
         }
         StringFill(
-            (*crate::gl!(sStorage)).displayMonSpeciesName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonSpeciesName[0])),
             CHAR_SPACE,
             8,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonGenderLvlText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonGenderLvlText[0])),
             CHAR_SPACE,
             8,
         );
         StringFill(
-            (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
             CHAR_SPACE,
             8,
         );
     } else {
-        if (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_NIDORAN_F
-            || (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_NIDORAN_M
+        if crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_NIDORAN_F
+            || crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_NIDORAN_M
         {
             gender = MON_GENDERLESS as u16;
         }
         StringCopyPadded(
-            (*crate::gl!(sStorage)).displayMonNameText.as_mut_ptr(),
-            (*crate::gl!(sStorage)).displayMonName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonNameText[0])),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonName[0])),
             CHAR_SPACE,
             5,
         );
-        txtPtr = (*crate::gl!(sStorage)).displayMonSpeciesName.as_mut_ptr();
+        txtPtr = crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonSpeciesName[0]));
         *({
             let t1 = txtPtr;
             txtPtr = txtPtr.at(1);
@@ -6882,14 +7228,15 @@ unsafe fn SetDisplayMonData(pokemon: *mut c_void, mode: u8) {
         }) = CHAR_SLASH;
         StringCopyPadded(
             txtPtr,
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[(*crate::gl!(sStorage)).displayMonSpecies]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!((sStorage.r()).displayMonSpecies)],
+            ),
             CHAR_SPACE,
             5,
         );
-        txtPtr = (*crate::gl!(sStorage)).displayMonGenderLvlText.as_mut_ptr();
+        txtPtr = crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonGenderLvlText[0]));
         *({
             let t2 = txtPtr;
             txtPtr = txtPtr.at(1);
@@ -7010,30 +7357,30 @@ unsafe fn SetDisplayMonData(pokemon: *mut c_void, mode: u8) {
         }) = CHAR_LV_2;
         txtPtr = ConvertIntToDecimalStringN(
             txtPtr,
-            (*crate::gl!(sStorage)).displayMonLevel as i32,
+            crate::gl!((sStorage.r()).displayMonLevel) as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
         *txtPtr = 0x00;
         *txtPtr.at(1) = EOS;
-        if (*crate::gl!(sStorage)).displayMonItemId != ITEM_NONE {
+        if crate::gl!((sStorage.r()).displayMonItemId) != ITEM_NONE {
             StringCopyPadded(
-                (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
-                GetItemName((*crate::gl!(sStorage)).displayMonItemId),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
+                GetItemName(crate::gl!((sStorage.r()).displayMonItemId)),
                 CHAR_SPACE,
                 8,
             );
         } else {
             StringFill(
-                (*crate::gl!(sStorage)).displayMonItemName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sStorage.r()).displayMonItemName[0])),
                 CHAR_SPACE,
                 8,
             );
         }
     }
 }
-pub(crate) unsafe fn HandleInput_InBox() -> u8 {
-    match (*crate::gl!(sStorage)).inBoxMovingMode {
+pub(crate) fn HandleInput_InBox() -> u8 {
+    match crate::gl!((sStorage.r()).inBoxMovingMode) {
         MOVE_MODE_MULTIPLE_SELECTING => {
             return InBoxInput_SelectingMultiple();
         }
@@ -7049,16 +7396,16 @@ pub(crate) unsafe fn HandleInput_InBox() -> u8 {
         0
     }
 }
-unsafe fn InBoxInput_Normal() -> u8 {
+fn InBoxInput_Normal() -> u8 {
     let mut retVal: u8 = 0;
     let mut cursorArea: i8 = 0;
     let mut cursorPosition: i8 = 0;
     'l2: {
         cursorArea = sCursorArea.get();
         cursorPosition = sCursorPosition.get();
-        (*crate::gl!(sStorage)).cursorVerticalWrap = 0;
-        (*crate::gl!(sStorage)).cursorHorizontalWrap = 0;
-        (*crate::gl!(sStorage)).cursorFlipTimer = 0;
+        crate::gl!((sStorage.r()).cursorVerticalWrap = 0);
+        crate::gl!((sStorage.r()).cursorHorizontalWrap = 0);
+        crate::gl!((sStorage.r()).cursorFlipTimer = 0);
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
             retVal = INPUT_MOVE_CURSOR;
             if sCursorPosition.get() >= IN_BOX_COLUMNS as i8 {
@@ -7075,8 +7422,8 @@ unsafe fn InBoxInput_Normal() -> u8 {
                 cursorArea = CURSOR_AREA_BUTTONS;
                 cursorPosition -= IN_BOX_COUNT as i8;
                 cursorPosition /= 3;
-                (*crate::gl!(sStorage)).cursorVerticalWrap = 1;
-                (*crate::gl!(sStorage)).cursorFlipTimer = 1;
+                crate::gl!((sStorage.r()).cursorVerticalWrap = 1);
+                crate::gl!((sStorage.r()).cursorFlipTimer = 1);
             }
             break 'l2;
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_LEFT != 0 {
@@ -7084,7 +7431,7 @@ unsafe fn InBoxInput_Normal() -> u8 {
             if sCursorPosition.get() % 6 != 0 {
                 cursorPosition -= 1;
             } else {
-                (*crate::gl!(sStorage)).cursorHorizontalWrap = -1;
+                crate::gl!((sStorage.r()).cursorHorizontalWrap = -1);
                 cursorPosition += 5;
             }
             break 'l2;
@@ -7093,7 +7440,7 @@ unsafe fn InBoxInput_Normal() -> u8 {
             if (sCursorPosition.get() as i32 + 1) % 6 != 0 {
                 cursorPosition += 1;
             } else {
-                (*crate::gl!(sStorage)).cursorHorizontalWrap = 1;
+                crate::gl!((sStorage.r()).cursorHorizontalWrap = 1);
                 cursorPosition -= 5;
             }
             break 'l2;
@@ -7107,7 +7454,7 @@ unsafe fn InBoxInput_Normal() -> u8 {
             if sAutoActionOn.get() == 0 {
                 return INPUT_IN_MENU;
             }
-            if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_MONS
+            if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_MONS
                 || sIsMonBeingMoved.get() == TRUE
             {
                 match GetMenuItemTextId(0) {
@@ -7138,14 +7485,14 @@ unsafe fn InBoxInput_Normal() -> u8 {
                     _ => {}
                 }
             } else {
-                (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_MULTIPLE_SELECTING;
+                crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_MULTIPLE_SELECTING);
                 return INPUT_MULTIMOVE_START;
             }
         }
         if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             return INPUT_PRESSED_B;
         }
-        if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR {
+        if crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR {
             if crate::gl!(gMain.heldKeys) as i32 & L_BUTTON != 0 {
                 return INPUT_SCROLL_LEFT;
             }
@@ -7164,7 +7511,7 @@ unsafe fn InBoxInput_Normal() -> u8 {
     }
     retVal
 }
-unsafe fn InBoxInput_SelectingMultiple() -> u8 {
+fn InBoxInput_SelectingMultiple() -> u8 {
     if crate::gl!(gMain.heldKeys) as i32 & A_BUTTON != 0 {
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
             if sCursorPosition.get() / 6 != 0 {
@@ -7205,12 +7552,13 @@ unsafe fn InBoxInput_SelectingMultiple() -> u8 {
         }
     } else {
         if MultiMove_GetOrigin() as i32 == sCursorPosition.get() as i32 {
-            (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_NORMAL;
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(FALSE as u16);
+            crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_NORMAL);
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(FALSE as u16);
             return INPUT_MULTIMOVE_SINGLE;
         } else {
-            sIsMonBeingMoved.set(((*crate::gl!(sStorage)).displayMonSpecies != SPECIES_NONE) as u8);
-            (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_MULTIPLE_MOVING;
+            sIsMonBeingMoved
+                .set((crate::gl!((sStorage.r()).displayMonSpecies) != SPECIES_NONE) as u8);
+            crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_MULTIPLE_MOVING);
             sMovingMonOrigBoxId.set(StorageGetCurrentBox());
             return INPUT_MULTIMOVE_GRAB_SELECTION;
         }
@@ -7220,7 +7568,7 @@ unsafe fn InBoxInput_SelectingMultiple() -> u8 {
         0
     }
 }
-unsafe fn InBoxInput_MovingMultiple() -> u8 {
+fn InBoxInput_MovingMultiple() -> u8 {
     if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
         if MultiMove_TryMoveGroup(0) != 0 {
             SetCursorPosition(
@@ -7258,7 +7606,7 @@ unsafe fn InBoxInput_MovingMultiple() -> u8 {
     } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if MultiMove_CanPlaceSelection() != 0 {
             sIsMonBeingMoved.set(FALSE);
-            (*crate::gl!(sStorage)).inBoxMovingMode = MOVE_MODE_NORMAL;
+            crate::gl!((sStorage.r()).inBoxMovingMode = MOVE_MODE_NORMAL);
             return INPUT_MULTIMOVE_PLACE_MONS;
         } else {
             return INPUT_MULTIMOVE_UNABLE;
@@ -7266,7 +7614,7 @@ unsafe fn InBoxInput_MovingMultiple() -> u8 {
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         return INPUT_MULTIMOVE_UNABLE;
     } else {
-        if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR {
+        if crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR {
             if crate::gl!(gMain.heldKeys) as i32 & L_BUTTON != 0 {
                 return INPUT_SCROLL_LEFT;
             }
@@ -7281,7 +7629,7 @@ unsafe fn InBoxInput_MovingMultiple() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn HandleInput_InParty() -> u8 {
+pub(crate) fn HandleInput_InParty() -> u8 {
     let mut retVal: u8 = 0;
     let mut gotoBox: u8 = 0;
     let mut cursorArea: i8 = 0;
@@ -7289,9 +7637,9 @@ pub(crate) unsafe fn HandleInput_InParty() -> u8 {
     'l2: {
         cursorArea = sCursorArea.get();
         cursorPosition = sCursorPosition.get();
-        (*crate::gl!(sStorage)).cursorHorizontalWrap = 0;
-        (*crate::gl!(sStorage)).cursorVerticalWrap = 0;
-        (*crate::gl!(sStorage)).cursorFlipTimer = 0;
+        crate::gl!((sStorage.r()).cursorHorizontalWrap = 0);
+        crate::gl!((sStorage.r()).cursorVerticalWrap = 0);
+        crate::gl!((sStorage.r()).cursorFlipTimer = 0);
         gotoBox = FALSE;
         retVal = INPUT_NONE;
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
@@ -7322,13 +7670,13 @@ pub(crate) unsafe fn HandleInput_InParty() -> u8 {
             && sCursorPosition.get() != 0
         {
             retVal = INPUT_MOVE_CURSOR;
-            (*crate::gl!(sStorage)).cursorPrevHorizPos = sCursorPosition.get() as u8;
+            crate::gl!((sStorage.r()).cursorPrevHorizPos = sCursorPosition.get() as u8);
             cursorPosition = 0;
             break 'l2;
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_RIGHT != 0 {
             if sCursorPosition.get() == 0 {
                 retVal = INPUT_MOVE_CURSOR;
-                cursorPosition = (*crate::gl!(sStorage)).cursorPrevHorizPos as i8;
+                cursorPosition = crate::gl!((sStorage.r()).cursorPrevHorizPos) as i8;
             } else {
                 retVal = INPUT_HIDE_PARTY;
                 cursorArea = CURSOR_AREA_IN_BOX as i8;
@@ -7338,7 +7686,7 @@ pub(crate) unsafe fn HandleInput_InParty() -> u8 {
         }
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
             if sCursorPosition.get() == PARTY_SIZE as i8 {
-                if (*crate::gl!(sStorage)).boxOption == OPTION_DEPOSIT {
+                if crate::gl!((sStorage.r()).boxOption) == OPTION_DEPOSIT {
                     return INPUT_CLOSE_BOX;
                 }
                 gotoBox = TRUE;
@@ -7376,7 +7724,7 @@ pub(crate) unsafe fn HandleInput_InParty() -> u8 {
             }
         }
         if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-            if (*crate::gl!(sStorage)).boxOption == OPTION_DEPOSIT {
+            if crate::gl!((sStorage.r()).boxOption) == OPTION_DEPOSIT {
                 return INPUT_PRESSED_B;
             }
             gotoBox = TRUE;
@@ -7395,19 +7743,19 @@ pub(crate) unsafe fn HandleInput_InParty() -> u8 {
     }
     retVal
 }
-pub(crate) unsafe fn HandleInput_OnBox() -> u8 {
+pub(crate) fn HandleInput_OnBox() -> u8 {
     let mut retVal: u8 = 0;
     let mut cursorArea: i8 = 0;
     let mut cursorPosition: i8 = 0;
     'l2: {
-        (*crate::gl!(sStorage)).cursorHorizontalWrap = 0;
-        (*crate::gl!(sStorage)).cursorVerticalWrap = 0;
-        (*crate::gl!(sStorage)).cursorFlipTimer = 0;
+        crate::gl!((sStorage.r()).cursorHorizontalWrap = 0);
+        crate::gl!((sStorage.r()).cursorVerticalWrap = 0);
+        crate::gl!((sStorage.r()).cursorFlipTimer = 0);
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
             retVal = INPUT_MOVE_CURSOR;
             cursorArea = CURSOR_AREA_BUTTONS;
             cursorPosition = 0;
-            (*crate::gl!(sStorage)).cursorFlipTimer = 1;
+            crate::gl!((sStorage.r()).cursorFlipTimer = 1);
             break 'l2;
         } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_DOWN != 0 {
             retVal = INPUT_MOVE_CURSOR;
@@ -7421,7 +7769,7 @@ pub(crate) unsafe fn HandleInput_OnBox() -> u8 {
         if crate::gl!(gMain.heldKeys) as i32 & DPAD_RIGHT != 0 {
             return INPUT_SCROLL_RIGHT;
         }
-        if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR {
+        if crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR {
             if crate::gl!(gMain.heldKeys) as i32 & L_BUTTON != 0 {
                 return INPUT_SCROLL_LEFT;
             }
@@ -7451,33 +7799,33 @@ pub(crate) unsafe fn HandleInput_OnBox() -> u8 {
     }
     retVal
 }
-pub(crate) unsafe fn HandleInput_OnButtons() -> u8 {
+pub(crate) fn HandleInput_OnButtons() -> u8 {
     let mut retVal: u8 = 0;
     let mut cursorArea: i8 = 0;
     let mut cursorPosition: i8 = 0;
     'l2: {
         cursorArea = sCursorArea.get();
         cursorPosition = sCursorPosition.get();
-        (*crate::gl!(sStorage)).cursorHorizontalWrap = 0;
-        (*crate::gl!(sStorage)).cursorVerticalWrap = 0;
-        (*crate::gl!(sStorage)).cursorFlipTimer = 0;
+        crate::gl!((sStorage.r()).cursorHorizontalWrap = 0);
+        crate::gl!((sStorage.r()).cursorVerticalWrap = 0);
+        crate::gl!((sStorage.r()).cursorFlipTimer = 0);
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
             retVal = INPUT_MOVE_CURSOR;
             cursorArea = CURSOR_AREA_IN_BOX as i8;
-            (*crate::gl!(sStorage)).cursorVerticalWrap = -1;
+            crate::gl!((sStorage.r()).cursorVerticalWrap = -1);
             if sCursorPosition.get() == 0 {
                 cursorPosition = 24;
             } else {
                 cursorPosition = 29;
             }
-            (*crate::gl!(sStorage)).cursorFlipTimer = 1;
+            crate::gl!((sStorage.r()).cursorFlipTimer = 1);
             break 'l2;
         }
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & 136 != 0 {
             retVal = INPUT_MOVE_CURSOR;
             cursorArea = CURSOR_AREA_BOX_TITLE as i8;
             cursorPosition = 0;
-            (*crate::gl!(sStorage)).cursorFlipTimer = 1;
+            crate::gl!((sStorage.r()).cursorFlipTimer = 1);
             break 'l2;
         }
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_LEFT != 0 {
@@ -7522,26 +7870,26 @@ pub(crate) unsafe fn HandleInput_OnButtons() -> u8 {
     }
     retVal
 }
-pub(crate) unsafe fn HandleInput() -> u8 {
+pub(crate) fn HandleInput() -> u8 {
     let mut i: u16 = 0;
     while inputFuncs_9[i].func.is_some() {
         if inputFuncs_9[i].area == sCursorArea.get() {
-            return inputFuncs_9[i].func.unwrap_unchecked()();
+            return inputFuncs_9[i].func.unwrap_or_else(|| crate::c::missing())();
         }
         i += 1;
     }
     INPUT_NONE
 }
-unsafe fn AddBoxOptionsMenu() {
+fn AddBoxOptionsMenu() {
     InitMenu();
     SetMenuText(MENU_JUMP as u8);
     SetMenuText(MENU_WALLPAPER as u8);
     SetMenuText(MENU_NAME as u8);
     SetMenuText(MENU_CANCEL);
 }
-unsafe fn SetSelectionMenuTexts() -> u8 {
+fn SetSelectionMenuTexts() -> u8 {
     InitMenu();
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return SetMenuTexts_Mon();
     } else {
         return SetMenuTexts_Item();
@@ -7551,9 +7899,9 @@ unsafe fn SetSelectionMenuTexts() -> u8 {
         0
     }
 }
-unsafe fn SetMenuTexts_Mon() -> u8 {
+fn SetMenuTexts_Mon() -> u8 {
     let species: u16 = GetSpeciesAtCursorPosition();
-    match (*crate::gl!(sStorage)).boxOption {
+    match crate::gl!((sStorage.r()).boxOption) {
         OPTION_DEPOSIT => {
             if species != SPECIES_NONE {
                 SetMenuText(MENU_STORE as u8);
@@ -7588,7 +7936,7 @@ unsafe fn SetMenuTexts_Mon() -> u8 {
         }
     }
     SetMenuText(MENU_SUMMARY as u8);
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_MONS {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_MONS {
         if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
             SetMenuText(MENU_WITHDRAW as u8);
         } else {
@@ -7600,31 +7948,31 @@ unsafe fn SetMenuTexts_Mon() -> u8 {
     SetMenuText(MENU_CANCEL);
     TRUE
 }
-unsafe fn SetMenuTexts_Item() -> u8 {
-    if (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_EGG as u16 {
+fn SetMenuTexts_Item() -> u8 {
+    if crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_EGG as u16 {
         return FALSE;
     }
     if IsMovingItem() == 0 {
-        if (*crate::gl!(sStorage)).displayMonItemId == ITEM_NONE {
-            if (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_NONE {
+        if crate::gl!((sStorage.r()).displayMonItemId) == ITEM_NONE {
+            if crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_NONE {
                 return FALSE;
             }
             SetMenuText(MENU_GIVE_2 as u8);
         } else {
-            if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) == 0 {
+            if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) == 0 {
                 SetMenuText(MENU_TAKE as u8);
                 SetMenuText(MENU_BAG as u8);
             }
             SetMenuText(MENU_INFO as u8);
         }
     } else {
-        if (*crate::gl!(sStorage)).displayMonItemId == ITEM_NONE {
-            if (*crate::gl!(sStorage)).displayMonSpecies == SPECIES_NONE {
+        if crate::gl!((sStorage.r()).displayMonItemId) == ITEM_NONE {
+            if crate::gl!((sStorage.r()).displayMonSpecies) == SPECIES_NONE {
                 return FALSE;
             }
             SetMenuText(MENU_GIVE as u8);
         } else {
-            if ItemIsMail((*crate::gl!(sStorage)).displayMonItemId) == TRUE {
+            if ItemIsMail(crate::gl!((sStorage.r()).displayMonItemId)) == TRUE {
                 return FALSE;
             }
             SetMenuText(MENU_SWITCH as u8);
@@ -7633,52 +7981,67 @@ unsafe fn SetMenuTexts_Item() -> u8 {
     SetMenuText(MENU_CANCEL);
     TRUE
 }
-pub(crate) unsafe fn SpriteCB_CursorShadow(sprite: *mut Sprite) {
-    (*sprite).x = (*(*crate::gl!(sStorage)).cursorSprite).x;
-    (*sprite).y = (*(*crate::gl!(sStorage)).cursorSprite).y + 20;
+pub(crate) fn SpriteCB_CursorShadow(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x));
+    crate::gl!(sprite.y = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y) + 20);
 }
-unsafe fn CreateCursorSprites() {
+fn CreateCursorSprites() {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     let mut priority: u8 = 0;
     let mut subpriority: u8 = 0;
     let mut spriteSheets: CArray<SpriteSheet, 3> = zeroed();
-    spriteSheets[0].data = sHandCursor_Gfx.as_ptr().cast_mut() as *mut c_void;
+    spriteSheets[0].data = crate::global::Rom::of(&*sHandCursor_Gfx).link().cast();
     spriteSheets[0].size = 0x800;
     spriteSheets[0].tag = GFXTAG_CURSOR;
-    spriteSheets[1].data = sHandCursorShadow_Gfx.as_ptr().cast_mut() as *mut c_void;
+    spriteSheets[1].data = crate::global::Rom::of(&*sHandCursorShadow_Gfx)
+        .link()
+        .cast();
     spriteSheets[1].size = 0x80;
     spriteSheets[1].tag = GFXTAG_CURSOR_SHADOW;
     let mut spritePalettes: CArray<SpritePalette, 2> = zeroed();
-    spritePalettes[0].data = sHandCursor_Pal.as_ptr().cast_mut();
+    spritePalettes[0].data = crate::global::Rom::of(&*sHandCursor_Pal).link().cast();
     spritePalettes[0].tag = PALTAG_MISC_1;
-    LoadSpriteSheets(spriteSheets.as_mut_ptr());
-    LoadSpritePalettes(spritePalettes.as_mut_ptr());
-    (*crate::gl!(sStorage)).cursorPalNums[0] = IndexOfSpritePaletteTag(PALTAG_MISC_2);
-    (*crate::gl!(sStorage)).cursorPalNums[1] = IndexOfSpritePaletteTag(PALTAG_MISC_1);
+    LoadSpriteSheets(crate::global::Loan::items(&mut spriteSheets));
+    LoadSpritePalettes(crate::global::Loan::items(&mut spritePalettes));
+    crate::gl!((sStorage.r()).cursorPalNums[0] = IndexOfSpritePaletteTag(PALTAG_MISC_2));
+    crate::gl!((sStorage.r()).cursorPalNums[1] = IndexOfSpritePaletteTag(PALTAG_MISC_1));
     GetCursorCoordsByPos(
         sCursorArea.get() as u8,
         sCursorPosition.get() as u8,
-        &raw mut x,
-        &raw mut y,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
     );
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_Cursor_8).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Cursor_8),
         x as i16,
         y as i16,
         6,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sStorage)).cursorSprite = crate::gl!(&raw gSprites[spriteId]);
-        (*(*crate::gl!(sStorage)).cursorSprite)
-            .oam
-            .set_paletteNum((*crate::gl!(sStorage)).cursorPalNums[sAutoActionOn.get()] as u16);
-        (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(1);
+        crate::gl!(
+            (sStorage.r()).cursorSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r())
+                .oam
+                .set_paletteNum(
+                    crate::gl!((sStorage.r()).cursorPalNums[sAutoActionOn.get()]) as u16
+                )
+        );
+        crate::gl!(
+            (crate::gl!((sStorage.r()).cursorSprite).r())
+                .oam
+                .set_priority(1)
+        );
         if sIsMonBeingMoved.get() != 0 {
-            StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, CURSOR_ANIM_FIST);
+            StartSpriteAnim(
+                crate::gl!((sStorage.r()).cursorSprite).r(),
+                CURSOR_ANIM_FIST,
+            );
         }
     } else {
-        (*crate::gl!(sStorage)).cursorSprite = null_mut();
+        crate::gl!((sStorage.r()).cursorSprite = crate::global::Link::NULL);
     }
     if sCursorArea.get() == CURSOR_AREA_IN_PARTY {
         subpriority = 13;
@@ -7688,33 +8051,41 @@ unsafe fn CreateCursorSprites() {
         priority = 2;
     }
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_CursorShadow_7).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_CursorShadow_7),
         0,
         0,
         subpriority,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sStorage)).cursorShadowSprite = crate::gl!(&raw gSprites[spriteId]);
-        (*(*crate::gl!(sStorage)).cursorShadowSprite)
+        crate::gl!(
+            (sStorage.r()).cursorShadowSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        (*crate::gl!((sStorage.r()).cursorShadowSprite))
             .oam
             .set_priority(priority as u16);
         if sCursorArea.get() != 0 {
-            (*(*crate::gl!(sStorage)).cursorShadowSprite).set_invisible(TRUE as u16);
+            (*crate::gl!((sStorage.r()).cursorShadowSprite)).set_invisible(TRUE as u16);
         }
     } else {
-        (*crate::gl!(sStorage)).cursorShadowSprite = null_mut();
+        crate::gl!((sStorage.r()).cursorShadowSprite = crate::global::Link::NULL);
     }
 }
-unsafe fn ToggleCursorAutoAction() {
+fn ToggleCursorAutoAction() {
     sAutoActionOn.set((sAutoActionOn.get() == 0) as u8);
-    (*(*crate::gl!(sStorage)).cursorSprite)
-        .oam
-        .set_paletteNum((*crate::gl!(sStorage)).cursorPalNums[sAutoActionOn.get()] as u16);
+    crate::gl!(
+        (crate::gl!((sStorage.r()).cursorSprite).r())
+            .oam
+            .set_paletteNum(crate::gl!((sStorage.r()).cursorPalNums[sAutoActionOn.get()]) as u16)
+    );
 }
-unsafe fn GetCursorPosition() -> u8 {
+fn GetCursorPosition() -> u8 {
     sCursorPosition.get() as u8
 }
-unsafe fn GetCursorBoxColumnAndRow(column: *mut u8, row: *mut u8) {
+fn GetCursorBoxColumnAndRow(
+    mut column: crate::global::Loan<'_, u8>,
+    mut row: crate::global::Loan<'_, u8>,
+) {
     if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
         *column = (sCursorPosition.get() % 6) as u8;
         *row = (sCursorPosition.get() / 6) as u8;
@@ -7723,81 +8094,96 @@ unsafe fn GetCursorBoxColumnAndRow(column: *mut u8, row: *mut u8) {
         *row = 0;
     }
 }
-unsafe fn StartCursorAnim(animNum: u8) {
-    StartSpriteAnim((*crate::gl!(sStorage)).cursorSprite, animNum);
+fn StartCursorAnim(animNum: u8) {
+    StartSpriteAnim(crate::gl!((sStorage.r()).cursorSprite).r(), animNum);
 }
 fn GetMovingMonOriginalBoxId() -> u8 {
     sMovingMonOrigBoxId.get()
 }
-unsafe fn SetCursorPriorityTo1() {
-    (*(*crate::gl!(sStorage)).cursorSprite).oam.set_priority(1);
+fn SetCursorPriorityTo1() {
+    crate::gl!(
+        (crate::gl!((sStorage.r()).cursorSprite).r())
+            .oam
+            .set_priority(1)
+    );
 }
-unsafe fn TryHideItemAtCursor() {
+fn TryHideItemAtCursor() {
     if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
         TryHideItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition.get() as u8);
     }
 }
-unsafe fn TryShowItemAtCursor() {
+fn TryShowItemAtCursor() {
     if sCursorArea.get() == CURSOR_AREA_IN_BOX as i8 {
         TryLoadItemIconAtPos(CURSOR_AREA_IN_BOX, sCursorPosition.get() as u8);
     }
 }
-pub(crate) unsafe fn InitMenu() {
-    (*crate::gl!(sStorage)).menuItemsCount = 0;
-    (*crate::gl!(sStorage)).menuWidth = 0;
-    (*crate::gl!(sStorage)).menuWindow.bg = 0;
-    (*crate::gl!(sStorage)).menuWindow.paletteNum = 15;
-    (*crate::gl!(sStorage)).menuWindow.baseBlock = 92;
+pub(crate) fn InitMenu() {
+    crate::gl!((sStorage.r()).menuItemsCount = 0);
+    crate::gl!((sStorage.r()).menuWidth = 0);
+    crate::gl!((sStorage.r()).menuWindow.bg = 0);
+    crate::gl!((sStorage.r()).menuWindow.paletteNum = 15);
+    crate::gl!((sStorage.r()).menuWindow.baseBlock = 92);
 }
-unsafe fn SetMenuText(textId: u8) {
-    if (*crate::gl!(sStorage)).menuItemsCount < 7 {
-        let menu: *mut StorageMenu =
-            &raw mut (*crate::gl!(sStorage)).menuItems[(*crate::gl!(sStorage)).menuItemsCount];
-        (*menu).text = sMenuTexts[textId];
-        (*menu).textId = textId as i32;
-        let len: u8 = StringLength((*menu).text) as u8;
-        if len > (*crate::gl!(sStorage)).menuWidth {
-            (*crate::gl!(sStorage)).menuWidth = len;
+fn SetMenuText(textId: u8) {
+    if crate::gl!((sStorage.r()).menuItemsCount) < 7 {
+        let menu: &crate::global::Global<StorageMenu> =
+            crate::gl!(&(sStorage.r()).menuItems[crate::gl!((sStorage.r()).menuItemsCount)]);
+        crate::gl!(menu.text = sMenuTexts[textId]);
+        crate::gl!(menu.textId = textId as i32);
+        let len: u8 = StringLength(crate::gl!(menu.text)) as u8;
+        if len > crate::gl!((sStorage.r()).menuWidth) {
+            crate::gl!((sStorage.r()).menuWidth = len);
         }
-        (*crate::gl!(sStorage)).menuItemsCount += 1;
+        crate::gl!((sStorage.r()).menuItemsCount += 1);
     }
 }
-unsafe fn GetMenuItemTextId(menuIdx: u8) -> i8 {
-    if menuIdx >= (*crate::gl!(sStorage)).menuItemsCount {
+fn GetMenuItemTextId(menuIdx: u8) -> i8 {
+    if menuIdx >= crate::gl!((sStorage.r()).menuItemsCount) {
         return -1;
     } else {
-        return (*crate::gl!(sStorage)).menuItems[menuIdx].textId as i8;
+        return crate::gl!((sStorage.r()).menuItems[menuIdx].textId) as i8;
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-unsafe fn AddMenu() {
-    (*crate::gl!(sStorage)).menuWindow.width = (*crate::gl!(sStorage)).menuWidth + 2;
-    (*crate::gl!(sStorage)).menuWindow.height = 2 * (*crate::gl!(sStorage)).menuItemsCount;
-    (*crate::gl!(sStorage)).menuWindow.tilemapLeft = 29 - (*crate::gl!(sStorage)).menuWindow.width;
-    (*crate::gl!(sStorage)).menuWindow.tilemapTop = 15 - (*crate::gl!(sStorage)).menuWindow.height;
-    (*crate::gl!(sStorage)).menuWindowId = AddWindow(&raw mut (*crate::gl!(sStorage)).menuWindow);
-    ClearWindowTilemap((*crate::gl!(sStorage)).menuWindowId as u8);
-    DrawStdFrameWithCustomTileAndPalette((*crate::gl!(sStorage)).menuWindowId as u8, FALSE, 11, 14);
+fn AddMenu() {
+    crate::gl!((sStorage.r()).menuWindow.width = crate::gl!((sStorage.r()).menuWidth) + 2);
+    crate::gl!((sStorage.r()).menuWindow.height = 2 * crate::gl!((sStorage.r()).menuItemsCount));
+    crate::gl!(
+        (sStorage.r()).menuWindow.tilemapLeft = 29 - crate::gl!((sStorage.r()).menuWindow.width)
+    );
+    crate::gl!(
+        (sStorage.r()).menuWindow.tilemapTop = 15 - crate::gl!((sStorage.r()).menuWindow.height)
+    );
+    crate::gl!(
+        (sStorage.r()).menuWindowId = AddWindow(&crate::gl!(&(sStorage.r()).menuWindow).get())
+    );
+    ClearWindowTilemap(crate::gl!((sStorage.r()).menuWindowId) as u8);
+    DrawStdFrameWithCustomTileAndPalette(
+        crate::gl!((sStorage.r()).menuWindowId) as u8,
+        FALSE,
+        11,
+        14,
+    );
     PrintMenuTable(
-        (*crate::gl!(sStorage)).menuWindowId as u8,
-        (*crate::gl!(sStorage)).menuItemsCount,
-        (*crate::gl!(sStorage)).menuItems.as_mut_ptr() as *mut c_void as *mut MenuAction,
+        crate::gl!((sStorage.r()).menuWindowId) as u8,
+        crate::gl!((sStorage.r()).menuItemsCount),
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).menuItems[0])).cast(),
     );
     InitMenuInUpperLeftCornerNormal(
-        (*crate::gl!(sStorage)).menuWindowId as u8,
-        (*crate::gl!(sStorage)).menuItemsCount,
+        crate::gl!((sStorage.r()).menuWindowId) as u8,
+        crate::gl!((sStorage.r()).menuItemsCount),
         0,
     );
     ScheduleBgCopyTilemapToVram(0);
-    (*crate::gl!(sStorage)).menuUnusedField = 0;
+    crate::gl!((sStorage.r()).menuUnusedField = 0);
 }
 fn IsMenuLoading() -> u8 {
     FALSE
 }
-unsafe fn HandleMenuInput() -> i16 {
+fn HandleMenuInput() -> i16 {
     let mut input: i32 = MENU_NOTHING_CHOSEN as i32;
     'l2: {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
@@ -7819,37 +8205,36 @@ unsafe fn HandleMenuInput() -> i16 {
         RemoveMenu();
     }
     if input >= 0 {
-        input = (*crate::gl!(sStorage)).menuItems[input].textId;
+        input = crate::gl!((sStorage.r()).menuItems[input].textId);
     }
     input as i16
 }
-unsafe fn RemoveMenu() {
-    ClearStdWindowAndFrameToTransparent((*crate::gl!(sStorage)).menuWindowId as u8, TRUE);
-    RemoveWindow((*crate::gl!(sStorage)).menuWindowId as u8);
+fn RemoveMenu() {
+    ClearStdWindowAndFrameToTransparent(crate::gl!((sStorage.r()).menuWindowId) as u8, TRUE);
+    RemoveWindow(crate::gl!((sStorage.r()).menuWindowId) as u8);
 }
-unsafe fn MultiMove_Init() -> u8 {
-    crate::gl!(sMultiMove = Alloc(2420) as *mut typeof___sMultiMove_0_t);
-    if !(*sMultiMove.as_ptr()).is_null() {
-        (*crate::gl!(sStorage)).multiMoveWindowId =
-            AddWindow8Bit((&raw const *sWindowTemplate_MultiMove).cast_mut());
-        if (*crate::gl!(sStorage)).multiMoveWindowId != WINDOW_NONE as u16 {
-            FillWindowPixelBuffer((*crate::gl!(sStorage)).multiMoveWindowId as u8, 0);
+fn MultiMove_Init() -> u8 {
+    sMultiMove.alloc(2420);
+    if !sMultiMove.link().is_null() {
+        crate::gl!((sStorage.r()).multiMoveWindowId = AddWindow8Bit(&*sWindowTemplate_MultiMove));
+        if crate::gl!((sStorage.r()).multiMoveWindowId) != WINDOW_NONE as u16 {
+            FillWindowPixelBuffer(crate::gl!((sStorage.r()).multiMoveWindowId) as u8, 0);
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn MultiMove_Free() {
-    if !(*sMultiMove.as_ptr()).is_null() {
-        Free(crate::gl!(sMultiMove) as *mut c_void);
+fn MultiMove_Free() {
+    if !sMultiMove.link().is_null() {
+        Free(sMultiMove.link().cast());
     }
 }
-unsafe fn MultiMove_SetFunction(id: u8) {
-    (*crate::gl!(sMultiMove)).funcId = id;
-    (*crate::gl!(sMultiMove)).state = 0;
+fn MultiMove_SetFunction(id: u8) {
+    crate::gl!((sMultiMove.r()).funcId = id);
+    crate::gl!((sMultiMove.r()).state = 0);
 }
-unsafe fn MultiMove_RunFunction() -> u8 {
-    match (*crate::gl!(sMultiMove)).funcId {
+fn MultiMove_RunFunction() -> u8 {
+    match crate::gl!((sMultiMove.r()).funcId) {
         MULTIMOVE_START => {
             return MultiMove_Start();
         }
@@ -7872,38 +8257,38 @@ unsafe fn MultiMove_RunFunction() -> u8 {
     }
     FALSE
 }
-unsafe fn MultiMove_Start() -> u8 {
-    match (*crate::gl!(sMultiMove)).state {
+fn MultiMove_Start() -> u8 {
+    match crate::gl!((sMultiMove.r()).state) {
         0 => {
             HideBg(0);
             TryLoadAllMonIconPalettesAtOffset(128);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         1 => {
             GetCursorBoxColumnAndRow(
-                &raw mut (*crate::gl!(sMultiMove)).fromColumn,
-                &raw mut (*crate::gl!(sMultiMove)).fromRow,
+                crate::global::Loan::to(crate::gl!(&(sMultiMove.r()).fromColumn)),
+                crate::global::Loan::to(crate::gl!(&(sMultiMove.r()).fromRow)),
             );
-            (*crate::gl!(sMultiMove)).toColumn = (*crate::gl!(sMultiMove)).fromColumn;
-            (*crate::gl!(sMultiMove)).toRow = (*crate::gl!(sMultiMove)).fromRow;
+            crate::gl!((sMultiMove.r()).toColumn = crate::gl!((sMultiMove.r()).fromColumn));
+            crate::gl!((sMultiMove.r()).toRow = crate::gl!((sMultiMove.r()).fromRow));
             ChangeBgX(0, -1024, BG_COORD_SET);
             ChangeBgY(0, -1024, BG_COORD_SET);
             FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 0x20, 0x20);
-            FillWindowPixelBuffer8Bit((*crate::gl!(sStorage)).multiMoveWindowId as u8, 0);
+            FillWindowPixelBuffer8Bit(crate::gl!((sStorage.r()).multiMoveWindowId) as u8, 0);
             MultiMove_SetIconToBg(
-                (*crate::gl!(sMultiMove)).fromColumn,
-                (*crate::gl!(sMultiMove)).fromRow,
+                crate::gl!((sMultiMove.r()).fromColumn),
+                crate::gl!((sMultiMove.r()).fromRow),
             );
             SetBgAttribute(0, BG_ATTR_PALETTEMODE, 1);
-            PutWindowTilemap((*crate::gl!(sStorage)).multiMoveWindowId as u8);
+            PutWindowTilemap(crate::gl!((sStorage.r()).multiMoveWindowId) as u8);
             CopyWindowToVram8Bit(
-                (*crate::gl!(sStorage)).multiMoveWindowId as u8,
+                crate::gl!((sStorage.r()).multiMoveWindowId) as u8,
                 COPYWIN_FULL,
             );
             BlendPalettes(0x3F00, 8, 32767);
             StartCursorAnim(CURSOR_ANIM_OPEN);
             SetGpuRegBits(REG_OFFSET_BG0CNT, BGCNT_256COLOR);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         2 if IsDma3ManagerBusyWithBgCopy() == 0 => {
             ShowBg(0);
@@ -7913,20 +8298,20 @@ unsafe fn MultiMove_Start() -> u8 {
     }
     TRUE
 }
-unsafe fn MultiMove_Cancel() -> u8 {
-    match (*crate::gl!(sMultiMove)).state {
+fn MultiMove_Cancel() -> u8 {
+    match crate::gl!((sMultiMove.r()).state) {
         0 => {
             HideBg(0);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         1 => {
             MultiMove_ResetBg();
             StartCursorAnim(CURSOR_ANIM_BOUNCE);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         2 if IsDma3ManagerBusyWithBgCopy() == 0 => {
             SetCursorPriorityTo1();
-            LoadPalette(GetTextWindowPalette(3) as *mut c_void, 208, 32);
+            LoadPalette((GetTextWindowPalette(3)).cast(), 208, 32);
             ShowBg(0);
             return FALSE;
         }
@@ -7934,19 +8319,22 @@ unsafe fn MultiMove_Cancel() -> u8 {
     }
     TRUE
 }
-unsafe fn MultiMove_ChangeSelection() -> u8 {
-    match (*crate::gl!(sMultiMove)).state {
+fn MultiMove_ChangeSelection() -> u8 {
+    match crate::gl!((sMultiMove.r()).state) {
         0 => {
             if UpdateCursorPos() == 0 {
                 GetCursorBoxColumnAndRow(
-                    &raw mut (*crate::gl!(sMultiMove)).cursorColumn,
-                    &raw mut (*crate::gl!(sMultiMove)).cursorRow,
+                    crate::global::Loan::to(crate::gl!(&(sMultiMove.r()).cursorColumn)),
+                    crate::global::Loan::to(crate::gl!(&(sMultiMove.r()).cursorRow)),
                 );
                 MultiMove_UpdateSelectedIcons();
-                (*crate::gl!(sMultiMove)).toColumn = (*crate::gl!(sMultiMove)).cursorColumn;
-                (*crate::gl!(sMultiMove)).toRow = (*crate::gl!(sMultiMove)).cursorRow;
-                CopyWindowToVram8Bit((*crate::gl!(sStorage)).multiMoveWindowId as u8, COPYWIN_GFX);
-                (*crate::gl!(sMultiMove)).state += 1;
+                crate::gl!((sMultiMove.r()).toColumn = crate::gl!((sMultiMove.r()).cursorColumn));
+                crate::gl!((sMultiMove.r()).toRow = crate::gl!((sMultiMove.r()).cursorRow));
+                CopyWindowToVram8Bit(
+                    crate::gl!((sStorage.r()).multiMoveWindowId) as u8,
+                    COPYWIN_GFX,
+                );
+                crate::gl!((sMultiMove.r()).state += 1);
             }
         }
         1 => {
@@ -7956,22 +8344,22 @@ unsafe fn MultiMove_ChangeSelection() -> u8 {
     }
     TRUE
 }
-unsafe fn MultiMove_GrabSelection() -> u8 {
+fn MultiMove_GrabSelection() -> u8 {
     let mut movingBg: u8 = 0;
     let mut movingMon: u8 = 0;
-    match (*crate::gl!(sMultiMove)).state {
+    match crate::gl!((sMultiMove.r()).state) {
         0 => {
             MultiMove_GetMonsFromSelection();
             MultiMove_RemoveMonsFromBox();
             InitMultiMonPlaceChange(FALSE);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         1 => {
             if DoMonPlaceChange() == 0 {
                 StartCursorAnim(CURSOR_ANIM_FIST);
                 MultiMove_InitMove(0, 256, 8);
                 InitMultiMonPlaceChange(TRUE);
-                (*crate::gl!(sMultiMove)).state += 1;
+                crate::gl!((sMultiMove.r()).state += 1);
             }
         }
         2 => {
@@ -7985,7 +8373,7 @@ unsafe fn MultiMove_GrabSelection() -> u8 {
     }
     TRUE
 }
-unsafe fn MultiMove_MoveMons() -> u8 {
+fn MultiMove_MoveMons() -> u8 {
     let movingCursor: u8 = UpdateCursorPos();
     let movingBg: u8 = MultiMove_UpdateMove();
     if movingCursor == 0 && movingBg == 0 {
@@ -7998,13 +8386,13 @@ unsafe fn MultiMove_MoveMons() -> u8 {
         0
     }
 }
-unsafe fn MultiMove_PlaceMons() -> u8 {
-    match (*crate::gl!(sMultiMove)).state {
+fn MultiMove_PlaceMons() -> u8 {
+    match crate::gl!((sMultiMove.r()).state) {
         0 => {
             MultiMove_SetPlacedMonData();
             MultiMove_InitMove(0, 65280, 8);
             InitMultiMonPlaceChange(FALSE);
-            (*crate::gl!(sMultiMove)).state += 1;
+            crate::gl!((sMultiMove.r()).state += 1);
         }
         1 => {
             if DoMonPlaceChange() == 0 && MultiMove_UpdateMove() == 0 {
@@ -8012,18 +8400,18 @@ unsafe fn MultiMove_PlaceMons() -> u8 {
                 StartCursorAnim(CURSOR_ANIM_OPEN);
                 InitMultiMonPlaceChange(TRUE);
                 HideBg(0);
-                (*crate::gl!(sMultiMove)).state += 1;
+                crate::gl!((sMultiMove.r()).state += 1);
             }
         }
         2 => {
             if DoMonPlaceChange() == 0 {
                 StartCursorAnim(CURSOR_ANIM_BOUNCE);
                 MultiMove_ResetBg();
-                (*crate::gl!(sMultiMove)).state += 1;
+                crate::gl!((sMultiMove.r()).state += 1);
             }
         }
         3 if IsDma3ManagerBusyWithBgCopy() == 0 => {
-            LoadPalette(GetTextWindowPalette(3) as *mut c_void, 208, 32);
+            LoadPalette((GetTextWindowPalette(3)).cast(), 208, 32);
             SetCursorPriorityTo1();
             ShowBg(0);
             return FALSE;
@@ -8032,119 +8420,125 @@ unsafe fn MultiMove_PlaceMons() -> u8 {
     }
     TRUE
 }
-unsafe fn MultiMove_TryMoveGroup(dir: u8) -> u8 {
+fn MultiMove_TryMoveGroup(dir: u8) -> u8 {
     match dir {
         0 => {
-            if (*crate::gl!(sMultiMove)).minRow == 0 {
+            if crate::gl!((sMultiMove.r()).minRow) == 0 {
                 return FALSE;
             }
-            (*crate::gl!(sMultiMove)).minRow -= 1;
+            crate::gl!((sMultiMove.r()).minRow -= 1);
             MultiMove_InitMove(0, 1024, 6);
         }
         1 => {
-            if (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32
+            if crate::gl!((sMultiMove.r()).minRow) as i32
+                + crate::gl!((sMultiMove.r()).rowsTotal) as i32
                 >= IN_BOX_ROWS
             {
                 return FALSE;
             }
-            (*crate::gl!(sMultiMove)).minRow += 1;
+            crate::gl!((sMultiMove.r()).minRow += 1);
             MultiMove_InitMove(0, 64512, 6);
         }
         2 => {
-            if (*crate::gl!(sMultiMove)).minColumn == 0 {
+            if crate::gl!((sMultiMove.r()).minColumn) == 0 {
                 return FALSE;
             }
-            (*crate::gl!(sMultiMove)).minColumn -= 1;
+            crate::gl!((sMultiMove.r()).minColumn -= 1);
             MultiMove_InitMove(1024, 0, 6);
         }
         3 => {
-            if (*crate::gl!(sMultiMove)).minColumn as i32
-                + (*crate::gl!(sMultiMove)).columnsTotal as i32
+            if crate::gl!((sMultiMove.r()).minColumn) as i32
+                + crate::gl!((sMultiMove.r()).columnsTotal) as i32
                 >= IN_BOX_COLUMNS as i32
             {
                 return FALSE;
             }
-            (*crate::gl!(sMultiMove)).minColumn += 1;
+            crate::gl!((sMultiMove.r()).minColumn += 1);
             MultiMove_InitMove(64512, 0, 6);
         }
         _ => {}
     }
     TRUE
 }
-unsafe fn MultiMove_UpdateSelectedIcons() {
-    let columnChange: i16 = (if ((*crate::gl!(sMultiMove)).fromColumn as i32
-        - (*crate::gl!(sMultiMove)).cursorColumn as i32)
+fn MultiMove_UpdateSelectedIcons() {
+    let columnChange: i16 = (if (crate::gl!((sMultiMove.r()).fromColumn) as i32
+        - crate::gl!((sMultiMove.r()).cursorColumn) as i32)
         < 0
     {
-        -((*crate::gl!(sMultiMove)).fromColumn as i32
-            - (*crate::gl!(sMultiMove)).cursorColumn as i32)
+        -(crate::gl!((sMultiMove.r()).fromColumn) as i32
+            - crate::gl!((sMultiMove.r()).cursorColumn) as i32)
     } else {
-        (*crate::gl!(sMultiMove)).fromColumn as i32 - (*crate::gl!(sMultiMove)).cursorColumn as i32
+        crate::gl!((sMultiMove.r()).fromColumn) as i32
+            - crate::gl!((sMultiMove.r()).cursorColumn) as i32
     }) as i16
-        - (if ((*crate::gl!(sMultiMove)).fromColumn as i32
-            - (*crate::gl!(sMultiMove)).toColumn as i32)
+        - (if (crate::gl!((sMultiMove.r()).fromColumn) as i32
+            - crate::gl!((sMultiMove.r()).toColumn) as i32)
             < 0
         {
-            -((*crate::gl!(sMultiMove)).fromColumn as i32
-                - (*crate::gl!(sMultiMove)).toColumn as i32)
+            -(crate::gl!((sMultiMove.r()).fromColumn) as i32
+                - crate::gl!((sMultiMove.r()).toColumn) as i32)
         } else {
-            (*crate::gl!(sMultiMove)).fromColumn as i32 - (*crate::gl!(sMultiMove)).toColumn as i32
+            crate::gl!((sMultiMove.r()).fromColumn) as i32
+                - crate::gl!((sMultiMove.r()).toColumn) as i32
         }) as i16;
-    let rowChange: i16 = (if ((*crate::gl!(sMultiMove)).fromRow as i32
-        - (*crate::gl!(sMultiMove)).cursorRow as i32)
+    let rowChange: i16 = (if (crate::gl!((sMultiMove.r()).fromRow) as i32
+        - crate::gl!((sMultiMove.r()).cursorRow) as i32)
         < 0
     {
-        -((*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).cursorRow as i32)
+        -(crate::gl!((sMultiMove.r()).fromRow) as i32
+            - crate::gl!((sMultiMove.r()).cursorRow) as i32)
     } else {
-        (*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).cursorRow as i32
+        crate::gl!((sMultiMove.r()).fromRow) as i32 - crate::gl!((sMultiMove.r()).cursorRow) as i32
     }) as i16
-        - (if ((*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32)
+        - (if (crate::gl!((sMultiMove.r()).fromRow) as i32
+            - crate::gl!((sMultiMove.r()).toRow) as i32)
             < 0
         {
-            -((*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32)
+            -(crate::gl!((sMultiMove.r()).fromRow) as i32
+                - crate::gl!((sMultiMove.r()).toRow) as i32)
         } else {
-            (*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32
+            crate::gl!((sMultiMove.r()).fromRow) as i32 - crate::gl!((sMultiMove.r()).toRow) as i32
         }) as i16;
     if columnChange > 0 {
         MultiMove_SelectColumn(
-            (*crate::gl!(sMultiMove)).cursorColumn,
-            (*crate::gl!(sMultiMove)).fromRow,
-            (*crate::gl!(sMultiMove)).toRow,
+            crate::gl!((sMultiMove.r()).cursorColumn),
+            crate::gl!((sMultiMove.r()).fromRow),
+            crate::gl!((sMultiMove.r()).toRow),
         );
     }
     if columnChange < 0 {
         MultiMove_DeselectColumn(
-            (*crate::gl!(sMultiMove)).toColumn,
-            (*crate::gl!(sMultiMove)).fromRow,
-            (*crate::gl!(sMultiMove)).toRow,
+            crate::gl!((sMultiMove.r()).toColumn),
+            crate::gl!((sMultiMove.r()).fromRow),
+            crate::gl!((sMultiMove.r()).toRow),
         );
         MultiMove_SelectColumn(
-            (*crate::gl!(sMultiMove)).cursorColumn,
-            (*crate::gl!(sMultiMove)).fromRow,
-            (*crate::gl!(sMultiMove)).toRow,
+            crate::gl!((sMultiMove.r()).cursorColumn),
+            crate::gl!((sMultiMove.r()).fromRow),
+            crate::gl!((sMultiMove.r()).toRow),
         );
     }
     if rowChange > 0 {
         MultiMove_SelectRow(
-            (*crate::gl!(sMultiMove)).cursorRow,
-            (*crate::gl!(sMultiMove)).fromColumn,
-            (*crate::gl!(sMultiMove)).toColumn,
+            crate::gl!((sMultiMove.r()).cursorRow),
+            crate::gl!((sMultiMove.r()).fromColumn),
+            crate::gl!((sMultiMove.r()).toColumn),
         );
     }
     if rowChange < 0 {
         MultiMove_DeselectRow(
-            (*crate::gl!(sMultiMove)).toRow,
-            (*crate::gl!(sMultiMove)).fromColumn,
-            (*crate::gl!(sMultiMove)).toColumn,
+            crate::gl!((sMultiMove.r()).toRow),
+            crate::gl!((sMultiMove.r()).fromColumn),
+            crate::gl!((sMultiMove.r()).toColumn),
         );
         MultiMove_SelectRow(
-            (*crate::gl!(sMultiMove)).cursorRow,
-            (*crate::gl!(sMultiMove)).fromColumn,
-            (*crate::gl!(sMultiMove)).toColumn,
+            crate::gl!((sMultiMove.r()).cursorRow),
+            crate::gl!((sMultiMove.r()).fromColumn),
+            crate::gl!((sMultiMove.r()).toColumn),
         );
     }
 }
-unsafe fn MultiMove_SelectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
+fn MultiMove_SelectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
     if minRow > maxRow {
         let temp: u8 = minRow;
         minRow = maxRow;
@@ -8158,7 +8552,7 @@ unsafe fn MultiMove_SelectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
         });
     }
 }
-unsafe fn MultiMove_SelectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
+fn MultiMove_SelectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
     if minColumn > maxColumn {
         let temp: u8 = minColumn;
         minColumn = maxColumn;
@@ -8175,7 +8569,7 @@ unsafe fn MultiMove_SelectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
         );
     }
 }
-unsafe fn MultiMove_DeselectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
+fn MultiMove_DeselectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
     if minRow > maxRow {
         let temp: u8 = minRow;
         minRow = maxRow;
@@ -8189,7 +8583,7 @@ unsafe fn MultiMove_DeselectColumn(column: u8, mut minRow: u8, mut maxRow: u8) {
         });
     }
 }
-unsafe fn MultiMove_DeselectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
+fn MultiMove_DeselectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
     if minColumn > maxColumn {
         let temp: u8 = minColumn;
         minColumn = maxColumn;
@@ -8206,15 +8600,15 @@ unsafe fn MultiMove_DeselectRow(row: u8, mut minColumn: u8, mut maxColumn: u8) {
         );
     }
 }
-unsafe fn MultiMove_SetIconToBg(x: u8, y: u8) {
+fn MultiMove_SetIconToBg(x: u8, y: u8) {
     let position: u8 = x + IN_BOX_COLUMNS * y;
     let species: u16 = GetCurrentBoxMonData(position, MON_DATA_SPECIES_OR_EGG) as u16;
     let personality: u32 = GetCurrentBoxMonData(position, MON_DATA_PERSONALITY);
     if species != SPECIES_NONE {
-        let iconGfx: *mut u8 = GetMonIconPtr(species, personality, 1);
+        let iconGfx: crate::global::Loan<'_, u8> = GetMonIconPtr(species, personality, 1);
         let index: u8 = GetValidMonIconPalIndex(species) + 8;
         BlitBitmapRectToWindow4BitTo8Bit(
-            (*crate::gl!(sStorage)).multiMoveWindowId as u8,
+            crate::gl!((sStorage.r()).multiMoveWindowId) as u8,
             iconGfx,
             0,
             0,
@@ -8228,12 +8622,12 @@ unsafe fn MultiMove_SetIconToBg(x: u8, y: u8) {
         );
     }
 }
-unsafe fn MultiMove_ClearIconFromBg(x: u8, y: u8) {
+fn MultiMove_ClearIconFromBg(x: u8, y: u8) {
     let position: u8 = x + IN_BOX_COLUMNS * y;
     let species: u16 = GetCurrentBoxMonData(position, MON_DATA_SPECIES_OR_EGG) as u16;
     if species != SPECIES_NONE {
         FillWindowPixelRect8Bit(
-            (*crate::gl!(sStorage)).multiMoveWindowId as u8,
+            crate::gl!((sStorage.r()).multiMoveWindowId) as u8,
             0,
             24 * x as u16,
             24 * y as u16,
@@ -8242,93 +8636,105 @@ unsafe fn MultiMove_ClearIconFromBg(x: u8, y: u8) {
         );
     }
 }
-unsafe fn MultiMove_InitMove(x: u16, y: u16, moveSteps: u16) {
-    (*crate::gl!(sMultiMove)).bgX = x;
-    (*crate::gl!(sMultiMove)).bgY = y;
-    (*crate::gl!(sMultiMove)).bgMoveSteps = moveSteps;
+fn MultiMove_InitMove(x: u16, y: u16, moveSteps: u16) {
+    crate::gl!((sMultiMove.r()).bgX = x);
+    crate::gl!((sMultiMove.r()).bgY = y);
+    crate::gl!((sMultiMove.r()).bgMoveSteps = moveSteps);
 }
-unsafe fn MultiMove_UpdateMove() -> u8 {
-    if (*crate::gl!(sMultiMove)).bgMoveSteps != 0 {
-        ChangeBgX(0, (*crate::gl!(sMultiMove)).bgX as i32, BG_COORD_ADD);
-        ChangeBgY(0, (*crate::gl!(sMultiMove)).bgY as i32, BG_COORD_ADD);
-        (*crate::gl!(sMultiMove)).bgMoveSteps -= 1;
+fn MultiMove_UpdateMove() -> u8 {
+    if crate::gl!((sMultiMove.r()).bgMoveSteps) != 0 {
+        ChangeBgX(0, crate::gl!((sMultiMove.r()).bgX) as i32, BG_COORD_ADD);
+        ChangeBgY(0, crate::gl!((sMultiMove.r()).bgY) as i32, BG_COORD_ADD);
+        crate::gl!((sMultiMove.r()).bgMoveSteps -= 1);
     }
-    (*crate::gl!(sMultiMove)).bgMoveSteps as u8
+    crate::gl!((sMultiMove.r()).bgMoveSteps) as u8
 }
-unsafe fn MultiMove_GetMonsFromSelection() {
-    (*crate::gl!(sMultiMove)).minColumn =
-        if (*crate::gl!(sMultiMove)).fromColumn < (*crate::gl!(sMultiMove)).toColumn {
-            (*crate::gl!(sMultiMove)).fromColumn
-        } else {
-            (*crate::gl!(sMultiMove)).toColumn
-        };
-    (*crate::gl!(sMultiMove)).minRow =
-        if (*crate::gl!(sMultiMove)).fromRow < (*crate::gl!(sMultiMove)).toRow {
-            (*crate::gl!(sMultiMove)).fromRow
-        } else {
-            (*crate::gl!(sMultiMove)).toRow
-        };
-    (*crate::gl!(sMultiMove)).columnsTotal = (if ((*crate::gl!(sMultiMove)).fromColumn as i32
-        - (*crate::gl!(sMultiMove)).toColumn as i32)
-        < 0
-    {
-        -((*crate::gl!(sMultiMove)).fromColumn as i32 - (*crate::gl!(sMultiMove)).toColumn as i32)
-    } else {
-        (*crate::gl!(sMultiMove)).fromColumn as i32 - (*crate::gl!(sMultiMove)).toColumn as i32
-    }) as u8
-        + 1;
-    (*crate::gl!(sMultiMove)).rowsTotal =
-        (if ((*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32) < 0
+fn MultiMove_GetMonsFromSelection() {
+    crate::gl!(
+        (sMultiMove.r()).minColumn =
+            if crate::gl!((sMultiMove.r()).fromColumn) < crate::gl!((sMultiMove.r()).toColumn) {
+                crate::gl!((sMultiMove.r()).fromColumn)
+            } else {
+                crate::gl!((sMultiMove.r()).toColumn)
+            }
+    );
+    crate::gl!(
+        (sMultiMove.r()).minRow =
+            if crate::gl!((sMultiMove.r()).fromRow) < crate::gl!((sMultiMove.r()).toRow) {
+                crate::gl!((sMultiMove.r()).fromRow)
+            } else {
+                crate::gl!((sMultiMove.r()).toRow)
+            }
+    );
+    crate::gl!(
+        (sMultiMove.r()).columnsTotal = (if (crate::gl!((sMultiMove.r()).fromColumn) as i32
+            - crate::gl!((sMultiMove.r()).toColumn) as i32)
+            < 0
         {
-            -((*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32)
+            -(crate::gl!((sMultiMove.r()).fromColumn) as i32
+                - crate::gl!((sMultiMove.r()).toColumn) as i32)
         } else {
-            (*crate::gl!(sMultiMove)).fromRow as i32 - (*crate::gl!(sMultiMove)).toRow as i32
+            crate::gl!((sMultiMove.r()).fromColumn) as i32
+                - crate::gl!((sMultiMove.r()).toColumn) as i32
         }) as u8
-            + 1;
+            + 1
+    );
+    crate::gl!(
+        (sMultiMove.r()).rowsTotal = (if (crate::gl!((sMultiMove.r()).fromRow) as i32
+            - crate::gl!((sMultiMove.r()).toRow) as i32)
+            < 0
+        {
+            -(crate::gl!((sMultiMove.r()).fromRow) as i32
+                - crate::gl!((sMultiMove.r()).toRow) as i32)
+        } else {
+            crate::gl!((sMultiMove.r()).fromRow) as i32 - crate::gl!((sMultiMove.r()).toRow) as i32
+        }) as u8
+            + 1
+    );
     let boxId: u8 = StorageGetCurrentBox();
     let mut monArrayId: u8 = 0;
-    let columnCount: i32 =
-        (*crate::gl!(sMultiMove)).minColumn as i32 + (*crate::gl!(sMultiMove)).columnsTotal as i32;
+    let columnCount: i32 = crate::gl!((sMultiMove.r()).minColumn) as i32
+        + crate::gl!((sMultiMove.r()).columnsTotal) as i32;
     let rowCount: i32 =
-        (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32;
-    for i in ((*crate::gl!(sMultiMove)).minRow as i32)..rowCount {
-        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + (*crate::gl!(sMultiMove)).minColumn;
-        for j in ((*crate::gl!(sMultiMove)).minColumn as i32)..columnCount {
-            let boxMon: *mut BoxPokemon = GetBoxedMonPtr(boxId, boxPosition);
+        crate::gl!((sMultiMove.r()).minRow) as i32 + crate::gl!((sMultiMove.r()).rowsTotal) as i32;
+    for i in (crate::gl!((sMultiMove.r()).minRow) as i32)..rowCount {
+        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + crate::gl!((sMultiMove.r()).minColumn);
+        for j in (crate::gl!((sMultiMove.r()).minColumn) as i32)..columnCount {
+            let boxMon: crate::global::Loan<'_, BoxPokemon> = GetBoxedMonPtr(boxId, boxPosition);
             if !boxMon.is_null() {
-                (*crate::gl!(sMultiMove)).boxMons[monArrayId] = *boxMon;
+                crate::gl!((sMultiMove.r()).boxMons[monArrayId] = *boxMon);
             }
             monArrayId += 1;
             boxPosition += 1;
         }
     }
 }
-unsafe fn MultiMove_RemoveMonsFromBox() {
-    let columnCount: i32 =
-        (*crate::gl!(sMultiMove)).minColumn as i32 + (*crate::gl!(sMultiMove)).columnsTotal as i32;
+fn MultiMove_RemoveMonsFromBox() {
+    let columnCount: i32 = crate::gl!((sMultiMove.r()).minColumn) as i32
+        + crate::gl!((sMultiMove.r()).columnsTotal) as i32;
     let rowCount: i32 =
-        (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32;
+        crate::gl!((sMultiMove.r()).minRow) as i32 + crate::gl!((sMultiMove.r()).rowsTotal) as i32;
     let boxId: u8 = StorageGetCurrentBox();
-    for i in ((*crate::gl!(sMultiMove)).minRow as i32)..rowCount {
-        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + (*crate::gl!(sMultiMove)).minColumn;
-        for j in ((*crate::gl!(sMultiMove)).minColumn as i32)..columnCount {
+    for i in (crate::gl!((sMultiMove.r()).minRow) as i32)..rowCount {
+        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + crate::gl!((sMultiMove.r()).minColumn);
+        for j in (crate::gl!((sMultiMove.r()).minColumn) as i32)..columnCount {
             DestroyBoxMonIconAtPosition(boxPosition);
             ZeroBoxMonAt(boxId, boxPosition);
             boxPosition += 1;
         }
     }
 }
-unsafe fn MultiMove_CreatePlacedMonIcons() {
-    let columnCount: i32 =
-        (*crate::gl!(sMultiMove)).minColumn as i32 + (*crate::gl!(sMultiMove)).columnsTotal as i32;
+fn MultiMove_CreatePlacedMonIcons() {
+    let columnCount: i32 = crate::gl!((sMultiMove.r()).minColumn) as i32
+        + crate::gl!((sMultiMove.r()).columnsTotal) as i32;
     let rowCount: i32 =
-        (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32;
+        crate::gl!((sMultiMove.r()).minRow) as i32 + crate::gl!((sMultiMove.r()).rowsTotal) as i32;
     let mut monArrayId: u8 = 0;
-    for i in ((*crate::gl!(sMultiMove)).minRow as i32)..rowCount {
-        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + (*crate::gl!(sMultiMove)).minColumn;
-        for j in ((*crate::gl!(sMultiMove)).minColumn as i32)..columnCount {
+    for i in (crate::gl!((sMultiMove.r()).minRow) as i32)..rowCount {
+        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + crate::gl!((sMultiMove.r()).minColumn);
+        for j in (crate::gl!((sMultiMove.r()).minColumn) as i32)..columnCount {
             if GetBoxMonData2(
-                &raw mut (*crate::gl!(sMultiMove)).boxMons[monArrayId],
+                crate::gl!(&(sMultiMove.r()).boxMons[monArrayId]),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
             {
@@ -8339,25 +8745,25 @@ unsafe fn MultiMove_CreatePlacedMonIcons() {
         }
     }
 }
-unsafe fn MultiMove_SetPlacedMonData() {
-    let columnCount: i32 =
-        (*crate::gl!(sMultiMove)).minColumn as i32 + (*crate::gl!(sMultiMove)).columnsTotal as i32;
+fn MultiMove_SetPlacedMonData() {
+    let columnCount: i32 = crate::gl!((sMultiMove.r()).minColumn) as i32
+        + crate::gl!((sMultiMove.r()).columnsTotal) as i32;
     let rowCount: i32 =
-        (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32;
+        crate::gl!((sMultiMove.r()).minRow) as i32 + crate::gl!((sMultiMove.r()).rowsTotal) as i32;
     let boxId: u8 = StorageGetCurrentBox();
     let mut monArrayId: u8 = 0;
-    for i in ((*crate::gl!(sMultiMove)).minRow as i32)..rowCount {
-        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + (*crate::gl!(sMultiMove)).minColumn;
-        for j in ((*crate::gl!(sMultiMove)).minColumn as i32)..columnCount {
+    for i in (crate::gl!((sMultiMove.r()).minRow) as i32)..rowCount {
+        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + crate::gl!((sMultiMove.r()).minColumn);
+        for j in (crate::gl!((sMultiMove.r()).minColumn) as i32)..columnCount {
             if GetBoxMonData2(
-                &raw mut (*crate::gl!(sMultiMove)).boxMons[monArrayId],
+                crate::gl!(&(sMultiMove.r()).boxMons[monArrayId]),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
             {
                 SetBoxMonAt(
                     boxId,
                     boxPosition,
-                    &raw mut (*crate::gl!(sMultiMove)).boxMons[monArrayId],
+                    crate::gl!(&(sMultiMove.r()).boxMons[monArrayId]),
                 );
             }
             boxPosition += 1;
@@ -8365,7 +8771,7 @@ unsafe fn MultiMove_SetPlacedMonData() {
         }
     }
 }
-unsafe fn MultiMove_ResetBg() {
+fn MultiMove_ResetBg() {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     SetBgAttribute(0, BG_ATTR_PALETTEMODE, 0);
@@ -8373,20 +8779,20 @@ unsafe fn MultiMove_ResetBg() {
     FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 32, 32);
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn MultiMove_GetOrigin() -> u8 {
-    IN_BOX_COLUMNS * (*crate::gl!(sMultiMove)).fromRow + (*crate::gl!(sMultiMove)).fromColumn
+fn MultiMove_GetOrigin() -> u8 {
+    IN_BOX_COLUMNS * crate::gl!((sMultiMove.r()).fromRow) + crate::gl!((sMultiMove.r()).fromColumn)
 }
-unsafe fn MultiMove_CanPlaceSelection() -> u8 {
-    let columnCount: i32 =
-        (*crate::gl!(sMultiMove)).minColumn as i32 + (*crate::gl!(sMultiMove)).columnsTotal as i32;
+fn MultiMove_CanPlaceSelection() -> u8 {
+    let columnCount: i32 = crate::gl!((sMultiMove.r()).minColumn) as i32
+        + crate::gl!((sMultiMove.r()).columnsTotal) as i32;
     let rowCount: i32 =
-        (*crate::gl!(sMultiMove)).minRow as i32 + (*crate::gl!(sMultiMove)).rowsTotal as i32;
+        crate::gl!((sMultiMove.r()).minRow) as i32 + crate::gl!((sMultiMove.r()).rowsTotal) as i32;
     let mut monArrayId: u8 = 0;
-    for i in ((*crate::gl!(sMultiMove)).minRow as i32)..rowCount {
-        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + (*crate::gl!(sMultiMove)).minColumn;
-        for j in ((*crate::gl!(sMultiMove)).minColumn as i32)..columnCount {
+    for i in (crate::gl!((sMultiMove.r()).minRow) as i32)..rowCount {
+        let mut boxPosition: u8 = IN_BOX_COLUMNS * i as u8 + crate::gl!((sMultiMove.r()).minColumn);
+        for j in (crate::gl!((sMultiMove.r()).minColumn) as i32)..columnCount {
             if GetBoxMonData2(
-                &raw mut (*crate::gl!(sMultiMove)).boxMons[monArrayId],
+                crate::gl!(&(sMultiMove.r()).boxMons[monArrayId]),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 && GetCurrentBoxMonData(boxPosition, MON_DATA_SANITY_HAS_SPECIES) != 0
@@ -8399,38 +8805,56 @@ unsafe fn MultiMove_CanPlaceSelection() -> u8 {
     }
     TRUE
 }
-unsafe fn CreateItemIconSprites() {
+fn CreateItemIconSprites() {
     let mut spriteId: u8 = 0;
     let mut spriteSheet: CompressedSpriteSheet = zeroed();
     let mut spriteTemplate: SpriteTemplate = zeroed();
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
-        spriteSheet.data = (*sItemIconGfxBuffer.as_ptr()).as_mut_ptr();
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
+        spriteSheet.data = crate::global::Loan::to(crate::gl!(&sItemIconGfxBuffer[0])).cast();
         spriteSheet.size = 0x200;
         spriteTemplate = *sSpriteTemplate_ItemIcon;
         for i in 0..(MAX_ITEM_ICONS as i32) {
             spriteSheet.tag = GFXTAG_ITEM_ICON_0 + i as u16;
-            LoadCompressedSpriteSheet(&raw mut spriteSheet);
-            (*crate::gl!(sStorage)).itemIcons[i].tiles = (OBJ_VRAM0 as usize as *mut c_void
-                as *mut u8)
-                .at(GetSpriteTileStartByTag(spriteSheet.tag) as i32 * 32)
-                as *mut c_void as *mut u8;
-            (*crate::gl!(sStorage)).itemIcons[i].palIndex =
-                AllocSpritePalette(PALTAG_ITEM_ICON_0 + i as u16) as u16;
-            (*crate::gl!(sStorage)).itemIcons[i].palIndex =
-                0x100 + (*crate::gl!(sStorage)).itemIcons[i].palIndex * 16;
+            LoadCompressedSpriteSheet(crate::global::lend(&mut spriteSheet));
+            crate::gl!(
+                (sStorage.r()).itemIcons[i].tiles = crate::global::Link::<u8>::video(
+                    ((OBJ_VRAM0 as usize as *mut c_void as *mut u8)
+                        .at(GetSpriteTileStartByTag(spriteSheet.tag) as i32 * 32)
+                        as *mut c_void) as usize
+                )
+            );
+            crate::gl!(
+                (sStorage.r()).itemIcons[i].palIndex =
+                    AllocSpritePalette(PALTAG_ITEM_ICON_0 + i as u16) as u16
+            );
+            crate::gl!(
+                (sStorage.r()).itemIcons[i].palIndex =
+                    0x100 + crate::gl!((sStorage.r()).itemIcons[i].palIndex) * 16
+            );
             spriteTemplate.tileTag = GFXTAG_ITEM_ICON_0 + i as u16;
             spriteTemplate.paletteTag = PALTAG_ITEM_ICON_0 + i as u16;
-            spriteId = CreateSprite(&raw mut spriteTemplate, 0, 0, 11);
-            (*crate::gl!(sStorage)).itemIcons[i].sprite = crate::gl!(&raw gSprites[spriteId]);
-            (*(*crate::gl!(sStorage)).itemIcons[i].sprite).set_invisible(TRUE as u16);
-            (*crate::gl!(sStorage)).itemIcons[i].active = FALSE;
+            spriteId = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const spriteTemplate)
+                },
+                0,
+                0,
+                11,
+            );
+            crate::gl!(
+                (sStorage.r()).itemIcons[i].sprite =
+                    crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+            );
+            (*crate::gl!((sStorage.r()).itemIcons[i].sprite)).set_invisible(TRUE as u16);
+            crate::gl!((sStorage.r()).itemIcons[i].active = FALSE);
         }
     }
-    (*crate::gl!(sStorage)).movingItemId = ITEM_NONE;
+    crate::gl!((sStorage.r()).movingItemId = ITEM_NONE);
 }
-unsafe fn TryLoadItemIconAtPos(cursorArea: u8, cursorPos: u8) {
+fn TryLoadItemIconAtPos(cursorArea: u8, cursorPos: u8) {
     let mut heldItem: u16 = 0;
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     if IsItemIconAtPosition(cursorArea, cursorPos) != 0 {
@@ -8446,22 +8870,21 @@ unsafe fn TryLoadItemIconAtPos(cursorArea: u8, cursorPos: u8) {
         1 => {
             if cursorPos >= PARTY_SIZE as u8
                 || GetMonData2(
-                    crate::gl!(&raw gPlayerParty[cursorPos]),
+                    crate::gl!(&gPlayerParty[cursorPos]),
                     MON_DATA_SANITY_HAS_SPECIES,
                 ) == 0
             {
                 return;
             }
-            heldItem =
-                GetMonData2(crate::gl!(&raw gPlayerParty[cursorPos]), MON_DATA_HELD_ITEM) as u16;
+            heldItem = GetMonData2(crate::gl!(&gPlayerParty[cursorPos]), MON_DATA_HELD_ITEM) as u16;
         }
         _ => {
             return;
         }
     }
     if heldItem != ITEM_NONE {
-        let tiles: *mut u32 = GetItemIconPic(heldItem);
-        let pal: *mut u32 = GetItemIconPalette(heldItem);
+        let tiles: crate::global::Loan<'_, u32> = GetItemIconPic(heldItem);
+        let pal: crate::global::Loan<'_, u32> = GetItemIconPalette(heldItem);
         let id: u8 = GetNewItemIconIdx();
         SetItemIconPosition(id, cursorArea, cursorPos);
         LoadItemIconGfx(id, tiles, pal);
@@ -8469,16 +8892,16 @@ unsafe fn TryLoadItemIconAtPos(cursorArea: u8, cursorPos: u8) {
         SetItemIconActive(id, TRUE);
     }
 }
-unsafe fn TryHideItemIconAtPos(cursorArea: u8, cursorPos: u8) {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+fn TryHideItemIconAtPos(cursorArea: u8, cursorPos: u8) {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     let id: u8 = GetItemIconIdxByPosition(cursorArea, cursorPos);
     SetItemIconAffineAnim(id, ITEM_ANIM_DISAPPEAR);
     SetItemIconCallback(id, ITEM_CB_WAIT_ANIM, cursorArea, cursorPos);
 }
-unsafe fn TakeItemFromMon(cursorArea: u8, cursorPos: u8) {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+fn TakeItemFromMon(cursorArea: u8, cursorPos: u8) {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     let id: u8 = GetItemIconIdxByPosition(cursorArea, cursorPos);
@@ -8490,33 +8913,33 @@ unsafe fn TakeItemFromMon(cursorArea: u8, cursorPos: u8) {
         SetCurrentBoxMonData(
             cursorPos,
             MON_DATA_HELD_ITEM,
-            &raw mut itemId as *mut c_void,
+            crate::global::Loan::of(&mut itemId).cast(),
         );
         SetBoxMonIconObjMode(cursorPos, ST_OAM_OBJ_BLEND as u8);
     } else {
         SetMonData(
-            crate::gl!(&raw gPlayerParty[cursorPos]),
+            crate::gl!(&gPlayerParty[cursorPos]),
             MON_DATA_HELD_ITEM,
-            &raw mut itemId as *mut c_void,
+            crate::global::Loan::of(&mut itemId).cast(),
         );
         SetPartyMonIconObjMode(cursorPos, ST_OAM_OBJ_BLEND as u8);
     }
-    (*crate::gl!(sStorage)).movingItemId = (*crate::gl!(sStorage)).displayMonItemId;
+    crate::gl!((sStorage.r()).movingItemId = crate::gl!((sStorage.r()).displayMonItemId));
 }
-unsafe fn InitItemIconInCursor(itemId: u16) {
-    let tiles: *mut u32 = GetItemIconPic(itemId);
-    let pal: *mut u32 = GetItemIconPalette(itemId);
+fn InitItemIconInCursor(itemId: u16) {
+    let tiles: crate::global::Loan<'_, u32> = GetItemIconPic(itemId);
+    let pal: crate::global::Loan<'_, u32> = GetItemIconPalette(itemId);
     let id: u8 = GetNewItemIconIdx();
     LoadItemIconGfx(id, tiles, pal);
     SetItemIconAffineAnim(id, ITEM_ANIM_LARGE);
     SetItemIconCallback(id, ITEM_CB_TO_HAND, CURSOR_AREA_IN_BOX, 0);
     SetItemIconPosition(id, CURSOR_AREA_BOX_TITLE, 0);
     SetItemIconActive(id, TRUE);
-    (*crate::gl!(sStorage)).movingItemId = itemId;
+    crate::gl!((sStorage.r()).movingItemId = itemId);
 }
-unsafe fn SwapItemsWithMon(cursorArea: u8, cursorPos: u8) {
+fn SwapItemsWithMon(cursorArea: u8, cursorPos: u8) {
     let mut itemId: u16 = 0;
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     let mut id: u8 = GetItemIconIdxByPosition(cursorArea, cursorPos);
@@ -8527,24 +8950,24 @@ unsafe fn SwapItemsWithMon(cursorArea: u8, cursorPos: u8) {
         SetCurrentBoxMonData(
             cursorPos,
             MON_DATA_HELD_ITEM,
-            &raw mut (*crate::gl!(sStorage)).movingItemId as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingItemId)).cast(),
         );
-        (*crate::gl!(sStorage)).movingItemId = itemId;
+        crate::gl!((sStorage.r()).movingItemId = itemId);
     } else {
-        itemId = GetMonData2(crate::gl!(&raw gPlayerParty[cursorPos]), MON_DATA_HELD_ITEM) as u16;
+        itemId = GetMonData2(crate::gl!(&gPlayerParty[cursorPos]), MON_DATA_HELD_ITEM) as u16;
         SetMonData(
-            crate::gl!(&raw gPlayerParty[cursorPos]),
+            crate::gl!(&gPlayerParty[cursorPos]),
             MON_DATA_HELD_ITEM,
-            &raw mut (*crate::gl!(sStorage)).movingItemId as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingItemId)).cast(),
         );
-        (*crate::gl!(sStorage)).movingItemId = itemId;
+        crate::gl!((sStorage.r()).movingItemId = itemId);
     }
     id = GetItemIconIdxByPosition(CURSOR_AREA_BOX_TITLE, 0);
     SetItemIconAffineAnim(id, ITEM_ANIM_PUT_DOWN);
     SetItemIconCallback(id, ITEM_CB_SWAP_TO_MON, cursorArea, cursorPos);
 }
-pub(crate) unsafe fn GiveItemToMon(cursorArea: u8, cursorPos: u8) {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+pub(crate) fn GiveItemToMon(cursorArea: u8, cursorPos: u8) {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     let id: u8 = GetItemIconIdxByPosition(CURSOR_AREA_BOX_TITLE, 0);
@@ -8554,20 +8977,20 @@ pub(crate) unsafe fn GiveItemToMon(cursorArea: u8, cursorPos: u8) {
         SetCurrentBoxMonData(
             cursorPos,
             MON_DATA_HELD_ITEM,
-            &raw mut (*crate::gl!(sStorage)).movingItemId as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingItemId)).cast(),
         );
         SetBoxMonIconObjMode(cursorPos, ST_OAM_OBJ_NORMAL);
     } else {
         SetMonData(
-            crate::gl!(&raw gPlayerParty[cursorPos]),
+            crate::gl!(&gPlayerParty[cursorPos]),
             MON_DATA_HELD_ITEM,
-            &raw mut (*crate::gl!(sStorage)).movingItemId as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).movingItemId)).cast(),
         );
         SetPartyMonIconObjMode(cursorPos, ST_OAM_OBJ_NORMAL);
     }
 }
-unsafe fn MoveItemFromMonToBag(cursorArea: u8, cursorPos: u8) {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+fn MoveItemFromMonToBag(cursorArea: u8, cursorPos: u8) {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     let mut itemId: u16 = ITEM_NONE;
@@ -8578,49 +9001,49 @@ unsafe fn MoveItemFromMonToBag(cursorArea: u8, cursorPos: u8) {
         SetCurrentBoxMonData(
             cursorPos,
             MON_DATA_HELD_ITEM,
-            &raw mut itemId as *mut c_void,
+            crate::global::Loan::of(&mut itemId).cast(),
         );
         SetBoxMonIconObjMode(cursorPos, ST_OAM_OBJ_BLEND as u8);
     } else {
         SetMonData(
-            crate::gl!(&raw gPlayerParty[cursorPos]),
+            crate::gl!(&gPlayerParty[cursorPos]),
             MON_DATA_HELD_ITEM,
-            &raw mut itemId as *mut c_void,
+            crate::global::Loan::of(&mut itemId).cast(),
         );
         SetPartyMonIconObjMode(cursorPos, ST_OAM_OBJ_BLEND as u8);
     }
 }
-unsafe fn MoveItemFromCursorToBag() {
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+fn MoveItemFromCursorToBag() {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         let id: u8 = GetItemIconIdxByPosition(CURSOR_AREA_BOX_TITLE, 0);
         SetItemIconAffineAnim(id, ITEM_ANIM_PUT_AWAY);
         SetItemIconCallback(id, ITEM_CB_WAIT_ANIM, CURSOR_AREA_BOX_TITLE, 0);
     }
 }
-unsafe fn MoveHeldItemWithPartyMenu() {
-    if (*crate::gl!(sStorage)).boxOption != OPTION_MOVE_ITEMS {
+fn MoveHeldItemWithPartyMenu() {
+    if crate::gl!((sStorage.r()).boxOption) != OPTION_MOVE_ITEMS {
         return;
     }
     for i in 0..(MAX_ITEM_ICONS as i32) {
-        if (*crate::gl!(sStorage)).itemIcons[i].active != 0
-            && (*crate::gl!(sStorage)).itemIcons[i].area == CURSOR_AREA_IN_PARTY as u8
+        if crate::gl!((sStorage.r()).itemIcons[i].active) != 0
+            && crate::gl!((sStorage.r()).itemIcons[i].area) == CURSOR_AREA_IN_PARTY as u8
         {
             SetItemIconCallback(i as u8, ITEM_CB_HIDE_PARTY, CURSOR_AREA_BOX_TITLE, 0);
         }
     }
 }
-unsafe fn IsItemIconAnimActive() -> u8 {
+fn IsItemIconAnimActive() -> u8 {
     for i in 0..(MAX_ITEM_ICONS as i32) {
-        if (*crate::gl!(sStorage)).itemIcons[i].active != 0 {
-            if (*(*crate::gl!(sStorage)).itemIcons[i].sprite).affineAnimEnded() == 0
-                && (*(*crate::gl!(sStorage)).itemIcons[i].sprite).affineAnimBeginning() != 0
+        if crate::gl!((sStorage.r()).itemIcons[i].active) != 0 {
+            if (*crate::gl!((sStorage.r()).itemIcons[i].sprite)).affineAnimEnded() == 0
+                && (*crate::gl!((sStorage.r()).itemIcons[i].sprite)).affineAnimBeginning() != 0
             {
                 return TRUE;
             }
-            if (*(*crate::gl!(sStorage)).itemIcons[i].sprite).callback
-                != Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-                && (*(*crate::gl!(sStorage)).itemIcons[i].sprite).callback
-                    != Some(SpriteCB_ItemIcon_SetPosToCursor as unsafe fn(*mut Sprite))
+            if (*crate::gl!((sStorage.r()).itemIcons[i].sprite)).callback
+                != Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+                && (*crate::gl!((sStorage.r()).itemIcons[i].sprite)).callback
+                    != Some(SpriteCB_ItemIcon_SetPosToCursor as fn(crate::global::Ref<Sprite>))
             {
                 return TRUE;
             }
@@ -8628,11 +9051,11 @@ unsafe fn IsItemIconAnimActive() -> u8 {
     }
     FALSE
 }
-unsafe fn IsMovingItem() -> u8 {
-    if (*crate::gl!(sStorage)).boxOption == OPTION_MOVE_ITEMS {
+fn IsMovingItem() -> u8 {
+    if crate::gl!((sStorage.r()).boxOption) == OPTION_MOVE_ITEMS {
         for i in 0..(MAX_ITEM_ICONS as i32) {
-            if (*crate::gl!(sStorage)).itemIcons[i].active != 0
-                && (*crate::gl!(sStorage)).itemIcons[i].area == CURSOR_AREA_BOX_TITLE
+            if crate::gl!((sStorage.r()).itemIcons[i].active) != 0
+                && crate::gl!((sStorage.r()).itemIcons[i].area) == CURSOR_AREA_BOX_TITLE
             {
                 return TRUE;
             }
@@ -8640,54 +9063,54 @@ unsafe fn IsMovingItem() -> u8 {
     }
     FALSE
 }
-unsafe fn GetMovingItemName() -> *mut u8 {
-    GetItemName((*crate::gl!(sStorage)).movingItemId)
+fn GetMovingItemName() -> crate::global::Link<u8> {
+    GetItemName(crate::gl!((sStorage.r()).movingItemId))
 }
-unsafe fn GetMovingItemId() -> u16 {
-    (*crate::gl!(sStorage)).movingItemId
+fn GetMovingItemId() -> u16 {
+    crate::gl!((sStorage.r()).movingItemId)
 }
-unsafe fn GetNewItemIconIdx() -> u8 {
+fn GetNewItemIconIdx() -> u8 {
     for i in 0..MAX_ITEM_ICONS {
-        if (*crate::gl!(sStorage)).itemIcons[i].active == 0 {
-            (*crate::gl!(sStorage)).itemIcons[i].active = TRUE;
+        if crate::gl!((sStorage.r()).itemIcons[i].active) == 0 {
+            crate::gl!((sStorage.r()).itemIcons[i].active = TRUE);
             return i;
         }
     }
     MAX_ITEM_ICONS
 }
-unsafe fn IsItemIconAtPosition(cursorArea: u8, cursorPos: u8) -> u32 {
+fn IsItemIconAtPosition(cursorArea: u8, cursorPos: u8) -> u32 {
     for i in 0..(MAX_ITEM_ICONS as i32) {
-        if (*crate::gl!(sStorage)).itemIcons[i].active != 0
-            && (*crate::gl!(sStorage)).itemIcons[i].area == cursorArea
-            && (*crate::gl!(sStorage)).itemIcons[i].pos == cursorPos
+        if crate::gl!((sStorage.r()).itemIcons[i].active) != 0
+            && crate::gl!((sStorage.r()).itemIcons[i].area) == cursorArea
+            && crate::gl!((sStorage.r()).itemIcons[i].pos) == cursorPos
         {
             return TRUE as u32;
         }
     }
     FALSE as u32
 }
-unsafe fn GetItemIconIdxByPosition(cursorArea: u8, cursorPos: u8) -> u8 {
+fn GetItemIconIdxByPosition(cursorArea: u8, cursorPos: u8) -> u8 {
     for i in 0..MAX_ITEM_ICONS {
-        if (*crate::gl!(sStorage)).itemIcons[i].active != 0
-            && (*crate::gl!(sStorage)).itemIcons[i].area == cursorArea
-            && (*crate::gl!(sStorage)).itemIcons[i].pos == cursorPos
+        if crate::gl!((sStorage.r()).itemIcons[i].active) != 0
+            && crate::gl!((sStorage.r()).itemIcons[i].area) == cursorArea
+            && crate::gl!((sStorage.r()).itemIcons[i].pos) == cursorPos
         {
             return i;
         }
     }
     MAX_ITEM_ICONS
 }
-unsafe fn GetItemIconIdxBySprite(sprite: *mut Sprite) -> u8 {
+fn GetItemIconIdxBySprite(sprite: crate::global::Loan<'_, Sprite>) -> u8 {
     for i in 0..MAX_ITEM_ICONS {
-        if (*crate::gl!(sStorage)).itemIcons[i].active != 0
-            && (*crate::gl!(sStorage)).itemIcons[i].sprite == sprite
+        if crate::gl!((sStorage.r()).itemIcons[i].active) != 0
+            && crate::gl!((sStorage.r()).itemIcons[i].sprite) == sprite
         {
             return i;
         }
     }
     MAX_ITEM_ICONS
 }
-unsafe fn SetItemIconPosition(id: u8, cursorArea: u8, cursorPos: u8) {
+fn SetItemIconPosition(id: u8, cursorArea: u8, cursorPos: u8) {
     let mut x: u8 = 0;
     let mut y: u8 = 0;
     if id >= MAX_ITEM_ICONS {
@@ -8697,163 +9120,169 @@ unsafe fn SetItemIconPosition(id: u8, cursorArea: u8, cursorPos: u8) {
         CURSOR_AREA_IN_BOX => {
             x = (cursorPos as i32 % 6) as u8;
             y = (cursorPos as i32 / 6) as u8;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).x = 24 * x as i16 + 112;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).y = 24 * y as i16 + 56;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite)
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).x = 24 * x as i16 + 112;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).y = 24 * y as i16 + 56;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite))
                 .oam
                 .set_priority(2);
         }
         1 => {
             if cursorPos == 0 {
-                (*(*crate::gl!(sStorage)).itemIcons[id].sprite).x = 116;
-                (*(*crate::gl!(sStorage)).itemIcons[id].sprite).y = 76;
+                (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).x = 116;
+                (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).y = 76;
             } else {
-                (*(*crate::gl!(sStorage)).itemIcons[id].sprite).x = 164;
-                (*(*crate::gl!(sStorage)).itemIcons[id].sprite).y =
+                (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).x = 164;
+                (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).y =
                     24 * (cursorPos as i16 - 1) + 28;
             }
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite)
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite))
                 .oam
                 .set_priority(1);
         }
         _ => {}
     }
-    (*crate::gl!(sStorage)).itemIcons[id].area = cursorArea;
-    (*crate::gl!(sStorage)).itemIcons[id].pos = cursorPos;
+    crate::gl!((sStorage.r()).itemIcons[id].area = cursorArea);
+    crate::gl!((sStorage.r()).itemIcons[id].pos = cursorPos);
 }
-unsafe fn LoadItemIconGfx(id: u8, itemTiles: *mut u32, itemPal: *mut u32) {
+fn LoadItemIconGfx(
+    id: u8,
+    itemTiles: crate::global::Loan<'_, u32>,
+    itemPal: crate::global::Loan<'_, u32>,
+) {
     if id >= MAX_ITEM_ICONS {
         return;
     }
     {
         let mut tmp: u32 = 0;
-        volatile_write(&raw mut tmp, 0);
+        crate::store!(tmp, 0);
         CpuFastSet(
-            &raw mut tmp as *mut c_void,
-            (*crate::gl!(sStorage)).itemIconBuffer.as_mut_ptr() as *mut c_void,
+            crate::global::Loan::of(&mut tmp).cast(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemIconBuffer[0])).cast(),
             0x1000080,
         );
     }
     LZ77UnCompWram(
         itemTiles,
-        (*crate::gl!(sStorage)).tileBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).tileBuffer[0])).cast(),
     );
     for i in 0..3i32 {
         CpuFastSet(
-            &raw mut (*crate::gl!(sStorage)).tileBuffer[i * 0x60] as *mut c_void,
-            &raw mut (*crate::gl!(sStorage)).itemIconBuffer[i * 0x80] as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).tileBuffer[i * 0x60])).cast(),
+            crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemIconBuffer[i * 0x80])).cast(),
             24,
         );
     }
     CpuFastSet(
-        (*crate::gl!(sStorage)).itemIconBuffer.as_mut_ptr() as *mut c_void,
-        (*crate::gl!(sStorage)).itemIcons[id].tiles as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemIconBuffer[0])).cast(),
+        crate::gl!((sStorage.r()).itemIcons[id].tiles).cast(),
         128,
     );
     LZ77UnCompWram(
         itemPal,
-        (*crate::gl!(sStorage)).itemIconBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemIconBuffer[0])).cast(),
     );
     LoadPalette(
-        (*crate::gl!(sStorage)).itemIconBuffer.as_mut_ptr() as *mut c_void,
-        (*crate::gl!(sStorage)).itemIcons[id].palIndex,
+        crate::global::Loan::to(crate::gl!(&(sStorage.r()).itemIconBuffer[0])).cast(),
+        crate::gl!((sStorage.r()).itemIcons[id].palIndex),
         32,
     );
 }
-unsafe fn SetItemIconAffineAnim(id: u8, animNum: u8) {
+fn SetItemIconAffineAnim(id: u8, animNum: u8) {
     if id >= MAX_ITEM_ICONS {
         return;
     }
-    StartSpriteAffineAnim((*crate::gl!(sStorage)).itemIcons[id].sprite, animNum);
+    StartSpriteAffineAnim(crate::gl!((sStorage.r()).itemIcons[id].sprite).r(), animNum);
 }
-unsafe fn SetItemIconCallback(id: u8, callbackId: u8, cursorArea: u8, cursorPos: u8) {
+fn SetItemIconCallback(id: u8, callbackId: u8, cursorArea: u8, cursorPos: u8) {
     if id >= MAX_ITEM_ICONS {
         return;
     }
     match callbackId {
         ITEM_CB_WAIT_ANIM => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[0] = id as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[0] = id as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_WaitAnim);
         }
         ITEM_CB_TO_HAND => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[0] = 0;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[0] = 0;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_ToHand);
         }
         ITEM_CB_TO_MON => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[0] = 0;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[6] = cursorArea as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[sCursorPos] = cursorPos as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[0] = 0;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[6] = cursorArea as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[sCursorPos] = cursorPos as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_ToMon);
         }
         ITEM_CB_SWAP_TO_HAND => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[0] = 0;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[0] = 0;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_SwapToHand);
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[6] = cursorArea as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[sCursorPos] = cursorPos as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[6] = cursorArea as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[sCursorPos] = cursorPos as i16;
         }
         ITEM_CB_SWAP_TO_MON => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[0] = 0;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[6] = cursorArea as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).data[sCursorPos] = cursorPos as i16;
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[0] = 0;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[6] = cursorArea as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).data[sCursorPos] = cursorPos as i16;
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_SwapToMon);
         }
         ITEM_CB_HIDE_PARTY => {
-            (*(*crate::gl!(sStorage)).itemIcons[id].sprite).callback =
+            (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).callback =
                 Some(SpriteCB_ItemIcon_HideParty);
         }
         _ => {}
     }
 }
-unsafe fn SetItemIconActive(id: u8, active: u8) {
+fn SetItemIconActive(id: u8, active: u8) {
     if id >= MAX_ITEM_ICONS {
         return;
     }
-    (*crate::gl!(sStorage)).itemIcons[id].active = active;
-    (*(*crate::gl!(sStorage)).itemIcons[id].sprite).set_invisible((active == FALSE) as u16);
+    crate::gl!((sStorage.r()).itemIcons[id].active = active);
+    (*crate::gl!((sStorage.r()).itemIcons[id].sprite)).set_invisible((active == FALSE) as u16);
 }
-fn GetItemIconPic(itemId: u16) -> *mut u32 {
-    GetItemIconPicOrPalette(itemId, 0) as *mut u32
+fn GetItemIconPic(itemId: u16) -> crate::global::Link<u32> {
+    // SAFETY: a table in ROM.
+    GetItemIconPicOrPalette(itemId, 0).cast()
 }
-fn GetItemIconPalette(itemId: u16) -> *mut u32 {
-    GetItemIconPicOrPalette(itemId, 1) as *mut u32
+fn GetItemIconPalette(itemId: u16) -> crate::global::Link<u32> {
+    // SAFETY: a table in ROM.
+    GetItemIconPicOrPalette(itemId, 1).cast()
 }
-pub(crate) unsafe fn PrintItemDescription() {
-    let mut description: *mut u8 = null_mut();
+pub(crate) fn PrintItemDescription() {
+    let mut description: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if IsMovingItem() != 0 {
-        description = GetItemDescription((*crate::gl!(sStorage)).movingItemId);
+        description = GetItemDescription(crate::gl!((sStorage.r()).movingItemId));
     } else {
-        description = GetItemDescription((*crate::gl!(sStorage)).displayMonItemId);
+        description = GetItemDescription(crate::gl!((sStorage.r()).displayMonItemId));
     }
     FillWindowPixelBuffer(WIN_ITEM_DESC, 17);
     AddTextPrinterParameterized5(WIN_ITEM_DESC, FONT_NORMAL, description, 4, 0, 0, None, 0, 1);
 }
-unsafe fn InitItemInfoWindow() {
-    (*crate::gl!(sStorage)).itemInfoWindowOffset = 21;
+fn InitItemInfoWindow() {
+    crate::gl!((sStorage.r()).itemInfoWindowOffset = 21);
     LoadBgTiles(
         0,
-        sItemInfoFrame_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sItemInfoFrame_Gfx).link().cast(),
         0x80,
         0x13A,
     );
     DrawItemInfoWindow(0);
 }
-unsafe fn UpdateItemInfoWindowSlideIn() -> u8 {
-    if (*crate::gl!(sStorage)).itemInfoWindowOffset == 0 {
+fn UpdateItemInfoWindowSlideIn() -> u8 {
+    if crate::gl!((sStorage.r()).itemInfoWindowOffset) == 0 {
         return FALSE;
     }
-    (*crate::gl!(sStorage)).itemInfoWindowOffset -= 1;
-    let pos: i32 = 21 - (*crate::gl!(sStorage)).itemInfoWindowOffset as i32;
+    crate::gl!((sStorage.r()).itemInfoWindowOffset -= 1);
+    let pos: i32 = 21 - crate::gl!((sStorage.r()).itemInfoWindowOffset) as i32;
     for i in 0..pos {
         WriteSequenceToBgTilemapBuffer(
             0,
             GetBgAttribute(0, BG_ATTR_BASETILE)
                 + 0x14
-                + (*crate::gl!(sStorage)).itemInfoWindowOffset
+                + crate::gl!((sStorage.r()).itemInfoWindowOffset)
                 + i as u16,
             i as u8,
             13,
@@ -8864,23 +9293,23 @@ unsafe fn UpdateItemInfoWindowSlideIn() -> u8 {
         );
     }
     DrawItemInfoWindow(pos as u32);
-    ((*crate::gl!(sStorage)).itemInfoWindowOffset != 0) as u8
+    (crate::gl!((sStorage.r()).itemInfoWindowOffset) != 0) as u8
 }
-unsafe fn UpdateItemInfoWindowSlideOut() -> u8 {
-    if (*crate::gl!(sStorage)).itemInfoWindowOffset == 22 {
+fn UpdateItemInfoWindowSlideOut() -> u8 {
+    if crate::gl!((sStorage.r()).itemInfoWindowOffset) == 22 {
         return FALSE;
     }
-    if (*crate::gl!(sStorage)).itemInfoWindowOffset == 0 {
+    if crate::gl!((sStorage.r()).itemInfoWindowOffset) == 0 {
         FillBgTilemapBufferRect(0, 0, 21, 12, 1, 9, 17);
     }
-    (*crate::gl!(sStorage)).itemInfoWindowOffset += 1;
-    let pos: i32 = 21 - (*crate::gl!(sStorage)).itemInfoWindowOffset as i32;
+    crate::gl!((sStorage.r()).itemInfoWindowOffset += 1);
+    let pos: i32 = 21 - crate::gl!((sStorage.r()).itemInfoWindowOffset) as i32;
     for i in 0..pos {
         WriteSequenceToBgTilemapBuffer(
             0,
             GetBgAttribute(0, BG_ATTR_BASETILE)
                 + 0x14
-                + (*crate::gl!(sStorage)).itemInfoWindowOffset
+                + crate::gl!((sStorage.r()).itemInfoWindowOffset)
                 + i as u16,
             i as u8,
             13,
@@ -8897,7 +9326,7 @@ unsafe fn UpdateItemInfoWindowSlideOut() -> u8 {
     ScheduleBgCopyTilemapToVram(0);
     TRUE
 }
-unsafe fn DrawItemInfoWindow(x: u32) {
+fn DrawItemInfoWindow(x: u32) {
     if x != 0 {
         FillBgTilemapBufferRect(0, 0x13A, 0, 0xC, x as u8, 1, 15);
         FillBgTilemapBufferRect(0, 0x93A, 0, 0x14, x as u8, 1, 15);
@@ -8907,190 +9336,200 @@ unsafe fn DrawItemInfoWindow(x: u32) {
     FillBgTilemapBufferRect(0, 0x13D, x as u8, 0x14, 1, 1, 15);
     ScheduleBgCopyTilemapToVram(0);
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_WaitAnim(sprite: *mut Sprite) {
-    if (*sprite).affineAnimEnded() != 0 {
-        SetItemIconActive((*sprite).data[sItemIconId] as u8, FALSE);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+pub(crate) fn SpriteCB_ItemIcon_WaitAnim(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.affineAnimEnded()) != 0 {
+        SetItemIconActive(crate::gl!(sprite.data[sItemIconId]) as u8, FALSE);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_ToHand(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ItemIcon_ToHand(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).data[1] = (*sprite).x << 4;
-            (*sprite).data[2] = (*sprite).y << 4;
-            (*sprite).data[3] = 10;
-            (*sprite).data[4] = 21;
-            (*sprite).data[5] = 0;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[1] = crate::gl!(sprite.x) << 4);
+            crate::gl!(sprite.data[2] = crate::gl!(sprite.y) << 4);
+            crate::gl!(sprite.data[3] = 10);
+            crate::gl!(sprite.data[4] = 21);
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).data[1] -= (*sprite).data[3];
-            (*sprite).data[2] -= (*sprite).data[4];
-            (*sprite).x = (*sprite).data[1] >> 4;
-            (*sprite).y = (*sprite).data[2] >> 4;
+            crate::gl!(sprite.data[1] -= crate::gl!(sprite.data[3]));
+            crate::gl!(sprite.data[2] -= crate::gl!(sprite.data[4]));
+            crate::gl!(sprite.x = crate::gl!(sprite.data[1]) >> 4);
+            crate::gl!(sprite.y = crate::gl!(sprite.data[2]) >> 4);
             if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
             }) > 11
             {
-                (*sprite).callback = Some(SpriteCB_ItemIcon_SetPosToCursor);
+                crate::gl!(sprite.callback = Some(SpriteCB_ItemIcon_SetPosToCursor));
             }
             break 'l1;
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_SetPosToCursor(sprite: *mut Sprite) {
-    (*sprite).x = (*(*crate::gl!(sStorage)).cursorSprite).x + 4;
-    (*sprite).y =
-        (*(*crate::gl!(sStorage)).cursorSprite).y + (*(*crate::gl!(sStorage)).cursorSprite).y2 + 8;
-    (*sprite)
-        .oam
-        .set_priority((*(*crate::gl!(sStorage)).cursorSprite).oam.priority());
+pub(crate) fn SpriteCB_ItemIcon_SetPosToCursor(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).x) + 4);
+    crate::gl!(
+        sprite.y = crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y)
+            + crate::gl!((crate::gl!((sStorage.r()).cursorSprite).r()).y2)
+            + 8
+    );
+    crate::gl!(sprite.oam.set_priority(crate::gl!(
+        (crate::gl!((sStorage.r()).cursorSprite).r()).oam.priority()
+    )));
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_ToMon(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ItemIcon_ToMon(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).data[1] = (*sprite).x << 4;
-            (*sprite).data[2] = (*sprite).y << 4;
-            (*sprite).data[3] = 10;
-            (*sprite).data[4] = 21;
-            (*sprite).data[5] = 0;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[1] = crate::gl!(sprite.x) << 4);
+            crate::gl!(sprite.data[2] = crate::gl!(sprite.y) << 4);
+            crate::gl!(sprite.data[3] = 10);
+            crate::gl!(sprite.data[4] = 21);
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).data[1] += (*sprite).data[3];
-            (*sprite).data[2] += (*sprite).data[4];
-            (*sprite).x = (*sprite).data[1] >> 4;
-            (*sprite).y = (*sprite).data[2] >> 4;
+            crate::gl!(sprite.data[1] += crate::gl!(sprite.data[3]));
+            crate::gl!(sprite.data[2] += crate::gl!(sprite.data[4]));
+            crate::gl!(sprite.x = crate::gl!(sprite.data[1]) >> 4);
+            crate::gl!(sprite.y = crate::gl!(sprite.data[2]) >> 4);
             if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
-            }) > 11
-            {
-                SetItemIconPosition(
-                    GetItemIconIdxBySprite(sprite),
-                    (*sprite).data[6] as u8,
-                    (*sprite).data[sCursorPos] as u8,
-                );
-                (*sprite).callback = Some(SpriteCallbackDummy);
-            }
-            break 'l1;
-        }
-    }
-}
-pub(crate) unsafe fn SpriteCB_ItemIcon_SwapToHand(sprite: *mut Sprite) {
-    'l1: {
-        let sw1: i16 = (*sprite).data[sState];
-        let mut fall = false;
-        if sw1 == 0 {
-            fall = true;
-            (*sprite).data[1] = (*sprite).x << 4;
-            (*sprite).data[2] = (*sprite).y << 4;
-            (*sprite).data[3] = 10;
-            (*sprite).data[4] = 21;
-            (*sprite).data[5] = 0;
-            (*sprite).data[sState] += 1;
-        }
-        if fall || sw1 == 1 {
-            (*sprite).data[1] -= (*sprite).data[3];
-            (*sprite).data[2] -= (*sprite).data[4];
-            (*sprite).x = (*sprite).data[1] >> 4;
-            (*sprite).y = (*sprite).data[2] >> 4;
-            (*sprite).x2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                [(*sprite).data[5] as i32 * 8]
-                >> 4;
-            if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
             }) > 11
             {
                 SetItemIconPosition(
-                    GetItemIconIdxBySprite(sprite),
-                    (*sprite).data[6] as u8,
-                    (*sprite).data[sCursorPos] as u8,
+                    GetItemIconIdxBySprite(crate::global::Loan::to(sprite)),
+                    crate::gl!(sprite.data[6]) as u8,
+                    crate::gl!(sprite.data[sCursorPos]) as u8,
                 );
-                (*sprite).x2 = 0;
-                (*sprite).callback = Some(SpriteCB_ItemIcon_SetPosToCursor);
+                crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
             }
             break 'l1;
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_SwapToMon(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ItemIcon_SwapToHand(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).data[1] = (*sprite).x << 4;
-            (*sprite).data[2] = (*sprite).y << 4;
-            (*sprite).data[3] = 10;
-            (*sprite).data[4] = 21;
-            (*sprite).data[5] = 0;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[1] = crate::gl!(sprite.x) << 4);
+            crate::gl!(sprite.data[2] = crate::gl!(sprite.y) << 4);
+            crate::gl!(sprite.data[3] = 10);
+            crate::gl!(sprite.data[4] = 21);
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).data[1] += (*sprite).data[3];
-            (*sprite).data[2] += (*sprite).data[4];
-            (*sprite).x = (*sprite).data[1] >> 4;
-            (*sprite).y = (*sprite).data[2] >> 4;
-            (*sprite).x2 = -((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                [(*sprite).data[5] as i32 * 8]
-                >> 4);
+            crate::gl!(sprite.data[1] -= crate::gl!(sprite.data[3]));
+            crate::gl!(sprite.data[2] -= crate::gl!(sprite.data[4]));
+            crate::gl!(sprite.x = crate::gl!(sprite.data[1]) >> 4);
+            crate::gl!(sprite.y = crate::gl!(sprite.data[2]) >> 4);
+            crate::gl!(
+                sprite.x2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                    [crate::gl!(sprite.data[5]) as i32 * 8]
+                    >> 4
+            );
             if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
             }) > 11
             {
                 SetItemIconPosition(
-                    GetItemIconIdxBySprite(sprite),
-                    (*sprite).data[6] as u8,
-                    (*sprite).data[sCursorPos] as u8,
+                    GetItemIconIdxBySprite(crate::global::Loan::to(sprite)),
+                    crate::gl!(sprite.data[6]) as u8,
+                    crate::gl!(sprite.data[sCursorPos]) as u8,
                 );
-                (*sprite).callback = Some(SpriteCallbackDummy);
-                (*sprite).x2 = 0;
+                crate::gl!(sprite.x2 = 0);
+                crate::gl!(sprite.callback = Some(SpriteCB_ItemIcon_SetPosToCursor));
             }
             break 'l1;
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_ItemIcon_HideParty(sprite: *mut Sprite) {
-    (*sprite).y -= 8;
-    if ((*sprite).y as i32 + (*sprite).y2 as i32) < -16 {
-        (*sprite).callback = Some(SpriteCallbackDummy);
-        SetItemIconActive(GetItemIconIdxBySprite(sprite), FALSE);
+pub(crate) fn SpriteCB_ItemIcon_SwapToMon(sprite: &crate::global::Global<Sprite>) {
+    'l1: {
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
+        let mut fall = false;
+        if sw1 == 0 {
+            fall = true;
+            crate::gl!(sprite.data[1] = crate::gl!(sprite.x) << 4);
+            crate::gl!(sprite.data[2] = crate::gl!(sprite.y) << 4);
+            crate::gl!(sprite.data[3] = 10);
+            crate::gl!(sprite.data[4] = 21);
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[sState] += 1);
+        }
+        if fall || sw1 == 1 {
+            crate::gl!(sprite.data[1] += crate::gl!(sprite.data[3]));
+            crate::gl!(sprite.data[2] += crate::gl!(sprite.data[4]));
+            crate::gl!(sprite.x = crate::gl!(sprite.data[1]) >> 4);
+            crate::gl!(sprite.y = crate::gl!(sprite.data[2]) >> 4);
+            crate::gl!(
+                sprite.x2 = -((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                    [crate::gl!(sprite.data[5]) as i32 * 8]
+                    >> 4)
+            );
+            if ({
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
+            }) > 11
+            {
+                SetItemIconPosition(
+                    GetItemIconIdxBySprite(crate::global::Loan::to(sprite)),
+                    crate::gl!(sprite.data[6]) as u8,
+                    crate::gl!(sprite.data[sCursorPos]) as u8,
+                );
+                crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+                crate::gl!(sprite.x2 = 0);
+            }
+            break 'l1;
+        }
+    }
+}
+pub(crate) fn SpriteCB_ItemIcon_HideParty(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.y -= 8);
+    if (crate::gl!(sprite.y) as i32 + crate::gl!(sprite.y2) as i32) < -16 {
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+        SetItemIconActive(
+            GetItemIconIdxBySprite(crate::global::Loan::to(sprite)),
+            FALSE,
+        );
     }
 }
 fn BackupPokemonStorage() {}
 fn RestorePokemonStorage() {}
-pub unsafe fn StorageGetCurrentBox() -> u8 {
-    (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-        .cast::<*mut PokemonStorage>()
-        .cast_mut()))
+pub fn StorageGetCurrentBox() -> u8 {
+    (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+        .cast::<crate::global::Link<PokemonStorage>>()))
     .currentBox
 }
-unsafe fn SetCurrentBox(boxId: u8) {
+fn SetCurrentBox(boxId: u8) {
     if boxId < TOTAL_BOXES_COUNT {
-        (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+            .cast::<crate::global::Link<PokemonStorage>>()))
         .currentBox = boxId;
     }
 }
-pub unsafe fn GetBoxMonDataAt(boxId: u8, boxPosition: u8, request: i32) -> u32 {
+pub fn GetBoxMonDataAt(boxId: u8, boxPosition: u8, request: i32) -> u32 {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         return GetBoxMonData2(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             request,
         );
     } else {
@@ -9101,48 +9540,55 @@ pub unsafe fn GetBoxMonDataAt(boxId: u8, boxPosition: u8, request: i32) -> u32 {
         0
     }
 }
-pub unsafe fn SetBoxMonDataAt(boxId: u8, boxPosition: u8, request: i32, value: *mut c_void) {
+pub fn SetBoxMonDataAt(
+    boxId: u8,
+    boxPosition: u8,
+    request: i32,
+    value: crate::global::Loan<'_, u8>,
+) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         SetBoxMonData(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             request,
-            value,
+            value.cast(),
         );
     }
 }
-pub unsafe fn GetCurrentBoxMonData(boxPosition: u8, request: i32) -> u32 {
+pub fn GetCurrentBoxMonData(boxPosition: u8, request: i32) -> u32 {
     GetBoxMonDataAt(
-        (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+            .cast::<crate::global::Link<PokemonStorage>>()))
         .currentBox,
         boxPosition,
         request,
     )
 }
-pub unsafe fn SetCurrentBoxMonData(boxPosition: u8, request: i32, value: *mut c_void) {
+pub fn SetCurrentBoxMonData(boxPosition: u8, request: i32, value: crate::global::Loan<'_, u8>) {
     SetBoxMonDataAt(
-        (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+            .cast::<crate::global::Link<PokemonStorage>>()))
         .currentBox,
         boxPosition,
         request,
         value,
     );
 }
-pub unsafe fn GetBoxMonNickAt(boxId: u8, boxPosition: u8, dst: *mut u8) {
+pub fn GetBoxMonNickAt(boxId: u8, boxPosition: u8, mut dst: crate::global::Loan<'_, u8>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         GetBoxMonData3(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_NICKNAME,
             dst,
         );
@@ -9150,58 +9596,64 @@ pub unsafe fn GetBoxMonNickAt(boxId: u8, boxPosition: u8, dst: *mut u8) {
         *dst = EOS;
     }
 }
-pub unsafe fn GetBoxMonLevelAt(boxId: u8, boxPosition: u8) -> u32 {
+pub fn GetBoxMonLevelAt(boxId: u8, boxPosition: u8) -> u32 {
     let mut lvl: u32 = 0;
     if boxId < TOTAL_BOXES_COUNT
         && boxPosition < IN_BOX_COUNT as u8
         && GetBoxMonData2(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_SANITY_HAS_SPECIES,
         ) != 0
     {
-        lvl = GetLevelFromBoxMonExp(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        lvl = GetLevelFromBoxMonExp(crate::global::cell(
+            &raw mut (*(*crate::global::Loan::to(
+                crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+            )
+            .cast::<crate::global::Link<PokemonStorage>>()))
             .boxes[boxId][boxPosition],
-        ) as u32;
+        )) as u32;
     }
     lvl = 0;
     lvl
 }
-pub unsafe fn SetBoxMonNickAt(boxId: u8, boxPosition: u8, nick: *mut u8) {
+pub fn SetBoxMonNickAt(boxId: u8, boxPosition: u8, nick: crate::global::Loan<'_, u8>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         SetBoxMonData(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_NICKNAME,
-            nick as *mut c_void,
+            nick.cast(),
         );
     }
 }
-pub unsafe fn GetAndCopyBoxMonDataAt(
+pub fn GetAndCopyBoxMonDataAt(
     boxId: u8,
     boxPosition: u8,
     request: i32,
-    dst: *mut c_void,
+    dst: crate::global::Loan<'_, u8>,
 ) -> u32 {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         return GetBoxMonData3(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             request,
-            dst as *mut u8,
+            dst,
         );
     } else {
         return 0;
@@ -9211,23 +9663,23 @@ pub unsafe fn GetAndCopyBoxMonDataAt(
         0
     }
 }
-pub unsafe fn SetBoxMonAt(boxId: u8, boxPosition: u8, src: *mut BoxPokemon) {
+pub fn SetBoxMonAt(boxId: u8, boxPosition: u8, src: &crate::global::Global<BoxPokemon>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-        .boxes[boxId][boxPosition] = *src;
+        (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+            .cast::<crate::global::Link<PokemonStorage>>()))
+        .boxes[boxId][boxPosition] = src.get();
     }
 }
-pub unsafe fn CopyBoxMonAt(boxId: u8, boxPosition: u8, dst: *mut BoxPokemon) {
+pub fn CopyBoxMonAt(boxId: u8, boxPosition: u8, dst: &crate::global::Global<BoxPokemon>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        *dst = (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-        .boxes[boxId][boxPosition];
+        dst.set(
+            (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+                .cast::<crate::global::Link<PokemonStorage>>()))
+            .boxes[boxId][boxPosition],
+        );
     }
 }
-pub unsafe fn CreateBoxMonAt(
+pub fn CreateBoxMonAt(
     boxId: u8,
     boxPosition: u8,
     species: u16,
@@ -9240,11 +9692,13 @@ pub unsafe fn CreateBoxMonAt(
 ) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         CreateBoxMon(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             species,
             level,
             fixedIV,
@@ -9255,64 +9709,81 @@ pub unsafe fn CreateBoxMonAt(
         );
     }
 }
-pub unsafe fn ZeroBoxMonAt(boxId: u8, boxPosition: u8) {
+pub fn ZeroBoxMonAt(boxId: u8, boxPosition: u8) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        ZeroBoxMonData(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
-        );
+        ZeroBoxMonData(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            )
+        });
     }
 }
-pub unsafe fn BoxMonAtToMon(boxId: u8, boxPosition: u8, dst: *mut Pokemon) {
+pub fn BoxMonAtToMon(boxId: u8, boxPosition: u8, dst: &crate::global::Global<Pokemon>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         BoxMonToMon(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             dst,
         );
     }
 }
-pub unsafe fn GetBoxedMonPtr(boxId: u8, boxPosition: u8) -> *mut BoxPokemon {
+pub fn GetBoxedMonPtr(boxId: u8, boxPosition: u8) -> crate::global::Link<BoxPokemon> {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        return &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-            .cast_const())
-        .cast::<*mut PokemonStorage>()
-        .cast_mut()))
-        .boxes[boxId][boxPosition];
+        return unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            )
+        };
     } else {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn GetBoxNamePtr(boxId: u8) -> *mut u8 {
+pub fn GetBoxNamePtr(boxId: u8) -> crate::global::Link<u8> {
     if boxId < TOTAL_BOXES_COUNT {
-        return (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-        .boxNames[boxId]
-            .as_mut_ptr();
+        return unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxNames[boxId]
+                    .as_mut_ptr(),
+            )
+        };
     } else {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-unsafe fn GetBoxWallpaper(boxId: u8) -> u8 {
+fn GetBoxWallpaper(boxId: u8) -> u8 {
     if boxId < TOTAL_BOXES_COUNT {
-        return (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        return (*(*crate::global::Loan::to(
+            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+        )
+        .cast::<crate::global::Link<PokemonStorage>>()))
         .boxWallpapers[boxId];
     } else {
         return 0;
@@ -9322,16 +9793,15 @@ unsafe fn GetBoxWallpaper(boxId: u8) -> u8 {
         0
     }
 }
-unsafe fn SetBoxWallpaper(boxId: u8, wallpaperId: u8) {
+fn SetBoxWallpaper(boxId: u8, wallpaperId: u8) {
     if boxId < TOTAL_BOXES_COUNT && wallpaperId < WALLPAPER_COUNT {
-        (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
+        (*(*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+            .cast::<crate::global::Link<PokemonStorage>>()))
         .boxWallpapers[boxId] = wallpaperId;
     }
 }
-pub unsafe fn AdvanceStorageMonIndex(
-    boxMons: *mut BoxPokemon,
+pub fn AdvanceStorageMonIndex(
+    boxMons: crate::global::Loan<'_, BoxPokemon>,
     currIndex: u8,
     maxIndex: u8,
     mode: u8,
@@ -9344,7 +9814,7 @@ pub unsafe fn AdvanceStorageMonIndex(
     if mode == 1 || mode == 3 {
         i = currIndex as i8 as i16 + direction;
         while i >= 0 && i <= maxIndex as i16 {
-            if GetBoxMonData2(boxMons.at(i), MON_DATA_SPECIES) != SPECIES_NONE as u32 {
+            if GetBoxMonData2((boxMons.at(i)).r(), MON_DATA_SPECIES) != SPECIES_NONE as u32 {
                 return i;
             }
             i += direction;
@@ -9352,8 +9822,8 @@ pub unsafe fn AdvanceStorageMonIndex(
     } else {
         i = currIndex as i8 as i16 + direction;
         while i >= 0 && i <= maxIndex as i16 {
-            if GetBoxMonData2(boxMons.at(i), MON_DATA_SPECIES) != SPECIES_NONE as u32
-                && GetBoxMonData2(boxMons.at(i), MON_DATA_IS_EGG) == 0
+            if GetBoxMonData2((boxMons.at(i)).r(), MON_DATA_SPECIES) != SPECIES_NONE as u32
+                && GetBoxMonData2((boxMons.at(i)).r(), MON_DATA_IS_EGG) == 0
             {
                 return i;
             }
@@ -9362,15 +9832,17 @@ pub unsafe fn AdvanceStorageMonIndex(
     }
     -1
 }
-pub unsafe fn CheckFreePokemonStorageSpace() -> u8 {
+pub fn CheckFreePokemonStorageSpace() -> u8 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                    .cast_const())
-                .cast::<*mut PokemonStorage>()
-                .cast_mut()))
-                .boxes[i][j],
+                crate::global::cell(
+                    &raw mut (*(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                    )
+                    .cast::<crate::global::Link<PokemonStorage>>()))
+                    .boxes[i][j],
+                ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) == 0
             {
@@ -9380,31 +9852,37 @@ pub unsafe fn CheckFreePokemonStorageSpace() -> u8 {
     }
     FALSE
 }
-pub unsafe fn CheckBoxMonSanityAt(boxId: u32, boxPosition: u32) -> u32 {
+pub fn CheckBoxMonSanityAt(boxId: u32, boxPosition: u32) -> u32 {
     if boxId < TOTAL_BOXES_COUNT as u32
         && boxPosition < IN_BOX_COUNT as u32
         && GetBoxMonData2(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_SANITY_HAS_SPECIES,
         ) != 0
         && GetBoxMonData2(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_SANITY_IS_EGG,
         ) == 0
         && GetBoxMonData2(
-            &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                .cast_const())
-            .cast::<*mut PokemonStorage>()
-            .cast_mut()))
-            .boxes[boxId][boxPosition],
+            crate::global::cell(
+                &raw mut (*(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                )
+                .cast::<crate::global::Link<PokemonStorage>>()))
+                .boxes[boxId][boxPosition],
+            ),
             MON_DATA_SANITY_IS_BAD_EGG,
         ) == 0
     {
@@ -9417,24 +9895,28 @@ pub unsafe fn CheckBoxMonSanityAt(boxId: u32, boxPosition: u32) -> u32 {
         0
     }
 }
-pub unsafe fn CountStorageNonEggMons() -> u32 {
+pub fn CountStorageNonEggMons() -> u32 {
     let mut count: u32 = 0;
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                    .cast_const())
-                .cast::<*mut PokemonStorage>()
-                .cast_mut()))
-                .boxes[i][j],
+                crate::global::cell(
+                    &raw mut (*(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                    )
+                    .cast::<crate::global::Link<PokemonStorage>>()))
+                    .boxes[i][j],
+                ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 && GetBoxMonData2(
-                    &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                        .cast_const())
-                    .cast::<*mut PokemonStorage>()
-                    .cast_mut()))
-                    .boxes[i][j],
+                    crate::global::cell(
+                        &raw mut (*(*crate::global::Loan::to(
+                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                        )
+                        .cast::<crate::global::Link<PokemonStorage>>()))
+                        .boxes[i][j],
+                    ),
                     MON_DATA_SANITY_IS_EGG,
                 ) == 0
             {
@@ -9444,24 +9926,28 @@ pub unsafe fn CountStorageNonEggMons() -> u32 {
     }
     count
 }
-pub unsafe fn CountAllStorageMons() -> u32 {
+pub fn CountAllStorageMons() -> u32 {
     let mut count: u32 = 0;
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                    .cast_const())
-                .cast::<*mut PokemonStorage>()
-                .cast_mut()))
-                .boxes[i][j],
+                crate::global::cell(
+                    &raw mut (*(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                    )
+                    .cast::<crate::global::Link<PokemonStorage>>()))
+                    .boxes[i][j],
+                ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 || GetBoxMonData2(
-                    &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                        .cast_const())
-                    .cast::<*mut PokemonStorage>()
-                    .cast_mut()))
-                    .boxes[i][j],
+                    crate::global::cell(
+                        &raw mut (*(*crate::global::Loan::to(
+                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                        )
+                        .cast::<crate::global::Link<PokemonStorage>>()))
+                        .boxes[i][j],
+                    ),
                     MON_DATA_SANITY_IS_EGG,
                 ) != 0
             {
@@ -9471,36 +9957,42 @@ pub unsafe fn CountAllStorageMons() -> u32 {
     }
     count
 }
-pub unsafe fn AnyStorageMonWithMove(r#move: u16) -> u32 {
+pub fn AnyStorageMonWithMove(r#move: u16) -> u32 {
     let mut moves: CArray<u16, 2> = zeroed();
     moves[0] = r#move;
     moves[1] = MOVES_COUNT;
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                    .cast_const())
-                .cast::<*mut PokemonStorage>()
-                .cast_mut()))
-                .boxes[i][j],
+                crate::global::cell(
+                    &raw mut (*(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                    )
+                    .cast::<crate::global::Link<PokemonStorage>>()))
+                    .boxes[i][j],
+                ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 && GetBoxMonData2(
-                    &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                        .cast_const())
-                    .cast::<*mut PokemonStorage>()
-                    .cast_mut()))
-                    .boxes[i][j],
+                    crate::global::cell(
+                        &raw mut (*(*crate::global::Loan::to(
+                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                        )
+                        .cast::<crate::global::Link<PokemonStorage>>()))
+                        .boxes[i][j],
+                    ),
                     MON_DATA_SANITY_IS_EGG,
                 ) == 0
                 && GetBoxMonData3(
-                    &raw mut (*(*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;)
-                        .cast_const())
-                    .cast::<*mut PokemonStorage>()
-                    .cast_mut()))
-                    .boxes[i][j],
+                    crate::global::cell(
+                        &raw mut (*(*crate::global::Loan::to(
+                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
+                        )
+                        .cast::<crate::global::Link<PokemonStorage>>()))
+                        .boxes[i][j],
+                    ),
                     MON_DATA_KNOWN_MOVES,
-                    moves.as_mut_ptr() as *mut u8,
+                    crate::global::Loan::items(&mut moves).cast(),
                 ) != 0
             {
                 return TRUE as u32;
@@ -9509,69 +10001,72 @@ pub unsafe fn AnyStorageMonWithMove(r#move: u16) -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn ResetWaldaWallpaper() {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.iconId = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternId = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternUnlocked = FALSE;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.colors[0] = 31541;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.colors[1] = 24966;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.text[0] = EOS;
+pub fn ResetWaldaWallpaper() {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.iconId = 0);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternId = 0);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternUnlocked = FALSE);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.colors[0] = 31541);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.colors[1] = 24966);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.text[0] = EOS);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWaldaWallpaperLockedOrUnlocked(unlocked: u32) {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternUnlocked = unlocked as u8;
+pub fn SetWaldaWallpaperLockedOrUnlocked(unlocked: u32) {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternUnlocked = unlocked as u8);
 }
-pub unsafe fn IsWaldaWallpaperUnlocked() -> u32 {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternUnlocked as u32
+pub fn IsWaldaWallpaperUnlocked() -> u32 {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternUnlocked) as u32
 }
-pub unsafe fn GetWaldaWallpaperPatternId() -> u32 {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternId as u32
+pub fn GetWaldaWallpaperPatternId() -> u32 {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternId) as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWaldaWallpaperPatternId(id: u8) {
+pub fn SetWaldaWallpaperPatternId(id: u8) {
     if id < 16 {
-        (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.patternId = id;
+        crate::gl!((crate::save_blocks::save1()).waldaPhrase.patternId = id);
     }
 }
-pub unsafe fn GetWaldaWallpaperIconId() -> u32 {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.iconId as u32
+pub fn GetWaldaWallpaperIconId() -> u32 {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.iconId) as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWaldaWallpaperIconId(id: u8) {
+pub fn SetWaldaWallpaperIconId(id: u8) {
     if id < 30 {
-        (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.iconId = id;
+        crate::gl!((crate::save_blocks::save1()).waldaPhrase.iconId = id);
     }
 }
-pub unsafe fn GetWaldaWallpaperColorsPtr() -> *mut u16 {
-    (*crate::gl!(gSaveBlock1Ptr))
-        .waldaPhrase
-        .colors
-        .as_mut_ptr()
+pub fn GetWaldaWallpaperColorsPtr() -> crate::global::Link<u16> {
+    crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).waldaPhrase.colors[0]
+    ))
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWaldaWallpaperColors(color1: u16, color2: u16) {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.colors[0] = color1;
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.colors[1] = color2;
+pub fn SetWaldaWallpaperColors(color1: u16, color2: u16) {
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.colors[0] = color1);
+    crate::gl!((crate::save_blocks::save1()).waldaPhrase.colors[1] = color2);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetWaldaPhrasePtr() -> *mut u8 {
-    (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.text.as_mut_ptr()
+pub fn GetWaldaPhrasePtr() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).waldaPhrase.text[0]
+    ))
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWaldaPhrase(src: *mut u8) {
+pub fn SetWaldaPhrase(src: crate::global::Loan<'_, u8>) {
     StringCopy(
-        (*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.text.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).waldaPhrase.text[0]
+        )),
         src,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsWaldaPhraseEmpty() -> u32 {
-    ((*crate::gl!(gSaveBlock1Ptr)).waldaPhrase.text[0] == EOS) as u32
+pub fn IsWaldaPhraseEmpty() -> u32 {
+    (crate::gl!((crate::save_blocks::save1()).waldaPhrase.text[0]) == EOS) as u32
 }
-unsafe fn TilemapUtil_Init(count: u8) {
-    crate::gl!(sTilemapUtil = Alloc(48 * count as u32) as *mut TilemapUtil);
+fn TilemapUtil_Init(count: u8) {
+    sTilemapUtil.alloc(48 * count as u32);
     sNumTilemapUtilIds.set(
-        (if (*sTilemapUtil.as_ptr()).is_null() {
+        (if sTilemapUtil.link().is_null() {
             0
         } else {
             count as i32
@@ -9579,258 +10074,283 @@ unsafe fn TilemapUtil_Init(count: u8) {
     );
     let mut i: u16 = 0;
     while i < sNumTilemapUtilIds.get() {
-        (*(*sTilemapUtil.as_ptr()).at(i)).savedTilemap = null_mut();
-        (*(*sTilemapUtil.as_ptr()).at(i)).active = FALSE;
+        (*sTilemapUtil.link().at(i)).savedTilemap = crate::global::Link::NULL;
+        (*sTilemapUtil.link().at(i)).active = FALSE;
         i += 1;
     }
 }
-unsafe fn TilemapUtil_Free() {
-    Free(crate::gl!(sTilemapUtil) as *mut c_void);
+fn TilemapUtil_Free() {
+    Free(sTilemapUtil.link().cast());
 }
-unsafe fn TilemapUtil_UpdateAll() {
+fn TilemapUtil_UpdateAll() {
     let mut i: i32 = 0;
     while i < sNumTilemapUtilIds.get() as i32 {
-        if (*(*sTilemapUtil.as_ptr()).at(i)).active == TRUE {
+        if (*sTilemapUtil.link().at(i)).active == TRUE {
             TilemapUtil_Update(i as u8);
         }
         i += 1;
     }
 }
-unsafe fn TilemapUtil_SetMap(id: u8, bg: u8, tilemap: *mut c_void, width: u16, height: u16) {
+fn TilemapUtil_SetMap(id: u8, bg: u8, tilemap: crate::global::Link<u8>, width: u16, height: u16) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).savedTilemap = null_mut();
-    (*(*sTilemapUtil.as_ptr()).at(id)).tilemap = tilemap;
-    (*(*sTilemapUtil.as_ptr()).at(id)).bg = bg;
-    (*(*sTilemapUtil.as_ptr()).at(id)).width = width;
-    (*(*sTilemapUtil.as_ptr()).at(id)).height = height;
+    (*sTilemapUtil.link().at(id)).savedTilemap = crate::global::Link::NULL;
+    (*sTilemapUtil.link().at(id)).tilemap = tilemap;
+    (*sTilemapUtil.link().at(id)).bg = bg;
+    (*sTilemapUtil.link().at(id)).width = width;
+    (*sTilemapUtil.link().at(id)).height = height;
     let bgScreenSize: u16 = GetBgAttribute(bg, BG_ATTR_SCREENSIZE);
     let bgType: u16 = GetBgAttribute(bg, BG_ATTR_TYPE);
-    (*(*sTilemapUtil.as_ptr()).at(id)).altWidth = sTilemapDimensions[bgType][bgScreenSize].width;
-    (*(*sTilemapUtil.as_ptr()).at(id)).altHeight = sTilemapDimensions[bgType][bgScreenSize].height;
+    (*sTilemapUtil.link().at(id)).altWidth = sTilemapDimensions[bgType][bgScreenSize].width;
+    (*sTilemapUtil.link().at(id)).altHeight = sTilemapDimensions[bgType][bgScreenSize].height;
     if bgType != BG_TYPE_NORMAL {
-        (*(*sTilemapUtil.as_ptr()).at(id)).tileSize = 1;
+        (*sTilemapUtil.link().at(id)).tileSize = 1;
     } else {
-        (*(*sTilemapUtil.as_ptr()).at(id)).tileSize = 2;
+        (*sTilemapUtil.link().at(id)).tileSize = 2;
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).rowSize =
-        (*(*sTilemapUtil.as_ptr()).at(id)).tileSize as u16 * width;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.width = width;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.height = height;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.x = 0;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.y = 0;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.destX = 0;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.destY = 0;
-    (*(*sTilemapUtil.as_ptr()).at(id)).prev = (*(*sTilemapUtil.as_ptr()).at(id)).cur;
-    (*(*sTilemapUtil.as_ptr()).at(id)).active = TRUE;
+    (*sTilemapUtil.link().at(id)).rowSize = (*sTilemapUtil.link().at(id)).tileSize as u16 * width;
+    (*sTilemapUtil.link().at(id)).cur.width = width;
+    (*sTilemapUtil.link().at(id)).cur.height = height;
+    (*sTilemapUtil.link().at(id)).cur.x = 0;
+    (*sTilemapUtil.link().at(id)).cur.y = 0;
+    (*sTilemapUtil.link().at(id)).cur.destX = 0;
+    (*sTilemapUtil.link().at(id)).cur.destY = 0;
+    (*sTilemapUtil.link().at(id)).prev = (*sTilemapUtil.link().at(id)).cur;
+    (*sTilemapUtil.link().at(id)).active = TRUE;
 }
-unsafe fn TilemapUtil_SetSavedMap(id: u8, tilemap: *mut c_void) {
+fn TilemapUtil_SetSavedMap(id: u8, tilemap: crate::global::Link<u8>) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).savedTilemap = tilemap;
-    (*(*sTilemapUtil.as_ptr()).at(id)).active = TRUE;
+    (*sTilemapUtil.link().at(id)).savedTilemap = tilemap;
+    (*sTilemapUtil.link().at(id)).active = TRUE;
 }
-unsafe fn TilemapUtil_SetPos(id: u8, x: u16, y: u16) {
+fn TilemapUtil_SetPos(id: u8, x: u16, y: u16) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.destX = x as i16;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.destY = y as i16;
-    (*(*sTilemapUtil.as_ptr()).at(id)).active = TRUE;
+    (*sTilemapUtil.link().at(id)).cur.destX = x as i16;
+    (*sTilemapUtil.link().at(id)).cur.destY = y as i16;
+    (*sTilemapUtil.link().at(id)).active = TRUE;
 }
-unsafe fn TilemapUtil_SetRect(id: u8, x: u16, y: u16, width: u16, height: u16) {
+fn TilemapUtil_SetRect(id: u8, x: u16, y: u16, width: u16, height: u16) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.x = x as i16;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.y = y as i16;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.width = width;
-    (*(*sTilemapUtil.as_ptr()).at(id)).cur.height = height;
-    (*(*sTilemapUtil.as_ptr()).at(id)).active = TRUE;
+    (*sTilemapUtil.link().at(id)).cur.x = x as i16;
+    (*sTilemapUtil.link().at(id)).cur.y = y as i16;
+    (*sTilemapUtil.link().at(id)).cur.width = width;
+    (*sTilemapUtil.link().at(id)).cur.height = height;
+    (*sTilemapUtil.link().at(id)).active = TRUE;
 }
-unsafe fn TilemapUtil_Move(id: u8, mode: u8, val: i8) {
+fn TilemapUtil_Move(id: u8, mode: u8, val: i8) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
     match mode {
         0 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destX += val as i16;
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.width -= val as u16;
+            (*sTilemapUtil.link().at(id)).cur.destX += val as i16;
+            (*sTilemapUtil.link().at(id)).cur.width -= val as u16;
         }
         1 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.x += val as i16;
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.width += val as u16;
+            (*sTilemapUtil.link().at(id)).cur.x += val as i16;
+            (*sTilemapUtil.link().at(id)).cur.width += val as u16;
         }
         2 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destY += val as i16;
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.height -= val as u16;
+            (*sTilemapUtil.link().at(id)).cur.destY += val as i16;
+            (*sTilemapUtil.link().at(id)).cur.height -= val as u16;
         }
         3 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.y -= val as i16;
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.height += val as u16;
+            (*sTilemapUtil.link().at(id)).cur.y -= val as i16;
+            (*sTilemapUtil.link().at(id)).cur.height += val as u16;
         }
         4 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destX += val as i16;
+            (*sTilemapUtil.link().at(id)).cur.destX += val as i16;
         }
         5 => {
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destY += val as i16;
+            (*sTilemapUtil.link().at(id)).cur.destY += val as i16;
         }
         _ => {}
     }
-    (*(*sTilemapUtil.as_ptr()).at(id)).active = TRUE;
+    (*sTilemapUtil.link().at(id)).active = TRUE;
 }
-unsafe fn TilemapUtil_Update(id: u8) {
+fn TilemapUtil_Update(id: u8) {
     if id as u16 >= sNumTilemapUtilIds.get() {
         return;
     }
-    if !(*(*sTilemapUtil.as_ptr()).at(id)).savedTilemap.is_null() {
+    if !(*sTilemapUtil.link().at(id)).savedTilemap.is_null() {
         TilemapUtil_DrawPrev(id);
     }
     TilemapUtil_Draw(id);
-    (*(*sTilemapUtil.as_ptr()).at(id)).prev = (*(*sTilemapUtil.as_ptr()).at(id)).cur;
+    (*sTilemapUtil.link().at(id)).prev = (*sTilemapUtil.link().at(id)).cur;
 }
-unsafe fn TilemapUtil_DrawPrev(id: u8) {
-    let adder: u32 = (*(*sTilemapUtil.as_ptr()).at(id)).tileSize as u32
-        * (*(*sTilemapUtil.as_ptr()).at(id)).altWidth as u32;
-    let mut tiles: *mut c_void = (((*(*sTilemapUtil.as_ptr()).at(id)).savedTilemap as *mut u8)
-        .at(adder * (*(*sTilemapUtil.as_ptr()).at(id)).prev.destY as u32)
-        as *mut c_void as *mut u8)
-        .at((*(*sTilemapUtil.as_ptr()).at(id)).tileSize as i32
-            * (*(*sTilemapUtil.as_ptr()).at(id)).prev.destX as i32)
-        as *mut c_void;
+fn TilemapUtil_DrawPrev(id: u8) {
+    let adder: u32 = (*sTilemapUtil.link().at(id)).tileSize as u32
+        * (*sTilemapUtil.link().at(id)).altWidth as u32;
+    let mut tiles: crate::global::Loan<'_, u8> = (*sTilemapUtil.link().at(id))
+        .savedTilemap
+        .cast::<u8>()
+        .at(adder * (*sTilemapUtil.link().at(id)).prev.destY as u32)
+        .cast::<u8>()
+        .cast::<u8>()
+        .at((*sTilemapUtil.link().at(id)).tileSize as i32
+            * (*sTilemapUtil.link().at(id)).prev.destX as i32)
+        .cast();
     let mut i: i32 = 0;
-    while i < (*(*sTilemapUtil.as_ptr()).at(id)).prev.height as i32 {
+    while i < (*sTilemapUtil.link().at(id)).prev.height as i32 {
         CopyToBgTilemapBufferRect(
-            (*(*sTilemapUtil.as_ptr()).at(id)).bg,
-            tiles,
-            (*(*sTilemapUtil.as_ptr()).at(id)).prev.destX as u8,
-            (*(*sTilemapUtil.as_ptr()).at(id)).prev.destY as u8 + i as u8,
-            (*(*sTilemapUtil.as_ptr()).at(id)).prev.width as u8,
+            (*sTilemapUtil.link().at(id)).bg,
+            tiles.cast(),
+            (*sTilemapUtil.link().at(id)).prev.destX as u8,
+            (*sTilemapUtil.link().at(id)).prev.destY as u8 + i as u8,
+            (*sTilemapUtil.link().at(id)).prev.width as u8,
             1,
         );
-        tiles = (tiles as *mut u8).at(adder) as *mut c_void;
+        tiles = tiles.cast::<u8>().at(adder).cast();
         i += 1;
     }
 }
-unsafe fn TilemapUtil_Draw(id: u8) {
-    let adder: u32 = (*(*sTilemapUtil.as_ptr()).at(id)).tileSize as u32
-        * (*(*sTilemapUtil.as_ptr()).at(id)).width as u32;
-    let mut tiles: *mut c_void = (((*(*sTilemapUtil.as_ptr()).at(id)).tilemap as *mut u8)
-        .at(adder * (*(*sTilemapUtil.as_ptr()).at(id)).cur.y as u32)
-        as *mut c_void as *mut u8)
-        .at((*(*sTilemapUtil.as_ptr()).at(id)).tileSize as i32
-            * (*(*sTilemapUtil.as_ptr()).at(id)).cur.x as i32)
-        as *mut c_void;
+fn TilemapUtil_Draw(id: u8) {
+    let adder: u32 =
+        (*sTilemapUtil.link().at(id)).tileSize as u32 * (*sTilemapUtil.link().at(id)).width as u32;
+    let mut tiles: crate::global::Loan<'_, u8> = (*sTilemapUtil.link().at(id))
+        .tilemap
+        .cast::<u8>()
+        .at(adder * (*sTilemapUtil.link().at(id)).cur.y as u32)
+        .cast::<u8>()
+        .cast::<u8>()
+        .at((*sTilemapUtil.link().at(id)).tileSize as i32
+            * (*sTilemapUtil.link().at(id)).cur.x as i32)
+        .cast();
     let mut i: i32 = 0;
-    while i < (*(*sTilemapUtil.as_ptr()).at(id)).cur.height as i32 {
+    while i < (*sTilemapUtil.link().at(id)).cur.height as i32 {
         CopyToBgTilemapBufferRect(
-            (*(*sTilemapUtil.as_ptr()).at(id)).bg,
-            tiles,
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destX as u8,
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.destY as u8 + i as u8,
-            (*(*sTilemapUtil.as_ptr()).at(id)).cur.width as u8,
+            (*sTilemapUtil.link().at(id)).bg,
+            tiles.cast(),
+            (*sTilemapUtil.link().at(id)).cur.destX as u8,
+            (*sTilemapUtil.link().at(id)).cur.destY as u8 + i as u8,
+            (*sTilemapUtil.link().at(id)).cur.width as u8,
             1,
         );
-        tiles = (tiles as *mut u8).at(adder) as *mut c_void;
+        tiles = tiles.cast::<u8>().at(adder).cast();
         i += 1;
     }
 }
-unsafe fn UnkUtil_Init(util: *mut UnkUtil, data: *mut UnkUtilData, max: u32) {
-    crate::gl!(sUnkUtil = util);
-    (*util).data = data;
-    (*util).max = max as u8;
-    (*util).numActive = 0;
+fn UnkUtil_Init(
+    util: crate::global::Ref<UnkUtil>,
+    data: crate::global::Ref<UnkUtilData>,
+    max: u32,
+) {
+    sUnkUtil.follow(crate::global::Loan::to(util));
+    crate::gl!(util.data = crate::global::Loan::to(data));
+    crate::gl!(util.max = max as u8);
+    crate::gl!(util.numActive = 0);
 }
-unsafe fn UnkUtil_Run() {
+fn UnkUtil_Run() {
     let mut i: u16 = 0;
-    if (*crate::gl!(sUnkUtil)).numActive != 0 {
+    if crate::gl!((sUnkUtil.r()).numActive) != 0 {
         i = 0;
-        while i < (*crate::gl!(sUnkUtil)).numActive as u16 {
-            let data: *mut UnkUtilData = (*crate::gl!(sUnkUtil)).data.at(i);
-            (*data).func.unwrap_unchecked()(data);
+        while i < crate::gl!((sUnkUtil.r()).numActive) as u16 {
+            let data: &crate::global::Global<UnkUtilData> =
+                crate::gl!((sUnkUtil.r()).data).at(i).r();
+            crate::gl!(data.func).unwrap_or_else(|| crate::c::missing())(data);
             i += 1;
         }
-        (*crate::gl!(sUnkUtil)).numActive = 0;
+        crate::gl!((sUnkUtil.r()).numActive = 0);
     }
 }
-unsafe fn UnkUtil_CpuAdd(
-    dest: *mut u8,
+fn UnkUtil_CpuAdd(
+    dest: crate::global::Link<u8>,
     dLeft: u16,
     dTop: u16,
-    src: *mut u8,
+    src: crate::global::Link<u8>,
     sLeft: u16,
     sTop: u16,
     width: u16,
     height: u16,
     unkArg: u16,
 ) -> u8 {
-    let mut data: *mut UnkUtilData = null_mut();
-    if (*crate::gl!(sUnkUtil)).numActive >= (*crate::gl!(sUnkUtil)).max {
+    let mut data: &crate::global::Global<UnkUtilData> = crate::global::nothing();
+    if crate::gl!((sUnkUtil.r()).numActive) >= crate::gl!((sUnkUtil.r()).max) {
         return FALSE;
     }
-    data = (*crate::gl!(sUnkUtil)).data.at({
-        let t1 = (*crate::gl!(sUnkUtil)).numActive;
-        (*crate::gl!(sUnkUtil)).numActive += 1;
-        t1
-    });
-    (*data).size = width * 2;
-    (*data).dest = dest.at(2 * (dTop as i32 * 32 + dLeft as i32));
-    (*data).src = src.at(2 * (sTop as i32 * unkArg as i32 + sLeft as i32));
-    (*data).height = height;
-    (*data).unk = unkArg;
-    (*data).func = Some(UnkUtil_CpuRun);
+    data = crate::gl!((sUnkUtil.r()).data)
+        .at({
+            let t1 = crate::gl!((sUnkUtil.r()).numActive);
+            crate::gl!((sUnkUtil.r()).numActive += 1);
+            t1
+        })
+        .r();
+    crate::gl!(data.size = width * 2);
+    crate::gl!(data.dest = dest.at(2 * (dTop as i32 * 32 + dLeft as i32)));
+    crate::gl!(data.src = src.at(2 * (sTop as i32 * unkArg as i32 + sLeft as i32)));
+    crate::gl!(data.height = height);
+    crate::gl!(data.unk = unkArg);
+    crate::gl!(data.func = Some(UnkUtil_CpuRun));
     TRUE
 }
-pub(crate) unsafe fn UnkUtil_CpuRun(data: *mut UnkUtilData) {
+pub(crate) fn UnkUtil_CpuRun(data: &crate::global::Global<UnkUtilData>) {
     let mut i: u16 = 0;
-    while i < (*data).height {
+    while i < crate::gl!(data.height) {
         CpuSet(
-            (*data).src as *mut c_void,
-            (*data).dest as *mut c_void,
-            ((*data).size as i32 / 2) as u32 & 0x1FFFFF,
+            crate::gl!(data.src).cast(),
+            crate::gl!(data.dest).cast(),
+            (crate::gl!(data.size) as i32 / 2) as u32 & 0x1FFFFF,
         );
-        (*data).dest = (*data).dest.at(64);
-        (*data).src = (*data).src.at((*data).unk as i32 * 2);
+        crate::gl!(data.dest = crate::gl!(data.dest).at(64));
+        crate::gl!(data.src = crate::gl!(data.src).at(crate::gl!(data.unk) as i32 * 2));
         i += 1;
     }
 }
-unsafe fn UnkUtil_DmaAdd(dest: *mut c_void, dLeft: u16, dTop: u16, width: u16, height: u16) -> u8 {
-    let mut data: *mut UnkUtilData = null_mut();
-    if (*crate::gl!(sUnkUtil)).numActive >= (*crate::gl!(sUnkUtil)).max {
+fn UnkUtil_DmaAdd(
+    dest: crate::global::Link<u8>,
+    dLeft: u16,
+    dTop: u16,
+    width: u16,
+    height: u16,
+) -> u8 {
+    let mut data: &crate::global::Global<UnkUtilData> = crate::global::nothing();
+    if crate::gl!((sUnkUtil.r()).numActive) >= crate::gl!((sUnkUtil.r()).max) {
         return FALSE;
     }
-    data = (*crate::gl!(sUnkUtil)).data.at({
-        let t1 = (*crate::gl!(sUnkUtil)).numActive;
-        (*crate::gl!(sUnkUtil)).numActive += 1;
-        t1
-    });
-    (*data).size = width * 2;
-    (*data).dest =
-        (dest as *mut u8).at((dTop as i32 * 32 + dLeft as i32) * 2) as *mut c_void as *mut u8;
-    (*data).height = height;
-    (*data).func = Some(UnkUtil_DmaRun);
+    data = crate::gl!((sUnkUtil.r()).data)
+        .at({
+            let t1 = crate::gl!((sUnkUtil.r()).numActive);
+            crate::gl!((sUnkUtil.r()).numActive += 1);
+            t1
+        })
+        .r();
+    crate::gl!(data.size = width * 2);
+    crate::gl!(
+        data.dest = dest
+            .cast::<u8>()
+            .at((dTop as i32 * 32 + dLeft as i32) * 2)
+            .cast()
+    );
+    crate::gl!(data.height = height);
+    crate::gl!(data.func = Some(UnkUtil_DmaRun));
     TRUE
 }
-pub(crate) unsafe fn UnkUtil_DmaRun(data: *mut UnkUtilData) {
+pub(crate) fn UnkUtil_DmaRun(data: &crate::global::Global<UnkUtilData>) {
     let mut i: u16 = 0;
-    while i < (*data).height {
+    while i < crate::gl!(data.height) {
         {
-            let mut _dest: *mut c_void = (*data).dest as *mut c_void;
-            let mut _size: u32 = (*data).size as u32;
+            let mut _dest: crate::global::Loan<'_, u8> = crate::gl!(data.dest).cast();
+            let mut _size: u32 = crate::gl!(data.size) as u32;
             loop {
                 if _size <= 0x1000 {
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -9841,23 +10361,24 @@ pub(crate) unsafe fn UnkUtil_DmaRun(data: *mut UnkUtilData) {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000800);
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                dmaRegs.at(2).write_volatile(0x81000800);
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
                     }
                 }
-                _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                _dest = _dest.cast::<u8>().at(4096).cast();
                 _size -= 0x1000;
             }
         }
-        (*data).dest = (*data).dest.at(64);
+        crate::gl!(data.dest = crate::gl!(data.dest).at(64));
         i += 1;
     }
 }

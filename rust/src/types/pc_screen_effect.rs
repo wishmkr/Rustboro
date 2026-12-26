@@ -19,6 +19,9 @@ pub struct PCScreenEffectStruct {
     pub selectedPalettes: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PCScreenEffectStruct {}
+
 unsafe impl Sync for PCScreenEffectStruct {}
 
 #[cfg(target_arch = "arm")]

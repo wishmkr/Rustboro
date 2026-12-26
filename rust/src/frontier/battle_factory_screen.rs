@@ -16,15 +16,19 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetHBlankCallback, SetVBlankCallback};
 use crate::battle_factory::{GetFactoryMonFixedIV, GetNumPastRentalsRank, SetMonMoveAvoidReturn};
 use crate::battle_tower::gFacilityTrainerMons;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, HideBg, ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
 use crate::bg::{CopyToBgTilemapBufferRect, LoadBgTilemap, LoadBgTiles};
 use crate::box_mon::GetBoxMonData3;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -48,6 +52,12 @@ use crate::pokemon::{
 use crate::pokemon_summary_screen::{ShowPokemonSummaryScreen, gLastViewedMonIndex};
 use crate::random::Random;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAnim;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, IndexOfSpritePaletteTag,
@@ -64,6 +74,7 @@ use crate::trainer_pokemon_sprites::{
 };
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers,
     PutWindowTilemap,
@@ -71,103 +82,43 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -213,6 +164,9 @@ pub struct FactorySelectScreen {
     pub faceSpeciesNameDelay: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FactorySelectScreen {}
+
 unsafe impl Sync for FactorySelectScreen {}
 
 /// `struct FactorySwapScreen`
@@ -233,7 +187,7 @@ pub struct FactorySwapScreen {
     pub fromSummaryScreen: u8,
     pub yesNoCursorPos: u8,
     pub actionsCount: u8,
-    pub actionsData: *mut SwapScreenAction,
+    pub actionsData: crate::global::Link<SwapScreenAction>,
     pub unused: CArray<u8, 4>,
     pub monSwapped: u8,
     pub fadeSpeciesNameTaskId: u8,
@@ -247,6 +201,9 @@ pub struct FactorySwapScreen {
     pub monPicAnimating: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FactorySwapScreen {}
+
 unsafe impl Sync for FactorySwapScreen {}
 
 /// `struct FactoryMonPic`
@@ -257,6 +214,9 @@ pub struct FactoryMonPic {
     pub bgSpriteId: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FactoryMonPic {}
+
 unsafe impl Sync for FactoryMonPic {}
 
 /// `struct SwapScreenAction`
@@ -264,8 +224,11 @@ unsafe impl Sync for FactoryMonPic {}
 #[derive(Clone, Copy)]
 pub struct SwapScreenAction {
     pub id: u8,
-    pub func: Option<unsafe fn(u8)>,
+    pub func: Option<fn(u8)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SwapScreenAction {}
 
 unsafe impl Sync for SwapScreenAction {}
 
@@ -278,6 +241,9 @@ pub struct FactorySelectableMon {
     pub selectedId: u8,
     pub monData: Pokemon,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FactorySelectableMon {}
 
 unsafe impl Sync for FactorySelectableMon {}
 
@@ -414,7 +380,7 @@ static sSelect_BallGfx: Table<CArray<CompressedSpriteSheet, 2>> =
     Table((&raw const crate::data::battle_factory_screen::sSelect_BallGfx).cast());
 static sSelect_BgTemplates: Table<CArray<BgTemplate, 3>> =
     Table((&raw const crate::data::battle_factory_screen::sSelect_BgTemplates).cast());
-static sSelect_MenuOptionFuncs: Table<CArray<Option<unsafe fn() -> u8>, 3>> =
+static sSelect_MenuOptionFuncs: Table<CArray<Option<fn() -> u8>, 3>> =
     Table((&raw const crate::data::battle_factory_screen::sSelect_MenuOptionFuncs).cast());
 static sSelect_SpritePalettes: Table<CArray<SpritePalette, 5>> =
     Table((&raw const crate::data::battle_factory_screen::sSelect_SpritePalettes).cast());
@@ -464,7 +430,7 @@ static sSwap_BgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::battle_factory_screen::sSwap_BgTemplates).cast());
 static sSwap_EnemyScreenActions: Table<CArray<SwapScreenAction, 5>> =
     Table((&raw const crate::data::battle_factory_screen::sSwap_EnemyScreenActions).cast());
-static sSwap_MenuOptionFuncs: Table<CArray<Option<unsafe fn(u8)>, 3>> =
+static sSwap_MenuOptionFuncs: Table<CArray<Option<fn(u8)>, 3>> =
     Table((&raw const crate::data::battle_factory_screen::sSwap_MenuOptionFuncs).cast());
 static sSwap_PlayerScreenActions: Table<CArray<SwapScreenAction, 4>> =
     Table((&raw const crate::data::battle_factory_screen::sSwap_PlayerScreenActions).cast());
@@ -476,98 +442,78 @@ static sSwap_WindowTemplates: Table<CArray<WindowTemplate, 10>> =
     Table((&raw const crate::data::battle_factory_screen::sSwap_WindowTemplates).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSelectMenuTilesetBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSelectMenuTilesetBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSelectMonPicBgTilesetBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSelectMonPicBgTilesetBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSelectMenuTilemapBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSelectMenuTilemapBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSelectMonPicBgTilemapBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSelectMonPicBgTilemapBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sFactorySelectMons: crate::global::Global<*mut Pokemon> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sFactorySelectMons: crate::global::Slot<Pokemon> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSwapMenuTilesetBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSwapMenuTilesetBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSwapMonPicBgTilesetBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSwapMonPicBgTilesetBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSwapMenuTilemapBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sSwapMenuTilemapBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSwapMonPicBgTilemapBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
-pub(crate) static sFactorySelectScreen: crate::global::Global<*mut FactorySelectScreen> =
-    crate::global::Global::new(null_mut());
-pub(crate) static sSwap_CurrentOptionFunc: crate::global::Global<Option<unsafe fn(u8)>> =
+pub(crate) static sSwapMonPicBgTilemapBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
+pub(crate) static sFactorySelectScreen: crate::global::Slot<FactorySelectScreen> =
+    crate::global::Slot::new();
+pub(crate) static sSwap_CurrentOptionFunc: crate::global::Global<Option<fn(u8)>> =
     crate::global::Global::new(None);
-pub(crate) static sFactorySwapScreen: crate::global::Global<*mut FactorySwapScreen> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sFactorySwapScreen: crate::global::Slot<FactorySwapScreen> =
+    crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gFactorySelect_CurrentOptionFunc: crate::global::Global<Option<unsafe fn() -> u8>> =
+pub static gFactorySelect_CurrentOptionFunc: crate::global::Global<Option<fn() -> u8>> =
     crate::global::Global::new(None);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub(crate) unsafe fn SpriteCB_Pokeball(sprite: *mut Sprite) {
-    if (*sprite).oam.paletteNum() == IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED) as u16 {
-        if (*sprite).animEnded() != 0 {
-            if (*sprite).data[0] != 0 {
-                (*sprite).data[0] -= 1;
+pub(crate) fn SpriteCB_Pokeball(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.oam.paletteNum()) == IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED) as u16 {
+        if crate::gl!(sprite.animEnded()) != 0 {
+            if crate::gl!(sprite.data[0]) != 0 {
+                crate::gl!(sprite.data[0] -= 1);
             } else if Random() as i32 % 5 == 0 {
                 StartSpriteAnim(sprite, 0);
-                (*sprite).data[0] = 32;
+                crate::gl!(sprite.data[0] = 32);
             } else {
                 StartSpriteAnim(sprite, 1);
             }
@@ -578,54 +524,59 @@ pub(crate) unsafe fn SpriteCB_Pokeball(sprite: *mut Sprite) {
         StartSpriteAnimIfDifferent(sprite, 0);
     }
 }
-pub(crate) unsafe fn CB2_SelectScreen() {
+pub(crate) fn CB2_SelectScreen() {
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
 }
-pub(crate) unsafe fn VBlankCB_SelectScreen() {
+pub(crate) fn VBlankCB_SelectScreen() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub unsafe fn DoBattleFactorySelectScreen() {
-    crate::gl!(sFactorySelectScreen = null_mut());
+pub fn DoBattleFactorySelectScreen() {
+    sFactorySelectScreen.clear();
     SetMainCallback2(Some(CB2_InitSelectScreen));
 }
-pub(crate) unsafe fn CB2_InitSelectScreen() {
+pub(crate) fn CB2_InitSelectScreen() {
     let mut taskId: u8 = 0;
     match crate::gl!(gMain.state) {
         0 => {
-            if !(*sFactorySelectMons.as_ptr()).is_null() {
-                Free(crate::gl!(sFactorySelectMons) as *mut c_void);
-                crate::gl!(sFactorySelectMons = null_mut());
+            if !sFactorySelectMons.link().is_null() {
+                Free(sFactorySelectMons.link().cast());
+                sFactorySelectMons.clear();
             }
             SetHBlankCallback(None);
             SetVBlankCallback(None);
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        VRAM as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                         0x5006000,
                     );
                 }
             }
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sSelect_BgTemplates.as_ptr().cast_mut(), 3);
-            InitWindows(sSelect_WindowTemplates.as_ptr().cast_mut());
+            InitBgsFromTemplates(0, crate::global::Link::first(&sSelect_BgTemplates), 3);
+            InitWindows(crate::global::Rom::of(&sSelect_WindowTemplates[0]));
             DeactivateAllTextPrinters();
             crate::gl!(gMain.state += 1);
         }
         1 => {
-            crate::gl!(sSelectMenuTilesetBuffer = Alloc(1088) as *mut u8);
-            crate::gl!(sSelectMonPicBgTilesetBuffer = AllocZeroed(1088) as *mut u8);
-            crate::gl!(sSelectMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE) as *mut u8);
-            crate::gl!(sSelectMonPicBgTilemapBuffer = AllocZeroed(BG_SCREEN_SIZE) as *mut u8);
+            crate::gl!(sSelectMenuTilesetBuffer = Alloc(1088));
+            crate::gl!(
+                sSelectMonPicBgTilesetBuffer = crate::global::Link::<u8>::alloc_zeroed(1088)
+            );
+            crate::gl!(sSelectMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE));
+            crate::gl!(
+                sSelectMonPicBgTilemapBuffer =
+                    crate::global::Link::<u8>::alloc_zeroed(BG_SCREEN_SIZE)
+            );
             ChangeBgX(0, 0, BG_COORD_SET);
             ChangeBgY(0, 0, BG_COORD_SET);
             ChangeBgX(1, 0, BG_COORD_SET);
@@ -650,70 +601,84 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             ResetTasks();
             FreeAllSpritePalettes();
             CpuSet(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Gfx)
-                    .cast::<CArray<u16, 544>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-                crate::gl!(sSelectMenuTilesetBuffer) as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Gfx,
+                    )
+                    .cast()
+                },
+                crate::gl!(sSelectMenuTilesetBuffer).cast(),
                 544,
             );
             CpuSet(
-                sMonPicBg_Gfx.as_ptr().cast_mut() as *mut c_void,
-                crate::gl!(sSelectMonPicBgTilesetBuffer) as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Gfx).link().cast(),
+                crate::gl!(sSelectMonPicBgTilesetBuffer).cast(),
                 48,
             );
             LoadBgTiles(
                 1,
-                crate::gl!(sSelectMenuTilesetBuffer) as *mut c_void,
+                crate::gl!(sSelectMenuTilesetBuffer).rom().cast(),
                 1088,
                 0,
             );
             LoadBgTiles(
                 3,
-                crate::gl!(sSelectMonPicBgTilesetBuffer) as *mut c_void,
+                crate::gl!(sSelectMonPicBgTilesetBuffer).rom().cast(),
                 96,
                 0,
             );
             CpuSet(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Tilemap)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-                crate::gl!(sSelectMenuTilemapBuffer) as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Tilemap,
+                    )
+                    .cast()
+                },
+                crate::gl!(sSelectMenuTilemapBuffer).cast(),
                 1024,
             );
             LoadBgTilemap(
                 1,
-                crate::gl!(sSelectMenuTilemapBuffer) as *mut c_void,
+                crate::gl!(sSelectMenuTilemapBuffer).rom().cast(),
                 BG_SCREEN_SIZE as u16,
                 0,
             );
             LoadPalette(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Pal,
+                    )
+                    .cast()
+                },
                 0,
                 64,
             );
-            LoadPalette(sSelectText_Pal.as_ptr().cast_mut() as *mut c_void, 240, 8);
-            LoadPalette(sSelectText_Pal.as_ptr().cast_mut() as *mut c_void, 224, 10);
-            if !(*sFactorySelectScreen.as_ptr()).is_null()
-                && (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen != 0
+            LoadPalette(
+                crate::global::Rom::of(&*sSelectText_Pal).link().cast(),
+                240,
+                8,
+            );
+            LoadPalette(
+                crate::global::Rom::of(&*sSelectText_Pal).link().cast(),
+                224,
+                10,
+            );
+            if !sFactorySelectScreen.link().is_null()
+                && crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) != 0
             {
                 crate::gl!(
                     gPlttBufferUnfaded[228] =
-                        (*crate::gl!(sFactorySelectScreen)).speciesNameColorBackup
+                        crate::gl!((sFactorySelectScreen.r()).speciesNameColorBackup)
                 );
             }
-            LoadPalette(sMonPicBg_Pal.as_ptr().cast_mut() as *mut c_void, 32, 4);
+            LoadPalette(crate::global::Rom::of(&*sMonPicBg_Pal).link().cast(), 32, 4);
             crate::gl!(gMain.state += 1);
         }
         3 => {
-            SetBgTilemapBuffer(3, crate::gl!(sSelectMonPicBgTilemapBuffer) as *mut c_void);
+            SetBgTilemapBuffer(3, crate::gl!(sSelectMonPicBgTilemapBuffer).cast());
             CopyToBgTilemapBufferRect(
                 3,
-                sMonPicBg_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Tilemap).cast(),
                 11,
                 4,
                 8,
@@ -721,7 +686,7 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             );
             CopyToBgTilemapBufferRect(
                 3,
-                sMonPicBg_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Tilemap).cast(),
                 2,
                 4,
                 8,
@@ -729,7 +694,7 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             );
             CopyToBgTilemapBufferRect(
                 3,
-                sMonPicBg_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Tilemap).cast(),
                 20,
                 4,
                 8,
@@ -739,16 +704,16 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             crate::gl!(gMain.state += 1);
         }
         4 => {
-            LoadSpritePalettes(sSelect_SpritePalettes.as_ptr().cast_mut());
-            LoadSpriteSheets(sSelect_SpriteSheets.as_ptr().cast_mut());
-            LoadCompressedSpriteSheet(sSelect_BallGfx.as_ptr().cast_mut());
+            LoadSpritePalettes(crate::global::Link::first(&sSelect_SpritePalettes));
+            LoadSpriteSheets(crate::global::Link::first(&sSelect_SpriteSheets));
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSelect_BallGfx).link().r());
             ShowBg(0);
             ShowBg(1);
             SetVBlankCallback(Some(VBlankCB_SelectScreen));
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
             SetGpuReg(REG_OFFSET_DISPCNT, 4928);
-            if !(*sFactorySelectScreen.as_ptr()).is_null()
-                && (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen != 0
+            if !sFactorySelectScreen.link().is_null()
+                && crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) != 0
             {
                 Select_SetWinRegs(88, 152, 32, 96);
                 ShowBg(3);
@@ -760,14 +725,14 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             crate::gl!(gMain.state += 1);
         }
         5 => {
-            if !(*sFactorySelectScreen.as_ptr()).is_null()
-                && (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen != 0
+            if !sFactorySelectScreen.link().is_null()
+                && crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) != 0
             {
-                (*crate::gl!(sFactorySelectScreen)).cursorPos = gLastViewedMonIndex.get();
+                crate::gl!((sFactorySelectScreen.r()).cursorPos = gLastViewedMonIndex.get());
             }
             Select_InitMonsData();
             Select_InitAllSprites();
-            if (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen == TRUE {
+            if crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) == TRUE {
                 Select_ReshowMonSprite();
             }
             crate::gl!(gMain.state += 1);
@@ -793,11 +758,13 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
             crate::gl!(gMain.state += 1);
         }
         10 => {
-            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameTaskId =
-                CreateTask(Some(Select_Task_FadeSpeciesName), 0);
-            if (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen == 0 {
+            crate::gl!(
+                (sFactorySelectScreen.r()).fadeSpeciesNameTaskId =
+                    CreateTask(Some(Select_Task_FadeSpeciesName), 0)
+            );
+            if crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) == 0 {
                 task_set(
-                    (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameTaskId),
                     tState,
                     FADESTATE_INIT,
                 );
@@ -805,11 +772,11 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
                 task_set(taskId, tState, STATE_CHOOSE_MONS_INIT);
             } else {
                 task_set(
-                    (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameTaskId),
                     tState,
                     FADESTATE_RUN,
                 );
-                (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = FALSE;
+                crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = FALSE);
                 taskId = CreateTask(Some(Select_Task_HandleMenu), 0);
                 task_set(taskId, tState, STATE_MENU_RESHOW);
             }
@@ -818,190 +785,202 @@ pub(crate) unsafe fn CB2_InitSelectScreen() {
         _ => {}
     }
 }
-unsafe fn Select_InitMonsData() {
-    if !(*sFactorySelectScreen.as_ptr()).is_null() {
+fn Select_InitMonsData() {
+    if !sFactorySelectScreen.link().is_null() {
         return;
     }
-    crate::gl!(sFactorySelectScreen = AllocZeroed(684) as *mut FactorySelectScreen);
-    (*crate::gl!(sFactorySelectScreen)).cursorPos = 0;
-    (*crate::gl!(sFactorySelectScreen)).selectingMonsState = 1;
-    (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen = FALSE;
+    sFactorySelectScreen.alloc_zeroed(684);
+    crate::gl!((sFactorySelectScreen.r()).cursorPos = 0);
+    crate::gl!((sFactorySelectScreen.r()).selectingMonsState = 1);
+    crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen = FALSE);
     for i in 0..SELECTABLE_MONS_COUNT {
-        (*crate::gl!(sFactorySelectScreen)).mons[i].selectedId = 0;
+        crate::gl!((sFactorySelectScreen.r()).mons[i].selectedId = 0);
     }
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() != FRONTIER_LVL_TENT {
+    if crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) != FRONTIER_LVL_TENT {
         CreateFrontierFactorySelectableMons(0);
     } else {
         CreateSlateportTentSelectableMons(0);
     }
 }
-unsafe fn Select_InitAllSprites() {
+fn Select_InitAllSprites() {
     let mut cursorPos: u8 = 0;
     let mut x: i16 = 0;
     for i in 0..SELECTABLE_MONS_COUNT {
-        (*crate::gl!(sFactorySelectScreen)).mons[i].ballSpriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_Select_Pokeball).cast_mut(),
-            35 * i as i16 + 32,
-            64,
-            1,
-        ) as u16;
+        crate::gl!(
+            (sFactorySelectScreen.r()).mons[i].ballSpriteId = CreateSprite(
+                crate::global::Rom::of(&*sSpriteTemplate_Select_Pokeball),
+                35 * i as i16 + 32,
+                64,
+                1,
+            ) as u16
+        );
         {
-            let gl_i0 = (*crate::gl!(sFactorySelectScreen)).mons[i].ballSpriteId;
+            let gl_i0 = crate::gl!((sFactorySelectScreen.r()).mons[i].ballSpriteId);
             crate::gl!(gSprites[gl_i0].data[0] = 0)
         };
         Select_SetBallSpritePaletteNum(i);
     }
-    cursorPos = (*crate::gl!(sFactorySelectScreen)).cursorPos;
+    cursorPos = crate::gl!((sFactorySelectScreen.r()).cursorPos);
     x = {
-        let gl_i1 = (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].ballSpriteId;
+        let gl_i1 = crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].ballSpriteId);
         crate::gl!(gSprites[gl_i1].x)
     };
-    (*crate::gl!(sFactorySelectScreen)).cursorSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_Arrow).cast_mut(),
-        x,
-        88,
-        0,
+    crate::gl!(
+        (sFactorySelectScreen.r()).cursorSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_Arrow),
+            x,
+            88,
+            0,
+        )
     );
-    (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MenuHighlightLeft).cast_mut(),
-        176,
-        112,
-        0,
+    crate::gl!(
+        (sFactorySelectScreen.r()).menuCursor1SpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MenuHighlightLeft),
+            176,
+            112,
+            0,
+        )
     );
-    (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MenuHighlightRight).cast_mut(),
-        176,
-        144,
-        0,
+    crate::gl!(
+        (sFactorySelectScreen.r()).menuCursor2SpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MenuHighlightRight),
+            176,
+            144,
+            0,
+        )
     );
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId]
-        .set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId]
-        .set_invisible(TRUE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
     {
-        let gl_i2 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_i2 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i2].centerToCornerVecX = 0)
     };
     {
-        let gl_i3 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_i3 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i3].centerToCornerVecY = 0)
     };
     {
-        let gl_i4 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_i4 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i4].centerToCornerVecX = 0)
     };
     {
-        let gl_i5 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_i5 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i5].centerToCornerVecY = 0)
     };
 }
-unsafe fn Select_DestroyAllSprites() {
+fn Select_DestroyAllSprites() {
     for i in 0..SELECTABLE_MONS_COUNT {
         DestroySprite({
-            let gl_i6 = (*crate::gl!(sFactorySelectScreen)).mons[i].ballSpriteId;
-            crate::gl!(&raw gSprites[gl_i6])
+            let gl_i6 = crate::gl!((sFactorySelectScreen.r()).mons[i].ballSpriteId);
+            crate::gl!(&gSprites[gl_i6])
         });
     }
     DestroySprite({
-        let gl_i7 = (*crate::gl!(sFactorySelectScreen)).cursorSpriteId;
-        crate::gl!(&raw gSprites[gl_i7])
+        let gl_i7 = crate::gl!((sFactorySelectScreen.r()).cursorSpriteId);
+        crate::gl!(&gSprites[gl_i7])
     });
     DestroySprite({
-        let gl_i8 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
-        crate::gl!(&raw gSprites[gl_i8])
+        let gl_i8 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
+        crate::gl!(&gSprites[gl_i8])
     });
     DestroySprite({
-        let gl_i9 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
-        crate::gl!(&raw gSprites[gl_i9])
+        let gl_i9 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
+        crate::gl!(&gSprites[gl_i9])
     });
 }
-unsafe fn Select_UpdateBallCursorPosition(direction: i8) {
+fn Select_UpdateBallCursorPosition(direction: i8) {
     let mut cursorPos: u8 = 0;
     if direction > 0 {
-        if (*crate::gl!(sFactorySelectScreen)).cursorPos != 5 {
-            (*crate::gl!(sFactorySelectScreen)).cursorPos += 1;
+        if crate::gl!((sFactorySelectScreen.r()).cursorPos) != 5 {
+            crate::gl!((sFactorySelectScreen.r()).cursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).cursorPos = 0;
+            crate::gl!((sFactorySelectScreen.r()).cursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySelectScreen)).cursorPos != 0 {
-            (*crate::gl!(sFactorySelectScreen)).cursorPos -= 1;
+        if crate::gl!((sFactorySelectScreen.r()).cursorPos) != 0 {
+            crate::gl!((sFactorySelectScreen.r()).cursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).cursorPos = 5;
+            crate::gl!((sFactorySelectScreen.r()).cursorPos = 5);
         }
     }
-    cursorPos = (*crate::gl!(sFactorySelectScreen)).cursorPos;
+    cursorPos = crate::gl!((sFactorySelectScreen.r()).cursorPos);
     {
         let gl_v = {
-            let gl_i11 = (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].ballSpriteId;
+            let gl_i11 = crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].ballSpriteId);
             crate::gl!(gSprites[gl_i11].x)
         };
-        let gl_i10 = (*crate::gl!(sFactorySelectScreen)).cursorSpriteId;
+        let gl_i10 = crate::gl!((sFactorySelectScreen.r()).cursorSpriteId);
         crate::gl!(gSprites[gl_i10].x = gl_v)
     };
 }
-unsafe fn Select_UpdateMenuCursorPosition(direction: i8) {
+fn Select_UpdateMenuCursorPosition(direction: i8) {
     if direction > 0 {
-        if (*crate::gl!(sFactorySelectScreen)).menuCursorPos != 2 {
-            (*crate::gl!(sFactorySelectScreen)).menuCursorPos += 1;
+        if crate::gl!((sFactorySelectScreen.r()).menuCursorPos) != 2 {
+            crate::gl!((sFactorySelectScreen.r()).menuCursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).menuCursorPos = 0;
+            crate::gl!((sFactorySelectScreen.r()).menuCursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySelectScreen)).menuCursorPos != 0 {
-            (*crate::gl!(sFactorySelectScreen)).menuCursorPos -= 1;
+        if crate::gl!((sFactorySelectScreen.r()).menuCursorPos) != 0 {
+            crate::gl!((sFactorySelectScreen.r()).menuCursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).menuCursorPos = 2;
+            crate::gl!((sFactorySelectScreen.r()).menuCursorPos = 2);
         }
     }
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i12 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i12 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i12].y = gl_v)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i13 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i13 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i13].y = gl_v)
     };
 }
-unsafe fn Select_UpdateYesNoCursorPosition(direction: i8) {
+fn Select_UpdateYesNoCursorPosition(direction: i8) {
     if direction > 0 {
-        if (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos != 1 {
-            (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos += 1;
+        if crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos) != 1 {
+            crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos = 0;
+            crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos != 0 {
-            (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos -= 1;
+        if crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos) != 0 {
+            crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos = 1;
+            crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos = 1);
         }
     }
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos as i16 * 16 + 112;
-        let gl_i14 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos) as i16 * 16 + 112;
+        let gl_i14 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i14].y = gl_v)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos as i16 * 16 + 112;
-        let gl_i15 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos) as i16 * 16 + 112;
+        let gl_i15 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i15].y = gl_v)
     };
 }
-unsafe fn Select_HandleMonSelectionChange() {
+fn Select_HandleMonSelectionChange() {
     let mut i: u8 = 0;
     let mut paletteNum: u8 = 0;
-    let cursorPos: u8 = (*crate::gl!(sFactorySelectScreen)).cursorPos;
-    if (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].selectedId != 0 {
+    let cursorPos: u8 = crate::gl!((sFactorySelectScreen.r()).cursorPos);
+    if crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].selectedId) != 0 {
         paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_GRAY);
-        if (*crate::gl!(sFactorySelectScreen)).selectingMonsState == FRONTIER_PARTY_SIZE as u8
-            && (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].selectedId == 1
+        if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) == FRONTIER_PARTY_SIZE as u8
+            && crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].selectedId) == 1
         {
             i = 0;
             while i < SELECTABLE_MONS_COUNT {
-                if (*crate::gl!(sFactorySelectScreen)).mons[i].selectedId == 2 {
+                if crate::gl!((sFactorySelectScreen.r()).mons[i].selectedId) == 2 {
                     break;
                 }
                 i += 1;
@@ -1009,33 +988,39 @@ unsafe fn Select_HandleMonSelectionChange() {
             if i == SELECTABLE_MONS_COUNT {
                 return;
             } else {
-                (*crate::gl!(sFactorySelectScreen)).mons[i].selectedId = 1;
+                crate::gl!((sFactorySelectScreen.r()).mons[i].selectedId = 1);
             }
         }
-        (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].selectedId = 0;
-        (*crate::gl!(sFactorySelectScreen)).selectingMonsState -= 1;
+        crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].selectedId = 0);
+        crate::gl!((sFactorySelectScreen.r()).selectingMonsState -= 1);
     } else {
         paletteNum = IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED);
-        (*crate::gl!(sFactorySelectScreen)).mons[cursorPos].selectedId =
-            (*crate::gl!(sFactorySelectScreen)).selectingMonsState;
-        (*crate::gl!(sFactorySelectScreen)).selectingMonsState += 1;
+        crate::gl!(
+            (sFactorySelectScreen.r()).mons[cursorPos].selectedId =
+                crate::gl!((sFactorySelectScreen.r()).selectingMonsState)
+        );
+        crate::gl!((sFactorySelectScreen.r()).selectingMonsState += 1);
     }
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).mons[cursorPos].ballSpriteId]
-        .oam
-        .set_paletteNum(paletteNum as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).mons[cursorPos].ballSpriteId)]
+            .oam
+            .set_paletteNum(paletteNum as u16)
+    );
 }
-unsafe fn Select_SetBallSpritePaletteNum(id: u8) {
+fn Select_SetBallSpritePaletteNum(id: u8) {
     let mut palNum: u8 = 0;
-    if (*crate::gl!(sFactorySelectScreen)).mons[id].selectedId != 0 {
+    if crate::gl!((sFactorySelectScreen.r()).mons[id].selectedId) != 0 {
         palNum = IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED);
     } else {
         palNum = IndexOfSpritePaletteTag(PALTAG_BALL_GRAY);
     }
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).mons[id].ballSpriteId]
-        .oam
-        .set_paletteNum(palNum as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).mons[id].ballSpriteId)]
+            .oam
+            .set_paletteNum(palNum as u16)
+    );
 }
-pub(crate) unsafe fn Select_Task_OpenSummaryScreen(taskId: u8) {
+pub(crate) fn Select_Task_OpenSummaryScreen(taskId: u8) {
     let mut currMonId: u8 = 0;
     match task_get(taskId, tState) {
         STATE_SUMMARY_FADE => {
@@ -1044,39 +1029,43 @@ pub(crate) unsafe fn Select_Task_OpenSummaryScreen(taskId: u8) {
             task_set(taskId, tState, STATE_SUMMARY_CLEAN);
         }
         STATE_SUMMARY_CLEAN => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                DestroyTask((*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameTaskId);
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                DestroyTask(crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameTaskId));
                 HideMonPic(
-                    (*crate::gl!(sFactorySelectScreen)).monPics[1],
-                    &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+                    crate::gl!((sFactorySelectScreen.r()).monPics[1]),
+                    crate::global::Loan::to(crate::gl!(
+                        &(sFactorySelectScreen.r()).monPicAnimating
+                    )),
                 );
                 Select_DestroyAllSprites();
-                Free(crate::gl!(sSelectMenuTilesetBuffer) as *mut c_void);
-                crate::gl!(sSelectMenuTilesetBuffer = null_mut());
-                Free(crate::gl!(sSelectMonPicBgTilesetBuffer) as *mut c_void);
-                crate::gl!(sSelectMonPicBgTilesetBuffer = null_mut());
-                Free(crate::gl!(sSelectMenuTilemapBuffer) as *mut c_void);
-                crate::gl!(sSelectMenuTilemapBuffer = null_mut());
-                Free(crate::gl!(sSelectMonPicBgTilemapBuffer) as *mut c_void);
-                crate::gl!(sSelectMonPicBgTilemapBuffer = null_mut());
+                Free(crate::gl!(sSelectMenuTilesetBuffer).cast());
+                crate::gl!(sSelectMenuTilesetBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSelectMonPicBgTilesetBuffer).cast());
+                crate::gl!(sSelectMonPicBgTilesetBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSelectMenuTilemapBuffer).cast());
+                crate::gl!(sSelectMenuTilemapBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSelectMonPicBgTilemapBuffer).cast());
+                crate::gl!(sSelectMonPicBgTilemapBuffer = crate::global::Link::NULL);
                 FreeAllWindowBuffers();
                 task_set(taskId, tState, STATE_SUMMARY_SHOW);
             }
         }
         STATE_SUMMARY_SHOW => {
-            (*crate::gl!(sFactorySelectScreen)).speciesNameColorBackup =
-                crate::gl!(gPlttBufferUnfaded[228]);
+            crate::gl!(
+                (sFactorySelectScreen.r()).speciesNameColorBackup =
+                    crate::gl!(gPlttBufferUnfaded[228])
+            );
             DestroyTask(taskId);
-            (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen = TRUE;
-            currMonId = (*crate::gl!(sFactorySelectScreen)).cursorPos;
-            crate::gl!(sFactorySelectMons = AllocZeroed(600) as *mut Pokemon);
+            crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen = TRUE);
+            currMonId = crate::gl!((sFactorySelectScreen.r()).cursorPos);
+            sFactorySelectMons.alloc_zeroed(600);
             for i in 0..SELECTABLE_MONS_COUNT {
-                *(*sFactorySelectMons.as_ptr()).at(i) =
-                    (*crate::gl!(sFactorySelectScreen)).mons[i].monData;
+                *sFactorySelectMons.link().at(i) =
+                    crate::gl!((sFactorySelectScreen.r()).mons[i].monData);
             }
             ShowPokemonSummaryScreen(
                 SUMMARY_MODE_LOCK_MOVES,
-                crate::gl!(sFactorySelectMons) as *mut c_void,
+                sFactorySelectMons.link().cast(),
                 currMonId,
                 5,
                 Some(CB2_InitSelectScreen),
@@ -1085,8 +1074,8 @@ pub(crate) unsafe fn Select_Task_OpenSummaryScreen(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Select_Task_Exit(taskId: u8) {
-    if (*crate::gl!(sFactorySelectScreen)).monPicAnimating == TRUE {
+pub(crate) fn Select_Task_Exit(taskId: u8) {
+    if crate::gl!((sFactorySelectScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
@@ -1096,16 +1085,16 @@ pub(crate) unsafe fn Select_Task_Exit(taskId: u8) {
         }
         1 if UpdatePaletteFade() == 0 => {
             Select_CopyMonsToPlayerParty();
-            DestroyTask((*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameTaskId);
+            DestroyTask(crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameTaskId));
             Select_DestroyAllSprites();
-            Free(crate::gl!(sSelectMenuTilesetBuffer) as *mut c_void);
-            crate::gl!(sSelectMenuTilesetBuffer = null_mut());
-            Free(crate::gl!(sSelectMenuTilemapBuffer) as *mut c_void);
-            crate::gl!(sSelectMenuTilemapBuffer = null_mut());
-            Free(crate::gl!(sSelectMonPicBgTilemapBuffer) as *mut c_void);
-            crate::gl!(sSelectMonPicBgTilemapBuffer = null_mut());
-            Free(crate::gl!(sFactorySelectScreen) as *mut c_void);
-            crate::gl!(sFactorySelectScreen = null_mut());
+            Free(crate::gl!(sSelectMenuTilesetBuffer).cast());
+            crate::gl!(sSelectMenuTilesetBuffer = crate::global::Link::NULL);
+            Free(crate::gl!(sSelectMenuTilemapBuffer).cast());
+            crate::gl!(sSelectMenuTilemapBuffer = crate::global::Link::NULL);
+            Free(crate::gl!(sSelectMonPicBgTilemapBuffer).cast());
+            crate::gl!(sSelectMonPicBgTilemapBuffer = crate::global::Link::NULL);
+            Free(sFactorySelectScreen.link().cast());
+            sFactorySelectScreen.clear();
             FreeAllWindowBuffers();
             SetMainCallback2(Some(CB2_ReturnToFieldContinueScript));
             DestroyTask(taskId);
@@ -1113,8 +1102,8 @@ pub(crate) unsafe fn Select_Task_Exit(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Select_Task_HandleYesNo(taskId: u8) {
-    if (*crate::gl!(sFactorySelectScreen)).monPicAnimating == TRUE {
+pub(crate) fn Select_Task_HandleYesNo(taskId: u8) {
+    if crate::gl!((sFactorySelectScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
@@ -1129,14 +1118,14 @@ pub(crate) unsafe fn Select_Task_HandleYesNo(taskId: u8) {
         STATE_YESNO_HANDLE_INPUT => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                if (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos == 0 {
+                if crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos) == 0 {
                     Select_HideChosenMons();
                     task_set(taskId, tState, 0);
                     task_set_func(taskId, Some(Select_Task_Exit));
                 } else {
                     Select_ErasePopupMenu(SELECT_WIN_YES_NO);
                     Select_DeclineChosenMons();
-                    (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+                    crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
                     task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
                     task_set_func(taskId, Some(Select_Task_HandleChooseMons));
                 }
@@ -1144,7 +1133,7 @@ pub(crate) unsafe fn Select_Task_HandleYesNo(taskId: u8) {
                 PlaySE(SE_SELECT);
                 Select_ErasePopupMenu(SELECT_WIN_YES_NO);
                 Select_DeclineChosenMons();
-                (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+                crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
                 task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
                 task_set_func(taskId, Some(Select_Task_HandleChooseMons));
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
@@ -1158,22 +1147,26 @@ pub(crate) unsafe fn Select_Task_HandleYesNo(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Select_Task_HandleMenu(taskId: u8) {
+pub(crate) fn Select_Task_HandleMenu(taskId: u8) {
     match task_get(taskId, tState) {
         STATE_MENU_INIT => {
-            if (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen == 0 {
+            if crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) == 0 {
                 OpenMonPic(
-                    &raw mut (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId,
-                    &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+                    crate::global::Loan::to(crate::gl!(
+                        &(sFactorySelectScreen.r()).monPics[1].bgSpriteId
+                    )),
+                    crate::global::Loan::to(crate::gl!(
+                        &(sFactorySelectScreen.r()).monPicAnimating
+                    )),
                     FALSE,
                 );
             }
             task_set(taskId, tState, STATE_MENU_SHOW_OPTIONS);
         }
         STATE_MENU_SHOW_OPTIONS => {
-            if (*crate::gl!(sFactorySelectScreen)).monPicAnimating != TRUE {
+            if crate::gl!((sFactorySelectScreen.r()).monPicAnimating) != TRUE {
                 Select_ShowMenuOptions();
-                (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen = FALSE;
+                crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen = FALSE);
                 task_set(taskId, tState, STATE_MENU_HANDLE_INPUT);
             }
         }
@@ -1182,7 +1175,7 @@ pub(crate) unsafe fn Select_Task_HandleMenu(taskId: u8) {
                 PlaySE(SE_SELECT);
                 let retVal: u8 = Select_RunMenuOptionFunc();
                 if retVal == SELECT_CONTINUE_CHOOSING {
-                    (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+                    crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
                     task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
                     task_set_func(taskId, Some(Select_Task_HandleChooseMons));
                 } else if retVal == SELECT_CONFIRM_MONS {
@@ -1198,12 +1191,14 @@ pub(crate) unsafe fn Select_Task_HandleMenu(taskId: u8) {
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
                 CloseMonPic(
-                    (*crate::gl!(sFactorySelectScreen)).monPics[1],
-                    &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+                    crate::gl!((sFactorySelectScreen.r()).monPics[1]),
+                    crate::global::Loan::to(crate::gl!(
+                        &(sFactorySelectScreen.r()).monPicAnimating
+                    )),
                     FALSE,
                 );
                 Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
-                (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+                crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
                 task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
                 task_set_func(taskId, Some(Select_Task_HandleChooseMons));
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
@@ -1215,15 +1210,15 @@ pub(crate) unsafe fn Select_Task_HandleMenu(taskId: u8) {
             }
         }
         STATE_MENU_REINIT => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                if (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen == TRUE {
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                if crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) == TRUE {
                     crate::gl!(
                         gPlttBufferFaded[228] =
-                            (*crate::gl!(sFactorySelectScreen)).speciesNameColorBackup
+                            crate::gl!((sFactorySelectScreen.r()).speciesNameColorBackup)
                     );
                     crate::gl!(gPlttBufferUnfaded[228] = crate::gl!(gPlttBufferUnfaded[244]));
                 }
-                (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen = FALSE;
+                crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen = FALSE);
                 task_set(taskId, tState, STATE_MENU_HANDLE_INPUT);
             }
         }
@@ -1234,21 +1229,21 @@ pub(crate) unsafe fn Select_Task_HandleMenu(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Select_Task_HandleChooseMons(taskId: u8) {
-    if (*crate::gl!(sFactorySelectScreen)).monPicAnimating == TRUE {
+pub(crate) fn Select_Task_HandleChooseMons(taskId: u8) {
+    if crate::gl!((sFactorySelectScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
         STATE_CHOOSE_MONS_INIT => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
-                (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+                crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
             }
         }
         STATE_CHOOSE_MONS_HANDLE_INPUT => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = FALSE;
+                crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = FALSE);
                 task_set(taskId, tState, STATE_MENU_INIT);
                 task_set_func(taskId, Some(Select_Task_HandleMenu));
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_LEFT != 0 {
@@ -1266,231 +1261,251 @@ pub(crate) unsafe fn Select_Task_HandleChooseMons(taskId: u8) {
         STATE_CHOOSE_MONS_INVALID if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 => {
             PlaySE(SE_SELECT);
             CloseMonPic(
-                (*crate::gl!(sFactorySelectScreen)).monPics[1],
-                &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+                crate::gl!((sFactorySelectScreen.r()).monPics[1]),
+                crate::global::Loan::to(crate::gl!(&(sFactorySelectScreen.r()).monPicAnimating)),
                 FALSE,
             );
             Select_PrintSelectMonString();
-            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive = TRUE;
+            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive = TRUE);
             task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
         }
         _ => {}
     }
 }
-unsafe fn CreateFrontierFactorySelectableMons(firstMonId: u8) {
+fn CreateFrontierFactorySelectableMons(firstMonId: u8) {
     let mut ivs: u8 = 0;
     let mut level: u8 = 0;
     let mut friendship: u8 = 0;
     let battleMode: u8 = VarGet(VAR_FRONTIER_BATTLE_MODE) as u8;
-    let lvlMode: u8 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode();
-    let challengeNum: u8 = ((*crate::gl!(gSaveBlock2Ptr)).frontier.factoryWinStreaks[battleMode]
-        [lvlMode] as i32
-        / 7) as u8;
-    crate::gl!(
-        gFacilityTrainerMons = (*(&raw const crate::data::battle_tower::gBattleFrontierMons)
-            .cast::<CArray<FacilityMon, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() != FRONTIER_LVL_50 {
+    let lvlMode: u8 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode());
+    let challengeNum: u8 =
+        (crate::gl!((crate::save_blocks::save2()).frontier.factoryWinStreaks[battleMode][lvlMode])
+            as i32
+            / 7) as u8;
+    gFacilityTrainerMons.follow(crate::global::Link::<FacilityMon>::table(
+        &crate::data::battle_tower::gBattleFrontierMons,
+    ));
+    if crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) != FRONTIER_LVL_50 {
         level = FRONTIER_MAX_LEVEL_OPEN;
     } else {
         level = FRONTIER_MAX_LEVEL_50;
     }
     let rentalRank: u8 = GetNumPastRentalsRank(battleMode, lvlMode);
-    let otId: u32 = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u32
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u32) << 8
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[2] as u32) << 16
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[3] as u32) << 24;
+    let otId: u32 = crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u32
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u32) << 8
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[2]) as u32) << 16
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[3]) as u32) << 24;
     for i in 0..SELECTABLE_MONS_COUNT {
-        let monId: u16 = (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].monId;
-        (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monId = monId;
+        let monId: u16 = crate::gl!((crate::save_blocks::save2()).frontier.rentalMons[i].monId);
+        crate::gl!((sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monId = monId);
         if i < rentalRank {
             ivs = GetFactoryMonFixedIV(challengeNum + 1, FALSE);
         } else {
             ivs = GetFactoryMonFixedIV(challengeNum, FALSE);
         }
         CreateMonWithEVSpreadNatureOTID(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).species,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
+            (*gFacilityTrainerMons.link().at(monId)).species,
             level,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).nature,
+            (*gFacilityTrainerMons.link().at(monId)).nature,
             ivs,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).evSpread,
+            (*gFacilityTrainerMons.link().at(monId)).evSpread,
             otId,
         );
         friendship = 0;
         for j in 0..(MAX_MON_MOVES as u8) {
             SetMonMoveAvoidReturn(
-                &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32]
-                    .monData,
-                (*(*gFacilityTrainerMons.as_ptr()).at(monId)).moves[j],
+                crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
+                (*gFacilityTrainerMons.link().at(monId)).moves[j],
                 j,
             );
         }
         SetMonData(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
             MON_DATA_FRIENDSHIP,
-            &raw mut friendship as *mut c_void,
+            crate::global::Loan::of(&mut friendship).cast(),
         );
         SetMonData(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
             MON_DATA_HELD_ITEM,
-            (&raw const (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-                .cast::<CArray<u16, 0>>())
-                [(*(*gFacilityTrainerMons.as_ptr()).at(monId)).itemTableId])
-                .cast_mut() as *mut c_void,
+            {
+                crate::global::Link::<u16>::table(
+                    &crate::data::battle_tower::gBattleFrontierHeldItems,
+                )
+                .at((*gFacilityTrainerMons.link().at(monId)).itemTableId)
+                .cast()
+            },
         );
     }
 }
-unsafe fn CreateSlateportTentSelectableMons(firstMonId: u8) {
+fn CreateSlateportTentSelectableMons(firstMonId: u8) {
     let ivs: u8 = 0;
     let level: u8 = TENT_MIN_LEVEL;
     let mut friendship: u8 = 0;
-    crate::gl!(
-        gFacilityTrainerMons = (*(&raw const crate::data::battle_tower::gSlateportBattleTentMons)
-            .cast::<CArray<FacilityMon, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
-    let otId: u32 = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u32
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u32) << 8
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[2] as u32) << 16
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[3] as u32) << 24;
+    gFacilityTrainerMons.follow(crate::global::Link::<FacilityMon>::table(
+        &crate::data::battle_tower::gSlateportBattleTentMons,
+    ));
+    let otId: u32 = crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u32
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u32) << 8
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[2]) as u32) << 16
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[3]) as u32) << 24;
     for i in 0..SELECTABLE_MONS_COUNT {
-        let monId: u16 = (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].monId;
-        (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monId = monId;
+        let monId: u16 = crate::gl!((crate::save_blocks::save2()).frontier.rentalMons[i].monId);
+        crate::gl!((sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monId = monId);
         CreateMonWithEVSpreadNatureOTID(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).species,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
+            (*gFacilityTrainerMons.link().at(monId)).species,
             level,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).nature,
+            (*gFacilityTrainerMons.link().at(monId)).nature,
             ivs,
-            (*(*gFacilityTrainerMons.as_ptr()).at(monId)).evSpread,
+            (*gFacilityTrainerMons.link().at(monId)).evSpread,
             otId,
         );
         friendship = 0;
         for j in 0..(MAX_MON_MOVES as u8) {
             SetMonMoveAvoidReturn(
-                &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32]
-                    .monData,
-                (*(*gFacilityTrainerMons.as_ptr()).at(monId)).moves[j],
+                crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
+                (*gFacilityTrainerMons.link().at(monId)).moves[j],
                 j,
             );
         }
         SetMonData(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
             MON_DATA_FRIENDSHIP,
-            &raw mut friendship as *mut c_void,
+            crate::global::Loan::of(&mut friendship).cast(),
         );
         SetMonData(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[i as i32 + firstMonId as i32].monData,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[i as i32 + firstMonId as i32].monData),
             MON_DATA_HELD_ITEM,
-            (&raw const (*(&raw const crate::data::battle_tower::gBattleFrontierHeldItems)
-                .cast::<CArray<u16, 0>>())
-                [(*(*gFacilityTrainerMons.as_ptr()).at(monId)).itemTableId])
-                .cast_mut() as *mut c_void,
+            {
+                crate::global::Link::<u16>::table(
+                    &crate::data::battle_tower::gBattleFrontierHeldItems,
+                )
+                .at((*gFacilityTrainerMons.link().at(monId)).itemTableId)
+                .cast()
+            },
         );
     }
 }
-unsafe fn Select_CopyMonsToPlayerParty() {
+fn Select_CopyMonsToPlayerParty() {
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
         for j in 0..SELECTABLE_MONS_COUNT {
-            if (*crate::gl!(sFactorySelectScreen)).mons[j].selectedId as i32 == i as i32 + 1 {
-                crate::gl!(gPlayerParty[i] = (*crate::gl!(sFactorySelectScreen)).mons[j].monData);
-                (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].monId =
-                    (*crate::gl!(sFactorySelectScreen)).mons[j].monId;
-                (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].personality = GetMonData3(
-                    crate::gl!(&raw gPlayerParty[i]),
-                    MON_DATA_PERSONALITY,
-                    null_mut(),
+            if crate::gl!((sFactorySelectScreen.r()).mons[j].selectedId) as i32 == i as i32 + 1 {
+                crate::gl!(
+                    gPlayerParty[i] = crate::gl!((sFactorySelectScreen.r()).mons[j].monData)
                 );
-                (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].abilityNum = GetBoxMonData3(
-                    crate::gl!(&raw gPlayerParty[i].r#box),
-                    MON_DATA_ABILITY_NUM,
-                    null_mut(),
-                )
-                    as u8;
-                (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons[i].ivs = GetBoxMonData3(
-                    crate::gl!(&raw gPlayerParty[i].r#box),
-                    MON_DATA_ATK_IV,
-                    null_mut(),
-                ) as u8;
+                crate::gl!(
+                    (crate::save_blocks::save2()).frontier.rentalMons[i].monId =
+                        crate::gl!((sFactorySelectScreen.r()).mons[j].monId)
+                );
+                crate::gl!(
+                    (crate::save_blocks::save2()).frontier.rentalMons[i].personality = GetMonData3(
+                        crate::gl!(&gPlayerParty[i]),
+                        MON_DATA_PERSONALITY,
+                        crate::global::Link::NULL,
+                    )
+                );
+                crate::gl!(
+                    (crate::save_blocks::save2()).frontier.rentalMons[i].abilityNum = GetBoxMonData3(
+                        crate::gl!(&gPlayerParty[i].r#box),
+                        MON_DATA_ABILITY_NUM,
+                        crate::global::Link::NULL,
+                    )
+                        as u8
+                );
+                crate::gl!(
+                    (crate::save_blocks::save2()).frontier.rentalMons[i].ivs = GetBoxMonData3(
+                        crate::gl!(&gPlayerParty[i].r#box),
+                        MON_DATA_ATK_IV,
+                        crate::global::Link::NULL,
+                    )
+                        as u8
+                );
                 break;
             }
         }
     }
     CalculatePlayerPartyCount();
 }
-unsafe fn Select_ShowMenuOptions() {
-    if (*crate::gl!(sFactorySelectScreen)).fromSummaryScreen == 0 {
-        (*crate::gl!(sFactorySelectScreen)).menuCursorPos = 0;
+fn Select_ShowMenuOptions() {
+    if crate::gl!((sFactorySelectScreen.r()).fromSummaryScreen) == 0 {
+        crate::gl!((sFactorySelectScreen.r()).menuCursorPos = 0);
     }
     {
-        let gl_i16 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_i16 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i16].x = 176)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i17 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i17 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i17].y = gl_v)
     };
     {
-        let gl_i18 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_i18 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i18].x = 208)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySelectScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i19 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySelectScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i19 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i19].y = gl_v)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId]
-        .set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId]
-        .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
     Select_PrintMenuOptions();
 }
-unsafe fn Select_ShowYesNoOptions() {
-    (*crate::gl!(sFactorySelectScreen)).yesNoCursorPos = 0;
+fn Select_ShowYesNoOptions() {
+    crate::gl!((sFactorySelectScreen.r()).yesNoCursorPos = 0);
     {
-        let gl_i20 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_i20 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i20].x = 176)
     };
     {
-        let gl_i21 = (*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId;
+        let gl_i21 = crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i21].y = 112)
     };
     {
-        let gl_i22 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_i22 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i22].x = 208)
     };
     {
-        let gl_i23 = (*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId;
+        let gl_i23 = crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i23].y = 112)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId]
-        .set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId]
-        .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
     Select_PrintYesNoOptions();
 }
-unsafe fn Select_ErasePopupMenu(windowId: u8) {
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor1SpriteId]
-        .set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).menuCursor2SpriteId]
-        .set_invisible(TRUE as u16);
+fn Select_ErasePopupMenu(windowId: u8) {
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
     FillWindowPixelBuffer(windowId, 0);
     CopyWindowToVram(windowId, COPYWIN_GFX);
     ClearWindowTilemap(windowId);
 }
-unsafe fn Select_PrintRentalPkmnString() {
+fn Select_PrintRentalPkmnString() {
     FillWindowPixelBuffer(SELECT_WIN_TITLE, 0);
     AddTextPrinterParameterized(
         SELECT_WIN_TITLE,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_RentalPkmn2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_RentalPkmn2),
         2,
         1,
         0,
@@ -1498,65 +1513,59 @@ unsafe fn Select_PrintRentalPkmnString() {
     );
     CopyWindowToVram(SELECT_WIN_TITLE, COPYWIN_FULL);
 }
-unsafe fn Select_PrintMonSpecies() {
-    let monId: u8 = (*crate::gl!(sFactorySelectScreen)).cursorPos;
+fn Select_PrintMonSpecies() {
+    let monId: u8 = crate::gl!((sFactorySelectScreen.r()).cursorPos);
     FillWindowPixelBuffer(SELECT_WIN_SPECIES, 0);
     let species: u16 = GetMonData3(
-        &raw mut (*crate::gl!(sFactorySelectScreen)).mons[monId].monData,
+        crate::gl!(&(sFactorySelectScreen.r()).mons[monId].monData),
         MON_DATA_SPECIES,
-        null_mut(),
+        crate::global::Link::NULL,
     ) as u16;
     StringCopy(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [species]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species],
+        ),
     );
-    let x: u8 = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 86) as u8;
+    let x: u8 = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        86,
+    ) as u8;
     AddTextPrinterParameterized3(
         SELECT_WIN_SPECIES,
         FONT_NORMAL,
         x,
         1,
-        sSpeciesNameTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSpeciesNameTextColors),
         0,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
     );
     CopyWindowToVram(SELECT_WIN_SPECIES, COPYWIN_GFX);
 }
-unsafe fn Select_PrintSelectMonString() {
-    let mut str: *mut u8 = null_mut();
+fn Select_PrintSelectMonString() {
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     FillWindowPixelBuffer(SELECT_WIN_INFO, 0);
-    if (*crate::gl!(sFactorySelectScreen)).selectingMonsState == 1 {
-        str = (*(&raw const crate::data::strings::gText_SelectFirstPkmn).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-    } else if (*crate::gl!(sFactorySelectScreen)).selectingMonsState == 2 {
-        str = (*(&raw const crate::data::strings::gText_SelectSecondPkmn).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-    } else if (*crate::gl!(sFactorySelectScreen)).selectingMonsState == 3 {
-        str = (*(&raw const crate::data::strings::gText_SelectThirdPkmn).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+    if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) == 1 {
+        str = crate::global::Link::table(&crate::data::strings::gText_SelectFirstPkmn);
+    } else if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) == 2 {
+        str = crate::global::Link::table(&crate::data::strings::gText_SelectSecondPkmn);
+    } else if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) == 3 {
+        str = crate::global::Link::table(&crate::data::strings::gText_SelectThirdPkmn);
     } else {
-        str = (*(&raw const crate::data::strings::gText_TheseThreePkmnOkay)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+        str = crate::global::Link::table(&crate::data::strings::gText_TheseThreePkmnOkay);
     }
     AddTextPrinterParameterized(SELECT_WIN_INFO, FONT_NORMAL, str, 2, 5, 0, None);
     CopyWindowToVram(SELECT_WIN_INFO, COPYWIN_GFX);
 }
-unsafe fn Select_PrintCantSelectSameMon() {
+fn Select_PrintCantSelectSameMon() {
     FillWindowPixelBuffer(SELECT_WIN_INFO, 0);
     AddTextPrinterParameterized(
         SELECT_WIN_INFO,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_CantSelectSamePkmn).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_CantSelectSamePkmn),
         2,
         5,
         0,
@@ -1564,10 +1573,11 @@ unsafe fn Select_PrintCantSelectSameMon() {
     );
     CopyWindowToVram(SELECT_WIN_INFO, COPYWIN_GFX);
 }
-unsafe fn Select_PrintMenuOptions() {
-    let selectedId: u8 = (*crate::gl!(sFactorySelectScreen)).mons
-        [(*crate::gl!(sFactorySelectScreen)).cursorPos]
-        .selectedId;
+fn Select_PrintMenuOptions() {
+    let selectedId: u8 = crate::gl!(
+        (sFactorySelectScreen.r()).mons[crate::gl!((sFactorySelectScreen.r()).cursorPos)]
+            .selectedId
+    );
     PutWindowTilemap(SELECT_WIN_OPTIONS);
     FillWindowPixelBuffer(SELECT_WIN_OPTIONS, 0);
     AddTextPrinterParameterized3(
@@ -1575,11 +1585,9 @@ unsafe fn Select_PrintMenuOptions() {
         FONT_NORMAL,
         7,
         1,
-        sMenuOptionTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMenuOptionTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Summary).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Summary),
     );
     if selectedId != 0 {
         AddTextPrinterParameterized3(
@@ -1587,11 +1595,9 @@ unsafe fn Select_PrintMenuOptions() {
             FONT_NORMAL,
             7,
             17,
-            sMenuOptionTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMenuOptionTextColors),
             0,
-            (*(&raw const crate::data::strings::gText_Deselect).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_Deselect),
         );
     } else {
         AddTextPrinterParameterized3(
@@ -1599,11 +1605,9 @@ unsafe fn Select_PrintMenuOptions() {
             FONT_NORMAL,
             7,
             17,
-            sMenuOptionTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMenuOptionTextColors),
             0,
-            (*(&raw const crate::data::strings::gText_Rent).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_Rent),
         );
     }
     AddTextPrinterParameterized3(
@@ -1611,15 +1615,13 @@ unsafe fn Select_PrintMenuOptions() {
         FONT_NORMAL,
         7,
         33,
-        sMenuOptionTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMenuOptionTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Others2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Others2),
     );
     CopyWindowToVram(SELECT_WIN_OPTIONS, COPYWIN_FULL);
 }
-unsafe fn Select_PrintYesNoOptions() {
+fn Select_PrintYesNoOptions() {
     PutWindowTilemap(SELECT_WIN_YES_NO);
     FillWindowPixelBuffer(SELECT_WIN_YES_NO, 0);
     AddTextPrinterParameterized3(
@@ -1627,53 +1629,52 @@ unsafe fn Select_PrintYesNoOptions() {
         FONT_NORMAL,
         7,
         1,
-        sMenuOptionTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMenuOptionTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Yes2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Yes2),
     );
     AddTextPrinterParameterized3(
         SELECT_WIN_YES_NO,
         FONT_NORMAL,
         7,
         17,
-        sMenuOptionTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMenuOptionTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_No2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_No2),
     );
     CopyWindowToVram(SELECT_WIN_YES_NO, COPYWIN_FULL);
 }
-unsafe fn Select_RunMenuOptionFunc() -> u8 {
+fn Select_RunMenuOptionFunc() -> u8 {
     crate::gl!(
         gFactorySelect_CurrentOptionFunc =
-            sSelect_MenuOptionFuncs[(*crate::gl!(sFactorySelectScreen)).menuCursorPos]
+            sSelect_MenuOptionFuncs[crate::gl!((sFactorySelectScreen.r()).menuCursorPos)]
     );
-    (*gFactorySelect_CurrentOptionFunc.as_ptr()).unwrap_unchecked()()
+    gFactorySelect_CurrentOptionFunc
+        .get()
+        .unwrap_or_else(|| crate::c::missing())()
 }
-pub(crate) unsafe fn Select_OptionRentDeselect() -> u8 {
-    let selectedId: u8 = (*crate::gl!(sFactorySelectScreen)).mons
-        [(*crate::gl!(sFactorySelectScreen)).cursorPos]
-        .selectedId;
-    let monId: u16 = (*crate::gl!(sFactorySelectScreen)).mons
-        [(*crate::gl!(sFactorySelectScreen)).cursorPos]
-        .monId;
+pub(crate) fn Select_OptionRentDeselect() -> u8 {
+    let selectedId: u8 = crate::gl!(
+        (sFactorySelectScreen.r()).mons[crate::gl!((sFactorySelectScreen.r()).cursorPos)]
+            .selectedId
+    );
+    let monId: u16 = crate::gl!(
+        (sFactorySelectScreen.r()).mons[crate::gl!((sFactorySelectScreen.r()).cursorPos)].monId
+    );
     if selectedId == 0 && Select_AreSpeciesValid(monId) == 0 {
         Select_PrintCantSelectSameMon();
         Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
         return SELECT_INVALID_MON;
     } else {
         CloseMonPic(
-            (*crate::gl!(sFactorySelectScreen)).monPics[1],
-            &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+            crate::gl!((sFactorySelectScreen.r()).monPics[1]),
+            crate::global::Loan::to(crate::gl!(&(sFactorySelectScreen.r()).monPicAnimating)),
             FALSE,
         );
         Select_HandleMonSelectionChange();
         Select_PrintSelectMonString();
         Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
-        if (*crate::gl!(sFactorySelectScreen)).selectingMonsState > FRONTIER_PARTY_SIZE as u8 {
+        if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) > FRONTIER_PARTY_SIZE as u8 {
             return SELECT_CONFIRM_MONS;
         } else {
             return SELECT_CONTINUE_CHOOSING;
@@ -1684,12 +1685,12 @@ pub(crate) unsafe fn Select_OptionRentDeselect() -> u8 {
         0
     }
 }
-unsafe fn Select_DeclineChosenMons() -> u8 {
+fn Select_DeclineChosenMons() -> u8 {
     Select_HideChosenMons();
     Select_HandleMonSelectionChange();
     Select_PrintSelectMonString();
     Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
-    if (*crate::gl!(sFactorySelectScreen)).selectingMonsState > FRONTIER_PARTY_SIZE as u8 {
+    if crate::gl!((sFactorySelectScreen.r()).selectingMonsState) > FRONTIER_PARTY_SIZE as u8 {
         return 2;
     } else {
         return 1;
@@ -1702,37 +1703,44 @@ unsafe fn Select_DeclineChosenMons() -> u8 {
 pub(crate) fn Select_OptionSummary() -> u8 {
     SELECT_SUMMARY
 }
-pub(crate) unsafe fn Select_OptionOthers() -> u8 {
+pub(crate) fn Select_OptionOthers() -> u8 {
     CloseMonPic(
-        (*crate::gl!(sFactorySelectScreen)).monPics[1],
-        &raw mut (*crate::gl!(sFactorySelectScreen)).monPicAnimating,
+        crate::gl!((sFactorySelectScreen.r()).monPics[1]),
+        crate::global::Loan::to(crate::gl!(&(sFactorySelectScreen.r()).monPicAnimating)),
         FALSE,
     );
     Select_ErasePopupMenu(SELECT_WIN_OPTIONS);
     SELECT_CONTINUE_CHOOSING
 }
-unsafe fn Select_PrintMonCategory() {
+fn Select_PrintMonCategory() {
     let mut species: u16 = 0;
     let mut text: CArray<u8, 30> = zeroed();
     let mut x: u8 = 0;
-    let monId: u8 = (*crate::gl!(sFactorySelectScreen)).cursorPos;
+    let monId: u8 = crate::gl!((sFactorySelectScreen.r()).cursorPos);
     if monId < SELECTABLE_MONS_COUNT {
         PutWindowTilemap(SELECT_WIN_MON_CATEGORY);
         FillWindowPixelBuffer(SELECT_WIN_MON_CATEGORY, 0);
         species = GetMonData3(
-            &raw mut (*crate::gl!(sFactorySelectScreen)).mons[monId].monData,
+            crate::gl!(&(sFactorySelectScreen.r()).mons[monId].monData),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16;
         CopyMonCategoryText(
             SpeciesToNationalPokedexNum(species) as i32,
-            text.as_mut_ptr(),
+            crate::global::Loan::items(&mut text),
         );
-        x = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 118) as u8;
+        x = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::Loan::items(&mut text).rom(),
+            118,
+        ) as u8;
         AddTextPrinterParameterized(
             SELECT_WIN_MON_CATEGORY,
             FONT_NORMAL,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             x,
             1,
             0,
@@ -1741,162 +1749,186 @@ unsafe fn Select_PrintMonCategory() {
         CopyWindowToVram(SELECT_WIN_MON_CATEGORY, COPYWIN_GFX);
     }
 }
-unsafe fn Select_CreateMonSprite() {
-    let monId: u8 = (*crate::gl!(sFactorySelectScreen)).cursorPos;
-    let mon: *mut Pokemon = &raw mut (*crate::gl!(sFactorySelectScreen)).mons[monId].monData;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId =
-        CreateMonPicSprite_HandleDeoxys(species, otId, personality, 1, 88, 32, 15, TAG_NONE) as u8;
+fn Select_CreateMonSprite() {
+    let monId: u8 = crate::gl!((sFactorySelectScreen.r()).cursorPos);
+    let mon: &crate::global::Global<Pokemon> =
+        crate::gl!(&(sFactorySelectScreen.r()).mons[monId].monData);
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[1].monSpriteId =
+            CreateMonPicSprite_HandleDeoxys(species, otId, personality, 1, 88, 32, 15, TAG_NONE)
+                as u8
+    );
     {
-        let gl_i24 = (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId;
+        let gl_i24 = crate::gl!((sFactorySelectScreen.r()).monPics[1].monSpriteId);
         crate::gl!(gSprites[gl_i24].centerToCornerVecX = 0)
     };
     {
-        let gl_i25 = (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId;
+        let gl_i25 = crate::gl!((sFactorySelectScreen.r()).monPics[1].monSpriteId);
         crate::gl!(gSprites[gl_i25].centerToCornerVecY = 0)
     };
-    (*crate::gl!(sFactorySelectScreen)).monPicAnimating = FALSE;
+    crate::gl!((sFactorySelectScreen.r()).monPicAnimating = FALSE);
 }
-unsafe fn Select_SetMonPicAnimating(animating: u8) {
-    (*crate::gl!(sFactorySelectScreen)).monPicAnimating = animating;
+fn Select_SetMonPicAnimating(animating: u8) {
+    crate::gl!((sFactorySelectScreen.r()).monPicAnimating = animating);
 }
-unsafe fn Select_ReshowMonSprite() {
-    (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MonPicBgAnim).cast_mut(),
-        120,
-        64,
-        1,
+fn Select_ReshowMonSprite() {
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[1].bgSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MonPicBgAnim),
+            120,
+            64,
+            1,
+        )
     );
     StartSpriteAffineAnim(
         {
-            let gl_i26 = (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId;
-            crate::gl!(&raw gSprites[gl_i26])
+            let gl_i26 = crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId);
+            crate::gl!(&gSprites[gl_i26])
         },
         2,
     );
-    let mon: *mut Pokemon = &raw mut (*crate::gl!(sFactorySelectScreen)).mons
-        [(*crate::gl!(sFactorySelectScreen)).cursorPos]
-        .monData;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId =
-        CreateMonPicSprite_HandleDeoxys(species, otId, personality, 1, 88, 32, 15, TAG_NONE) as u8;
+    let mon: &crate::global::Global<Pokemon> = crate::gl!(
+        &(sFactorySelectScreen.r()).mons[crate::gl!((sFactorySelectScreen.r()).cursorPos)].monData
+    );
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[1].monSpriteId =
+            CreateMonPicSprite_HandleDeoxys(species, otId, personality, 1, 88, 32, 15, TAG_NONE)
+                as u8
+    );
     {
-        let gl_i27 = (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId;
+        let gl_i27 = crate::gl!((sFactorySelectScreen.r()).monPics[1].monSpriteId);
         crate::gl!(gSprites[gl_i27].centerToCornerVecX = 0)
     };
     {
-        let gl_i28 = (*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId;
+        let gl_i28 = crate::gl!((sFactorySelectScreen.r()).monPics[1].monSpriteId);
         crate::gl!(gSprites[gl_i28].centerToCornerVecY = 0)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId]
-        .set_invisible(1);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId)].set_invisible(1)
+    );
 }
-unsafe fn Select_CreateChosenMonsSprites() {
+fn Select_CreateChosenMonsSprites() {
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
         for j in 0..SELECTABLE_MONS_COUNT {
-            if (*crate::gl!(sFactorySelectScreen)).mons[j].selectedId as i32 == i as i32 + 1 {
-                let mon: *mut Pokemon =
-                    &raw mut (*crate::gl!(sFactorySelectScreen)).mons[j].monData;
-                let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-                let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-                let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-                (*crate::gl!(sFactorySelectScreen)).monPics[i].monSpriteId =
-                    CreateMonPicSprite_HandleDeoxys(
-                        species,
-                        otId,
-                        personality,
-                        TRUE,
-                        i as i16 * 72 + 16,
-                        32,
-                        i + 13,
-                        TAG_NONE,
-                    ) as u8;
+            if crate::gl!((sFactorySelectScreen.r()).mons[j].selectedId) as i32 == i as i32 + 1 {
+                let mon: &crate::global::Global<Pokemon> =
+                    crate::gl!(&(sFactorySelectScreen.r()).mons[j].monData);
+                let species: u16 =
+                    GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+                let personality: u32 =
+                    GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
+                let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+                crate::gl!(
+                    (sFactorySelectScreen.r()).monPics[i].monSpriteId =
+                        CreateMonPicSprite_HandleDeoxys(
+                            species,
+                            otId,
+                            personality,
+                            TRUE,
+                            i as i16 * 72 + 16,
+                            32,
+                            i + 13,
+                            TAG_NONE,
+                        ) as u8
+                );
                 {
-                    let gl_i29 = (*crate::gl!(sFactorySelectScreen)).monPics[i].monSpriteId;
+                    let gl_i29 = crate::gl!((sFactorySelectScreen.r()).monPics[i].monSpriteId);
                     crate::gl!(gSprites[gl_i29].centerToCornerVecX = 0)
                 };
                 {
-                    let gl_i30 = (*crate::gl!(sFactorySelectScreen)).monPics[i].monSpriteId;
+                    let gl_i30 = crate::gl!((sFactorySelectScreen.r()).monPics[i].monSpriteId);
                     crate::gl!(gSprites[gl_i30].centerToCornerVecY = 0)
                 };
                 break;
             }
         }
     }
-    (*crate::gl!(sFactorySelectScreen)).monPicAnimating = FALSE;
+    crate::gl!((sFactorySelectScreen.r()).monPicAnimating = FALSE);
 }
-pub(crate) unsafe fn SpriteCB_OpenChosenMonPics(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_OpenChosenMonPics(sprite: &crate::global::Global<Sprite>) {
     let mut taskId: u8 = 0;
-    if (*sprite).affineAnimEnded() != 0
-        && (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId]
-            .affineAnimEnded()
-            != 0
-        && (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId]
-            .affineAnimEnded()
-            != 0
+    if crate::gl!(sprite.affineAnimEnded()) != 0
+        && crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId)]
+                .affineAnimEnded()
+        ) != 0
+        && crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId)]
+                .affineAnimEnded()
+        ) != 0
     {
-        (*sprite).set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId]
-            .set_invisible(TRUE as u16);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId)]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId)]
+                .set_invisible(TRUE as u16)
+        );
         taskId = CreateTask(Some(Select_Task_OpenChosenMonPics), 1);
-        task_func(taskId).unwrap_unchecked()(taskId);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_CloseChosenMonPics(sprite: *mut Sprite) {
-    if (*sprite).affineAnimEnded() != 0
-        && (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId]
-            .affineAnimEnded()
-            != 0
-        && (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId]
-            .affineAnimEnded()
-            != 0
+pub(crate) fn SpriteCB_CloseChosenMonPics(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.affineAnimEnded()) != 0
+        && crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId)]
+                .affineAnimEnded()
+        ) != 0
+        && crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId)]
+                .affineAnimEnded()
+        ) != 0
     {
-        FreeOamMatrix((*sprite).oam.matrixNum() as u8);
-        FreeOamMatrix(
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId]
+        FreeOamMatrix(crate::gl!(sprite.oam.matrixNum()) as u8);
+        FreeOamMatrix(crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId)]
                 .oam
-                .matrixNum() as u8,
-        );
-        FreeOamMatrix(
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId]
+                .matrixNum()
+        ) as u8);
+        FreeOamMatrix(crate::gl!(
+            gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId)]
                 .oam
-                .matrixNum() as u8,
-        );
-        (*crate::gl!(sFactorySelectScreen)).monPicAnimating = FALSE;
+                .matrixNum()
+        ) as u8);
+        crate::gl!((sFactorySelectScreen.r()).monPicAnimating = FALSE);
         DestroySprite({
-            let gl_i31 = (*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId;
-            crate::gl!(&raw gSprites[gl_i31])
+            let gl_i31 = crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId);
+            crate::gl!(&gSprites[gl_i31])
         });
         DestroySprite({
-            let gl_i32 = (*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId;
-            crate::gl!(&raw gSprites[gl_i32])
+            let gl_i32 = crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId);
+            crate::gl!(&gSprites[gl_i32])
         });
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn Select_Task_OpenChosenMonPics(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Select_Task_OpenChosenMonPics(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[tWinLeft] = 16;
-            (*task).data[tWinRight] = 224;
-            (*task).data[tWinTop] = 64;
-            (*task).data[tWinBottom] = 65;
+            crate::gl!(task.data[tWinLeft] = 16);
+            crate::gl!(task.data[tWinRight] = 224);
+            crate::gl!(task.data[tWinTop] = 64);
+            crate::gl!(task.data[tWinBottom] = 65);
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
             SetGpuReg(
                 REG_OFFSET_WIN0H,
-                ((*task).data[tWinLeft] as u16) << 8 | (*task).data[tWinRight] as u16,
+                (crate::gl!(task.data[tWinLeft]) as u16) << 8
+                    | crate::gl!(task.data[tWinRight]) as u16,
             );
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
             SetGpuReg(REG_OFFSET_WININ, 63);
             SetGpuReg(REG_OFFSET_WINOUT, 55);
@@ -1907,18 +1939,19 @@ pub(crate) unsafe fn Select_Task_OpenChosenMonPics(taskId: u8) {
             SetGpuReg(REG_OFFSET_BLDALPHA, 1035);
         }
         2 => {
-            (*task).data[tWinTop] -= 4;
-            (*task).data[tWinBottom] += 4;
-            if (*task).data[tWinTop] <= 32 || (*task).data[tWinBottom] >= 96 {
-                (*task).data[tWinTop] = 32;
-                (*task).data[tWinBottom] = 96;
+            crate::gl!(task.data[tWinTop] -= 4);
+            crate::gl!(task.data[tWinBottom] += 4);
+            if crate::gl!(task.data[tWinTop]) <= 32 || crate::gl!(task.data[tWinBottom]) >= 96 {
+                crate::gl!(task.data[tWinTop] = 32);
+                crate::gl!(task.data[tWinBottom] = 96);
                 ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
             }
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
-            if (*task).data[tWinTop] != 32 {
+            if crate::gl!(task.data[tWinTop]) != 32 {
                 return;
             }
         }
@@ -1928,82 +1961,91 @@ pub(crate) unsafe fn Select_Task_OpenChosenMonPics(taskId: u8) {
             return;
         }
     }
-    (*task).data[tState] += 1;
+    crate::gl!(task.data[tState] += 1);
 }
-pub(crate) unsafe fn Select_Task_CloseChosenMonPics(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Select_Task_CloseChosenMonPics(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[tWinLeft] = 16;
-            (*task).data[tWinRight] = 224;
-            (*task).data[tWinTop] = 32;
-            (*task).data[tWinBottom] = 96;
+            crate::gl!(task.data[tWinLeft] = 16);
+            crate::gl!(task.data[tWinRight] = 224);
+            crate::gl!(task.data[tWinTop] = 32);
+            crate::gl!(task.data[tWinBottom] = 96);
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
             SetGpuReg(
                 REG_OFFSET_WIN0H,
-                ((*task).data[tWinLeft] as u16) << 8 | (*task).data[tWinRight] as u16,
+                (crate::gl!(task.data[tWinLeft]) as u16) << 8
+                    | crate::gl!(task.data[tWinRight]) as u16,
             );
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
             SetGpuReg(REG_OFFSET_WININ, 63);
             SetGpuReg(REG_OFFSET_WINOUT, 55);
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
-            (*task).data[tWinTop] += 4;
-            (*task).data[tWinBottom] -= 4;
-            if (*task).data[tWinTop] >= 64 || (*task).data[tWinBottom] <= 65 {
-                (*task).data[tWinTop] = 64;
-                (*task).data[tWinBottom] = 65;
+            crate::gl!(task.data[tWinTop] += 4);
+            crate::gl!(task.data[tWinBottom] -= 4);
+            if crate::gl!(task.data[tWinTop]) >= 64 || crate::gl!(task.data[tWinBottom]) <= 65 {
+                crate::gl!(task.data[tWinTop] = 64);
+                crate::gl!(task.data[tWinBottom] = 65);
             }
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
-            if (*task).data[tWinTop] == 64 {
-                (*task).data[tState] += 1;
+            if crate::gl!(task.data[tWinTop]) == 64 {
+                crate::gl!(task.data[tState] += 1);
             }
         }
         _ => {
             HideBg(3);
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId)]
+                    .set_invisible(FALSE as u16)
+            );
             {
-                let gl_i33 = (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId;
+                let gl_i33 = crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId);
                 crate::gl!(gSprites[gl_i33].callback = Some(SpriteCB_CloseChosenMonPics))
             };
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId]
-                .set_invisible(0);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId)]
+                    .set_invisible(0)
+            );
             {
-                let gl_i34 = (*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId;
+                let gl_i34 = crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId);
                 crate::gl!(gSprites[gl_i34].callback = Some(SpriteCallbackDummy))
             };
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId)]
+                    .set_invisible(FALSE as u16)
+            );
             {
-                let gl_i35 = (*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId;
+                let gl_i35 = crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId);
                 crate::gl!(gSprites[gl_i35].callback = Some(SpriteCallbackDummy))
             };
             StartSpriteAffineAnim(
                 {
-                    let gl_i36 = (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId;
-                    crate::gl!(&raw gSprites[gl_i36])
+                    let gl_i36 = crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId);
+                    crate::gl!(&gSprites[gl_i36])
                 },
                 1,
             );
             StartSpriteAffineAnim(
                 {
-                    let gl_i37 = (*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId;
-                    crate::gl!(&raw gSprites[gl_i37])
+                    let gl_i37 = crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId);
+                    crate::gl!(&gSprites[gl_i37])
                 },
                 1,
             );
             StartSpriteAffineAnim(
                 {
-                    let gl_i38 = (*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId;
-                    crate::gl!(&raw gSprites[gl_i38])
+                    let gl_i38 = crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId);
+                    crate::gl!(&gSprites[gl_i38])
                 },
                 1,
             );
@@ -2012,62 +2054,75 @@ pub(crate) unsafe fn Select_Task_CloseChosenMonPics(taskId: u8) {
         }
     }
 }
-unsafe fn Select_ShowChosenMons() {
-    (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MonPicBgAnim).cast_mut(),
-        120,
-        64,
-        1,
+fn Select_ShowChosenMons() {
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[1].bgSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MonPicBgAnim),
+            120,
+            64,
+            1,
+        )
     );
-    (*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MonPicBgAnim).cast_mut(),
-        44,
-        64,
-        1,
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[0].bgSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MonPicBgAnim),
+            44,
+            64,
+            1,
+        )
     );
-    (*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Select_MonPicBgAnim).cast_mut(),
-        196,
-        64,
-        1,
+    crate::gl!(
+        (sFactorySelectScreen.r()).monPics[2].bgSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Select_MonPicBgAnim),
+            196,
+            64,
+            1,
+        )
     );
     {
-        let gl_i39 = (*crate::gl!(sFactorySelectScreen)).monPics[1].bgSpriteId;
+        let gl_i39 = crate::gl!((sFactorySelectScreen.r()).monPics[1].bgSpriteId);
         crate::gl!(gSprites[gl_i39].callback = Some(SpriteCB_OpenChosenMonPics))
     };
     {
-        let gl_i40 = (*crate::gl!(sFactorySelectScreen)).monPics[0].bgSpriteId;
+        let gl_i40 = crate::gl!((sFactorySelectScreen.r()).monPics[0].bgSpriteId);
         crate::gl!(gSprites[gl_i40].callback = Some(SpriteCallbackDummy))
     };
     {
-        let gl_i41 = (*crate::gl!(sFactorySelectScreen)).monPics[2].bgSpriteId;
+        let gl_i41 = crate::gl!((sFactorySelectScreen.r()).monPics[2].bgSpriteId);
         crate::gl!(gSprites[gl_i41].callback = Some(SpriteCallbackDummy))
     };
-    (*crate::gl!(sFactorySelectScreen)).monPicAnimating = TRUE;
+    crate::gl!((sFactorySelectScreen.r()).monPicAnimating = TRUE);
 }
-unsafe fn Select_HideChosenMons() {
-    FreeAndDestroyMonPicSprite((*crate::gl!(sFactorySelectScreen)).monPics[0].monSpriteId as u16);
-    FreeAndDestroyMonPicSprite((*crate::gl!(sFactorySelectScreen)).monPics[1].monSpriteId as u16);
-    FreeAndDestroyMonPicSprite((*crate::gl!(sFactorySelectScreen)).monPics[2].monSpriteId as u16);
+fn Select_HideChosenMons() {
+    FreeAndDestroyMonPicSprite(
+        crate::gl!((sFactorySelectScreen.r()).monPics[0].monSpriteId) as u16,
+    );
+    FreeAndDestroyMonPicSprite(
+        crate::gl!((sFactorySelectScreen.r()).monPics[1].monSpriteId) as u16,
+    );
+    FreeAndDestroyMonPicSprite(
+        crate::gl!((sFactorySelectScreen.r()).monPics[2].monSpriteId) as u16,
+    );
     let taskId: u8 = CreateTask(Some(Select_Task_CloseChosenMonPics), 1);
-    task_func(taskId).unwrap_unchecked()(taskId);
-    (*crate::gl!(sFactorySelectScreen)).monPicAnimating = TRUE;
+    task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
+    crate::gl!((sFactorySelectScreen.r()).monPicAnimating = TRUE);
 }
-unsafe fn Select_SetWinRegs(mWin0H: i16, nWin0H: i16, mWin0V: i16, nWin0V: i16) {
+fn Select_SetWinRegs(mWin0H: i16, nWin0H: i16, mWin0V: i16, nWin0V: i16) {
     SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
     SetGpuReg(REG_OFFSET_WIN0H, (mWin0H as u16) << 8 | nWin0H as u16);
     SetGpuReg(REG_OFFSET_WIN0V, (mWin0V as u16) << 8 | nWin0V as u16);
     SetGpuReg(REG_OFFSET_WININ, 63);
     SetGpuReg(REG_OFFSET_WINOUT, 55);
 }
-unsafe fn Select_AreSpeciesValid(monId: u16) -> u32 {
-    let species: u32 = (*(*gFacilityTrainerMons.as_ptr()).at(monId)).species as u32;
-    let selectState: u8 = (*crate::gl!(sFactorySelectScreen)).selectingMonsState;
+fn Select_AreSpeciesValid(monId: u16) -> u32 {
+    let species: u32 = (*gFacilityTrainerMons.link().at(monId)).species as u32;
+    let selectState: u8 = crate::gl!((sFactorySelectScreen.r()).selectingMonsState);
     for i in 1..selectState {
         for j in 0..SELECTABLE_MONS_COUNT {
-            if (*crate::gl!(sFactorySelectScreen)).mons[j].selectedId == i {
-                if (*(*gFacilityTrainerMons.as_ptr())
-                    .at((*crate::gl!(sFactorySelectScreen)).mons[j].monId))
+            if crate::gl!((sFactorySelectScreen.r()).mons[j].selectedId) == i {
+                if (*gFacilityTrainerMons
+                    .link()
+                    .at(crate::gl!((sFactorySelectScreen.r()).mons[j].monId)))
                 .species as u32
                     == species
                 {
@@ -2079,149 +2134,163 @@ unsafe fn Select_AreSpeciesValid(monId: u16) -> u32 {
     }
     TRUE as u32
 }
-pub(crate) unsafe fn Select_Task_FadeSpeciesName(taskId: u8) {
+pub(crate) fn Select_Task_FadeSpeciesName(taskId: u8) {
     match task_get(taskId, tState) {
         FADESTATE_INIT => {
-            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeffDelay = 0;
-            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff = 0;
-            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameFadeOut = TRUE;
+            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeffDelay = 0);
+            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff = 0);
+            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameFadeOut = TRUE);
             task_set(taskId, tState, FADESTATE_RUN);
         }
         FADESTATE_RUN => {
-            if (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameActive != 0 {
-                if (*crate::gl!(sFactorySelectScreen)).faceSpeciesNameDelay != 0 {
+            if crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameActive) != 0 {
+                if crate::gl!((sFactorySelectScreen.r()).faceSpeciesNameDelay) != 0 {
                     task_set(taskId, tState, FADESTATE_DELAY);
                 } else {
-                    (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeffDelay += 1;
-                    if (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeffDelay > 6 {
-                        (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeffDelay = 0;
-                        if (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameFadeOut == 0 {
-                            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff -= 1;
+                    crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeffDelay += 1);
+                    if crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeffDelay) > 6 {
+                        crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeffDelay = 0);
+                        if crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameFadeOut) == 0 {
+                            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff -= 1);
                         } else {
-                            (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff += 1;
+                            crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff += 1);
                         }
                     }
                     BlendPalettes(
                         16384,
-                        (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff,
+                        crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff),
                         0,
                     );
-                    if (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff > 5 {
-                        (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameFadeOut = FALSE;
-                    } else if (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameCoeff == 0 {
+                    if crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff) > 5 {
+                        crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameFadeOut = FALSE);
+                    } else if crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameCoeff) == 0 {
                         task_set(taskId, tState, FADESTATE_DELAY);
-                        (*crate::gl!(sFactorySelectScreen)).fadeSpeciesNameFadeOut = TRUE;
+                        crate::gl!((sFactorySelectScreen.r()).fadeSpeciesNameFadeOut = TRUE);
                     }
                 }
             }
         }
         FADESTATE_DELAY => {
-            if (*crate::gl!(sFactorySelectScreen)).faceSpeciesNameDelay > 14 {
-                (*crate::gl!(sFactorySelectScreen)).faceSpeciesNameDelay = 0;
+            if crate::gl!((sFactorySelectScreen.r()).faceSpeciesNameDelay) > 14 {
+                crate::gl!((sFactorySelectScreen.r()).faceSpeciesNameDelay = 0);
                 task_set(taskId, tState, FADESTATE_RUN);
             } else {
-                (*crate::gl!(sFactorySelectScreen)).faceSpeciesNameDelay += 1;
+                crate::gl!((sFactorySelectScreen.r()).faceSpeciesNameDelay += 1);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_CB2() {
+pub(crate) fn Swap_CB2() {
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
 }
-pub(crate) unsafe fn Swap_VblankCb() {
+pub(crate) fn Swap_VblankCb() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-unsafe fn CopySwappedMonData() {
+fn CopySwappedMonData() {
     {
         let gl_v = {
-            let gl_i43 = (*crate::gl!(sFactorySwapScreen)).enemyMonId;
+            let gl_i43 = crate::gl!((sFactorySwapScreen.r()).enemyMonId);
             crate::gl!(gEnemyParty[gl_i43])
         };
-        let gl_i42 = (*crate::gl!(sFactorySwapScreen)).playerMonId;
+        let gl_i42 = crate::gl!((sFactorySwapScreen.r()).playerMonId);
         crate::gl!(gPlayerParty[gl_i42] = gl_v)
     };
     let mut friendship: u8 = 0;
     SetMonData(
         {
-            let gl_i44 = (*crate::gl!(sFactorySwapScreen)).playerMonId;
-            crate::gl!(&raw gPlayerParty[gl_i44])
+            let gl_i44 = crate::gl!((sFactorySwapScreen.r()).playerMonId);
+            crate::gl!(&gPlayerParty[gl_i44])
         },
         MON_DATA_FRIENDSHIP,
-        &raw mut friendship as *mut c_void,
+        crate::global::Loan::of(&mut friendship).cast(),
     );
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).playerMonId]
-        .monId = (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).enemyMonId as i32 + FRONTIER_PARTY_SIZE]
-        .monId;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).playerMonId]
-        .ivs = (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).enemyMonId as i32 + FRONTIER_PARTY_SIZE]
-        .ivs;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).playerMonId]
+    crate::gl!(
+        (gSaveBlock2Ptr.r()).frontier.rentalMons
+            [crate::gl!((sFactorySwapScreen.r()).playerMonId)]
+        .monId = crate::gl!(
+            (crate::save_blocks::save2()).frontier.rentalMons
+                [crate::gl!((sFactorySwapScreen.r()).enemyMonId) as i32 + FRONTIER_PARTY_SIZE]
+                .monId
+        )
+    );
+    crate::gl!(
+        (gSaveBlock2Ptr.r()).frontier.rentalMons
+            [crate::gl!((sFactorySwapScreen.r()).playerMonId)]
+        .ivs = crate::gl!(
+            (crate::save_blocks::save2()).frontier.rentalMons
+                [crate::gl!((sFactorySwapScreen.r()).enemyMonId) as i32 + FRONTIER_PARTY_SIZE]
+                .ivs
+        )
+    );
+    crate::gl!(
+        (gSaveBlock2Ptr.r()).frontier.rentalMons
+            [crate::gl!((sFactorySwapScreen.r()).playerMonId)]
         .personality = GetMonData3(
-        {
-            let gl_i45 = (*crate::gl!(sFactorySwapScreen)).enemyMonId;
-            crate::gl!(&raw gEnemyParty[gl_i45])
-        },
-        MON_DATA_PERSONALITY,
-        null_mut(),
+            {
+                let gl_i45 = crate::gl!((sFactorySwapScreen.r()).enemyMonId);
+                crate::gl!(&gEnemyParty[gl_i45])
+            },
+            MON_DATA_PERSONALITY,
+            crate::global::Link::NULL,
+        )
     );
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.rentalMons
-        [(*crate::gl!(sFactorySwapScreen)).playerMonId]
+    crate::gl!(
+        (gSaveBlock2Ptr.r()).frontier.rentalMons
+            [crate::gl!((sFactorySwapScreen.r()).playerMonId)]
         .abilityNum = GetBoxMonData3(
-        {
-            let gl_i46 = (*crate::gl!(sFactorySwapScreen)).enemyMonId;
-            crate::gl!(&raw gEnemyParty[gl_i46].r#box)
-        },
-        MON_DATA_ABILITY_NUM,
-        null_mut(),
-    ) as u8;
+            {
+                let gl_i46 = crate::gl!((sFactorySwapScreen.r()).enemyMonId);
+                crate::gl!(&gEnemyParty[gl_i46].r#box)
+            },
+            MON_DATA_ABILITY_NUM,
+            crate::global::Link::NULL,
+        ) as u8
+    );
 }
-pub(crate) unsafe fn Swap_Task_OpenSummaryScreen(taskId: u8) {
+pub(crate) fn Swap_Task_OpenSummaryScreen(taskId: u8) {
     match task_get(taskId, tState) {
         STATE_SUMMARY_FADE => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
             task_set(taskId, tState, STATE_SUMMARY_CLEAN);
         }
         STATE_SUMMARY_CLEAN => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                DestroyTask((*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId);
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                DestroyTask(crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId));
                 HideMonPic(
-                    (*crate::gl!(sFactorySwapScreen)).monPic,
-                    &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+                    crate::gl!((sFactorySwapScreen.r()).monPic),
+                    crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
                 );
                 Swap_DestroyAllSprites();
-                Free(crate::gl!(sSwapMenuTilesetBuffer) as *mut c_void);
-                crate::gl!(sSwapMenuTilesetBuffer = null_mut());
-                Free(crate::gl!(sSwapMonPicBgTilesetBuffer) as *mut c_void);
-                crate::gl!(sSwapMonPicBgTilesetBuffer = null_mut());
-                Free(crate::gl!(sSwapMenuTilemapBuffer) as *mut c_void);
-                crate::gl!(sSwapMenuTilemapBuffer = null_mut());
-                Free(crate::gl!(sSwapMonPicBgTilemapBuffer) as *mut c_void);
-                crate::gl!(sSwapMonPicBgTilemapBuffer = null_mut());
+                Free(crate::gl!(sSwapMenuTilesetBuffer).cast());
+                crate::gl!(sSwapMenuTilesetBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSwapMonPicBgTilesetBuffer).cast());
+                crate::gl!(sSwapMonPicBgTilesetBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSwapMenuTilemapBuffer).cast());
+                crate::gl!(sSwapMenuTilemapBuffer = crate::global::Link::NULL);
+                Free(crate::gl!(sSwapMonPicBgTilemapBuffer).cast());
+                crate::gl!(sSwapMonPicBgTilemapBuffer = crate::global::Link::NULL);
                 FreeAllWindowBuffers();
                 task_set(taskId, tState, STATE_SUMMARY_SHOW);
             }
         }
         STATE_SUMMARY_SHOW => {
             DestroyTask(taskId);
-            (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen = TRUE;
-            (*crate::gl!(sFactorySwapScreen)).speciesNameColorBackup =
-                crate::gl!(gPlttBufferUnfaded[244]);
+            crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen = TRUE);
+            crate::gl!(
+                (sFactorySwapScreen.r()).speciesNameColorBackup =
+                    crate::gl!(gPlttBufferUnfaded[244])
+            );
             ShowPokemonSummaryScreen(
                 SUMMARY_MODE_NORMAL,
-                (*gPlayerParty.as_ptr()).as_mut_ptr() as *mut c_void,
-                (*crate::gl!(sFactorySwapScreen)).cursorPos,
+                crate::global::Loan::to(crate::gl!(&gPlayerParty[0])).cast(),
+                crate::gl!((sFactorySwapScreen.r()).cursorPos),
                 2,
                 Some(CB2_InitSwapScreen),
             );
@@ -2229,24 +2298,26 @@ pub(crate) unsafe fn Swap_Task_OpenSummaryScreen(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_Exit(taskId: u8) {
-    if (*crate::gl!(sFactorySwapScreen)).monPicAnimating == TRUE {
+pub(crate) fn Swap_Task_Exit(taskId: u8) {
+    if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
         0 => {
-            if (*crate::gl!(sFactorySwapScreen)).monSwapped == TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).monSwapped) == TRUE {
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
-                gSpecialVar_Result = FALSE as u16;
+                gSpecialVar_Result.set(FALSE as u16);
             } else {
                 task_set(taskId, tState, 2);
-                gSpecialVar_Result = TRUE as u16;
+                gSpecialVar_Result.set(TRUE as u16);
             }
         }
         1 => {
-            if (*crate::gl!(sFactorySwapScreen)).monSwapped == TRUE {
-                (*crate::gl!(sFactorySwapScreen)).enemyMonId =
-                    (*crate::gl!(sFactorySwapScreen)).cursorPos;
+            if crate::gl!((sFactorySwapScreen.r()).monSwapped) == TRUE {
+                crate::gl!(
+                    (sFactorySwapScreen.r()).enemyMonId =
+                        crate::gl!((sFactorySwapScreen.r()).cursorPos)
+                );
                 CopySwappedMonData();
             }
             task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -2256,18 +2327,18 @@ pub(crate) unsafe fn Swap_Task_Exit(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         3 if UpdatePaletteFade() == 0 => {
-            DestroyTask((*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId);
+            DestroyTask(crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId));
             Swap_DestroyAllSprites();
-            Free(crate::gl!(sSwapMenuTilesetBuffer) as *mut c_void);
-            crate::gl!(sSwapMenuTilesetBuffer = null_mut());
-            Free(crate::gl!(sSwapMonPicBgTilesetBuffer) as *mut c_void);
-            crate::gl!(sSwapMonPicBgTilesetBuffer = null_mut());
-            Free(crate::gl!(sSwapMenuTilemapBuffer) as *mut c_void);
-            crate::gl!(sSwapMenuTilemapBuffer = null_mut());
-            Free(crate::gl!(sSwapMonPicBgTilemapBuffer) as *mut c_void);
-            crate::gl!(sSwapMonPicBgTilemapBuffer = null_mut());
-            Free(crate::gl!(sFactorySwapScreen) as *mut c_void);
-            crate::gl!(sFactorySwapScreen = null_mut());
+            Free(crate::gl!(sSwapMenuTilesetBuffer).cast());
+            crate::gl!(sSwapMenuTilesetBuffer = crate::global::Link::NULL);
+            Free(crate::gl!(sSwapMonPicBgTilesetBuffer).cast());
+            crate::gl!(sSwapMonPicBgTilesetBuffer = crate::global::Link::NULL);
+            Free(crate::gl!(sSwapMenuTilemapBuffer).cast());
+            crate::gl!(sSwapMenuTilemapBuffer = crate::global::Link::NULL);
+            Free(crate::gl!(sSwapMonPicBgTilemapBuffer).cast());
+            crate::gl!(sSwapMonPicBgTilemapBuffer = crate::global::Link::NULL);
+            Free(sFactorySwapScreen.link().cast());
+            sFactorySwapScreen.clear();
             FreeAllWindowBuffers();
             SetMainCallback2(Some(CB2_ReturnToFieldContinueScript));
             DestroyTask(taskId);
@@ -2275,10 +2346,10 @@ pub(crate) unsafe fn Swap_Task_Exit(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_HandleYesNo(taskId: u8) {
+pub(crate) fn Swap_Task_HandleYesNo(taskId: u8) {
     let mut loPtr: u16 = 0;
     let mut hiPtr: u16 = 0;
-    if (*crate::gl!(sFactorySwapScreen)).monPicAnimating == TRUE {
+    if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
@@ -2289,27 +2360,27 @@ pub(crate) unsafe fn Swap_Task_HandleYesNo(taskId: u8) {
         STATE_YESNO_HANDLE_INPUT => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                if (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos == 0 {
+                if crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) == 0 {
                     task_set(taskId, tSaidYes, TRUE as i16);
                     hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
                     loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                    task_set_func(
-                        taskId,
-                        core::mem::transmute::<_, Option<unsafe fn(u8)>>(
+                    task_set_func(taskId, unsafe {
+                        /* SAFETY: a pointer of the same size, stored as a number. */
+                        core::mem::transmute::<_, Option<fn(u8)>>(
                             ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                        ),
-                    );
+                        )
+                    });
                 } else {
                     task_set(taskId, tSaidYes, FALSE as i16);
                     Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
                     hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
                     loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                    task_set_func(
-                        taskId,
-                        core::mem::transmute::<_, Option<unsafe fn(u8)>>(
+                    task_set_func(taskId, unsafe {
+                        /* SAFETY: a pointer of the same size, stored as a number. */
+                        core::mem::transmute::<_, Option<fn(u8)>>(
                             ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                        ),
-                    );
+                        )
+                    });
                 }
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
@@ -2317,12 +2388,12 @@ pub(crate) unsafe fn Swap_Task_HandleYesNo(taskId: u8) {
                 Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
                 hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
                 loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                task_set_func(
-                    taskId,
-                    core::mem::transmute::<_, Option<unsafe fn(u8)>>(
+                task_set_func(taskId, unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<_, Option<fn(u8)>>(
                         ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                    ),
-                );
+                    )
+                });
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
                 PlaySE(SE_SELECT);
                 Swap_UpdateYesNoCursorPosition(-1);
@@ -2354,14 +2425,12 @@ pub(crate) fn Swap_HandleQuitSwappingResponse(taskId: u8) {
         task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
     }
 }
-pub(crate) unsafe fn Swap_AskQuitSwapping(taskId: u8) {
+pub(crate) fn Swap_AskQuitSwapping(taskId: u8) {
     if task_get(taskId, tState) == 0 {
-        Swap_PrintOnInfoWindow(
-            (*(&raw const crate::data::strings::gText_QuitSwapping).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
-        (*crate::gl!(sFactorySwapScreen)).monSwapped = FALSE;
+        Swap_PrintOnInfoWindow(crate::global::Link::table(
+            &crate::data::strings::gText_QuitSwapping,
+        ));
+        crate::gl!((sFactorySwapScreen.r()).monSwapped = FALSE);
         task_set(taskId, tState, STATE_YESNO_SHOW);
         task_set(
             taskId,
@@ -2376,10 +2445,10 @@ pub(crate) unsafe fn Swap_AskQuitSwapping(taskId: u8) {
         task_set_func(taskId, Some(Swap_Task_HandleYesNo));
     }
 }
-pub(crate) unsafe fn Swap_HandleAcceptMonResponse(taskId: u8) {
+pub(crate) fn Swap_HandleAcceptMonResponse(taskId: u8) {
     CloseMonPic(
-        (*crate::gl!(sFactorySwapScreen)).monPic,
-        &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+        crate::gl!((sFactorySwapScreen.r()).monPic),
+        crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
         TRUE,
     );
     if task_get(taskId, tSaidYes) == TRUE as i16 {
@@ -2401,19 +2470,17 @@ pub(crate) unsafe fn Swap_HandleAcceptMonResponse(taskId: u8) {
         task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
     }
 }
-pub(crate) unsafe fn Swap_AskAcceptMon(taskId: u8) {
+pub(crate) fn Swap_AskAcceptMon(taskId: u8) {
     if task_get(taskId, tState) == 0 {
         OpenMonPic(
-            &raw mut (*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId,
-            &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+            crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPic.bgSpriteId)),
+            crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
             TRUE,
         );
-        Swap_PrintOnInfoWindow(
-            (*(&raw const crate::data::strings::gText_AcceptThisPkmn).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
-        (*crate::gl!(sFactorySwapScreen)).monSwapped = TRUE;
+        Swap_PrintOnInfoWindow(crate::global::Link::table(
+            &crate::data::strings::gText_AcceptThisPkmn,
+        ));
+        crate::gl!((sFactorySwapScreen.r()).monSwapped = TRUE);
         task_set(taskId, tState, STATE_YESNO_SHOW);
         task_set(
             taskId,
@@ -2428,33 +2495,35 @@ pub(crate) unsafe fn Swap_AskAcceptMon(taskId: u8) {
         task_set_func(taskId, Some(Swap_Task_HandleYesNo));
     }
 }
-pub(crate) unsafe fn Swap_Task_HandleMenu(taskId: u8) {
+pub(crate) fn Swap_Task_HandleMenu(taskId: u8) {
     match task_get(taskId, tState) {
         STATE_MENU_INIT => {
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == 0 {
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == 0 {
                 OpenMonPic(
-                    &raw mut (*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId,
-                    &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+                    crate::global::Loan::to(crate::gl!(
+                        &(sFactorySwapScreen.r()).monPic.bgSpriteId
+                    )),
+                    crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
                     TRUE,
                 );
             }
             task_set(taskId, tState, STATE_MENU_SHOW_OPTIONS);
         }
         STATE_MENU_SHOW_OPTIONS => {
-            if (*crate::gl!(sFactorySwapScreen)).monPicAnimating != TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) != TRUE {
                 Swap_ShowMenuOptions();
                 task_set(taskId, tState, STATE_MENU_HANDLE_INPUT);
             }
         }
-        STATE_MENU_HANDLE_INPUT if (*crate::gl!(sFactorySwapScreen)).monPicAnimating != TRUE => {
+        STATE_MENU_HANDLE_INPUT if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) != TRUE => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
                 Swap_RunMenuOptionFunc(taskId);
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
                 CloseMonPic(
-                    (*crate::gl!(sFactorySwapScreen)).monPic,
-                    &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+                    crate::gl!((sFactorySwapScreen.r()).monPic),
+                    crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
                     TRUE,
                 );
                 Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
@@ -2480,24 +2549,24 @@ pub(crate) unsafe fn Swap_Task_HandleMenu(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_HandleChooseMons(taskId: u8) {
+pub(crate) fn Swap_Task_HandleChooseMons(taskId: u8) {
     match task_get(taskId, tState) {
         STATE_CHOOSE_MONS_INIT => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = TRUE;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = TRUE);
                 task_set(taskId, tState, STATE_CHOOSE_MONS_HANDLE_INPUT);
             }
         }
         STATE_CHOOSE_MONS_HANDLE_INPUT => {
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = FALSE;
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = FALSE);
                 Swap_PrintMonSpeciesAtFade();
                 Swap_EraseSpeciesWindow();
                 Swap_RunActionFunc(taskId);
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = FALSE;
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = FALSE);
                 Swap_PrintMonSpeciesAtFade();
                 Swap_EraseSpeciesWindow();
                 task_set(
@@ -2534,89 +2603,89 @@ pub(crate) unsafe fn Swap_Task_HandleChooseMons(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_FadeSpeciesName(taskId: u8) {
+pub(crate) fn Swap_Task_FadeSpeciesName(taskId: u8) {
     match task_get(taskId, tState) {
         FADESTATE_INIT => {
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay = 0;
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff = 0;
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameFadeOut = TRUE;
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay = 0);
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff = 0);
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameFadeOut = TRUE);
             task_set(taskId, tState, FADESTATE_RUN);
         }
         FADESTATE_RUN => {
-            if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive != 0 {
-                if (*crate::gl!(sFactorySwapScreen)).faceSpeciesNameDelay != 0 {
+            if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive) != 0 {
+                if crate::gl!((sFactorySwapScreen.r()).faceSpeciesNameDelay) != 0 {
                     task_set(taskId, tState, FADESTATE_DELAY);
                 } else {
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay += 1;
-                    if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay > 6 {
-                        (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay = 0;
-                        if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameFadeOut == 0 {
-                            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff -= 1;
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay += 1);
+                    if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay) > 6 {
+                        crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay = 0);
+                        if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameFadeOut) == 0 {
+                            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff -= 1);
                         } else {
-                            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff += 1;
+                            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff += 1);
                         }
                     }
                     BlendPalettes(
                         16384,
-                        (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff,
+                        crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff),
                         0,
                     );
-                    if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff > 5 {
-                        (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameFadeOut = FALSE;
-                    } else if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff == 0 {
+                    if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff) > 5 {
+                        crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameFadeOut = FALSE);
+                    } else if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff) == 0 {
                         task_set(taskId, tState, FADESTATE_DELAY);
-                        (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameFadeOut = TRUE;
+                        crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameFadeOut = TRUE);
                     }
                 }
             }
         }
         FADESTATE_DELAY => {
-            if (*crate::gl!(sFactorySwapScreen)).faceSpeciesNameDelay > 14 {
-                (*crate::gl!(sFactorySwapScreen)).faceSpeciesNameDelay = 0;
+            if crate::gl!((sFactorySwapScreen.r()).faceSpeciesNameDelay) > 14 {
+                crate::gl!((sFactorySwapScreen.r()).faceSpeciesNameDelay = 0);
                 task_set(taskId, tState, FADESTATE_RUN);
             } else {
-                (*crate::gl!(sFactorySwapScreen)).faceSpeciesNameDelay += 1;
+                crate::gl!((sFactorySwapScreen.r()).faceSpeciesNameDelay += 1);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_FadeOutSpeciesName(taskId: u8) {
+pub(crate) fn Swap_Task_FadeOutSpeciesName(taskId: u8) {
     match task_get(taskId, tState) {
         0 => {
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay = 0;
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay = 0);
             task_set(taskId, tFadeOutFinished, FALSE as i16);
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         1 => {
             LoadPalette(
-                crate::gl!(&raw gPlttBufferUnfaded[240]) as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[240])).cast(),
                 224,
                 10,
             );
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         2 => {
-            if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff > 15 {
+            if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff) > 15 {
                 task_set(taskId, tFadeOutFinished, TRUE as i16);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay += 1;
-            if (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay > 3 {
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay = 0;
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay += 1);
+            if crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay) > 3 {
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay = 0);
                 crate::gl!(gPlttBufferUnfaded[244] = crate::gl!(gPlttBufferFaded[228]));
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff += 1;
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff += 1);
             }
             BlendPalettes(
                 16384,
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff,
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff),
                 0,
             );
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_SlideCycleBalls(taskId: u8) {
+pub(crate) fn Swap_Task_SlideCycleBalls(taskId: u8) {
     let mut i: i8 = 0;
     let mut lastX: u8 = 0;
     let mut finished: u8 = 0;
@@ -2634,53 +2703,54 @@ pub(crate) unsafe fn Swap_Task_SlideCycleBalls(taskId: u8) {
                 if i != 2 {
                     let posX: u8 = lastX
                         - ({
-                            let gl_i47 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                            let gl_i47 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                             crate::gl!(gSprites[gl_i47].x)
                         }) as u8;
                     if posX == 16 || task_get(taskId, i as i32 + 1 + 1) == 1 {
                         lastX = ({
-                            let gl_i48 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                            let gl_i48 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                             crate::gl!(gSprites[gl_i48].x)
                         }) as u8;
                         {
-                            let gl_i49 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                            let gl_i49 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                             crate::gl!(gSprites[gl_i49].x += 10)
                         };
                     } else if posX > 16 {
                         {
                             let gl_v = ({
-                                let gl_i51 =
-                                    (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i as i32 + 1];
+                                let gl_i51 = crate::gl!(
+                                    (sFactorySwapScreen.r()).ballSpriteIds[i as i32 + 1]
+                                );
                                 crate::gl!(gSprites[gl_i51].x)
                             }) - 48;
-                            let gl_i50 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                            let gl_i50 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                             crate::gl!(gSprites[gl_i50].x = gl_v)
                         };
                     }
                 } else {
                     lastX = ({
-                        let gl_i52 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i52 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i52].x)
                     }) as u8;
                     {
-                        let gl_i53 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i53 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i53].x += 10)
                     };
                 }
                 if task_get(taskId, i as i32 + TRUE as i32) == TRUE as i16 {
                     if ({
-                        let gl_i54 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i54 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i54].x)
                     }) as i32
                         > i as i32 * 48 + 72
                     {
                         {
-                            let gl_i55 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                            let gl_i55 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                             crate::gl!(gSprites[gl_i55].x = i as i16 * 48 + 72)
                         };
                         finished = TRUE;
                     } else if ({
-                        let gl_i56 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i56 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i56].x)
                     }) as i32
                         == i as i32 * 48 + 72
@@ -2693,28 +2763,34 @@ pub(crate) unsafe fn Swap_Task_SlideCycleBalls(taskId: u8) {
                     finished = FALSE;
                 }
                 if ({
-                    let gl_i57 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                    let gl_i57 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                     crate::gl!(gSprites[gl_i57].x)
                 }) as i32
                     - 16
                     > DISPLAY_WIDTH as i32
                 {
                     lastX = ({
-                        let gl_i58 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i58 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i58].x)
                     }) as u8;
                     {
-                        let gl_i59 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+                        let gl_i59 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
                         crate::gl!(gSprites[gl_i59].x = -16)
                     };
-                    if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == TRUE {
-                        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i]]
-                            .oam
-                            .set_paletteNum(IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED) as u16);
+                    if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == TRUE {
+                        crate::gl!(
+                            gSprites[crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i])]
+                                .oam
+                                .set_paletteNum(
+                                    IndexOfSpritePaletteTag(PALTAG_BALL_SELECTED) as u16
+                                )
+                        );
                     } else {
-                        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i]]
-                            .oam
-                            .set_paletteNum(IndexOfSpritePaletteTag(PALTAG_BALL_GRAY) as u16);
+                        crate::gl!(
+                            gSprites[crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i])]
+                                .oam
+                                .set_paletteNum(IndexOfSpritePaletteTag(PALTAG_BALL_GRAY) as u16)
+                        );
                     }
                     task_set(taskId, i as i32 + TRUE as i32, TRUE as i16);
                 }
@@ -2727,7 +2803,7 @@ pub(crate) unsafe fn Swap_Task_SlideCycleBalls(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
+pub(crate) fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
     let mut posX: i32 = 0;
     let mut deltaX: i8 = task_get(taskId, 3) as i8;
     let mut sliding: u8 = 0;
@@ -2739,7 +2815,7 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
     match task_get(taskId, tState) {
         SLIDE_BUTTON_PKMN => {
             currPosX = {
-                let gl_i60 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][0];
+                let gl_i60 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][0]);
                 crate::gl!(gSprites[gl_i60].x)
             };
             if task_get(taskId, tSlidingOn) == 0 {
@@ -2761,8 +2837,9 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
                 for i in 0..3u8 {
                     for j in 0..2u8 {
                         {
-                            let gl_i61 =
-                                (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[j][i];
+                            let gl_i61 = crate::gl!(
+                                (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[j][i]
+                            );
                             crate::gl!(gSprites[gl_i61].x += deltaX as i16)
                         };
                     }
@@ -2771,17 +2848,17 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
                 for j in 0..2u8 {
                     {
                         let gl_i62 =
-                            (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[j][0];
+                            crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[j][0]);
                         crate::gl!(gSprites[gl_i62].x = posX as i16)
                     };
                     {
                         let gl_i63 =
-                            (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[j][1];
+                            crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[j][1]);
                         crate::gl!(gSprites[gl_i63].x = posX as i16 + 16)
                     };
                     {
                         let gl_i64 =
-                            (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[j][2];
+                            crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[j][2]);
                         crate::gl!(gSprites[gl_i64].x = posX as i16 + 48)
                     };
                 }
@@ -2792,7 +2869,7 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
         }
         SLIDE_BUTTON_CANCEL => {
             currPosX = {
-                let gl_i65 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[0][0];
+                let gl_i65 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[0][0]);
                 crate::gl!(gSprites[gl_i65].x)
             };
             if task_get(taskId, tSlidingOn) == 0 {
@@ -2815,7 +2892,7 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
                     for j in 0..2u8 {
                         {
                             let gl_i66 =
-                                (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[j][i];
+                                crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[j][i]);
                             crate::gl!(gSprites[gl_i66].x += deltaX as i16)
                         };
                     }
@@ -2823,11 +2900,13 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
             } else {
                 for j in 0..2u8 {
                     {
-                        let gl_i67 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[j][0];
+                        let gl_i67 =
+                            crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[j][0]);
                         crate::gl!(gSprites[gl_i67].x = posX as i16)
                     };
                     {
-                        let gl_i68 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[j][1];
+                        let gl_i68 =
+                            crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[j][1]);
                         crate::gl!(gSprites[gl_i68].x = posX as i16 + 16)
                     };
                 }
@@ -2839,13 +2918,17 @@ pub(crate) unsafe fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
+pub(crate) fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
     let mut slideTaskId: u8 = 0;
     let mut hiPtr: u16 = 0;
     let mut loPtr: u16 = 0;
     match task_get(taskId, tState) {
         0 => {
-            LoadPalette(sSwapText_Pal.as_ptr().cast_mut() as *mut c_void, 224, 10);
+            LoadPalette(
+                crate::global::Rom::of(&*sSwapText_Pal).link().cast(),
+                224,
+                10,
+            );
             Swap_PrintActionStrings();
             PutWindowTilemap(SWAP_WIN_ACTION_FADE);
             task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -2859,10 +2942,10 @@ pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         3 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, 0);
                 CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
-                if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == TRUE {
+                if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == TRUE {
                     slideTaskId = CreateTask(Some(Swap_Task_SlideButtonOnOffScreen), 0);
                     task_set(taskId, 3, FALSE as i16);
                     task_set(slideTaskId, tTaskId, taskId as i16);
@@ -2902,26 +2985,26 @@ pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tFollowUpTaskState));
             hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
             loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-            task_set_func(
-                taskId,
-                core::mem::transmute::<_, Option<unsafe fn(u8)>>(
+            task_set_func(taskId, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(u8)>>(
                     ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                ),
-            );
+                )
+            });
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
+pub(crate) fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
     let mut slideTaskId: u8 = 0;
     let mut hiPtr: u16 = 0;
     let mut loPtr: u16 = 0;
-    if (*crate::gl!(sFactorySwapScreen)).monPicAnimating == TRUE {
+    if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
         0 => {
-            if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == TRUE {
                 slideTaskId = CreateTask(Some(Swap_Task_SlideButtonOnOffScreen), 0);
                 task_set(taskId, 3, FALSE as i16);
                 task_set(slideTaskId, tTaskId, taskId as i16);
@@ -2969,7 +3052,7 @@ pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         4 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 Swap_PrintOneActionString(0);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
@@ -2985,24 +3068,20 @@ pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         7 => {
-            if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
-                Swap_PrintOnInfoWindow(
-                    (*(&raw const crate::data::strings::gText_SelectPkmnToSwap)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+            if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
+                Swap_PrintOnInfoWindow(crate::global::Link::table(
+                    &crate::data::strings::gText_SelectPkmnToSwap,
+                ));
             } else {
-                Swap_PrintOnInfoWindow(
-                    (*(&raw const crate::data::strings::gText_SelectPkmnToAccept)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                Swap_PrintOnInfoWindow(crate::global::Link::table(
+                    &crate::data::strings::gText_SelectPkmnToAccept,
+                ));
             }
-            if (*crate::gl!(sFactorySwapScreen)).cursorPos < FRONTIER_PARTY_SIZE as u8 {
-                (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cursorSpriteId]
-                    .set_invisible(FALSE as u16);
+            if crate::gl!((sFactorySwapScreen.r()).cursorPos) < FRONTIER_PARTY_SIZE as u8 {
+                crate::gl!(
+                    gSprites[crate::gl!((sFactorySwapScreen.r()).cursorSpriteId)]
+                        .set_invisible(FALSE as u16)
+                );
             }
             Swap_PrintMonCategory();
             task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -3010,22 +3089,22 @@ pub(crate) unsafe fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
         8 => {
             Swap_PrintMonSpeciesForTransition();
             Swap_EraseSpeciesAtFadeWindow();
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = TRUE;
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = TRUE);
             task_set(taskId, tState, task_get(taskId, tFollowUpTaskState));
             hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
             loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-            task_set_func(
-                taskId,
-                core::mem::transmute::<_, Option<unsafe fn(u8)>>(
+            task_set_func(taskId, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(u8)>>(
                     ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                ),
-            );
+                )
+            });
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Swap_Task_SwitchPartyScreen(taskId: u8) {
-    if (*crate::gl!(sFactorySwapScreen)).monPicAnimating == TRUE {
+pub(crate) fn Swap_Task_SwitchPartyScreen(taskId: u8) {
+    if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
@@ -3035,14 +3114,16 @@ pub(crate) unsafe fn Swap_Task_SwitchPartyScreen(taskId: u8) {
         }
         1 => {
             Swap_EraseSpeciesAtFadeWindow();
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cursorSpriteId]
-                .set_invisible(TRUE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySwapScreen.r()).cursorSpriteId)]
+                    .set_invisible(TRUE as u16)
+            );
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         2 => {
             CreateTask(Some(Swap_Task_SlideCycleBalls), 0);
             task_set_func(
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                 Some(Swap_Task_FadeOutSpeciesName),
             );
             task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -3050,39 +3131,44 @@ pub(crate) unsafe fn Swap_Task_SwitchPartyScreen(taskId: u8) {
         3 => {
             if FuncIsActiveTask(Some(Swap_Task_SlideCycleBalls)) == 0
                 && task_get(
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                     tFadeOutFinished,
                 ) == TRUE as i16
             {
                 Swap_EraseSpeciesWindow();
-                if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+                if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
                     Swap_InitActions(SWAP_ENEMY_SCREEN);
                 } else {
                     Swap_InitActions(SWAP_PLAYER_SCREEN);
                     for i in 0..3u8 {
-                        (*gSprites.as_ptr())
-                            [(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][i]]
-                            .set_invisible(1);
+                        crate::gl!(
+                            gSprites[crate::gl!(
+                                (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][i]
+                            )]
+                            .set_invisible(1)
+                        );
                     }
                 }
                 {
                     let gl_v = {
-                        let gl_i70 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds
-                            [(*crate::gl!(sFactorySwapScreen)).cursorPos];
+                        let gl_i70 = crate::gl!(
+                            (sFactorySwapScreen.r()).ballSpriteIds
+                                [crate::gl!((sFactorySwapScreen.r()).cursorPos)]
+                        );
                         crate::gl!(gSprites[gl_i70].x)
                     };
-                    let gl_i69 = (*crate::gl!(sFactorySwapScreen)).cursorSpriteId;
+                    let gl_i69 = crate::gl!((sFactorySwapScreen.r()).cursorSpriteId);
                     crate::gl!(gSprites[gl_i69].x = gl_v)
                 };
                 task_set_func(
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                     Some(Swap_Task_FadeSpeciesName),
                 );
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeffDelay = 0;
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameCoeff = 6;
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameFadeOut = FALSE;
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeffDelay = 0);
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameCoeff = 6);
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameFadeOut = FALSE);
                 task_set(
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                     tState,
                     FADESTATE_RUN,
                 );
@@ -3107,19 +3193,19 @@ pub(crate) unsafe fn Swap_Task_SwitchPartyScreen(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn Swap_InitStruct() {
-    if (*sFactorySwapScreen.as_ptr()).is_null() {
-        crate::gl!(sFactorySwapScreen = AllocZeroed(52) as *mut FactorySwapScreen);
-        (*crate::gl!(sFactorySwapScreen)).cursorPos = 0;
-        (*crate::gl!(sFactorySwapScreen)).monPicAnimating = FALSE;
-        (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen = FALSE;
+fn Swap_InitStruct() {
+    if sFactorySwapScreen.link().is_null() {
+        sFactorySwapScreen.alloc_zeroed(52);
+        crate::gl!((sFactorySwapScreen.r()).cursorPos = 0);
+        crate::gl!((sFactorySwapScreen.r()).monPicAnimating = FALSE);
+        crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen = FALSE);
     }
 }
-pub unsafe fn DoBattleFactorySwapScreen() {
-    crate::gl!(sFactorySwapScreen = null_mut());
+pub fn DoBattleFactorySwapScreen() {
+    sFactorySwapScreen.clear();
     SetMainCallback2(Some(CB2_InitSwapScreen));
 }
-pub(crate) unsafe fn CB2_InitSwapScreen() {
+pub(crate) fn CB2_InitSwapScreen() {
     let mut taskId: u8 = 0;
     match crate::gl!(gMain.state) {
         0 => {
@@ -3128,25 +3214,28 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        VRAM as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                         0x5006000,
                     );
                 }
             }
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sSwap_BgTemplates.as_ptr().cast_mut(), 4);
-            InitWindows(sSwap_WindowTemplates.as_ptr().cast_mut());
+            InitBgsFromTemplates(0, crate::global::Link::first(&sSwap_BgTemplates), 4);
+            InitWindows(crate::global::Rom::of(&sSwap_WindowTemplates[0]));
             DeactivateAllTextPrinters();
             crate::gl!(gMain.state += 1);
         }
         1 => {
-            crate::gl!(sSwapMenuTilesetBuffer = Alloc(1088) as *mut u8);
-            crate::gl!(sSwapMonPicBgTilesetBuffer = AllocZeroed(1088) as *mut u8);
-            crate::gl!(sSwapMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE) as *mut u8);
-            crate::gl!(sSwapMonPicBgTilemapBuffer = AllocZeroed(BG_SCREEN_SIZE) as *mut u8);
+            crate::gl!(sSwapMenuTilesetBuffer = Alloc(1088));
+            crate::gl!(sSwapMonPicBgTilesetBuffer = crate::global::Link::<u8>::alloc_zeroed(1088));
+            crate::gl!(sSwapMenuTilemapBuffer = Alloc(BG_SCREEN_SIZE));
+            crate::gl!(
+                sSwapMonPicBgTilemapBuffer =
+                    crate::global::Link::<u8>::alloc_zeroed(BG_SCREEN_SIZE)
+            );
             ChangeBgX(0, 0, BG_COORD_SET);
             ChangeBgY(0, 0, BG_COORD_SET);
             ChangeBgX(1, 0, BG_COORD_SET);
@@ -3172,62 +3261,71 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             FreeAllSpritePalettes();
             ResetAllPicSprites();
             CpuSet(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Gfx)
-                    .cast::<CArray<u16, 544>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-                crate::gl!(sSwapMenuTilesetBuffer) as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Gfx,
+                    )
+                    .cast()
+                },
+                crate::gl!(sSwapMenuTilesetBuffer).cast(),
                 544,
             );
             CpuSet(
-                sMonPicBg_Gfx.as_ptr().cast_mut() as *mut c_void,
-                crate::gl!(sSwapMonPicBgTilesetBuffer) as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Gfx).link().cast(),
+                crate::gl!(sSwapMonPicBgTilesetBuffer).cast(),
                 48,
             );
-            LoadBgTiles(
-                1,
-                crate::gl!(sSwapMenuTilesetBuffer) as *mut c_void,
-                1088,
-                0,
-            );
+            LoadBgTiles(1, crate::gl!(sSwapMenuTilesetBuffer).rom().cast(), 1088, 0);
             LoadBgTiles(
                 3,
-                crate::gl!(sSwapMonPicBgTilesetBuffer) as *mut c_void,
+                crate::gl!(sSwapMonPicBgTilesetBuffer).rom().cast(),
                 96,
                 0,
             );
             CpuSet(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Tilemap)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-                crate::gl!(sSwapMenuTilemapBuffer) as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Tilemap,
+                    )
+                    .cast()
+                },
+                crate::gl!(sSwapMenuTilemapBuffer).cast(),
                 1024,
             );
             LoadBgTilemap(
                 1,
-                crate::gl!(sSwapMenuTilemapBuffer) as *mut c_void,
+                crate::gl!(sSwapMenuTilemapBuffer).rom().cast(),
                 BG_SCREEN_SIZE as u16,
                 0,
             );
             LoadPalette(
-                (*(&raw const crate::data::graphics::gFrontierFactoryMenu_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gFrontierFactoryMenu_Pal,
+                    )
+                    .cast()
+                },
                 0,
                 64,
             );
-            LoadPalette(sSwapText_Pal.as_ptr().cast_mut() as *mut c_void, 240, 10);
-            LoadPalette(sSwapText_Pal.as_ptr().cast_mut() as *mut c_void, 224, 10);
-            LoadPalette(sMonPicBg_Pal.as_ptr().cast_mut() as *mut c_void, 32, 4);
+            LoadPalette(
+                crate::global::Rom::of(&*sSwapText_Pal).link().cast(),
+                240,
+                10,
+            );
+            LoadPalette(
+                crate::global::Rom::of(&*sSwapText_Pal).link().cast(),
+                224,
+                10,
+            );
+            LoadPalette(crate::global::Rom::of(&*sMonPicBg_Pal).link().cast(), 32, 4);
             crate::gl!(gMain.state += 1);
         }
         3 => {
-            SetBgTilemapBuffer(3, crate::gl!(sSwapMonPicBgTilemapBuffer) as *mut c_void);
+            SetBgTilemapBuffer(3, crate::gl!(sSwapMonPicBgTilemapBuffer).cast());
             CopyToBgTilemapBufferRect(
                 3,
-                sMonPicBg_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonPicBg_Tilemap).cast(),
                 11,
                 4,
                 8,
@@ -3237,36 +3335,33 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             crate::gl!(gMain.state += 1);
         }
         4 => {
-            LoadSpritePalettes(sSwap_SpritePalettes.as_ptr().cast_mut());
-            LoadSpriteSheets(sSwap_SpriteSheets.as_ptr().cast_mut());
-            LoadCompressedSpriteSheet(sSwap_BallGfx.as_ptr().cast_mut());
+            LoadSpritePalettes(crate::global::Link::first(&sSwap_SpritePalettes));
+            LoadSpriteSheets(crate::global::Link::first(&sSwap_SpriteSheets));
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSwap_BallGfx).link().r());
             SetVBlankCallback(Some(Swap_VblankCb));
             crate::gl!(gMain.state += 1);
         }
         5 => {
-            if !(*sFactorySwapScreen.as_ptr()).is_null()
-                && (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen != 0
+            if !sFactorySwapScreen.link().is_null()
+                && crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) != 0
             {
-                (*crate::gl!(sFactorySwapScreen)).cursorPos = gLastViewedMonIndex.get();
+                crate::gl!((sFactorySwapScreen.r()).cursorPos = gLastViewedMonIndex.get());
             }
             crate::gl!(gMain.state += 1);
         }
         6 => {
             Swap_InitStruct();
             Swap_InitAllSprites();
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == TRUE {
                 Swap_ShowSummaryMonSprite();
             }
             Swap_InitActions(SWAP_PLAYER_SCREEN);
             crate::gl!(gMain.state += 1);
         }
         7 => {
-            Swap_PrintOnInfoWindow(
-                (*(&raw const crate::data::strings::gText_SelectPkmnToSwap)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            Swap_PrintOnInfoWindow(crate::global::Link::table(
+                &crate::data::strings::gText_SelectPkmnToSwap,
+            ));
             PutWindowTilemap(SWAP_WIN_INFO);
             crate::gl!(gMain.state += 1);
         }
@@ -3276,7 +3371,7 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             crate::gl!(gMain.state += 1);
         }
         9 => {
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == 0 {
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == 0 {
                 Swap_PrintMonSpecies();
             }
             PutWindowTilemap(SWAP_WIN_SPECIES);
@@ -3291,7 +3386,7 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             crate::gl!(gMain.state += 1);
         }
         12 => {
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen != 0 {
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) != 0 {
                 Swap_PrintMonSpeciesAtFade();
             }
             crate::gl!(gMain.state += 1);
@@ -3307,7 +3402,7 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             ShowBg(0);
             ShowBg(1);
             ShowBg(2);
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == TRUE {
                 ShowBg(3);
                 SetGpuReg(REG_OFFSET_BLDCNT, 4680);
                 SetGpuReg(REG_OFFSET_BLDALPHA, 1035);
@@ -3317,11 +3412,13 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             crate::gl!(gMain.state += 1);
         }
         15 => {
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId =
-                CreateTask(Some(Swap_Task_FadeSpeciesName), 0);
-            if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == 0 {
+            crate::gl!(
+                (sFactorySwapScreen.r()).fadeSpeciesNameTaskId =
+                    CreateTask(Some(Swap_Task_FadeSpeciesName), 0)
+            );
+            if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == 0 {
                 task_set(
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                     tState,
                     FADESTATE_INIT,
                 );
@@ -3330,11 +3427,11 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
             } else {
                 Swap_EraseActionFadeWindow();
                 task_set(
-                    (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameTaskId,
+                    crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameTaskId),
                     tState,
                     FADESTATE_RUN,
                 );
-                (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = FALSE;
+                crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = FALSE);
                 taskId = CreateTask(Some(Swap_Task_HandleMenu), 0);
                 task_set(taskId, tState, STATE_MENU_INIT);
             }
@@ -3343,190 +3440,319 @@ pub(crate) unsafe fn CB2_InitSwapScreen() {
         _ => {}
     }
 }
-unsafe fn Swap_InitAllSprites() {
+fn Swap_InitAllSprites() {
     let mut x: u8 = 0;
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_Swap_Pokeball;
     spriteTemplate.paletteTag = PALTAG_BALL_SELECTED;
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
-        (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i] =
-            CreateSprite(&raw mut spriteTemplate, 48 * i as i16 + 72, 64, 1);
+        crate::gl!(
+            (sFactorySwapScreen.r()).ballSpriteIds[i] = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const spriteTemplate)
+                },
+                48 * i as i16 + 72,
+                64,
+                1
+            )
+        );
         {
-            let gl_i71 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
+            let gl_i71 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
             crate::gl!(gSprites[gl_i71].data[0] = 0)
         };
     }
-    (*crate::gl!(sFactorySwapScreen)).cursorSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Swap_Arrow).cast_mut(),
-        {
-            let gl_i72 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds
-                [(*crate::gl!(sFactorySwapScreen)).cursorPos];
-            crate::gl!(gSprites[gl_i72].x)
-        },
-        88,
-        0,
+    crate::gl!(
+        (sFactorySwapScreen.r()).cursorSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Swap_Arrow),
+            {
+                let gl_i72 = crate::gl!(
+                    (sFactorySwapScreen.r()).ballSpriteIds
+                        [crate::gl!((sFactorySwapScreen.r()).cursorPos)]
+                );
+                crate::gl!(gSprites[gl_i72].x)
+            },
+            88,
+            0,
+        )
     );
-    (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Swap_MenuHighlightLeft).cast_mut(),
-        176,
-        112,
-        0,
+    crate::gl!(
+        (sFactorySwapScreen.r()).menuCursor1SpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Swap_MenuHighlightLeft),
+            176,
+            112,
+            0,
+        )
     );
-    (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Swap_MenuHighlightRight).cast_mut(),
-        176,
-        144,
-        0,
+    crate::gl!(
+        (sFactorySwapScreen.r()).menuCursor2SpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Swap_MenuHighlightRight),
+            176,
+            144,
+            0,
+        )
     );
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId]
-        .set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId]
-        .set_invisible(TRUE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
     {
-        let gl_i73 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_i73 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i73].centerToCornerVecX = 0)
     };
     {
-        let gl_i74 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_i74 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i74].centerToCornerVecY = 0)
     };
     {
-        let gl_i75 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_i75 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i75].centerToCornerVecX = 0)
     };
     {
-        let gl_i76 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_i76 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i76].centerToCornerVecY = 0)
     };
-    if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == TRUE {
+    if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == TRUE {
         x = DISPLAY_WIDTH as u8;
     } else {
         x = 192;
     }
     spriteTemplate = *sSpriteTemplate_Swap_Arrow;
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][0] =
-        CreateSprite(&raw mut spriteTemplate, DISPLAY_WIDTH as i16, 120, 10);
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][0] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            DISPLAY_WIDTH as i16,
+            120,
+            10
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_MenuHighlightLeft;
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][1] =
-        CreateSprite(&raw mut spriteTemplate, 256, 120, 10);
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][2] =
-        CreateSprite(&raw mut spriteTemplate, 288, 120, 10);
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][1] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            256,
+            120,
+            10
+        )
+    );
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][2] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            288,
+            120,
+            10
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_Arrow;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][0] =
-        CreateSprite(&raw mut spriteTemplate, DISPLAY_WIDTH as i16, 120, 1);
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][0] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            DISPLAY_WIDTH as i16,
+            120,
+            1
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_MenuHighlightLeft;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_MIDDLE;
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][1] =
-        CreateSprite(&raw mut spriteTemplate, 256, 120, 1);
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][1] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            256,
+            120,
+            1
+        )
+    );
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
-    (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][2] =
-        CreateSprite(&raw mut spriteTemplate, 288, 120, 1);
+    crate::gl!(
+        (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][2] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            288,
+            120,
+            1
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_Arrow;
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
-    (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[0][0] =
-        CreateSprite(&raw mut spriteTemplate, x as i16, 144, 10);
+    crate::gl!(
+        (sFactorySwapScreen.r()).cancelButtonSpriteIds[0][0] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            x as i16,
+            144,
+            10
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_MenuHighlightLeft;
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
-    (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[0][1] =
-        CreateSprite(&raw mut spriteTemplate, x as i16 + 16, 144, 10);
+    crate::gl!(
+        (sFactorySwapScreen.r()).cancelButtonSpriteIds[0][1] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            x as i16 + 16,
+            144,
+            10
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_Arrow;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
-    (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[1][0] =
-        CreateSprite(&raw mut spriteTemplate, x as i16, 144, 1);
+    crate::gl!(
+        (sFactorySwapScreen.r()).cancelButtonSpriteIds[1][0] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            x as i16,
+            144,
+            1
+        )
+    );
     spriteTemplate = *sSpriteTemplate_Swap_MenuHighlightLeft;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
-    (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[1][1] =
-        CreateSprite(&raw mut spriteTemplate, x as i16 + 16, 144, 1);
+    crate::gl!(
+        (sFactorySwapScreen.r()).cancelButtonSpriteIds[1][1] = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            x as i16 + 16,
+            144,
+            1
+        )
+    );
     for i in 0..2u8 {
         {
-            let gl_i77 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][0];
+            let gl_i77 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][0]);
             crate::gl!(gSprites[gl_i77].centerToCornerVecX = 0)
         };
         {
-            let gl_i78 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][0];
+            let gl_i78 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][0]);
             crate::gl!(gSprites[gl_i78].centerToCornerVecY = 0)
         };
         {
-            let gl_i79 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][1];
+            let gl_i79 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][1]);
             crate::gl!(gSprites[gl_i79].centerToCornerVecX = 0)
         };
         {
-            let gl_i80 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][1];
+            let gl_i80 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][1]);
             crate::gl!(gSprites[gl_i80].centerToCornerVecY = 0)
         };
         {
-            let gl_i81 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][2];
+            let gl_i81 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][2]);
             crate::gl!(gSprites[gl_i81].centerToCornerVecX = 0)
         };
         {
-            let gl_i82 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][2];
+            let gl_i82 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][2]);
             crate::gl!(gSprites[gl_i82].centerToCornerVecY = 0)
         };
         {
-            let gl_i83 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][0];
+            let gl_i83 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][0]);
             crate::gl!(gSprites[gl_i83].centerToCornerVecX = 0)
         };
         {
-            let gl_i84 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][0];
+            let gl_i84 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][0]);
             crate::gl!(gSprites[gl_i84].centerToCornerVecY = 0)
         };
         {
-            let gl_i85 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][1];
+            let gl_i85 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][1]);
             crate::gl!(gSprites[gl_i85].centerToCornerVecX = 0)
         };
         {
-            let gl_i86 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][1];
+            let gl_i86 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][1]);
             crate::gl!(gSprites[gl_i86].centerToCornerVecY = 0)
         };
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][0]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][1]]
-            .set_invisible(1);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][2]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][0]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][1]]
-            .set_invisible(1);
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][0])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][1])]
+                .set_invisible(1)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][2])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][0])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][1])]
+                .set_invisible(1)
+        );
     }
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[0][0]]
-        .set_invisible(0);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[0][1]]
-        .set_invisible(0);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][0]]
-        .set_invisible(0);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][1]]
-        .set_invisible(0);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[0][2]]
-        .set_invisible(0);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[0][0])].set_invisible(0)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[0][1])].set_invisible(0)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][0])]
+            .set_invisible(0)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][1])]
+            .set_invisible(0)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][2])]
+            .set_invisible(0)
+    );
 }
-unsafe fn Swap_DestroyAllSprites() {
+fn Swap_DestroyAllSprites() {
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
         DestroySprite({
-            let gl_i87 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[i];
-            crate::gl!(&raw gSprites[gl_i87])
+            let gl_i87 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[i]);
+            crate::gl!(&gSprites[gl_i87])
         });
     }
     DestroySprite({
-        let gl_i88 = (*crate::gl!(sFactorySwapScreen)).cursorSpriteId;
-        crate::gl!(&raw gSprites[gl_i88])
+        let gl_i88 = crate::gl!((sFactorySwapScreen.r()).cursorSpriteId);
+        crate::gl!(&gSprites[gl_i88])
     });
     DestroySprite({
-        let gl_i89 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
-        crate::gl!(&raw gSprites[gl_i89])
+        let gl_i89 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
+        crate::gl!(&gSprites[gl_i89])
     });
     DestroySprite({
-        let gl_i90 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
-        crate::gl!(&raw gSprites[gl_i90])
+        let gl_i90 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
+        crate::gl!(&gSprites[gl_i90])
     });
     let mut i: u8 = 0;
     while i < 2 {
         for j in 0..3u8 {
             DestroySprite({
-                let gl_i91 = (*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[i][j];
-                crate::gl!(&raw gSprites[gl_i91])
+                let gl_i91 = crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[i][j]);
+                crate::gl!(&gSprites[gl_i91])
             });
         }
         i += 1;
@@ -3534,251 +3760,281 @@ unsafe fn Swap_DestroyAllSprites() {
     for i in 0..2u8 {
         for j in 0..2u8 {
             DestroySprite({
-                let gl_i92 = (*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[i][j];
-                crate::gl!(&raw gSprites[gl_i92])
+                let gl_i92 = crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[i][j]);
+                crate::gl!(&gSprites[gl_i92])
             });
         }
     }
 }
-unsafe fn Swap_HandleActionCursorChange(cursorId: u8) {
+fn Swap_HandleActionCursorChange(cursorId: u8) {
     if cursorId < FRONTIER_PARTY_SIZE as u8 {
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cursorSpriteId]
-            .set_invisible(FALSE as u16);
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).cursorSpriteId)]
+                .set_invisible(FALSE as u16)
+        );
         Swap_HideActionButtonHighlights();
         {
             let gl_v = {
-                let gl_i94 = (*crate::gl!(sFactorySwapScreen)).ballSpriteIds[cursorId];
+                let gl_i94 = crate::gl!((sFactorySwapScreen.r()).ballSpriteIds[cursorId]);
                 crate::gl!(gSprites[gl_i94].x)
             };
-            let gl_i93 = (*crate::gl!(sFactorySwapScreen)).cursorSpriteId;
+            let gl_i93 = crate::gl!((sFactorySwapScreen.r()).cursorSpriteId);
             crate::gl!(gSprites[gl_i93].x = gl_v)
         };
     } else {
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cursorSpriteId]
-            .set_invisible(TRUE as u16);
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).cursorSpriteId)]
+                .set_invisible(TRUE as u16)
+        );
         Swap_HighlightActionButton(
-            (*(*crate::gl!(sFactorySwapScreen)).actionsData.at(cursorId)).id,
+            (*crate::gl!((sFactorySwapScreen.r()).actionsData).at(cursorId)).id,
         );
     }
 }
-unsafe fn Swap_UpdateBallCursorPosition(direction: i8) {
+fn Swap_UpdateBallCursorPosition(direction: i8) {
     let mut cursorPos: u8 = 0;
     PlaySE(SE_SELECT);
     if direction > 0 {
-        if (*crate::gl!(sFactorySwapScreen)).cursorPos as i32 + 1
-            != (*crate::gl!(sFactorySwapScreen)).actionsCount as i32
+        if crate::gl!((sFactorySwapScreen.r()).cursorPos) as i32 + 1
+            != crate::gl!((sFactorySwapScreen.r()).actionsCount) as i32
         {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos += 1;
+            crate::gl!((sFactorySwapScreen.r()).cursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos = 0;
+            crate::gl!((sFactorySwapScreen.r()).cursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySwapScreen)).cursorPos != 0 {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos -= 1;
+        if crate::gl!((sFactorySwapScreen.r()).cursorPos) != 0 {
+            crate::gl!((sFactorySwapScreen.r()).cursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos =
-                (*crate::gl!(sFactorySwapScreen)).actionsCount - 1;
+            crate::gl!(
+                (sFactorySwapScreen.r()).cursorPos =
+                    crate::gl!((sFactorySwapScreen.r()).actionsCount) - 1
+            );
         }
     }
-    cursorPos = (*crate::gl!(sFactorySwapScreen)).cursorPos;
+    cursorPos = crate::gl!((sFactorySwapScreen.r()).cursorPos);
     Swap_HandleActionCursorChange(cursorPos);
 }
-unsafe fn Swap_UpdateActionCursorPosition(direction: i8) {
+fn Swap_UpdateActionCursorPosition(direction: i8) {
     let mut cursorPos: u8 = 0;
     PlaySE(SE_SELECT);
     if direction > 0 {
-        if (*crate::gl!(sFactorySwapScreen)).cursorPos < FRONTIER_PARTY_SIZE as u8 {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos = FRONTIER_PARTY_SIZE as u8;
-        } else if (*crate::gl!(sFactorySwapScreen)).cursorPos as i32 + 1
-            != (*crate::gl!(sFactorySwapScreen)).actionsCount as i32
+        if crate::gl!((sFactorySwapScreen.r()).cursorPos) < FRONTIER_PARTY_SIZE as u8 {
+            crate::gl!((sFactorySwapScreen.r()).cursorPos = FRONTIER_PARTY_SIZE as u8);
+        } else if crate::gl!((sFactorySwapScreen.r()).cursorPos) as i32 + 1
+            != crate::gl!((sFactorySwapScreen.r()).actionsCount) as i32
         {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos += 1;
+            crate::gl!((sFactorySwapScreen.r()).cursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos = 0;
+            crate::gl!((sFactorySwapScreen.r()).cursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySwapScreen)).cursorPos < FRONTIER_PARTY_SIZE as u8 {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos =
-                (*crate::gl!(sFactorySwapScreen)).actionsCount - 1;
-        } else if (*crate::gl!(sFactorySwapScreen)).cursorPos != 0 {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos -= 1;
+        if crate::gl!((sFactorySwapScreen.r()).cursorPos) < FRONTIER_PARTY_SIZE as u8 {
+            crate::gl!(
+                (sFactorySwapScreen.r()).cursorPos =
+                    crate::gl!((sFactorySwapScreen.r()).actionsCount) - 1
+            );
+        } else if crate::gl!((sFactorySwapScreen.r()).cursorPos) != 0 {
+            crate::gl!((sFactorySwapScreen.r()).cursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).cursorPos =
-                (*crate::gl!(sFactorySwapScreen)).actionsCount - 1;
+            crate::gl!(
+                (sFactorySwapScreen.r()).cursorPos =
+                    crate::gl!((sFactorySwapScreen.r()).actionsCount) - 1
+            );
         }
     }
-    cursorPos = (*crate::gl!(sFactorySwapScreen)).cursorPos;
+    cursorPos = crate::gl!((sFactorySwapScreen.r()).cursorPos);
     Swap_HandleActionCursorChange(cursorPos);
 }
-unsafe fn Swap_UpdateYesNoCursorPosition(direction: i8) {
+fn Swap_UpdateYesNoCursorPosition(direction: i8) {
     if direction > 0 {
-        if (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos != 1 {
-            (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos += 1;
+        if crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) != 1 {
+            crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos = 0;
+            crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos != 0 {
-            (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos -= 1;
+        if crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) != 0 {
+            crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos = 1;
+            crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos = 1);
         }
     }
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos as i16 * 16 + 112;
-        let gl_i95 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) as i16 * 16 + 112;
+        let gl_i95 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i95].y = gl_v)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos as i16 * 16 + 112;
-        let gl_i96 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) as i16 * 16 + 112;
+        let gl_i96 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i96].y = gl_v)
     };
 }
-unsafe fn Swap_UpdateMenuCursorPosition(direction: i8) {
+fn Swap_UpdateMenuCursorPosition(direction: i8) {
     PlaySE(SE_SELECT);
     if direction > 0 {
-        if (*crate::gl!(sFactorySwapScreen)).menuCursorPos != 2 {
-            (*crate::gl!(sFactorySwapScreen)).menuCursorPos += 1;
+        if crate::gl!((sFactorySwapScreen.r()).menuCursorPos) != 2 {
+            crate::gl!((sFactorySwapScreen.r()).menuCursorPos += 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).menuCursorPos = 0;
+            crate::gl!((sFactorySwapScreen.r()).menuCursorPos = 0);
         }
     } else {
-        if (*crate::gl!(sFactorySwapScreen)).menuCursorPos != 0 {
-            (*crate::gl!(sFactorySwapScreen)).menuCursorPos -= 1;
+        if crate::gl!((sFactorySwapScreen.r()).menuCursorPos) != 0 {
+            crate::gl!((sFactorySwapScreen.r()).menuCursorPos -= 1);
         } else {
-            (*crate::gl!(sFactorySwapScreen)).menuCursorPos = 2;
+            crate::gl!((sFactorySwapScreen.r()).menuCursorPos = 2);
         }
     }
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i97 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i97 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i97].y = gl_v)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i98 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i98 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i98].y = gl_v)
     };
 }
-unsafe fn Swap_HighlightActionButton(actionId: u8) {
+fn Swap_HighlightActionButton(actionId: u8) {
     for i in 0..3u8 {
         if actionId == SWAPACTION_PKMN_FOR_SWAP {
-            (*gSprites.as_ptr())
-                [(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][i]]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][i])]
+                    .set_invisible(FALSE as u16)
+            );
             if i < 2 {
-                (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[1][i]]
-                    .set_invisible(1);
+                crate::gl!(
+                    gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[1][i])]
+                        .set_invisible(1)
+                );
             }
         } else if actionId == SWAPACTION_CANCEL {
             if i < 2 {
-                (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[1][i]]
-                    .set_invisible(FALSE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[1][i])]
+                        .set_invisible(FALSE as u16)
+                );
             }
-            (*gSprites.as_ptr())
-                [(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][i]]
-                .set_invisible(1);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][i])]
+                    .set_invisible(1)
+            );
         }
     }
 }
-unsafe fn Swap_HideActionButtonHighlights() {
+fn Swap_HideActionButtonHighlights() {
     for i in 0..3u8 {
-        (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).pkmnForSwapButtonSpriteIds[1][i]]
-            .set_invisible(1);
+        crate::gl!(
+            gSprites[crate::gl!((sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][i])]
+                .set_invisible(1)
+        );
         if i < 2 {
-            (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).cancelButtonSpriteIds[1][i]]
-                .set_invisible(1);
+            crate::gl!(
+                gSprites[crate::gl!((sFactorySwapScreen.r()).cancelButtonSpriteIds[1][i])]
+                    .set_invisible(1)
+            );
         }
     }
 }
-unsafe fn Swap_ShowMenuOptions() {
-    if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == TRUE {
-        (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen = FALSE;
+fn Swap_ShowMenuOptions() {
+    if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == TRUE {
+        crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen = FALSE);
     } else {
-        (*crate::gl!(sFactorySwapScreen)).menuCursorPos = 0;
+        crate::gl!((sFactorySwapScreen.r()).menuCursorPos = 0);
     }
     {
-        let gl_i99 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_i99 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i99].x = 176)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i100 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i100 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i100].y = gl_v)
     };
     {
-        let gl_i101 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_i101 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i101].x = 208)
     };
     {
-        let gl_v = (*crate::gl!(sFactorySwapScreen)).menuCursorPos as i16 * 16 + 112;
-        let gl_i102 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_v = crate::gl!((sFactorySwapScreen.r()).menuCursorPos) as i16 * 16 + 112;
+        let gl_i102 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i102].y = gl_v)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId]
-        .set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId]
-        .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
     Swap_PrintMenuOptions();
 }
-unsafe fn Swap_ShowYesNoOptions() {
-    (*crate::gl!(sFactorySwapScreen)).yesNoCursorPos = 0;
+fn Swap_ShowYesNoOptions() {
+    crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos = 0);
     {
-        let gl_i103 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_i103 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i103].x = 176)
     };
     {
-        let gl_i104 = (*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId;
+        let gl_i104 = crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId);
         crate::gl!(gSprites[gl_i104].y = 112)
     };
     {
-        let gl_i105 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_i105 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i105].x = 208)
     };
     {
-        let gl_i106 = (*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId;
+        let gl_i106 = crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId);
         crate::gl!(gSprites[gl_i106].y = 112)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId]
-        .set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId]
-        .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(FALSE as u16)
+    );
     Swap_PrintYesNoOptions();
 }
-unsafe fn Swap_ErasePopupMenu(windowId: u8) {
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor1SpriteId]
-        .set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).menuCursor2SpriteId]
-        .set_invisible(TRUE as u16);
+fn Swap_ErasePopupMenu(windowId: u8) {
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor1SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).menuCursor2SpriteId)]
+            .set_invisible(TRUE as u16)
+    );
     FillWindowPixelBuffer(windowId, 0);
     CopyWindowToVram(windowId, COPYWIN_GFX);
     ClearWindowTilemap(windowId);
 }
-unsafe fn Swap_EraseSpeciesWindow() {
+fn Swap_EraseSpeciesWindow() {
     PutWindowTilemap(SWAP_WIN_SPECIES);
     FillWindowPixelBuffer(SWAP_WIN_SPECIES, 0);
     CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
 }
-unsafe fn Swap_EraseSpeciesAtFadeWindow() {
+fn Swap_EraseSpeciesAtFadeWindow() {
     PutWindowTilemap(SWAP_WIN_SPECIES_AT_FADE);
     FillWindowPixelBuffer(SWAP_WIN_SPECIES_AT_FADE, 0);
     CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_GFX);
 }
-unsafe fn Swap_EraseActionFadeWindow() {
+fn Swap_EraseActionFadeWindow() {
     Swap_EraseSpeciesWindow();
     PutWindowTilemap(SWAP_WIN_ACTION_FADE);
     FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, 0);
     CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
 }
-unsafe fn Swap_PrintPkmnSwap() {
+fn Swap_PrintPkmnSwap() {
     FillWindowPixelBuffer(SWAP_WIN_TITLE, 17);
     AddTextPrinterParameterized(
         SWAP_WIN_TITLE,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_PkmnSwap).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_PkmnSwap),
         2,
         1,
         0,
@@ -3786,53 +4042,58 @@ unsafe fn Swap_PrintPkmnSwap() {
     );
     CopyWindowToVram(SWAP_WIN_TITLE, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintMonSpecies() {
+fn Swap_PrintMonSpecies() {
     let mut species: u16 = 0;
     let mut x: u8 = 0;
     FillWindowPixelBuffer(SWAP_WIN_SPECIES, 0);
-    if (*crate::gl!(sFactorySwapScreen)).cursorPos >= FRONTIER_PARTY_SIZE as u8 {
+    if crate::gl!((sFactorySwapScreen.r()).cursorPos) >= FRONTIER_PARTY_SIZE as u8 {
         CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
     } else {
-        let monId: u8 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-        if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+        let monId: u8 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+        if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
             species = GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         } else {
             species = GetMonData3(
-                crate::gl!(&raw gEnemyParty[monId]),
+                crate::gl!(&gEnemyParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         }
         StringCopy(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Rom::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
         );
-        x = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 86) as u8;
+        x = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+            86,
+        ) as u8;
         AddTextPrinterParameterized3(
             SWAP_WIN_SPECIES,
             FONT_NORMAL,
             x,
             1,
-            sSwapSpeciesNameTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sSwapSpeciesNameTextColors),
             0,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         );
         CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_FULL);
     }
 }
-unsafe fn Swap_PrintOnInfoWindow(str: *mut u8) {
+fn Swap_PrintOnInfoWindow(str: crate::global::Link<u8>) {
     FillWindowPixelBuffer(SWAP_WIN_INFO, 0);
     AddTextPrinterParameterized(SWAP_WIN_INFO, FONT_NORMAL, str, 2, 5, 0, None);
     CopyWindowToVram(SWAP_WIN_INFO, COPYWIN_GFX);
 }
-unsafe fn Swap_PrintMenuOptions() {
+fn Swap_PrintMenuOptions() {
     PutWindowTilemap(SWAP_WIN_OPTIONS);
     FillWindowPixelBuffer(SWAP_WIN_OPTIONS, 0);
     AddTextPrinterParameterized3(
@@ -3840,37 +4101,31 @@ unsafe fn Swap_PrintMenuOptions() {
         FONT_NORMAL,
         15,
         1,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Summary2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Summary2),
     );
     AddTextPrinterParameterized3(
         SWAP_WIN_OPTIONS,
         FONT_NORMAL,
         15,
         17,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Swap).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Swap),
     );
     AddTextPrinterParameterized3(
         SWAP_WIN_OPTIONS,
         FONT_NORMAL,
         15,
         33,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Rechoose).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Rechoose),
     );
     CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintYesNoOptions() {
+fn Swap_PrintYesNoOptions() {
     PutWindowTilemap(SWAP_WIN_YES_NO);
     FillWindowPixelBuffer(SWAP_WIN_YES_NO, 0);
     AddTextPrinterParameterized3(
@@ -3878,57 +4133,49 @@ unsafe fn Swap_PrintYesNoOptions() {
         FONT_NORMAL,
         7,
         1,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_Yes3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Yes3),
     );
     AddTextPrinterParameterized3(
         SWAP_WIN_YES_NO,
         FONT_NORMAL,
         7,
         17,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_No3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_No3),
     );
     CopyWindowToVram(SWAP_WIN_YES_NO, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintActionString(str: *mut u8, y: u32, windowId: u32) {
-    let x: i32 = GetStringRightAlignXOffset(FONT_SMALL as i32, str, 70);
+fn Swap_PrintActionString(str: crate::global::Link<u8>, y: u32, windowId: u32) {
+    let x: i32 = GetStringRightAlignXOffset(FONT_SMALL as i32, str.rom(), 70);
     AddTextPrinterParameterized3(
         windowId as u8,
         FONT_SMALL,
         x as u8,
         y as u8,
-        sSwapMenuOptionsTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sSwapMenuOptionsTextColors),
         0,
         str,
     );
 }
-unsafe fn Swap_PrintActionStrings() {
+fn Swap_PrintActionStrings() {
     FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, 0);
     'l1: {
-        let sw1: u8 = (*crate::gl!(sFactorySwapScreen)).inEnemyScreen;
+        let sw1: u8 = crate::gl!((sFactorySwapScreen.r()).inEnemyScreen);
         let mut fall = false;
         if sw1 == TRUE {
             fall = true;
             Swap_PrintActionString(
-                (*(&raw const crate::data::strings::gText_PkmnForSwap).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_PkmnForSwap),
                 0,
                 SWAP_WIN_ACTION_FADE as u32,
             );
         }
         if fall || sw1 == FALSE {
             Swap_PrintActionString(
-                (*(&raw const crate::data::strings::gText_Cancel3).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_Cancel3),
                 24,
                 SWAP_WIN_ACTION_FADE as u32,
             );
@@ -3937,26 +4184,22 @@ unsafe fn Swap_PrintActionStrings() {
     }
     CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintActionStrings2() {
+fn Swap_PrintActionStrings2() {
     FillWindowPixelBuffer(SWAP_WIN_OPTIONS, 0);
     'l1: {
-        let sw1: u8 = (*crate::gl!(sFactorySwapScreen)).inEnemyScreen;
+        let sw1: u8 = crate::gl!((sFactorySwapScreen.r()).inEnemyScreen);
         let mut fall = false;
         if sw1 == TRUE {
             fall = true;
             Swap_PrintActionString(
-                (*(&raw const crate::data::strings::gText_PkmnForSwap).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_PkmnForSwap),
                 8,
                 SWAP_WIN_OPTIONS as u32,
             );
         }
         if fall || sw1 == FALSE {
             Swap_PrintActionString(
-                (*(&raw const crate::data::strings::gText_Cancel3).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_Cancel3),
                 32,
                 SWAP_WIN_OPTIONS as u32,
             );
@@ -3965,14 +4208,12 @@ unsafe fn Swap_PrintActionStrings2() {
     }
     CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintOneActionString(which: u8) {
+fn Swap_PrintOneActionString(which: u8) {
     match which {
         0 => {
-            if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == TRUE {
                 Swap_PrintActionString(
-                    (*(&raw const crate::data::strings::gText_PkmnForSwap).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Link::table(&crate::data::strings::gText_PkmnForSwap),
                     8,
                     SWAP_WIN_OPTIONS as u32,
                 );
@@ -3980,9 +4221,7 @@ unsafe fn Swap_PrintOneActionString(which: u8) {
         }
         1 => {
             Swap_PrintActionString(
-                (*(&raw const crate::data::strings::gText_Cancel3).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_Cancel3),
                 32,
                 SWAP_WIN_OPTIONS as u32,
             );
@@ -3991,138 +4230,159 @@ unsafe fn Swap_PrintOneActionString(which: u8) {
     }
     CopyWindowToVram(SWAP_WIN_OPTIONS, COPYWIN_FULL);
 }
-unsafe fn Swap_PrintMonSpeciesAtFade() {
+fn Swap_PrintMonSpeciesAtFade() {
     let mut species: u16 = 0;
     let mut x: u8 = 0;
     let mut pal: CArray<u16, 5> = zeroed();
     CpuSet(
-        sSwapText_Pal.as_ptr().cast_mut() as *mut c_void,
-        pal.as_mut_ptr() as *mut c_void,
+        crate::global::Rom::of(&*sSwapText_Pal).link().cast(),
+        crate::global::Loan::items(&mut pal).cast(),
         4,
     );
-    if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen == 0 {
+    if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) == 0 {
         pal[4] = crate::gl!(gPlttBufferFaded[228]);
     } else {
-        pal[4] = (*crate::gl!(sFactorySwapScreen)).speciesNameColorBackup;
+        pal[4] = crate::gl!((sFactorySwapScreen.r()).speciesNameColorBackup);
     }
-    LoadPalette(pal.as_mut_ptr() as *mut c_void, 240, 10);
+    LoadPalette(crate::global::Loan::items(&mut pal).cast(), 240, 10);
     PutWindowTilemap(SWAP_WIN_SPECIES_AT_FADE);
     FillWindowPixelBuffer(SWAP_WIN_SPECIES_AT_FADE, 0);
-    if (*crate::gl!(sFactorySwapScreen)).cursorPos >= FRONTIER_PARTY_SIZE as u8 {
+    if crate::gl!((sFactorySwapScreen.r()).cursorPos) >= FRONTIER_PARTY_SIZE as u8 {
         CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_FULL);
     } else {
-        let monId: u8 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-        if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+        let monId: u8 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+        if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
             species = GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         } else {
             species = GetMonData3(
-                crate::gl!(&raw gEnemyParty[monId]),
+                crate::gl!(&gEnemyParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         }
         StringCopy(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Rom::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
         );
-        x = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 86) as u8;
+        x = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+            86,
+        ) as u8;
         AddTextPrinterParameterized3(
             SWAP_WIN_SPECIES_AT_FADE,
             FONT_NORMAL,
             x,
             1,
-            sSwapSpeciesNameTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sSwapSpeciesNameTextColors),
             0,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         );
         CopyWindowToVram(SWAP_WIN_SPECIES_AT_FADE, COPYWIN_FULL);
     }
 }
-unsafe fn Swap_PrintMonSpeciesForTransition() {
+fn Swap_PrintMonSpeciesForTransition() {
     let mut species: u16 = 0;
     let mut x: u8 = 0;
-    LoadPalette(sSwapText_Pal.as_ptr().cast_mut() as *mut c_void, 224, 10);
+    LoadPalette(
+        crate::global::Rom::of(&*sSwapText_Pal).link().cast(),
+        224,
+        10,
+    );
     CpuSet(
-        crate::gl!(&raw gPlttBufferUnfaded[240]) as *mut c_void,
-        crate::gl!(&raw gPlttBufferFaded[224]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[240])).cast(),
+        crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[224])).cast(),
         5,
     );
-    if (*crate::gl!(sFactorySwapScreen)).cursorPos >= FRONTIER_PARTY_SIZE as u8 {
+    if crate::gl!((sFactorySwapScreen.r()).cursorPos) >= FRONTIER_PARTY_SIZE as u8 {
         CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_GFX);
     } else {
-        let monId: u8 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-        if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+        let monId: u8 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+        if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
             species = GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         } else {
             species = GetMonData3(
-                crate::gl!(&raw gEnemyParty[monId]),
+                crate::gl!(&gEnemyParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         }
         StringCopy(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Rom::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
         );
-        x = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 86) as u8;
+        x = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+            86,
+        ) as u8;
         AddTextPrinterParameterized3(
             SWAP_WIN_SPECIES,
             FONT_NORMAL,
             x,
             1,
-            sSwapSpeciesNameTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sSwapSpeciesNameTextColors),
             0,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         );
         CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_FULL);
     }
 }
-unsafe fn Swap_PrintMonCategory() {
+fn Swap_PrintMonCategory() {
     let mut species: u16 = 0;
     let mut text: CArray<u8, 30> = zeroed();
     let mut x: u8 = 0;
-    let monId: u8 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
+    let monId: u8 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
     FillWindowPixelBuffer(SWAP_WIN_MON_CATEGORY, 0);
     if monId >= FRONTIER_PARTY_SIZE as u8 {
         CopyWindowToVram(SWAP_WIN_MON_CATEGORY, COPYWIN_GFX);
     } else {
         PutWindowTilemap(SWAP_WIN_MON_CATEGORY);
-        if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+        if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
             species = GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         } else {
             species = GetMonData3(
-                crate::gl!(&raw gEnemyParty[monId]),
+                crate::gl!(&gEnemyParty[monId]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
         }
         CopyMonCategoryText(
             SpeciesToNationalPokedexNum(species) as i32,
-            text.as_mut_ptr(),
+            crate::global::Loan::items(&mut text),
         );
-        x = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 118) as u8;
+        x = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::Loan::items(&mut text).rom(),
+            118,
+        ) as u8;
         AddTextPrinterParameterized(
             SWAP_WIN_MON_CATEGORY,
             FONT_NORMAL,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
             x,
             1,
             0,
@@ -4131,41 +4391,49 @@ unsafe fn Swap_PrintMonCategory() {
         CopyWindowToVram(SWAP_WIN_MON_CATEGORY, COPYWIN_GFX);
     }
 }
-unsafe fn Swap_InitActions(id: u8) {
-    if (*crate::gl!(sFactorySwapScreen)).fromSummaryScreen != TRUE {
+fn Swap_InitActions(id: u8) {
+    if crate::gl!((sFactorySwapScreen.r()).fromSummaryScreen) != TRUE {
         match id {
             SWAP_PLAYER_SCREEN => {
-                (*crate::gl!(sFactorySwapScreen)).inEnemyScreen = FALSE;
-                (*crate::gl!(sFactorySwapScreen)).cursorPos = 0;
-                (*crate::gl!(sFactorySwapScreen)).actionsCount = 4;
-                (*crate::gl!(sFactorySwapScreen)).actionsData =
-                    sSwap_PlayerScreenActions.as_ptr().cast_mut();
+                crate::gl!((sFactorySwapScreen.r()).inEnemyScreen = FALSE);
+                crate::gl!((sFactorySwapScreen.r()).cursorPos = 0);
+                crate::gl!((sFactorySwapScreen.r()).actionsCount = 4);
+                crate::gl!(
+                    (sFactorySwapScreen.r()).actionsData =
+                        crate::global::Link::first(&sSwap_PlayerScreenActions)
+                );
             }
             SWAP_ENEMY_SCREEN => {
-                (*crate::gl!(sFactorySwapScreen)).inEnemyScreen = TRUE;
-                (*crate::gl!(sFactorySwapScreen)).cursorPos = 0;
-                (*crate::gl!(sFactorySwapScreen)).actionsCount = 5;
-                (*crate::gl!(sFactorySwapScreen)).actionsData =
-                    sSwap_EnemyScreenActions.as_ptr().cast_mut();
+                crate::gl!((sFactorySwapScreen.r()).inEnemyScreen = TRUE);
+                crate::gl!((sFactorySwapScreen.r()).cursorPos = 0);
+                crate::gl!((sFactorySwapScreen.r()).actionsCount = 5);
+                crate::gl!(
+                    (sFactorySwapScreen.r()).actionsData =
+                        crate::global::Link::first(&sSwap_EnemyScreenActions)
+                );
             }
             _ => {}
         }
     }
 }
-unsafe fn Swap_RunMenuOptionFunc(taskId: u8) {
+fn Swap_RunMenuOptionFunc(taskId: u8) {
     crate::gl!(
         sSwap_CurrentOptionFunc =
-            sSwap_MenuOptionFuncs[(*crate::gl!(sFactorySwapScreen)).menuCursorPos]
+            sSwap_MenuOptionFuncs[crate::gl!((sFactorySwapScreen.r()).menuCursorPos)]
     );
-    (*sSwap_CurrentOptionFunc.as_ptr()).unwrap_unchecked()(taskId);
+    sSwap_CurrentOptionFunc
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(taskId);
 }
-pub(crate) unsafe fn Swap_OptionSwap(taskId: u8) {
+pub(crate) fn Swap_OptionSwap(taskId: u8) {
     CloseMonPic(
-        (*crate::gl!(sFactorySwapScreen)).monPic,
-        &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+        crate::gl!((sFactorySwapScreen.r()).monPic),
+        crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
         TRUE,
     );
-    (*crate::gl!(sFactorySwapScreen)).playerMonId = (*crate::gl!(sFactorySwapScreen)).cursorPos;
+    crate::gl!(
+        (sFactorySwapScreen.r()).playerMonId = crate::gl!((sFactorySwapScreen.r()).cursorPos)
+    );
     Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
     task_set(taskId, tState, 0);
     task_set_func(taskId, Some(Swap_Task_SwitchPartyScreen));
@@ -4174,10 +4442,10 @@ pub(crate) fn Swap_OptionSummary(taskId: u8) {
     task_set(taskId, tState, STATE_SUMMARY_FADE);
     task_set_func(taskId, Some(Swap_Task_OpenSummaryScreen));
 }
-pub(crate) unsafe fn Swap_OptionRechoose(taskId: u8) {
+pub(crate) fn Swap_OptionRechoose(taskId: u8) {
     CloseMonPic(
-        (*crate::gl!(sFactorySwapScreen)).monPic,
-        &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+        crate::gl!((sFactorySwapScreen.r()).monPic),
+        crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
         TRUE,
     );
     Swap_ErasePopupMenu(SWAP_WIN_OPTIONS);
@@ -4195,14 +4463,15 @@ pub(crate) unsafe fn Swap_OptionRechoose(taskId: u8) {
     task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
 }
-unsafe fn Swap_RunActionFunc(taskId: u8) {
+fn Swap_RunActionFunc(taskId: u8) {
     crate::gl!(
-        sSwap_CurrentOptionFunc = (*(*crate::gl!(sFactorySwapScreen))
-            .actionsData
-            .at((*crate::gl!(sFactorySwapScreen)).cursorPos))
+        sSwap_CurrentOptionFunc = (*crate::gl!((sFactorySwapScreen.r()).actionsData)
+            .at(crate::gl!((sFactorySwapScreen.r()).cursorPos)))
         .func
     );
-    (*sSwap_CurrentOptionFunc.as_ptr()).unwrap_unchecked()(taskId);
+    sSwap_CurrentOptionFunc
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(taskId);
 }
 pub(crate) fn Swap_ActionCancel(taskId: u8) {
     task_set(
@@ -4234,8 +4503,8 @@ pub(crate) fn Swap_ActionPkmnForSwap(taskId: u8) {
     task_set(taskId, tState, 0);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionOut));
 }
-pub(crate) unsafe fn Swap_ActionMon(taskId: u8) {
-    if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+pub(crate) fn Swap_ActionMon(taskId: u8) {
+    if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
         task_set(
             taskId,
             tFollowUpTaskPtrHi,
@@ -4247,10 +4516,10 @@ pub(crate) unsafe fn Swap_ActionMon(taskId: u8) {
             Swap_Task_HandleMenu as *const () as usize as u32 as i16,
         );
         task_set(taskId, tFollowUpTaskState, STATE_MENU_INIT);
-    } else if Swap_AlreadyHasSameSpecies((*crate::gl!(sFactorySwapScreen)).cursorPos) == TRUE {
+    } else if Swap_AlreadyHasSameSpecies(crate::gl!((sFactorySwapScreen.r()).cursorPos)) == TRUE {
         OpenMonPic(
-            &raw mut (*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId,
-            &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+            crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPic.bgSpriteId)),
+            crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
             TRUE,
         );
         task_set(taskId, tState, 0);
@@ -4273,9 +4542,13 @@ pub(crate) unsafe fn Swap_ActionMon(taskId: u8) {
     task_set(taskId, tState, 0);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionOut));
 }
-unsafe fn OpenMonPic(spriteId: *mut u8, animating: *mut u8, swapScreen: u8) {
+fn OpenMonPic(
+    mut spriteId: crate::global::Loan<'_, u8>,
+    mut animating: crate::global::Loan<'_, u8>,
+    swapScreen: u8,
+) {
     *spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Swap_MonPicBgAnim).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Swap_MonPicBgAnim),
         120,
         64,
         1,
@@ -4291,71 +4564,73 @@ unsafe fn OpenMonPic(spriteId: *mut u8, animating: *mut u8, swapScreen: u8) {
     };
     *animating = TRUE;
 }
-unsafe fn Swap_ShowSummaryMonSprite() {
-    (*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Swap_MonPicBgAnim).cast_mut(),
-        120,
-        64,
-        1,
+fn Swap_ShowSummaryMonSprite() {
+    crate::gl!(
+        (sFactorySwapScreen.r()).monPic.bgSpriteId = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Swap_MonPicBgAnim),
+            120,
+            64,
+            1,
+        )
     );
     StartSpriteAffineAnim(
         {
-            let gl_i110 = (*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId;
-            crate::gl!(&raw gSprites[gl_i110])
+            let gl_i110 = crate::gl!((sFactorySwapScreen.r()).monPic.bgSpriteId);
+            crate::gl!(&gSprites[gl_i110])
         },
         2,
     );
-    let mon: *mut Pokemon = {
-        let gl_i111 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-        crate::gl!(&raw gPlayerParty[gl_i111])
+    let mon: &crate::global::Global<Pokemon> = {
+        let gl_i111 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+        crate::gl!(&gPlayerParty[gl_i111])
     };
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId =
-        CreateMonPicSprite_HandleDeoxys(species, personality, otId, TRUE, 88, 32, 15, TAG_NONE)
-            as u8;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    crate::gl!(
+        (sFactorySwapScreen.r()).monPic.monSpriteId =
+            CreateMonPicSprite_HandleDeoxys(species, personality, otId, TRUE, 88, 32, 15, TAG_NONE)
+                as u8
+    );
     {
-        let gl_i112 = (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId;
+        let gl_i112 = crate::gl!((sFactorySwapScreen.r()).monPic.monSpriteId);
         crate::gl!(gSprites[gl_i112].centerToCornerVecX = 0)
     };
     {
-        let gl_i113 = (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId;
+        let gl_i113 = crate::gl!((sFactorySwapScreen.r()).monPic.monSpriteId);
         crate::gl!(gSprites[gl_i113].centerToCornerVecY = 0)
     };
-    (*gSprites.as_ptr())[(*crate::gl!(sFactorySwapScreen)).monPic.bgSpriteId]
-        .set_invisible(TRUE as u16);
+    crate::gl!(
+        gSprites[crate::gl!((sFactorySwapScreen.r()).monPic.bgSpriteId)].set_invisible(TRUE as u16)
+    );
 }
-unsafe fn CloseMonPic(pic: FactoryMonPic, animating: *mut u8, swapScreen: u8) {
+fn CloseMonPic(pic: FactoryMonPic, mut animating: crate::global::Loan<'_, u8>, swapScreen: u8) {
     FreeAndDestroyMonPicSprite(pic.monSpriteId as u16);
     let taskId: u8 = CreateTask(Some(Task_CloseMonPic), 1);
     task_set(taskId, tIsSwapScreen, swapScreen as i16);
     task_set(taskId, tSpriteId, pic.bgSpriteId as i16);
-    task_func(taskId).unwrap_unchecked()(taskId);
+    task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
     *animating = TRUE;
 }
-unsafe fn HideMonPic(pic: FactoryMonPic, animating: *mut u8) {
+fn HideMonPic(pic: FactoryMonPic, mut animating: crate::global::Loan<'_, u8>) {
     FreeAndDestroyMonPicSprite(pic.monSpriteId as u16);
-    FreeOamMatrix((*gSprites.as_ptr())[pic.bgSpriteId].oam.matrixNum() as u8);
+    FreeOamMatrix(crate::gl!(gSprites[pic.bgSpriteId].oam.matrixNum()) as u8);
     DestroySprite({
         let gl_i114 = pic.bgSpriteId;
-        crate::gl!(&raw gSprites[gl_i114])
+        crate::gl!(&gSprites[gl_i114])
     });
     *animating = FALSE;
 }
-pub(crate) unsafe fn Swap_TaskCantHaveSameMons(taskId: u8) {
-    if (*crate::gl!(sFactorySwapScreen)).monPicAnimating == TRUE {
+pub(crate) fn Swap_TaskCantHaveSameMons(taskId: u8) {
+    if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
     match task_get(taskId, tState) {
         0 => {
-            Swap_PrintOnInfoWindow(
-                (*(&raw const crate::data::strings::gText_SamePkmnInPartyAlready)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
-            (*crate::gl!(sFactorySwapScreen)).monSwapped = FALSE;
+            Swap_PrintOnInfoWindow(crate::global::Link::table(
+                &crate::data::strings::gText_SamePkmnInPartyAlready,
+            ));
+            crate::gl!((sFactorySwapScreen.r()).monSwapped = FALSE);
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         1 => {
@@ -4364,51 +4639,48 @@ pub(crate) unsafe fn Swap_TaskCantHaveSameMons(taskId: u8) {
             {
                 PlaySE(SE_SELECT);
                 CloseMonPic(
-                    (*crate::gl!(sFactorySwapScreen)).monPic,
-                    &raw mut (*crate::gl!(sFactorySwapScreen)).monPicAnimating,
+                    crate::gl!((sFactorySwapScreen.r()).monPic),
+                    crate::global::Loan::to(crate::gl!(&(sFactorySwapScreen.r()).monPicAnimating)),
                     TRUE,
                 );
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
         }
         2 => {
-            if (*crate::gl!(sFactorySwapScreen)).monPicAnimating != TRUE {
+            if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) != TRUE {
                 FillWindowPixelBuffer(SWAP_WIN_ACTION_FADE, 0);
                 CopyWindowToVram(SWAP_WIN_ACTION_FADE, COPYWIN_GFX);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
         }
         3 => {
-            Swap_PrintOnInfoWindow(
-                (*(&raw const crate::data::strings::gText_SelectPkmnToAccept)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            Swap_PrintOnInfoWindow(crate::global::Link::table(
+                &crate::data::strings::gText_SelectPkmnToAccept,
+            ));
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         4 => {
             Swap_PrintMonSpeciesForTransition();
             Swap_EraseSpeciesAtFadeWindow();
-            (*crate::gl!(sFactorySwapScreen)).fadeSpeciesNameActive = TRUE;
+            crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = TRUE);
             task_set(taskId, tState, task_get(taskId, tFollowUpTaskState));
             task_set_func(taskId, Some(Swap_Task_HandleChooseMons));
         }
         _ => {}
     }
 }
-unsafe fn Swap_AlreadyHasSameSpecies(monId: u8) -> u8 {
+fn Swap_AlreadyHasSameSpecies(monId: u8) -> u8 {
     let species: u16 = GetMonData3(
-        crate::gl!(&raw gEnemyParty[monId]),
+        crate::gl!(&gEnemyParty[monId]),
         MON_DATA_SPECIES,
-        null_mut(),
+        crate::global::Link::NULL,
     ) as u16;
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
-        if i != (*crate::gl!(sFactorySwapScreen)).playerMonId
+        if i != crate::gl!((sFactorySwapScreen.r()).playerMonId)
             && GetMonData3(
-                crate::gl!(&raw gPlayerParty[i]),
+                crate::gl!(&gPlayerParty[i]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16
                 == species
         {
@@ -4417,43 +4689,45 @@ unsafe fn Swap_AlreadyHasSameSpecies(monId: u8) -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn SpriteCB_OpenMonPic(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_OpenMonPic(sprite: &crate::global::Global<Sprite>) {
     let mut taskId: u8 = 0;
-    if (*sprite).affineAnimEnded() != 0 {
-        (*sprite).set_invisible(TRUE as u16);
+    if crate::gl!(sprite.affineAnimEnded()) != 0 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
         taskId = CreateTask(Some(Task_OpenMonPic), 1);
-        task_set(taskId, 7, (*sprite).data[7]);
-        task_func(taskId).unwrap_unchecked()(taskId);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        task_set(taskId, 7, crate::gl!(sprite.data[7]));
+        task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_CloseMonPic(sprite: *mut Sprite) {
-    if (*sprite).affineAnimEnded() != 0 {
-        FreeOamMatrix((*sprite).oam.matrixNum() as u8);
-        if (*sprite).data[sIsSwapScreen] == TRUE as i16 {
-            (*crate::gl!(sFactorySwapScreen)).monPicAnimating = FALSE;
+pub(crate) fn SpriteCB_CloseMonPic(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.affineAnimEnded()) != 0 {
+        FreeOamMatrix(crate::gl!(sprite.oam.matrixNum()) as u8);
+        if crate::gl!(sprite.data[sIsSwapScreen]) == TRUE as i16 {
+            crate::gl!((sFactorySwapScreen.r()).monPicAnimating = FALSE);
         } else {
             Select_SetMonPicAnimating(FALSE);
         }
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn Task_OpenMonPic(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_OpenMonPic(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[tWinLeft] = 88;
-            (*task).data[tWinRight] = 152;
-            (*task).data[tWinTop] = 64;
-            (*task).data[tWinBottom] = 65;
+            crate::gl!(task.data[tWinLeft] = 88);
+            crate::gl!(task.data[tWinRight] = 152);
+            crate::gl!(task.data[tWinTop] = 64);
+            crate::gl!(task.data[tWinBottom] = 65);
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
             SetGpuReg(
                 REG_OFFSET_WIN0H,
-                ((*task).data[tWinLeft] as u16) << 8 | (*task).data[tWinRight] as u16,
+                (crate::gl!(task.data[tWinLeft]) as u16) << 8
+                    | crate::gl!(task.data[tWinRight]) as u16,
             );
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
             SetGpuReg(REG_OFFSET_WININ, 63);
             SetGpuReg(REG_OFFSET_WINOUT, 55);
@@ -4464,17 +4738,18 @@ pub(crate) unsafe fn Task_OpenMonPic(taskId: u8) {
             SetGpuReg(REG_OFFSET_BLDALPHA, 1035);
         }
         2 => {
-            (*task).data[tWinTop] -= 4;
-            (*task).data[tWinBottom] += 4;
-            if (*task).data[tWinTop] <= 32 || (*task).data[tWinBottom] >= 96 {
-                (*task).data[tWinTop] = 32;
-                (*task).data[tWinBottom] = 96;
+            crate::gl!(task.data[tWinTop] -= 4);
+            crate::gl!(task.data[tWinBottom] += 4);
+            if crate::gl!(task.data[tWinTop]) <= 32 || crate::gl!(task.data[tWinBottom]) >= 96 {
+                crate::gl!(task.data[tWinTop] = 32);
+                crate::gl!(task.data[tWinBottom] = 96);
             }
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
-            if (*task).data[tWinTop] != 32 {
+            if crate::gl!(task.data[tWinTop]) != 32 {
                 return;
             }
         }
@@ -4488,59 +4763,62 @@ pub(crate) unsafe fn Task_OpenMonPic(taskId: u8) {
             return;
         }
     }
-    (*task).data[tState] += 1;
+    crate::gl!(task.data[tState] += 1);
 }
-pub(crate) unsafe fn Task_CloseMonPic(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_CloseMonPic(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[tWinLeft] = 88;
-            (*task).data[tWinRight] = 152;
-            (*task).data[tWinTop] = 32;
-            (*task).data[tWinBottom] = 96;
+            crate::gl!(task.data[tWinLeft] = 88);
+            crate::gl!(task.data[tWinRight] = 152);
+            crate::gl!(task.data[tWinTop] = 32);
+            crate::gl!(task.data[tWinBottom] = 96);
             SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
             SetGpuReg(
                 REG_OFFSET_WIN0H,
-                ((*task).data[tWinLeft] as u16) << 8 | (*task).data[tWinRight] as u16,
+                (crate::gl!(task.data[tWinLeft]) as u16) << 8
+                    | crate::gl!(task.data[tWinRight]) as u16,
             );
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
             SetGpuReg(REG_OFFSET_WININ, 63);
             SetGpuReg(REG_OFFSET_WINOUT, 55);
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
-            (*task).data[tWinTop] += 4;
-            (*task).data[tWinBottom] -= 4;
-            if (*task).data[tWinTop] >= 64 || (*task).data[tWinBottom] <= 65 {
-                (*task).data[tWinTop] = 64;
-                (*task).data[tWinBottom] = 65;
+            crate::gl!(task.data[tWinTop] += 4);
+            crate::gl!(task.data[tWinBottom] -= 4);
+            if crate::gl!(task.data[tWinTop]) >= 64 || crate::gl!(task.data[tWinBottom]) <= 65 {
+                crate::gl!(task.data[tWinTop] = 64);
+                crate::gl!(task.data[tWinBottom] = 65);
             }
             SetGpuReg(
                 REG_OFFSET_WIN0V,
-                ((*task).data[tWinTop] as u16) << 8 | (*task).data[tWinBottom] as u16,
+                (crate::gl!(task.data[tWinTop]) as u16) << 8
+                    | crate::gl!(task.data[tWinBottom]) as u16,
             );
-            if (*task).data[tWinTop] == 64 {
-                (*task).data[tState] += 1;
+            if crate::gl!(task.data[tWinTop]) == 64 {
+                crate::gl!(task.data[tState] += 1);
             }
         }
         _ => {
             HideBg(3);
             {
-                let gl_i115 = (*task).data[tSpriteId];
-                crate::gl!(gSprites[gl_i115].data[7] = (*task).data[7])
+                let gl_i115 = crate::gl!(task.data[tSpriteId]);
+                crate::gl!(gSprites[gl_i115].data[7] = crate::gl!(task.data[7]))
             };
-            (*gSprites.as_ptr())[(*task).data[tSpriteId]].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[crate::gl!(task.data[tSpriteId])].set_invisible(FALSE as u16));
             {
-                let gl_i116 = (*task).data[tSpriteId];
+                let gl_i116 = crate::gl!(task.data[tSpriteId]);
                 crate::gl!(gSprites[gl_i116].callback = Some(SpriteCB_CloseMonPic))
             };
             StartSpriteAffineAnim(
                 {
-                    let gl_i117 = (*task).data[tSpriteId];
-                    crate::gl!(&raw gSprites[gl_i117])
+                    let gl_i117 = crate::gl!(task.data[tSpriteId]);
+                    crate::gl!(&gSprites[gl_i117])
                 },
                 1,
             );
@@ -4549,32 +4827,34 @@ pub(crate) unsafe fn Task_CloseMonPic(taskId: u8) {
         }
     }
 }
-unsafe fn Swap_CreateMonSprite() {
-    let mut mon: *mut Pokemon = null_mut();
-    if (*crate::gl!(sFactorySwapScreen)).inEnemyScreen == 0 {
+fn Swap_CreateMonSprite() {
+    let mut mon: &crate::global::Global<Pokemon> = crate::global::nothing();
+    if crate::gl!((sFactorySwapScreen.r()).inEnemyScreen) == 0 {
         mon = {
-            let gl_i118 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-            crate::gl!(&raw gPlayerParty[gl_i118])
+            let gl_i118 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+            crate::gl!(&gPlayerParty[gl_i118])
         };
     } else {
         mon = {
-            let gl_i119 = (*crate::gl!(sFactorySwapScreen)).cursorPos;
-            crate::gl!(&raw gEnemyParty[gl_i119])
+            let gl_i119 = crate::gl!((sFactorySwapScreen.r()).cursorPos);
+            crate::gl!(&gEnemyParty[gl_i119])
         };
     }
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId =
-        CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE)
-            as u8;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    crate::gl!(
+        (sFactorySwapScreen.r()).monPic.monSpriteId =
+            CreateMonPicSprite_HandleDeoxys(species, otId, personality, TRUE, 88, 32, 15, TAG_NONE)
+                as u8
+    );
     {
-        let gl_i120 = (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId;
+        let gl_i120 = crate::gl!((sFactorySwapScreen.r()).monPic.monSpriteId);
         crate::gl!(gSprites[gl_i120].centerToCornerVecX = 0)
     };
     {
-        let gl_i121 = (*crate::gl!(sFactorySwapScreen)).monPic.monSpriteId;
+        let gl_i121 = crate::gl!((sFactorySwapScreen.r()).monPic.monSpriteId);
         crate::gl!(gSprites[gl_i121].centerToCornerVecY = 0)
     };
-    (*crate::gl!(sFactorySwapScreen)).monPicAnimating = FALSE;
+    crate::gl!((sFactorySwapScreen.r()).monPicAnimating = FALSE);
 }

@@ -17,12 +17,16 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetVBlankCallback, gKeyRepeatStartDelay};
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
 use crate::bg::{CopyToBgTilemapBufferRect, LoadBgTilemap, LoadBgTiles};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -55,6 +59,10 @@ use crate::pokemon::{
 use crate::scanline_effect::ScanlineEffect_InitHBlankDmaTransfer;
 use crate::scanline_effect::gScanlineEffect;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeSpritePaletteByTag,
@@ -68,6 +76,7 @@ use crate::text::{DeactivateAllTextPrinters, RunTextPrinters};
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx, rbox_fill_rectangle};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers,
     PutWindowTilemap,
@@ -75,89 +84,43 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const sSpeed: usize = 0;
@@ -169,10 +132,10 @@ const sTargetX: usize = 1;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct UsePokeblockSession {
-    pub callback: Option<unsafe fn()>,
-    pub exitCallback: Option<unsafe fn()>,
-    pub pokeblock: *mut Pokeblock,
-    pub mon: *mut Pokemon,
+    pub callback: Option<fn()>,
+    pub exitCallback: Option<fn()>,
+    pub pokeblock: crate::global::Link<Pokeblock>,
+    pub mon: crate::global::Link<Pokemon>,
     pub stringBuffer: CArray<u8, 64>,
     pub mainState: u8,
     pub unused1: u8,
@@ -187,11 +150,14 @@ pub struct UsePokeblockSession {
     pub pokeblockStatBoosts: CArray<i16, 5>,
     pub numSelections: u8,
     pub curSelection: u8,
-    pub loadNewSelection: Option<unsafe fn() -> u8>,
+    pub loadNewSelection: Option<fn() -> u8>,
     pub helperState: u8,
     pub unused3: u8,
     pub natureText: CArray<u8, 34>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UsePokeblockSession {}
 
 unsafe impl Sync for UsePokeblockSession {}
 
@@ -209,9 +175,9 @@ pub struct UsePokeblockMenu {
     pub curMonSpriteId: u8,
     pub curMonPalette: u16,
     pub curMonSheet: u16,
-    pub curMonTileStart: *mut u8,
-    pub sparkles: CArray<*mut Sprite, 10>,
-    pub condition: CArray<*mut Sprite, 2>,
+    pub curMonTileStart: crate::global::Link<u8>,
+    pub sparkles: CArray<crate::global::Link<Sprite>, 10>,
+    pub condition: CArray<crate::global::Link<Sprite>, 2>,
     pub toLoadSelection: u8,
     pub locationStrings: CArray<CArray<u8, 24>, 3>,
     pub monNameStrings: CArray<CArray<u8, 64>, 3>,
@@ -225,6 +191,9 @@ pub struct UsePokeblockMenu {
     pub info: UsePokeblockSession,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UsePokeblockMenu {}
+
 unsafe impl Sync for UsePokeblockMenu {}
 
 /// `struct UsePokeblockMenuPokemon`
@@ -235,6 +204,9 @@ pub struct UsePokeblockMenuPokemon {
     pub monId: u8,
     pub data: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UsePokeblockMenuPokemon {}
 
 unsafe impl Sync for UsePokeblockMenuPokemon {}
 
@@ -312,7 +284,7 @@ const WIN_TEXT: u8 = 2;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::use_pokeblock::sBgTemplates).cast());
-static sConditionNames: Table<CArray<*mut u8, 5>> =
+static sConditionNames: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::use_pokeblock::sConditionNames).cast());
 static sConditionToFlavor: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::use_pokeblock::sConditionToFlavor).cast());
@@ -346,235 +318,216 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 4>> =
     Table((&raw const crate::data::use_pokeblock::sWindowTemplates).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sInfo: crate::global::Global<*mut UsePokeblockSession> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sInfo: crate::global::Slot<UsePokeblockSession> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sExitCallback: crate::global::Global<Option<unsafe fn()>> =
+pub(crate) static sExitCallback: crate::global::Global<Option<fn()>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokeblock: crate::global::Global<*mut Pokeblock> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokeblock: crate::global::Slot<Pokeblock> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPokeblockMonId: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPokeblockGain: crate::global::Global<i16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sGraph_Tilemap: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sGraph_Tilemap: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sGraph_Gfx: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sGraph_Gfx: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMonFrame_TilemapPtr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMonFrame_TilemapPtr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMenu: crate::global::Global<*mut UsePokeblockMenu> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sMenu: crate::global::Slot<UsePokeblockMenu> = crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn ChooseMonToGivePokeblock(pokeblock: *mut Pokeblock, callback: Option<unsafe fn()>) {
-    crate::gl!(sMenu = AllocZeroed(32876) as *mut UsePokeblockMenu);
-    crate::gl!(sInfo = &raw mut (*crate::gl!(sMenu)).info);
-    (*crate::gl!(sInfo)).pokeblock = pokeblock;
-    (*crate::gl!(sInfo)).exitCallback = callback;
+pub fn ChooseMonToGivePokeblock(pokeblock: crate::global::Ref<Pokeblock>, callback: Option<fn()>) {
+    sMenu.alloc_zeroed(32876);
+    sInfo.point_at(crate::gl!(&(sMenu.r()).info));
+    crate::gl!((sInfo.r()).pokeblock = crate::global::Loan::to(pokeblock));
+    crate::gl!((sInfo.r()).exitCallback = callback);
     SetUsePokeblockCallback(Some(LoadUsePokeblockMenu));
     SetMainCallback2(Some(CB2_UsePokeblockMenu));
 }
-pub(crate) unsafe fn CB2_ReturnAndChooseMonToGivePokeblock() {
-    crate::gl!(sMenu = AllocZeroed(32876) as *mut UsePokeblockMenu);
-    crate::gl!(sInfo = &raw mut (*crate::gl!(sMenu)).info);
-    (*crate::gl!(sInfo)).pokeblock = crate::gl!(sPokeblock);
-    (*crate::gl!(sInfo)).exitCallback = crate::gl!(sExitCallback);
+pub(crate) fn CB2_ReturnAndChooseMonToGivePokeblock() {
+    sMenu.alloc_zeroed(32876);
+    sInfo.point_at(crate::gl!(&(sMenu.r()).info));
+    crate::gl!((sInfo.r()).pokeblock = sPokeblock.link());
+    crate::gl!((sInfo.r()).exitCallback = crate::gl!(sExitCallback));
     gPokeblockMonId.set(GetSelectionIdFromPartyId(gPokeblockMonId.get()));
-    (*crate::gl!(sInfo)).monInTopHalf = (if gPokeblockMonId.get() <= 3 {
-        FALSE as i32
-    } else {
-        TRUE as i32
-    }) as u8;
+    crate::gl!(
+        (sInfo.r()).monInTopHalf = (if gPokeblockMonId.get() <= 3 {
+            FALSE as i32
+        } else {
+            TRUE as i32
+        }) as u8
+    );
     SetUsePokeblockCallback(Some(LoadUsePokeblockMenu));
     SetMainCallback2(Some(CB2_ReturnToUsePokeblockMenu));
 }
-pub(crate) unsafe fn CB2_ReturnToUsePokeblockMenu() {
-    (*crate::gl!(sInfo)).callback.unwrap_unchecked()();
+pub(crate) fn CB2_ReturnToUsePokeblockMenu() {
+    crate::gl!((sInfo.r()).callback).unwrap_or_else(|| crate::c::missing())();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
-    if (*crate::gl!(sInfo)).callback == Some(ShowUsePokeblockMenu as unsafe fn()) {
-        (*crate::gl!(sInfo)).mainState = 0;
+    if crate::gl!((sInfo.r()).callback) == Some(ShowUsePokeblockMenu as fn()) {
+        crate::gl!((sInfo.r()).mainState = 0);
         SetMainCallback2(Some(CB2_ShowUsePokeblockMenuForResults));
     }
 }
-pub(crate) unsafe fn CB2_ShowUsePokeblockMenuForResults() {
+pub(crate) fn CB2_ShowUsePokeblockMenuForResults() {
     ShowUsePokeblockMenuForResults();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn CB2_UsePokeblockMenu() {
-    (*crate::gl!(sInfo)).callback.unwrap_unchecked()();
+pub(crate) fn CB2_UsePokeblockMenu() {
+    crate::gl!((sInfo.r()).callback).unwrap_or_else(|| crate::c::missing())();
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB_UsePokeblockMenu() {
+pub(crate) fn VBlankCB_UsePokeblockMenu() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
-    ConditionGraph_Draw(&raw mut (*crate::gl!(sMenu)).graph);
+    ConditionGraph_Draw(crate::gl!(&(sMenu.r()).graph));
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-unsafe fn SetUsePokeblockCallback(func: Option<unsafe fn()>) {
-    (*crate::gl!(sInfo)).callback = func;
-    (*crate::gl!(sInfo)).mainState = 0;
+fn SetUsePokeblockCallback(func: Option<fn()>) {
+    crate::gl!((sInfo.r()).callback = func);
+    crate::gl!((sInfo.r()).mainState = 0);
 }
-pub(crate) unsafe fn LoadUsePokeblockMenu() {
-    match (*crate::gl!(sInfo)).mainState {
+pub(crate) fn LoadUsePokeblockMenu() {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
-            (*crate::gl!(sMenu)).curMonSpriteId = SPRITE_NONE;
-            ConditionGraph_Init(&raw mut (*crate::gl!(sMenu)).graph);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sMenu.r()).curMonSpriteId = SPRITE_NONE);
+            ConditionGraph_Init(crate::gl!(&(sMenu.r()).graph));
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         1 => {
             ResetSpriteData();
             FreeAllSpritePalettes();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         2 => {
             SetVBlankCallback(None);
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        VRAM as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                         0x5006000,
                     );
                 }
             }
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         3 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 4);
-            InitWindows(sWindowTemplates.as_ptr().cast_mut());
+            InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 4);
+            InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
             DeactivateAllTextPrinters();
             LoadUserWindowBorderGfx(0, 0x97, 224);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         4 => {
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         5 => {
             if LoadConditionTitle() == 0 {
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         6 => {
             gKeyRepeatStartDelay.set(20);
             LoadPartyInfo();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         7 => {
             if LoadUsePokeblockMenuGfx() == 0 {
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         8 => {
             UpdateMonPic(0);
             LoadAndCreateSelectionIcons();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         9 => {
-            if MoveConditionMonOnscreen(&raw mut (*crate::gl!(sMenu)).curMonXOffset) == 0 {
-                (*crate::gl!(sInfo)).mainState += 1;
+            if MoveConditionMonOnscreen(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).curMonXOffset
+            ))) == 0
+            {
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         10 => {
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         11 => {
             ConditionGraph_CalcPositions(
-                (*crate::gl!(sMenu)).graph.conditions[0].as_mut_ptr(),
-                (*crate::gl!(sMenu)).graph.savedPositions[0].as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.conditions[0][0])),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[0][0])),
             );
-            ConditionGraph_InitResetScanline(&raw mut (*crate::gl!(sMenu)).graph);
-            (*crate::gl!(sInfo)).mainState += 1;
+            ConditionGraph_InitResetScanline(crate::gl!(&(sMenu.r()).graph));
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         12 => {
-            if ConditionGraph_ResetScanline(&raw mut (*crate::gl!(sMenu)).graph) == 0 {
+            if ConditionGraph_ResetScanline(crate::gl!(&(sMenu.r()).graph)) == 0 {
                 ConditionGraph_SetNewPositions(
-                    &raw mut (*crate::gl!(sMenu)).graph,
-                    (*crate::gl!(sMenu)).graph.savedPositions[0].as_mut_ptr(),
-                    (*crate::gl!(sMenu)).graph.savedPositions[0].as_mut_ptr(),
+                    crate::gl!(&(sMenu.r()).graph),
+                    crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[0][0])),
+                    crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[0][0])),
                 );
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         13 => {
-            ConditionGraph_Update(&raw mut (*crate::gl!(sMenu)).graph);
-            (*crate::gl!(sInfo)).mainState += 1;
+            ConditionGraph_Update(crate::gl!(&(sMenu.r()).graph));
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         14 => {
             PutWindowTilemap(WIN_NAME);
             PutWindowTilemap(WIN_NATURE);
             UpdateMonInfoText(0, TRUE);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         15 => {
             SetUsePokeblockCallback(Some(ShowUsePokeblockMenu));
@@ -582,8 +535,8 @@ pub(crate) unsafe fn LoadUsePokeblockMenu() {
         _ => {}
     }
 }
-pub(crate) unsafe fn ShowUsePokeblockMenu() {
-    match (*crate::gl!(sInfo)).mainState {
+pub(crate) fn ShowUsePokeblockMenu() {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
             SetVBlankCallback(Some(VBlankCB_UsePokeblockMenu));
@@ -591,18 +544,20 @@ pub(crate) unsafe fn ShowUsePokeblockMenu() {
             ShowBg(1);
             ShowBg(3);
             ShowBg(2);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
-        1 if (*gPaletteFade.as_ptr()).active() == 0 => {
-            ResetConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-            if (*crate::gl!(sMenu)).info.curSelection as i32
-                != (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+        1 if crate::gl!(gPaletteFade.active()) == 0 => {
+            ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
+            if crate::gl!((sMenu.r()).info.curSelection) as i32
+                != crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
             {
                 let numSparkles: u8 =
-                    (*crate::gl!(sMenu)).numSparkles[(*crate::gl!(sMenu)).curLoadId];
+                    crate::gl!((sMenu.r()).numSparkles[crate::gl!((sMenu.r()).curLoadId)]);
                 CreateConditionSparkleSprites(
-                    (*crate::gl!(sMenu)).sparkles.as_mut_ptr(),
-                    (*crate::gl!(sMenu)).curMonSpriteId,
+                    crate::global::Loan::to(crate::gl!(&(sMenu.r()).sparkles[0])),
+                    crate::gl!((sMenu.r()).curMonSpriteId),
                     numSparkles,
                 );
             }
@@ -611,41 +566,43 @@ pub(crate) unsafe fn ShowUsePokeblockMenu() {
         _ => {}
     }
 }
-pub(crate) unsafe fn UsePokeblockMenu() {
+pub(crate) fn UsePokeblockMenu() {
     let mut loading: u8 = 0;
-    match (*crate::gl!(sInfo)).mainState {
+    match crate::gl!((sInfo.r()).mainState) {
         STATE_HANDLE_INPUT => {
             if crate::gl!(gMain.heldKeys) as i32 & DPAD_UP != 0 {
                 PlaySE(SE_SELECT);
                 UpdateSelection(TRUE);
-                DestroyConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-                (*crate::gl!(sInfo)).mainState = STATE_UPDATE_SELECTION;
+                DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                    &(sMenu.r()).sparkles[0]
+                )));
+                crate::gl!((sInfo.r()).mainState = STATE_UPDATE_SELECTION);
             } else if crate::gl!(gMain.heldKeys) as i32 & DPAD_DOWN != 0 {
                 PlaySE(SE_SELECT);
                 UpdateSelection(FALSE);
-                DestroyConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-                (*crate::gl!(sInfo)).mainState = STATE_UPDATE_SELECTION;
+                DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                    &(sMenu.r()).sparkles[0]
+                )));
+                crate::gl!((sInfo.r()).mainState = STATE_UPDATE_SELECTION);
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sInfo)).mainState = STATE_CLOSE;
+                crate::gl!((sInfo.r()).mainState = STATE_CLOSE);
             } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                if (*crate::gl!(sMenu)).info.curSelection as i32
-                    == (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+                if crate::gl!((sMenu.r()).info.curSelection) as i32
+                    == crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
                 {
-                    (*crate::gl!(sInfo)).mainState = STATE_CLOSE;
+                    crate::gl!((sInfo.r()).mainState = STATE_CLOSE);
                 } else {
-                    (*crate::gl!(sInfo)).mainState = STATE_CONFIRM_SELECTION;
+                    crate::gl!((sInfo.r()).mainState = STATE_CONFIRM_SELECTION);
                 }
             }
         }
         STATE_UPDATE_SELECTION => {
-            loading = (*crate::gl!(sMenu))
-                .info
-                .loadNewSelection
-                .unwrap_unchecked()();
+            loading = crate::gl!((sMenu.r()).info.loadNewSelection)
+                .unwrap_or_else(|| crate::c::missing())();
             if loading == 0 {
-                (*crate::gl!(sInfo)).mainState = STATE_HANDLE_INPUT;
+                crate::gl!((sInfo.r()).mainState = STATE_HANDLE_INPUT);
             }
         }
         STATE_2 => {}
@@ -655,16 +612,16 @@ pub(crate) unsafe fn UsePokeblockMenu() {
         STATE_4 => {}
         STATE_CONFIRM_SELECTION => {
             AskUsePokeblock();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         STATE_HANDLE_CONFIRMATION => match HandleAskUsePokeblockInput() {
             1 | MENU_B_PRESSED => {
-                (*crate::gl!(sInfo)).mainState = STATE_HANDLE_INPUT;
+                crate::gl!((sInfo.r()).mainState = STATE_HANDLE_INPUT);
             }
             0 => {
                 if IsSheenMaxed() != 0 {
                     PrintWontEatAnymore();
-                    (*crate::gl!(sInfo)).mainState = STATE_WAIT_MSG;
+                    crate::gl!((sInfo.r()).mainState = STATE_WAIT_MSG);
                 } else {
                     SetUsePokeblockCallback(Some(FeedPokeblockToMon));
                 }
@@ -673,32 +630,32 @@ pub(crate) unsafe fn UsePokeblockMenu() {
         },
         STATE_WAIT_MSG if crate::gl!(gMain.newKeys) as i32 & 3 != 0 => {
             EraseMenuWindow();
-            (*crate::gl!(sInfo)).mainState = STATE_HANDLE_INPUT;
+            crate::gl!((sInfo.r()).mainState = STATE_HANDLE_INPUT);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn FeedPokeblockToMon() {
-    match (*crate::gl!(sInfo)).mainState {
+pub(crate) fn FeedPokeblockToMon() {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
-            gPokeblockMonId.set(GetPartyIdFromSelectionId(
-                (*crate::gl!(sMenu)).info.curSelection,
-            ));
-            crate::gl!(sExitCallback = (*crate::gl!(sInfo)).exitCallback);
-            crate::gl!(sPokeblock = (*crate::gl!(sInfo)).pokeblock);
+            gPokeblockMonId.set(GetPartyIdFromSelectionId(crate::gl!(
+                (sMenu.r()).info.curSelection
+            )));
+            crate::gl!(sExitCallback = crate::gl!((sInfo.r()).exitCallback));
+            sPokeblock.follow(crate::gl!((sInfo.r()).pokeblock));
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
-        1 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        1 if crate::gl!(gPaletteFade.active()) == 0 => {
             SetVBlankCallback(None);
-            Free(crate::gl!(sGraph_Tilemap) as *mut c_void);
-            crate::gl!(sGraph_Tilemap = null_mut());
-            Free(crate::gl!(sGraph_Gfx) as *mut c_void);
-            crate::gl!(sGraph_Gfx = null_mut());
-            Free(crate::gl!(sMonFrame_TilemapPtr) as *mut c_void);
-            crate::gl!(sMonFrame_TilemapPtr = null_mut());
-            Free(crate::gl!(sMenu) as *mut c_void);
-            crate::gl!(sMenu = null_mut());
+            Free(crate::gl!(sGraph_Tilemap).cast());
+            crate::gl!(sGraph_Tilemap = crate::global::Link::NULL);
+            Free(crate::gl!(sGraph_Gfx).cast());
+            crate::gl!(sGraph_Gfx = crate::global::Link::NULL);
+            Free(crate::gl!(sMonFrame_TilemapPtr).cast());
+            crate::gl!(sMonFrame_TilemapPtr = crate::global::Link::NULL);
+            Free(sMenu.link().cast());
+            sMenu.clear();
             FreeAllWindowBuffers();
             crate::gl!(gMain.savedCallback = Some(CB2_ReturnAndChooseMonToGivePokeblock));
             PreparePokeblockFeedScene();
@@ -706,109 +663,114 @@ pub(crate) unsafe fn FeedPokeblockToMon() {
         _ => {}
     }
 }
-unsafe fn ShowUsePokeblockMenuForResults() {
+fn ShowUsePokeblockMenuForResults() {
     let mut loading: u8 = 0;
-    match (*crate::gl!(sInfo)).mainState {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
-            if (*crate::gl!(sMenu)).info.curSelection != gPokeblockMonId.get() {
-                UpdateSelection((*crate::gl!(sInfo)).monInTopHalf);
-                (*crate::gl!(sInfo)).mainState += 1;
+            if crate::gl!((sMenu.r()).info.curSelection) != gPokeblockMonId.get() {
+                UpdateSelection(crate::gl!((sInfo.r()).monInTopHalf));
+                crate::gl!((sInfo.r()).mainState += 1);
             } else {
-                (*crate::gl!(sInfo)).mainState = 3;
+                crate::gl!((sInfo.r()).mainState = 3);
             }
         }
         1 => {
-            loading = (*crate::gl!(sMenu))
-                .info
-                .loadNewSelection
-                .unwrap_unchecked()();
+            loading = crate::gl!((sMenu.r()).info.loadNewSelection)
+                .unwrap_or_else(|| crate::c::missing())();
             if loading == 0 {
-                (*crate::gl!(sInfo)).mainState = 0;
+                crate::gl!((sInfo.r()).mainState = 0);
             }
         }
         2 => {}
         3 => {
             BlendPalettes(PALETTES_ALL, 16, 0);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         4 => {
             ShowBg(0);
             ShowBg(1);
             ShowBg(3);
             ShowBg(2);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         5 => {
             SetVBlankCallback(Some(VBlankCB_UsePokeblockMenu));
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
-        6 if (*gPaletteFade.as_ptr()).active() == 0 => {
-            ResetConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
+        6 if crate::gl!(gPaletteFade.active()) == 0 => {
+            ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
             SetUsePokeblockCallback(Some(ShowPokeblockResults));
             SetMainCallback2(Some(CB2_UsePokeblockMenu));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn ShowPokeblockResults() {
-    match (*crate::gl!(sInfo)).mainState {
+pub(crate) fn ShowPokeblockResults() {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
-            (*crate::gl!(sInfo)).mon = (*gPlayerParty.as_ptr()).as_mut_ptr();
-            (*crate::gl!(sInfo)).mon = (*crate::gl!(sInfo))
-                .mon
-                .at((*crate::gl!(sMenu)).party[(*crate::gl!(sMenu)).info.curSelection].monId);
-            DestroyConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mon = crate::global::Loan::to(crate::gl!(&gPlayerParty[0])));
+            crate::gl!(
+                (sInfo.r()).mon = crate::gl!((sInfo.r()).mon).at(crate::gl!(
+                    (sMenu.r()).party[crate::gl!((sMenu.r()).info.curSelection)].monId
+                ))
+            );
+            DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         1 => {
             if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         2 => {
             CalculateConditionEnhancements();
             ConditionGraph_CalcPositions(
-                (*crate::gl!(sInfo)).conditionsAfterBlock.as_mut_ptr(),
-                (*crate::gl!(sMenu)).graph.savedPositions[3].as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sInfo.r()).conditionsAfterBlock[0])),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[3][0])),
             );
             ConditionGraph_SetNewPositions(
-                &raw mut (*crate::gl!(sMenu)).graph,
-                (*crate::gl!(sMenu)).graph.savedPositions[(*crate::gl!(sMenu)).curLoadId]
-                    .as_mut_ptr(),
-                (*crate::gl!(sMenu)).graph.savedPositions[3].as_mut_ptr(),
+                crate::gl!(&(sMenu.r()).graph),
+                crate::global::Loan::to(crate::gl!(
+                    &(sMenu.r()).graph.savedPositions[crate::gl!((sMenu.r()).curLoadId)][0]
+                )),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[3][0])),
             );
             LoadAndCreateUpDownSprites();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         3 => {
-            if ConditionGraph_TryUpdate(&raw mut (*crate::gl!(sMenu)).graph) == 0 {
-                CalculateNumAdditionalSparkles(GetPartyIdFromSelectionId(
-                    (*crate::gl!(sMenu)).info.curSelection,
-                ));
-                if (*crate::gl!(sMenu)).info.curSelection as i32
-                    != (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+            if ConditionGraph_TryUpdate(crate::gl!(&(sMenu.r()).graph)) == 0 {
+                CalculateNumAdditionalSparkles(GetPartyIdFromSelectionId(crate::gl!(
+                    (sMenu.r()).info.curSelection
+                )));
+                if crate::gl!((sMenu.r()).info.curSelection) as i32
+                    != crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
                 {
                     let numSparkles: u8 =
-                        (*crate::gl!(sMenu)).numSparkles[(*crate::gl!(sMenu)).curLoadId];
+                        crate::gl!((sMenu.r()).numSparkles[crate::gl!((sMenu.r()).curLoadId)]);
                     CreateConditionSparkleSprites(
-                        (*crate::gl!(sMenu)).sparkles.as_mut_ptr(),
-                        (*crate::gl!(sMenu)).curMonSpriteId,
+                        crate::global::Loan::to(crate::gl!(&(sMenu.r()).sparkles[0])),
+                        crate::gl!((sMenu.r()).curMonSpriteId),
                         numSparkles,
                     );
                 }
-                (*crate::gl!(sInfo)).timer = 0;
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).timer = 0);
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         4 => {
             if ({
-                (*crate::gl!(sInfo)).timer += 1;
-                (*crate::gl!(sInfo)).timer
+                crate::gl!((sInfo.r()).timer += 1);
+                crate::gl!((sInfo.r()).timer)
             }) > 16
             {
                 PrintFirstEnhancement();
-                (*crate::gl!(sInfo)).mainState += 1;
+                crate::gl!((sInfo.r()).mainState += 1);
             }
         }
         5 if crate::gl!(gMain.newKeys) as i32 & 3 != 0 && TryPrintNextEnhancement() == 0 => {
@@ -818,76 +780,82 @@ pub(crate) unsafe fn ShowPokeblockResults() {
         _ => {}
     }
 }
-pub(crate) unsafe fn CloseUsePokeblockMenu() {
-    match (*crate::gl!(sInfo)).mainState {
+pub(crate) fn CloseUsePokeblockMenu() {
+    match crate::gl!((sInfo.r()).mainState) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sInfo)).mainState = 2;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sInfo.r()).mainState = 2);
             }
         }
         2 => {
             crate::gl!(gScanlineEffect.state = 3);
             ScanlineEffect_InitHBlankDmaTransfer();
-            (*crate::gl!(sInfo)).mainState += 1;
+            crate::gl!((sInfo.r()).mainState += 1);
         }
         3 => {
-            SetMainCallback2((*crate::gl!(sInfo)).exitCallback);
-            FreeConditionSparkles((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
+            SetMainCallback2(crate::gl!((sInfo.r()).exitCallback));
+            FreeConditionSparkles(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
             for i in 0..7u8 {
-                DestroySprite(
-                    &raw mut (*gSprites.as_ptr())[(*crate::gl!(sMenu)).selectionIconSpriteIds[i]],
-                );
+                DestroySprite(crate::gl!(
+                    &gSprites[crate::gl!((sMenu.r()).selectionIconSpriteIds[i])]
+                ));
             }
             FreeSpriteTilesByTag(TAG_UP_DOWN);
             FreeSpriteTilesByTag(TAG_CONDITION);
             FreeSpritePaletteByTag(TAG_UP_DOWN);
             FreeSpritePaletteByTag(TAG_CONDITION);
             for i in 0..2u8 {
-                DestroySprite((*crate::gl!(sMenu)).condition[i]);
+                DestroySprite(crate::gl!((sMenu.r()).condition[i]).r());
             }
-            if (*crate::gl!(sMenu)).curMonSpriteId != SPRITE_NONE {
-                DestroySprite(&raw mut (*gSprites.as_ptr())[(*crate::gl!(sMenu)).curMonSpriteId]);
+            if crate::gl!((sMenu.r()).curMonSpriteId) != SPRITE_NONE {
+                DestroySprite(crate::gl!(
+                    &gSprites[crate::gl!((sMenu.r()).curMonSpriteId)]
+                ));
             }
             SetVBlankCallback(None);
-            Free(crate::gl!(sGraph_Tilemap) as *mut c_void);
-            crate::gl!(sGraph_Tilemap = null_mut());
-            Free(crate::gl!(sGraph_Gfx) as *mut c_void);
-            crate::gl!(sGraph_Gfx = null_mut());
-            Free(crate::gl!(sMonFrame_TilemapPtr) as *mut c_void);
-            crate::gl!(sMonFrame_TilemapPtr = null_mut());
-            Free(crate::gl!(sMenu) as *mut c_void);
-            crate::gl!(sMenu = null_mut());
+            Free(crate::gl!(sGraph_Tilemap).cast());
+            crate::gl!(sGraph_Tilemap = crate::global::Link::NULL);
+            Free(crate::gl!(sGraph_Gfx).cast());
+            crate::gl!(sGraph_Gfx = crate::global::Link::NULL);
+            Free(crate::gl!(sMonFrame_TilemapPtr).cast());
+            crate::gl!(sMonFrame_TilemapPtr = crate::global::Link::NULL);
+            Free(sMenu.link().cast());
+            sMenu.clear();
             FreeAllWindowBuffers();
         }
         _ => {}
     }
 }
-unsafe fn AskUsePokeblock() {
+fn AskUsePokeblock() {
     let mut stringBuffer: CArray<u8, 64> = zeroed();
     GetMonData3(
-        &raw mut (*gPlayerParty.as_ptr())
-            [GetPartyIdFromSelectionId((*crate::gl!(sMenu)).info.curSelection)],
+        crate::gl!(
+            &gPlayerParty[GetPartyIdFromSelectionId(crate::gl!((sMenu.r()).info.curSelection))]
+        ),
         MON_DATA_NICKNAME,
-        stringBuffer.as_mut_ptr(),
+        crate::global::Loan::items(&mut stringBuffer),
     );
-    StringGet_Nickname(stringBuffer.as_mut_ptr());
+    StringGet_Nickname(crate::global::Loan::items(&mut stringBuffer));
     StringAppend(
-        stringBuffer.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_GetsAPokeBlockQuestion).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::items(&mut stringBuffer),
+        crate::global::Rom::table(&crate::data::strings::gText_GetsAPokeBlockQuestion),
     );
-    StringCopy(gStringVar4.as_mut_ptr(), stringBuffer.as_mut_ptr());
+    StringCopy(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Loan::items(&mut stringBuffer).rom(),
+    );
     FillWindowPixelBuffer(WIN_TEXT, 17);
     DrawTextBorderOuter(WIN_TEXT, 151, 14);
     AddTextPrinterParameterized(
         WIN_TEXT,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         0,
@@ -896,13 +864,15 @@ unsafe fn AskUsePokeblock() {
     PutWindowTilemap(WIN_TEXT);
     CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
     CreateYesNoMenu(
-        (&raw const *sUsePokeblockYesNoWinTemplate).cast_mut(),
+        crate::global::Rom::of(&*sUsePokeblockYesNoWinTemplate)
+            .link()
+            .r(),
         151,
         14,
         0,
     );
 }
-unsafe fn HandleAskUsePokeblockInput() -> i8 {
+fn HandleAskUsePokeblockInput() -> i8 {
     let menuItem: i8 = Menu_ProcessInputNoWrapClearOnChoose();
     match menuItem {
         0 => {}
@@ -915,60 +885,62 @@ unsafe fn HandleAskUsePokeblockInput() -> i8 {
     }
     menuItem
 }
-unsafe fn PrintFirstEnhancement() {
+fn PrintFirstEnhancement() {
     DrawTextBorderOuter(WIN_TEXT, 151, 14);
     FillWindowPixelBuffer(WIN_TEXT, 17);
-    (*crate::gl!(sInfo)).condition = 0;
-    while (*crate::gl!(sInfo)).condition < CONDITION_COUNT as u8 {
-        if (*crate::gl!(sInfo)).enhancements[(*crate::gl!(sInfo)).condition] != 0 {
+    crate::gl!((sInfo.r()).condition = 0);
+    while crate::gl!((sInfo.r()).condition) < CONDITION_COUNT as u8 {
+        if crate::gl!((sInfo.r()).enhancements[crate::gl!((sInfo.r()).condition)]) != 0 {
             break;
         }
-        (*crate::gl!(sInfo)).condition += 1;
+        crate::gl!((sInfo.r()).condition += 1);
     }
-    if (*crate::gl!(sInfo)).condition < CONDITION_COUNT as u8 {
+    if crate::gl!((sInfo.r()).condition) < CONDITION_COUNT as u8 {
         BufferEnhancedText(
-            gStringVar4.as_mut_ptr(),
-            (*crate::gl!(sInfo)).condition,
-            (*crate::gl!(sInfo)).enhancements[(*crate::gl!(sInfo)).condition] as i16,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::gl!((sInfo.r()).condition),
+            crate::gl!((sInfo.r()).enhancements[crate::gl!((sInfo.r()).condition)]) as i16,
         );
     } else {
-        BufferEnhancedText(gStringVar4.as_mut_ptr(), (*crate::gl!(sInfo)).condition, 0);
+        BufferEnhancedText(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::gl!((sInfo.r()).condition),
+            0,
+        );
     }
-    PrintMenuWindowText(gStringVar4.as_mut_ptr());
+    PrintMenuWindowText(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
     PutWindowTilemap(WIN_TEXT);
     CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
 }
-unsafe fn TryPrintNextEnhancement() -> u8 {
+fn TryPrintNextEnhancement() -> u8 {
     FillWindowPixelBuffer(WIN_TEXT, 17);
     loop {
-        (*crate::gl!(sInfo)).condition += 1;
-        if (*crate::gl!(sInfo)).condition < CONDITION_COUNT as u8 {
-            if (*crate::gl!(sInfo)).enhancements[(*crate::gl!(sInfo)).condition] != 0 {
+        crate::gl!((sInfo.r()).condition += 1);
+        if crate::gl!((sInfo.r()).condition) < CONDITION_COUNT as u8 {
+            if crate::gl!((sInfo.r()).enhancements[crate::gl!((sInfo.r()).condition)]) != 0 {
                 break;
             }
         } else {
-            (*crate::gl!(sInfo)).condition = CONDITION_COUNT as u8;
+            crate::gl!((sInfo.r()).condition = CONDITION_COUNT as u8);
             return FALSE;
         }
     }
     BufferEnhancedText(
-        gStringVar4.as_mut_ptr(),
-        (*crate::gl!(sInfo)).condition,
-        (*crate::gl!(sInfo)).enhancements[(*crate::gl!(sInfo)).condition] as i16,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::gl!((sInfo.r()).condition),
+        crate::gl!((sInfo.r()).enhancements[crate::gl!((sInfo.r()).condition)]) as i16,
     );
-    PrintMenuWindowText(gStringVar4.as_mut_ptr());
+    PrintMenuWindowText(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
     CopyWindowToVram(WIN_TEXT, COPYWIN_GFX);
     TRUE
 }
-unsafe fn PrintWontEatAnymore() {
+fn PrintWontEatAnymore() {
     FillWindowPixelBuffer(WIN_TEXT, 17);
     DrawTextBorderOuter(WIN_TEXT, 151, 14);
     AddTextPrinterParameterized(
         WIN_TEXT,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_WontEatAnymore).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_WontEatAnymore),
         0,
         1,
         0,
@@ -977,23 +949,23 @@ unsafe fn PrintWontEatAnymore() {
     PutWindowTilemap(WIN_TEXT);
     CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
 }
-unsafe fn EraseMenuWindow() {
+fn EraseMenuWindow() {
     rbox_fill_rectangle(WIN_TEXT);
     ClearWindowTilemap(WIN_TEXT);
     CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
 }
-unsafe fn PrintMenuWindowText(message: *mut u8) {
+fn PrintMenuWindowText(message: crate::global::Loan<'_, u8>) {
     AddTextPrinterParameterized(
         WIN_TEXT,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         0,
         None,
     );
 }
-unsafe fn BufferEnhancedText(dest: *mut u8, condition: u8, mut enhancement: i16) {
+fn BufferEnhancedText(dest: crate::global::Loan<'_, u8>, condition: u8, mut enhancement: i16) {
     'l1: {
         let sw1: i16 = enhancement;
         let mut fall = false;
@@ -1005,39 +977,38 @@ unsafe fn BufferEnhancedText(dest: *mut u8, condition: u8, mut enhancement: i16)
             if enhancement != 0 {
                 *dest.at(enhancement as u16) += 0;
             }
-            StringCopy(dest, sConditionNames[condition]);
+            StringCopy(dest, sConditionNames[condition].rom());
             StringAppend(
                 dest,
-                (*(&raw const crate::data::strings::gText_WasEnhanced).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Rom::table(&crate::data::strings::gText_WasEnhanced),
             );
             break 'l1;
         }
         if sw1 == 0 {
             StringCopy(
                 dest,
-                (*(&raw const crate::data::strings::gText_NothingChanged).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Rom::table(&crate::data::strings::gText_NothingChanged),
             );
             break 'l1;
         }
     }
 }
-unsafe fn GetMonConditions(mon: *mut Pokemon, data: *mut u8) {
+fn GetMonConditions(mon: &crate::global::Global<Pokemon>, data: crate::global::Loan<'_, u8>) {
     for i in 0..CONDITION_COUNT {
         *data.at(i) = GetMonData2(mon, sConditionToMonData[i] as i32) as u8;
     }
 }
-unsafe fn AddPokeblockToConditions(pokeblock: *mut Pokeblock, mon: *mut Pokemon) {
+fn AddPokeblockToConditions(
+    pokeblock: &crate::global::Global<Pokeblock>,
+    mon: &crate::global::Global<Pokemon>,
+) {
     let mut stat: i16 = 0;
     let mut data: u8 = 0;
     if GetMonData2(mon, MON_DATA_SHEEN) != MAX_SHEEN as u32 {
         CalculatePokeblockEffectiveness(pokeblock, mon);
         for i in 0..CONDITION_COUNT {
             data = GetMonData2(mon, sConditionToMonData[i] as i32) as u8;
-            stat = data as i16 + (*crate::gl!(sInfo)).pokeblockStatBoosts[i];
+            stat = data as i16 + crate::gl!((sInfo.r()).pokeblockStatBoosts[i]);
             if stat < 0 {
                 stat = 0;
             }
@@ -1048,36 +1019,54 @@ unsafe fn AddPokeblockToConditions(pokeblock: *mut Pokeblock, mon: *mut Pokemon)
             SetMonData(
                 mon,
                 sConditionToMonData[i] as i32,
-                &raw mut data as *mut c_void,
+                crate::global::Loan::of(&mut data).cast(),
             );
         }
-        stat = GetMonData2(mon, MON_DATA_SHEEN) as u8 as i16 + (*pokeblock).feel as i16;
+        stat = GetMonData2(mon, MON_DATA_SHEEN) as u8 as i16 + crate::gl!(pokeblock.feel) as i16;
         if stat > MAX_SHEEN {
             stat = MAX_SHEEN;
         }
         data = stat as u8;
-        SetMonData(mon, MON_DATA_SHEEN, &raw mut data as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_SHEEN,
+            crate::global::Loan::of(&mut data).cast(),
+        );
     }
 }
-unsafe fn CalculateConditionEnhancements() {
-    let mut mon: *mut Pokemon = (*gPlayerParty.as_ptr()).as_mut_ptr();
-    mon = mon.at((*crate::gl!(sMenu)).party[(*crate::gl!(sMenu)).info.curSelection].monId);
-    GetMonConditions(mon, (*crate::gl!(sInfo)).conditionsBeforeBlock.as_mut_ptr());
-    AddPokeblockToConditions((*crate::gl!(sInfo)).pokeblock, mon);
-    GetMonConditions(mon, (*crate::gl!(sInfo)).conditionsAfterBlock.as_mut_ptr());
+fn CalculateConditionEnhancements() {
+    let mut mon: crate::global::Loan<'_, Pokemon> =
+        crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
+    mon = mon.at(crate::gl!(
+        (sMenu.r()).party[crate::gl!((sMenu.r()).info.curSelection)].monId
+    ));
+    GetMonConditions(
+        mon.r(),
+        crate::global::Loan::to(crate::gl!(&(sInfo.r()).conditionsBeforeBlock[0])),
+    );
+    AddPokeblockToConditions(crate::gl!((sInfo.r()).pokeblock).r(), mon.r());
+    GetMonConditions(
+        mon.r(),
+        crate::global::Loan::to(crate::gl!(&(sInfo.r()).conditionsAfterBlock[0])),
+    );
     for i in 0..CONDITION_COUNT {
-        (*crate::gl!(sInfo)).enhancements[i] = (*crate::gl!(sInfo)).conditionsAfterBlock[i]
-            - (*crate::gl!(sInfo)).conditionsBeforeBlock[i];
+        crate::gl!(
+            (sInfo.r()).enhancements[i] = crate::gl!((sInfo.r()).conditionsAfterBlock[i])
+                - crate::gl!((sInfo.r()).conditionsBeforeBlock[i])
+        );
     }
 }
-unsafe fn CalculatePokeblockEffectiveness(pokeblock: *mut Pokeblock, mon: *mut Pokemon) {
+fn CalculatePokeblockEffectiveness(
+    pokeblock: &crate::global::Global<Pokeblock>,
+    mon: &crate::global::Global<Pokemon>,
+) {
     let mut direction: i8 = 0;
     let mut flavor: i8 = 0;
-    (*crate::gl!(sInfo)).pokeblockStatBoosts[0] = (*pokeblock).spicy as i16;
-    (*crate::gl!(sInfo)).pokeblockStatBoosts[1] = (*pokeblock).sour as i16;
-    (*crate::gl!(sInfo)).pokeblockStatBoosts[2] = (*pokeblock).bitter as i16;
-    (*crate::gl!(sInfo)).pokeblockStatBoosts[3] = (*pokeblock).sweet as i16;
-    (*crate::gl!(sInfo)).pokeblockStatBoosts[4] = (*pokeblock).dry as i16;
+    crate::gl!((sInfo.r()).pokeblockStatBoosts[0] = crate::gl!(pokeblock.spicy) as i16);
+    crate::gl!((sInfo.r()).pokeblockStatBoosts[1] = crate::gl!(pokeblock.sour) as i16);
+    crate::gl!((sInfo.r()).pokeblockStatBoosts[2] = crate::gl!(pokeblock.bitter) as i16);
+    crate::gl!((sInfo.r()).pokeblockStatBoosts[3] = crate::gl!(pokeblock.sweet) as i16);
+    crate::gl!((sInfo.r()).pokeblockStatBoosts[4] = crate::gl!(pokeblock.dry) as i16);
     if gPokeblockGain.get() > 0 {
         direction = 1;
     } else if gPokeblockGain.get() < 0 {
@@ -1086,23 +1075,23 @@ unsafe fn CalculatePokeblockEffectiveness(pokeblock: *mut Pokeblock, mon: *mut P
         return;
     }
     for i in 0..(CONDITION_COUNT as i8) {
-        let amount: i16 = (*crate::gl!(sInfo)).pokeblockStatBoosts[i];
+        let amount: i16 = crate::gl!((sInfo.r()).pokeblockStatBoosts[i]);
         let mut boost: i8 = (amount / 10) as i8;
         if amount % 10 >= 5 {
             boost += 1;
         }
         flavor = GetMonFlavorRelation(mon, sConditionToFlavor[i]);
         if flavor == direction {
-            (*crate::gl!(sInfo)).pokeblockStatBoosts[i] += boost as i16 * flavor as i16;
+            crate::gl!((sInfo.r()).pokeblockStatBoosts[i] += boost as i16 * flavor as i16);
         }
     }
 }
-unsafe fn IsSheenMaxed() -> u8 {
+fn IsSheenMaxed() -> u8 {
     if GetBoxOrPartyMonData(
-        (*crate::gl!(sMenu)).party[(*crate::gl!(sMenu)).info.curSelection].boxId as u16,
-        (*crate::gl!(sMenu)).party[(*crate::gl!(sMenu)).info.curSelection].monId as u16,
+        crate::gl!((sMenu.r()).party[crate::gl!((sMenu.r()).info.curSelection)].boxId) as u16,
+        crate::gl!((sMenu.r()).party[crate::gl!((sMenu.r()).info.curSelection)].monId) as u16,
         MON_DATA_SHEEN,
-        null_mut(),
+        crate::global::Link::NULL,
     ) == MAX_SHEEN as i32
     {
         return TRUE;
@@ -1114,9 +1103,9 @@ unsafe fn IsSheenMaxed() -> u8 {
         0
     }
 }
-unsafe fn GetPartyIdFromSelectionId(mut selectionId: u8) -> u8 {
+fn GetPartyIdFromSelectionId(mut selectionId: u8) -> u8 {
     for i in 0..(PARTY_SIZE as u8) {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0 {
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0 {
             if selectionId == 0 {
                 return i;
             }
@@ -1125,94 +1114,94 @@ unsafe fn GetPartyIdFromSelectionId(mut selectionId: u8) -> u8 {
     }
     0
 }
-unsafe fn GetSelectionIdFromPartyId(partyId: u8) -> u8 {
+fn GetSelectionIdFromPartyId(partyId: u8) -> u8 {
     let mut numEggs: u8 = 0;
     for i in 0..partyId {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) != 0 {
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) != 0 {
             numEggs += 1;
         }
     }
     partyId - numEggs
 }
-unsafe fn GetPartyIdFromSelectionId_(selectionId: u8) -> u8 {
+fn GetPartyIdFromSelectionId_(selectionId: u8) -> u8 {
     GetPartyIdFromSelectionId(selectionId)
 }
-unsafe fn LoadAndCreateUpDownSprites() {
-    LoadSpriteSheet((&raw const *sSpriteSheet_UpDown).cast_mut());
-    LoadSpritePalette((&raw const *sSpritePalette_UpDown).cast_mut());
-    (*crate::gl!(sInfo)).numEnhancements = 0;
+fn LoadAndCreateUpDownSprites() {
+    LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_UpDown).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_UpDown).link());
+    crate::gl!((sInfo.r()).numEnhancements = 0);
     for i in 0..CONDITION_COUNT {
-        if (*crate::gl!(sInfo)).enhancements[i] != 0 {
+        if crate::gl!((sInfo.r()).enhancements[i]) != 0 {
             let spriteId: u16 = CreateSprite(
-                (&raw const *sSpriteTemplate_UpDown).cast_mut(),
+                crate::global::Rom::of(&*sSpriteTemplate_UpDown),
                 sUpDownCoordsOnGraph[i][0],
                 sUpDownCoordsOnGraph[i][1],
                 0,
             ) as u16;
             if spriteId != MAX_SPRITES as u16 {
-                if (*crate::gl!(sInfo)).enhancements[i] != 0 {
+                if crate::gl!((sInfo.r()).enhancements[i]) != 0 {
                     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_UpDown));
                 }
-                (*crate::gl!(sInfo)).numEnhancements += 1;
+                crate::gl!((sInfo.r()).numEnhancements += 1);
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_UpDown(sprite: *mut Sprite) {
-    if (*sprite).data[tTimer] < 6 {
-        (*sprite).y2 -= 2;
-    } else if (*sprite).data[tTimer] < 12 {
-        (*sprite).y2 += 2;
+pub(crate) fn SpriteCB_UpDown(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[tTimer]) < 6 {
+        crate::gl!(sprite.y2 -= 2);
+    } else if crate::gl!(sprite.data[tTimer]) < 12 {
+        crate::gl!(sprite.y2 += 2);
     }
     if ({
-        (*sprite).data[tTimer] += 1;
-        (*sprite).data[tTimer]
+        crate::gl!(sprite.data[tTimer] += 1);
+        crate::gl!(sprite.data[tTimer])
     }) > 60
     {
         DestroySprite(sprite);
-        (*crate::gl!(sInfo)).numEnhancements -= 1;
+        crate::gl!((sInfo.r()).numEnhancements -= 1);
     }
 }
-unsafe fn LoadPartyInfo() {
+fn LoadPartyInfo() {
     let mut i: u16 = 0;
     let mut numMons: u16 = 0;
     while i < CalculatePlayerPartyCount() as u16 {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0 {
-            (*crate::gl!(sMenu)).party[numMons].boxId = TOTAL_BOXES_COUNT;
-            (*crate::gl!(sMenu)).party[numMons].monId = i as u8;
-            (*crate::gl!(sMenu)).party[numMons].data = 0;
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0 {
+            crate::gl!((sMenu.r()).party[numMons].boxId = TOTAL_BOXES_COUNT);
+            crate::gl!((sMenu.r()).party[numMons].monId = i as u8);
+            crate::gl!((sMenu.r()).party[numMons].data = 0);
             numMons += 1;
         }
         i += 1;
     }
-    (*crate::gl!(sMenu)).info.curSelection = 0;
-    (*crate::gl!(sMenu)).info.numSelections = numMons as u8 + 1;
+    crate::gl!((sMenu.r()).info.curSelection = 0);
+    crate::gl!((sMenu.r()).info.numSelections = numMons as u8 + 1);
     LoadInitialMonInfo();
 }
-unsafe fn LoadInitialMonInfo() {
-    LoadMonInfo((*crate::gl!(sMenu)).info.curSelection as i16, 0);
-    (*crate::gl!(sMenu)).curLoadId = 0;
-    (*crate::gl!(sMenu)).nextLoadId = 1;
-    (*crate::gl!(sMenu)).prevLoadId = 2;
-    let mut nextSelection: i16 = (*crate::gl!(sMenu)).info.curSelection as i16 + 1;
-    if nextSelection >= (*crate::gl!(sMenu)).info.numSelections as i16 {
+fn LoadInitialMonInfo() {
+    LoadMonInfo(crate::gl!((sMenu.r()).info.curSelection) as i16, 0);
+    crate::gl!((sMenu.r()).curLoadId = 0);
+    crate::gl!((sMenu.r()).nextLoadId = 1);
+    crate::gl!((sMenu.r()).prevLoadId = 2);
+    let mut nextSelection: i16 = crate::gl!((sMenu.r()).info.curSelection) as i16 + 1;
+    if nextSelection >= crate::gl!((sMenu.r()).info.numSelections) as i16 {
         nextSelection = 0;
     }
-    let mut prevSelection: i16 = (*crate::gl!(sMenu)).info.curSelection as i16 - 1;
+    let mut prevSelection: i16 = crate::gl!((sMenu.r()).info.curSelection) as i16 - 1;
     if prevSelection < 0 {
-        prevSelection = (*crate::gl!(sMenu)).info.numSelections as i16 - 1;
+        prevSelection = crate::gl!((sMenu.r()).info.numSelections) as i16 - 1;
     }
     LoadMonInfo(nextSelection, 1);
     LoadMonInfo(prevSelection, 2);
 }
-unsafe fn LoadMonInfo(partyId: i16, loadId: u8) {
-    let boxId: u8 = (*crate::gl!(sMenu)).party[partyId].boxId;
-    let monId: u8 = (*crate::gl!(sMenu)).party[partyId].monId;
-    let numSelections: u8 = (*crate::gl!(sMenu)).info.numSelections;
+fn LoadMonInfo(partyId: i16, loadId: u8) {
+    let boxId: u8 = crate::gl!((sMenu.r()).party[partyId].boxId);
+    let monId: u8 = crate::gl!((sMenu.r()).party[partyId].monId);
+    let numSelections: u8 = crate::gl!((sMenu.r()).info.numSelections);
     let excludesCancel: u8 = FALSE;
     GetConditionMenuMonNameAndLocString(
-        (*crate::gl!(sMenu)).locationStrings[loadId].as_mut_ptr(),
-        (*crate::gl!(sMenu)).monNameStrings[loadId].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).locationStrings[loadId][0])),
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).monNameStrings[loadId][0])),
         boxId as u16,
         monId as u16,
         partyId as u16,
@@ -1220,8 +1209,8 @@ unsafe fn LoadMonInfo(partyId: i16, loadId: u8) {
         excludesCancel,
     );
     GetConditionMenuMonConditions(
-        &raw mut (*crate::gl!(sMenu)).graph,
-        (*crate::gl!(sMenu)).numSparkles.as_mut_ptr(),
+        crate::gl!(&(sMenu.r()).graph),
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).numSparkles[0])),
         boxId as u16,
         monId as u16,
         partyId as u16,
@@ -1230,8 +1219,8 @@ unsafe fn LoadMonInfo(partyId: i16, loadId: u8) {
         excludesCancel,
     );
     GetConditionMenuMonGfx(
-        (*crate::gl!(sMenu)).partySheets[loadId].as_mut_ptr() as *mut c_void,
-        (*crate::gl!(sMenu)).partyPalettes[loadId].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).partySheets[loadId][0])).cast(),
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).partyPalettes[loadId][0])).cast(),
         boxId as u16,
         monId as u16,
         partyId as u16,
@@ -1239,52 +1228,75 @@ unsafe fn LoadMonInfo(partyId: i16, loadId: u8) {
         excludesCancel,
     );
 }
-unsafe fn UpdateMonPic(loadId: u8) {
+fn UpdateMonPic(loadId: u8) {
     let mut spriteId: u8 = 0;
     let mut spriteTemplate: SpriteTemplate = zeroed();
     let mut spriteSheet: SpriteSheet = zeroed();
     let mut spritePal: SpritePalette = zeroed();
-    if (*crate::gl!(sMenu)).curMonSpriteId == SPRITE_NONE {
+    if crate::gl!((sMenu.r()).curMonSpriteId) == SPRITE_NONE {
         LoadConditionMonPicTemplate(
-            &raw mut spriteSheet,
-            &raw mut spriteTemplate,
-            &raw mut spritePal,
+            crate::global::lend(&mut spriteSheet),
+            crate::global::lend(&mut spriteTemplate),
+            crate::global::lend(&mut spritePal),
         );
-        spriteSheet.data = (*crate::gl!(sMenu)).partySheets[loadId].as_mut_ptr() as *mut c_void;
-        spritePal.data = (*crate::gl!(sMenu)).partyPalettes[loadId].as_mut_ptr();
-        (*crate::gl!(sMenu)).curMonPalette = LoadSpritePalette(&raw mut spritePal) as u16;
-        (*crate::gl!(sMenu)).curMonSheet = LoadSpriteSheet(&raw mut spriteSheet);
-        spriteId = CreateSprite(&raw mut spriteTemplate, 38, 104, 0);
-        (*crate::gl!(sMenu)).curMonSpriteId = spriteId;
+        spriteSheet.data =
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).partySheets[loadId][0])).cast();
+        spritePal.data =
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).partyPalettes[loadId][0])).cast();
+        crate::gl!(
+            (sMenu.r()).curMonPalette =
+                LoadSpritePalette(crate::global::Loan::of(&mut spritePal)) as u16
+        );
+        crate::gl!(
+            (sMenu.r()).curMonSheet = LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet))
+        );
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            38,
+            104,
+            0,
+        );
+        crate::gl!((sMenu.r()).curMonSpriteId = spriteId);
         if spriteId == MAX_SPRITES {
             FreeSpriteTilesByTag(TAG_CONDITION_MON);
             FreeSpritePaletteByTag(TAG_CONDITION_MON);
-            (*crate::gl!(sMenu)).curMonSpriteId = SPRITE_NONE;
+            crate::gl!((sMenu.r()).curMonSpriteId = SPRITE_NONE);
         } else {
-            (*crate::gl!(sMenu)).curMonSpriteId = spriteId;
-            (*gSprites.as_ptr())[(*crate::gl!(sMenu)).curMonSpriteId].callback =
-                Some(SpriteCB_MonPic);
-            (*gSprites.as_ptr())[(*crate::gl!(sMenu)).curMonSpriteId].y2 -= 34;
-            (*crate::gl!(sMenu)).curMonTileStart =
-                (OBJ_VRAM0 + (*crate::gl!(sMenu)).curMonSheet as i32 * 32) as usize as *mut c_void
-                    as *mut u8;
-            (*crate::gl!(sMenu)).curMonPalette = 0x100 + (*crate::gl!(sMenu)).curMonPalette * 16;
+            crate::gl!((sMenu.r()).curMonSpriteId = spriteId);
+            crate::gl!(
+                gSprites[crate::gl!((sMenu.r()).curMonSpriteId)].callback = Some(SpriteCB_MonPic)
+            );
+            crate::gl!(gSprites[crate::gl!((sMenu.r()).curMonSpriteId)].y2 -= 34);
+            crate::gl!(
+                (sMenu.r()).curMonTileStart = crate::global::Link::<u8>::video(
+                    ((OBJ_VRAM0 + crate::gl!((sMenu.r()).curMonSheet) as i32 * 32) as usize
+                        as *mut c_void) as usize
+                )
+            );
+            crate::gl!(
+                (sMenu.r()).curMonPalette = 0x100 + crate::gl!((sMenu.r()).curMonPalette) * 16
+            );
         }
     } else {
         {
-            let mut _src: *mut c_void =
-                (*crate::gl!(sMenu)).partySheets[loadId].as_mut_ptr() as *mut c_void;
-            let mut _dest: *mut c_void = (*crate::gl!(sMenu)).curMonTileStart as *mut c_void;
+            let mut _src: crate::global::Loan<'_, u8> =
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).partySheets[loadId][0])).cast();
+            let mut _dest: crate::global::Loan<'_, u8> =
+                crate::gl!((sMenu.r()).curMonTileStart).cast();
             let mut _size: u32 = MON_PIC_SIZE as u32;
             loop {
                 if _size <= 0x1000 {
                     {
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, _src as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x80000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(_src.addr() as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x80000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -1294,27 +1306,28 @@ unsafe fn UpdateMonPic(loadId: u8) {
                 {
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, _src as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x80000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(_src.addr() as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x80000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
-                _src = (_src as *mut u8).at(4096) as *mut c_void;
-                _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                _src = _src.cast::<u8>().at(4096).cast();
+                _dest = _dest.cast::<u8>().at(4096).cast();
                 _size -= 0x1000;
             }
         }
         LoadPalette(
-            (*crate::gl!(sMenu)).partyPalettes[loadId].as_mut_ptr() as *mut c_void,
-            (*crate::gl!(sMenu)).curMonPalette,
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).partyPalettes[loadId][0])).cast(),
+            crate::gl!((sMenu.r()).curMonPalette),
             32,
         );
     }
 }
-unsafe fn LoadAndCreateSelectionIcons() {
+fn LoadAndCreateSelectionIcons() {
     let mut spriteId: u16 = 0;
     let mut spriteSheets: CArray<SpriteSheet, 4> = zeroed();
     let mut spriteTemplate: SpriteTemplate = zeroed();
@@ -1322,51 +1335,78 @@ unsafe fn LoadAndCreateSelectionIcons() {
     let mut spriteSheet2: SpriteSheet = zeroed();
     let mut spritePal2: SpritePalette = zeroed();
     LoadConditionSelectionIcons(
-        spriteSheets.as_mut_ptr(),
-        &raw mut spriteTemplate,
-        spritePals.as_mut_ptr(),
+        crate::global::Loan::items(&mut spriteSheets),
+        crate::global::lend(&mut spriteTemplate),
+        crate::global::Loan::items(&mut spritePals),
     );
-    LoadSpriteSheets(spriteSheets.as_mut_ptr());
-    LoadSpritePalettes(spritePals.as_mut_ptr());
+    LoadSpriteSheets(crate::global::Loan::items(&mut spriteSheets));
+    LoadSpritePalettes(crate::global::Loan::items(&mut spritePals));
     let mut i: u16 = 0;
-    while (i as i32) < (*crate::gl!(sMenu)).info.numSelections as i32 - 1 {
-        spriteId = CreateSprite(&raw mut spriteTemplate, 226, i as i16 * 20 + 8, 0) as u16;
+    while (i as i32) < crate::gl!((sMenu.r()).info.numSelections) as i32 - 1 {
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            226,
+            i as i16 * 20 + 8,
+            0,
+        ) as u16;
         if spriteId != MAX_SPRITES as u16 {
-            (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = spriteId as u8;
+            crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = spriteId as u8);
             crate::gl!(gSprites[spriteId].data[0] = i as i16);
             crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_SelectionIconPokeball));
         } else {
-            (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = 255;
+            crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = 255);
         }
         i += 1;
     }
     spriteTemplate.tileTag = TAG_CONDITION_BALL_PLACEHOLDER;
     while i < PARTY_SIZE as u16 {
-        spriteId = CreateSprite(&raw mut spriteTemplate, 230, i as i16 * 20 + 8, 0) as u16;
+        spriteId = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const spriteTemplate)
+            },
+            230,
+            i as i16 * 20 + 8,
+            0,
+        ) as u16;
         if spriteId != MAX_SPRITES as u16 {
-            (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = spriteId as u8;
-            (*gSprites.as_ptr())[spriteId].oam.set_size(0);
+            crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = spriteId as u8);
+            crate::gl!(gSprites[spriteId].oam.set_size(0));
         } else {
-            (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = 255;
+            crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = 255);
         }
         i += 1;
     }
     spriteTemplate.tileTag = TAG_CONDITION_CANCEL;
     spriteTemplate.callback = Some(SpriteCB_SelectionIconCancel);
-    spriteId = CreateSprite(&raw mut spriteTemplate, 222, i as i16 * 20 + 8, 0) as u16;
+    spriteId = CreateSprite(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const spriteTemplate)
+        },
+        222,
+        i as i16 * 20 + 8,
+        0,
+    ) as u16;
     if spriteId != MAX_SPRITES as u16 {
-        (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = spriteId as u8;
-        (*gSprites.as_ptr())[spriteId].oam.set_shape(1);
-        (*gSprites.as_ptr())[spriteId].oam.set_size(2);
+        crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = spriteId as u8);
+        crate::gl!(gSprites[spriteId].oam.set_shape(1));
+        crate::gl!(gSprites[spriteId].oam.set_size(2));
     } else {
-        (*crate::gl!(sMenu)).selectionIconSpriteIds[i] = 255;
+        crate::gl!((sMenu.r()).selectionIconSpriteIds[i] = 255);
     }
-    LoadConditionSparkle(&raw mut spriteSheet2, &raw mut spritePal2);
-    LoadSpriteSheet(&raw mut spriteSheet2);
-    LoadSpritePalette(&raw mut spritePal2);
+    LoadConditionSparkle(
+        crate::global::lend(&mut spriteSheet2),
+        crate::global::lend(&mut spritePal2),
+    );
+    LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet2));
+    LoadSpritePalette(crate::global::Loan::of(&mut spritePal2));
 }
-unsafe fn LoadUsePokeblockMenuGfx() -> u8 {
-    match (*crate::gl!(sMenu)).info.helperState {
+fn LoadUsePokeblockMenuGfx() -> u8 {
+    match crate::gl!((sMenu.r()).info.helperState) {
         0 => {
             ChangeBgX(0, 0, BG_COORD_SET);
             ChangeBgY(0, 0, BG_COORD_SET);
@@ -1381,63 +1421,65 @@ unsafe fn LoadUsePokeblockMenuGfx() -> u8 {
             SetGpuReg(REG_OFFSET_BLDALPHA, 1035);
         }
         1 => {
-            crate::gl!(sGraph_Gfx = Alloc(6656) as *mut u8);
-            crate::gl!(sGraph_Tilemap = Alloc(1280) as *mut u8);
-            crate::gl!(sMonFrame_TilemapPtr = Alloc(1280) as *mut u8);
+            crate::gl!(sGraph_Gfx = Alloc(6656));
+            crate::gl!(sGraph_Tilemap = Alloc(1280));
+            crate::gl!(sMonFrame_TilemapPtr = Alloc(1280));
         }
         2 => {
             LZ77UnCompVram(
-                sMonFrame_Tilemap.as_ptr().cast_mut(),
-                crate::gl!(sMonFrame_TilemapPtr) as *mut c_void,
+                crate::global::Link::first(&sMonFrame_Tilemap),
+                crate::gl!(sMonFrame_TilemapPtr).cast(),
             );
         }
         3 => {
-            LoadBgTiles(3, sMonFrame_Gfx.as_ptr().cast_mut() as *mut c_void, 224, 0);
+            LoadBgTiles(3, crate::global::Rom::of(&*sMonFrame_Gfx).cast(), 224, 0);
         }
         4 => {
-            LoadBgTilemap(3, crate::gl!(sMonFrame_TilemapPtr) as *mut c_void, 1280, 0);
+            LoadBgTilemap(3, crate::gl!(sMonFrame_TilemapPtr).rom().cast(), 1280, 0);
         }
         5 => {
-            LoadPalette(sMonFrame_Pal.as_ptr().cast_mut() as *mut c_void, 208, 32);
-            (*crate::gl!(sMenu)).curMonXOffset = -80;
+            LoadPalette(
+                crate::global::Rom::of(&*sMonFrame_Pal).link().cast(),
+                208,
+                32,
+            );
+            crate::gl!((sMenu.r()).curMonXOffset = -80);
         }
         6 => {
             LZ77UnCompVram(
-                (*(&raw const crate::data::graphics::gUsePokeblockGraph_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                crate::gl!(sGraph_Gfx) as *mut c_void,
+                crate::global::Link::table(&crate::data::graphics::gUsePokeblockGraph_Gfx),
+                crate::gl!(sGraph_Gfx).cast(),
             );
         }
         7 => {
             LZ77UnCompVram(
-                (*(&raw const crate::data::graphics::gUsePokeblockGraph_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                crate::gl!(sGraph_Tilemap) as *mut c_void,
+                crate::global::Link::table(&crate::data::graphics::gUsePokeblockGraph_Tilemap),
+                crate::gl!(sGraph_Tilemap).cast(),
             );
             LoadPalette(
-                (*(&raw const crate::data::graphics::gUsePokeblockGraph_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::graphics::gUsePokeblockGraph_Pal,
+                    )
+                    .cast()
+                },
                 32,
                 32,
             );
         }
         8 => {
-            LoadBgTiles(1, crate::gl!(sGraph_Gfx) as *mut c_void, 6656, 640);
+            LoadBgTiles(1, crate::gl!(sGraph_Gfx).rom().cast(), 6656, 640);
         }
         9 => {
-            SetBgTilemapBuffer(1, crate::gl!(sGraph_Tilemap) as *mut c_void);
+            SetBgTilemapBuffer(1, crate::gl!(sGraph_Tilemap).cast());
             CopyToBgTilemapBufferRect(
                 1,
-                (*(&raw const crate::data::graphics::gUsePokeblockNatureWin_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Rom::<u16>::table(
+                        &crate::data::graphics::gUsePokeblockNatureWin_Pal,
+                    )
+                    .cast()
+                },
                 0,
                 13,
                 12,
@@ -1447,83 +1489,85 @@ unsafe fn LoadUsePokeblockMenuGfx() -> u8 {
         }
         10 => {
             LZ77UnCompVram(
-                sGraphData_Tilemap.as_ptr().cast_mut(),
-                (*crate::gl!(sMenu)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Link::first(&sGraphData_Tilemap),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).tilemapBuffer[0])).cast(),
             );
         }
         11 => {
             LoadBgTilemap(
                 2,
-                (*crate::gl!(sMenu)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).tilemapBuffer[0]))
+                    .rom()
+                    .cast(),
                 1280,
                 0,
             );
             LoadPalette(
-                (*(&raw const crate::data::pokenav_conditions_gfx::gConditionGraphData_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::pokenav_conditions_gfx::gConditionGraphData_Pal,
+                    )
+                    .cast()
+                },
                 48,
                 32,
             );
             LoadPalette(
-                (*(&raw const crate::data::pokenav_conditions_gfx::gConditionText_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u16>::table(
+                        &crate::data::pokenav_conditions_gfx::gConditionText_Pal,
+                    )
+                    .cast()
+                },
                 240,
                 32,
             );
             ConditionGraph_InitWindow(2);
         }
         _ => {
-            (*crate::gl!(sMenu)).info.helperState = 0;
+            crate::gl!((sMenu.r()).info.helperState = 0);
             return FALSE;
         }
     }
-    (*crate::gl!(sMenu)).info.helperState += 1;
+    crate::gl!((sMenu.r()).info.helperState += 1);
     TRUE
 }
-unsafe fn UpdateMonInfoText(loadId: u16, firstPrint: u8) {
+fn UpdateMonInfoText(loadId: u16, firstPrint: u8) {
     let mut partyIndex: u8 = 0;
     let mut nature: u8 = 0;
-    let mut str: *mut u8 = null_mut();
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     FillWindowPixelBuffer(WIN_NAME, 0);
     FillWindowPixelBuffer(WIN_NATURE, 0);
-    if (*crate::gl!(sMenu)).info.curSelection as i32
-        != (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+    if crate::gl!((sMenu.r()).info.curSelection) as i32
+        != crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
     {
         AddTextPrinterParameterized(
             WIN_NAME,
             FONT_NORMAL,
-            (*crate::gl!(sMenu)).monNameStrings[loadId].as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).monNameStrings[loadId][0])),
             0,
             1,
             0,
             None,
         );
-        partyIndex = GetPartyIdFromSelectionId((*crate::gl!(sMenu)).info.curSelection);
-        nature = GetNature(crate::gl!(&raw gPlayerParty[partyIndex]));
+        partyIndex = GetPartyIdFromSelectionId(crate::gl!((sMenu.r()).info.curSelection));
+        nature = GetNature(crate::gl!(&gPlayerParty[partyIndex]));
         str = StringCopy(
-            (*crate::gl!(sMenu)).info.natureText.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_NatureSlash).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).info.natureText[0])),
+            crate::global::Rom::table(&crate::data::strings::gText_NatureSlash),
         );
-        str =
-            StringCopy(
-                str,
-                (*(&raw const crate::data::pokemon_summary_screen::gNatureNamePointers)
-                    .cast::<CArray<*mut u8, 0>>())[nature],
-            );
+        str = StringCopy(
+            str,
+            crate::pokemon_summary_screen::gNatureNamePointers[nature].rom(),
+        );
         AddTextPrinterParameterized3(
             WIN_NATURE,
             FONT_NORMAL,
             2,
             1,
-            sNatureTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sNatureTextColors),
             0,
-            (*crate::gl!(sMenu)).info.natureText.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sMenu.r()).info.natureText[0])),
         );
     }
     if firstPrint != 0 {
@@ -1534,246 +1578,278 @@ unsafe fn UpdateMonInfoText(loadId: u16, firstPrint: u8) {
         CopyWindowToVram(WIN_NATURE, COPYWIN_GFX);
     }
 }
-unsafe fn UpdateSelection(up: u8) {
+fn UpdateSelection(up: u8) {
     let mut newLoadId: u16 = 0;
     let mut startedOnMon: u32 = 0;
     let mut endedOnMon: u32 = 0;
     if up != 0 {
-        newLoadId = (*crate::gl!(sMenu)).prevLoadId as u16;
+        newLoadId = crate::gl!((sMenu.r()).prevLoadId) as u16;
     } else {
-        newLoadId = (*crate::gl!(sMenu)).nextLoadId as u16;
+        newLoadId = crate::gl!((sMenu.r()).nextLoadId) as u16;
     }
     ConditionGraph_SetNewPositions(
-        &raw mut (*crate::gl!(sMenu)).graph,
-        (*crate::gl!(sMenu)).graph.savedPositions[(*crate::gl!(sMenu)).curLoadId].as_mut_ptr(),
-        (*crate::gl!(sMenu)).graph.savedPositions[newLoadId].as_mut_ptr(),
+        crate::gl!(&(sMenu.r()).graph),
+        crate::global::Loan::to(crate::gl!(
+            &(sMenu.r()).graph.savedPositions[crate::gl!((sMenu.r()).curLoadId)][0]
+        )),
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).graph.savedPositions[newLoadId][0])),
     );
-    if (*crate::gl!(sMenu)).info.curSelection as i32
-        == (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+    if crate::gl!((sMenu.r()).info.curSelection) as i32
+        == crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
     {
         startedOnMon = FALSE as u32;
     } else {
         startedOnMon = TRUE as u32;
     }
     if up != 0 {
-        (*crate::gl!(sMenu)).prevLoadId = (*crate::gl!(sMenu)).nextLoadId;
-        (*crate::gl!(sMenu)).nextLoadId = (*crate::gl!(sMenu)).curLoadId;
-        (*crate::gl!(sMenu)).curLoadId = newLoadId as i8;
-        (*crate::gl!(sMenu)).toLoadId = (*crate::gl!(sMenu)).prevLoadId;
-        (*crate::gl!(sMenu)).info.curSelection = (if (*crate::gl!(sMenu)).info.curSelection == 0 {
-            (*crate::gl!(sMenu)).info.numSelections as i32 - 1
-        } else {
-            (*crate::gl!(sMenu)).info.curSelection as i32 - 1
-        }) as u8;
-        (*crate::gl!(sMenu)).toLoadSelection = (if (*crate::gl!(sMenu)).info.curSelection == 0 {
-            (*crate::gl!(sMenu)).info.numSelections as i32 - 1
-        } else {
-            (*crate::gl!(sMenu)).info.curSelection as i32 - 1
-        }) as u8;
+        crate::gl!((sMenu.r()).prevLoadId = crate::gl!((sMenu.r()).nextLoadId));
+        crate::gl!((sMenu.r()).nextLoadId = crate::gl!((sMenu.r()).curLoadId));
+        crate::gl!((sMenu.r()).curLoadId = newLoadId as i8);
+        crate::gl!((sMenu.r()).toLoadId = crate::gl!((sMenu.r()).prevLoadId));
+        crate::gl!(
+            (sMenu.r()).info.curSelection = (if crate::gl!((sMenu.r()).info.curSelection) == 0 {
+                crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
+            } else {
+                crate::gl!((sMenu.r()).info.curSelection) as i32 - 1
+            }) as u8
+        );
+        crate::gl!(
+            (sMenu.r()).toLoadSelection = (if crate::gl!((sMenu.r()).info.curSelection) == 0 {
+                crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
+            } else {
+                crate::gl!((sMenu.r()).info.curSelection) as i32 - 1
+            }) as u8
+        );
     } else {
-        (*crate::gl!(sMenu)).nextLoadId = (*crate::gl!(sMenu)).prevLoadId;
-        (*crate::gl!(sMenu)).prevLoadId = (*crate::gl!(sMenu)).curLoadId;
-        (*crate::gl!(sMenu)).curLoadId = newLoadId as i8;
-        (*crate::gl!(sMenu)).toLoadId = (*crate::gl!(sMenu)).nextLoadId;
-        (*crate::gl!(sMenu)).info.curSelection = (if ((*crate::gl!(sMenu)).info.curSelection as i32)
-            < (*crate::gl!(sMenu)).info.numSelections as i32 - 1
-        {
-            (*crate::gl!(sMenu)).info.curSelection as i32 + 1
-        } else {
-            0
-        }) as u8;
-        (*crate::gl!(sMenu)).toLoadSelection = (if ((*crate::gl!(sMenu)).info.curSelection as i32)
-            < (*crate::gl!(sMenu)).info.numSelections as i32 - 1
-        {
-            (*crate::gl!(sMenu)).info.curSelection as i32 + 1
-        } else {
-            0
-        }) as u8;
+        crate::gl!((sMenu.r()).nextLoadId = crate::gl!((sMenu.r()).prevLoadId));
+        crate::gl!((sMenu.r()).prevLoadId = crate::gl!((sMenu.r()).curLoadId));
+        crate::gl!((sMenu.r()).curLoadId = newLoadId as i8);
+        crate::gl!((sMenu.r()).toLoadId = crate::gl!((sMenu.r()).nextLoadId));
+        crate::gl!(
+            (sMenu.r()).info.curSelection = (if (crate::gl!((sMenu.r()).info.curSelection) as i32)
+                < crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
+            {
+                crate::gl!((sMenu.r()).info.curSelection) as i32 + 1
+            } else {
+                0
+            }) as u8
+        );
+        crate::gl!(
+            (sMenu.r()).toLoadSelection = (if (crate::gl!((sMenu.r()).info.curSelection) as i32)
+                < crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
+            {
+                crate::gl!((sMenu.r()).info.curSelection) as i32 + 1
+            } else {
+                0
+            }) as u8
+        );
     }
-    if (*crate::gl!(sMenu)).info.curSelection as i32
-        == (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+    if crate::gl!((sMenu.r()).info.curSelection) as i32
+        == crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
     {
         endedOnMon = FALSE as u32;
     } else {
         endedOnMon = TRUE as u32;
     }
-    DestroyConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
+    DestroyConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+        &(sMenu.r()).sparkles[0]
+    )));
     if startedOnMon == 0 {
-        (*crate::gl!(sMenu)).info.loadNewSelection = Some(LoadNewSelection_CancelToMon);
+        crate::gl!((sMenu.r()).info.loadNewSelection = Some(LoadNewSelection_CancelToMon));
     } else if endedOnMon == 0 {
-        (*crate::gl!(sMenu)).info.loadNewSelection = Some(LoadNewSelection_MonToCancel);
+        crate::gl!((sMenu.r()).info.loadNewSelection = Some(LoadNewSelection_MonToCancel));
     } else {
-        (*crate::gl!(sMenu)).info.loadNewSelection = Some(LoadNewSelection_MonToMon);
+        crate::gl!((sMenu.r()).info.loadNewSelection = Some(LoadNewSelection_MonToMon));
     }
 }
-pub(crate) unsafe fn LoadNewSelection_CancelToMon() -> u8 {
-    match (*crate::gl!(sMenu)).info.helperState {
+pub(crate) fn LoadNewSelection_CancelToMon() -> u8 {
+    match crate::gl!((sMenu.r()).info.helperState) {
         0 => {
-            UpdateMonPic((*crate::gl!(sMenu)).curLoadId as u8);
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            UpdateMonPic(crate::gl!((sMenu.r()).curLoadId) as u8);
+            crate::gl!((sMenu.r()).info.helperState += 1);
         }
         1 => {
-            UpdateMonInfoText((*crate::gl!(sMenu)).curLoadId as u16, FALSE);
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            UpdateMonInfoText(crate::gl!((sMenu.r()).curLoadId) as u16, FALSE);
+            crate::gl!((sMenu.r()).info.helperState += 1);
         }
         2 => {
             if ConditionMenu_UpdateMonEnter(
-                &raw mut (*crate::gl!(sMenu)).graph,
-                &raw mut (*crate::gl!(sMenu)).curMonXOffset,
+                crate::gl!(&(sMenu.r()).graph),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).curMonXOffset)),
             ) == 0
             {
                 LoadMonInfo(
-                    (*crate::gl!(sMenu)).toLoadSelection as i16,
-                    (*crate::gl!(sMenu)).toLoadId as u8,
+                    crate::gl!((sMenu.r()).toLoadSelection) as i16,
+                    crate::gl!((sMenu.r()).toLoadId) as u8,
                 );
-                (*crate::gl!(sMenu)).info.helperState += 1;
+                crate::gl!((sMenu.r()).info.helperState += 1);
             }
         }
         3 => {
-            ResetConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-            if (*crate::gl!(sMenu)).info.curSelection as i32
-                != (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+            ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
+            if crate::gl!((sMenu.r()).info.curSelection) as i32
+                != crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
             {
                 let numSparkles: u8 =
-                    (*crate::gl!(sMenu)).numSparkles[(*crate::gl!(sMenu)).curLoadId];
+                    crate::gl!((sMenu.r()).numSparkles[crate::gl!((sMenu.r()).curLoadId)]);
                 CreateConditionSparkleSprites(
-                    (*crate::gl!(sMenu)).sparkles.as_mut_ptr(),
-                    (*crate::gl!(sMenu)).curMonSpriteId,
+                    crate::global::Loan::to(crate::gl!(&(sMenu.r()).sparkles[0])),
+                    crate::gl!((sMenu.r()).curMonSpriteId),
                     numSparkles,
                 );
             }
-            (*crate::gl!(sMenu)).info.helperState = 0;
+            crate::gl!((sMenu.r()).info.helperState = 0);
             return FALSE;
         }
         _ => {}
     }
     TRUE
 }
-pub(crate) unsafe fn LoadNewSelection_MonToCancel() -> u8 {
-    match (*crate::gl!(sMenu)).info.helperState {
+pub(crate) fn LoadNewSelection_MonToCancel() -> u8 {
+    match crate::gl!((sMenu.r()).info.helperState) {
         0 => {
             if ConditionMenu_UpdateMonExit(
-                &raw mut (*crate::gl!(sMenu)).graph,
-                &raw mut (*crate::gl!(sMenu)).curMonXOffset,
+                crate::gl!(&(sMenu.r()).graph),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).curMonXOffset)),
             ) == 0
             {
-                (*crate::gl!(sMenu)).info.helperState += 1;
+                crate::gl!((sMenu.r()).info.helperState += 1);
             }
         }
         1 => {
-            UpdateMonInfoText((*crate::gl!(sMenu)).curLoadId as u16, FALSE);
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            UpdateMonInfoText(crate::gl!((sMenu.r()).curLoadId) as u16, FALSE);
+            crate::gl!((sMenu.r()).info.helperState += 1);
         }
         2 => {
             LoadMonInfo(
-                (*crate::gl!(sMenu)).toLoadSelection as i16,
-                (*crate::gl!(sMenu)).toLoadId as u8,
+                crate::gl!((sMenu.r()).toLoadSelection) as i16,
+                crate::gl!((sMenu.r()).toLoadId) as u8,
             );
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            crate::gl!((sMenu.r()).info.helperState += 1);
         }
         3 => {
-            (*crate::gl!(sMenu)).info.helperState = 0;
+            crate::gl!((sMenu.r()).info.helperState = 0);
             return FALSE;
         }
         _ => {}
     }
     TRUE
 }
-pub(crate) unsafe fn LoadNewSelection_MonToMon() -> u8 {
-    match (*crate::gl!(sMenu)).info.helperState {
+pub(crate) fn LoadNewSelection_MonToMon() -> u8 {
+    match crate::gl!((sMenu.r()).info.helperState) {
         0 => {
-            ConditionGraph_TryUpdate(&raw mut (*crate::gl!(sMenu)).graph);
-            if MoveConditionMonOffscreen(&raw mut (*crate::gl!(sMenu)).curMonXOffset) == 0 {
-                UpdateMonPic((*crate::gl!(sMenu)).curLoadId as u8);
-                (*crate::gl!(sMenu)).info.helperState += 1;
+            ConditionGraph_TryUpdate(crate::gl!(&(sMenu.r()).graph));
+            if MoveConditionMonOffscreen(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).curMonXOffset
+            ))) == 0
+            {
+                UpdateMonPic(crate::gl!((sMenu.r()).curLoadId) as u8);
+                crate::gl!((sMenu.r()).info.helperState += 1);
             }
         }
         1 => {
-            UpdateMonInfoText((*crate::gl!(sMenu)).curLoadId as u16, FALSE);
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            UpdateMonInfoText(crate::gl!((sMenu.r()).curLoadId) as u16, FALSE);
+            crate::gl!((sMenu.r()).info.helperState += 1);
         }
         2 => {
             if ConditionMenu_UpdateMonEnter(
-                &raw mut (*crate::gl!(sMenu)).graph,
-                &raw mut (*crate::gl!(sMenu)).curMonXOffset,
+                crate::gl!(&(sMenu.r()).graph),
+                crate::global::Loan::to(crate::gl!(&(sMenu.r()).curMonXOffset)),
             ) == 0
             {
                 LoadMonInfo(
-                    (*crate::gl!(sMenu)).toLoadSelection as i16,
-                    (*crate::gl!(sMenu)).toLoadId as u8,
+                    crate::gl!((sMenu.r()).toLoadSelection) as i16,
+                    crate::gl!((sMenu.r()).toLoadId) as u8,
                 );
-                (*crate::gl!(sMenu)).info.helperState += 1;
+                crate::gl!((sMenu.r()).info.helperState += 1);
             }
         }
         3 => {
-            ResetConditionSparkleSprites((*crate::gl!(sMenu)).sparkles.as_mut_ptr());
-            if (*crate::gl!(sMenu)).info.curSelection as i32
-                != (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+            ResetConditionSparkleSprites(crate::global::Loan::to(crate::gl!(
+                &(sMenu.r()).sparkles[0]
+            )));
+            if crate::gl!((sMenu.r()).info.curSelection) as i32
+                != crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
             {
                 let numSparkles: u8 =
-                    (*crate::gl!(sMenu)).numSparkles[(*crate::gl!(sMenu)).curLoadId];
+                    crate::gl!((sMenu.r()).numSparkles[crate::gl!((sMenu.r()).curLoadId)]);
                 CreateConditionSparkleSprites(
-                    (*crate::gl!(sMenu)).sparkles.as_mut_ptr(),
-                    (*crate::gl!(sMenu)).curMonSpriteId,
+                    crate::global::Loan::to(crate::gl!(&(sMenu.r()).sparkles[0])),
+                    crate::gl!((sMenu.r()).curMonSpriteId),
                     numSparkles,
                 );
             }
-            (*crate::gl!(sMenu)).info.helperState = 0;
+            crate::gl!((sMenu.r()).info.helperState = 0);
             return FALSE;
         }
         _ => {}
     }
     TRUE
 }
-pub(crate) unsafe fn SpriteCB_MonPic(sprite: *mut Sprite) {
-    (*sprite).x = (*crate::gl!(sMenu)).curMonXOffset + 38;
+pub(crate) fn SpriteCB_MonPic(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x = crate::gl!((sMenu.r()).curMonXOffset) + 38);
 }
-pub(crate) unsafe fn SpriteCB_SelectionIconPokeball(sprite: *mut Sprite) {
-    if (*sprite).data[0] == (*crate::gl!(sMenu)).info.curSelection as i16 {
+pub(crate) fn SpriteCB_SelectionIconPokeball(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[0]) == crate::gl!((sMenu.r()).info.curSelection) as i16 {
         StartSpriteAnim(sprite, CONDITION_ICON_SELECTED);
     } else {
         StartSpriteAnim(sprite, CONDITION_ICON_UNSELECTED);
     }
 }
-pub(crate) unsafe fn SpriteCB_SelectionIconCancel(sprite: *mut Sprite) {
-    if (*crate::gl!(sMenu)).info.curSelection as i32
-        == (*crate::gl!(sMenu)).info.numSelections as i32 - 1
+pub(crate) fn SpriteCB_SelectionIconCancel(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!((sMenu.r()).info.curSelection) as i32
+        == crate::gl!((sMenu.r()).info.numSelections) as i32 - 1
     {
-        (*sprite)
-            .oam
-            .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_BALL) as u16);
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_BALL) as u16)
+        );
     } else {
-        (*sprite)
-            .oam
-            .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL) as u16);
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL) as u16)
+        );
     }
 }
-unsafe fn CalculateNumAdditionalSparkles(monIndex: u8) {
-    let sheen: u8 = GetMonData2(crate::gl!(&raw gPlayerParty[monIndex]), MON_DATA_SHEEN) as u8;
-    (*crate::gl!(sMenu)).numSparkles[(*crate::gl!(sMenu)).curLoadId] =
-        (if sheen != 255 { (sheen / 29) as i32 } else { 9 }) as u8;
+fn CalculateNumAdditionalSparkles(monIndex: u8) {
+    let sheen: u8 = GetMonData2(crate::gl!(&gPlayerParty[monIndex]), MON_DATA_SHEEN) as u8;
+    crate::gl!(
+        (sMenu.r()).numSparkles[crate::gl!((sMenu.r()).curLoadId)] =
+            (if sheen != 255 { (sheen / 29) as i32 } else { 9 }) as u8
+    );
 }
-unsafe fn LoadConditionGfx() {
+fn LoadConditionGfx() {
     let mut spriteSheet: CompressedSpriteSheet = zeroed();
     let mut spritePalette: SpritePalette = *sSpritePalette_Condition;
-    spriteSheet.data = (*(&raw const crate::data::graphics::gUsePokeblockCondition_Gfx)
-        .cast::<CArray<u32, 0>>())
-    .as_ptr()
-    .cast_mut();
+    spriteSheet.data =
+        crate::global::Link::<u32>::table(&crate::data::graphics::gUsePokeblockCondition_Gfx);
     spriteSheet.size = 0x800;
     spriteSheet.tag = TAG_CONDITION;
-    LoadCompressedSpriteSheet(&raw mut spriteSheet);
-    LoadSpritePalette(&raw mut spritePalette);
+    LoadCompressedSpriteSheet(crate::global::lend(&mut spriteSheet));
+    LoadSpritePalette(crate::global::Loan::of(&mut spritePalette));
 }
-unsafe fn CreateConditionSprite() {
+fn CreateConditionSprite() {
     let yStart: i32 = 17;
     let speed: i32 = 8;
-    let sprites: *mut *mut Sprite = (*crate::gl!(sMenu)).condition.as_mut_ptr();
-    let template: *mut SpriteTemplate = (&raw const *sSpriteTemplate_Condition).cast_mut();
+    let sprites: crate::global::Loan<'_, crate::global::Link<Sprite>> =
+        crate::global::Loan::to(crate::gl!(&(sMenu.r()).condition[0]));
+    let template: &crate::global::Global<SpriteTemplate> =
+        crate::global::Rom::of(&*sSpriteTemplate_Condition)
+            .link()
+            .r();
     let xDiff: i16 = 64;
     let xStart: i16 = -96;
     for i in 0..2u16 {
-        let spriteId: u8 = CreateSprite(template, i as i16 * xDiff + xStart, yStart as i16, 0);
+        let spriteId: u8 = CreateSprite(
+            crate::global::View::of_cell(template),
+            i as i16 * xDiff + xStart,
+            yStart as i16,
+            0,
+        );
         if spriteId != MAX_SPRITES {
             {
                 let gl_i0 = sSpeed;
@@ -1784,34 +1860,36 @@ unsafe fn CreateConditionSprite() {
                 crate::gl!(gSprites[spriteId].data[gl_i1] = (i as i16 * xDiff) | 0x20)
             };
             crate::gl!(gSprites[spriteId].data[2] = i as i16);
-            StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), i as u8);
-            *sprites.at(i) = crate::gl!(&raw gSprites[spriteId]);
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), i as u8);
+            *sprites.at(i) = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]));
         }
     }
 }
-unsafe fn LoadConditionTitle() -> u8 {
-    match (*crate::gl!(sMenu)).info.helperState {
+fn LoadConditionTitle() -> u8 {
+    match crate::gl!((sMenu.r()).info.helperState) {
         0 => {
             LoadConditionGfx();
-            (*crate::gl!(sMenu)).info.helperState += 1;
+            crate::gl!((sMenu.r()).info.helperState += 1);
             return TRUE;
         }
         1 => {
             CreateConditionSprite();
-            (*crate::gl!(sMenu)).info.helperState = 0;
+            crate::gl!((sMenu.r()).info.helperState = 0);
             return FALSE;
         }
         _ => {}
     }
     FALSE
 }
-pub(crate) unsafe fn SpriteCB_Condition(sprite: *mut Sprite) {
-    let prevX: i16 = (*sprite).x;
-    (*sprite).x += (*sprite).data[sSpeed];
-    if prevX <= (*sprite).data[sTargetX] && (*sprite).x >= (*sprite).data[sTargetX]
-        || prevX >= (*sprite).data[sTargetX] && (*sprite).x <= (*sprite).data[sTargetX]
+pub(crate) fn SpriteCB_Condition(sprite: &crate::global::Global<Sprite>) {
+    let prevX: i16 = crate::gl!(sprite.x);
+    crate::gl!(sprite.x += crate::gl!(sprite.data[sSpeed]));
+    if prevX <= crate::gl!(sprite.data[sTargetX])
+        && crate::gl!(sprite.x) >= crate::gl!(sprite.data[sTargetX])
+        || prevX >= crate::gl!(sprite.data[sTargetX])
+            && crate::gl!(sprite.x) <= crate::gl!(sprite.data[sTargetX])
     {
-        (*sprite).x = (*sprite).data[sTargetX];
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.x = crate::gl!(sprite.data[sTargetX]));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }

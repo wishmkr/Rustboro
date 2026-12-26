@@ -19,6 +19,7 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::apprentice::Apprentice_ScriptContext_Enable;
@@ -27,9 +28,12 @@ use crate::battle_pike::InBattlePike;
 use crate::battle_pyramid::CurrentBattlePyramidLocation;
 use crate::battle_pyramid_bag::GoToBattlePyramidBagMenu;
 use crate::berry_tag_screen::DoBerryTagScreen;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgY_ScreenOff, FillBgTilemapBufferRect_Palette0, ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -61,7 +65,6 @@ use crate::list_menu::{
     ListMenuInit, ListMenuSetTemplateField, RemoveScrollIndicatorArrowPair,
     gMultiuseListMenuTemplate,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::mail_data::ItemIsMail;
 use crate::map_name_popup::HideMapNamePopUpWindow;
 use crate::menu::{
@@ -113,6 +116,8 @@ use crate::text_window::{LoadMessageBoxGfx, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::union_room::InUnionRoom;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FillWindowPixelRect,
     FreeAllWindowBuffers, GetWindowAttribute, PutWindowTilemap, RemoveWindow,
@@ -120,113 +125,105 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
+
+/// `gBagMenu_ReturnToStrings`: texts, whose addresses the data file keeps as plain pointers.
+pub(crate) static gBagMenu_ReturnToStrings: crate::c::Table<
+    crate::c::CArray<crate::global::Link<u8>, 12>,
+> = crate::c::Table((&raw const crate::data::strings::gBagMenu_ReturnToStrings).cast());
+
+/// `gPocketNamesStringsTable`: texts, whose addresses the data file keeps as plain pointers.
+pub(crate) static gPocketNamesStringsTable: crate::c::Table<
+    crate::c::CArray<crate::global::Link<u8>, 5>,
+> = crate::c::Table((&raw const crate::data::strings::gPocketNamesStringsTable).cast());
 /// `BlitBitmapToWindow` with this module's view of its types.
 #[inline]
-fn BlitBitmapToWindow(a0: u8, a1: *mut u8, a2: u16, a3: u16, a4: u16, a5: u16) {
-    unsafe {
-        crate::window::BlitBitmapToWindow(a0, a1 as _, a2, a3, a4, a5);
-    }
+fn BlitBitmapToWindow(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16, a4: u16, a5: u16) {
+    crate::window::BlitBitmapToWindow(a0, a1.rom().cast(), a2, a3, a4, a5);
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressWram` with this module's view of its types.
 #[inline]
-fn LZDecompressWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressWram(a0 as _, a1 as _);
-    }
+fn LZDecompressWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressWram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `ScriptContext_SetupScript` with this module's view of its types.
 #[inline]
-unsafe fn ScriptContext_SetupScript(a0: *mut u8) {
-    unsafe {
-        crate::script::ScriptContext_SetupScript(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
+fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
+    {
+        crate::script::ScriptContext_SetupScript(a0.rom().cast());
     }
 }
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const tListTaskId: usize = 0;
@@ -242,6 +239,9 @@ pub struct ListBuffer1 {
     pub subBuffers: CArray<ListMenuItem, 65>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListBuffer1 {}
+
 unsafe impl Sync for ListBuffer1 {}
 
 /// `struct ListBuffer2`
@@ -250,6 +250,9 @@ unsafe impl Sync for ListBuffer1 {}
 pub struct ListBuffer2 {
     pub name: CArray<CArray<u8, 24>, 65>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListBuffer2 {}
 
 unsafe impl Sync for ListBuffer2 {}
 
@@ -264,6 +267,9 @@ pub struct TempWallyBag {
     pub unused: u16,
     pub pocket: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TempWallyBag {}
 
 unsafe impl Sync for TempWallyBag {}
 
@@ -311,7 +317,7 @@ static sBagScrollArrowsTemplate: Table<ScrollArrowsTemplate> =
     Table((&raw const crate::data::item_menu::sBagScrollArrowsTemplate).cast());
 static sBgTemplates_ItemMenu: Table<CArray<BgTemplate, 3>> =
     Table((&raw const crate::data::item_menu::sBgTemplates_ItemMenu).cast());
-static sContextMenuFuncs: Table<CArray<Option<unsafe fn(u8)>, 12>> =
+static sContextMenuFuncs: Table<CArray<Option<fn(u8)>, 12>> =
     Table((&raw const crate::data::item_menu::sContextMenuFuncs).cast());
 static sContextMenuItems_Apprentice: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::item_menu::sContextMenuItems_Apprentice).cast());
@@ -355,98 +361,76 @@ static sYesNoTossFunctions: Table<YesNoFuncTable> =
     Table((&raw const crate::data::item_menu::sYesNoTossFunctions).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gBagMenu: crate::global::Global<*mut BagMenu> = crate::global::Global::new(null_mut());
+pub static gBagMenu: crate::global::Slot<BagMenu> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gBagPosition: crate::global::Global<BagPosition> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gBagPosition: crate::global::Global<BagPosition> = crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sListBuffer1: crate::global::Global<*mut ListBuffer1> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sListBuffer1: crate::global::Slot<ListBuffer1> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sListBuffer2: crate::global::Global<*mut ListBuffer2> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sListBuffer2: crate::global::Slot<ListBuffer2> = crate::global::Slot::new();
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gSpecialVar_ItemId: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTempWallyBag: crate::global::Global<*mut TempWallyBag> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTempWallyBag: crate::global::Slot<TempWallyBag> = crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetItemDescription` with this module's view of its types.
 #[inline]
-unsafe fn GetItemDescription(a0: u16) -> *mut u8 {
-    crate::item::GetItemDescription(a0) as *mut u8
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetItemDescription(a0: u16) -> crate::global::Link<u8> {
+    // SAFETY: a table in ROM.
+    crate::item::GetItemDescription(a0).link().cast()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetBagScrollPositions() {
+pub fn ResetBagScrollPositions() {
     crate::gl!(gBagPosition.pocket = ITEMS_POCKET);
-    memset(
-        (*gBagPosition.as_ptr()).cursorPosition.as_mut_ptr() as *mut u8,
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&gBagPosition.cursorPosition[0])).cast::<u8>(),
         0,
         10,
     );
-    memset(
-        (*gBagPosition.as_ptr()).scrollPosition.as_mut_ptr() as *mut u8,
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&gBagPosition.scrollPosition[0])).cast::<u8>(),
         0,
         10,
     );
 }
-pub unsafe fn CB2_BagMenuFromStartMenu() {
+pub fn CB2_BagMenuFromStartMenu() {
     GoToBagMenu(
         ITEMMENULOCATION_FIELD,
         POCKETS_COUNT,
         Some(CB2_ReturnToFieldWithOpenMenu),
     );
 }
-pub unsafe fn CB2_BagMenuFromBattle() {
+pub fn CB2_BagMenuFromBattle() {
     if CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE {
         GoToBagMenu(
             ITEMMENULOCATION_BATTLE,
@@ -460,58 +444,58 @@ pub unsafe fn CB2_BagMenuFromBattle() {
         );
     }
 }
-pub unsafe fn CB2_ChooseBerry() {
+pub fn CB2_ChooseBerry() {
     GoToBagMenu(
         ITEMMENULOCATION_BERRY_TREE,
         BERRIES_POCKET,
         Some(CB2_ReturnToFieldContinueScript),
     );
 }
-pub unsafe fn ChooseBerryForMachine(exitCallback: Option<unsafe fn()>) {
+pub fn ChooseBerryForMachine(exitCallback: Option<fn()>) {
     GoToBagMenu(
         ITEMMENULOCATION_BERRY_BLENDER_CRUSH,
         BERRIES_POCKET,
         exitCallback,
     );
 }
-pub unsafe fn CB2_GoToSellMenu() {
+pub fn CB2_GoToSellMenu() {
     GoToBagMenu(ITEMMENULOCATION_SHOP, POCKETS_COUNT, Some(CB2_ExitSellMenu));
 }
-pub unsafe fn CB2_GoToItemDepositMenu() {
+pub fn CB2_GoToItemDepositMenu() {
     GoToBagMenu(
         ITEMMENULOCATION_ITEMPC,
         POCKETS_COUNT,
         Some(CB2_PlayerPCExitBagMenu),
     );
 }
-pub unsafe fn ApprenticeOpenBagMenu() {
+pub fn ApprenticeOpenBagMenu() {
     GoToBagMenu(
         ITEMMENULOCATION_APPRENTICE,
         POCKETS_COUNT,
         Some(CB2_ApprenticeExitBagMenu),
     );
-    gSpecialVar_0x8005 = ITEM_NONE;
-    gSpecialVar_Result = FALSE as u16;
+    gSpecialVar_0x8005.set(ITEM_NONE);
+    gSpecialVar_Result.set(FALSE as u16);
 }
-pub unsafe fn FavorLadyOpenBagMenu() {
+pub fn FavorLadyOpenBagMenu() {
     GoToBagMenu(
         ITEMMENULOCATION_FAVOR_LADY,
         POCKETS_COUNT,
         Some(CB2_FavorLadyExitBagMenu),
     );
-    gSpecialVar_Result = FALSE as u16;
+    gSpecialVar_Result.set(FALSE as u16);
 }
-pub unsafe fn QuizLadyOpenBagMenu() {
+pub fn QuizLadyOpenBagMenu() {
     GoToBagMenu(
         ITEMMENULOCATION_QUIZ_LADY,
         POCKETS_COUNT,
         Some(CB2_QuizLadyExitBagMenu),
     );
-    gSpecialVar_Result = FALSE as u16;
+    gSpecialVar_Result.set(FALSE as u16);
 }
-pub unsafe fn GoToBagMenu(location: u8, pocket: u8, exitCallback: Option<unsafe fn()>) {
-    crate::gl!(gBagMenu = AllocZeroed(3144) as *mut BagMenu);
-    if (*gBagMenu.as_ptr()).is_null() {
+pub fn GoToBagMenu(location: u8, pocket: u8, exitCallback: Option<fn()>) {
+    gBagMenu.alloc_zeroed(3144);
+    if gBagMenu.link().is_null() {
         SetMainCallback2(exitCallback);
     } else {
         if location != ITEMMENULOCATION_LAST {
@@ -526,44 +510,44 @@ pub unsafe fn GoToBagMenu(location: u8, pocket: u8, exitCallback: Option<unsafe 
         if crate::gl!(gBagPosition.location) == ITEMMENULOCATION_BERRY_TREE
             || crate::gl!(gBagPosition.location) == ITEMMENULOCATION_BERRY_BLENDER_CRUSH
         {
-            (*crate::gl!(gBagMenu)).set_pocketSwitchDisabled(TRUE);
+            crate::gl!((gBagMenu.r()).set_pocketSwitchDisabled(TRUE));
         }
-        (*crate::gl!(gBagMenu)).newScreenCallback = None;
-        (*crate::gl!(gBagMenu)).toSwapPos = NOT_SWAPPING;
-        (*crate::gl!(gBagMenu)).pocketScrollArrowsTask = TASK_NONE;
-        (*crate::gl!(gBagMenu)).pocketSwitchArrowsTask = TASK_NONE;
-        memset(
-            (*crate::gl!(gBagMenu)).spriteIds.as_mut_ptr(),
+        crate::gl!((gBagMenu.r()).newScreenCallback = None);
+        crate::gl!((gBagMenu.r()).toSwapPos = NOT_SWAPPING);
+        crate::gl!((gBagMenu.r()).pocketScrollArrowsTask = TASK_NONE);
+        crate::gl!((gBagMenu.r()).pocketSwitchArrowsTask = TASK_NONE);
+        crate::c::fill(
+            crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).spriteIds[0])).cast::<u8>(),
             SPRITE_NONE as i32,
             12,
         );
-        memset(
-            (*crate::gl!(gBagMenu)).windowIds.as_mut_ptr(),
+        crate::c::fill(
+            crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).windowIds[0])).cast::<u8>(),
             WINDOW_NONE as i32,
             10,
         );
         SetMainCallback2(Some(CB2_Bag));
     }
 }
-pub unsafe fn CB2_BagMenuRun() {
+pub fn CB2_BagMenuRun() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-pub unsafe fn VBlankCB_BagMenuRun() {
+pub fn VBlankCB_BagMenuRun() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_Bag() {
+pub(crate) fn CB2_Bag() {
     while MenuHelpers_ShouldWaitForLinkRecv() != TRUE
         && SetupBagMenu() != TRUE
         && MenuHelpers_IsLinkActive() != TRUE
     {}
 }
-unsafe fn SetupBagMenu() -> u8 {
+fn SetupBagMenu() -> u8 {
     let mut taskId: u8 = 0;
     'l1: {
         match crate::gl!(gMain.state) {
@@ -582,7 +566,7 @@ unsafe fn SetupBagMenu() -> u8 {
             }
             3 => {
                 ResetPaletteFade();
-                (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+                crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
                 crate::gl!(gMain.state += 1);
             }
             4 => {
@@ -600,7 +584,7 @@ unsafe fn SetupBagMenu() -> u8 {
             }
             7 => {
                 BagMenu_InitBGs();
-                (*crate::gl!(gBagMenu)).graphicsLoadState = 0;
+                crate::gl!((gBagMenu.r()).graphicsLoadState = 0);
                 crate::gl!(gMain.state += 1);
             }
             8 => {
@@ -629,12 +613,8 @@ unsafe fn SetupBagMenu() -> u8 {
             }
             13 => {
                 PrintPocketNames(
-                    (*(&raw const crate::data::strings::gPocketNamesStringsTable).cast::<CArray<
-                        *mut u8,
-                        0,
-                    >>(
-                    ))[crate::gl!(gBagPosition.pocket)],
-                    null_mut(),
+                    crate::item_menu::gPocketNamesStringsTable[crate::gl!(gBagPosition.pocket)],
+                    crate::global::Link::NULL,
                 );
                 CopyPocketNameToWindow(0);
                 DrawPocketIndicatorSquare(crate::gl!(gBagPosition.pocket), TRUE);
@@ -646,9 +626,9 @@ unsafe fn SetupBagMenu() -> u8 {
                     taskId,
                     tListTaskId,
                     ListMenuInit(
-                        crate::gl!(&raw gMultiuseListMenuTemplate),
-                        (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-                        (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+                        crate::gl!(&gMultiuseListMenuTemplate),
+                        crate::gl!(gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]),
+                        crate::gl!(gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]),
                     ) as i16,
                 );
                 task_set(taskId, tNeverRead, 0);
@@ -678,7 +658,7 @@ unsafe fn SetupBagMenu() -> u8 {
             }
             20 => {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-                (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+                crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
                 crate::gl!(gMain.state += 1);
             }
             _ => {
@@ -690,14 +670,18 @@ unsafe fn SetupBagMenu() -> u8 {
     }
     FALSE
 }
-unsafe fn BagMenu_InitBGs() {
+fn BagMenu_InitBGs() {
     ResetVramOamAndBgCntRegs();
-    memset((*crate::gl!(gBagMenu)).tilemapBuffer.as_mut_ptr(), 0, 2048);
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).tilemapBuffer[0])).cast::<u8>(),
+        0,
+        2048,
+    );
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates_ItemMenu.as_ptr().cast_mut(), 3);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates_ItemMenu), 3);
     SetBgTilemapBuffer(
         2,
-        (*crate::gl!(gBagMenu)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).tilemapBuffer[0])).cast(),
     );
     ResetAllBgsCoordinates();
     ScheduleBgCopyTilemapToVram(2);
@@ -707,84 +691,94 @@ unsafe fn BagMenu_InitBGs() {
     ShowBg(2);
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
-unsafe fn LoadBagMenu_Graphics() -> u8 {
-    match (*crate::gl!(gBagMenu)).graphicsLoadState {
+fn LoadBagMenu_Graphics() -> u8 {
+    match crate::gl!((gBagMenu.r()).graphicsLoadState) {
         0 => {
             ResetTempTileDataBuffers();
             DecompressAndCopyTileDataToVram(
                 2,
-                (*(&raw const crate::data::graphics::gBagScreen_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gBagScreen_Gfx).cast()
+                },
                 0,
                 0,
                 0,
             );
-            (*crate::gl!(gBagMenu)).graphicsLoadState += 1;
+            crate::gl!((gBagMenu.r()).graphicsLoadState += 1);
         }
         1 => {
             if FreeTempTileDataBuffersIfPossible() != TRUE {
                 LZDecompressWram(
-                    (*(&raw const crate::data::graphics::gBagScreen_GfxTileMap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    (*crate::gl!(gBagMenu)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gBagScreen_GfxTileMap),
+                    crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).tilemapBuffer[0])).cast(),
                 );
-                (*crate::gl!(gBagMenu)).graphicsLoadState += 1;
+                crate::gl!((gBagMenu.r()).graphicsLoadState += 1);
             }
         }
         2 => {
-            if IsWallysBag() == 0 && (*crate::gl!(gSaveBlock2Ptr)).playerGender != MALE {
+            if IsWallysBag() == 0 && crate::gl!((crate::save_blocks::save2()).playerGender) != MALE
+            {
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBagScreenFemale_Pal)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::graphics::gBagScreenFemale_Pal),
                     0,
                     64,
                 );
             } else {
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBagScreenMale_Pal)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::graphics::gBagScreenMale_Pal),
                     0,
                     64,
                 );
             }
-            (*crate::gl!(gBagMenu)).graphicsLoadState += 1;
+            crate::gl!((gBagMenu.r()).graphicsLoadState += 1);
         }
         3 => {
-            if IsWallysBag() == TRUE || (*crate::gl!(gSaveBlock2Ptr)).playerGender == MALE {
+            if IsWallysBag() == TRUE
+                || crate::gl!((crate::save_blocks::save2()).playerGender) == MALE
+            {
                 LoadCompressedSpriteSheet(
-                    (&raw const (*(&raw const crate::data::item_menu_icons::gBagMaleSpriteSheet)
-                        .cast::<CompressedSpriteSheet>()))
-                        .cast_mut(),
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CompressedSpriteSheet, _>(
+                            &crate::data::item_menu_icons::gBagMaleSpriteSheet,
+                        )),
+                    )
+                    .link()
+                    .r(),
                 );
             } else {
-                LoadCompressedSpriteSheet((&raw const (*(&raw const crate::data::item_menu_icons::gBagFemaleSpriteSheet).cast::<CompressedSpriteSheet>())).cast_mut());
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CompressedSpriteSheet, _>(
+                            &crate::data::item_menu_icons::gBagFemaleSpriteSheet,
+                        )),
+                    )
+                    .link()
+                    .r(),
+                );
             }
-            (*crate::gl!(gBagMenu)).graphicsLoadState += 1;
+            crate::gl!((gBagMenu.r()).graphicsLoadState += 1);
         }
         4 => {
             LoadCompressedSpritePalette(
-                (&raw const (*(&raw const crate::data::item_menu_icons::gBagPaletteTable)
-                    .cast::<CompressedSpritePalette>()))
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CompressedSpritePalette, _>(
+                        &crate::data::item_menu_icons::gBagPaletteTable,
+                    )),
+                )
+                .link()
+                .r(),
             );
-            (*crate::gl!(gBagMenu)).graphicsLoadState += 1;
+            crate::gl!((gBagMenu.r()).graphicsLoadState += 1);
         }
         _ => {
             LoadListMenuSwapLineGfx();
-            (*crate::gl!(gBagMenu)).graphicsLoadState = 0;
+            crate::gl!((gBagMenu.r()).graphicsLoadState = 0);
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn CreateBagInputHandlerTask(location: u8) -> u8 {
+fn CreateBagInputHandlerTask(location: u8) -> u8 {
     let mut taskId: u8 = 0;
     if location == ITEMMENULOCATION_WALLY {
         taskId = CreateTask(Some(Task_WallyTutorialBagMenu), 0);
@@ -793,46 +787,50 @@ unsafe fn CreateBagInputHandlerTask(location: u8) -> u8 {
     }
     taskId
 }
-unsafe fn AllocateBagItemListBuffers() {
-    crate::gl!(sListBuffer1 = Alloc(520) as *mut ListBuffer1);
-    crate::gl!(sListBuffer2 = Alloc(1560) as *mut ListBuffer2);
+fn AllocateBagItemListBuffers() {
+    sListBuffer1.alloc(520);
+    sListBuffer2.alloc(1560);
 }
-unsafe fn LoadBagItemListBuffers(pocketId: u8) {
+fn LoadBagItemListBuffers(pocketId: u8) {
     let mut i: u16 = 0;
-    let pocket: *mut BagPocket = &raw mut (*(&raw const crate::item::gBagPockets)
-        .cast::<CArray<BagPocket, 0>>()
-        .cast_mut())[pocketId];
-    let mut subBuffer: *mut ListMenuItem = null_mut();
-    if (*crate::gl!(gBagMenu)).hideCloseBagText() == 0 {
+    let pocket: &crate::global::Global<BagPocket> = crate::global::cell(unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        &raw mut (*(&raw const crate::item::gBagPockets)
+            .cast::<CArray<BagPocket, 0>>()
+            .cast_mut())[pocketId]
+    });
+    let mut subBuffer: crate::global::Loan<'_, ListMenuItem> = crate::global::Link::NULL;
+    if crate::gl!((gBagMenu.r()).hideCloseBagText()) == 0 {
         i = 0;
-        while (i as i32) < (*crate::gl!(gBagMenu)).numItemStacks[pocketId] as i32 - 1 {
+        while (i as i32) < crate::gl!((gBagMenu.r()).numItemStacks[pocketId]) as i32 - 1 {
             GetItemNameFromPocket(
-                (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr(),
-                (*(*pocket).itemSlots.at(i)).itemId,
+                crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0])),
+                crate::gl!((crate::gl!(pocket.itemSlots).at(i).r()).itemId),
             );
-            subBuffer = (*crate::gl!(sListBuffer1)).subBuffers.as_mut_ptr();
-            (*subBuffer.at(i)).name = (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr();
+            subBuffer = crate::global::Loan::to(crate::gl!(&(sListBuffer1.r()).subBuffers[0]));
+            (*subBuffer.at(i)).name =
+                crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0]));
             (*subBuffer.at(i)).id = i as i32;
             i += 1;
         }
         StringCopy(
-            (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_CloseBag).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0])),
+            crate::global::Link::table(&crate::data::strings::gText_CloseBag),
         );
-        subBuffer = (*crate::gl!(sListBuffer1)).subBuffers.as_mut_ptr();
-        (*subBuffer.at(i)).name = (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr();
+        subBuffer = crate::global::Loan::to(crate::gl!(&(sListBuffer1.r()).subBuffers[0]));
+        (*subBuffer.at(i)).name =
+            crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0]));
         (*subBuffer.at(i)).id = LIST_CANCEL;
     } else {
         i = 0;
-        while i < (*crate::gl!(gBagMenu)).numItemStacks[pocketId] as u16 {
+        while i < crate::gl!((gBagMenu.r()).numItemStacks[pocketId]) as u16 {
             GetItemNameFromPocket(
-                (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr(),
-                (*(*pocket).itemSlots.at(i)).itemId,
+                crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0])),
+                crate::gl!((crate::gl!(pocket.itemSlots).at(i).r()).itemId),
             );
-            subBuffer = (*crate::gl!(sListBuffer1)).subBuffers.as_mut_ptr();
-            (*subBuffer.at(i)).name = (*crate::gl!(sListBuffer2)).name[i].as_mut_ptr();
+            subBuffer = crate::global::Loan::to(crate::gl!(&(sListBuffer1.r()).subBuffers[0]));
+            (*subBuffer.at(i)).name =
+                crate::global::Loan::to(crate::gl!(&(sListBuffer2.r()).name[i][0]));
             (*subBuffer.at(i)).id = i as i32;
             i += 1;
         }
@@ -840,70 +838,63 @@ unsafe fn LoadBagItemListBuffers(pocketId: u8) {
     crate::gl!(gMultiuseListMenuTemplate = *sItemListMenu);
     crate::gl!(
         gMultiuseListMenuTemplate.totalItems =
-            (*crate::gl!(gBagMenu)).numItemStacks[pocketId] as u16
+            crate::gl!((gBagMenu.r()).numItemStacks[pocketId]) as u16
     );
     crate::gl!(
-        gMultiuseListMenuTemplate.items = (*crate::gl!(sListBuffer1)).subBuffers.as_mut_ptr()
+        gMultiuseListMenuTemplate.items =
+            crate::global::Loan::to(crate::gl!(&(sListBuffer1.r()).subBuffers[0]))
     );
     crate::gl!(
         gMultiuseListMenuTemplate.maxShowed =
-            (*crate::gl!(gBagMenu)).numShownItems[pocketId] as u16
+            crate::gl!((gBagMenu.r()).numShownItems[pocketId]) as u16
     );
 }
-unsafe fn GetItemNameFromPocket(dest: *mut u8, itemId: u16) {
+fn GetItemNameFromPocket(dest: crate::global::Loan<'_, u8>, itemId: u16) {
     match crate::gl!(gBagPosition.pocket) {
         TMHM_POCKET => {
             StringCopy(
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
-                (*(&raw const crate::data::data_tables::gMoveNames)
-                    .cast::<CArray<CArray<u8, 13>, 355>>())[ItemIdToBattleMoveId(itemId)]
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                crate::global::Link::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                        &crate::data::data_tables::gMoveNames,
+                    ))[ItemIdToBattleMoveId(itemId)],
+                ),
             );
             if itemId >= ITEM_HM01 {
                 ConvertIntToDecimalStringN(
-                    gStringVar1.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                     itemId as i32 - ITEM_HM01 as i32 + 1,
                     STR_CONV_MODE_LEADING_ZEROS,
                     1,
                 );
                 StringExpandPlaceholders(
                     dest,
-                    (*(&raw const crate::data::strings::gText_NumberItem_HM)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::strings::gText_NumberItem_HM),
                 );
             } else {
                 ConvertIntToDecimalStringN(
-                    gStringVar1.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                     itemId as i32 - ITEM_TM01 as i32 + 1,
                     STR_CONV_MODE_LEADING_ZEROS,
                     2,
                 );
                 StringExpandPlaceholders(
                     dest,
-                    (*(&raw const crate::data::strings::gText_NumberItem_TMBerry)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::strings::gText_NumberItem_TMBerry),
                 );
             }
         }
         BERRIES_POCKET => {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                 itemId as i32 - ITEM_CHERI_BERRY as i32 + 1,
                 STR_CONV_MODE_LEADING_ZEROS,
                 2,
             );
-            CopyItemName(itemId, (*gStringVar2.as_ptr()).as_mut_ptr());
+            CopyItemName(itemId, crate::global::Loan::to(crate::gl!(&gStringVar2[0])));
             StringExpandPlaceholders(
                 dest,
-                (*(&raw const crate::data::strings::gText_NumberItem_TMBerry)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_NumberItem_TMBerry),
             );
         }
         _ => {
@@ -911,34 +902,38 @@ unsafe fn GetItemNameFromPocket(dest: *mut u8, itemId: u16) {
         }
     }
 }
-pub(crate) unsafe fn BagMenu_MoveCursorCallback(itemIndex: i32, onInit: u8, list: *mut ListMenu) {
+pub(crate) fn BagMenu_MoveCursorCallback(
+    itemIndex: i32,
+    onInit: u8,
+    list: &crate::global::Global<ListMenu>,
+) {
     if onInit != TRUE {
         PlaySE(SE_SELECT);
         ShakeBagSprite();
     }
-    if (*crate::gl!(gBagMenu)).toSwapPos == NOT_SWAPPING {
-        RemoveBagItemIconSprite((*crate::gl!(gBagMenu)).itemIconSlot() ^ 1);
+    if crate::gl!((gBagMenu.r()).toSwapPos) == NOT_SWAPPING {
+        RemoveBagItemIconSprite(crate::gl!((gBagMenu.r()).itemIconSlot()) ^ 1);
         if itemIndex != LIST_CANCEL {
             AddBagItemIconSprite(
                 BagGetItemIdByPocketPosition(crate::gl!(gBagPosition.pocket) + 1, itemIndex as u16),
-                (*crate::gl!(gBagMenu)).itemIconSlot(),
+                crate::gl!((gBagMenu.r()).itemIconSlot()),
             );
         } else {
-            AddBagItemIconSprite(ITEM_LIST_END, (*crate::gl!(gBagMenu)).itemIconSlot());
+            AddBagItemIconSprite(ITEM_LIST_END, crate::gl!((gBagMenu.r()).itemIconSlot()));
         }
-        (*crate::gl!(gBagMenu)).set_itemIconSlot((*crate::gl!(gBagMenu)).itemIconSlot() ^ 1);
-        if (*crate::gl!(gBagMenu)).inhibitItemDescriptionPrint() == 0 {
+        crate::gl!((gBagMenu.r()).set_itemIconSlot(crate::gl!((gBagMenu.r()).itemIconSlot()) ^ 1));
+        if crate::gl!((gBagMenu.r()).inhibitItemDescriptionPrint()) == 0 {
             PrintItemDescription(itemIndex);
         }
     }
 }
-pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: u8) {
+pub(crate) fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: u8) {
     let mut itemId: u16 = 0;
     let mut itemQuantity: u16 = 0;
     let mut offset: i32 = 0;
     if itemIndex != LIST_CANCEL as u32 {
-        if (*crate::gl!(gBagMenu)).toSwapPos != NOT_SWAPPING {
-            if (*crate::gl!(gBagMenu)).toSwapPos == itemIndex as u8 {
+        if crate::gl!((gBagMenu.r()).toSwapPos) != NOT_SWAPPING {
+            if crate::gl!((gBagMenu.r()).toSwapPos) == itemIndex as u8 {
                 BagMenu_PrintCursorAtPos(y, COLORID_GRAY_CURSOR);
             } else {
                 BagMenu_PrintCursorAtPos(y, COLORID_NONE);
@@ -951,9 +946,7 @@ pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: 
         if (ITEM_HM01..=ITEM_HM08).contains(&itemId) {
             BlitBitmapToWindow(
                 windowId,
-                (*(&raw const crate::data::graphics::gBagMenuHMIcon_Gfx).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::graphics::gBagMenuHMIcon_Gfx),
                 8,
                 y as u16 - 1,
                 16,
@@ -962,22 +955,24 @@ pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: 
         }
         if crate::gl!(gBagPosition.pocket) == BERRIES_POCKET {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                 itemQuantity as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 BERRY_CAPACITY_DIGITS,
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_xVar1).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::table(&crate::data::strings::gText_xVar1),
             );
-            offset = GetStringRightAlignXOffset(FONT_NARROW as i32, gStringVar4.as_mut_ptr(), 119);
+            offset = GetStringRightAlignXOffset(
+                FONT_NARROW as i32,
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                119,
+            );
             BagMenu_Print(
                 windowId,
                 FONT_NARROW,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 offset as u8,
                 y,
                 0,
@@ -989,22 +984,24 @@ pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: 
             && GetItemImportance(itemId) == FALSE
         {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                 itemQuantity as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 BAG_ITEM_CAPACITY_DIGITS,
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_xVar1).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::table(&crate::data::strings::gText_xVar1),
             );
-            offset = GetStringRightAlignXOffset(FONT_NARROW as i32, gStringVar4.as_mut_ptr(), 119);
+            offset = GetStringRightAlignXOffset(
+                FONT_NARROW as i32,
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                119,
+            );
             BagMenu_Print(
                 windowId,
                 FONT_NARROW,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 offset as u8,
                 y,
                 0,
@@ -1013,12 +1010,12 @@ pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: 
                 COLORID_NORMAL,
             );
         } else {
-            if (*crate::gl!(gSaveBlock1Ptr)).registeredItem != ITEM_NONE
-                && (*crate::gl!(gSaveBlock1Ptr)).registeredItem == itemId
+            if crate::gl!((crate::save_blocks::save1()).registeredItem) != ITEM_NONE
+                && crate::gl!((crate::save_blocks::save1()).registeredItem) == itemId
             {
                 BlitBitmapToWindow(
                     windowId,
-                    sRegisteredSelect_Gfx.as_ptr().cast_mut(),
+                    crate::global::Link::first(&sRegisteredSelect_Gfx),
                     96,
                     y as u16 - 1,
                     24,
@@ -1028,8 +1025,8 @@ pub(crate) unsafe fn BagMenu_ItemPrintCallback(windowId: u8, itemIndex: u32, y: 
         }
     }
 }
-pub(crate) unsafe fn PrintItemDescription(itemIndex: i32) {
-    let mut str: *mut u8 = null_mut();
+pub(crate) fn PrintItemDescription(itemIndex: i32) {
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if itemIndex != LIST_CANCEL {
         str = GetItemDescription(BagGetItemIdByPocketPosition(
             crate::gl!(gBagPosition.pocket) + 1,
@@ -1037,17 +1034,14 @@ pub(crate) unsafe fn PrintItemDescription(itemIndex: i32) {
         ));
     } else {
         StringCopy(
-            gStringVar1.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gBagMenu_ReturnToStrings)
-                .cast::<CArray<*mut u8, 0>>())[crate::gl!(gBagPosition.location)],
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::item_menu::gBagMenu_ReturnToStrings[crate::gl!(gBagPosition.location)],
         );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_ReturnToVar1).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_ReturnToVar1),
         );
-        str = gStringVar4.as_mut_ptr();
+        str = crate::global::Loan::to(crate::gl!(&gStringVar4[0]));
     }
     FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
     BagMenu_Print(
@@ -1062,13 +1056,13 @@ pub(crate) unsafe fn PrintItemDescription(itemIndex: i32) {
         COLORID_NORMAL,
     );
 }
-unsafe fn BagMenu_PrintCursor(listTaskId: u8, colorIndex: u8) {
+fn BagMenu_PrintCursor(listTaskId: u8, colorIndex: u8) {
     BagMenu_PrintCursorAtPos(
         ListMenuGetYCoordForPrintingArrowCursor(listTaskId) as u8,
         colorIndex,
     );
 }
-unsafe fn BagMenu_PrintCursorAtPos(y: u8, colorIndex: u8) {
+fn BagMenu_PrintCursorAtPos(y: u8, colorIndex: u8) {
     if colorIndex == COLORID_NONE {
         FillWindowPixelRect(
             WIN_ITEM_LIST,
@@ -1082,9 +1076,7 @@ unsafe fn BagMenu_PrintCursorAtPos(y: u8, colorIndex: u8) {
         BagMenu_Print(
             WIN_ITEM_LIST,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_SelectorArrow2).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_SelectorArrow2),
             0,
             y,
             0,
@@ -1094,64 +1086,78 @@ unsafe fn BagMenu_PrintCursorAtPos(y: u8, colorIndex: u8) {
         );
     }
 }
-unsafe fn CreatePocketScrollArrowPair() {
-    if (*crate::gl!(gBagMenu)).pocketScrollArrowsTask == TASK_NONE {
-        (*crate::gl!(gBagMenu)).pocketScrollArrowsTask = AddScrollIndicatorArrowPairParameterized(
-            SCROLL_ARROW_UP,
-            172,
-            12,
-            148,
-            (*crate::gl!(gBagMenu)).numItemStacks[crate::gl!(gBagPosition.pocket)] as i32
-                - (*crate::gl!(gBagMenu)).numShownItems[crate::gl!(gBagPosition.pocket)] as i32,
-            TAG_POCKET_SCROLL_ARROW,
-            TAG_POCKET_SCROLL_ARROW,
-            &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
+fn CreatePocketScrollArrowPair() {
+    if crate::gl!((gBagMenu.r()).pocketScrollArrowsTask) == TASK_NONE {
+        crate::gl!(
+            (gBagMenu.r()).pocketScrollArrowsTask = AddScrollIndicatorArrowPairParameterized(
+                SCROLL_ARROW_UP,
+                172,
+                12,
+                148,
+                crate::gl!((gBagMenu.r()).numItemStacks[crate::gl!(gBagPosition.pocket)]) as i32
+                    - crate::gl!((gBagMenu.r()).numShownItems[crate::gl!(gBagPosition.pocket)])
+                        as i32,
+                TAG_POCKET_SCROLL_ARROW,
+                TAG_POCKET_SCROLL_ARROW,
+                crate::global::Loan::to(crate::gl!(
+                    &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+                )),
+            )
         );
     }
 }
-pub unsafe fn BagDestroyPocketScrollArrowPair() {
-    if (*crate::gl!(gBagMenu)).pocketScrollArrowsTask != TASK_NONE {
-        RemoveScrollIndicatorArrowPair((*crate::gl!(gBagMenu)).pocketScrollArrowsTask);
-        (*crate::gl!(gBagMenu)).pocketScrollArrowsTask = TASK_NONE;
+pub fn BagDestroyPocketScrollArrowPair() {
+    if crate::gl!((gBagMenu.r()).pocketScrollArrowsTask) != TASK_NONE {
+        RemoveScrollIndicatorArrowPair(crate::gl!((gBagMenu.r()).pocketScrollArrowsTask));
+        crate::gl!((gBagMenu.r()).pocketScrollArrowsTask = TASK_NONE);
     }
     DestroyPocketSwitchArrowPair();
 }
-unsafe fn CreatePocketSwitchArrowPair() {
-    if (*crate::gl!(gBagMenu)).pocketSwitchDisabled() != TRUE
-        && (*crate::gl!(gBagMenu)).pocketSwitchArrowsTask == TASK_NONE
+fn CreatePocketSwitchArrowPair() {
+    if crate::gl!((gBagMenu.r()).pocketSwitchDisabled()) != TRUE
+        && crate::gl!((gBagMenu.r()).pocketSwitchArrowsTask) == TASK_NONE
     {
-        (*crate::gl!(gBagMenu)).pocketSwitchArrowsTask = AddScrollIndicatorArrowPair(
-            (&raw const *sBagScrollArrowsTemplate).cast_mut(),
-            crate::gl!(&raw gBagPosition.pocketSwitchArrowPos),
+        crate::gl!(
+            (gBagMenu.r()).pocketSwitchArrowsTask = AddScrollIndicatorArrowPair(
+                crate::global::Rom::of(&*sBagScrollArrowsTemplate)
+                    .link()
+                    .r(),
+                crate::global::Loan::to(crate::gl!(&gBagPosition.pocketSwitchArrowPos)),
+            )
         );
     }
 }
-unsafe fn DestroyPocketSwitchArrowPair() {
-    if (*crate::gl!(gBagMenu)).pocketSwitchArrowsTask != TASK_NONE {
-        RemoveScrollIndicatorArrowPair((*crate::gl!(gBagMenu)).pocketSwitchArrowsTask);
-        (*crate::gl!(gBagMenu)).pocketSwitchArrowsTask = TASK_NONE;
+fn DestroyPocketSwitchArrowPair() {
+    if crate::gl!((gBagMenu.r()).pocketSwitchArrowsTask) != TASK_NONE {
+        RemoveScrollIndicatorArrowPair(crate::gl!((gBagMenu.r()).pocketSwitchArrowsTask));
+        crate::gl!((gBagMenu.r()).pocketSwitchArrowsTask = TASK_NONE);
     }
 }
-unsafe fn FreeBagMenu() {
-    Free(crate::gl!(sListBuffer2) as *mut c_void);
-    Free(crate::gl!(sListBuffer1) as *mut c_void);
+fn FreeBagMenu() {
+    Free(sListBuffer2.link().cast());
+    Free(sListBuffer1.link().cast());
     FreeAllWindowBuffers();
-    Free(crate::gl!(gBagMenu) as *mut c_void);
+    Free(gBagMenu.link().cast());
 }
-pub unsafe fn Task_FadeAndCloseBagMenu(taskId: u8) {
+pub fn Task_FadeAndCloseBagMenu(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_CloseBagMenu));
 }
-pub(crate) unsafe fn Task_CloseBagMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_CloseBagMenu(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyListMenuTask(
             *data as u8,
-            &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-            &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+            crate::global::Loan::to(crate::gl!(
+                &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+            )),
+            crate::global::Loan::to(crate::gl!(
+                &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+            )),
         );
-        if (*crate::gl!(gBagMenu)).newScreenCallback.is_some() {
-            SetMainCallback2((*crate::gl!(gBagMenu)).newScreenCallback);
+        if crate::gl!((gBagMenu.r()).newScreenCallback).is_some() {
+            SetMainCallback2(crate::gl!((gBagMenu.r()).newScreenCallback));
         } else {
             SetMainCallback2(crate::gl!(gBagPosition.exitCallback));
         }
@@ -1162,10 +1168,13 @@ pub(crate) unsafe fn Task_CloseBagMenu(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub unsafe fn UpdatePocketItemList(pocketId: u8) {
-    let pocket: *mut BagPocket = &raw mut (*(&raw const crate::item::gBagPockets)
-        .cast::<CArray<BagPocket, 0>>()
-        .cast_mut())[pocketId];
+pub fn UpdatePocketItemList(pocketId: u8) {
+    let pocket: &crate::global::Global<BagPocket> = crate::global::cell(unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        &raw mut (*(&raw const crate::item::gBagPockets)
+            .cast::<CArray<BagPocket, 0>>()
+            .cast_mut())[pocketId]
+    });
     match pocketId {
         TMHM_POCKET | BERRIES_POCKET => {
             SortBerriesOrTMHMs(pocket);
@@ -1174,47 +1183,51 @@ pub unsafe fn UpdatePocketItemList(pocketId: u8) {
             CompactItemsInBagPocket(pocket);
         }
     }
-    (*crate::gl!(gBagMenu)).numItemStacks[pocketId] = 0;
+    crate::gl!((gBagMenu.r()).numItemStacks[pocketId] = 0);
     let mut i: u16 = 0;
-    while i < (*pocket).capacity as u16 && (*(*pocket).itemSlots.at(i)).itemId != 0 {
-        (*crate::gl!(gBagMenu)).numItemStacks[pocketId] += 1;
+    while i < crate::gl!(pocket.capacity) as u16
+        && crate::gl!((crate::gl!(pocket.itemSlots).at(i).r()).itemId) != 0
+    {
+        crate::gl!((gBagMenu.r()).numItemStacks[pocketId] += 1);
         i += 1;
     }
-    if (*crate::gl!(gBagMenu)).hideCloseBagText() == 0 {
-        (*crate::gl!(gBagMenu)).numItemStacks[pocketId] += 1;
+    if crate::gl!((gBagMenu.r()).hideCloseBagText()) == 0 {
+        crate::gl!((gBagMenu.r()).numItemStacks[pocketId] += 1);
     }
-    if (*crate::gl!(gBagMenu)).numItemStacks[pocketId] > MAX_ITEMS_SHOWN {
-        (*crate::gl!(gBagMenu)).numShownItems[pocketId] = MAX_ITEMS_SHOWN;
+    if crate::gl!((gBagMenu.r()).numItemStacks[pocketId]) > MAX_ITEMS_SHOWN {
+        crate::gl!((gBagMenu.r()).numShownItems[pocketId] = MAX_ITEMS_SHOWN);
     } else {
-        (*crate::gl!(gBagMenu)).numShownItems[pocketId] =
-            (*crate::gl!(gBagMenu)).numItemStacks[pocketId];
+        crate::gl!(
+            (gBagMenu.r()).numShownItems[pocketId] =
+                crate::gl!((gBagMenu.r()).numItemStacks[pocketId])
+        );
     }
 }
-unsafe fn UpdatePocketItemLists() {
+fn UpdatePocketItemLists() {
     for i in 0..POCKETS_COUNT {
         UpdatePocketItemList(i);
     }
 }
-pub unsafe fn UpdatePocketListPosition(pocketId: u8) {
+pub fn UpdatePocketListPosition(pocketId: u8) {
     SetCursorWithinListBounds(
-        crate::gl!(&raw gBagPosition.scrollPosition[pocketId]),
-        crate::gl!(&raw gBagPosition.cursorPosition[pocketId]),
-        (*crate::gl!(gBagMenu)).numShownItems[pocketId],
-        (*crate::gl!(gBagMenu)).numItemStacks[pocketId],
+        crate::global::Loan::to(crate::gl!(&gBagPosition.scrollPosition[pocketId])),
+        crate::global::Loan::to(crate::gl!(&gBagPosition.cursorPosition[pocketId])),
+        crate::gl!((gBagMenu.r()).numShownItems[pocketId]),
+        crate::gl!((gBagMenu.r()).numItemStacks[pocketId]),
     );
 }
-unsafe fn InitPocketListPositions() {
+fn InitPocketListPositions() {
     for i in 0..POCKETS_COUNT {
         UpdatePocketListPosition(i);
     }
 }
-unsafe fn InitPocketScrollPositions() {
+fn InitPocketScrollPositions() {
     for i in 0..POCKETS_COUNT {
         SetCursorScrollWithinListBounds(
-            crate::gl!(&raw gBagPosition.scrollPosition[i]),
-            crate::gl!(&raw gBagPosition.cursorPosition[i]),
-            (*crate::gl!(gBagMenu)).numShownItems[i],
-            (*crate::gl!(gBagMenu)).numItemStacks[i],
+            crate::global::Loan::to(crate::gl!(&gBagPosition.scrollPosition[i])),
+            crate::global::Loan::to(crate::gl!(&gBagPosition.cursorPosition[i])),
+            crate::gl!((gBagMenu.r()).numShownItems[i]),
+            crate::gl!((gBagMenu.r()).numItemStacks[i]),
             MAX_ITEMS_SHOWN,
         );
     }
@@ -1224,13 +1237,14 @@ pub fn GetItemListPosition(pocketId: u8) -> u8 {
     crate::gl!(gBagPosition.scrollPosition[pocketId]) as u8
         + crate::gl!(gBagPosition.cursorPosition[pocketId]) as u8
 }
-pub unsafe fn DisplayItemMessage(
+pub fn DisplayItemMessage(
     taskId: u8,
     fontId: u8,
-    str: *mut u8,
-    callback: Option<unsafe fn(u8)>,
+    str: crate::global::Loan<'_, u8>,
+    callback: Option<fn(u8)>,
 ) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(10) = AddItemMessageWindow(ITEMWIN_MESSAGE) as i16;
     FillWindowPixelBuffer(*data.at(10) as u8, 17);
     DisplayMessageAndContinueTask(
@@ -1241,82 +1255,92 @@ pub unsafe fn DisplayItemMessage(
         fontId,
         GetPlayerTextSpeedDelay(),
         str,
-        core::mem::transmute::<Option<unsafe fn(u8)>, *mut c_void>(callback),
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
+                )
+            }
+        },
     );
     ScheduleBgCopyTilemapToVram(1);
 }
-pub unsafe fn CloseItemMessage(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
+pub fn CloseItemMessage(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
     RemoveItemMessageWindow(ITEMWIN_MESSAGE);
     DestroyListMenuTask(*data as u8, scrollPos, cursorPos);
     UpdatePocketItemList(crate::gl!(gBagPosition.pocket));
     UpdatePocketListPosition(crate::gl!(gBagPosition.pocket));
     LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
     *data = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         *scrollPos,
         *cursorPos,
     ) as i16;
     ScheduleBgCopyTilemapToVram(0);
     ReturnToItemList(taskId);
 }
-unsafe fn AddItemQuantityWindow(windowType: u8) {
+fn AddItemQuantityWindow(windowType: u8) {
     PrintItemQuantity(BagMenu_AddWindow(windowType), 1);
 }
-pub(crate) unsafe fn PrintItemQuantity(windowId: u8, quantity: i16) {
+pub(crate) fn PrintItemQuantity(windowId: u8, quantity: i16) {
     let numDigits: u8 = (if crate::gl!(gBagPosition.pocket) == 3 {
         3
     } else {
         BAG_ITEM_CAPACITY_DIGITS as i32
     }) as u8;
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         quantity as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         numDigits,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_xVar1).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_xVar1),
     );
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
-        GetStringCenterAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x28) as u8,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        GetStringCenterAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            0x28,
+        ) as u8,
         2,
         0,
         None,
     );
 }
-unsafe fn PrintItemSoldAmount(windowId: i32, numSold: i32, moneyEarned: i32) {
+fn PrintItemSoldAmount(windowId: i32, numSold: i32, moneyEarned: i32) {
     let numDigits: u8 = (if crate::gl!(gBagPosition.pocket) == 3 {
         3
     } else {
         BAG_ITEM_CAPACITY_DIGITS as i32
     }) as u8;
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         numSold,
         STR_CONV_MODE_LEADING_ZEROS,
         numDigits,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_xVar1).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_xVar1),
     );
     AddTextPrinterParameterized(
         windowId as u8,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         TEXT_SKIP_DRAW,
@@ -1324,14 +1348,17 @@ unsafe fn PrintItemSoldAmount(windowId: i32, numSold: i32, moneyEarned: i32) {
     );
     PrintMoneyAmount(windowId as u8, 38, 1, moneyEarned, 0);
 }
-pub(crate) unsafe fn Task_BagMenu_HandleInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
+pub(crate) fn Task_BagMenu_HandleInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
     let mut listPosition: i32 = 0;
-    if MenuHelpers_ShouldWaitForLinkRecv() != TRUE && (*gPaletteFade.as_ptr()).active() == 0 {
+    if MenuHelpers_ShouldWaitForLinkRecv() != TRUE && crate::gl!(gPaletteFade.active()) == 0 {
         match GetSwitchBagPocketDirection() {
             SWITCH_POCKET_LEFT => {
                 SwitchBagPocket(taskId, MENU_CURSOR_DELTA_LEFT as i16, FALSE as u16);
@@ -1346,9 +1373,9 @@ pub(crate) unsafe fn Task_BagMenu_HandleInput(taskId: u8) {
                     if CanSwapItems() == TRUE {
                         ListMenuGetScrollAndRow(*data as u8, scrollPos, cursorPos);
                         if *scrollPos as i32 + *cursorPos as i32
-                            != (*crate::gl!(gBagMenu)).numItemStacks
-                                [crate::gl!(gBagPosition.pocket)]
-                                as i32
+                            != crate::gl!(
+                                (gBagMenu.r()).numItemStacks[crate::gl!(gBagPosition.pocket)]
+                            ) as i32
                                 - 1
                         {
                             PlaySE(SE_SELECT);
@@ -1386,13 +1413,14 @@ pub(crate) unsafe fn Task_BagMenu_HandleInput(taskId: u8) {
                         crate::gl!(gBagPosition.pocket) + 1,
                         listPosition as u16,
                     ));
-                    sContextMenuFuncs[crate::gl!(gBagPosition.location)].unwrap_unchecked()(taskId);
+                    sContextMenuFuncs[crate::gl!(gBagPosition.location)]
+                        .unwrap_or_else(|| crate::c::missing())(taskId);
                 }
             }
         }
     }
 }
-unsafe fn ReturnToItemList(taskId: u8) {
+fn ReturnToItemList(taskId: u8) {
     CreatePocketScrollArrowPair();
     CreatePocketSwitchArrowPair();
     ClearWindowTilemap(WIN_TMHM_INFO_ICONS);
@@ -1401,8 +1429,8 @@ unsafe fn ReturnToItemList(taskId: u8) {
     ScheduleBgCopyTilemapToVram(0);
     task_set_func(taskId, Some(Task_BagMenu_HandleInput));
 }
-unsafe fn GetSwitchBagPocketDirection() -> u8 {
-    if (*crate::gl!(gBagMenu)).pocketSwitchDisabled() != 0 {
+fn GetSwitchBagPocketDirection() -> u8 {
+    if crate::gl!((gBagMenu.r()).pocketSwitchDisabled()) != 0 {
         return SWITCH_POCKET_NONE;
     }
     let LRKeys: u8 = GetLRKeysPressed();
@@ -1416,7 +1444,7 @@ unsafe fn GetSwitchBagPocketDirection() -> u8 {
     }
     SWITCH_POCKET_NONE
 }
-unsafe fn ChangeBagPocketId(bagPocketId: *mut u8, deltaBagPocketId: i8) {
+fn ChangeBagPocketId(mut bagPocketId: crate::global::Loan<'_, u8>, deltaBagPocketId: i8) {
     if deltaBagPocketId == 1 && *bagPocketId == 4 {
         *bagPocketId = 0;
     } else if deltaBagPocketId == MENU_CURSOR_DELTA_LEFT && *bagPocketId == 0 {
@@ -1425,8 +1453,9 @@ unsafe fn ChangeBagPocketId(bagPocketId: *mut u8, deltaBagPocketId: i8) {
         *bagPocketId += deltaBagPocketId as u8;
     }
 }
-unsafe fn SwitchBagPocket(taskId: u8, deltaBagPocketId: i16, skipEraseList: u16) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn SwitchBagPocket(taskId: u8, deltaBagPocketId: i16, skipEraseList: u16) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(13) = 0;
     *data.at(12) = 0;
     *data.at(11) = deltaBagPocketId;
@@ -1435,31 +1464,38 @@ unsafe fn SwitchBagPocket(taskId: u8, deltaBagPocketId: i16, skipEraseList: u16)
         ClearWindowTilemap(WIN_DESCRIPTION);
         DestroyListMenuTask(
             *data as u8,
-            &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-            &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+            crate::global::Loan::to(crate::gl!(
+                &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+            )),
+            crate::global::Loan::to(crate::gl!(
+                &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+            )),
         );
         ScheduleBgCopyTilemapToVram(0);
-        (*gSprites.as_ptr())[(*crate::gl!(gBagMenu)).spriteIds
-            [ITEMMENUSPRITE_ITEM + ((*crate::gl!(gBagMenu)).itemIconSlot() as i32 ^ 1)]]
-            .set_invisible(1);
+        crate::gl!(
+            gSprites[crate::gl!(
+                (gBagMenu.r()).spriteIds
+                    [ITEMMENUSPRITE_ITEM + (crate::gl!((gBagMenu.r()).itemIconSlot()) as i32 ^ 1)]
+            )]
+            .set_invisible(1)
+        );
         BagDestroyPocketScrollArrowPair();
     }
     let mut newPocket: u8 = crate::gl!(gBagPosition.pocket);
-    ChangeBagPocketId(&raw mut newPocket, deltaBagPocketId as i8);
+    ChangeBagPocketId(
+        crate::global::Loan::of(&mut newPocket),
+        deltaBagPocketId as i8,
+    );
     if deltaBagPocketId == MENU_CURSOR_DELTA_RIGHT as i16 {
         PrintPocketNames(
-            (*(&raw const crate::data::strings::gPocketNamesStringsTable)
-                .cast::<CArray<*mut u8, 0>>())[crate::gl!(gBagPosition.pocket)],
-            (*(&raw const crate::data::strings::gPocketNamesStringsTable)
-                .cast::<CArray<*mut u8, 0>>())[newPocket],
+            crate::item_menu::gPocketNamesStringsTable[crate::gl!(gBagPosition.pocket)],
+            crate::item_menu::gPocketNamesStringsTable[newPocket],
         );
         CopyPocketNameToWindow(0);
     } else {
         PrintPocketNames(
-            (*(&raw const crate::data::strings::gPocketNamesStringsTable)
-                .cast::<CArray<*mut u8, 0>>())[newPocket],
-            (*(&raw const crate::data::strings::gPocketNamesStringsTable)
-                .cast::<CArray<*mut u8, 0>>())[crate::gl!(gBagPosition.pocket)],
+            crate::item_menu::gPocketNamesStringsTable[newPocket],
+            crate::item_menu::gPocketNamesStringsTable[crate::gl!(gBagPosition.pocket)],
         );
         CopyPocketNameToWindow(8);
     }
@@ -1472,18 +1508,25 @@ unsafe fn SwitchBagPocket(taskId: u8, deltaBagPocketId: i16, skipEraseList: u16)
     AddSwitchPocketRotatingBallSprite(deltaBagPocketId);
     SetTaskFuncWithFollowupFunc(taskId, Some(Task_SwitchBagPocket), task_func(taskId));
 }
-pub(crate) unsafe fn Task_SwitchBagPocket(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_SwitchBagPocket(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if MenuHelpers_IsLinkActive() == 0 && IsWallysBag() == 0 {
         match GetSwitchBagPocketDirection() {
             SWITCH_POCKET_LEFT => {
-                ChangeBagPocketId(crate::gl!(&raw gBagPosition.pocket), *data.at(11) as i8);
+                ChangeBagPocketId(
+                    crate::global::Loan::to(crate::gl!(&gBagPosition.pocket)),
+                    *data.at(11) as i8,
+                );
                 SwitchTaskToFollowupFunc(taskId);
                 SwitchBagPocket(taskId, MENU_CURSOR_DELTA_LEFT as i16, TRUE as u16);
                 return;
             }
             SWITCH_POCKET_RIGHT => {
-                ChangeBagPocketId(crate::gl!(&raw gBagPosition.pocket), *data.at(11) as i8);
+                ChangeBagPocketId(
+                    crate::global::Loan::to(crate::gl!(&gBagPosition.pocket)),
+                    *data.at(11) as i8,
+                );
                 SwitchTaskToFollowupFunc(taskId);
                 SwitchBagPocket(taskId, 1, 1);
                 return;
@@ -1512,12 +1555,15 @@ pub(crate) unsafe fn Task_SwitchBagPocket(taskId: u8) {
             }
         }
         1 => {
-            ChangeBagPocketId(crate::gl!(&raw gBagPosition.pocket), *data.at(11) as i8);
+            ChangeBagPocketId(
+                crate::global::Loan::to(crate::gl!(&gBagPosition.pocket)),
+                *data.at(11) as i8,
+            );
             LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
             *data = ListMenuInit(
-                crate::gl!(&raw gMultiuseListMenuTemplate),
-                (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-                (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+                crate::gl!(&gMultiuseListMenuTemplate),
+                crate::gl!(gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]),
+                crate::gl!(gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]),
             ) as i16;
             PutWindowTilemap(WIN_DESCRIPTION);
             PutWindowTilemap(WIN_POCKET_NAME);
@@ -1529,11 +1575,11 @@ pub(crate) unsafe fn Task_SwitchBagPocket(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn DrawItemListBgRow(y: u8) {
+fn DrawItemListBgRow(y: u8) {
     FillBgTilemapBufferRect_Palette0(2, 17, 14, y + 2, 15, 1);
     ScheduleBgCopyTilemapToVram(2);
 }
-unsafe fn DrawPocketIndicatorSquare(x: u8, isCurrentPocket: u8) {
+fn DrawPocketIndicatorSquare(x: u8, isCurrentPocket: u8) {
     if isCurrentPocket == 0 {
         FillBgTilemapBufferRect_Palette0(2, 0x1017, x + 5, 3, 1, 1);
     } else {
@@ -1551,27 +1597,26 @@ fn CanSwapItems() -> u8 {
     }
     FALSE
 }
-unsafe fn StartItemSwap(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn StartItemSwap(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ListMenuSetTemplateField(*data as u8, LISTFIELD_CURSORKIND, CURSOR_INVISIBLE);
-    *data.at(1) = (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)] as i16
-        + (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)] as i16;
-    (*crate::gl!(gBagMenu)).toSwapPos = *data.at(1) as u8;
+    *data.at(1) = crate::gl!(gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]) as i16
+        + crate::gl!(gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]) as i16;
+    crate::gl!((gBagMenu.r()).toSwapPos = *data.at(1) as u8);
     CopyItemName(
         BagGetItemIdByPocketPosition(crate::gl!(gBagPosition.pocket) + 1, *data.at(1) as u16),
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_MoveVar1Where).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_MoveVar1Where),
     );
     FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
     BagMenu_Print(
         WIN_DESCRIPTION,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         3,
         1,
         0,
@@ -1584,28 +1629,37 @@ unsafe fn StartItemSwap(taskId: u8) {
     BagMenu_PrintCursor(*data as u8, COLORID_GRAY_CURSOR);
     task_set_func(taskId, Some(Task_HandleSwappingItemsInput));
 }
-pub(crate) unsafe fn Task_HandleSwappingItemsInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_HandleSwappingItemsInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if MenuHelpers_ShouldWaitForLinkRecv() != TRUE {
         if crate::gl!(gMain.newKeys) as i32 & SELECT_BUTTON != 0 {
             PlaySE(SE_SELECT);
             ListMenuGetScrollAndRow(
                 *data as u8,
-                &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-                &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+                crate::global::Loan::to(crate::gl!(
+                    &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+                )),
+                crate::global::Loan::to(crate::gl!(
+                    &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+                )),
             );
             DoItemSwap(taskId);
         } else {
             let input: i32 = ListMenu_ProcessInput(*data as u8);
             ListMenuGetScrollAndRow(
                 *data as u8,
-                &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)],
-                &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)],
+                crate::global::Loan::to(crate::gl!(
+                    &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+                )),
+                crate::global::Loan::to(crate::gl!(
+                    &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+                )),
             );
             SetItemMenuSwapLineInvisibility(FALSE);
-            UpdateItemMenuSwapLinePos(
-                (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)] as u8,
-            );
+            UpdateItemMenuSwapLinePos(crate::gl!(
+                gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+            ) as u8);
             match input {
                 LIST_NOTHING_CHOSEN => {}
                 LIST_CANCEL => {
@@ -1624,29 +1678,35 @@ pub(crate) unsafe fn Task_HandleSwappingItemsInput(taskId: u8) {
         }
     }
 }
-unsafe fn DoItemSwap(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
+fn DoItemSwap(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
     let realPos: u16 = *scrollPos + *cursorPos;
     if *data.at(1) as i32 == realPos as i32 || *data.at(1) as i32 == realPos as i32 - 1 {
         CancelItemSwap(taskId);
     } else {
         MoveItemSlotInList(
-            gBagPockets[crate::gl!(gBagPosition.pocket)].itemSlots,
+            unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                (gBagPockets[crate::gl!(gBagPosition.pocket)].itemSlots).r()
+            },
             *data.at(1) as u32,
             realPos as u32,
         );
-        (*crate::gl!(gBagMenu)).toSwapPos = NOT_SWAPPING;
+        crate::gl!((gBagMenu.r()).toSwapPos = NOT_SWAPPING);
         DestroyListMenuTask(*data as u8, scrollPos, cursorPos);
         if (*data.at(1) as i32) < realPos as i32 {
-            (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)] -= 1;
+            crate::gl!(gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)] -= 1);
         }
         LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
         *data = ListMenuInit(
-            crate::gl!(&raw gMultiuseListMenuTemplate),
+            crate::gl!(&gMultiuseListMenuTemplate),
             *scrollPos,
             *cursorPos,
         ) as i16;
@@ -1655,20 +1715,23 @@ unsafe fn DoItemSwap(taskId: u8) {
         task_set_func(taskId, Some(Task_BagMenu_HandleInput));
     }
 }
-pub(crate) unsafe fn CancelItemSwap(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
-    (*crate::gl!(gBagMenu)).toSwapPos = NOT_SWAPPING;
+pub(crate) fn CancelItemSwap(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    crate::gl!((gBagMenu.r()).toSwapPos = NOT_SWAPPING);
     DestroyListMenuTask(*data as u8, scrollPos, cursorPos);
     if (*data.at(1) as i32) < *scrollPos as i32 + *cursorPos as i32 {
-        (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)] -= 1;
+        crate::gl!(gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)] -= 1);
     }
     LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
     *data = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         *scrollPos,
         *cursorPos,
     ) as i16;
@@ -1676,61 +1739,79 @@ pub(crate) unsafe fn CancelItemSwap(taskId: u8) {
     CreatePocketSwitchArrowPair();
     task_set_func(taskId, Some(Task_BagMenu_HandleInput));
 }
-pub(crate) unsafe fn OpenContextMenu(taskId: u8) {
+pub(crate) fn OpenContextMenu(taskId: u8) {
     match crate::gl!(gBagPosition.location) {
         ITEMMENULOCATION_BATTLE | ITEMMENULOCATION_WALLY => {
             if GetItemBattleUsage(gSpecialVar_ItemId.get()) != ITEM_B_USE_NONE {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_BattleUse.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 2;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_BattleUse)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 2);
             } else {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_Cancel.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 1;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_Cancel)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 1);
             }
         }
         ITEMMENULOCATION_BERRY_BLENDER_CRUSH => {
-            (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                sContextMenuItems_BerryBlenderCrush.as_ptr().cast_mut();
-            (*crate::gl!(gBagMenu)).contextMenuNumItems = 4;
+            crate::gl!(
+                (gBagMenu.r()).contextMenuItemsPtr =
+                    crate::global::Link::first(&sContextMenuItems_BerryBlenderCrush)
+            );
+            crate::gl!((gBagMenu.r()).contextMenuNumItems = 4);
         }
         ITEMMENULOCATION_APPRENTICE => {
             if GetItemImportance(gSpecialVar_ItemId.get()) == 0
                 && gSpecialVar_ItemId.get() != ITEM_ENIGMA_BERRY
             {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_Apprentice.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 2;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_Apprentice)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 2);
             } else {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_Cancel.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 1;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_Cancel)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 1);
             }
         }
         ITEMMENULOCATION_FAVOR_LADY => {
             if GetItemImportance(gSpecialVar_ItemId.get()) == 0
                 && gSpecialVar_ItemId.get() != ITEM_ENIGMA_BERRY
             {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_FavorLady.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 2;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_FavorLady)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 2);
             } else {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_Cancel.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 1;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_Cancel)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 1);
             }
         }
         ITEMMENULOCATION_QUIZ_LADY => {
             if GetItemImportance(gSpecialVar_ItemId.get()) == 0
                 && gSpecialVar_ItemId.get() != ITEM_ENIGMA_BERRY
             {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_QuizLady.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 2;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_QuizLady)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 2);
             } else {
-                (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                    sContextMenuItems_Cancel.as_ptr().cast_mut();
-                (*crate::gl!(gBagMenu)).contextMenuNumItems = 1;
+                crate::gl!(
+                    (gBagMenu.r()).contextMenuItemsPtr =
+                        crate::global::Link::first(&sContextMenuItems_Cancel)
+                );
+                crate::gl!((gBagMenu.r()).contextMenuNumItems = 1);
             }
         }
         _ => {
@@ -1738,63 +1819,90 @@ pub(crate) unsafe fn OpenContextMenu(taskId: u8) {
                 if crate::gl!(gBagPosition.pocket) == KEYITEMS_POCKET
                     || IsHoldingItemAllowed(gSpecialVar_ItemId.get()) == 0
                 {
-                    (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                        sContextMenuItems_Cancel.as_ptr().cast_mut();
-                    (*crate::gl!(gBagMenu)).contextMenuNumItems = 1;
+                    crate::gl!(
+                        (gBagMenu.r()).contextMenuItemsPtr =
+                            crate::global::Link::first(&sContextMenuItems_Cancel)
+                    );
+                    crate::gl!((gBagMenu.r()).contextMenuNumItems = 1);
                 } else {
-                    (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                        sContextMenuItems_Give.as_ptr().cast_mut();
-                    (*crate::gl!(gBagMenu)).contextMenuNumItems = 2;
+                    crate::gl!(
+                        (gBagMenu.r()).contextMenuItemsPtr =
+                            crate::global::Link::first(&sContextMenuItems_Give)
+                    );
+                    crate::gl!((gBagMenu.r()).contextMenuNumItems = 2);
                 }
             } else {
                 match crate::gl!(gBagPosition.pocket) {
                     ITEMS_POCKET => {
-                        (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                            (*crate::gl!(gBagMenu)).contextMenuItemsBuffer.as_mut_ptr();
-                        (*crate::gl!(gBagMenu)).contextMenuNumItems = 4;
+                        crate::gl!(
+                            (gBagMenu.r()).contextMenuItemsPtr = crate::global::Loan::to(
+                                crate::gl!(&(gBagMenu.r()).contextMenuItemsBuffer[0])
+                            )
+                        );
+                        crate::gl!((gBagMenu.r()).contextMenuNumItems = 4);
                         memcpy(
-                            &raw mut (*crate::gl!(gBagMenu)).contextMenuItemsBuffer as *mut u8,
-                            (&raw const *sContextMenuItems_ItemsPocket).cast_mut() as *mut u8,
+                            crate::global::Loan::to(crate::gl!(
+                                &(gBagMenu.r()).contextMenuItemsBuffer
+                            ))
+                            .cast(),
+                            crate::global::Rom::of(&*sContextMenuItems_ItemsPocket)
+                                .link()
+                                .cast(),
                             4,
                         );
                         if ItemIsMail(gSpecialVar_ItemId.get()) == TRUE {
-                            (*crate::gl!(gBagMenu)).contextMenuItemsBuffer[0] = ACTION_CHECK;
+                            crate::gl!((gBagMenu.r()).contextMenuItemsBuffer[0] = ACTION_CHECK);
                         }
                     }
                     KEYITEMS_POCKET => {
-                        (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                            (*crate::gl!(gBagMenu)).contextMenuItemsBuffer.as_mut_ptr();
-                        (*crate::gl!(gBagMenu)).contextMenuNumItems = 4;
+                        crate::gl!(
+                            (gBagMenu.r()).contextMenuItemsPtr = crate::global::Loan::to(
+                                crate::gl!(&(gBagMenu.r()).contextMenuItemsBuffer[0])
+                            )
+                        );
+                        crate::gl!((gBagMenu.r()).contextMenuNumItems = 4);
                         memcpy(
-                            &raw mut (*crate::gl!(gBagMenu)).contextMenuItemsBuffer as *mut u8,
-                            (&raw const *sContextMenuItems_KeyItemsPocket).cast_mut() as *mut u8,
+                            crate::global::Loan::to(crate::gl!(
+                                &(gBagMenu.r()).contextMenuItemsBuffer
+                            ))
+                            .cast(),
+                            crate::global::Rom::of(&*sContextMenuItems_KeyItemsPocket)
+                                .link()
+                                .cast(),
                             4,
                         );
-                        if (*crate::gl!(gSaveBlock1Ptr)).registeredItem == gSpecialVar_ItemId.get()
+                        if crate::gl!((crate::save_blocks::save1()).registeredItem)
+                            == gSpecialVar_ItemId.get()
                         {
-                            (*crate::gl!(gBagMenu)).contextMenuItemsBuffer[1] = ACTION_DESELECT;
+                            crate::gl!((gBagMenu.r()).contextMenuItemsBuffer[1] = ACTION_DESELECT);
                         }
                         if (gSpecialVar_ItemId.get() == ITEM_MACH_BIKE
                             || gSpecialVar_ItemId.get() == ITEM_ACRO_BIKE)
                             && TestPlayerAvatarFlags(6) != 0
                         {
-                            (*crate::gl!(gBagMenu)).contextMenuItemsBuffer[0] = ACTION_WALK;
+                            crate::gl!((gBagMenu.r()).contextMenuItemsBuffer[0] = ACTION_WALK);
                         }
                     }
                     BALLS_POCKET => {
-                        (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                            sContextMenuItems_BallsPocket.as_ptr().cast_mut();
-                        (*crate::gl!(gBagMenu)).contextMenuNumItems = 4;
+                        crate::gl!(
+                            (gBagMenu.r()).contextMenuItemsPtr =
+                                crate::global::Link::first(&sContextMenuItems_BallsPocket)
+                        );
+                        crate::gl!((gBagMenu.r()).contextMenuNumItems = 4);
                     }
                     TMHM_POCKET => {
-                        (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                            sContextMenuItems_TmHmPocket.as_ptr().cast_mut();
-                        (*crate::gl!(gBagMenu)).contextMenuNumItems = 4;
+                        crate::gl!(
+                            (gBagMenu.r()).contextMenuItemsPtr =
+                                crate::global::Link::first(&sContextMenuItems_TmHmPocket)
+                        );
+                        crate::gl!((gBagMenu.r()).contextMenuNumItems = 4);
                     }
                     BERRIES_POCKET => {
-                        (*crate::gl!(gBagMenu)).contextMenuItemsPtr =
-                            sContextMenuItems_BerriesPocket.as_ptr().cast_mut();
-                        (*crate::gl!(gBagMenu)).contextMenuNumItems = 6;
+                        crate::gl!(
+                            (gBagMenu.r()).contextMenuItemsPtr =
+                                crate::global::Link::first(&sContextMenuItems_BerriesPocket)
+                        );
+                        crate::gl!((gBagMenu.r()).contextMenuNumItems = 6);
                     }
                     _ => {}
                 }
@@ -1808,18 +1916,19 @@ pub(crate) unsafe fn OpenContextMenu(taskId: u8) {
         PutWindowTilemap(WIN_TMHM_INFO);
         ScheduleBgCopyTilemapToVram(0);
     } else {
-        CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+        CopyItemName(
+            gSpecialVar_ItemId.get(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Var1IsSelected).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_Var1IsSelected),
         );
         FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             3,
             1,
             0,
@@ -1828,17 +1937,17 @@ pub(crate) unsafe fn OpenContextMenu(taskId: u8) {
             COLORID_NORMAL,
         );
     }
-    if (*crate::gl!(gBagMenu)).contextMenuNumItems == 1 {
+    if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 1 {
         PrintContextMenuItems(BagMenu_AddWindow(ITEMWIN_1x1));
-    } else if (*crate::gl!(gBagMenu)).contextMenuNumItems == 2 {
+    } else if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 2 {
         PrintContextMenuItems(BagMenu_AddWindow(ITEMWIN_1x2));
-    } else if (*crate::gl!(gBagMenu)).contextMenuNumItems == 4 {
+    } else if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 4 {
         PrintContextMenuItemGrid(BagMenu_AddWindow(ITEMWIN_2x2), 2, 2);
     } else {
         PrintContextMenuItemGrid(BagMenu_AddWindow(ITEMWIN_2x3), 2, 3);
     }
 }
-unsafe fn PrintContextMenuItems(windowId: u8) {
+fn PrintContextMenuItems(windowId: u8) {
     PrintMenuActionTexts(
         windowId,
         FONT_NARROW,
@@ -1846,13 +1955,13 @@ unsafe fn PrintContextMenuItems(windowId: u8) {
         1,
         0,
         16,
-        (*crate::gl!(gBagMenu)).contextMenuNumItems,
-        sItemMenuActions.as_ptr().cast_mut(),
-        (*crate::gl!(gBagMenu)).contextMenuItemsPtr,
+        crate::gl!((gBagMenu.r()).contextMenuNumItems),
+        crate::global::Link::first(&sItemMenuActions),
+        crate::gl!((gBagMenu.r()).contextMenuItemsPtr),
     );
-    InitMenuInUpperLeftCornerNormal(windowId, (*crate::gl!(gBagMenu)).contextMenuNumItems, 0);
+    InitMenuInUpperLeftCornerNormal(windowId, crate::gl!((gBagMenu.r()).contextMenuNumItems), 0);
 }
-unsafe fn PrintContextMenuItemGrid(windowId: u8, columns: u8, rows: u8) {
+fn PrintContextMenuItemGrid(windowId: u8, columns: u8, rows: u8) {
     PrintMenuActionGrid(
         windowId,
         FONT_NARROW,
@@ -1861,39 +1970,48 @@ unsafe fn PrintContextMenuItemGrid(windowId: u8, columns: u8, rows: u8) {
         56,
         columns,
         rows,
-        sItemMenuActions.as_ptr().cast_mut(),
-        (*crate::gl!(gBagMenu)).contextMenuItemsPtr,
+        crate::global::Link::first(&sItemMenuActions),
+        crate::gl!((gBagMenu.r()).contextMenuItemsPtr),
     );
     InitMenuActionGrid(windowId, 56, columns, rows, 0);
 }
-pub(crate) unsafe fn Task_ItemContext_Normal(taskId: u8) {
+pub(crate) fn Task_ItemContext_Normal(taskId: u8) {
     OpenContextMenu(taskId);
-    if (*crate::gl!(gBagMenu)).contextMenuNumItems <= 2 {
+    if crate::gl!((gBagMenu.r()).contextMenuNumItems) <= 2 {
         task_set_func(taskId, Some(Task_ItemContext_SingleRow));
     } else {
         task_set_func(taskId, Some(Task_ItemContext_MultipleRows));
     }
 }
-pub(crate) unsafe fn Task_ItemContext_SingleRow(taskId: u8) {
+pub(crate) fn Task_ItemContext_SingleRow(taskId: u8) {
     if MenuHelpers_ShouldWaitForLinkRecv() != TRUE {
         let selection: i8 = Menu_ProcessInputNoWrap();
         match selection {
             MENU_NOTHING_CHOSEN => {}
             MENU_B_PRESSED => {
                 PlaySE(SE_SELECT);
-                sItemMenuActions[4].func.void_u8.unwrap_unchecked()(taskId);
+                (unsafe {
+                    /* SAFETY: the game is the only user, as in C. */
+                    sItemMenuActions[4]
+                        .func
+                        .void_u8
+                        .unwrap_or_else(|| crate::c::missing())
+                })(taskId);
             }
             _ => {
                 PlaySE(SE_SELECT);
-                sItemMenuActions[*(*crate::gl!(gBagMenu)).contextMenuItemsPtr.at(selection)]
-                    .func
-                    .void_u8
-                    .unwrap_unchecked()(taskId);
+                (unsafe {
+                    /* SAFETY: the game is the only user, as in C. */
+                    sItemMenuActions[*crate::gl!((gBagMenu.r()).contextMenuItemsPtr).at(selection)]
+                        .func
+                        .void_u8
+                        .unwrap_or_else(|| crate::c::missing())
+                })(taskId);
             }
         }
     }
 }
-pub(crate) unsafe fn Task_ItemContext_MultipleRows(taskId: u8) {
+pub(crate) fn Task_ItemContext_MultipleRows(taskId: u8) {
     if MenuHelpers_ShouldWaitForLinkRecv() != TRUE {
         let cursorPos: i8 = Menu_GetCursorPos() as i8;
         if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
@@ -1902,7 +2020,7 @@ pub(crate) unsafe fn Task_ItemContext_MultipleRows(taskId: u8) {
                 ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_UP);
             }
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0 {
-            if (cursorPos as i32) < (*crate::gl!(gBagMenu)).contextMenuNumItems as i32 - 2
+            if (cursorPos as i32) < crate::gl!((gBagMenu.r()).contextMenuNumItems) as i32 - 2
                 && IsValidContextMenuPos(cursorPos + 2) != 0
             {
                 PlaySE(SE_SELECT);
@@ -1924,40 +2042,49 @@ pub(crate) unsafe fn Task_ItemContext_MultipleRows(taskId: u8) {
             }
         } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            sItemMenuActions[*(*crate::gl!(gBagMenu)).contextMenuItemsPtr.at(cursorPos)]
-                .func
-                .void_u8
-                .unwrap_unchecked()(taskId);
+            (unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                sItemMenuActions[*crate::gl!((gBagMenu.r()).contextMenuItemsPtr).at(cursorPos)]
+                    .func
+                    .void_u8
+                    .unwrap_or_else(|| crate::c::missing())
+            })(taskId);
         } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            sItemMenuActions[4].func.void_u8.unwrap_unchecked()(taskId);
+            (unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                sItemMenuActions[4]
+                    .func
+                    .void_u8
+                    .unwrap_or_else(|| crate::c::missing())
+            })(taskId);
         }
     }
 }
-unsafe fn IsValidContextMenuPos(cursorPos: i8) -> u8 {
+fn IsValidContextMenuPos(cursorPos: i8) -> u8 {
     if cursorPos < 0 {
         return FALSE;
     }
-    if cursorPos as i32 > (*crate::gl!(gBagMenu)).contextMenuNumItems as i32 {
+    if cursorPos as i32 > crate::gl!((gBagMenu.r()).contextMenuNumItems) as i32 {
         return FALSE;
     }
-    if *(*crate::gl!(gBagMenu)).contextMenuItemsPtr.at(cursorPos) == ACTION_DUMMY {
+    if *crate::gl!((gBagMenu.r()).contextMenuItemsPtr).at(cursorPos) == ACTION_DUMMY {
         return FALSE;
     }
     TRUE
 }
-unsafe fn RemoveContextWindow() {
-    if (*crate::gl!(gBagMenu)).contextMenuNumItems == 1 {
+fn RemoveContextWindow() {
+    if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 1 {
         BagMenu_RemoveWindow(ITEMWIN_1x1);
-    } else if (*crate::gl!(gBagMenu)).contextMenuNumItems == 2 {
+    } else if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 2 {
         BagMenu_RemoveWindow(ITEMWIN_1x2);
-    } else if (*crate::gl!(gBagMenu)).contextMenuNumItems == 4 {
+    } else if crate::gl!((gBagMenu.r()).contextMenuNumItems) == 4 {
         BagMenu_RemoveWindow(ITEMWIN_2x2);
     } else {
         BagMenu_RemoveWindow(ITEMWIN_2x3);
     }
 }
-pub(crate) unsafe fn ItemMenu_UseOutOfBattle(taskId: u8) {
+pub(crate) fn ItemMenu_UseOutOfBattle(taskId: u8) {
     if GetItemFieldFunc(gSpecialVar_ItemId.get()).is_some() {
         RemoveContextWindow();
         if CalculatePlayerPartyCount() == 0
@@ -1968,32 +2095,36 @@ pub(crate) unsafe fn ItemMenu_UseOutOfBattle(taskId: u8) {
             FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
             ScheduleBgCopyTilemapToVram(0);
             if crate::gl!(gBagPosition.pocket) != BERRIES_POCKET {
-                GetItemFieldFunc(gSpecialVar_ItemId.get()).unwrap_unchecked()(taskId);
+                GetItemFieldFunc(gSpecialVar_ItemId.get()).unwrap_or_else(|| crate::c::missing())(
+                    taskId,
+                );
             } else {
                 ItemUseOutOfBattle_Berry(taskId);
             }
         }
     }
 }
-pub(crate) unsafe fn ItemMenu_Toss(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn ItemMenu_Toss(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     RemoveContextWindow();
     *data.at(8) = 1;
     if *data.at(2) == 1 {
         AskTossItems(taskId);
     } else {
-        CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+        CopyItemName(
+            gSpecialVar_ItemId.get(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_TossHowManyVar1s).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_TossHowManyVar1s),
         );
         FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             3,
             1,
             0,
@@ -2005,26 +2136,28 @@ pub(crate) unsafe fn ItemMenu_Toss(taskId: u8) {
         task_set_func(taskId, Some(Task_ChooseHowManyToToss));
     }
 }
-unsafe fn AskTossItems(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+fn AskTossItems(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    CopyItemName(
+        gSpecialVar_ItemId.get(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+    );
     ConvertIntToDecimalStringN(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
         *data.at(8) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         MAX_ITEM_DIGITS,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_ConfirmTossItems).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_ConfirmTossItems),
     );
     FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
     BagMenu_Print(
         WIN_DESCRIPTION,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         3,
         1,
         0,
@@ -2035,19 +2168,21 @@ unsafe fn AskTossItems(taskId: u8) {
     BagMenu_YesNo(
         taskId,
         ITEMWIN_YESNO_LOW,
-        (&raw const *sYesNoTossFunctions).cast_mut(),
+        crate::global::Rom::of(&*sYesNoTossFunctions).link().r(),
     );
 }
-pub(crate) unsafe fn CancelToss(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn CancelToss(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     PrintItemDescription(*data.at(1) as i32);
     BagMenu_PrintCursor(*data as u8, COLORID_NORMAL);
     ReturnToItemList(taskId);
 }
-pub(crate) unsafe fn Task_ChooseHowManyToToss(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ChooseHowManyToToss(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if AdjustQuantityAccordingToDPadInput(data.at(8), *data.at(2) as u16) == TRUE {
-        PrintItemQuantity((*crate::gl!(gBagMenu)).windowIds[7], *data.at(8));
+        PrintItemQuantity(crate::gl!((gBagMenu.r()).windowIds[7]), *data.at(8));
     } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
@@ -2058,26 +2193,28 @@ pub(crate) unsafe fn Task_ChooseHowManyToToss(taskId: u8) {
         CancelToss(taskId);
     }
 }
-pub(crate) unsafe fn ConfirmToss(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+pub(crate) fn ConfirmToss(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    CopyItemName(
+        gSpecialVar_ItemId.get(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+    );
     ConvertIntToDecimalStringN(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
         *data.at(8) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         MAX_ITEM_DIGITS,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_ThrewAwayVar2Var1s).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_ThrewAwayVar2Var1s),
     );
     FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
     BagMenu_Print(
         WIN_DESCRIPTION,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         3,
         1,
         0,
@@ -2087,12 +2224,15 @@ pub(crate) unsafe fn ConfirmToss(taskId: u8) {
     );
     task_set_func(taskId, Some(Task_RemoveItemFromBag));
 }
-pub(crate) unsafe fn Task_RemoveItemFromBag(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
+pub(crate) fn Task_RemoveItemFromBag(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         PlaySE(SE_SELECT);
         RemoveBagItem(gSpecialVar_ItemId.get(), *data.at(8) as u16);
@@ -2101,7 +2241,7 @@ pub(crate) unsafe fn Task_RemoveItemFromBag(taskId: u8) {
         UpdatePocketListPosition(crate::gl!(gBagPosition.pocket));
         LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
         *data = ListMenuInit(
-            crate::gl!(&raw gMultiuseListMenuTemplate),
+            crate::gl!(&gMultiuseListMenuTemplate),
             *scrollPos,
             *cursorPos,
         ) as i16;
@@ -2109,86 +2249,87 @@ pub(crate) unsafe fn Task_RemoveItemFromBag(taskId: u8) {
         ReturnToItemList(taskId);
     }
 }
-pub(crate) unsafe fn ItemMenu_Register(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
-    if (*crate::gl!(gSaveBlock1Ptr)).registeredItem == gSpecialVar_ItemId.get() {
-        (*crate::gl!(gSaveBlock1Ptr)).registeredItem = ITEM_NONE;
+pub(crate) fn ItemMenu_Register(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    if crate::gl!((crate::save_blocks::save1()).registeredItem) == gSpecialVar_ItemId.get() {
+        crate::gl!((crate::save_blocks::save1()).registeredItem = ITEM_NONE);
     } else {
-        (*crate::gl!(gSaveBlock1Ptr)).registeredItem = gSpecialVar_ItemId.get();
+        crate::gl!((crate::save_blocks::save1()).registeredItem = gSpecialVar_ItemId.get());
     }
     DestroyListMenuTask(*data as u8, scrollPos, cursorPos);
     LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
     *data = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         *scrollPos,
         *cursorPos,
     ) as i16;
     ScheduleBgCopyTilemapToVram(0);
     ItemMenu_Cancel(taskId);
 }
-pub(crate) unsafe fn ItemMenu_Give(taskId: u8) {
+pub(crate) fn ItemMenu_Give(taskId: u8) {
     RemoveContextWindow();
     if IsWritingMailAllowed(gSpecialVar_ItemId.get()) == 0 {
         DisplayItemMessage(
             taskId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_CantWriteMail).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_CantWriteMail),
             Some(HandleErrorMessage),
         );
     } else if GetItemImportance(gSpecialVar_ItemId.get()) == 0 {
         if CalculatePlayerPartyCount() == 0 {
             PrintThereIsNoPokemon(taskId);
         } else {
-            (*crate::gl!(gBagMenu)).newScreenCallback = Some(CB2_ChooseMonToGiveItem);
+            crate::gl!((gBagMenu.r()).newScreenCallback = Some(CB2_ChooseMonToGiveItem));
             Task_FadeAndCloseBagMenu(taskId);
         }
     } else {
         PrintItemCantBeHeld(taskId);
     }
 }
-unsafe fn PrintThereIsNoPokemon(taskId: u8) {
+fn PrintThereIsNoPokemon(taskId: u8) {
     DisplayItemMessage(
         taskId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_NoPokemon).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_NoPokemon),
         Some(HandleErrorMessage),
     );
 }
-unsafe fn PrintItemCantBeHeld(taskId: u8) {
-    CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+fn PrintItemCantBeHeld(taskId: u8) {
+    CopyItemName(
+        gSpecialVar_ItemId.get(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+    );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_Var1CantBeHeld).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_Var1CantBeHeld),
     );
     DisplayItemMessage(
         taskId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         Some(HandleErrorMessage),
     );
 }
-pub(crate) unsafe fn HandleErrorMessage(taskId: u8) {
+pub(crate) fn HandleErrorMessage(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         CloseItemMessage(taskId);
     }
 }
-pub(crate) unsafe fn ItemMenu_CheckTag(taskId: u8) {
-    (*crate::gl!(gBagMenu)).newScreenCallback = Some(DoBerryTagScreen);
+pub(crate) fn ItemMenu_CheckTag(taskId: u8) {
+    crate::gl!((gBagMenu.r()).newScreenCallback = Some(DoBerryTagScreen));
     Task_FadeAndCloseBagMenu(taskId);
 }
-pub(crate) unsafe fn ItemMenu_Cancel(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn ItemMenu_Cancel(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     RemoveContextWindow();
     PrintItemDescription(*data.at(1) as i32);
     ScheduleBgCopyTilemapToVram(0);
@@ -2196,37 +2337,36 @@ pub(crate) unsafe fn ItemMenu_Cancel(taskId: u8) {
     BagMenu_PrintCursor(*data as u8, COLORID_NORMAL);
     ReturnToItemList(taskId);
 }
-pub(crate) unsafe fn ItemMenu_UseInBattle(taskId: u8) {
+pub(crate) fn ItemMenu_UseInBattle(taskId: u8) {
     if GetItemBattleFunc(gSpecialVar_ItemId.get()).is_some() {
         RemoveContextWindow();
-        GetItemBattleFunc(gSpecialVar_ItemId.get()).unwrap_unchecked()(taskId);
+        GetItemBattleFunc(gSpecialVar_ItemId.get()).unwrap_or_else(|| crate::c::missing())(taskId);
     }
 }
-pub unsafe fn CB2_ReturnToBagMenuPocket() {
+pub fn CB2_ReturnToBagMenuPocket() {
     GoToBagMenu(ITEMMENULOCATION_LAST, POCKETS_COUNT, None);
 }
-pub(crate) unsafe fn Task_ItemContext_GiveToParty(taskId: u8) {
+pub(crate) fn Task_ItemContext_GiveToParty(taskId: u8) {
     if IsWritingMailAllowed(gSpecialVar_ItemId.get()) == 0 {
         DisplayItemMessage(
             taskId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_CantWriteMail).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_CantWriteMail),
             Some(HandleErrorMessage),
         );
     } else if IsHoldingItemAllowed(gSpecialVar_ItemId.get()) == 0 {
-        CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+        CopyItemName(
+            gSpecialVar_ItemId.get(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Var1CantBeHeldHere).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_Var1CantBeHeldHere),
         );
         DisplayItemMessage(
             taskId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             Some(HandleErrorMessage),
         );
     } else if crate::gl!(gBagPosition.pocket) != KEYITEMS_POCKET
@@ -2237,14 +2377,12 @@ pub(crate) unsafe fn Task_ItemContext_GiveToParty(taskId: u8) {
         PrintItemCantBeHeld(taskId);
     }
 }
-pub(crate) unsafe fn Task_ItemContext_GiveToPC(taskId: u8) {
+pub(crate) fn Task_ItemContext_GiveToPC(taskId: u8) {
     if ItemIsMail(gSpecialVar_ItemId.get()) == TRUE {
         DisplayItemMessage(
             taskId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_CantWriteMail).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_CantWriteMail),
             Some(HandleErrorMessage),
         );
     } else if crate::gl!(gBagPosition.pocket) != KEYITEMS_POCKET
@@ -2255,7 +2393,7 @@ pub(crate) unsafe fn Task_ItemContext_GiveToPC(taskId: u8) {
         PrintItemCantBeHeld(taskId);
     }
 }
-pub unsafe fn UseRegisteredKeyItemOnField() -> u8 {
+pub fn UseRegisteredKeyItemOnField() -> u8 {
     let mut taskId: u8 = 0;
     if InUnionRoom() == TRUE as u32
         || CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE
@@ -2266,47 +2404,42 @@ pub unsafe fn UseRegisteredKeyItemOnField() -> u8 {
     }
     HideMapNamePopUpWindow();
     ChangeBgY_ScreenOff(0, 0, BG_COORD_SET);
-    if (*crate::gl!(gSaveBlock1Ptr)).registeredItem != ITEM_NONE {
-        if CheckBagHasItem((*crate::gl!(gSaveBlock1Ptr)).registeredItem, 1) == 1 {
+    if crate::gl!((crate::save_blocks::save1()).registeredItem) != ITEM_NONE {
+        if CheckBagHasItem(crate::gl!((crate::save_blocks::save1()).registeredItem), 1) == 1 {
             LockPlayerFieldControls();
             FreezeObjectEvents();
             PlayerFreeze();
             StopPlayerAvatar();
-            gSpecialVar_ItemId.set((*crate::gl!(gSaveBlock1Ptr)).registeredItem);
+            gSpecialVar_ItemId.set(crate::gl!((crate::save_blocks::save1()).registeredItem));
             taskId = CreateTask(
-                GetItemFieldFunc((*crate::gl!(gSaveBlock1Ptr)).registeredItem),
+                GetItemFieldFunc(crate::gl!((crate::save_blocks::save1()).registeredItem)),
                 8,
             );
             task_set(taskId, tUsingRegisteredKeyItem, TRUE as i16);
             return TRUE;
         } else {
-            (*crate::gl!(gSaveBlock1Ptr)).registeredItem = ITEM_NONE;
+            crate::gl!((crate::save_blocks::save1()).registeredItem = ITEM_NONE);
         }
     }
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_SelectWithoutRegisteredItem.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(EventScript_SelectWithoutRegisteredItem).link());
     TRUE
 }
-pub(crate) unsafe fn Task_ItemContext_Sell(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ItemContext_Sell(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if GetItemPrice(gSpecialVar_ItemId.get()) == 0 {
         CopyItemName(
             gSpecialVar_ItemId.get(),
-            (*gStringVar2.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
         );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_CantBuyKeyItem).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_CantBuyKeyItem),
         );
         DisplayItemMessage(
             taskId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             Some(CloseItemMessage),
         );
     } else {
@@ -2317,60 +2450,59 @@ pub(crate) unsafe fn Task_ItemContext_Sell(taskId: u8) {
         } else {
             CopyItemName(
                 gSpecialVar_ItemId.get(),
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_HowManyToSell).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::table(&crate::data::strings::gText_HowManyToSell),
             );
             DisplayItemMessage(
                 taskId,
                 FONT_NORMAL,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 Some(InitSellHowManyInput),
             );
         }
     }
 }
-unsafe fn DisplaySellItemPriceAndConfirm(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn DisplaySellItemPriceAndConfirm(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         GetItemPrice(gSpecialVar_ItemId.get()) as i32 / 2 * *data.at(8) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         6,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_ICanPayVar1).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_ICanPayVar1),
     );
     DisplayItemMessage(
         taskId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         Some(AskSellItems),
     );
 }
-pub(crate) unsafe fn AskSellItems(taskId: u8) {
+pub(crate) fn AskSellItems(taskId: u8) {
     BagMenu_YesNo(
         taskId,
         ITEMWIN_YESNO_HIGH,
-        (&raw const *sYesNoSellItemFunctions).cast_mut(),
+        crate::global::Rom::of(&*sYesNoSellItemFunctions).link().r(),
     );
 }
-pub(crate) unsafe fn CancelSell(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn CancelSell(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     RemoveMoneyWindow();
     RemoveItemMessageWindow(ITEMWIN_MESSAGE);
     BagMenu_PrintCursor(*data as u8, COLORID_NORMAL);
     ReturnToItemList(taskId);
 }
-pub(crate) unsafe fn InitSellHowManyInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn InitSellHowManyInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let windowId: u8 = BagMenu_AddWindow(ITEMWIN_QUANTITY_WIDE);
     PrintItemSoldAmount(
         windowId as i32,
@@ -2380,11 +2512,12 @@ pub(crate) unsafe fn InitSellHowManyInput(taskId: u8) {
     DisplayCurrentMoneyWindow();
     task_set_func(taskId, Some(Task_ChooseHowManyToSell));
 }
-pub(crate) unsafe fn Task_ChooseHowManyToSell(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ChooseHowManyToSell(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if AdjustQuantityAccordingToDPadInput(data.at(8), *data.at(2) as u16) == TRUE {
         PrintItemSoldAmount(
-            (*crate::gl!(gBagMenu)).windowIds[8] as i32,
+            crate::gl!((gBagMenu.r()).windowIds[8]) as i32,
             *data.at(8) as i32,
             GetItemPrice(gSpecialVar_ItemId.get()) as i32 / 2 * *data.at(8) as i32,
         );
@@ -2401,41 +2534,43 @@ pub(crate) unsafe fn Task_ChooseHowManyToSell(taskId: u8) {
         ReturnToItemList(taskId);
     }
 }
-pub(crate) unsafe fn ConfirmSell(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn ConfirmSell(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     CopyItemName(
         gSpecialVar_ItemId.get(),
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
     );
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         GetItemPrice(gSpecialVar_ItemId.get()) as i32 / 2 * *data.at(8) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         6,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_TurnedOverVar1ForVar2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_TurnedOverVar1ForVar2),
     );
     DisplayItemMessage(
         taskId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         Some(SellItem),
     );
 }
-pub(crate) unsafe fn SellItem(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let scrollPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).scrollPosition[crate::gl!(gBagPosition.pocket)];
-    let cursorPos: *mut u16 =
-        &raw mut (*gBagPosition.as_ptr()).cursorPosition[crate::gl!(gBagPosition.pocket)];
+pub(crate) fn SellItem(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let scrollPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.scrollPosition[crate::gl!(gBagPosition.pocket)]
+    ));
+    let cursorPos: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &gBagPosition.cursorPosition[crate::gl!(gBagPosition.pocket)]
+    ));
     PlaySE(SE_SHOP);
     RemoveBagItem(gSpecialVar_ItemId.get(), *data.at(8) as u16);
     AddMoney(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).money,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
         (GetItemPrice(gSpecialVar_ItemId.get()) as i32 / 2) as u32 * *data.at(8) as u32,
     );
     DestroyListMenuTask(*data as u8, scrollPos, cursorPos);
@@ -2443,43 +2578,47 @@ pub(crate) unsafe fn SellItem(taskId: u8) {
     UpdatePocketListPosition(crate::gl!(gBagPosition.pocket));
     LoadBagItemListBuffers(crate::gl!(gBagPosition.pocket));
     *data = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         *scrollPos,
         *cursorPos,
     ) as i16;
     BagMenu_PrintCursor(*data as u8, COLORID_GRAY_CURSOR);
     PrintMoneyAmountInMoneyBox(
-        (*crate::gl!(gBagMenu)).windowIds[9],
-        GetMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money) as i32,
+        crate::gl!((gBagMenu.r()).windowIds[9]),
+        GetMoney(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).money
+        ))) as i32,
         0,
     );
     task_set_func(taskId, Some(WaitAfterItemSell));
 }
-pub(crate) unsafe fn WaitAfterItemSell(taskId: u8) {
+pub(crate) fn WaitAfterItemSell(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         PlaySE(SE_SELECT);
         RemoveMoneyWindow();
         CloseItemMessage(taskId);
     }
 }
-pub(crate) unsafe fn Task_ItemContext_Deposit(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ItemContext_Deposit(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(8) = 1;
     if *data.at(2) == 1 {
         TryDepositItem(taskId);
     } else {
-        CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+        CopyItemName(
+            gSpecialVar_ItemId.get(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_DepositHowManyVar1).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_DepositHowManyVar1),
         );
         FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             3,
             1,
             0,
@@ -2491,10 +2630,11 @@ pub(crate) unsafe fn Task_ItemContext_Deposit(taskId: u8) {
         task_set_func(taskId, Some(Task_ChooseHowManyToDeposit));
     }
 }
-pub(crate) unsafe fn Task_ChooseHowManyToDeposit(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ChooseHowManyToDeposit(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if AdjustQuantityAccordingToDPadInput(data.at(8), *data.at(2) as u16) == TRUE {
-        PrintItemQuantity((*crate::gl!(gBagMenu)).windowIds[7], *data.at(8));
+        PrintItemQuantity(crate::gl!((gBagMenu.r()).windowIds[7]), *data.at(8));
     } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         BagMenu_RemoveWindow(ITEMWIN_QUANTITY);
@@ -2507,17 +2647,15 @@ pub(crate) unsafe fn Task_ChooseHowManyToDeposit(taskId: u8) {
         ReturnToItemList(taskId);
     }
 }
-unsafe fn TryDepositItem(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn TryDepositItem(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     FillWindowPixelBuffer(WIN_DESCRIPTION, 0);
     if GetItemImportance(gSpecialVar_ItemId.get()) != 0 {
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_CantStoreImportantItems)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_CantStoreImportantItems),
             3,
             1,
             0,
@@ -2527,23 +2665,24 @@ unsafe fn TryDepositItem(taskId: u8) {
         );
         task_set_func(taskId, Some(WaitDepositErrorMessage));
     } else if AddPCItem(gSpecialVar_ItemId.get(), *data.at(8) as u16) == TRUE {
-        CopyItemName(gSpecialVar_ItemId.get(), gStringVar1.as_mut_ptr());
+        CopyItemName(
+            gSpecialVar_ItemId.get(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
         ConvertIntToDecimalStringN(
-            (*gStringVar2.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
             *data.at(8) as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             MAX_ITEM_DIGITS,
         );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_DepositedVar2Var1s).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_DepositedVar2Var1s),
         );
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             3,
             1,
             0,
@@ -2556,9 +2695,7 @@ unsafe fn TryDepositItem(taskId: u8) {
         BagMenu_Print(
             WIN_DESCRIPTION,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_NoRoomForItems).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_NoRoomForItems),
             3,
             1,
             0,
@@ -2569,8 +2706,9 @@ unsafe fn TryDepositItem(taskId: u8) {
         task_set_func(taskId, Some(WaitDepositErrorMessage));
     }
 }
-pub(crate) unsafe fn WaitDepositErrorMessage(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn WaitDepositErrorMessage(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         PlaySE(SE_SELECT);
         PrintItemDescription(*data.at(1) as i32);
@@ -2578,68 +2716,80 @@ pub(crate) unsafe fn WaitDepositErrorMessage(taskId: u8) {
         ReturnToItemList(taskId);
     }
 }
-unsafe fn IsWallysBag() -> u8 {
+fn IsWallysBag() -> u8 {
     if crate::gl!(gBagPosition.location) == ITEMMENULOCATION_WALLY {
         return TRUE;
     }
     FALSE
 }
-unsafe fn PrepareBagForWallyTutorial() {
-    crate::gl!(sTempWallyBag = AllocZeroed(208) as *mut TempWallyBag);
-    memcpy(
-        (*crate::gl!(sTempWallyBag)).bagPocket_Items.as_mut_ptr() as *mut u8,
-        (*crate::gl!(gSaveBlock1Ptr)).bagPocket_Items.as_mut_ptr() as *mut u8,
+fn PrepareBagForWallyTutorial() {
+    sTempWallyBag.alloc_zeroed(208);
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(&(sTempWallyBag.r()).bagPocket_Items[0])).cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).bagPocket_Items[0]
+        ))
+        .cast::<u8>(),
         120,
     );
-    memcpy(
-        (*crate::gl!(sTempWallyBag))
-            .bagPocket_PokeBalls
-            .as_mut_ptr() as *mut u8,
-        (*crate::gl!(gSaveBlock1Ptr))
-            .bagPocket_PokeBalls
-            .as_mut_ptr() as *mut u8,
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(&(sTempWallyBag.r()).bagPocket_PokeBalls[0]))
+            .cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).bagPocket_PokeBalls[0]
+        ))
+        .cast::<u8>(),
         64,
     );
-    (*crate::gl!(sTempWallyBag)).pocket = crate::gl!(gBagPosition.pocket) as u16;
+    crate::gl!((sTempWallyBag.r()).pocket = crate::gl!(gBagPosition.pocket) as u16);
     for i in 0..(POCKETS_COUNT as u32) {
-        (*crate::gl!(sTempWallyBag)).cursorPosition[i] = crate::gl!(gBagPosition.cursorPosition[i]);
-        (*crate::gl!(sTempWallyBag)).scrollPosition[i] = crate::gl!(gBagPosition.scrollPosition[i]);
+        crate::gl!(
+            (sTempWallyBag.r()).cursorPosition[i] = crate::gl!(gBagPosition.cursorPosition[i])
+        );
+        crate::gl!(
+            (sTempWallyBag.r()).scrollPosition[i] = crate::gl!(gBagPosition.scrollPosition[i])
+        );
     }
     ClearItemSlots(
-        (*crate::gl!(gSaveBlock1Ptr)).bagPocket_Items.as_mut_ptr(),
+        crate::gl!(&(crate::save_blocks::save1()).bagPocket_Items[0]),
         BAG_ITEMS_COUNT,
     );
     ClearItemSlots(
-        (*crate::gl!(gSaveBlock1Ptr))
-            .bagPocket_PokeBalls
-            .as_mut_ptr(),
+        crate::gl!(&(crate::save_blocks::save1()).bagPocket_PokeBalls[0]),
         BAG_POKEBALLS_COUNT,
     );
     ResetBagScrollPositions();
 }
-unsafe fn RestoreBagAfterWallyTutorial() {
-    memcpy(
-        (*crate::gl!(gSaveBlock1Ptr)).bagPocket_Items.as_mut_ptr() as *mut u8,
-        (*crate::gl!(sTempWallyBag)).bagPocket_Items.as_mut_ptr() as *mut u8,
+fn RestoreBagAfterWallyTutorial() {
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).bagPocket_Items[0]
+        ))
+        .cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(&(sTempWallyBag.r()).bagPocket_Items[0])).cast::<u8>(),
         120,
     );
-    memcpy(
-        (*crate::gl!(gSaveBlock1Ptr))
-            .bagPocket_PokeBalls
-            .as_mut_ptr() as *mut u8,
-        (*crate::gl!(sTempWallyBag))
-            .bagPocket_PokeBalls
-            .as_mut_ptr() as *mut u8,
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).bagPocket_PokeBalls[0]
+        ))
+        .cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(&(sTempWallyBag.r()).bagPocket_PokeBalls[0]))
+            .cast::<u8>(),
         64,
     );
-    crate::gl!(gBagPosition.pocket = (*crate::gl!(sTempWallyBag)).pocket as u8);
+    crate::gl!(gBagPosition.pocket = crate::gl!((sTempWallyBag.r()).pocket) as u8);
     for i in 0..(POCKETS_COUNT as u32) {
-        crate::gl!(gBagPosition.cursorPosition[i] = (*crate::gl!(sTempWallyBag)).cursorPosition[i]);
-        crate::gl!(gBagPosition.scrollPosition[i] = (*crate::gl!(sTempWallyBag)).scrollPosition[i]);
+        crate::gl!(
+            gBagPosition.cursorPosition[i] = crate::gl!((sTempWallyBag.r()).cursorPosition[i])
+        );
+        crate::gl!(
+            gBagPosition.scrollPosition[i] = crate::gl!((sTempWallyBag.r()).scrollPosition[i])
+        );
     }
-    Free(crate::gl!(sTempWallyBag) as *mut c_void);
+    Free(sTempWallyBag.link().cast());
 }
-pub unsafe fn DoWallyTutorialBagMenu() {
+pub fn DoWallyTutorialBagMenu() {
     PrepareBagForWallyTutorial();
     AddBagItem(ITEM_POTION as u16, 1);
     AddBagItem(ITEM_POKE_BALL, 1);
@@ -2649,9 +2799,10 @@ pub unsafe fn DoWallyTutorialBagMenu() {
         Some(CB2_SetUpReshowBattleScreenAfterMenu2),
     );
 }
-pub(crate) unsafe fn Task_WallyTutorialBagMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_WallyTutorialBagMenu(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 {
         match *data.at(8) {
             WALLY_BAG_DELAY => {
                 PlaySE(SE_SELECT);
@@ -2668,7 +2819,11 @@ pub(crate) unsafe fn Task_WallyTutorialBagMenu(taskId: u8) {
             306 => {
                 PlaySE(SE_SELECT);
                 RemoveContextWindow();
-                DestroyListMenuTask(*data as u8, null_mut(), null_mut());
+                DestroyListMenuTask(
+                    *data as u8,
+                    crate::global::Link::NULL,
+                    crate::global::Link::NULL,
+                );
                 RestoreBagAfterWallyTutorial();
                 Task_FadeAndCloseBagMenu(taskId);
             }
@@ -2678,41 +2833,41 @@ pub(crate) unsafe fn Task_WallyTutorialBagMenu(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn ItemMenu_Show(taskId: u8) {
-    gSpecialVar_0x8005 = gSpecialVar_ItemId.get();
-    gSpecialVar_Result = TRUE as u16;
+pub(crate) fn ItemMenu_Show(taskId: u8) {
+    gSpecialVar_0x8005.set(gSpecialVar_ItemId.get());
+    gSpecialVar_Result.set(TRUE as u16);
     RemoveContextWindow();
     Task_FadeAndCloseBagMenu(taskId);
 }
-pub(crate) unsafe fn CB2_ApprenticeExitBagMenu() {
+pub(crate) fn CB2_ApprenticeExitBagMenu() {
     crate::gl!(gFieldCallback = Some(Apprentice_ScriptContext_Enable));
     SetMainCallback2(Some(CB2_ReturnToField));
 }
-pub(crate) unsafe fn ItemMenu_GiveFavorLady(taskId: u8) {
+pub(crate) fn ItemMenu_GiveFavorLady(taskId: u8) {
     RemoveBagItem(gSpecialVar_ItemId.get(), 1);
-    gSpecialVar_Result = TRUE as u16;
+    gSpecialVar_Result.set(TRUE as u16);
     RemoveContextWindow();
     Task_FadeAndCloseBagMenu(taskId);
 }
-pub(crate) unsafe fn CB2_FavorLadyExitBagMenu() {
+pub(crate) fn CB2_FavorLadyExitBagMenu() {
     crate::gl!(gFieldCallback = Some(FieldCallback_FavorLadyEnableScriptContexts));
     SetMainCallback2(Some(CB2_ReturnToField));
 }
-pub(crate) unsafe fn ItemMenu_ConfirmQuizLady(taskId: u8) {
-    gSpecialVar_Result = TRUE as u16;
+pub(crate) fn ItemMenu_ConfirmQuizLady(taskId: u8) {
+    gSpecialVar_Result.set(TRUE as u16);
     RemoveContextWindow();
     Task_FadeAndCloseBagMenu(taskId);
 }
-pub(crate) unsafe fn CB2_QuizLadyExitBagMenu() {
+pub(crate) fn CB2_QuizLadyExitBagMenu() {
     crate::gl!(gFieldCallback = Some(FieldCallback_QuizLadyEnableScriptContexts));
     SetMainCallback2(Some(CB2_ReturnToField));
 }
-unsafe fn PrintPocketNames(pocketName1: *mut u8, pocketName2: *mut u8) {
+fn PrintPocketNames(pocketName1: crate::global::Link<u8>, pocketName2: crate::global::Link<u8>) {
     let mut window: WindowTemplate = zeroed();
     window.bg = 0;
     window.width = 16;
     window.height = 2;
-    let windowId: u16 = AddWindow(&raw mut window);
+    let windowId: u16 = AddWindow(&window);
     FillWindowPixelBuffer(windowId as u8, 0);
     let mut offset: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, pocketName1, 0x40);
     BagMenu_Print(
@@ -2741,42 +2896,62 @@ unsafe fn PrintPocketNames(pocketName1: *mut u8, pocketName2: *mut u8) {
         );
     }
     CpuSet(
-        GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8 as *mut c_void,
-        (*crate::gl!(gBagMenu)).pocketNameBuffer.as_mut_ptr() as *mut c_void,
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    (GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8
+                        as *mut c_void)
+                        .cast(),
+                )
+            }
+        },
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).pocketNameBuffer[0])).cast(),
         0x4000100,
     );
     RemoveWindow(windowId as u8);
 }
-unsafe fn CopyPocketNameToWindow(mut a: u32) {
+fn CopyPocketNameToWindow(mut a: u32) {
     if a > 8 {
         a = 8;
     }
-    let tileDataBuffer: *mut CArray<CArray<u8, 32>, 32> =
-        &raw mut (*crate::gl!(gBagMenu)).pocketNameBuffer;
-    let windowTileData: *mut u8 = GetWindowAttribute(2, WINDOW_TILE_DATA) as usize as *mut u8;
+    let mut tileDataBuffer: crate::global::Loan<'_, CArray<CArray<u8, 32>, 32>> =
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).pocketNameBuffer)).cast();
+    let windowTileData: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(GetWindowAttribute(2, WINDOW_TILE_DATA) as usize as *mut u8)
+    };
     CpuSet(
-        &raw mut (*tileDataBuffer)[a] as *mut c_void,
-        windowTileData as *mut c_void,
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((&raw mut (*tileDataBuffer)[a] as *mut c_void).cast())
+            }
+        },
+        windowTileData.cast(),
         0x4000040,
     );
     let b: i32 = a as i32 + 16;
     CpuSet(
-        &raw mut (*tileDataBuffer)[b] as *mut c_void,
-        windowTileData.at(256) as *mut c_void,
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((&raw mut (*tileDataBuffer)[b] as *mut c_void).cast())
+            }
+        },
+        (windowTileData.at(256)).cast(),
         0x4000040,
     );
     CopyWindowToVram(WIN_POCKET_NAME, COPYWIN_GFX);
 }
-unsafe fn LoadBagMenuTextWindows() {
-    InitWindows(sDefaultBagWindows.as_ptr().cast_mut());
+fn LoadBagMenuTextWindows() {
+    InitWindows(crate::global::Rom::of(&sDefaultBagWindows[0]));
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 1, 224);
     LoadMessageBoxGfx(0, 10, 208);
     ListMenuLoadStdPalAt(192, 1);
     LoadPalette(
-        (&raw const (*(&raw const crate::data::menu::gStandardMenuPalette)
-            .cast::<CArray<u16, 0>>()))
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::menu::gStandardMenuPalette).cast(),
         240,
         32,
     );
@@ -2789,10 +2964,10 @@ unsafe fn LoadBagMenuTextWindows() {
     ScheduleBgCopyTilemapToVram(0);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn BagMenu_Print(
+fn BagMenu_Print(
     windowId: u8,
     fontId: u8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
     left: u8,
     top: u8,
     letterSpacing: u8,
@@ -2807,26 +2982,27 @@ unsafe fn BagMenu_Print(
         top,
         letterSpacing,
         lineSpacing,
-        sFontColorTable[colorIndex].as_ptr().cast_mut(),
+        crate::global::Link::first(&sFontColorTable[colorIndex]),
         speed as i8,
         str,
     );
 }
-unsafe fn BagMenu_GetWindowId(windowType: u8) -> u8 {
-    (*crate::gl!(gBagMenu)).windowIds[windowType]
+fn BagMenu_GetWindowId(windowType: u8) -> u8 {
+    crate::gl!((gBagMenu.r()).windowIds[windowType])
 }
-unsafe fn BagMenu_AddWindow(windowType: u8) -> u8 {
-    let windowId: *mut u8 = &raw mut (*crate::gl!(gBagMenu)).windowIds[windowType];
+fn BagMenu_AddWindow(windowType: u8) -> u8 {
+    let mut windowId: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).windowIds[windowType]));
     if *windowId == WINDOW_NONE {
-        *windowId =
-            AddWindow((&raw const sContextMenuWindowTemplates[windowType]).cast_mut()) as u8;
+        *windowId = AddWindow(&sContextMenuWindowTemplates[windowType]) as u8;
         DrawStdFrameWithCustomTileAndPalette(*windowId, FALSE, 1, 14);
         ScheduleBgCopyTilemapToVram(1);
     }
     *windowId
 }
-unsafe fn BagMenu_RemoveWindow(windowType: u8) {
-    let windowId: *mut u8 = &raw mut (*crate::gl!(gBagMenu)).windowIds[windowType];
+fn BagMenu_RemoveWindow(windowType: u8) {
+    let mut windowId: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).windowIds[windowType]));
     if *windowId != WINDOW_NONE {
         ClearStdWindowAndFrameToTransparent(*windowId, FALSE);
         ClearWindowTilemap(*windowId);
@@ -2835,16 +3011,17 @@ unsafe fn BagMenu_RemoveWindow(windowType: u8) {
         *windowId = WINDOW_NONE;
     }
 }
-unsafe fn AddItemMessageWindow(windowType: u8) -> u8 {
-    let windowId: *mut u8 = &raw mut (*crate::gl!(gBagMenu)).windowIds[windowType];
+fn AddItemMessageWindow(windowType: u8) -> u8 {
+    let mut windowId: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).windowIds[windowType]));
     if *windowId == WINDOW_NONE {
-        *windowId =
-            AddWindow((&raw const sContextMenuWindowTemplates[windowType]).cast_mut()) as u8;
+        *windowId = AddWindow(&sContextMenuWindowTemplates[windowType]) as u8;
     }
     *windowId
 }
-unsafe fn RemoveItemMessageWindow(windowType: u8) {
-    let windowId: *mut u8 = &raw mut (*crate::gl!(gBagMenu)).windowIds[windowType];
+fn RemoveItemMessageWindow(windowType: u8) {
+    let mut windowId: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).windowIds[windowType]));
     if *windowId != WINDOW_NONE {
         ClearDialogWindowAndFrameToTransparent(*windowId, FALSE);
         ClearWindowTilemap(*windowId);
@@ -2853,10 +3030,16 @@ unsafe fn RemoveItemMessageWindow(windowType: u8) {
         *windowId = WINDOW_NONE;
     }
 }
-pub unsafe fn BagMenu_YesNo(taskId: u8, windowType: u8, funcTable: *mut YesNoFuncTable) {
+pub fn BagMenu_YesNo(
+    taskId: u8,
+    windowType: u8,
+    funcTable: &crate::global::Global<YesNoFuncTable>,
+) {
     CreateYesNoMenuWithCallbacks(
         taskId,
-        (&raw const sContextMenuWindowTemplates[windowType]).cast_mut(),
+        crate::global::Rom::of(&sContextMenuWindowTemplates[windowType])
+            .link()
+            .r(),
         1,
         0,
         2,
@@ -2865,21 +3048,23 @@ pub unsafe fn BagMenu_YesNo(taskId: u8, windowType: u8, funcTable: *mut YesNoFun
         funcTable,
     );
 }
-unsafe fn DisplayCurrentMoneyWindow() {
+fn DisplayCurrentMoneyWindow() {
     let windowId: u8 = BagMenu_AddWindow(ITEMWIN_MONEY);
     PrintMoneyAmountInMoneyBoxWithBorder(
         windowId,
         1,
         14,
-        GetMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money) as i32,
+        GetMoney(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).money
+        ))) as i32,
     );
     AddMoneyLabelObject(19, 11);
 }
-unsafe fn RemoveMoneyWindow() {
+fn RemoveMoneyWindow() {
     BagMenu_RemoveWindow(ITEMWIN_MONEY);
     RemoveMoneyLabelObject();
 }
-unsafe fn PrepareTMHMMoveWindow() {
+fn PrepareTMHMMoveWindow() {
     FillWindowPixelBuffer(WIN_TMHM_INFO_ICONS, 0);
     BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_TYPE, 0, 0);
     BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_POWER, 0, 12);
@@ -2887,18 +3072,16 @@ unsafe fn PrepareTMHMMoveWindow() {
     BlitMenuInfoIcon(WIN_TMHM_INFO_ICONS, MENU_INFO_ICON_PP, 0, 36);
     CopyWindowToVram(WIN_TMHM_INFO_ICONS, COPYWIN_GFX);
 }
-unsafe fn PrintTMHMMoveData(itemId: u16) {
+fn PrintTMHMMoveData(itemId: u16) {
     let mut r#move: u16 = 0;
-    let mut text: *mut u8 = null_mut();
+    let mut text: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     FillWindowPixelBuffer(WIN_TMHM_INFO, 0);
     if itemId == ITEM_NONE {
         for i in 0..4u8 {
             BagMenu_Print(
                 WIN_TMHM_INFO,
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_ThreeDashes).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_ThreeDashes),
                 7,
                 i * 12,
                 0,
@@ -2912,31 +3095,29 @@ unsafe fn PrintTMHMMoveData(itemId: u16) {
         r#move = ItemIdToBattleMoveId(itemId);
         BlitMenuInfoIcon(
             WIN_TMHM_INFO,
-            (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+            (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
                 [r#move]
                 .r#type
                 + 1,
             0,
             0,
         );
-        if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+        if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
             [r#move]
             .power
             <= 1
         {
-            text = (*(&raw const crate::data::strings::gText_ThreeDashes).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            text = crate::global::Link::table(&crate::data::strings::gText_ThreeDashes);
         } else {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
-                (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
                     [r#move]
                     .power as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
             );
-            text = gStringVar1.as_mut_ptr();
+            text = crate::global::Loan::to(crate::gl!(&gStringVar1[0]));
         }
         BagMenu_Print(
             WIN_TMHM_INFO,
@@ -2949,24 +3130,22 @@ unsafe fn PrintTMHMMoveData(itemId: u16) {
             TEXT_SKIP_DRAW,
             COLORID_TMHM_INFO,
         );
-        if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+        if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
             [r#move]
             .accuracy
             == 0
         {
-            text = (*(&raw const crate::data::strings::gText_ThreeDashes).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            text = crate::global::Link::table(&crate::data::strings::gText_ThreeDashes);
         } else {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
-                (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
                     [r#move]
                     .accuracy as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
             );
-            text = gStringVar1.as_mut_ptr();
+            text = crate::global::Loan::to(crate::gl!(&gStringVar1[0]));
         }
         BagMenu_Print(
             WIN_TMHM_INFO,
@@ -2980,8 +3159,8 @@ unsafe fn PrintTMHMMoveData(itemId: u16) {
             COLORID_TMHM_INFO,
         );
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
-            (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
                 [r#move]
                 .pp as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
@@ -2990,7 +3169,7 @@ unsafe fn PrintTMHMMoveData(itemId: u16) {
         BagMenu_Print(
             WIN_TMHM_INFO,
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             7,
             36,
             0,

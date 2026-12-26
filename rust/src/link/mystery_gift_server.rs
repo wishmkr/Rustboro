@@ -88,91 +88,140 @@ const S_LINK: usize = 0x38;
 const CMD_SIZE: usize = 12;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static SERVER: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static SERVER: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 /// `MysteryGift_ValidateLinkGameData` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_ValidateLinkGameData(a0: *const u8, a1: u32) -> u32 {
-    unsafe { crate::mystery_gift::MysteryGift_ValidateLinkGameData(a0 as _, a1) }
+fn MysteryGift_ValidateLinkGameData(a0: crate::global::View<'_, u8>, a1: u32) -> u32 {
+    {
+        crate::mystery_gift::MysteryGift_ValidateLinkGameData(
+            crate::global::cell(a0.as_ptr().cast()),
+            a1,
+        )
+    }
 }
 /// `MysteryGift_CompareCardFlags` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_CompareCardFlags(a0: *const u16, a1: *const u8, a2: *const u8) -> u32 {
-    unsafe { crate::mystery_gift::MysteryGift_CompareCardFlags(a0 as _, a1 as _, a2 as _) }
+fn MysteryGift_CompareCardFlags(
+    a0: crate::global::View<'_, u16>,
+    a1: crate::global::View<'_, u8>,
+    a2: crate::global::View<'_, u8>,
+) -> u32 {
+    {
+        crate::mystery_gift::MysteryGift_CompareCardFlags(
+            a0.link().cast(),
+            crate::global::cell(a1.as_ptr().cast()),
+            a2.link(),
+        )
+    }
 }
 /// `MysteryGift_CheckStamps` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_CheckStamps(a0: *const u16, a1: *const u8, a2: *const u8) -> u32 {
-    unsafe { crate::mystery_gift::MysteryGift_CheckStamps(a0 as _, a1 as _, a2 as _) }
+fn MysteryGift_CheckStamps(
+    a0: crate::global::View<'_, u16>,
+    a1: crate::global::View<'_, u8>,
+    a2: crate::global::View<'_, u8>,
+) -> u32 {
+    {
+        crate::mystery_gift::MysteryGift_CheckStamps(
+            a0.link().cast(),
+            crate::global::cell(a1.as_ptr().cast()),
+            a2.link(),
+        )
+    }
 }
 /// `MysteryGift_DoesQuestionnaireMatch` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_DoesQuestionnaireMatch(a0: *const u8, a1: *const u16) -> u32 {
-    unsafe { crate::mystery_gift::MysteryGift_DoesQuestionnaireMatch(a0 as _, a1 as _) }
+fn MysteryGift_DoesQuestionnaireMatch(
+    a0: crate::global::View<'_, u8>,
+    a1: crate::global::View<'_, u16>,
+) -> u32 {
+    {
+        crate::mystery_gift::MysteryGift_DoesQuestionnaireMatch(
+            crate::global::cell(a0.as_ptr().cast()),
+            a1.link().cast(),
+        )
+    }
 }
 /// `MysteryGift_GetCardStatFromLinkData` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_GetCardStatFromLinkData(a0: *const u8, a1: u32) -> u16 {
-    unsafe { crate::mystery_gift::MysteryGift_GetCardStatFromLinkData(a0 as _, a1) }
+fn MysteryGift_GetCardStatFromLinkData(a0: crate::global::View<'_, u8>, a1: u32) -> u16 {
+    {
+        crate::mystery_gift::MysteryGift_GetCardStatFromLinkData(
+            crate::global::cell(a0.as_ptr().cast()),
+            a1,
+        )
+    }
 }
 /// `GetSavedWonderCard` with this module's view of its types.
 #[inline]
-unsafe fn GetSavedWonderCard() -> *mut u8 {
-    unsafe { crate::mystery_gift::GetSavedWonderCard() as *mut u8 }
+fn GetSavedWonderCard() -> crate::global::Link<u8> {
+    // SAFETY: a global.
+    crate::mystery_gift::GetSavedWonderCard().cast()
 }
 /// `GetSavedWonderNews` with this module's view of its types.
 #[inline]
-unsafe fn GetSavedWonderNews() -> *mut u8 {
-    unsafe { crate::mystery_gift::GetSavedWonderNews() as *mut u8 }
+fn GetSavedWonderNews() -> crate::global::Link<u8> {
+    // SAFETY: a global.
+    crate::mystery_gift::GetSavedWonderNews().cast()
 }
 /// `DisableWonderCardSending` with this module's view of its types.
 #[inline]
-unsafe fn DisableWonderCardSending(a0: *mut u8) {
-    unsafe {
-        crate::mystery_gift::DisableWonderCardSending(a0 as _);
+fn DisableWonderCardSending(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::mystery_gift::DisableWonderCardSending(a0.seen());
     }
 }
 /// `GetSavedRamScriptIfValid` with this module's view of its types.
 #[inline]
-unsafe fn GetSavedRamScriptIfValid() -> *mut u8 {
-    unsafe { crate::script::GetSavedRamScriptIfValid() as *mut u8 }
+fn GetSavedRamScriptIfValid() -> crate::global::Link<u8> {
+    crate::script::GetSavedRamScriptIfValid().cast()
 }
 
 #[inline]
-unsafe fn field(server: *mut u8, offset: usize) -> u32 {
-    unsafe { server.add(offset).cast::<u32>().read_volatile() }
+fn field(server: crate::global::Loan<'_, u8>, offset: usize) -> u32 {
+    server.add(offset).cast::<u32>().read_volatile()
 }
 
 #[inline]
-unsafe fn set_field(server: *mut u8, offset: usize, value: u32) {
-    unsafe { server.add(offset).cast::<u32>().write_volatile(value) };
+fn set_field(server: crate::global::Loan<'_, u8>, offset: usize, value: u32) {
+    {
+        server.add(offset).cast::<u32>().write_volatile(value)
+    };
 }
 
 #[inline]
-unsafe fn ptr_field(server: *mut u8, offset: usize) -> *mut u8 {
-    unsafe { server.add(offset).cast::<*mut u8>().read() }
+fn ptr_field(server: crate::global::Loan<'_, u8>, offset: usize) -> crate::global::Link<u8> {
+    server.add(offset).cast::<crate::global::Link<u8>>().read()
 }
 
 #[inline]
-unsafe fn set_ptr_field(server: *mut u8, offset: usize, value: *const u8) {
-    unsafe { server.add(offset).cast::<*const u8>().write(value) };
+fn set_ptr_field(server: crate::global::Link<u8>, offset: usize, value: crate::global::Rom<u8>) {
+    server
+        .add(offset)
+        .cast::<crate::global::Rom<u8>>()
+        .write(value);
 }
 
 #[inline]
-unsafe fn link(server: *mut u8) -> *mut u8 {
-    unsafe { server.add(S_LINK) }
+fn link(server: crate::global::Link<u8>) -> crate::global::Link<u8> {
+    server.at(S_LINK)
 }
 
 /// A command's pointer overrides the server's own buffer when it is set.
 #[inline]
-fn send_data(dynamic: *const u8, default: *const u8) -> *const u8 {
+fn send_data<'a>(
+    dynamic: crate::global::View<'a, u8>,
+    default: crate::global::View<'a, u8>,
+) -> crate::global::View<'a, u8> {
     if dynamic.is_null() { default } else { dynamic }
 }
 
 /// Orders two pointers: 0 if `b < a`, 1 if equal, 2 if `b > a`.
 #[inline]
-fn compare(a: *const u8, b: *const u8) -> u32 {
-    if (b as usize) < (a as usize) {
+fn compare(a: crate::global::View<'_, u8>, b: crate::global::View<'_, u8>) -> u32 {
+    if (b.as_ptr() as usize) < (a.as_ptr() as usize) {
         0
     } else if b == a {
         1
@@ -181,251 +230,368 @@ fn compare(a: *const u8, b: *const u8) -> u32 {
     }
 }
 
-unsafe fn create(script: *const u8) {
-    let server = unsafe { AllocZeroed(S_SIZE) };
-    unsafe { (crate::gl!(&raw SERVER)).write(server) };
-    unsafe { server_init(server, script, 0, 1) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn MysterGiftServer_CreateForNews() {
-    unsafe {
-        create(&raw const (*(&raw const crate::data::mystery_gift_scripts::gMysteryGiftServerScript_SendWonderNews).cast::<u8>()))
+fn create(script: crate::global::Rom<u8>) {
+    let server = { AllocZeroed(S_SIZE) };
+    {
+        crate::global::Loan::to(crate::gl!(&SERVER)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(server)
+        })
+    };
+    {
+        server_init(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(server)
+            },
+            script,
+            0,
+            1,
+        )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysterGiftServer_CreateForCard() {
-    unsafe {
-        create(&raw const (*(&raw const crate::data::mystery_gift_scripts::gMysteryGiftServerScript_SendWonderCard).cast::<u8>()))
+pub fn MysterGiftServer_CreateForNews() {
+    {
+        create(crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::mystery_gift_scripts::gMysteryGiftServerScript_SendWonderNews,
+        )))
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysterGiftServer_Run(end_val: *mut u16) -> u32 {
-    let server = unsafe { (crate::gl!(&raw SERVER).cast_const()).read() };
+pub fn MysterGiftServer_CreateForCard() {
+    {
+        create(crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::mystery_gift_scripts::gMysteryGiftServerScript_SendWonderCard,
+        )))
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn MysterGiftServer_Run(mut end_val: crate::global::Loan<'_, u16>) -> u32 {
+    let server = { crate::global::Loan::to(crate::gl!(&SERVER)).read() };
     if server.is_null() {
         return SVR_RET_END;
     }
 
-    let result = unsafe { call_func(server) };
+    let result = { call_func(server) };
     if result == SVR_RET_END {
-        unsafe { end_val.write(field(server, S_PARAM) as u16) };
-        unsafe { server_free(server) };
-        unsafe { Free(server) };
-        unsafe { (crate::gl!(&raw SERVER)).write(core::ptr::null_mut()) };
+        {
+            *end_val = field(server, S_PARAM) as u16
+        };
+        {
+            server_free(server)
+        };
+        {
+            Free(server.ptr())
+        };
+        {
+            crate::global::Loan::to(crate::gl!(&SERVER)).write(crate::global::Link::NULL)
+        };
     }
     result
 }
 
-unsafe fn server_init(
-    server: *mut u8,
-    script: *const u8,
+fn server_init(
+    server: crate::global::Link<u8>,
+    script: crate::global::Rom<u8>,
     send_player_id: u32,
     recv_player_id: u32,
 ) {
-    unsafe { set_field(server, S_UNUSED, 0) };
-    unsafe { set_field(server, S_FUNC_ID, FUNC_INIT) };
+    {
+        set_field(server, S_UNUSED, 0)
+    };
+    {
+        set_field(server, S_FUNC_ID, FUNC_INIT)
+    };
     for (offset, size) in [
         (S_CARD, WONDER_CARD_SIZE),
         (S_NEWS, WONDER_NEWS_SIZE),
         (S_RECV_BUFFER, MG_LINK_BUFFER_SIZE),
         (S_LINK_GAME_DATA, LINK_GAME_DATA_SIZE),
     ] {
-        let allocation = unsafe { AllocZeroed(size) };
-        unsafe { set_ptr_field(server, offset, allocation) };
+        let allocation = { AllocZeroed(size) };
+        {
+            set_ptr_field(server, offset, unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(allocation)
+            })
+        };
     }
-    unsafe { set_ptr_field(server, S_SCRIPT, script) };
-    unsafe { set_field(server, S_CMDIDX, 0) };
-    unsafe { MysteryGiftLink_Init(link(server), send_player_id, recv_player_id) };
+    {
+        set_ptr_field(server, S_SCRIPT, script)
+    };
+    {
+        set_field(server, S_CMDIDX, 0)
+    };
+    {
+        MysteryGiftLink_Init(link(server), send_player_id, recv_player_id)
+    };
 }
 
-unsafe fn server_free(server: *mut u8) {
+fn server_free(server: crate::global::Loan<'_, u8>) {
     for offset in [S_CARD, S_NEWS, S_RECV_BUFFER, S_LINK_GAME_DATA] {
-        unsafe { Free(ptr_field(server, offset)) };
+        {
+            Free((ptr_field(server, offset)).ptr())
+        };
     }
 }
 
 #[inline]
-unsafe fn init_send(server: *mut u8, ident: u32, src: *const u8, size: u32) {
-    unsafe { MysteryGiftLink_InitSend(link(server), ident, src, size) };
+fn init_send(server: crate::global::Link<u8>, ident: u32, src: crate::global::Rom<u8>, size: u32) {
+    {
+        MysteryGiftLink_InitSend(link(server), ident, src, size)
+    };
 }
 
 #[inline]
-unsafe fn copy(src: *const u8, dest: *mut u8, size: u32) {
-    unsafe { core::ptr::copy_nonoverlapping(src, dest, size as usize) };
+fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size as usize)
+        }
+    };
 }
 
-unsafe fn server_run(server: *mut u8) -> u32 {
-    let index = unsafe { field(server, S_CMDIDX) };
-    let cmd = unsafe { ptr_field(server, S_SCRIPT).add(index as usize * CMD_SIZE) };
-    unsafe { set_field(server, S_CMDIDX, index.wrapping_add(1)) };
+fn server_run(server: crate::global::Link<u8>) -> u32 {
+    let index = { field(server, S_CMDIDX) };
+    let cmd = { ptr_field(server, S_SCRIPT).add(index as usize * CMD_SIZE) };
+    {
+        set_field(server, S_CMDIDX, index.wrapping_add(1))
+    };
 
-    let instr = unsafe { cmd.cast::<u32>().read() };
-    let parameter = unsafe { cmd.add(4).cast::<u32>().read() };
-    let ptr = unsafe { cmd.add(8).cast::<*const u8>().read() };
+    let instr = { cmd.cast::<u32>().read() };
+    let parameter = { cmd.add(4).cast::<u32>().read() };
+    let ptr = { cmd.add(8).cast::<crate::global::Rom<u8>>().read() };
 
-    let recv = unsafe { ptr_field(server, S_RECV_BUFFER) };
-    let card = unsafe { ptr_field(server, S_CARD) };
-    let news = unsafe { ptr_field(server, S_NEWS) };
-    let game_data = unsafe { ptr_field(server, S_LINK_GAME_DATA) };
-    let stamp = unsafe { server.add(S_STAMP) };
+    let recv = { ptr_field(server, S_RECV_BUFFER) };
+    let card = { ptr_field(server, S_CARD) };
+    let news = { ptr_field(server, S_NEWS) };
+    let game_data = { ptr_field(server, S_LINK_GAME_DATA) };
+    let stamp = { server.add(S_STAMP) };
 
     match instr {
         SVR_RETURN => {
-            unsafe { set_field(server, S_FUNC_ID, FUNC_DONE) };
+            {
+                set_field(server, S_FUNC_ID, FUNC_DONE)
+            };
             // Becomes the endVal handed back by MysterGiftServer_Run.
-            unsafe { set_field(server, S_PARAM, parameter) };
+            {
+                set_field(server, S_PARAM, parameter)
+            };
         }
-        SVR_SEND => unsafe { set_field(server, S_FUNC_ID, FUNC_SEND) },
+        SVR_SEND => set_field(server, S_FUNC_ID, FUNC_SEND),
         SVR_RECV => {
-            unsafe { MysteryGiftLink_InitRecv(link(server), parameter, recv) };
-            unsafe { set_field(server, S_FUNC_ID, FUNC_RECV) };
+            {
+                MysteryGiftLink_InitRecv(link(server), parameter, recv)
+            };
+            {
+                set_field(server, S_FUNC_ID, FUNC_RECV)
+            };
         }
         SVR_GOTO => {
-            unsafe { set_field(server, S_CMDIDX, 0) };
-            unsafe { set_ptr_field(server, S_SCRIPT, ptr) };
+            {
+                set_field(server, S_CMDIDX, 0)
+            };
+            {
+                set_ptr_field(server, S_SCRIPT, ptr)
+            };
         }
-        SVR_COPY_GAME_DATA => unsafe { copy(recv, game_data, LINK_GAME_DATA_SIZE) },
+        SVR_COPY_GAME_DATA => copy(recv.rom(), game_data, LINK_GAME_DATA_SIZE),
         SVR_CHECK_GAME_DATA_CARD => {
-            let valid = unsafe { MysteryGift_ValidateLinkGameData(game_data, 0) };
-            unsafe { set_field(server, S_PARAM, valid) };
+            let valid = { MysteryGift_ValidateLinkGameData(game_data.rom(), 0) };
+            {
+                set_field(server, S_PARAM, valid)
+            };
         }
         SVR_CHECK_GAME_DATA_NEWS => {
-            let valid = unsafe { MysteryGift_ValidateLinkGameData(game_data, 1) };
-            unsafe { set_field(server, S_PARAM, valid) };
+            let valid = { MysteryGift_ValidateLinkGameData(game_data.rom(), 1) };
+            {
+                set_field(server, S_PARAM, valid)
+            };
         }
         SVR_GOTO_IF_EQ => {
-            if unsafe { field(server, S_PARAM) } == parameter {
-                unsafe { set_field(server, S_CMDIDX, 0) };
-                unsafe { set_ptr_field(server, S_SCRIPT, ptr) };
+            if { field(server, S_PARAM) } == parameter {
+                {
+                    set_field(server, S_CMDIDX, 0)
+                };
+                {
+                    set_ptr_field(server, S_SCRIPT, ptr)
+                };
             }
         }
         SVR_CHECK_EXISTING_CARD => {
-            let data = send_data(ptr, card);
-            let result = unsafe { MysteryGift_CompareCardFlags(data.cast(), game_data, data) };
-            unsafe { set_field(server, S_PARAM, result) };
+            let data = send_data(
+                {
+                    /* SAFETY: a local, which `unsafe` doesn't keep. */
+                    ptr
+                },
+                card.rom(),
+            );
+            let result = { MysteryGift_CompareCardFlags(data.cast(), game_data.rom(), data) };
+            {
+                set_field(server, S_PARAM, result)
+            };
         }
         SVR_READ_RESPONSE => {
-            let response = unsafe { recv.cast::<u32>().read() };
-            unsafe { set_field(server, S_PARAM, response) };
+            let response = { recv.cast::<u32>().read() };
+            {
+                set_field(server, S_PARAM, response)
+            };
         }
         SVR_CHECK_EXISTING_STAMPS => {
-            let data = send_data(ptr, stamp);
-            let result = unsafe { MysteryGift_CheckStamps(data.cast(), game_data, data) };
-            unsafe { set_field(server, S_PARAM, result) };
+            let data = send_data(
+                {
+                    /* SAFETY: a local, which `unsafe` doesn't keep. */
+                    ptr
+                },
+                stamp.rom(),
+            );
+            let result = { MysteryGift_CheckStamps(data.cast(), game_data.rom(), data) };
+            {
+                set_field(server, S_PARAM, result)
+            };
         }
         SVR_GET_CARD_STAT => {
-            let stat = unsafe { MysteryGift_GetCardStatFromLinkData(game_data, parameter) };
-            unsafe { set_field(server, S_PARAM, u32::from(stat)) };
+            let stat = { MysteryGift_GetCardStatFromLinkData(game_data.rom(), parameter) };
+            {
+                set_field(server, S_PARAM, u32::from(stat))
+            };
         }
         SVR_CHECK_QUESTIONNAIRE => {
-            let matches = unsafe { MysteryGift_DoesQuestionnaireMatch(game_data, ptr.cast()) };
-            unsafe { set_field(server, S_PARAM, matches) };
+            let matches = { MysteryGift_DoesQuestionnaireMatch(game_data.rom(), ptr.cast()) };
+            {
+                set_field(server, S_PARAM, matches)
+            };
         }
         SVR_COMPARE => {
-            let received = unsafe { recv.cast::<*const u8>().read() };
-            unsafe { set_field(server, S_PARAM, compare(ptr, received)) };
+            let received = { recv.cast::<crate::global::Rom<u8>>().read() };
+            {
+                set_field(server, S_PARAM, compare(ptr, received))
+            };
         }
-        SVR_LOAD_NEWS => unsafe {
-            init_send(
-                server,
-                MG_LINKID_NEWS,
-                send_data(ptr, news),
-                WONDER_NEWS_SIZE,
-            )
-        },
-        SVR_LOAD_CARD => unsafe {
-            init_send(
-                server,
-                MG_LINKID_CARD,
-                send_data(ptr, card),
-                WONDER_CARD_SIZE,
-            )
-        },
-        SVR_LOAD_STAMP => unsafe { init_send(server, MG_LINKID_STAMP, send_data(ptr, stamp), 4) },
+        SVR_LOAD_NEWS => init_send(
+            server,
+            MG_LINKID_NEWS,
+            send_data(ptr, news.rom()),
+            WONDER_NEWS_SIZE,
+        ),
+        SVR_LOAD_CARD => init_send(
+            server,
+            MG_LINKID_CARD,
+            send_data(ptr, card.rom()),
+            WONDER_CARD_SIZE,
+        ),
+        SVR_LOAD_STAMP => init_send(server, MG_LINKID_STAMP, send_data(ptr, stamp.rom()), 4),
         SVR_LOAD_RAM_SCRIPT => {
             if ptr.is_null() {
-                unsafe {
+                {
                     init_send(
                         server,
                         MG_LINKID_RAM_SCRIPT,
-                        ptr_field(server, S_RAM_SCRIPT),
+                        ptr_field(server, S_RAM_SCRIPT).rom(),
                         field(server, S_RAM_SCRIPT_SIZE),
                     )
                 };
             } else {
-                unsafe { init_send(server, MG_LINKID_RAM_SCRIPT, ptr, parameter) };
+                {
+                    init_send(server, MG_LINKID_RAM_SCRIPT, ptr, parameter)
+                };
             }
         }
         SVR_LOAD_CLIENT_SCRIPT => {
             if ptr.is_null() {
-                unsafe {
+                {
                     init_send(
                         server,
                         MG_LINKID_CLIENT_SCRIPT,
-                        ptr_field(server, S_CLIENT_SCRIPT),
+                        ptr_field(server, S_CLIENT_SCRIPT).rom(),
                         field(server, S_CLIENT_SCRIPT_SIZE),
                     )
                 };
             } else {
-                unsafe { init_send(server, MG_LINKID_CLIENT_SCRIPT, ptr, parameter) };
+                {
+                    init_send(server, MG_LINKID_CLIENT_SCRIPT, ptr, parameter)
+                };
             }
         }
-        SVR_LOAD_EREADER_TRAINER => unsafe {
+        SVR_LOAD_EREADER_TRAINER => {
             init_send(server, MG_LINKID_EREADER_TRAINER, ptr, EREADER_TRAINER_SIZE)
-        },
-        SVR_LOAD_MSG => unsafe { init_send(server, MG_LINKID_DYNAMIC_MSG, ptr, parameter) },
-        SVR_LOAD_UNK_2 => unsafe { init_send(server, MG_LINKID_UNK_2, ptr, parameter) },
-        SVR_COPY_CARD => unsafe { copy(ptr, card, WONDER_CARD_SIZE) },
-        SVR_COPY_NEWS => unsafe { copy(ptr, news, WONDER_NEWS_SIZE) },
+        }
+        SVR_LOAD_MSG => init_send(server, MG_LINKID_DYNAMIC_MSG, ptr, parameter),
+        SVR_LOAD_UNK_2 => init_send(server, MG_LINKID_UNK_2, ptr, parameter),
+        SVR_COPY_CARD => copy(ptr, card, WONDER_CARD_SIZE),
+        SVR_COPY_NEWS => copy(ptr, news, WONDER_NEWS_SIZE),
         SVR_COPY_STAMP => {
-            let value = unsafe { ptr.cast::<u32>().read() };
-            unsafe { set_field(server, S_STAMP, value) };
+            let value = { ptr.cast::<u32>().read() };
+            {
+                set_field(server, S_STAMP, value)
+            };
         }
         SVR_SET_RAM_SCRIPT => {
-            unsafe { set_ptr_field(server, S_RAM_SCRIPT, ptr) };
-            unsafe { set_field(server, S_RAM_SCRIPT_SIZE, parameter) };
+            {
+                set_ptr_field(server, S_RAM_SCRIPT, ptr)
+            };
+            {
+                set_field(server, S_RAM_SCRIPT_SIZE, parameter)
+            };
         }
         SVR_SET_CLIENT_SCRIPT => {
-            unsafe { set_ptr_field(server, S_CLIENT_SCRIPT, ptr) };
-            unsafe { set_field(server, S_CLIENT_SCRIPT_SIZE, parameter) };
+            {
+                set_ptr_field(server, S_CLIENT_SCRIPT, ptr)
+            };
+            {
+                set_field(server, S_CLIENT_SCRIPT_SIZE, parameter)
+            };
         }
         SVR_COPY_SAVED_CARD => {
-            unsafe { copy(GetSavedWonderCard(), card, WONDER_CARD_SIZE) };
-            unsafe { DisableWonderCardSending(card) };
+            {
+                copy(GetSavedWonderCard().rom(), card, WONDER_CARD_SIZE)
+            };
+            {
+                DisableWonderCardSending(card)
+            };
         }
-        SVR_COPY_SAVED_NEWS => unsafe { copy(GetSavedWonderNews(), news, WONDER_NEWS_SIZE) },
-        SVR_COPY_SAVED_RAM_SCRIPT => unsafe {
-            set_ptr_field(server, S_RAM_SCRIPT, GetSavedRamScriptIfValid())
-        },
-        SVR_LOAD_UNK_1 => unsafe { init_send(server, MG_LINKID_UNK_1, ptr, parameter) },
+        SVR_COPY_SAVED_NEWS => copy(GetSavedWonderNews().rom(), news, WONDER_NEWS_SIZE),
+        SVR_COPY_SAVED_RAM_SCRIPT => {
+            set_ptr_field(server, S_RAM_SCRIPT, GetSavedRamScriptIfValid().rom())
+        }
+        SVR_LOAD_UNK_1 => init_send(server, MG_LINKID_UNK_1, ptr, parameter),
         _ => {}
     }
 
     SVR_RET_ACTIVE
 }
 
-unsafe fn call_func(server: *mut u8) -> u32 {
-    match unsafe { field(server, S_FUNC_ID) } {
+fn call_func(server: crate::global::Link<u8>) -> u32 {
+    match { field(server, S_FUNC_ID) } {
         FUNC_INIT => {
-            unsafe { set_field(server, S_FUNC_ID, FUNC_RUN) };
+            {
+                set_field(server, S_FUNC_ID, FUNC_RUN)
+            };
             SVR_RET_INIT
         }
         FUNC_DONE => SVR_RET_END,
         FUNC_RECV => {
-            if unsafe { MysteryGiftLink_Recv(link(server)) } != 0 {
-                unsafe { set_field(server, S_FUNC_ID, FUNC_RUN) };
+            if { MysteryGiftLink_Recv(link(server)) } != 0 {
+                {
+                    set_field(server, S_FUNC_ID, FUNC_RUN)
+                };
             }
             SVR_RET_ACTIVE
         }
         FUNC_SEND => {
-            if unsafe { MysteryGiftLink_Send(link(server)) } != 0 {
-                unsafe { set_field(server, S_FUNC_ID, FUNC_RUN) };
+            if { MysteryGiftLink_Send(link(server)) } != 0 {
+                {
+                    set_field(server, S_FUNC_ID, FUNC_RUN)
+                };
             }
             SVR_RET_ACTIVE
         }
-        FUNC_RUN => unsafe { server_run(server) },
+        FUNC_RUN => server_run(server),
         _ => SVR_RET_ACTIVE,
     }
 }
@@ -445,22 +611,32 @@ mod tests {
         let data = [0u8; 4];
         let a = data.as_ptr();
         let b = unsafe { a.add(1) };
-        assert_eq!(compare(b, a), 0);
-        assert_eq!(compare(a, a), 1);
-        assert_eq!(compare(a, b), 2);
+        assert_eq!(
+            compare(unsafe { crate::global::Rom::new(b) }, unsafe {
+                crate::global::Rom::new(a)
+            }),
+            0
+        );
+        assert_eq!(
+            compare(unsafe { crate::global::Rom::new(a) }, unsafe {
+                crate::global::Rom::new(a)
+            }),
+            1
+        );
+        assert_eq!(
+            compare(unsafe { crate::global::Rom::new(a) }, unsafe {
+                crate::global::Rom::new(b)
+            }),
+            2
+        );
     }
 
     #[test]
     fn a_null_command_pointer_falls_back_to_the_default() {
-        let fallback = 1u8;
-        let override_ = 2u8;
-        assert_eq!(
-            send_data(core::ptr::null(), &raw const fallback),
-            &raw const fallback
-        );
-        assert_eq!(
-            send_data(&raw const override_, &raw const fallback),
-            &raw const override_
-        );
+        let (mut fallback, mut override_) = (1u8, 2u8);
+        let fallback = crate::global::Loan::of(&mut fallback).rom();
+        let override_ = crate::global::Loan::of(&mut override_).rom();
+        assert_eq!(send_data(crate::global::Rom::NULL, fallback), fallback);
+        assert_eq!(send_data(override_, fallback), override_);
     }
 }

@@ -6,6 +6,14 @@ use crate::ffi::{
     ConvertIntToDecimalStringN, FlagClear, FlagGet, FlagSet, StringCopy, gSpecialVar_Result,
     gStringVar1, gStringVar2,
 };
+use crate::field_screen_effect::FieldCB_ReturnToFieldNoScriptCheckMusic;
+use crate::overworld::CB2_LoadMap;
+use crate::overworld::CB2_ReturnToField;
+use crate::overworld::CB2_ReturnToFieldContinueScriptPlayMapMusic;
+use crate::overworld::IncrementGameStat;
+use crate::overworld::WarpIntoMap;
+use crate::script::ScriptContext_Stop;
+use crate::tv::TryPutSafariFanClubOnAir;
 use core::ffi::c_int;
 
 const NUM_POKEBLOCK_FEEDERS: usize = 10;
@@ -41,7 +49,7 @@ const SAVE1_LOCATION_MAP_NUM: usize = 5;
 /// `offsetof(struct BattleResults, pokeblockThrows)`
 const BATTLE_RESULTS_POKEBLOCK_THROWS: usize = 31;
 
-type MainCallback = unsafe fn();
+type MainCallback = fn();
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -63,207 +71,184 @@ static POKEBLOCK_FEEDERS: crate::global::Global<
     [[0; FEEDER_STRIDE]; NUM_POKEBLOCK_FEEDERS],
 ));
 
-/// `IncrementGameStat` with this module's view of its types.
-#[inline]
-unsafe fn IncrementGameStat(a0: u8) {
-    unsafe {
-        crate::overworld::IncrementGameStat(a0);
-    }
-}
-/// `TryPutSafariFanClubOnAir` with this module's view of its types.
-#[inline]
-unsafe fn TryPutSafariFanClubOnAir(a0: u8, a1: u8) {
-    unsafe {
-        crate::tv::TryPutSafariFanClubOnAir(a0, a1);
-    }
-}
 /// `ScriptContext_SetupScript` with this module's view of its types.
 #[inline]
-unsafe fn ScriptContext_SetupScript(a0: *const u8) {
-    unsafe {
+fn ScriptContext_SetupScript(a0: crate::global::Rom<u8>) {
+    {
         crate::script::ScriptContext_SetupScript(a0 as _);
-    }
-}
-/// `ScriptContext_Stop` with this module's view of its types.
-#[inline]
-unsafe fn ScriptContext_Stop() {
-    unsafe {
-        crate::script::ScriptContext_Stop();
     }
 }
 /// `RunScriptImmediately` with this module's view of its types.
 #[inline]
-unsafe fn RunScriptImmediately(a0: *const u8) {
-    unsafe {
+fn RunScriptImmediately(a0: crate::global::Rom<u8>) {
+    {
         crate::script::RunScriptImmediately(a0 as _);
-    }
-}
-/// `WarpIntoMap` with this module's view of its types.
-#[inline]
-unsafe fn WarpIntoMap() {
-    unsafe {
-        crate::overworld::WarpIntoMap();
     }
 }
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `CB2_ReturnToField` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ReturnToField() {
-    unsafe {
-        crate::overworld::CB2_ReturnToField();
-    }
-}
-/// `CB2_LoadMap` with this module's view of its types.
-#[inline]
-unsafe fn CB2_LoadMap() {
-    unsafe {
-        crate::overworld::CB2_LoadMap();
-    }
-}
-/// `CB2_ReturnToFieldContinueScriptPlayMapMusic` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ReturnToFieldContinueScriptPlayMapMusic() {
-    unsafe {
-        crate::overworld::CB2_ReturnToFieldContinueScriptPlayMapMusic();
-    }
-}
-/// `FieldCB_ReturnToFieldNoScriptCheckMusic` with this module's view of its types.
-#[inline]
-unsafe fn FieldCB_ReturnToFieldNoScriptCheckMusic() {
-    unsafe {
-        crate::field_screen_effect::FieldCB_ReturnToFieldNoScriptCheckMusic();
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 /// `GetXYCoordsOneStepInFrontOfPlayer` with this module's view of its types.
 #[inline]
-unsafe fn GetXYCoordsOneStepInFrontOfPlayer(a0: *mut i16, a1: *mut i16) {
-    unsafe {
+fn GetXYCoordsOneStepInFrontOfPlayer(
+    a0: crate::global::Loan<'_, i16>,
+    a1: crate::global::Loan<'_, i16>,
+) {
+    {
         crate::field_player_avatar::GetXYCoordsOneStepInFrontOfPlayer(a0 as _, a1 as _);
     }
 }
 /// `PlayerGetDestCoords` with this module's view of its types.
 #[inline]
-unsafe fn PlayerGetDestCoords(a0: *mut i16, a1: *mut i16) {
-    unsafe {
+fn PlayerGetDestCoords(a0: crate::global::Loan<'_, i16>, a1: crate::global::Loan<'_, i16>) {
+    {
         crate::field_player_avatar::PlayerGetDestCoords(a0 as _, a1 as _);
     }
 }
 
 #[inline]
-unsafe fn feeder(index: usize) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw POKEBLOCK_FEEDERS))
-            .cast::<u8>()
-            .add(index * FEEDER_STRIDE)
-    }
+fn feeder(index: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&POKEBLOCK_FEEDERS))
+        .cast::<u8>()
+        .add(index * FEEDER_STRIDE)
 }
 
 #[inline]
-unsafe fn feeder_i16(index: usize, offset: usize) -> i16 {
-    unsafe { feeder(index).add(offset).cast::<i16>().read_volatile() }
+fn feeder_i16(index: usize, offset: usize) -> i16 {
+    feeder(index).add(offset).cast::<i16>().read_volatile()
 }
 
 #[inline]
-unsafe fn feeder_u8(index: usize, offset: usize) -> u8 {
-    unsafe { feeder(index).add(offset).read_volatile() }
+fn feeder_u8(index: usize, offset: usize) -> u8 {
+    feeder(index).add(offset).read_volatile()
 }
 
 #[inline]
-unsafe fn current_map_num() -> u8 {
-    unsafe {
-        (*(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;).cast_const())
-            .cast::<*mut u8>()
-            .cast_mut())
+fn current_map_num() -> u8 {
+    crate::global::Loan::to(crate::save_blocks::save1())
+        .cast::<u8>()
         .add(SAVE1_LOCATION_MAP_NUM)
         .read_volatile()
-    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetSafariZoneFlag() -> u32 {
-    u32::from(unsafe { FlagGet(FLAG_SYS_SAFARI_MODE) })
+pub fn GetSafariZoneFlag() -> u32 {
+    u32::from(FlagGet(FLAG_SYS_SAFARI_MODE))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetSafariZoneFlag() {
-    unsafe { FlagSet(FLAG_SYS_SAFARI_MODE) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ResetSafariZoneFlag() {
-    unsafe { FlagClear(FLAG_SYS_SAFARI_MODE) };
-}
-
-unsafe fn clear_all_pokeblock_feeders() {
-    unsafe {
-        core::ptr::write_bytes(
-            (crate::gl!(&raw POKEBLOCK_FEEDERS)).cast::<u8>(),
-            0,
-            FEEDER_STRIDE * NUM_POKEBLOCK_FEEDERS,
-        )
+pub fn SetSafariZoneFlag() {
+    {
+        FlagSet(FLAG_SYS_SAFARI_MODE)
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn EnterSafariMode() {
-    unsafe { IncrementGameStat(GAME_STAT_ENTERED_SAFARI_ZONE) };
-    unsafe { SetSafariZoneFlag() };
-    unsafe { clear_all_pokeblock_feeders() };
-    unsafe { (gNumSafariBalls.as_ptr()).write_volatile(SAFARI_BALLS) };
-    unsafe { (STEP_COUNTER.as_ptr()).write_volatile(SAFARI_STEPS) };
-    unsafe { (CAUGHT_MONS.as_ptr()).write_volatile(0) };
-    unsafe { (PKBLK_USES.as_ptr()).write_volatile(0) };
+pub fn ResetSafariZoneFlag() {
+    {
+        FlagClear(FLAG_SYS_SAFARI_MODE)
+    };
+}
+
+fn clear_all_pokeblock_feeders() {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::write_bytes(
+                (crate::gl!(&raw POKEBLOCK_FEEDERS)).cast::<u8>(),
+                0,
+                FEEDER_STRIDE * NUM_POKEBLOCK_FEEDERS,
+            )
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ExitSafariMode() {
-    unsafe {
-        TryPutSafariFanClubOnAir(
-            (CAUGHT_MONS.as_ptr().cast_const()).read_volatile(),
-            (PKBLK_USES.as_ptr().cast_const()).read_volatile(),
-        )
+pub fn EnterSafariMode() {
+    {
+        IncrementGameStat(GAME_STAT_ENTERED_SAFARI_ZONE)
     };
-    unsafe { ResetSafariZoneFlag() };
-    unsafe { clear_all_pokeblock_feeders() };
-    unsafe { (gNumSafariBalls.as_ptr()).write_volatile(0) };
-    unsafe { (STEP_COUNTER.as_ptr()).write_volatile(0) };
+    {
+        SetSafariZoneFlag()
+    };
+    {
+        clear_all_pokeblock_feeders()
+    };
+    {
+        gNumSafariBalls.write_volatile(SAFARI_BALLS)
+    };
+    {
+        STEP_COUNTER.write_volatile(SAFARI_STEPS)
+    };
+    {
+        CAUGHT_MONS.write_volatile(0)
+    };
+    {
+        PKBLK_USES.write_volatile(0)
+    };
 }
 
-unsafe fn decrement_feeder_step_counters() {
+#[unsafe(no_mangle)]
+pub fn ExitSafariMode() {
+    {
+        TryPutSafariFanClubOnAir(CAUGHT_MONS.read_volatile(), PKBLK_USES.read_volatile())
+    };
+    {
+        ResetSafariZoneFlag()
+    };
+    {
+        clear_all_pokeblock_feeders()
+    };
+    {
+        gNumSafariBalls.write_volatile(0)
+    };
+    {
+        STEP_COUNTER.write_volatile(0)
+    };
+}
+
+fn decrement_feeder_step_counters() {
     for i in 0..NUM_POKEBLOCK_FEEDERS {
-        let counter = unsafe { feeder_u8(i, FEEDER_STEP_COUNTER) };
+        let counter = { feeder_u8(i, FEEDER_STEP_COUNTER) };
         if counter == 0 {
             continue;
         }
         let counter = counter - 1;
-        unsafe { feeder(i).add(FEEDER_STEP_COUNTER).write_volatile(counter) };
+        {
+            feeder(i).add(FEEDER_STEP_COUNTER).write_volatile(counter)
+        };
         if counter == 0 {
-            unsafe { core::ptr::write_bytes(feeder(i), 0, FEEDER_STRIDE) };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    core::ptr::write_bytes((feeder(i)).ptr(), 0, FEEDER_STRIDE)
+                }
+            };
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SafariZoneTakeStep() -> u8 {
-    if unsafe { GetSafariZoneFlag() } == 0 {
+pub fn SafariZoneTakeStep() -> u8 {
+    if { GetSafariZoneFlag() } == 0 {
         return 0;
     }
 
-    unsafe { decrement_feeder_step_counters() };
-    let steps = unsafe { (STEP_COUNTER.as_ptr().cast_const()).read_volatile() }.wrapping_sub(1);
-    unsafe { (STEP_COUNTER.as_ptr()).write_volatile(steps) };
+    {
+        decrement_feeder_step_counters()
+    };
+    let steps = { STEP_COUNTER.read_volatile() }.wrapping_sub(1);
+    {
+        STEP_COUNTER.write_volatile(steps)
+    };
 
     if steps == 0 {
-        unsafe {
-            ScriptContext_SetupScript(
-                &raw const (*crate::asmdata::SafariZone_EventScript_TimesUp.cast::<u8>()),
-            )
+        {
+            ScriptContext_SetupScript(crate::label!(SafariZone_EventScript_TimesUp))
         };
         return 1;
     }
@@ -271,104 +256,125 @@ pub unsafe fn SafariZoneTakeStep() -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SafariZoneRetirePrompt() {
-    unsafe {
-        ScriptContext_SetupScript(
-            &raw const (*crate::asmdata::SafariZone_EventScript_RetirePrompt.cast::<u8>()),
-        )
+pub fn SafariZoneRetirePrompt() {
+    {
+        ScriptContext_SetupScript(crate::label!(SafariZone_EventScript_RetirePrompt))
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_EndSafariBattle() {
-    let throws = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::battle_main::gBattleResults;).cast_const())
+pub fn CB2_EndSafariBattle() {
+    let throws = {
+        crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattleResults;))
             .cast::<u8>()
-            .cast_mut()))
             .add(BATTLE_RESULTS_POKEBLOCK_THROWS)
             .read_volatile()
     };
-    let uses = unsafe { (PKBLK_USES.as_ptr().cast_const()).read_volatile() }.wrapping_add(throws);
-    unsafe { (PKBLK_USES.as_ptr()).write_volatile(uses) };
+    let uses = { PKBLK_USES.read_volatile() }.wrapping_add(throws);
+    {
+        PKBLK_USES.write_volatile(uses)
+    };
 
-    let outcome = unsafe { (gBattleOutcome.as_ptr().cast_const()).read_volatile() };
+    let outcome = { gBattleOutcome.read_volatile() };
     if outcome == B_OUTCOME_CAUGHT {
-        let caught = unsafe { (CAUGHT_MONS.as_ptr().cast_const()).read_volatile() }.wrapping_add(1);
-        unsafe { (CAUGHT_MONS.as_ptr()).write_volatile(caught) };
+        let caught = { CAUGHT_MONS.read_volatile() }.wrapping_add(1);
+        {
+            CAUGHT_MONS.write_volatile(caught)
+        };
     }
 
-    if unsafe { (gNumSafariBalls.as_ptr().cast_const()).read_volatile() } != 0 {
-        unsafe { SetMainCallback2(CB2_ReturnToField) };
+    if { gNumSafariBalls.read_volatile() } != 0 {
+        {
+            SetMainCallback2(CB2_ReturnToField)
+        };
     } else if outcome == B_OUTCOME_NO_SAFARI_BALLS {
         // Ran out mid-battle: warp out and tell the player on arrival.
-        unsafe {
-            RunScriptImmediately(
-                &raw const (*crate::asmdata::SafariZone_EventScript_OutOfBallsMidBattle
-                    .cast::<u8>()),
-            )
+        {
+            RunScriptImmediately(crate::label!(SafariZone_EventScript_OutOfBallsMidBattle))
         };
-        unsafe { WarpIntoMap() };
-        unsafe {
-            (&raw mut (*(crate::gl!(&raw @at crate::overworld::gFieldCallback;).cast_const())
-                .cast::<Option<MainCallback>>()
-                .cast_mut()))
-                .write(Some(FieldCB_ReturnToFieldNoScriptCheckMusic))
+        {
+            WarpIntoMap()
         };
-        unsafe { SetMainCallback2(CB2_LoadMap) };
+        crate::global::Loan::to(crate::gl!(&@at crate::overworld::gFieldCallback;))
+            .cast::<Option<MainCallback>>()
+            .write(Some(FieldCB_ReturnToFieldNoScriptCheckMusic));
+        {
+            SetMainCallback2(CB2_LoadMap)
+        };
     } else if outcome == B_OUTCOME_CAUGHT {
-        unsafe {
-            ScriptContext_SetupScript(
-                &raw const (*crate::asmdata::SafariZone_EventScript_OutOfBalls.cast::<u8>()),
-            )
+        {
+            ScriptContext_SetupScript(crate::label!(SafariZone_EventScript_OutOfBalls))
         };
-        unsafe { ScriptContext_Stop() };
-        unsafe { SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic) };
+        {
+            ScriptContext_Stop()
+        };
+        {
+            SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetPokeblockFeederInFront() {
+pub fn GetPokeblockFeederInFront() {
     let mut x = 0i16;
     let mut y = 0i16;
-    unsafe { GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y) };
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
 
     for i in 0..NUM_POKEBLOCK_FEEDERS {
-        if unsafe { current_map_num() } == unsafe { feeder_u8(i, FEEDER_MAP_NUM) }
-            && unsafe { feeder_i16(i, FEEDER_X) } == x
-            && unsafe { feeder_i16(i, FEEDER_Y) } == y
+        if { current_map_num() } == { feeder_u8(i, FEEDER_MAP_NUM) }
+            && { feeder_i16(i, FEEDER_X) } == x
+            && { feeder_i16(i, FEEDER_Y) } == y
         {
-            unsafe { (&raw mut gSpecialVar_Result).write_volatile(i as u16) };
-            let color = unsafe { feeder_u8(i, FEEDER_POKEBLOCK) } as usize;
-            let name = unsafe {
-                (&raw const (*(&raw const crate::data::pokeblock::gPokeblockNames)
-                    .cast::<*const u8>()))
-                    .cast::<*const u8>()
-                    .add(color)
-                    .read()
+            {
+                gSpecialVar_Result.write_volatile(i as u16)
             };
-            let _ = unsafe { StringCopy((&raw mut gStringVar1).cast::<u8>(), name) };
+            let color = { feeder_u8(i, FEEDER_POKEBLOCK) } as usize;
+            let name = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    (&raw const (*(&raw const crate::data::pokeblock::gPokeblockNames)
+                        .cast::<crate::global::Rom<u8>>()))
+                        .cast::<crate::global::Rom<u8>>()
+                        .add(color)
+                        .read()
+                }
+            };
+            let _ = {
+                StringCopy(crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(), {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    name
+                })
+            };
             return;
         }
     }
 
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(0xffff) };
+    {
+        gSpecialVar_Result.write_volatile(0xffff)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetPokeblockFeederWithinRange() {
+pub fn GetPokeblockFeederWithinRange() {
     let mut x = 0i16;
     let mut y = 0i16;
-    unsafe { PlayerGetDestCoords(&raw mut x, &raw mut y) };
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
 
     for i in 0..NUM_POKEBLOCK_FEEDERS {
-        if unsafe { current_map_num() } != unsafe { feeder_u8(i, FEEDER_MAP_NUM) } {
+        if { current_map_num() } != { feeder_u8(i, FEEDER_MAP_NUM) } {
             continue;
         }
 
         // The original narrows x and y in place, so each miss leaves them
         // relative to the feeder it just tested. That is preserved here.
-        x -= unsafe { feeder_i16(i, FEEDER_X) };
-        y -= unsafe { feeder_i16(i, FEEDER_Y) };
+        x -= feeder_i16(i, FEEDER_X);
+        y -= feeder_i16(i, FEEDER_Y);
         if x < 0 {
             x = -x;
         }
@@ -376,82 +382,98 @@ pub unsafe fn GetPokeblockFeederWithinRange() {
             y = -y;
         }
         if x + y <= FEEDER_RANGE {
-            unsafe { (&raw mut gSpecialVar_Result).write_volatile(i as u16) };
+            {
+                gSpecialVar_Result.write_volatile(i as u16)
+            };
             return;
         }
     }
 
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(0xffff) };
+    {
+        gSpecialVar_Result.write_volatile(0xffff)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SafariZoneGetPokeblockInFront() -> *mut u8 {
-    unsafe { GetPokeblockFeederInFront() };
-    let result = unsafe { (&raw const gSpecialVar_Result).read_volatile() };
+pub fn SafariZoneGetPokeblockInFront() -> crate::global::Link<u8> {
+    {
+        GetPokeblockFeederInFront()
+    };
+    let result = { gSpecialVar_Result.read_volatile() };
     if result == 0xffff {
-        core::ptr::null_mut()
+        crate::global::Link::NULL
     } else {
-        unsafe { feeder(result as usize).add(FEEDER_POKEBLOCK) }
+        feeder(result as usize).add(FEEDER_POKEBLOCK)
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SafariZoneGetActivePokeblock() -> *mut u8 {
-    unsafe { GetPokeblockFeederWithinRange() };
-    let result = unsafe { (&raw const gSpecialVar_Result).read_volatile() };
+pub fn SafariZoneGetActivePokeblock() -> crate::global::Link<u8> {
+    {
+        GetPokeblockFeederWithinRange()
+    };
+    let result = { gSpecialVar_Result.read_volatile() };
     if result == 0xffff {
-        core::ptr::null_mut()
+        crate::global::Link::NULL
     } else {
-        unsafe { feeder(result as usize).add(FEEDER_POKEBLOCK) }
+        feeder(result as usize).add(FEEDER_POKEBLOCK)
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SafariZoneActivatePokeblockFeeder(pkbl_id: u8) {
+pub fn SafariZoneActivatePokeblockFeeder(pkbl_id: u8) {
     for i in 0..NUM_POKEBLOCK_FEEDERS {
         // A free slot is one that is entirely zeroed.
-        if unsafe { feeder_u8(i, FEEDER_MAP_NUM) } != 0
-            || unsafe { feeder_i16(i, FEEDER_X) } != 0
-            || unsafe { feeder_i16(i, FEEDER_Y) } != 0
+        if { feeder_u8(i, FEEDER_MAP_NUM) } != 0 || { feeder_i16(i, FEEDER_X) } != 0 || {
+            feeder_i16(i, FEEDER_Y)
+        } != 0
         {
             continue;
         }
 
         let mut x = 0i16;
         let mut y = 0i16;
-        unsafe { GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y) };
+        GetXYCoordsOneStepInFrontOfPlayer(
+            crate::global::Loan::of(&mut x),
+            crate::global::Loan::of(&mut y),
+        );
 
-        let slot = unsafe { feeder(i) };
-        unsafe { slot.add(FEEDER_MAP_NUM).write_volatile(current_map_num()) };
-        unsafe {
-            core::ptr::copy_nonoverlapping(
-                (*(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;).cast_const())
-                    .cast::<*mut u8>()
-                    .cast_mut())
-                .add(SAVE1_POKEBLOCKS + pkbl_id as usize * POKEBLOCK_SIZE),
-                slot.add(FEEDER_POKEBLOCK),
-                POKEBLOCK_SIZE,
-            )
+        let slot = { feeder(i) };
+        {
+            slot.add(FEEDER_MAP_NUM).write_volatile(current_map_num())
         };
-        unsafe { slot.add(FEEDER_STEP_COUNTER).write_volatile(FEEDER_STEPS) };
-        unsafe { slot.add(FEEDER_X).cast::<i16>().write_volatile(x) };
-        unsafe { slot.add(FEEDER_Y).cast::<i16>().write_volatile(y) };
+        crate::c::copy(
+            slot.add(FEEDER_POKEBLOCK),
+            crate::global::Loan::to(crate::save_blocks::save1())
+                .cast::<u8>()
+                .add(SAVE1_POKEBLOCKS + pkbl_id as usize * POKEBLOCK_SIZE),
+            POKEBLOCK_SIZE as u32,
+        );
+        slot.add(FEEDER_STEP_COUNTER).write_volatile(FEEDER_STEPS);
+        {
+            slot.add(FEEDER_X).cast::<i16>().write_volatile(x)
+        };
+        {
+            slot.add(FEEDER_Y).cast::<i16>().write_volatile(y)
+        };
         break;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetInFrontFeederPokeblockAndSteps() -> u8 {
-    unsafe { GetPokeblockFeederInFront() };
-    let result = unsafe { (&raw const gSpecialVar_Result).read_volatile() };
+pub fn GetInFrontFeederPokeblockAndSteps() -> u8 {
+    {
+        GetPokeblockFeederInFront()
+    };
+    let result = { gSpecialVar_Result.read_volatile() };
     if result == 0xffff {
         return 0;
     }
 
-    let steps = unsafe { feeder_u8(result as usize, FEEDER_STEP_COUNTER) };
-    let _ = unsafe {
+    let steps = { feeder_u8(result as usize, FEEDER_STEP_COUNTER) };
+    let _ = {
         ConvertIntToDecimalStringN(
-            (crate::gl!(&raw gStringVar2)).cast::<u8>(),
+            crate::global::Loan::to(crate::gl!(&gStringVar2)).cast(),
             i32::from(steps),
             STR_CONV_MODE_LEADING_ZEROS,
             3,

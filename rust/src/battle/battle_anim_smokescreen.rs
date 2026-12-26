@@ -1,17 +1,20 @@
 //! The four-puff smokescreen impact used by Smokescreen, Octazooka and the
 //! Smoke Ball, plus a few tables that share this file with it in the original.
 
+#![allow(dangerous_implicit_autorefs)]
+
+use crate::battle_gfx_sfx_util::SpriteCB_SetInvisible;
 use crate::decompress::{LoadCompressedSpritePaletteUsingHeap, LoadCompressedSpriteSheetUsingHeap};
 use crate::ffi::{
     ANIMCMD_END, AnimCmd, CompressedSpritePalette, CompressedSpriteSheet, OamData, RomPtr,
-    ST_OAM_H_RECTANGLE, ST_OAM_SQUARE, SpriteCallbackDummy, SpriteTemplate, anim_frame,
-    gDummySpriteAffineAnimTable, gDummySpriteAnimTable, set_sprite_callback, sprite,
-    sprite_anim_ended, sprite_data,
+    ST_OAM_H_RECTANGLE, ST_OAM_SQUARE, SpriteTemplate, anim_frame, gDummySpriteAffineAnimTable,
+    gDummySpriteAnimTable,
 };
 use crate::sprite::{
     AnimateSprite, CreateSprite, DestroySprite, FreeSpritePaletteByTag, FreeSpriteTilesByTag,
-    GetSpriteTileStartByTag, StartSpriteAnim,
+    GetSpriteTileStartByTag, SpriteCallbackDummy, StartSpriteAnim, gSprites,
 };
+use crate::types::Sprite;
 use crate::util::CreateInvisibleSpriteWithCallback;
 
 const TAG_SMOKESCREEN: u16 = 55019;
@@ -33,24 +36,17 @@ pub static gBattlePalaceNatureToMoveTarget: crate::ffi::RomBytes<25> = crate::ff
     STRONGER, STRONGER, WEAKER, WEAKER, STRONGER, // Calm..Quirky
 ]);
 
-/// `SpriteCB_SetInvisible` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCB_SetInvisible(a0: *mut u8) {
-    unsafe {
-        crate::battle_gfx_sfx_util::SpriteCB_SetInvisible(a0 as _);
-    }
-}
-
 static SMOKESCREEN_SHEET: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*(&raw const crate::data::graphics::gSmokescreenImpactTiles).cast::<u32>()))
+    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gSmokescreenImpactTiles)))
         .cast(),
     size: 0x180,
     tag: TAG_SMOKESCREEN,
 };
 
 static SMOKESCREEN_PALETTE: CompressedSpritePalette = CompressedSpritePalette {
-    data: (&raw const (*(&raw const crate::data::graphics::gSmokescreenImpactPalette)
-        .cast::<u32>()))
+    data: (&raw const (*crate::c::view::<u32, _>(
+        &crate::data::graphics::gSmokescreenImpactPalette,
+    )))
         .cast(),
     tag: TAG_SMOKESCREEN,
 };
@@ -94,7 +90,7 @@ static SMOKESCREEN_TEMPLATE: SpriteTemplate = SpriteTemplate {
 
 #[unsafe(no_mangle)]
 pub static gSpriteSheet_EnemyShadow: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*(&raw const crate::data::graphics::gEnemyMonShadow_Gfx).cast::<u32>()))
+    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gEnemyMonShadow_Gfx)))
         .cast(),
     size: 0x80,
     tag: GFXTAG_SHADOW,
@@ -120,15 +116,19 @@ const S_PERSIST: usize = 1;
 const S_MAIN_SPRITE_ID: usize = 0;
 
 #[unsafe(no_mangle)]
-pub unsafe fn SmokescreenImpact(x: i16, y: i16, persist: u8) -> u8 {
-    if unsafe { GetSpriteTileStartByTag(SMOKESCREEN_SHEET.tag) } == 0xffff {
-        unsafe { LoadCompressedSpriteSheetUsingHeap(&raw const SMOKESCREEN_SHEET) };
-        unsafe { LoadCompressedSpritePaletteUsingHeap(&raw const SMOKESCREEN_PALETTE) };
+pub fn SmokescreenImpact(x: i16, y: i16, persist: u8) -> u8 {
+    if { GetSpriteTileStartByTag(SMOKESCREEN_SHEET.tag) } == 0xffff {
+        {
+            LoadCompressedSpriteSheetUsingHeap(crate::global::Rom::of(&SMOKESCREEN_SHEET))
+        };
+        {
+            LoadCompressedSpritePaletteUsingHeap(crate::global::Rom::of(&SMOKESCREEN_PALETTE))
+        };
     }
 
-    let main_id = unsafe { CreateInvisibleSpriteWithCallback(sprite_cb_smokescreen_impact_main) };
-    let main = unsafe { sprite(usize::from(main_id)) };
-    unsafe { sprite_data(main, S_PERSIST).write(i16::from(persist)) };
+    let main_id = { CreateInvisibleSpriteWithCallback(sprite_cb_smokescreen_impact_main) };
+    let main = crate::gl!(&gSprites[main_id]);
+    crate::gl!(main.data[S_PERSIST] = i16::from(persist));
 
     // Top left, top right, bottom left, bottom right.
     let corners = [
@@ -138,38 +138,58 @@ pub unsafe fn SmokescreenImpact(x: i16, y: i16, persist: u8) -> u8 {
         (x, y),
     ];
     for (anim, (px, py)) in corners.into_iter().enumerate() {
-        let id = unsafe { CreateSprite(&raw const SMOKESCREEN_TEMPLATE, px, py, 2) };
-        let puff = unsafe { sprite(usize::from(id)) };
-        unsafe { sprite_data(puff, S_MAIN_SPRITE_ID).write(i16::from(main_id)) };
-        let active = unsafe { sprite_data(main, S_ACTIVE_SPRITES) };
-        unsafe { active.write(active.read().wrapping_add(1)) };
+        let id = {
+            CreateSprite(
+                crate::global::Rom::of(&SMOKESCREEN_TEMPLATE).cast(),
+                px,
+                py,
+                2,
+            )
+        };
+        let puff = crate::gl!(&gSprites[id]);
+        crate::gl!(puff.data[S_MAIN_SPRITE_ID] = i16::from(main_id));
+        let active = crate::gl!(main.data[S_ACTIVE_SPRITES]);
+        crate::gl!(main.data[S_ACTIVE_SPRITES] = active.wrapping_add(1));
         if anim != 0 {
-            unsafe { StartSpriteAnim(puff, anim as u8) };
+            {
+                StartSpriteAnim(puff, anim as u8)
+            };
         }
-        unsafe { AnimateSprite(puff) };
+        {
+            AnimateSprite(puff)
+        };
     }
 
     main_id
 }
 
-unsafe fn sprite_cb_smokescreen_impact_main(main: *mut u8) {
-    if unsafe { sprite_data(main, S_ACTIVE_SPRITES).read() } == 0 {
-        unsafe { FreeSpriteTilesByTag(SMOKESCREEN_SHEET.tag) };
-        unsafe { FreeSpritePaletteByTag(SMOKESCREEN_PALETTE.tag) };
-        if unsafe { sprite_data(main, S_PERSIST).read() } == 0 {
-            unsafe { DestroySprite(main) };
+fn sprite_cb_smokescreen_impact_main(main: &crate::global::Global<Sprite>) {
+    if crate::gl!(main.data[S_ACTIVE_SPRITES]) == 0 {
+        {
+            FreeSpriteTilesByTag(SMOKESCREEN_SHEET.tag)
+        };
+        {
+            FreeSpritePaletteByTag(SMOKESCREEN_PALETTE.tag)
+        };
+        if crate::gl!(main.data[S_PERSIST]) == 0 {
+            {
+                DestroySprite(main)
+            };
         } else {
-            unsafe { set_sprite_callback(main, SpriteCallbackDummy) };
+            crate::gl!(main.callback = Some(SpriteCallbackDummy));
         }
     }
 }
 
-unsafe fn sprite_cb_smokescreen_impact(puff: *mut u8) {
-    if unsafe { sprite_anim_ended(puff) } {
-        let main_id = unsafe { sprite_data(puff, S_MAIN_SPRITE_ID).read() } as u16;
-        let active = unsafe { sprite_data(sprite(usize::from(main_id)), S_ACTIVE_SPRITES) };
-        unsafe { active.write(active.read().wrapping_sub(1)) };
-        unsafe { DestroySprite(puff) };
+fn sprite_cb_smokescreen_impact(puff: &crate::global::Global<Sprite>) {
+    if crate::gl!(puff.animEnded()) != 0 {
+        let main_id = crate::gl!(puff.data[S_MAIN_SPRITE_ID]) as u16;
+        let main = crate::gl!(&gSprites[main_id]);
+        let active = crate::gl!(main.data[S_ACTIVE_SPRITES]);
+        crate::gl!(main.data[S_ACTIVE_SPRITES] = active.wrapping_sub(1));
+        {
+            DestroySprite(puff)
+        };
     }
 }
 

@@ -27,6 +27,8 @@ use crate::battle_anim_mons::{
 use crate::battle_main::{gBattle_BG3_X, gBattle_BG3_Y, gBattlersCount};
 use crate::battle_main::{gBattlerSpriteIds, gHealthboxSpriteIds};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -35,6 +37,8 @@ use crate::palette::{
     gPaletteFade,
 };
 use crate::random::Random2;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{IndexOfSpritePaletteTag, gSpriteCoordOffsetX, gSpriteCoordOffsetY};
 use crate::task::{task_func, task_get, task_set, task_set_func};
@@ -44,23 +48,7 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
 // The C's names for task and sprite data slots.
 const sShakeVelocity: usize = 0;
 const tPalSelector: usize = 0;
@@ -115,6 +103,9 @@ pub struct Anon1 {
     pub duration: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon1 {}
+
 unsafe impl Sync for Anon1 {}
 
 /// `__anon2`
@@ -127,6 +118,9 @@ pub struct Anon2 {
     pub targetBlendY: i16,
     pub color: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon2 {}
 
 unsafe impl Sync for Anon2 {}
 
@@ -143,6 +137,9 @@ pub struct Anon3 {
     pub blendY2: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon3 {}
+
 unsafe impl Sync for Anon3 {}
 
 /// `__anon4`
@@ -152,6 +149,9 @@ pub struct Anon4 {
     pub x: i16,
     pub y: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon4 {}
 
 unsafe impl Sync for Anon4 {}
 
@@ -167,6 +167,9 @@ pub struct Anon5 {
     pub color: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon5 {}
+
 unsafe impl Sync for Anon5 {}
 
 /// `__anon6`
@@ -181,6 +184,9 @@ pub struct Anon6 {
     pub color: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon6 {}
+
 unsafe impl Sync for Anon6 {}
 
 /// `__anon7`
@@ -194,6 +200,9 @@ pub struct Anon7 {
     pub targetBlendY: i16,
     pub color: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon7 {}
 
 unsafe impl Sync for Anon7 {}
 
@@ -210,6 +219,9 @@ pub struct Anon8 {
     pub blendY2: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon8 {}
+
 unsafe impl Sync for Anon8 {}
 
 /// `__anon9`
@@ -220,6 +232,9 @@ pub struct Anon9 {
     pub flagsAttacker: i16,
     pub flagsTarget: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon9 {}
 
 unsafe impl Sync for Anon9 {}
 
@@ -236,6 +251,9 @@ pub struct Anon10 {
     pub b: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon10 {}
+
 unsafe impl Sync for Anon10 {}
 
 /// `__anon11`
@@ -248,6 +266,9 @@ pub struct Anon11 {
     pub r#type: i16,
     pub battlerSelector: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon11 {}
 
 unsafe impl Sync for Anon11 {}
 
@@ -262,6 +283,9 @@ pub struct Anon12 {
     pub battlerSelector: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon12 {}
+
 unsafe impl Sync for Anon12 {}
 
 /// `__anon13`
@@ -274,6 +298,9 @@ pub struct Anon13 {
     pub delay: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon13 {}
+
 unsafe impl Sync for Anon13 {}
 
 /// `__anon14`
@@ -285,6 +312,9 @@ pub struct Anon14 {
     pub relativeTo: i16,
     pub animation: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon14 {}
 
 unsafe impl Sync for Anon14 {}
 
@@ -299,6 +329,9 @@ pub struct Anon15 {
     pub duration: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon15 {}
+
 unsafe impl Sync for Anon15 {}
 
 /// `__anon16`
@@ -311,6 +344,9 @@ pub struct Anon16 {
     pub animation: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon16 {}
+
 unsafe impl Sync for Anon16 {}
 
 /// `__anon17`
@@ -320,6 +356,9 @@ pub struct Anon17 {
     pub relativeTo: i16,
     pub animation: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon17 {}
 
 unsafe impl Sync for Anon17 {}
 
@@ -333,6 +372,9 @@ pub struct Anon18 {
     pub animation: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon18 {}
+
 unsafe impl Sync for Anon18 {}
 
 /// `__anon19`
@@ -345,6 +387,9 @@ pub struct Anon19 {
     pub duration: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon19 {}
+
 unsafe impl Sync for Anon19 {}
 
 /// `__anon20`
@@ -356,6 +401,9 @@ pub struct Anon20 {
     pub relativeTo: i16,
     pub animation: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Anon20 {}
 
 unsafe impl Sync for Anon20 {}
 
@@ -480,54 +528,56 @@ const _: () = {
     assert!(offset_of!(Anon20, animation) == 6);
 };
 
-pub(crate) unsafe fn AnimConfusionDuck(sprite: *mut Sprite) {
-    let cmd: *mut Anon1 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon1;
-    (*sprite).x += (*cmd).x;
-    (*sprite).y += (*cmd).y;
-    (*sprite).data[0] = (*cmd).waveOffset;
+pub(crate) fn AnimConfusionDuck(sprite: crate::global::Ref<Sprite>) {
+    let cmd: &crate::global::Global<Anon1> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(sprite.x += crate::gl!(cmd.x));
+    crate::gl!(sprite.y += crate::gl!(cmd.y));
+    crate::gl!(sprite.data[0] = crate::gl!(cmd.waveOffset));
     if GetBattlerSide(gBattleAnimAttacker.get()) != B_SIDE_PLAYER {
-        (*sprite).data[1] = -(*cmd).wavePeriod;
-        (*sprite).data[4] = 1;
+        crate::gl!(sprite.data[1] = -crate::gl!(cmd.wavePeriod));
+        crate::gl!(sprite.data[4] = 1);
     } else {
-        (*sprite).data[1] = (*cmd).wavePeriod;
-        (*sprite).data[4] = 0;
+        crate::gl!(sprite.data[1] = crate::gl!(cmd.wavePeriod));
+        crate::gl!(sprite.data[4] = 0);
         StartSpriteAnim(sprite, 1);
     }
-    (*sprite).data[3] = (*cmd).duration;
-    (*sprite).callback = Some(AnimConfusionDuck_Step);
-    (*sprite).callback.unwrap_unchecked()(sprite);
+    crate::gl!(sprite.data[3] = crate::gl!(cmd.duration));
+    crate::gl!(sprite.callback = Some(AnimConfusionDuck_Step));
+    crate::gl!(sprite.callback).unwrap_or_else(|| crate::c::missing())(sprite);
 }
-pub(crate) unsafe fn AnimConfusionDuck_Step(sprite: *mut Sprite) {
-    (*sprite).x2 = Cos((*sprite).data[0], 30);
-    (*sprite).y2 = Sin((*sprite).data[0], 10);
-    if ((*sprite).data[0] as u16) < 128 {
-        (*sprite).oam.set_priority(1);
+pub(crate) fn AnimConfusionDuck_Step(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Cos(crate::gl!(sprite.data[0]), 30));
+    crate::gl!(sprite.y2 = Sin(crate::gl!(sprite.data[0]), 10));
+    if (crate::gl!(sprite.data[0]) as u16) < 128 {
+        crate::gl!(sprite.oam.set_priority(1));
     } else {
-        (*sprite).oam.set_priority(3);
+        crate::gl!(sprite.oam.set_priority(3));
     }
-    (*sprite).data[0] = ((*sprite).data[0] + (*sprite).data[1]) & 0xFF;
+    crate::gl!(sprite.data[0] = (crate::gl!(sprite.data[0]) + crate::gl!(sprite.data[1])) & 0xFF);
     if ({
-        (*sprite).data[2] += 1;
-        (*sprite).data[2]
-    }) == (*sprite).data[3]
+        crate::gl!(sprite.data[2] += 1);
+        crate::gl!(sprite.data[2])
+    }) == crate::gl!(sprite.data[3])
     {
         DestroyAnimSprite(sprite);
     }
 }
-pub(crate) unsafe fn AnimSimplePaletteBlend(sprite: *mut Sprite) {
-    let cmd: *mut Anon2 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon2;
-    let selectedPalettes: u32 = UnpackSelectedBattlePalettes((*cmd).selector);
+pub(crate) fn AnimSimplePaletteBlend(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon2> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    let selectedPalettes: u32 = UnpackSelectedBattlePalettes(crate::gl!(cmd.selector));
     BeginNormalPaletteFade(
         selectedPalettes,
-        (*cmd).delay as i8,
-        (*cmd).initialBlendY as u8,
-        (*cmd).targetBlendY as u8,
-        (*cmd).color as u16,
+        crate::gl!(cmd.delay) as i8,
+        crate::gl!(cmd.initialBlendY) as u8,
+        crate::gl!(cmd.targetBlendY) as u8,
+        crate::gl!(cmd.color) as u16,
     );
-    (*sprite).set_invisible(TRUE as u16);
-    (*sprite).callback = Some(AnimSimplePaletteBlend_Step);
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    crate::gl!(sprite.callback = Some(AnimSimplePaletteBlend_Step));
 }
-pub unsafe fn UnpackSelectedBattlePalettes(selector: i16) -> u32 {
+pub fn UnpackSelectedBattlePalettes(selector: i16) -> u32 {
     let battleBackground: u8 = selector as u8 & 1;
     let attacker: u8 = (selector >> 1) as u8 & 1;
     let target: u8 = (selector >> 2) as u8 & 1;
@@ -545,92 +595,101 @@ pub unsafe fn UnpackSelectedBattlePalettes(selector: i16) -> u32 {
         anim2,
     )
 }
-pub(crate) unsafe fn AnimSimplePaletteBlend_Step(sprite: *mut Sprite) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn AnimSimplePaletteBlend_Step(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyAnimSprite(sprite);
     }
 }
-pub(crate) unsafe fn AnimComplexPaletteBlend(sprite: *mut Sprite) {
-    let cmd: *mut Anon3 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon3;
-    (*sprite).data[0] = (*cmd).delay;
-    (*sprite).data[sDelay] = (*cmd).delay;
-    (*sprite).data[sNumBlends] = (*cmd).numBlends;
-    (*sprite).data[sColor1] = (*cmd).color1;
-    (*sprite).data[sBlendY1] = (*cmd).blendY1;
-    (*sprite).data[sColor2] = (*cmd).color2;
-    (*sprite).data[sBlendY2] = (*cmd).blendY2;
-    (*sprite).data[sPaletteSelector] = (*cmd).selector;
-    let selectedPalettes: u32 = UnpackSelectedBattlePalettes((*sprite).data[sPaletteSelector]);
-    BlendPalettes(selectedPalettes, (*cmd).blendY1 as u8, (*cmd).color1 as u16);
-    (*sprite).set_invisible(TRUE as u16);
-    (*sprite).callback = Some(AnimComplexPaletteBlend_Step1);
+pub(crate) fn AnimComplexPaletteBlend(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon3> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(sprite.data[0] = crate::gl!(cmd.delay));
+    crate::gl!(sprite.data[sDelay] = crate::gl!(cmd.delay));
+    crate::gl!(sprite.data[sNumBlends] = crate::gl!(cmd.numBlends));
+    crate::gl!(sprite.data[sColor1] = crate::gl!(cmd.color1));
+    crate::gl!(sprite.data[sBlendY1] = crate::gl!(cmd.blendY1));
+    crate::gl!(sprite.data[sColor2] = crate::gl!(cmd.color2));
+    crate::gl!(sprite.data[sBlendY2] = crate::gl!(cmd.blendY2));
+    crate::gl!(sprite.data[sPaletteSelector] = crate::gl!(cmd.selector));
+    let selectedPalettes: u32 =
+        UnpackSelectedBattlePalettes(crate::gl!(sprite.data[sPaletteSelector]));
+    BlendPalettes(
+        selectedPalettes,
+        crate::gl!(cmd.blendY1) as u8,
+        crate::gl!(cmd.color1) as u16,
+    );
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    crate::gl!(sprite.callback = Some(AnimComplexPaletteBlend_Step1));
 }
-pub(crate) unsafe fn AnimComplexPaletteBlend_Step1(sprite: *mut Sprite) {
-    if (*sprite).data[0] > 0 {
-        (*sprite).data[0] -= 1;
+pub(crate) fn AnimComplexPaletteBlend_Step1(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[0]) > 0 {
+        crate::gl!(sprite.data[0] -= 1);
         return;
     }
-    if (*gPaletteFade.as_ptr()).active() != 0 {
+    if crate::gl!(gPaletteFade.active()) != 0 {
         return;
     }
-    if (*sprite).data[sNumBlends] == 0 {
-        (*sprite).callback = Some(AnimComplexPaletteBlend_Step2);
+    if crate::gl!(sprite.data[sNumBlends]) == 0 {
+        crate::gl!(sprite.callback = Some(AnimComplexPaletteBlend_Step2));
         return;
     }
-    let selectedPalettes: u32 = UnpackSelectedBattlePalettes((*sprite).data[sPaletteSelector]);
-    if (*sprite).data[sDelay] as i32 & 0x100 != 0 {
+    let selectedPalettes: u32 =
+        UnpackSelectedBattlePalettes(crate::gl!(sprite.data[sPaletteSelector]));
+    if crate::gl!(sprite.data[sDelay]) as i32 & 0x100 != 0 {
         BlendPalettes(
             selectedPalettes,
-            (*sprite).data[sBlendY1] as u8,
-            (*sprite).data[sColor1] as u16,
+            crate::gl!(sprite.data[sBlendY1]) as u8,
+            crate::gl!(sprite.data[sColor1]) as u16,
         );
     } else {
         BlendPalettes(
             selectedPalettes,
-            (*sprite).data[sBlendY2] as u8,
-            (*sprite).data[sColor2] as u16,
+            crate::gl!(sprite.data[sBlendY2]) as u8,
+            crate::gl!(sprite.data[sColor2]) as u16,
         );
     }
-    (*sprite).data[sDelay] ^= 0x100;
-    (*sprite).data[0] = (*sprite).data[sDelay] & 0xFF;
-    (*sprite).data[sNumBlends] -= 1;
+    crate::gl!(sprite.data[sDelay] ^= 0x100);
+    crate::gl!(sprite.data[0] = crate::gl!(sprite.data[sDelay]) & 0xFF);
+    crate::gl!(sprite.data[sNumBlends] -= 1);
 }
-pub(crate) unsafe fn AnimComplexPaletteBlend_Step2(sprite: *mut Sprite) {
+pub(crate) fn AnimComplexPaletteBlend_Step2(sprite: &crate::global::Global<Sprite>) {
     let mut selectedPalettes: u32 = 0;
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        selectedPalettes = UnpackSelectedBattlePalettes((*sprite).data[sPaletteSelector]);
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        selectedPalettes = UnpackSelectedBattlePalettes(crate::gl!(sprite.data[sPaletteSelector]));
         BlendPalettes(selectedPalettes, 0, 0);
         DestroyAnimSprite(sprite);
     }
 }
-pub(crate) unsafe fn AnimCirclingSparkle(sprite: *mut Sprite) {
-    let cmd: *mut Anon4 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon4;
-    (*sprite).x += (*cmd).x;
-    (*sprite).y += (*cmd).y;
-    (*sprite).data[0] = 0;
-    (*sprite).data[1] = 10;
-    (*sprite).data[2] = 8;
-    (*sprite).data[3] = 40;
-    (*sprite).data[4] = 112;
-    (*sprite).data[5] = 0;
+pub(crate) fn AnimCirclingSparkle(sprite: crate::global::Ref<Sprite>) {
+    let cmd: &crate::global::Global<Anon4> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(sprite.x += crate::gl!(cmd.x));
+    crate::gl!(sprite.y += crate::gl!(cmd.y));
+    crate::gl!(sprite.data[0] = 0);
+    crate::gl!(sprite.data[1] = 10);
+    crate::gl!(sprite.data[2] = 8);
+    crate::gl!(sprite.data[3] = 40);
+    crate::gl!(sprite.data[4] = 112);
+    crate::gl!(sprite.data[5] = 0);
     StoreSpriteCallbackInData6(sprite, Some(DestroySpriteAndMatrix));
-    (*sprite).callback = Some(TranslateSpriteInGrowingCircle);
-    (*sprite).callback.unwrap_unchecked()(sprite);
+    crate::gl!(sprite.callback = Some(TranslateSpriteInGrowingCircle));
+    crate::gl!(sprite.callback).unwrap_or_else(|| crate::c::missing())(sprite);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_BlendColorCycle(taskId: u8) {
-    let cmd: *mut Anon5 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon5;
-    task_set(taskId, tPalSelector, (*cmd).selector);
-    task_set(taskId, tDelay, (*cmd).delay);
-    task_set(taskId, tNumBlends, (*cmd).numBlends);
-    task_set(taskId, tInitialBlendY, (*cmd).initialBlendY);
-    task_set(taskId, tTargetBlendY, (*cmd).targetBlendY);
-    task_set(taskId, tBlendColor, (*cmd).color);
+pub fn AnimTask_BlendColorCycle(taskId: u8) {
+    let cmd: &crate::global::Global<Anon5> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    task_set(taskId, tPalSelector, crate::gl!(cmd.selector));
+    task_set(taskId, tDelay, crate::gl!(cmd.delay));
+    task_set(taskId, tNumBlends, crate::gl!(cmd.numBlends));
+    task_set(taskId, tInitialBlendY, crate::gl!(cmd.initialBlendY));
+    task_set(taskId, tTargetBlendY, crate::gl!(cmd.targetBlendY));
+    task_set(taskId, tBlendColor, crate::gl!(cmd.color));
     task_set(taskId, tRestoreBlend, FALSE as i16);
     BlendColorCycle(taskId, 0, task_get(taskId, tTargetBlendY) as u8);
     task_set_func(taskId, Some(AnimTask_BlendColorCycleLoop));
 }
-unsafe fn BlendColorCycle(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
+fn BlendColorCycle(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
     let selectedPalettes: u32 = UnpackSelectedBattlePalettes(task_get(taskId, tPalSelector));
     BeginNormalPaletteFade(
         selectedPalettes,
@@ -642,10 +701,10 @@ unsafe fn BlendColorCycle(taskId: u8, startBlendAmount: u8, targetBlendAmount: u
     task_set(taskId, tNumBlends, task_get(taskId, tNumBlends) - 1);
     task_set(taskId, tRestoreBlend, task_get(taskId, tRestoreBlend) ^ 1);
 }
-pub(crate) unsafe fn AnimTask_BlendColorCycleLoop(taskId: u8) {
+pub(crate) fn AnimTask_BlendColorCycleLoop(taskId: u8) {
     let mut startBlendAmount: u8 = 0;
     let mut targetBlendAmount: u8 = 0;
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if task_get(taskId, tNumBlends) > 0 {
             if task_get(taskId, tRestoreBlend) == 0 {
                 startBlendAmount = task_get(taskId, tInitialBlendY) as u8;
@@ -664,15 +723,16 @@ pub(crate) unsafe fn AnimTask_BlendColorCycleLoop(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_BlendColorCycleExclude(taskId: u8) {
-    let cmd: *mut Anon6 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon6;
+pub fn AnimTask_BlendColorCycleExclude(taskId: u8) {
+    let cmd: &crate::global::Global<Anon6> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
     let mut selectedPalettes: u32 = 0;
-    task_set(taskId, 0, (*cmd).unk0);
-    task_set(taskId, tDelay, (*cmd).delay);
-    task_set(taskId, tNumBlends, (*cmd).numBlends);
-    task_set(taskId, tInitialBlendY, (*cmd).initialBlendY);
-    task_set(taskId, tTargetBlendY, (*cmd).targetBlendY);
-    task_set(taskId, tBlendColor, (*cmd).color);
+    task_set(taskId, 0, crate::gl!(cmd.unk0));
+    task_set(taskId, tDelay, crate::gl!(cmd.delay));
+    task_set(taskId, tNumBlends, crate::gl!(cmd.numBlends));
+    task_set(taskId, tInitialBlendY, crate::gl!(cmd.initialBlendY));
+    task_set(taskId, tTargetBlendY, crate::gl!(cmd.targetBlendY));
+    task_set(taskId, tBlendColor, crate::gl!(cmd.color));
     task_set(taskId, tRestoreBlend, 0);
     let mut battler: i32 = 0;
     while battler < gBattlersCount.get() as i32 {
@@ -682,7 +742,7 @@ pub unsafe fn AnimTask_BlendColorCycleExclude(taskId: u8) {
         }
         battler += 1;
     }
-    if (*cmd).unk0 == 1 {
+    if crate::gl!(cmd.unk0) == 1 {
         selectedPalettes |= 0xE;
     }
     task_set(taskId, tPalSelectorHi, (selectedPalettes >> 16) as i16);
@@ -690,7 +750,7 @@ pub unsafe fn AnimTask_BlendColorCycleExclude(taskId: u8) {
     BlendColorCycleExclude(taskId, 0, task_get(taskId, tTargetBlendY) as u8);
     task_set_func(taskId, Some(AnimTask_BlendColorCycleExcludeLoop));
 }
-unsafe fn BlendColorCycleExclude(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
+fn BlendColorCycleExclude(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
     let selectedPalettes: u32 = (task_get(taskId, tPalSelectorHi) as u16 as u32) << 16
         | task_get(taskId, tPalSelectorLo) as u16 as u32;
     BeginNormalPaletteFade(
@@ -703,10 +763,10 @@ unsafe fn BlendColorCycleExclude(taskId: u8, startBlendAmount: u8, targetBlendAm
     task_set(taskId, tNumBlends, task_get(taskId, tNumBlends) - 1);
     task_set(taskId, tRestoreBlend, task_get(taskId, tRestoreBlend) ^ 1);
 }
-pub(crate) unsafe fn AnimTask_BlendColorCycleExcludeLoop(taskId: u8) {
+pub(crate) fn AnimTask_BlendColorCycleExcludeLoop(taskId: u8) {
     let mut startBlendAmount: u8 = 0;
     let mut targetBlendAmount: u8 = 0;
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if task_get(taskId, tNumBlends) > 0 {
             if task_get(taskId, tRestoreBlend) == 0 {
                 startBlendAmount = task_get(taskId, tInitialBlendY) as u8;
@@ -725,19 +785,20 @@ pub(crate) unsafe fn AnimTask_BlendColorCycleExcludeLoop(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_BlendColorCycleByTag(taskId: u8) {
-    let cmd: *mut Anon7 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon7;
-    task_set(taskId, tPalTag, (*cmd).tag);
-    task_set(taskId, tDelay, (*cmd).delay);
-    task_set(taskId, tNumBlends, (*cmd).numBlends);
-    task_set(taskId, tInitialBlendY, (*cmd).initialBlendY);
-    task_set(taskId, tTargetBlendY, (*cmd).targetBlendY);
-    task_set(taskId, tBlendColor, (*cmd).color);
+pub fn AnimTask_BlendColorCycleByTag(taskId: u8) {
+    let cmd: &crate::global::Global<Anon7> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    task_set(taskId, tPalTag, crate::gl!(cmd.tag));
+    task_set(taskId, tDelay, crate::gl!(cmd.delay));
+    task_set(taskId, tNumBlends, crate::gl!(cmd.numBlends));
+    task_set(taskId, tInitialBlendY, crate::gl!(cmd.initialBlendY));
+    task_set(taskId, tTargetBlendY, crate::gl!(cmd.targetBlendY));
+    task_set(taskId, tBlendColor, crate::gl!(cmd.color));
     task_set(taskId, tRestoreBlend, FALSE as i16);
     BlendColorCycleByTag(taskId, 0, task_get(taskId, tTargetBlendY) as u8);
     task_set_func(taskId, Some(AnimTask_BlendColorCycleByTagLoop));
 }
-unsafe fn BlendColorCycleByTag(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
+fn BlendColorCycleByTag(taskId: u8, startBlendAmount: u8, targetBlendAmount: u8) {
     let paletteIndex: u8 = IndexOfSpritePaletteTag(task_get(taskId, tPalTag) as u16);
     BeginNormalPaletteFade(
         shl_i32(1, paletteIndex as u32 + 16) as u32,
@@ -749,10 +810,10 @@ unsafe fn BlendColorCycleByTag(taskId: u8, startBlendAmount: u8, targetBlendAmou
     task_set(taskId, tNumBlends, task_get(taskId, tNumBlends) - 1);
     task_set(taskId, tRestoreBlend, task_get(taskId, tRestoreBlend) ^ 1);
 }
-pub(crate) unsafe fn AnimTask_BlendColorCycleByTagLoop(taskId: u8) {
+pub(crate) fn AnimTask_BlendColorCycleByTagLoop(taskId: u8) {
     let mut startBlendAmount: u8 = 0;
     let mut targetBlendAmount: u8 = 0;
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if task_get(taskId, tNumBlends) > 0 {
             if task_get(taskId, tRestoreBlend) == 0 {
                 startBlendAmount = task_get(taskId, tInitialBlendY) as u8;
@@ -771,32 +832,33 @@ pub(crate) unsafe fn AnimTask_BlendColorCycleByTagLoop(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_FlashAnimTagWithColor(taskId: u8) {
-    let cmd: *mut Anon8 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon8;
-    task_set(taskId, 0, (*cmd).delay);
-    task_set(taskId, tDelay, (*cmd).delay);
-    task_set(taskId, tNumBlends, (*cmd).numBlends);
-    task_set(taskId, tColor1, (*cmd).color1);
-    task_set(taskId, tBlendY1, (*cmd).blendY1);
-    task_set(taskId, tColor2, (*cmd).color2);
-    task_set(taskId, tBlendY2, (*cmd).blendY2);
-    task_set(taskId, tAnimTag, (*cmd).tag);
-    let paletteIndex: u8 = IndexOfSpritePaletteTag((*cmd).tag as u16);
+pub fn AnimTask_FlashAnimTagWithColor(taskId: u8) {
+    let cmd: &crate::global::Global<Anon8> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    task_set(taskId, 0, crate::gl!(cmd.delay));
+    task_set(taskId, tDelay, crate::gl!(cmd.delay));
+    task_set(taskId, tNumBlends, crate::gl!(cmd.numBlends));
+    task_set(taskId, tColor1, crate::gl!(cmd.color1));
+    task_set(taskId, tBlendY1, crate::gl!(cmd.blendY1));
+    task_set(taskId, tColor2, crate::gl!(cmd.color2));
+    task_set(taskId, tBlendY2, crate::gl!(cmd.blendY2));
+    task_set(taskId, tAnimTag, crate::gl!(cmd.tag));
+    let paletteIndex: u8 = IndexOfSpritePaletteTag(crate::gl!(cmd.tag) as u16);
     BeginNormalPaletteFade(
         shl_i32(1, paletteIndex as u32 + 16) as u32,
         0,
-        (*cmd).blendY1 as u8,
-        (*cmd).blendY1 as u8,
-        (*cmd).color1 as u16,
+        crate::gl!(cmd.blendY1) as u8,
+        crate::gl!(cmd.blendY1) as u8,
+        crate::gl!(cmd.color1) as u16,
     );
     task_set_func(taskId, Some(AnimTask_FlashAnimTagWithColor_Step1));
 }
-pub(crate) unsafe fn AnimTask_FlashAnimTagWithColor_Step1(taskId: u8) {
+pub(crate) fn AnimTask_FlashAnimTagWithColor_Step1(taskId: u8) {
     if task_get(taskId, 0) > 0 {
         task_set(taskId, 0, task_get(taskId, 0) - 1);
         return;
     }
-    if (*gPaletteFade.as_ptr()).active() != 0 {
+    if crate::gl!(gPaletteFade.active()) != 0 {
         return;
     }
     if task_get(taskId, tNumBlends) == 0 {
@@ -828,9 +890,9 @@ pub(crate) unsafe fn AnimTask_FlashAnimTagWithColor_Step1(taskId: u8) {
     task_set(taskId, 0, task_get(taskId, tDelay) & 0xFF);
     task_set(taskId, tNumBlends, task_get(taskId, tNumBlends) - 1);
 }
-pub(crate) unsafe fn AnimTask_FlashAnimTagWithColor_Step2(taskId: u8) {
+pub(crate) fn AnimTask_FlashAnimTagWithColor_Step2(taskId: u8) {
     let mut selectedPalettes: u32 = 0;
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         selectedPalettes = shl_i32(
             1,
             IndexOfSpritePaletteTag(task_get(taskId, tAnimTag) as u16) as u32 + 16,
@@ -840,35 +902,37 @@ pub(crate) unsafe fn AnimTask_FlashAnimTagWithColor_Step2(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_InvertScreenColor(taskId: u8) {
-    let cmd: *mut Anon9 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon9;
+pub fn AnimTask_InvertScreenColor(taskId: u8) {
+    let cmd: &crate::global::Global<Anon9> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
     let mut selectedPalettes: u32 = 0;
     let attackerBattler: u8 = gBattleAnimAttacker.get();
     let targetBattler: u8 = gBattleAnimTarget.get();
-    if (*cmd).flagsScenery as i32 & 256 != 0 {
+    if crate::gl!(cmd.flagsScenery) as i32 & 256 != 0 {
         selectedPalettes = GetBattlePalettesMask(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
     }
-    if (*cmd).flagsAttacker as i32 & 256 != 0 {
+    if crate::gl!(cmd.flagsAttacker) as i32 & 256 != 0 {
         selectedPalettes |= shl_i32(0x10000, attackerBattler as u32) as u32;
     }
-    if (*cmd).flagsTarget as i32 & 256 != 0 {
+    if crate::gl!(cmd.flagsTarget) as i32 & 256 != 0 {
         selectedPalettes |= shl_i32(0x10000, targetBattler as u32) as u32;
     }
     InvertPlttBuffer(selectedPalettes);
     DestroyAnimVisualTask(taskId);
 }
-pub unsafe fn AnimTask_TintPalettes(taskId: u8) {
-    let cmd: *mut Anon10 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon10;
+pub fn AnimTask_TintPalettes(taskId: u8) {
+    let cmd: &crate::global::Global<Anon10> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
     let mut paletteIndex: u8 = 0;
     let mut selectedPalettes: u32 = 0;
     if task_get(taskId, 0) == 0 {
-        task_set(taskId, tFlagsScenery, (*cmd).flagsScenery);
-        task_set(taskId, tFlagsAttacker, (*cmd).flagsAttacker);
-        task_set(taskId, tFlagsTarget, (*cmd).flagsTarget);
-        task_set(taskId, tLength, (*cmd).duration);
-        task_set(taskId, tColorR, (*cmd).r);
-        task_set(taskId, tColorG, (*cmd).g);
-        task_set(taskId, tColorB, (*cmd).b);
+        task_set(taskId, tFlagsScenery, crate::gl!(cmd.flagsScenery));
+        task_set(taskId, tFlagsAttacker, crate::gl!(cmd.flagsAttacker));
+        task_set(taskId, tFlagsTarget, crate::gl!(cmd.flagsTarget));
+        task_set(taskId, tLength, crate::gl!(cmd.duration));
+        task_set(taskId, tColorR, crate::gl!(cmd.r));
+        task_set(taskId, tColorG, crate::gl!(cmd.g));
+        task_set(taskId, tColorB, crate::gl!(cmd.b));
     }
     task_set(taskId, 0, task_get(taskId, 0) + 1);
     let attackerBattler: u8 = gBattleAnimAttacker.get();
@@ -878,7 +942,8 @@ pub unsafe fn AnimTask_TintPalettes(taskId: u8) {
     }
     if task_get(taskId, tFlagsScenery) as i32 & 1 != 0 {
         paletteIndex = IndexOfSpritePaletteTag(
-            (*(*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[attackerBattler])].template)
+            crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[attackerBattler])].template)
+                .get()
                 .paletteTag,
         );
         selectedPalettes |= (shl_i32(1, paletteIndex as u32) as u32) << 16;
@@ -900,133 +965,166 @@ pub unsafe fn AnimTask_TintPalettes(taskId: u8) {
         DestroyAnimVisualTask(taskId);
     }
 }
-pub(crate) unsafe fn AnimShakeMonOrBattlePlatforms(sprite: *mut Sprite) {
-    let cmd: *mut Anon11 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon11;
-    (*sprite).set_invisible(TRUE as u16);
-    (*sprite).data[sShakeVelocity] = -(*cmd).velocity;
-    (*sprite).data[sShakeTimer] = (*cmd).shakeTimer;
-    (*sprite).data[sShakeDuration] = (*cmd).shakeTimer;
-    (*sprite).data[3] = (*cmd).shakeDuration;
-    match (*cmd).r#type {
+pub(crate) fn AnimShakeMonOrBattlePlatforms(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon11> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    crate::gl!(sprite.data[sShakeVelocity] = -crate::gl!(cmd.velocity));
+    crate::gl!(sprite.data[sShakeTimer] = crate::gl!(cmd.shakeTimer));
+    crate::gl!(sprite.data[sShakeDuration] = crate::gl!(cmd.shakeTimer));
+    crate::gl!(sprite.data[3] = crate::gl!(cmd.shakeDuration));
+    match crate::gl!(cmd.r#type) {
         SHAKE_BG_X => {
-            StoreSpriteCallbackInData6(
-                sprite,
-                core::mem::transmute::<_, Option<unsafe fn(*mut Sprite)>>(
-                    gBattle_BG3_X.as_ptr() as *mut c_void
-                ),
-            );
+            StoreSpriteCallbackInData6(sprite, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
+                    gBattle_BG3_X.as_ptr() as *mut c_void,
+                )
+            });
         }
         SHAKE_BG_Y => {
-            StoreSpriteCallbackInData6(
-                sprite,
-                core::mem::transmute::<_, Option<unsafe fn(*mut Sprite)>>(
-                    gBattle_BG3_Y.as_ptr() as *mut c_void
-                ),
-            );
+            StoreSpriteCallbackInData6(sprite, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
+                    gBattle_BG3_Y.as_ptr() as *mut c_void,
+                )
+            });
         }
         SHAKE_MON_X => {
-            StoreSpriteCallbackInData6(
-                sprite,
-                core::mem::transmute::<_, Option<unsafe fn(*mut Sprite)>>(
+            StoreSpriteCallbackInData6(sprite, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
                     gSpriteCoordOffsetX.as_ptr() as *mut c_void,
-                ),
-            );
+                )
+            });
         }
         _ => {
-            StoreSpriteCallbackInData6(
-                sprite,
-                core::mem::transmute::<_, Option<unsafe fn(*mut Sprite)>>(
+            StoreSpriteCallbackInData6(sprite, unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
                     gSpriteCoordOffsetY.as_ptr() as *mut c_void,
-                ),
-            );
+                )
+            });
         }
     }
-    (*sprite).data[sOriginalValue] = *(((*sprite).data[sShakePtrLo] as i32
-        | ((*sprite).data[sShakePtrHi] as i32) << 16)
-        as usize as *mut u16) as i16;
-    (*sprite).data[sType] = (*cmd).r#type;
-    if (*sprite).data[sType] == SHAKE_MON_X || (*sprite).data[sType] == SHAKE_MON_Y {
+    crate::gl!(
+        sprite.data[sOriginalValue] = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((crate::gl!(sprite.data[sShakePtrLo]) as i32
+                | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize
+                as *mut u16)
+        } as i16
+    );
+    crate::gl!(sprite.data[sType] = crate::gl!(cmd.r#type));
+    if crate::gl!(sprite.data[sType]) == SHAKE_MON_X
+        || crate::gl!(sprite.data[sType]) == SHAKE_MON_Y
+    {
         AnimShakeMonOrBattlePlatforms_UpdateCoordOffsetEnabled();
     }
-    (*sprite).callback = Some(AnimShakeMonOrBattlePlatforms_Step);
+    crate::gl!(sprite.callback = Some(AnimShakeMonOrBattlePlatforms_Step));
 }
-pub(crate) unsafe fn AnimShakeMonOrBattlePlatforms_Step(sprite: *mut Sprite) {
+pub(crate) fn AnimShakeMonOrBattlePlatforms_Step(sprite: &crate::global::Global<Sprite>) {
     let mut i: u8 = 0;
-    if (*sprite).data[3] > 0 {
-        (*sprite).data[3] -= 1;
-        if (*sprite).data[sShakeTimer] > 0 {
-            (*sprite).data[sShakeTimer] -= 1;
+    if crate::gl!(sprite.data[3]) > 0 {
+        crate::gl!(sprite.data[3] -= 1);
+        if crate::gl!(sprite.data[sShakeTimer]) > 0 {
+            crate::gl!(sprite.data[sShakeTimer] -= 1);
         } else {
-            (*sprite).data[sShakeTimer] = (*sprite).data[sShakeDuration];
-            *(((*sprite).data[sShakePtrLo] as i32 | ((*sprite).data[sShakePtrHi] as i32) << 16)
-                as usize as *mut u16) += (*sprite).data[sShakeVelocity] as u16;
-            (*sprite).data[sShakeVelocity] = -(*sprite).data[sShakeVelocity];
+            crate::gl!(sprite.data[sShakeTimer] = crate::gl!(sprite.data[sShakeDuration]));
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                *((crate::gl!(sprite.data[sShakePtrLo]) as i32
+                    | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16)
+                    as usize as *mut u16) += crate::gl!(sprite.data[sShakeVelocity]) as u16
+            };
+            crate::gl!(sprite.data[sShakeVelocity] = -crate::gl!(sprite.data[sShakeVelocity]));
         }
     } else {
-        *(((*sprite).data[sShakePtrLo] as i32 | ((*sprite).data[sShakePtrHi] as i32) << 16) as usize
-            as *mut u16) = (*sprite).data[sOriginalValue] as u16;
-        if (*sprite).data[sType] == SHAKE_MON_X || (*sprite).data[sType] == SHAKE_MON_Y {
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            *((crate::gl!(sprite.data[sShakePtrLo]) as i32
+                | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize
+                as *mut u16) = crate::gl!(sprite.data[sOriginalValue]) as u16
+        };
+        if crate::gl!(sprite.data[sType]) == SHAKE_MON_X
+            || crate::gl!(sprite.data[sType]) == SHAKE_MON_Y
+        {
             i = 0;
             while i < gBattlersCount.get() {
-                (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[i])]
-                    .set_coordOffsetEnabled(FALSE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!(gBattlerSpriteIds[i])].set_coordOffsetEnabled(FALSE as u16)
+                );
                 i += 1;
             }
         }
         DestroyAnimSprite(sprite);
     }
 }
-unsafe fn AnimShakeMonOrBattlePlatforms_UpdateCoordOffsetEnabled() {
-    let cmd: *mut Anon12 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon12;
-    (*gSprites.as_ptr())[{
-        let gl_i0 = gBattleAnimAttacker.get();
-        crate::gl!(gBattlerSpriteIds[gl_i0])
-    }]
-    .set_coordOffsetEnabled(FALSE as u16);
-    (*gSprites.as_ptr())[{
-        let gl_i1 = gBattleAnimTarget.get();
-        crate::gl!(gBattlerSpriteIds[gl_i1])
-    }]
-    .set_coordOffsetEnabled(FALSE as u16);
-    if (*cmd).battlerSelector == 2 {
-        (*gSprites.as_ptr())[{
-            let gl_i2 = gBattleAnimAttacker.get();
-            crate::gl!(gBattlerSpriteIds[gl_i2])
+fn AnimShakeMonOrBattlePlatforms_UpdateCoordOffsetEnabled() {
+    let cmd: &crate::global::Global<Anon12> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(
+        gSprites[{
+            let gl_i0 = gBattleAnimAttacker.get();
+            crate::gl!(gBattlerSpriteIds[gl_i0])
         }]
-        .set_coordOffsetEnabled(TRUE as u16);
-        (*gSprites.as_ptr())[{
-            let gl_i3 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i3])
+        .set_coordOffsetEnabled(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i1 = gBattleAnimTarget.get();
+            crate::gl!(gBattlerSpriteIds[gl_i1])
         }]
-        .set_coordOffsetEnabled(TRUE as u16);
+        .set_coordOffsetEnabled(FALSE as u16)
+    );
+    if crate::gl!(cmd.battlerSelector) == 2 {
+        crate::gl!(
+            gSprites[{
+                let gl_i2 = gBattleAnimAttacker.get();
+                crate::gl!(gBattlerSpriteIds[gl_i2])
+            }]
+            .set_coordOffsetEnabled(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i3 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i3])
+            }]
+            .set_coordOffsetEnabled(TRUE as u16)
+        );
     } else {
-        if (*cmd).battlerSelector == 0 {
-            (*gSprites.as_ptr())[{
-                let gl_i4 = gBattleAnimAttacker.get();
-                crate::gl!(gBattlerSpriteIds[gl_i4])
-            }]
-            .set_coordOffsetEnabled(TRUE as u16);
+        if crate::gl!(cmd.battlerSelector) == 0 {
+            crate::gl!(
+                gSprites[{
+                    let gl_i4 = gBattleAnimAttacker.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i4])
+                }]
+                .set_coordOffsetEnabled(TRUE as u16)
+            );
         } else {
-            (*gSprites.as_ptr())[{
-                let gl_i5 = gBattleAnimTarget.get();
-                crate::gl!(gBattlerSpriteIds[gl_i5])
-            }]
-            .set_coordOffsetEnabled(TRUE as u16);
+            crate::gl!(
+                gSprites[{
+                    let gl_i5 = gBattleAnimTarget.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i5])
+                }]
+                .set_coordOffsetEnabled(TRUE as u16)
+            );
         }
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_ShakeBattlePlatforms(taskId: u8) {
-    let cmd: *mut Anon13 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon13;
-    task_set(taskId, tXOffset, (*cmd).xOffset);
-    task_set(taskId, tYOffset, (*cmd).yOffset);
-    task_set(taskId, tNumShakes, (*cmd).shakes);
-    task_set(taskId, 3, (*cmd).delay);
-    task_set(taskId, tShakeDelay, (*cmd).delay);
-    gBattle_BG3_X.set((*cmd).xOffset as u16);
-    gBattle_BG3_Y.set((*cmd).yOffset as u16);
+pub fn AnimTask_ShakeBattlePlatforms(taskId: u8) {
+    let cmd: &crate::global::Global<Anon13> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    task_set(taskId, tXOffset, crate::gl!(cmd.xOffset));
+    task_set(taskId, tYOffset, crate::gl!(cmd.yOffset));
+    task_set(taskId, tNumShakes, crate::gl!(cmd.shakes));
+    task_set(taskId, 3, crate::gl!(cmd.delay));
+    task_set(taskId, tShakeDelay, crate::gl!(cmd.delay));
+    gBattle_BG3_X.set(crate::gl!(cmd.xOffset) as u16);
+    gBattle_BG3_Y.set(crate::gl!(cmd.yOffset) as u16);
     task_set_func(taskId, Some(AnimTask_ShakeBattlePlatforms_Step));
-    task_func(taskId).unwrap_unchecked()(taskId);
+    task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
 }
 pub(crate) fn AnimTask_ShakeBattlePlatforms_Step(taskId: u8) {
     if task_get(taskId, 3) == 0 {
@@ -1054,101 +1152,112 @@ pub(crate) fn AnimTask_ShakeBattlePlatforms_Step(taskId: u8) {
         task_set(taskId, 3, task_get(taskId, 3) - 1);
     }
 }
-pub(crate) unsafe fn AnimHitSplatBasic(sprite: *mut Sprite) {
-    let cmd: *mut Anon14 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon14;
-    StartSpriteAffineAnim(sprite, (*cmd).animation as u8);
-    if (*cmd).relativeTo == ANIM_ATTACKER as i16 {
+pub(crate) fn AnimHitSplatBasic(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon14> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    StartSpriteAffineAnim(sprite, crate::gl!(cmd.animation) as u8);
+    if crate::gl!(cmd.relativeTo) == ANIM_ATTACKER as i16 {
         InitSpritePosToAnimAttacker(sprite, TRUE);
     } else {
         InitSpritePosToAnimTarget(sprite, TRUE);
     }
-    (*sprite).callback = Some(RunStoredCallbackWhenAffineAnimEnds);
+    crate::gl!(sprite.callback = Some(RunStoredCallbackWhenAffineAnimEnds));
     StoreSpriteCallbackInData6(sprite, Some(DestroyAnimSprite));
 }
-pub(crate) unsafe fn AnimHitSplatPersistent(sprite: *mut Sprite) {
-    let cmd: *mut Anon15 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon15;
-    StartSpriteAffineAnim(sprite, (*cmd).animation as u8);
-    if (*cmd).relativeTo == ANIM_ATTACKER as i16 {
+pub(crate) fn AnimHitSplatPersistent(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon15> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    StartSpriteAffineAnim(sprite, crate::gl!(cmd.animation) as u8);
+    if crate::gl!(cmd.relativeTo) == ANIM_ATTACKER as i16 {
         InitSpritePosToAnimAttacker(sprite, TRUE);
     } else {
         InitSpritePosToAnimTarget(sprite, TRUE);
     }
-    (*sprite).data[0] = (*cmd).duration;
-    (*sprite).callback = Some(RunStoredCallbackWhenAffineAnimEnds);
+    crate::gl!(sprite.data[0] = crate::gl!(cmd.duration));
+    crate::gl!(sprite.callback = Some(RunStoredCallbackWhenAffineAnimEnds));
     StoreSpriteCallbackInData6(sprite, Some(DestroyAnimSpriteAfterTimer));
 }
-pub(crate) unsafe fn AnimHitSplatHandleInvert(sprite: *mut Sprite) {
-    let cmd: *mut Anon16 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon16;
+pub(crate) fn AnimHitSplatHandleInvert(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon16> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
     if GetBattlerSide(gBattleAnimAttacker.get()) != B_SIDE_PLAYER && IsContest() == 0 {
-        (*cmd).y = -(*cmd).y;
+        crate::gl!(cmd.y = -crate::gl!(cmd.y));
     }
     AnimHitSplatBasic(sprite);
 }
-pub(crate) unsafe fn AnimHitSplatRandom(sprite: *mut Sprite) {
-    let cmd: *mut Anon17 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon17;
-    if (*cmd).animation == -1 {
-        (*cmd).animation = Random2() as i16 & 3;
+pub(crate) fn AnimHitSplatRandom(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon17> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    if crate::gl!(cmd.animation) == -1 {
+        crate::gl!(cmd.animation = Random2() as i16 & 3);
     }
-    StartSpriteAffineAnim(sprite, (*cmd).animation as u8);
-    if (*cmd).relativeTo == ANIM_ATTACKER as i16 {
+    StartSpriteAffineAnim(sprite, crate::gl!(cmd.animation) as u8);
+    if crate::gl!(cmd.relativeTo) == ANIM_ATTACKER as i16 {
         InitSpritePosToAnimAttacker(sprite, FALSE);
     } else {
         InitSpritePosToAnimTarget(sprite, FALSE);
     }
-    (*sprite).x2 += (Random2() as i32 % 48) as i16 - 24;
-    (*sprite).y2 += (Random2() as i32 % 24) as i16 - 12;
+    crate::gl!(sprite.x2 += (Random2() as i32 % 48) as i16 - 24);
+    crate::gl!(sprite.y2 += (Random2() as i32 % 24) as i16 - 12);
     StoreSpriteCallbackInData6(sprite, Some(DestroySpriteAndMatrix));
-    (*sprite).callback = Some(RunStoredCallbackWhenAffineAnimEnds);
+    crate::gl!(sprite.callback = Some(RunStoredCallbackWhenAffineAnimEnds));
 }
-pub(crate) unsafe fn AnimHitSplatOnMonEdge(sprite: *mut Sprite) {
-    let cmd: *mut Anon18 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon18;
-    (*sprite).data[0] = GetAnimBattlerSpriteId((*cmd).relativeTo as u8) as i16;
-    (*sprite).x = ({
-        let gl_i6 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i6].x)
-    }) + ({
-        let gl_i7 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i7].x2)
-    });
-    (*sprite).y = ({
-        let gl_i8 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i8].y)
-    }) + ({
-        let gl_i9 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i9].y2)
-    });
-    (*sprite).x2 = (*cmd).x;
-    (*sprite).y2 = (*cmd).y;
-    StartSpriteAffineAnim(sprite, (*cmd).animation as u8);
+pub(crate) fn AnimHitSplatOnMonEdge(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon18> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    crate::gl!(sprite.data[0] = GetAnimBattlerSpriteId(crate::gl!(cmd.relativeTo) as u8) as i16);
+    crate::gl!(
+        sprite.x = ({
+            let gl_i6 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i6].x)
+        }) + ({
+            let gl_i7 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i7].x2)
+        })
+    );
+    crate::gl!(
+        sprite.y = ({
+            let gl_i8 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i8].y)
+        }) + ({
+            let gl_i9 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i9].y2)
+        })
+    );
+    crate::gl!(sprite.x2 = crate::gl!(cmd.x));
+    crate::gl!(sprite.y2 = crate::gl!(cmd.y));
+    StartSpriteAffineAnim(sprite, crate::gl!(cmd.animation) as u8);
     StoreSpriteCallbackInData6(sprite, Some(DestroySpriteAndMatrix));
-    (*sprite).callback = Some(RunStoredCallbackWhenAffineAnimEnds);
+    crate::gl!(sprite.callback = Some(RunStoredCallbackWhenAffineAnimEnds));
 }
-pub(crate) unsafe fn AnimCrossImpact(sprite: *mut Sprite) {
-    let cmd: *mut Anon19 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon19;
-    if (*cmd).relativeTo == ANIM_ATTACKER as i16 {
+pub(crate) fn AnimCrossImpact(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon19> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    if crate::gl!(cmd.relativeTo) == ANIM_ATTACKER as i16 {
         InitSpritePosToAnimAttacker(sprite, TRUE);
     } else {
         InitSpritePosToAnimTarget(sprite, TRUE);
     }
-    (*sprite).data[0] = (*cmd).duration;
+    crate::gl!(sprite.data[0] = crate::gl!(cmd.duration));
     StoreSpriteCallbackInData6(sprite, Some(DestroyAnimSprite));
-    (*sprite).callback = Some(WaitAnimForDuration);
+    crate::gl!(sprite.callback = Some(WaitAnimForDuration));
 }
-pub(crate) unsafe fn AnimFlashingHitSplat(sprite: *mut Sprite) {
-    let cmd: *mut Anon20 = (*gBattleAnimArgs.as_ptr()).as_mut_ptr() as *mut c_void as *mut Anon20;
-    StartSpriteAffineAnim(sprite, (*cmd).animation as u8);
-    if (*cmd).relativeTo == ANIM_ATTACKER as i16 {
+pub(crate) fn AnimFlashingHitSplat(sprite: &crate::global::Global<Sprite>) {
+    let cmd: &crate::global::Global<Anon20> =
+        crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
+    StartSpriteAffineAnim(sprite, crate::gl!(cmd.animation) as u8);
+    if crate::gl!(cmd.relativeTo) == ANIM_ATTACKER as i16 {
         InitSpritePosToAnimAttacker(sprite, TRUE);
     } else {
         InitSpritePosToAnimTarget(sprite, TRUE);
     }
-    (*sprite).callback = Some(AnimFlashingHitSplat_Step);
+    crate::gl!(sprite.callback = Some(AnimFlashingHitSplat_Step));
 }
-pub(crate) unsafe fn AnimFlashingHitSplat_Step(sprite: *mut Sprite) {
-    (*sprite).set_invisible((*sprite).invisible() ^ 1);
+pub(crate) fn AnimFlashingHitSplat_Step(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_invisible(crate::gl!(sprite.invisible()) ^ 1));
     if ({
-        let t1 = (*sprite).data[0];
-        (*sprite).data[0] += 1;
+        let t1 = crate::gl!(sprite.data[0]);
+        crate::gl!(sprite.data[0] += 1);
         t1
     }) > 12
     {

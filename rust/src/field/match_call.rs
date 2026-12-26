@@ -26,6 +26,8 @@ use crate::bg::{
     IsDma3ManagerBusyWithBgCopy, WriteSequenceToBgTilemapBuffer,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -36,7 +38,6 @@ use crate::event_object_movement::{
 };
 use crate::field_player_avatar::{PlayerFreeze, StopPlayerAvatar, gObjectEvents};
 use crate::fieldmap::gMapHeader;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::menu::{
     DecompressAndCopyTileDataToVram, FreeTempTileDataBuffersIfPossible, GetPlayerTextSpeedDelay,
     LoadMessageBoxAndBorderGfx,
@@ -59,39 +60,34 @@ use crate::string_util::{ConvertIntToDecimalStringN, StringCopy, StringExpandPla
 use crate::string_util::{gStringVar1, gStringVar2, gStringVar4};
 use crate::task::DestroyTask;
 use crate::task::gTasks;
+use crate::text::AddTextPrinter;
 use crate::text::{IsTextPrinterActive, RunTextPrinters};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, GetWindowAttribute, PutWindowTilemap, RemoveWindow,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 // Data tables (translate with cdata.py): sMatchCallTrainers sMatchCallWildBattleTexts sMatchCallNegativeBattleTexts sMatchCallPositiveBattleTexts sMatchCallSameRouteBattleRequestTexts sMatchCallDifferentRouteBattleRequestTexts sMatchCallPersonalizedTexts sMatchCallBattleFrontierStreakTexts sMatchCallBattleFrontierRecordStreakTexts sMatchCallBattleDomeTexts sMatchCallBattlePikeTexts sMatchCallBattlePyramidTexts sMatchCallBattleTopics sMatchCallBattleRequestTopics sMatchCallGeneralTopics sMatchCallWindow_Pal sMatchCallWindow_Gfx sPokenavIcon_Pal sPokenavIcon_Gfx sText_PokenavCallEllipsis sMatchCallTaskFuncs sMatchCallTextWindow sMatchCallTextStringVars sPopulateMatchCallStringVarFuncs sMultiTrainerMatchCallTexts sBattleFrontierFacilityNames sBadgeFlags sBirchDexRatingTexts
 
@@ -105,6 +101,9 @@ pub struct MatchCallState {
     pub triggeredFromScript: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallState {}
+
 unsafe impl Sync for MatchCallState {}
 
 /// `struct BattleFrontierStreakInfo`
@@ -115,15 +114,21 @@ pub struct BattleFrontierStreakInfo {
     pub streak: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleFrontierStreakInfo {}
+
 unsafe impl Sync for BattleFrontierStreakInfo {}
 
 /// `struct MatchCallText`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MatchCallText {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub stringVarFuncIds: CArray<i8, 3>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallText {}
 
 unsafe impl Sync for MatchCallText {}
 
@@ -140,6 +145,9 @@ pub struct MatchCallTrainerTextInfo {
     pub differentRouteMatchCallTextId: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallTrainerTextInfo {}
+
 unsafe impl Sync for MatchCallTrainerTextInfo {}
 
 /// `struct MultiTrainerMatchCallText`
@@ -147,8 +155,11 @@ unsafe impl Sync for MatchCallTrainerTextInfo {}
 #[derive(Clone, Copy)]
 pub struct MultiTrainerMatchCallText {
     pub trainerId: u16,
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MultiTrainerMatchCallText {}
 
 unsafe impl Sync for MultiTrainerMatchCallText {}
 
@@ -197,19 +208,19 @@ const TILE_POKENAV_ICON: u16 = 633;
 
 static sBadgeFlags: Table<CArray<u16, 8>> =
     Table((&raw const crate::data::match_call::sBadgeFlags).cast());
-static sBattleFrontierFacilityNames: Table<CArray<*mut u8, 7>> =
+static sBattleFrontierFacilityNames: Table<CArray<crate::global::Link<u8>, 7>> =
     Table((&raw const crate::data::match_call::sBattleFrontierFacilityNames).cast());
-static sBirchDexRatingTexts: Table<CArray<*mut u8, 21>> =
+static sBirchDexRatingTexts: Table<CArray<crate::global::Link<u8>, 21>> =
     Table((&raw const crate::data::match_call::sBirchDexRatingTexts).cast());
-static sMatchCallBattleRequestTopics: Table<CArray<*mut MatchCallText, 2>> =
+static sMatchCallBattleRequestTopics: Table<CArray<crate::global::Link<MatchCallText>, 2>> =
     Table((&raw const crate::data::match_call::sMatchCallBattleRequestTopics).cast());
-static sMatchCallBattleTopics: Table<CArray<*mut MatchCallText, 3>> =
+static sMatchCallBattleTopics: Table<CArray<crate::global::Link<MatchCallText>, 3>> =
     Table((&raw const crate::data::match_call::sMatchCallBattleTopics).cast());
-static sMatchCallGeneralTopics: Table<CArray<*mut MatchCallText, 6>> =
+static sMatchCallGeneralTopics: Table<CArray<crate::global::Link<MatchCallText>, 6>> =
     Table((&raw const crate::data::match_call::sMatchCallGeneralTopics).cast());
-static sMatchCallTaskFuncs: Table<CArray<Option<unsafe fn(u8) -> u32>, 8>> =
+static sMatchCallTaskFuncs: Table<CArray<Option<fn(u8) -> u32>, 8>> =
     Table((&raw const crate::data::match_call::sMatchCallTaskFuncs).cast());
-static sMatchCallTextStringVars: Table<CArray<*mut u8, 3>> =
+static sMatchCallTextStringVars: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::match_call::sMatchCallTextStringVars).cast());
 static sMatchCallTextWindow: Table<WindowTemplate> =
     Table((&raw const crate::data::match_call::sMatchCallTextWindow).cast());
@@ -225,45 +236,39 @@ static sPokenavIcon_Gfx: Table<CArray<u32, 249>> =
     Table((&raw const crate::data::match_call::sPokenavIcon_Gfx).cast());
 static sPokenavIcon_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::match_call::sPokenavIcon_Pal).cast());
-static sPopulateMatchCallStringVarFuncs: Table<CArray<Option<unsafe fn(i32, *mut u8)>, 6>> =
-    Table((&raw const crate::data::match_call::sPopulateMatchCallStringVarFuncs).cast());
+static sPopulateMatchCallStringVarFuncs: Table<
+    CArray<Option<fn(i32, crate::global::Link<u8>)>, 6>,
+> = Table((&raw const crate::data::match_call::sPopulateMatchCallStringVarFuncs).cast());
 static sText_PokenavCallEllipsis: Table<CArray<u8, 8>> =
     Table((&raw const crate::data::match_call::sText_PokenavCallEllipsis).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMatchCallState: crate::global::Global<MatchCallState> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBattleFrontierStreakInfo: crate::global::Global<BattleFrontierStreakInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
-/// `AddTextPrinter` with this module's view of its types.
-#[inline]
-fn AddTextPrinter(
-    a0: *mut TextPrinterTemplate,
-    a1: u8,
-    a2: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
-) -> u16 {
-    unsafe { crate::text::AddTextPrinter(a0 as _, a1, core::mem::transmute(a2)) }
-}
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitMatchCallCounters() {
+pub fn InitMatchCallCounters() {
     RtcCalcLocalTime();
-    crate::gl!(sMatchCallState.minutes = GetCurrentTotalMinutes(crate::gl!(&raw gLocalTime)) + 10);
+    crate::gl!(sMatchCallState.minutes = GetCurrentTotalMinutes(crate::gl!(&gLocalTime)) + 10);
     crate::gl!(sMatchCallState.stepCounter = 0);
 }
-unsafe fn GetCurrentTotalMinutes(time: *mut Time) -> u32 {
-    (*time).days as u32 * 24 * 60 + (*time).hours as u32 * 60 + (*time).minutes as u32
+fn GetCurrentTotalMinutes(time: &crate::global::Global<Time>) -> u32 {
+    crate::gl!(time.days) as u32 * 24 * 60
+        + crate::gl!(time.hours) as u32 * 60
+        + crate::gl!(time.minutes) as u32
 }
-unsafe fn UpdateMatchCallMinutesCounter() -> u32 {
+fn UpdateMatchCallMinutesCounter() -> u32 {
     RtcCalcLocalTime();
-    let curMinutes: i32 = GetCurrentTotalMinutes(crate::gl!(&raw gLocalTime)) as i32;
+    let curMinutes: i32 = GetCurrentTotalMinutes(crate::gl!(&gLocalTime)) as i32;
     if crate::gl!(sMatchCallState.minutes) > curMinutes as u32
         || curMinutes as u32 - crate::gl!(sMatchCallState.minutes) > 9
     {
@@ -272,10 +277,10 @@ unsafe fn UpdateMatchCallMinutesCounter() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn CheckMatchCallChance() -> u32 {
+fn CheckMatchCallChance() -> u32 {
     let mut callChance: i32 = 1;
-    if GetMonData2(crate::gl!(&raw gPlayerParty[0]), MON_DATA_SANITY_IS_EGG) == 0
-        && GetMonAbility(crate::gl!(&raw gPlayerParty[0])) == ABILITY_LIGHTNING_ROD
+    if GetMonData2(crate::gl!(&gPlayerParty[0]), MON_DATA_SANITY_IS_EGG) == 0
+        && GetMonAbility(crate::gl!(&gPlayerParty[0])) == ABILITY_LIGHTNING_ROD
     {
         callChance = 2;
     }
@@ -289,7 +294,7 @@ unsafe fn CheckMatchCallChance() -> u32 {
         0
     }
 }
-unsafe fn MapAllowsMatchCall() -> u32 {
+fn MapAllowsMatchCall() -> u32 {
     if Overworld_MapTypeAllowsTeleportAndFly(crate::gl!(gMapHeader.mapType)) == 0
         || crate::gl!(gMapHeader.regionMapSectionId) == MAPSEC_SAFARI_ZONE
     {
@@ -325,7 +330,7 @@ fn UpdateMatchCallStepCounter() -> u32 {
         0
     }
 }
-unsafe fn SelectMatchCallTrainer() -> u32 {
+fn SelectMatchCallTrainer() -> u32 {
     let numRegistered: u32 = GetNumRegisteredTrainers();
     if numRegistered == 0 {
         return FALSE as u32;
@@ -348,7 +353,7 @@ unsafe fn SelectMatchCallTrainer() -> u32 {
     }
     TRUE as u32
 }
-unsafe fn GetNumRegisteredTrainers() -> u32 {
+fn GetNumRegisteredTrainers() -> u32 {
     let mut count: u32 = 0;
     for i in 0..REMATCH_WALLY_VR {
         if FlagGet(TRAINER_REGISTERED_FLAGS_START + i as u16) != 0 {
@@ -357,12 +362,13 @@ unsafe fn GetNumRegisteredTrainers() -> u32 {
     }
     count
 }
-unsafe fn GetActiveMatchCallTrainerId(mut activeMatchCallId: u32) -> u32 {
+fn GetActiveMatchCallTrainerId(mut activeMatchCallId: u32) -> u32 {
     for i in 0..REMATCH_WALLY_VR {
         if FlagGet(TRAINER_REGISTERED_FLAGS_START + i as u16) != 0 {
             if activeMatchCallId == 0 {
-                return (*(&raw const crate::data::battle_setup::gRematchTable)
-                    .cast::<CArray<RematchTrainer, 78>>())[i]
+                return (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+                    &crate::data::battle_setup::gRematchTable,
+                ))[i]
                     .trainerIds[0] as u32;
             }
             activeMatchCallId -= 1;
@@ -370,7 +376,7 @@ unsafe fn GetActiveMatchCallTrainerId(mut activeMatchCallId: u32) -> u32 {
     }
     REMATCH_TABLE_ENTRIES as u32
 }
-pub unsafe fn TryStartMatchCall() -> u32 {
+pub fn TryStartMatchCall() -> u32 {
     if FlagGet(FLAG_HAS_MATCH_CALL) != 0
         && UpdateMatchCallStepCounter() != 0
         && UpdateMatchCallMinutesCounter() != 0
@@ -384,15 +390,15 @@ pub unsafe fn TryStartMatchCall() -> u32 {
     FALSE as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StartMatchCallFromScript(message: *mut u8) {
+pub fn StartMatchCallFromScript(message: crate::global::Loan<'_, u8>) {
     crate::gl!(sMatchCallState.triggeredFromScript = TRUE);
     StartMatchCall();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsMatchCallTaskActive() -> u32 {
+pub fn IsMatchCallTaskActive() -> u32 {
     FuncIsActiveTask(Some(ExecuteMatchCall)) as u32
 }
-unsafe fn StartMatchCall() {
+fn StartMatchCall() {
     if crate::gl!(sMatchCallState.triggeredFromScript) == 0 {
         LockPlayerFieldControls();
         FreezeObjectEvents();
@@ -402,9 +408,10 @@ unsafe fn StartMatchCall() {
     PlaySE(SE_POKENAV_CALL);
     CreateTask(Some(ExecuteMatchCall), 1);
 }
-pub(crate) unsafe fn ExecuteMatchCall(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if sMatchCallTaskFuncs[*data].unwrap_unchecked()(taskId) != 0 {
+pub(crate) fn ExecuteMatchCall(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if sMatchCallTaskFuncs[*data].unwrap_or_else(|| crate::c::missing())(taskId) != 0 {
         *data += 1;
         *data.at(1) = 0;
         if *data as u16 > 7 {
@@ -412,16 +419,17 @@ pub(crate) unsafe fn ExecuteMatchCall(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn MatchCall_LoadGfx(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    *data.at(2) = AddWindow((&raw const *sMatchCallTextWindow).cast_mut()) as i16;
+pub(crate) fn MatchCall_LoadGfx(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    *data.at(2) = AddWindow(&*sMatchCallTextWindow) as i16;
     if *data.at(2) == WINDOW_NONE as i16 {
         DestroyTask(taskId);
         return FALSE as u32;
     }
     if LoadBgTiles(
         0,
-        sMatchCallWindow_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sMatchCallWindow_Gfx).cast(),
         256,
         TILE_MC_WINDOW,
     ) == 0xFFFF
@@ -432,7 +440,7 @@ pub(crate) unsafe fn MatchCall_LoadGfx(taskId: u8) -> u32 {
     }
     if DecompressAndCopyTileDataToVram(
         0,
-        sPokenavIcon_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sPokenavIcon_Gfx).link().cast(),
         0,
         TILE_POKENAV_ICON,
         0,
@@ -445,16 +453,21 @@ pub(crate) unsafe fn MatchCall_LoadGfx(taskId: u8) -> u32 {
     }
     FillWindowPixelBuffer(*data.at(2) as u8, 136);
     LoadPalette(
-        sMatchCallWindow_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sMatchCallWindow_Pal).link().cast(),
         224,
         32,
     );
-    LoadPalette(sPokenavIcon_Pal.as_ptr().cast_mut() as *mut c_void, 240, 32);
+    LoadPalette(
+        crate::global::Rom::of(&*sPokenavIcon_Pal).link().cast(),
+        240,
+        32,
+    );
     ChangeBgY(0, -8192, BG_COORD_SET);
     TRUE as u32
 }
-pub(crate) unsafe fn MatchCall_DrawWindow(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn MatchCall_DrawWindow(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if FreeTempTileDataBuffersIfPossible() != 0 {
         return FALSE as u32;
     }
@@ -466,41 +479,47 @@ pub(crate) unsafe fn MatchCall_DrawWindow(taskId: u8) -> u32 {
     CopyBgTilemapBufferToVram(0);
     TRUE as u32
 }
-pub(crate) unsafe fn MatchCall_ReadyIntro(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn MatchCall_ReadyIntro(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if IsDma3ManagerBusyWithBgCopy() == 0 {
         InitMatchCallTextPrinter(
             *data.at(2) as i32,
-            sText_PokenavCallEllipsis.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_PokenavCallEllipsis),
         );
         return TRUE as u32;
     }
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_SlideWindowIn(taskId: u8) -> u32 {
+pub(crate) fn MatchCall_SlideWindowIn(taskId: u8) -> u32 {
     if ChangeBgY(0, 0x600, BG_COORD_ADD) >= 0 {
         ChangeBgY(0, 0, BG_COORD_SET);
         return TRUE as u32;
     }
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_PrintIntro(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn MatchCall_PrintIntro(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if RunMatchCallTextPrinter(*data.at(2) as i32) == 0 {
         FillWindowPixelBuffer(*data.at(2) as u8, 136);
         if crate::gl!(sMatchCallState.triggeredFromScript) == 0 {
             SelectMatchCallMessage(
                 crate::gl!(sMatchCallState.trainerId) as i32,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             );
         }
-        InitMatchCallTextPrinter(*data.at(2) as i32, gStringVar4.as_mut_ptr());
+        InitMatchCallTextPrinter(
+            *data.at(2) as i32,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        );
         return TRUE as u32;
     }
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_PrintMessage(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn MatchCall_PrintMessage(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if RunMatchCallTextPrinter(*data.at(2) as i32) == 0
         && IsSEPlaying() == 0
         && crate::gl!(gMain.newKeys) as i32 & 3 != 0
@@ -512,8 +531,9 @@ pub(crate) unsafe fn MatchCall_PrintMessage(taskId: u8) -> u32 {
     }
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_SlideWindowOut(taskId: u8) -> u32 {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn MatchCall_SlideWindowOut(taskId: u8) -> u32 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if ChangeBgY(0, 0x600, BG_COORD_SUB) <= -8192 {
         FillBgTilemapBufferRect_Palette0(0, 0, 0, 14, 30, 6);
         DestroyTask(*data.at(5) as u8);
@@ -523,14 +543,14 @@ pub(crate) unsafe fn MatchCall_SlideWindowOut(taskId: u8) -> u32 {
     }
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_EndCall(taskId: u8) -> u32 {
+pub(crate) fn MatchCall_EndCall(taskId: u8) -> u32 {
     let mut playerObjectId: u8 = 0;
     if IsDma3ManagerBusyWithBgCopy() == 0 && IsSEPlaying() == 0 {
         ChangeBgY(0, 0, BG_COORD_SET);
         if crate::gl!(sMatchCallState.triggeredFromScript) == 0 {
             LoadMessageBoxAndBorderGfx();
             playerObjectId = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-            ObjectEventClearHeldMovementIfFinished(crate::gl!(&raw gObjectEvents[playerObjectId]));
+            ObjectEventClearHeldMovementIfFinished(crate::gl!(&gObjectEvents[playerObjectId]));
             ScriptMovement_UnfreezeObjectEvents();
             UnfreezeObjectEvents();
             UnlockPlayerFieldControls();
@@ -539,7 +559,7 @@ pub(crate) unsafe fn MatchCall_EndCall(taskId: u8) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn DrawMatchCallTextBoxBorder_Internal(windowId: u32, tileOffset: u32, paletteId: u32) {
+fn DrawMatchCallTextBoxBorder_Internal(windowId: u32, tileOffset: u32, paletteId: u32) {
     let bg: i32 = GetWindowAttribute(windowId as u8, WINDOW_BG) as i32;
     let x: i32 = GetWindowAttribute(windowId as u8, WINDOW_TILEMAP_LEFT) as i32;
     let y: i32 = GetWindowAttribute(windowId as u8, WINDOW_TILEMAP_TOP) as i32;
@@ -611,9 +631,9 @@ unsafe fn DrawMatchCallTextBoxBorder_Internal(windowId: u32, tileOffset: u32, pa
         1,
     );
 }
-unsafe fn InitMatchCallTextPrinter(windowId: i32, str: *mut u8) {
+fn InitMatchCallTextPrinter(windowId: i32, str: crate::global::Link<u8>) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
-    printerTemplate.currentChar = str;
+    printerTemplate.currentChar = str.rom();
     printerTemplate.windowId = windowId as u8;
     printerTemplate.fontId = FONT_NORMAL;
     printerTemplate.x = 32;
@@ -626,29 +646,24 @@ unsafe fn InitMatchCallTextPrinter(windowId: i32, str: *mut u8) {
     printerTemplate.set_fgColor(TEXT_DYNAMIC_COLOR_1);
     printerTemplate.set_bgColor(TEXT_COLOR_BLUE);
     printerTemplate.set_shadowColor(TEXT_DYNAMIC_COLOR_5);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_useAlternateDownArrow(FALSE);
-    AddTextPrinter(&raw mut printerTemplate, GetPlayerTextSpeedDelay(), None);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_useAlternateDownArrow(FALSE);
+    AddTextPrinter(&printerTemplate, GetPlayerTextSpeedDelay(), None);
 }
-unsafe fn RunMatchCallTextPrinter(windowId: i32) -> u32 {
+fn RunMatchCallTextPrinter(windowId: i32) -> u32 {
     if crate::gl!(gMain.heldKeys) as i32 & A_BUTTON != 0 {
-        (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-            .cast::<TextFlags>()
-            .cast_mut())
-        .set_canABSpeedUpPrint(TRUE);
+        (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+            .set_canABSpeedUpPrint(TRUE);
     } else {
-        (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-            .cast::<TextFlags>()
-            .cast_mut())
-        .set_canABSpeedUpPrint(FALSE);
+        (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+            .set_canABSpeedUpPrint(FALSE);
     }
     RunTextPrinters();
     IsTextPrinterActive(windowId as u8) as u32
 }
-pub(crate) unsafe fn Task_SpinPokenavIcon(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_SpinPokenavIcon(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if ({
         *data += 1;
         *data
@@ -667,26 +682,30 @@ pub(crate) unsafe fn Task_SpinPokenavIcon(taskId: u8) {
         CopyBgTilemapBufferToVram(0);
     }
 }
-unsafe fn TrainerIsEligibleForRematch(matchCallId: i32) -> u32 {
-    ((*crate::gl!(gSaveBlock1Ptr)).trainerRematches[matchCallId] > 0) as u32
+fn TrainerIsEligibleForRematch(matchCallId: i32) -> u32 {
+    (crate::gl!((crate::save_blocks::save1()).trainerRematches[matchCallId]) > 0) as u32
 }
-unsafe fn GetRematchTrainerLocation(matchCallId: i32) -> u16 {
-    let mapHeader: *mut MapHeader = Overworld_GetMapHeaderByGroupAndId(
-        (*(&raw const crate::data::battle_setup::gRematchTable)
-            .cast::<CArray<RematchTrainer, 78>>())[matchCallId]
+fn GetRematchTrainerLocation(matchCallId: i32) -> u16 {
+    let mapHeader: &crate::global::Global<MapHeader> = (Overworld_GetMapHeaderByGroupAndId(
+        (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+            &crate::data::battle_setup::gRematchTable,
+        ))[matchCallId]
             .mapGroup,
-        (*(&raw const crate::data::battle_setup::gRematchTable)
-            .cast::<CArray<RematchTrainer, 78>>())[matchCallId]
+        (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+            &crate::data::battle_setup::gRematchTable,
+        ))[matchCallId]
             .mapNum,
-    );
-    (*mapHeader).regionMapSectionId as u16
+    ))
+    .r();
+    crate::gl!(mapHeader.regionMapSectionId) as u16
 }
-unsafe fn GetNumRematchTrainersFought() -> u32 {
+fn GetNumRematchTrainersFought() -> u32 {
     let mut count: u32 = 0;
     for i in 0..REMATCH_WALLY_VR {
         if HasTrainerBeenFought(
-            (*(&raw const crate::data::battle_setup::gRematchTable)
-                .cast::<CArray<RematchTrainer, 78>>())[i]
+            (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+                &crate::data::battle_setup::gRematchTable,
+            ))[i]
                 .trainerIds[0],
         ) != 0
         {
@@ -695,12 +714,13 @@ unsafe fn GetNumRematchTrainersFought() -> u32 {
     }
     count
 }
-unsafe fn GetNthRematchTrainerFought(n: i32) -> u32 {
+fn GetNthRematchTrainerFought(n: i32) -> u32 {
     let mut count: u32 = 0;
     for i in 0..(REMATCH_TABLE_ENTRIES as u32) {
         if HasTrainerBeenFought(
-            (*(&raw const crate::data::battle_setup::gRematchTable)
-                .cast::<CArray<RematchTrainer, 78>>())[i]
+            (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+                &crate::data::battle_setup::gRematchTable,
+            ))[i]
                 .trainerIds[0],
         ) != 0
         {
@@ -712,8 +732,8 @@ unsafe fn GetNthRematchTrainerFought(n: i32) -> u32 {
     }
     REMATCH_TABLE_ENTRIES as u32
 }
-pub unsafe fn SelectMatchCallMessage(trainerId: i32, str: *mut u8) -> u32 {
-    let mut matchCallText: *mut MatchCallText = null_mut();
+pub fn SelectMatchCallMessage(trainerId: i32, str: crate::global::Loan<'_, u8>) -> u32 {
+    let mut matchCallText: &crate::global::Global<MatchCallText> = crate::global::nothing();
     let mut newRematchRequest: u32 = FALSE as u32;
     let matchCallId: u32 = GetTrainerMatchCallId(trainerId) as u32;
     crate::gl!(sBattleFrontierStreakInfo.facilityId = 0);
@@ -721,15 +741,15 @@ pub unsafe fn SelectMatchCallMessage(trainerId: i32, str: *mut u8) -> u32 {
         && GetRematchTrainerLocation(matchCallId as i32)
             == crate::gl!(gMapHeader.regionMapSectionId) as u16
     {
-        matchCallText = GetSameRouteMatchCallText(matchCallId as i32, str);
+        matchCallText = (GetSameRouteMatchCallText(matchCallId as i32, str)).r();
     } else if ShouldTrainerRequestBattle(matchCallId as i32) != 0 {
-        matchCallText = GetDifferentRouteMatchCallText(matchCallId as i32, str);
+        matchCallText = (GetDifferentRouteMatchCallText(matchCallId as i32, str)).r();
         newRematchRequest = TRUE as u32;
         UpdateRematchIfDefeated(matchCallId as i32);
     } else if Random() as i32 % 3 != 0 {
-        matchCallText = GetBattleMatchCallText(matchCallId as i32, str);
+        matchCallText = (GetBattleMatchCallText(matchCallId as i32, str)).r();
     } else {
-        matchCallText = GetGeneralMatchCallText(matchCallId as i32, str);
+        matchCallText = (GetGeneralMatchCallText(matchCallId as i32, str)).r();
     }
     BuildMatchCallString(matchCallId as i32, matchCallText, str);
     newRematchRequest
@@ -748,32 +768,44 @@ fn GetTrainerMatchCallId(trainerId: i32) -> i32 {
         0
     }
 }
-fn GetSameRouteMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchCallText {
+fn GetSameRouteMatchCallText(
+    matchCallId: i32,
+    str: crate::global::Loan<'_, u8>,
+) -> crate::global::Link<MatchCallText> {
     let textId: u16 = sMatchCallTrainers[matchCallId].sameRouteMatchCallTextId;
     let mask: i32 = 0xFF;
     let topic: u32 = (textId >> 8) as u32 - 1;
     let id: u32 = (textId as u32 & mask as u32) - 1;
     sMatchCallBattleRequestTopics[topic].at(id)
 }
-fn GetDifferentRouteMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchCallText {
+fn GetDifferentRouteMatchCallText(
+    matchCallId: i32,
+    str: crate::global::Loan<'_, u8>,
+) -> crate::global::Link<MatchCallText> {
     let textId: u16 = sMatchCallTrainers[matchCallId].differentRouteMatchCallTextId;
     let mask: i32 = 0xFF;
     let topic: u32 = (textId >> 8) as u32 - 1;
     let id: u32 = (textId as u32 & mask as u32) - 1;
     sMatchCallBattleRequestTopics[topic].at(id)
 }
-unsafe fn GetBattleMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchCallText {
+fn GetBattleMatchCallText(
+    matchCallId: i32,
+    str: crate::global::Loan<'_, u8>,
+) -> crate::global::Link<MatchCallText> {
     let mut topic: u32 = (Random() as i32 % 3) as u32;
     let textId: u32 = sMatchCallTrainers[matchCallId].battleTopicTextIds[topic] as u32;
     if textId == 0 {
-        SpriteCallbackDummy(null_mut());
+        SpriteCallbackDummy(crate::gl!(&@at crate::sprite::gSprites; [0]));
     }
     let mask: i32 = 0xFF;
     topic = (textId >> 8) - 1;
     let id: u32 = (textId & mask as u32) - 1;
     sMatchCallBattleTopics[topic].at(id)
 }
-unsafe fn GetGeneralMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchCallText {
+fn GetGeneralMatchCallText(
+    matchCallId: i32,
+    str: crate::global::Loan<'_, u8>,
+) -> crate::global::Link<MatchCallText> {
     let mut i: i32 = 0;
     let mut count: i32 = 0;
     let mut topic: u32 = 0;
@@ -783,7 +815,7 @@ unsafe fn GetGeneralMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchC
         count = 0;
         i = 0;
         while i < NUM_FRONTIER_FACILITIES as i32 {
-            if GetFrontierStreakInfo(i as u16, &raw mut topic) > 1 {
+            if GetFrontierStreakInfo(i as u16, crate::global::Loan::of(&mut topic)) > 1 {
                 count += 1;
             }
             i += 1;
@@ -795,7 +827,7 @@ unsafe fn GetGeneralMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchC
                 'l2: {
                     crate::gl!(
                         sBattleFrontierStreakInfo.streak =
-                            GetFrontierStreakInfo(i as u16, &raw mut topic)
+                            GetFrontierStreakInfo(i as u16, crate::global::Loan::of(&mut topic))
                     );
                     if crate::gl!(sBattleFrontierStreakInfo.streak) < 2 {
                         break 'l2;
@@ -816,11 +848,18 @@ unsafe fn GetGeneralMatchCallText(matchCallId: i32, str: *mut u8) -> *mut MatchC
     id = (sMatchCallTrainers[matchCallId].generalTextId as u32 & 0xFF) - 1;
     sMatchCallGeneralTopics[topic].at(id)
 }
-unsafe fn BuildMatchCallString(matchCallId: i32, matchCallText: *mut MatchCallText, str: *mut u8) {
-    PopulateMatchCallStringVars(matchCallId, (*matchCallText).stringVarFuncIds.as_mut_ptr());
-    StringExpandPlaceholders(str, (*matchCallText).text);
+fn BuildMatchCallString(
+    matchCallId: i32,
+    matchCallText: &crate::global::Global<MatchCallText>,
+    str: crate::global::Loan<'_, u8>,
+) {
+    PopulateMatchCallStringVars(
+        matchCallId,
+        crate::global::Loan::to(crate::gl!(&matchCallText.stringVarFuncIds[0])),
+    );
+    StringExpandPlaceholders(str, crate::gl!(matchCallText.text).rom());
 }
-unsafe fn PopulateMatchCallStringVars(matchCallId: i32, stringVarFuncIds: *mut i8) {
+fn PopulateMatchCallStringVars(matchCallId: i32, stringVarFuncIds: crate::global::Loan<'_, i8>) {
     for i in 0..NUM_STRVARS_IN_MSG {
         if *stringVarFuncIds.at(i) >= 0 {
             PopulateMatchCallStringVar(
@@ -831,26 +870,31 @@ unsafe fn PopulateMatchCallStringVars(matchCallId: i32, stringVarFuncIds: *mut i
         }
     }
 }
-unsafe fn PopulateMatchCallStringVar(matchCallId: i32, funcId: i32, destStr: *mut u8) {
-    sPopulateMatchCallStringVarFuncs[funcId].unwrap_unchecked()(matchCallId, destStr);
+fn PopulateMatchCallStringVar(matchCallId: i32, funcId: i32, destStr: crate::global::Link<u8>) {
+    sPopulateMatchCallStringVarFuncs[funcId].unwrap_or_else(|| crate::c::missing())(
+        matchCallId,
+        destStr,
+    );
 }
-pub(crate) unsafe fn PopulateTrainerName(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateTrainerName(matchCallId: i32, destStr: crate::global::Loan<'_, u8>) {
     let trainerId: u16 = sMatchCallTrainers[matchCallId].trainerId;
     for i in 0..6u32 {
         if sMultiTrainerMatchCallTexts[i].trainerId == trainerId {
-            StringCopy(destStr, sMultiTrainerMatchCallTexts[i].text);
+            StringCopy(destStr, sMultiTrainerMatchCallTexts[i].text.rom());
             return;
         }
     }
     StringCopy(
         destStr,
-        (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())[trainerId]
-            .trainerName
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                [trainerId]
+                .trainerName,
+        )
+        .rom(),
     );
 }
-pub(crate) unsafe fn PopulateMapName(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateMapName(matchCallId: i32, destStr: crate::global::Link<u8>) {
     GetMapName(destStr, GetRematchTrainerLocation(matchCallId), 0);
 }
 fn GetLandEncounterSlot() -> u8 {
@@ -920,34 +964,40 @@ fn GetWaterEncounterSlot() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn PopulateSpeciesFromTrainerLocation(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateSpeciesFromTrainerLocation(
+    matchCallId: i32,
+    mut destStr: crate::global::Loan<'_, u8>,
+) {
     let mut species: CArray<u16, 2> = zeroed();
     let mut numSpecies: i32 = 0;
     let mut slot: u8 = 0;
     let mut i: i32 = 0;
-    if (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-        .cast::<CArray<WildPokemonHeader, 0>>())[i]
+    if (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+        &crate::data::wild_encounter::gWildMonHeaders,
+    ))[i]
         .mapGroup
         != 255
     {
-        while (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-            .cast::<CArray<WildPokemonHeader, 0>>())[i]
+        while (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+            &crate::data::wild_encounter::gWildMonHeaders,
+        ))[i]
             .mapGroup
             != 255
         {
-            if (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+            if (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                &crate::data::wild_encounter::gWildMonHeaders,
+            ))[i]
                 .mapGroup as u16
-                == (*(&raw const crate::data::battle_setup::gRematchTable)
-                    .cast::<CArray<RematchTrainer, 78>>())[matchCallId]
+                == (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+                    &crate::data::battle_setup::gRematchTable,
+                ))[matchCallId]
                     .mapGroup
-                && (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                    .cast::<CArray<WildPokemonHeader, 0>>())[i]
+                && (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                    &crate::data::wild_encounter::gWildMonHeaders,
+                ))[i]
                     .mapNum as u16
-                    == (*(&raw const crate::data::battle_setup::gRematchTable).cast::<CArray<
-                        RematchTrainer,
-                        78,
-                    >>(
+                    == (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+                        &crate::data::battle_setup::gRematchTable,
                     ))[matchCallId]
                         .mapNum
             {
@@ -955,50 +1005,63 @@ pub(crate) unsafe fn PopulateSpeciesFromTrainerLocation(matchCallId: i32, destSt
             }
             i += 1;
         }
-        if (*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-            .cast::<CArray<WildPokemonHeader, 0>>())[i]
+        if (*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+            &crate::data::wild_encounter::gWildMonHeaders,
+        ))[i]
             .mapGroup
             != 255
         {
             numSpecies = 0;
-            if !(*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+            if !(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                &crate::data::wild_encounter::gWildMonHeaders,
+            ))[i]
                 .landMonsInfo
                 .is_null()
             {
                 slot = GetLandEncounterSlot();
-                species[numSpecies] =
-                    (*(*(*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                        .cast::<CArray<WildPokemonHeader, 0>>())[i]
-                        .landMonsInfo)
-                        .wildPokemon
-                        .at(slot))
-                    .species;
+                species[numSpecies] = unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(*(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                        &crate::data::wild_encounter::gWildMonHeaders,
+                    ))[i]
+                        .landMonsInfo
+                        .ptr())
+                    .wildPokemon
+                    .at(slot)
+                    .ptr())
+                    .species
+                };
                 numSpecies += 1;
             }
-            if !(*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                .cast::<CArray<WildPokemonHeader, 0>>())[i]
+            if !(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                &crate::data::wild_encounter::gWildMonHeaders,
+            ))[i]
                 .waterMonsInfo
                 .is_null()
             {
                 slot = GetWaterEncounterSlot();
-                species[numSpecies] =
-                    (*(*(*(&raw const crate::data::wild_encounter::gWildMonHeaders)
-                        .cast::<CArray<WildPokemonHeader, 0>>())[i]
-                        .waterMonsInfo)
-                        .wildPokemon
-                        .at(slot))
-                    .species;
+                species[numSpecies] = unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(*(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                        &crate::data::wild_encounter::gWildMonHeaders,
+                    ))[i]
+                        .waterMonsInfo
+                        .ptr())
+                    .wildPokemon
+                    .at(slot)
+                    .ptr())
+                    .species
+                };
                 numSpecies += 1;
             }
             if numSpecies != 0 {
                 StringCopy(
                     destStr,
-                    (*(&raw const crate::data::data_tables::gSpeciesNames)
-                        .cast::<CArray<CArray<u8, 11>, 0>>())
-                        [species[rem_i32(Random() as i32, numSpecies)]]
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Rom::first(
+                        &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                            &crate::data::data_tables::gSpeciesNames,
+                        ))[species[rem_i32(Random() as i32, numSpecies)]],
+                    ),
                 );
                 return;
             }
@@ -1006,58 +1069,67 @@ pub(crate) unsafe fn PopulateSpeciesFromTrainerLocation(matchCallId: i32, destSt
     }
     *destStr = EOS;
 }
-pub(crate) unsafe fn PopulateSpeciesFromTrainerParty(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateSpeciesFromTrainerParty(
+    matchCallId: i32,
+    destStr: crate::global::Loan<'_, u8>,
+) {
     let mut trainerId: u16 = 0;
     let mut party: TrainerMonPtr = zeroed();
-    let mut speciesName: *mut u8 = null_mut();
+    let mut speciesName: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     trainerId = GetLastBeatenRematchTrainerId(sMatchCallTrainers[matchCallId].trainerId);
-    party = (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    party = (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [trainerId]
         .party;
     let monId: u8 = rem_i32(
         Random() as i32,
-        (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())[trainerId]
+        (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))[trainerId]
             .partySize as i32,
     ) as u8;
-    match (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    match (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [trainerId]
         .partyFlags
     {
         F_TRAINER_PARTY_CUSTOM_MOVESET => {
-            speciesName = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[(*party.NoItemCustomMoves.at(monId)).species]
-                .as_ptr()
-                .cast_mut();
+            speciesName = crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!((party.NoItemCustomMoves().at(monId).r()).species)],
+            );
         }
         F_TRAINER_PARTY_HELD_ITEM => {
-            speciesName = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[(*party.ItemDefaultMoves.at(monId)).species]
-                .as_ptr()
-                .cast_mut();
+            speciesName = crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!((party.ItemDefaultMoves().at(monId).r()).species)],
+            );
         }
         3 => {
-            speciesName = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[(*party.ItemCustomMoves.at(monId)).species]
-                .as_ptr()
-                .cast_mut();
+            speciesName = crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!((party.ItemCustomMoves().at(monId).r()).species)],
+            );
         }
         _ => {
-            speciesName = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())
-                [(*party.NoItemDefaultMoves.at(monId)).species]
-                .as_ptr()
-                .cast_mut();
+            speciesName = crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!((party.NoItemDefaultMoves().at(monId).r()).species)],
+            );
         }
     }
-    StringCopy(destStr, speciesName);
+    StringCopy(destStr, speciesName.rom());
 }
-pub(crate) unsafe fn PopulateBattleFrontierFacilityName(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateBattleFrontierFacilityName(
+    matchCallId: i32,
+    destStr: crate::global::Loan<'_, u8>,
+) {
     StringCopy(
         destStr,
-        sBattleFrontierFacilityNames[crate::gl!(sBattleFrontierStreakInfo.facilityId)],
+        sBattleFrontierFacilityNames[crate::gl!(sBattleFrontierStreakInfo.facilityId)].rom(),
     );
 }
-pub(crate) unsafe fn PopulateBattleFrontierStreak(matchCallId: i32, destStr: *mut u8) {
+pub(crate) fn PopulateBattleFrontierStreak(matchCallId: i32, destStr: crate::global::Loan<'_, u8>) {
     let mut i: i32 = 0;
     let mut streak: i32 = crate::gl!(sBattleFrontierStreakInfo.streak) as i32;
     while streak != 0 {
@@ -1071,7 +1143,7 @@ pub(crate) unsafe fn PopulateBattleFrontierStreak(matchCallId: i32, destStr: *mu
         i as u8,
     );
 }
-unsafe fn GetNumOwnedBadges() -> i32 {
+fn GetNumOwnedBadges() -> i32 {
     let mut i: u32 = 0;
     while i < NUM_BADGES {
         if FlagGet(sBadgeFlags[i]) == 0 {
@@ -1081,15 +1153,17 @@ unsafe fn GetNumOwnedBadges() -> i32 {
     }
     i as i32
 }
-unsafe fn ShouldTrainerRequestBattle(matchCallId: i32) -> u32 {
+fn ShouldTrainerRequestBattle(matchCallId: i32) -> u32 {
     let mut rand: i32 = 0;
     if GetNumOwnedBadges() < 5 {
         return FALSE as u32;
     }
     let dayCount: i32 = RtcGetLocalDayCount() as i32;
-    let otId: i32 =
-        GetTrainerId((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId.as_mut_ptr()) as i32 & 0xFFFF;
-    let dewfordRand: u16 = (*crate::gl!(gSaveBlock1Ptr)).dewfordTrends[0].rand;
+    let otId: i32 = GetTrainerId(crate::global::View::of_cell(crate::gl!(
+        &(crate::save_blocks::save2()).playerTrainerId[0]
+    ))) as i32
+        & 0xFFFF;
+    let dewfordRand: u16 = crate::gl!((crate::save_blocks::save1()).dewfordTrends[0].rand);
     let numRematchTrainersFought: i32 = GetNumRematchTrainersFought() as i32;
     let max: i32 = numRematchTrainersFought * 13 / 10;
     rand = ((dayCount ^ dewfordRand as i32)
@@ -1101,14 +1175,20 @@ unsafe fn ShouldTrainerRequestBattle(matchCallId: i32) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
+fn GetFrontierStreakInfo(facilityId: u16, mut topicTextId: crate::global::Loan<'_, u32>) -> u16 {
     let mut streak: u16 = 0;
     match facilityId {
         1 => {
             for i in 0..2i32 {
                 for j in 0..FRONTIER_LVL_MODE_COUNT {
-                    if streak < (*crate::gl!(gSaveBlock2Ptr)).frontier.domeRecordWinStreaks[i][j] {
-                        streak = (*crate::gl!(gSaveBlock2Ptr)).frontier.domeRecordWinStreaks[i][j];
+                    if streak
+                        < crate::gl!(
+                            (crate::save_blocks::save2()).frontier.domeRecordWinStreaks[i][j]
+                        )
+                    {
+                        streak = crate::gl!(
+                            (crate::save_blocks::save2()).frontier.domeRecordWinStreaks[i][j]
+                        );
                     }
                 }
             }
@@ -1116,8 +1196,10 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
         }
         MATCH_CALL_PIKE => {
             for i in 0..FRONTIER_LVL_MODE_COUNT {
-                if streak < (*crate::gl!(gSaveBlock2Ptr)).frontier.pikeRecordStreaks[i] {
-                    streak = (*crate::gl!(gSaveBlock2Ptr)).frontier.pikeRecordStreaks[i];
+                if streak < crate::gl!((crate::save_blocks::save2()).frontier.pikeRecordStreaks[i])
+                {
+                    streak =
+                        crate::gl!((crate::save_blocks::save2()).frontier.pikeRecordStreaks[i]);
                 }
             }
             *topicTextId = 4;
@@ -1125,8 +1207,14 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
         FRONTIER_FACILITY_TOWER => {
             for i in 0..4i32 {
                 for j in 0..FRONTIER_LVL_MODE_COUNT {
-                    if streak < (*crate::gl!(gSaveBlock2Ptr)).frontier.towerRecordWinStreaks[i][j] {
-                        streak = (*crate::gl!(gSaveBlock2Ptr)).frontier.towerRecordWinStreaks[i][j];
+                    if streak
+                        < crate::gl!(
+                            (crate::save_blocks::save2()).frontier.towerRecordWinStreaks[i][j]
+                        )
+                    {
+                        streak = crate::gl!(
+                            (crate::save_blocks::save2()).frontier.towerRecordWinStreaks[i][j]
+                        );
                     }
                 }
             }
@@ -1136,13 +1224,17 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
             for i in 0..2i32 {
                 for j in 0..FRONTIER_LVL_MODE_COUNT {
                     if streak
-                        < (*crate::gl!(gSaveBlock2Ptr))
-                            .frontier
-                            .palaceRecordWinStreaks[i][j]
+                        < crate::gl!(
+                            (crate::save_blocks::save2())
+                                .frontier
+                                .palaceRecordWinStreaks[i][j]
+                        )
                     {
-                        streak = (*crate::gl!(gSaveBlock2Ptr))
-                            .frontier
-                            .palaceRecordWinStreaks[i][j];
+                        streak = crate::gl!(
+                            (crate::save_blocks::save2())
+                                .frontier
+                                .palaceRecordWinStreaks[i][j]
+                        );
                     }
                 }
             }
@@ -1152,13 +1244,17 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
             for i in 0..2i32 {
                 for j in 0..FRONTIER_LVL_MODE_COUNT {
                     if streak
-                        < (*crate::gl!(gSaveBlock2Ptr))
-                            .frontier
-                            .factoryRecordWinStreaks[i][j]
+                        < crate::gl!(
+                            (crate::save_blocks::save2())
+                                .frontier
+                                .factoryRecordWinStreaks[i][j]
+                        )
                     {
-                        streak = (*crate::gl!(gSaveBlock2Ptr))
-                            .frontier
-                            .factoryRecordWinStreaks[i][j];
+                        streak = crate::gl!(
+                            (crate::save_blocks::save2())
+                                .frontier
+                                .factoryRecordWinStreaks[i][j]
+                        );
                     }
                 }
             }
@@ -1166,16 +1262,21 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
         }
         3 => {
             for i in 0..FRONTIER_LVL_MODE_COUNT {
-                if streak < (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaRecordStreaks[i] {
-                    streak = (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaRecordStreaks[i];
+                if streak < crate::gl!((crate::save_blocks::save2()).frontier.arenaRecordStreaks[i])
+                {
+                    streak =
+                        crate::gl!((crate::save_blocks::save2()).frontier.arenaRecordStreaks[i]);
                 }
             }
             *topicTextId = 2;
         }
         6 => {
             for i in 0..FRONTIER_LVL_MODE_COUNT {
-                if streak < (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRecordStreaks[i] {
-                    streak = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRecordStreaks[i];
+                if streak
+                    < crate::gl!((crate::save_blocks::save2()).frontier.pyramidRecordStreaks[i])
+                {
+                    streak =
+                        crate::gl!((crate::save_blocks::save2()).frontier.pyramidRecordStreaks[i]);
                 }
             }
             *topicTextId = 5;
@@ -1184,7 +1285,7 @@ unsafe fn GetFrontierStreakInfo(facilityId: u16, topicTextId: *mut u32) -> u16 {
     }
     streak
 }
-unsafe fn GetPokedexRatingLevel(mut numSeen: u16) -> u8 {
+fn GetPokedexRatingLevel(mut numSeen: u16) -> u8 {
     if numSeen < 10 {
         return 0;
     }
@@ -1269,8 +1370,8 @@ unsafe fn GetPokedexRatingLevel(mut numSeen: u16) -> u8 {
         0
     }
 }
-pub unsafe fn BufferPokedexRatingForMatchCall(destStr: *mut u8) {
-    let buffer: *mut u8 = Alloc(1000) as *mut u8;
+pub fn BufferPokedexRatingForMatchCall(mut destStr: crate::global::Loan<'_, u8>) {
+    let buffer: crate::global::Loan<'_, u8> = Alloc(1000);
     if buffer.is_null() {
         *destStr = EOS;
         return;
@@ -1278,42 +1379,33 @@ pub unsafe fn BufferPokedexRatingForMatchCall(destStr: *mut u8) {
     let mut numSeen: i32 = GetHoennPokedexCount(FLAG_GET_SEEN) as i32;
     let mut numCaught: i32 = GetHoennPokedexCount(FLAG_GET_CAUGHT) as i32;
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         numSeen,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
     ConvertIntToDecimalStringN(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
         numCaught,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
     let dexRatingLevel: u8 = GetPokedexRatingLevel(numCaught as u16);
-    let mut str: *mut u8 = StringCopy(
-        buffer,
-        (*crate::asmdata::gBirchDexRatingText_AreYouCurious.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    let mut str: crate::global::Loan<'_, u8> =
+        StringCopy(buffer, crate::label!(gBirchDexRatingText_AreYouCurious));
     *({
         let t1 = str;
         str = str.at(1);
         t1
     }) = CHAR_PROMPT_CLEAR;
-    str = StringCopy(
-        str,
-        (*crate::asmdata::gBirchDexRatingText_SoYouveSeenAndCaught.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    str = StringCopy(str, crate::label!(gBirchDexRatingText_SoYouveSeenAndCaught));
     *({
         let t2 = str;
         str = str.at(1);
         t2
     }) = CHAR_PROMPT_CLEAR;
-    StringCopy(str, sBirchDexRatingTexts[dexRatingLevel]);
-    str = StringExpandPlaceholders(destStr, buffer);
+    StringCopy(str, sBirchDexRatingTexts[dexRatingLevel].rom());
+    str = StringExpandPlaceholders(destStr, buffer.rom());
     if IsNationalPokedexEnabled() != 0 {
         *({
             let t3 = str;
@@ -1323,40 +1415,35 @@ pub unsafe fn BufferPokedexRatingForMatchCall(destStr: *mut u8) {
         numSeen = GetNationalPokedexCount(FLAG_GET_SEEN) as i32;
         numCaught = GetNationalPokedexCount(FLAG_GET_CAUGHT) as i32;
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             numSeen,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
         ConvertIntToDecimalStringN(
-            (*gStringVar2.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
             numCaught,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
-        StringExpandPlaceholders(
-            str,
-            (*crate::asmdata::gBirchDexRatingText_OnANationwideBasis.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        StringExpandPlaceholders(str, crate::label!(gBirchDexRatingText_OnANationwideBasis));
     }
-    Free(buffer as *mut c_void);
+    Free(buffer.cast());
 }
-pub unsafe fn LoadMatchCallWindowGfx(windowId: u32, destOffset: u32, paletteId: u32) {
+pub fn LoadMatchCallWindowGfx(windowId: u32, destOffset: u32, paletteId: u32) {
     let bg: u8 = GetWindowAttribute(windowId as u8, WINDOW_BG) as u8;
     LoadBgTiles(
         bg,
-        sMatchCallWindow_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sMatchCallWindow_Gfx).cast(),
         0x100,
         destOffset as u16,
     );
     LoadPalette(
-        sMatchCallWindow_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sMatchCallWindow_Pal).link().cast(),
         paletteId as u16 * 16,
         32,
     );
 }
-pub unsafe fn DrawMatchCallTextBoxBorder(windowId: u32, tileOffset: u32, paletteId: u32) {
+pub fn DrawMatchCallTextBoxBorder(windowId: u32, tileOffset: u32, paletteId: u32) {
     DrawMatchCallTextBoxBorder_Internal(windowId, tileOffset, paletteId);
 }

@@ -95,6 +95,9 @@ pub struct Weather {
     pub loadDroughtPalsOffset: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Weather {}
+
 unsafe impl Sync for Weather {}
 
 /// The anonymous type of `Weather::sprites`.
@@ -105,16 +108,22 @@ pub union Weather_sprites {
     pub s2: Weather_sprites_s2,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Weather_sprites {}
+
 unsafe impl Sync for Weather_sprites {}
 
 /// The anonymous type of `Weather_sprites::s1`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Weather_sprites_s1 {
-    pub rainSprites: CArray<*mut Sprite, 24>,
-    pub snowflakeSprites: CArray<*mut Sprite, 101>,
-    pub cloudSprites: CArray<*mut Sprite, 3>,
+    pub rainSprites: CArray<crate::global::Link<Sprite>, 24>,
+    pub snowflakeSprites: CArray<crate::global::Link<Sprite>, 101>,
+    pub cloudSprites: CArray<crate::global::Link<Sprite>, 3>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Weather_sprites_s1 {}
 
 unsafe impl Sync for Weather_sprites_s1 {}
 
@@ -123,12 +132,15 @@ unsafe impl Sync for Weather_sprites_s1 {}
 #[derive(Clone, Copy)]
 pub struct Weather_sprites_s2 {
     pub filler0: CArray<u8, 160>,
-    pub fogHSprites: CArray<*mut Sprite, 20>,
-    pub ashSprites: CArray<*mut Sprite, 20>,
-    pub fogDSprites: CArray<*mut Sprite, 20>,
-    pub sandstormSprites1: CArray<*mut Sprite, 20>,
-    pub sandstormSprites2: CArray<*mut Sprite, 5>,
+    pub fogHSprites: CArray<crate::global::Link<Sprite>, 20>,
+    pub ashSprites: CArray<crate::global::Link<Sprite>, 20>,
+    pub fogDSprites: CArray<crate::global::Link<Sprite>, 20>,
+    pub sandstormSprites1: CArray<crate::global::Link<Sprite>, 20>,
+    pub sandstormSprites2: CArray<crate::global::Link<Sprite>, 5>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Weather_sprites_s2 {}
 
 unsafe impl Sync for Weather_sprites_s2 {}
 

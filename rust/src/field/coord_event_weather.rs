@@ -4,14 +4,7 @@
 //! engine's.
 
 use crate::consts::*;
-
-/// `SetWeather` with this module's view of its types.
-#[inline]
-unsafe fn SetWeather(a0: u32) {
-    unsafe {
-        crate::field_weather_effect::SetWeather(a0);
-    }
-}
+use crate::field_weather_effect::SetWeather;
 
 /// The weather a coord event's `COORD_EVENT_WEATHER_*` sets, if any.
 const fn weather_for_coord_event(coord_weather: u8) -> Option<u8> {
@@ -36,7 +29,9 @@ const fn weather_for_coord_event(coord_weather: u8) -> Option<u8> {
 pub fn do_coord_event_weather(coord_weather: u8) {
     if let Some(weather) = weather_for_coord_event(coord_weather) {
         // SAFETY: any engine weather is valid.
-        unsafe { SetWeather(weather.into()) };
+        {
+            SetWeather(weather.into())
+        };
     }
 }
 

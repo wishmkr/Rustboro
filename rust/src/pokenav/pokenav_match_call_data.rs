@@ -16,12 +16,13 @@
 
 use crate::battle_setup::CountBattledRematchTeams;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::event_data::{FlagGet, FlagSet};
 use crate::ffi::gSpecialVar_0x8004;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::match_call::BufferPokedexRatingForMatchCall;
 use crate::string_util::StringExpandPlaceholders;
 #[allow(unused_imports)]
@@ -29,23 +30,48 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sMrStoneTextScripts sMrStoneMatchCallHeader sNormanTextScripts sNormanMatchCallHeader sProfBirchMatchCallHeader sMomTextScripts sMomMatchCallHeader sStevenTextScripts sStevenMatchCallHeader sMayTextScripts sMayMatchCallHeader sBrendanTextScripts sBrendanMatchCallHeader sWallyTextScripts sWallyLocationData sWallyMatchCallHeader sScottTextScripts sScottMatchCallHeader sRoxanneTextScripts sRoxanneMatchCallHeader sBrawlyTextScripts sBrawlyMatchCallHeader sWattsonTextScripts sWattsonMatchCallHeader sFlanneryTextScripts sFlanneryMatchCallHeader sWinonaTextScripts sWinonaMatchCallHeader sTateLizaTextScripts sTateLizaMatchCallHeader sJuanTextScripts sJuanMatchCallHeader sSidneyTextScripts sSidneyMatchCallHeader sPhoebeTextScripts sPhoebeMatchCallHeader sGlaciaTextScripts sGlaciaMatchCallHeader sDrakeTextScripts sDrakeMatchCallHeader sWallaceTextScripts sWallaceMatchCallHeader sMatchCallHeaders sMatchCallGetEnabledFuncs sMatchCallGetMapSecFuncs sMatchCall_IsRematchableFunctions sMatchCall_HasCheckPageFunctions sMatchCall_GetRematchTableIdxFunctions sMatchCall_GetMessageFunctions sMatchCall_GetNameAndDescFunctions sCheckPageOverrides
 
 /// `match_call_t`
-#[repr(C)]
+#[repr(transparent)]
 #[derive(Clone, Copy)]
-pub union match_call_t {
-    pub common: *mut MatchCallStructCommon,
-    pub npc: *mut MatchCallStructNPC,
-    pub trainer: *mut MatchCallStructTrainer,
-    pub wally: *mut MatchCallWally,
-    pub birch: *mut MatchCallBirch,
-    pub rival: *mut MatchCallRival,
-    pub leader: *mut MatchCallStructTrainer,
+pub struct match_call_t(crate::global::Link<u8>);
+
+#[allow(non_snake_case)]
+impl match_call_t {
+    #[inline(always)]
+    pub fn common(self) -> crate::global::Link<MatchCallStructCommon> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn npc(self) -> crate::global::Link<MatchCallStructNPC> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn trainer(self) -> crate::global::Link<MatchCallStructTrainer> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn wally(self) -> crate::global::Link<MatchCallWally> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn birch(self) -> crate::global::Link<MatchCallBirch> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn rival(self) -> crate::global::Link<MatchCallRival> {
+        self.0.cast()
+    }
+    #[inline(always)]
+    pub fn leader(self) -> crate::global::Link<MatchCallStructTrainer> {
+        self.0.cast()
+    }
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for match_call_t {}
 
 unsafe impl Sync for match_call_t {}
 
@@ -53,10 +79,13 @@ unsafe impl Sync for match_call_t {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MatchCallTextDataStruct {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub availabilityFlag: u16,
     pub flagToSetOnCompletion: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallTextDataStruct {}
 
 unsafe impl Sync for MatchCallTextDataStruct {}
 
@@ -67,8 +96,11 @@ pub struct MatchCallCheckPageOverride {
     pub idx: u16,
     pub facilityClass: u16,
     pub flag: u32,
-    pub flavorTexts: CArray<*mut u8, 4>,
+    pub flavorTexts: CArray<crate::global::Link<u8>, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallCheckPageOverride {}
 
 unsafe impl Sync for MatchCallCheckPageOverride {}
 
@@ -81,6 +113,9 @@ pub struct MatchCallStructCommon {
     pub flag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallStructCommon {}
+
 unsafe impl Sync for MatchCallStructCommon {}
 
 /// `struct MatchCallStructNPC`
@@ -90,10 +125,13 @@ pub struct MatchCallStructNPC {
     pub r#type: u8,
     pub mapSec: u8,
     pub flag: u16,
-    pub desc: *mut u8,
-    pub name: *mut u8,
-    pub textData: *mut MatchCallTextDataStruct,
+    pub desc: crate::global::Link<u8>,
+    pub name: crate::global::Link<u8>,
+    pub textData: crate::global::Link<MatchCallTextDataStruct>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallStructNPC {}
 
 unsafe impl Sync for MatchCallStructNPC {}
 
@@ -105,10 +143,13 @@ pub struct MatchCallStructTrainer {
     pub mapSec: u8,
     pub flag: u16,
     pub rematchTableIdx: u16,
-    pub desc: *mut u8,
-    pub name: *mut u8,
-    pub textData: *mut MatchCallTextDataStruct,
+    pub desc: crate::global::Link<u8>,
+    pub name: crate::global::Link<u8>,
+    pub textData: crate::global::Link<MatchCallTextDataStruct>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallStructTrainer {}
 
 unsafe impl Sync for MatchCallStructTrainer {}
 
@@ -120,10 +161,13 @@ pub struct MatchCallWally {
     pub mapSec: u8,
     pub flag: u16,
     pub rematchTableIdx: u16,
-    pub desc: *mut u8,
-    pub textData: *mut MatchCallTextDataStruct,
-    pub locationData: *mut MatchCallLocationOverride,
+    pub desc: crate::global::Link<u8>,
+    pub textData: crate::global::Link<MatchCallTextDataStruct>,
+    pub locationData: crate::global::Link<MatchCallLocationOverride>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallWally {}
 
 unsafe impl Sync for MatchCallWally {}
 
@@ -134,9 +178,12 @@ pub struct MatchCallBirch {
     pub r#type: u8,
     pub mapSec: u8,
     pub flag: u16,
-    pub desc: *mut u8,
-    pub name: *mut u8,
+    pub desc: crate::global::Link<u8>,
+    pub name: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallBirch {}
 
 unsafe impl Sync for MatchCallBirch {}
 
@@ -147,10 +194,13 @@ pub struct MatchCallRival {
     pub r#type: u8,
     pub playerGender: u8,
     pub flag: u16,
-    pub desc: *mut u8,
-    pub name: *mut u8,
-    pub textData: *mut MatchCallTextDataStruct,
+    pub desc: crate::global::Link<u8>,
+    pub name: crate::global::Link<u8>,
+    pub textData: crate::global::Link<MatchCallTextDataStruct>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallRival {}
 
 unsafe impl Sync for MatchCallRival {}
 
@@ -161,6 +211,9 @@ pub struct MatchCallLocationOverride {
     pub flag: u16,
     pub mapSec: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MatchCallLocationOverride {}
 
 unsafe impl Sync for MatchCallLocationOverride {}
 
@@ -234,36 +287,46 @@ const REMATCH_CALL_START: u16 = 65534;
 
 static sCheckPageOverrides: Table<CArray<MatchCallCheckPageOverride, 4>> =
     Table((&raw const crate::data::pokenav_match_call_data::sCheckPageOverrides).cast());
-static sMatchCallGetEnabledFuncs: Table<CArray<Option<unsafe fn(match_call_t) -> u32>, 5>> =
+static sMatchCallGetEnabledFuncs: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
     Table((&raw const crate::data::pokenav_match_call_data::sMatchCallGetEnabledFuncs).cast());
-static sMatchCallGetMapSecFuncs: Table<CArray<Option<unsafe fn(match_call_t) -> u8>, 5>> =
+static sMatchCallGetMapSecFuncs: Table<CArray<Option<fn(match_call_t) -> u8>, 5>> =
     Table((&raw const crate::data::pokenav_match_call_data::sMatchCallGetMapSecFuncs).cast());
 static sMatchCallHeaders: Table<CArray<match_call_t, 21>> =
     Table((&raw const crate::data::pokenav_match_call_data::sMatchCallHeaders).cast());
-static sMatchCall_GetMessageFunctions: Table<CArray<Option<unsafe fn(match_call_t, *mut u8)>, 5>> =
-    Table((&raw const crate::data::pokenav_match_call_data::sMatchCall_GetMessageFunctions).cast());
+static sMatchCall_GetMessageFunctions: Table<
+    CArray<Option<fn(match_call_t, crate::global::Link<u8>)>, 5>,
+> = Table((&raw const crate::data::pokenav_match_call_data::sMatchCall_GetMessageFunctions).cast());
 static sMatchCall_GetNameAndDescFunctions: Table<
-    CArray<Option<unsafe fn(match_call_t, *mut *mut u8, *mut *mut u8)>, 5>,
+    CArray<
+        Option<
+            fn(
+                match_call_t,
+                crate::global::Link<crate::global::Link<u8>>,
+                crate::global::Link<crate::global::Link<u8>>,
+            ),
+        >,
+        5,
+    >,
 > = Table(
     (&raw const crate::data::pokenav_match_call_data::sMatchCall_GetNameAndDescFunctions).cast(),
 );
-static sMatchCall_GetRematchTableIdxFunctions: Table<
-    CArray<Option<unsafe fn(match_call_t) -> u32>, 5>,
-> = Table(
-    (&raw const crate::data::pokenav_match_call_data::sMatchCall_GetRematchTableIdxFunctions)
-        .cast(),
+static sMatchCall_GetRematchTableIdxFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
+    Table(
+        (&raw const crate::data::pokenav_match_call_data::sMatchCall_GetRematchTableIdxFunctions)
+            .cast(),
+    );
+static sMatchCall_HasCheckPageFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> = Table(
+    (&raw const crate::data::pokenav_match_call_data::sMatchCall_HasCheckPageFunctions).cast(),
 );
-static sMatchCall_HasCheckPageFunctions: Table<CArray<Option<unsafe fn(match_call_t) -> u32>, 5>> =
-    Table(
-        (&raw const crate::data::pokenav_match_call_data::sMatchCall_HasCheckPageFunctions).cast(),
-    );
-static sMatchCall_IsRematchableFunctions: Table<CArray<Option<unsafe fn(match_call_t) -> u32>, 5>> =
-    Table(
-        (&raw const crate::data::pokenav_match_call_data::sMatchCall_IsRematchableFunctions).cast(),
-    );
+static sMatchCall_IsRematchableFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> = Table(
+    (&raw const crate::data::pokenav_match_call_data::sMatchCall_IsRematchableFunctions).cast(),
+);
 
-unsafe fn MatchCallGetFunctionIndex(matchCall: match_call_t) -> u32 {
-    match (*matchCall.common).r#type {
+fn MatchCallGetFunctionIndex(matchCall: match_call_t) -> u32 {
+    match {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.common()).r#type
+    } {
         MC_TYPE_TRAINER | MC_TYPE_LEADER => {
             return 1;
         }
@@ -285,15 +348,16 @@ unsafe fn MatchCallGetFunctionIndex(matchCall: match_call_t) -> u32 {
         0
     }
 }
-pub unsafe fn GetTrainerIdxByRematchIdx(rematchIdx: u32) -> u32 {
-    (*(&raw const crate::data::battle_setup::gRematchTable).cast::<CArray<RematchTrainer, 78>>())
+pub fn GetTrainerIdxByRematchIdx(rematchIdx: u32) -> u32 {
+    (*crate::c::view::<CArray<RematchTrainer, 78>, _>(&crate::data::battle_setup::gRematchTable))
         [rematchIdx]
         .trainerIds[0] as u32
 }
-pub unsafe fn GetRematchIdxByTrainerIdx(trainerIdx: i32) -> i32 {
+pub fn GetRematchIdxByTrainerIdx(trainerIdx: i32) -> i32 {
     for rematchIdx in 0..REMATCH_TABLE_ENTRIES {
-        if (*(&raw const crate::data::battle_setup::gRematchTable)
-            .cast::<CArray<RematchTrainer, 78>>())[rematchIdx]
+        if (*crate::c::view::<CArray<RematchTrainer, 78>, _>(
+            &crate::data::battle_setup::gRematchTable,
+        ))[rematchIdx]
             .trainerIds[0] as i32
             == trainerIdx
         {
@@ -302,67 +366,113 @@ pub unsafe fn GetRematchIdxByTrainerIdx(trainerIdx: i32) -> i32 {
     }
     -1
 }
-pub unsafe fn MatchCall_GetEnabled(idx: u32) -> u32 {
+pub fn MatchCall_GetEnabled(idx: u32) -> u32 {
     if idx >= 21 {
         return FALSE as u32;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCallGetEnabledFuncs[i].unwrap_unchecked()(matchCall)
+    sMatchCallGetEnabledFuncs[i].unwrap_or_else(|| crate::c::missing())(matchCall)
 }
-pub(crate) unsafe fn MatchCall_GetEnabled_NPC(matchCall: match_call_t) -> u32 {
-    if (*matchCall.npc).flag == 0xFFFF {
+pub(crate) fn MatchCall_GetEnabled_NPC(matchCall: match_call_t) -> u32 {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.npc()).flag
+    } == 0xFFFF
+    {
         return TRUE as u32;
     }
-    FlagGet((*matchCall.npc).flag) as u32
+    FlagGet({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.npc()).flag
+    }) as u32
 }
-pub(crate) unsafe fn MatchCall_GetEnabled_Trainer(matchCall: match_call_t) -> u32 {
-    if (*matchCall.trainer).flag == 0xFFFF {
+pub(crate) fn MatchCall_GetEnabled_Trainer(matchCall: match_call_t) -> u32 {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.trainer()).flag
+    } == 0xFFFF
+    {
         return TRUE as u32;
     }
-    FlagGet((*matchCall.trainer).flag) as u32
+    FlagGet({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.trainer()).flag
+    }) as u32
 }
-pub(crate) unsafe fn MatchCall_GetEnabled_Wally(matchCall: match_call_t) -> u32 {
-    if (*matchCall.wally).flag == 0xFFFF {
+pub(crate) fn MatchCall_GetEnabled_Wally(matchCall: match_call_t) -> u32 {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.wally()).flag
+    } == 0xFFFF
+    {
         return TRUE as u32;
     }
-    FlagGet((*matchCall.wally).flag) as u32
+    FlagGet({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.wally()).flag
+    }) as u32
 }
-pub(crate) unsafe fn MatchCall_GetEnabled_Rival(matchCall: match_call_t) -> u32 {
-    if (*matchCall.rival).playerGender != (*crate::gl!(gSaveBlock2Ptr)).playerGender {
+pub(crate) fn MatchCall_GetEnabled_Rival(matchCall: match_call_t) -> u32 {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.rival()).playerGender
+    } != crate::gl!((crate::save_blocks::save2()).playerGender)
+    {
         return FALSE as u32;
     }
-    if (*matchCall.rival).flag == 0xFFFF {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.rival()).flag
+    } == 0xFFFF
+    {
         return TRUE as u32;
     }
-    FlagGet((*matchCall.rival).flag) as u32
+    FlagGet({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.rival()).flag
+    }) as u32
 }
-pub(crate) unsafe fn MatchCall_GetEnabled_Birch(matchCall: match_call_t) -> u32 {
-    FlagGet((*matchCall.birch).flag) as u32
+pub(crate) fn MatchCall_GetEnabled_Birch(matchCall: match_call_t) -> u32 {
+    FlagGet({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.birch()).flag
+    }) as u32
 }
-pub unsafe fn MatchCall_GetMapSec(idx: u32) -> u8 {
+pub fn MatchCall_GetMapSec(idx: u32) -> u8 {
     if idx >= 21 {
         return 0;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCallGetMapSecFuncs[i].unwrap_unchecked()(matchCall)
+    sMatchCallGetMapSecFuncs[i].unwrap_or_else(|| crate::c::missing())(matchCall)
 }
-pub(crate) unsafe fn MatchCall_GetMapSec_NPC(matchCall: match_call_t) -> u8 {
-    (*matchCall.npc).mapSec
+pub(crate) fn MatchCall_GetMapSec_NPC(matchCall: match_call_t) -> u8 {
+    /* SAFETY: the game is the only user, as in C. */
+    (*matchCall.npc()).mapSec
 }
-pub(crate) unsafe fn MatchCall_GetMapSec_Trainer(matchCall: match_call_t) -> u8 {
-    (*matchCall.trainer).mapSec
+pub(crate) fn MatchCall_GetMapSec_Trainer(matchCall: match_call_t) -> u8 {
+    /* SAFETY: the game is the only user, as in C. */
+    (*matchCall.trainer()).mapSec
 }
-pub(crate) unsafe fn MatchCall_GetMapSec_Wally(matchCall: match_call_t) -> u8 {
+pub(crate) fn MatchCall_GetMapSec_Wally(matchCall: match_call_t) -> u8 {
     let mut i: i32 = 0;
-    while (*(*matchCall.wally).locationData.at(i)).flag != 0xFFFF {
-        if FlagGet((*(*matchCall.wally).locationData.at(i)).flag) == 0 {
+    while {
+        /* SAFETY: the game is the only user, as in C. */
+        (*(*matchCall.wally()).locationData.at(i)).flag
+    } != 0xFFFF
+    {
+        if FlagGet({
+            /* SAFETY: the game is the only user, as in C. */
+            (*(*matchCall.wally()).locationData.at(i)).flag
+        }) == 0
+        {
             break;
         }
         i += 1;
     }
-    (*(*matchCall.wally).locationData.at(i)).mapSec
+    /* SAFETY: the game is the only user, as in C. */
+    (*(*matchCall.wally()).locationData.at(i)).mapSec
 }
 pub(crate) fn MatchCall_GetMapSec_Rival(matchCall: match_call_t) -> u8 {
     MAPSEC_NONE as u8
@@ -370,29 +480,45 @@ pub(crate) fn MatchCall_GetMapSec_Rival(matchCall: match_call_t) -> u8 {
 pub(crate) fn MatchCall_GetMapSec_Birch(matchCall: match_call_t) -> u8 {
     MAPSEC_NONE as u8
 }
-pub unsafe fn MatchCall_IsRematchable(idx: u32) -> u32 {
+pub fn MatchCall_IsRematchable(idx: u32) -> u32 {
     if idx >= 21 {
         return 0;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCall_IsRematchableFunctions[i].unwrap_unchecked()(matchCall)
+    sMatchCall_IsRematchableFunctions[i].unwrap_or_else(|| crate::c::missing())(matchCall)
 }
 pub(crate) fn MatchCall_IsRematchable_NPC(matchCall: match_call_t) -> u32 {
     FALSE as u32
 }
-pub(crate) unsafe fn MatchCall_IsRematchable_Trainer(matchCall: match_call_t) -> u32 {
-    if (*matchCall.trainer).rematchTableIdx >= REMATCH_SIDNEY as u16 {
+pub(crate) fn MatchCall_IsRematchable_Trainer(matchCall: match_call_t) -> u32 {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.trainer()).rematchTableIdx
+    } >= REMATCH_SIDNEY as u16
+    {
         return FALSE as u32;
     }
-    (if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[(*matchCall.trainer).rematchTableIdx] != 0 {
+    (if crate::gl!(
+        (crate::save_blocks::save1()).trainerRematches[{
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.trainer()).rematchTableIdx
+        }]
+    ) != 0
+    {
         TRUE as i32
     } else {
         FALSE as i32
     }) as u32
 }
-pub(crate) unsafe fn MatchCall_IsRematchable_Wally(matchCall: match_call_t) -> u32 {
-    (if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[(*matchCall.wally).rematchTableIdx] != 0 {
+pub(crate) fn MatchCall_IsRematchable_Wally(matchCall: match_call_t) -> u32 {
+    (if crate::gl!(
+        (crate::save_blocks::save1()).trainerRematches[{
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.wally()).rematchTableIdx
+        }]
+    ) != 0
+    {
         TRUE as i32
     } else {
         FALSE as i32
@@ -404,13 +530,13 @@ pub(crate) fn MatchCall_IsRematchable_Rival(matchCall: match_call_t) -> u32 {
 pub(crate) fn MatchCall_IsRematchable_Birch(matchCall: match_call_t) -> u32 {
     FALSE as u32
 }
-pub unsafe fn MatchCall_HasCheckPage(idx: u32) -> u32 {
+pub fn MatchCall_HasCheckPage(idx: u32) -> u32 {
     if idx >= 21 {
         return FALSE as u32;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    if sMatchCall_HasCheckPageFunctions[i].unwrap_unchecked()(matchCall) != 0 {
+    if sMatchCall_HasCheckPageFunctions[i].unwrap_or_else(|| crate::c::missing())(matchCall) != 0 {
         return TRUE as u32;
     }
     for i in 0..4u32 {
@@ -435,22 +561,28 @@ pub(crate) fn MatchCall_HasCheckPage_Rival(matchCall: match_call_t) -> u32 {
 pub(crate) fn MatchCall_HasCheckPage_Birch(matchCall: match_call_t) -> u32 {
     FALSE as u32
 }
-pub unsafe fn MatchCall_GetRematchTableIdx(idx: u32) -> u32 {
+pub fn MatchCall_GetRematchTableIdx(idx: u32) -> u32 {
     if idx >= 21 {
         return REMATCH_TABLE_ENTRIES as u32;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCall_GetRematchTableIdxFunctions[i].unwrap_unchecked()(matchCall)
+    sMatchCall_GetRematchTableIdxFunctions[i].unwrap_or_else(|| crate::c::missing())(matchCall)
 }
 pub(crate) fn MatchCall_GetRematchTableIdx_NPC(matchCall: match_call_t) -> u32 {
     REMATCH_TABLE_ENTRIES as u32
 }
-pub(crate) unsafe fn MatchCall_GetRematchTableIdx_Trainer(matchCall: match_call_t) -> u32 {
-    (*matchCall.trainer).rematchTableIdx as u32
+pub(crate) fn MatchCall_GetRematchTableIdx_Trainer(matchCall: match_call_t) -> u32 {
+    ({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.trainer()).rematchTableIdx
+    }) as u32
 }
-pub(crate) unsafe fn MatchCall_GetRematchTableIdx_Wally(matchCall: match_call_t) -> u32 {
-    (*matchCall.wally).rematchTableIdx as u32
+pub(crate) fn MatchCall_GetRematchTableIdx_Wally(matchCall: match_call_t) -> u32 {
+    ({
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.wally()).rematchTableIdx
+    }) as u32
 }
 pub(crate) fn MatchCall_GetRematchTableIdx_Rival(matchCall: match_call_t) -> u32 {
     REMATCH_TABLE_ENTRIES as u32
@@ -458,38 +590,87 @@ pub(crate) fn MatchCall_GetRematchTableIdx_Rival(matchCall: match_call_t) -> u32
 pub(crate) fn MatchCall_GetRematchTableIdx_Birch(matchCall: match_call_t) -> u32 {
     REMATCH_TABLE_ENTRIES as u32
 }
-pub unsafe fn MatchCall_GetMessage(idx: u32, dest: *mut u8) {
+pub fn MatchCall_GetMessage(idx: u32, dest: crate::global::Link<u8>) {
     if idx >= 21 {
         return;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCall_GetMessageFunctions[i].unwrap_unchecked()(matchCall, dest);
+    sMatchCall_GetMessageFunctions[i].unwrap_or_else(|| crate::c::missing())(matchCall, dest);
 }
-pub(crate) unsafe fn MatchCall_GetMessage_NPC(matchCall: match_call_t, dest: *mut u8) {
-    MatchCall_BufferCallMessageText((*matchCall.npc).textData, dest);
+pub(crate) fn MatchCall_GetMessage_NPC(matchCall: match_call_t, dest: crate::global::Loan<'_, u8>) {
+    MatchCall_BufferCallMessageText(
+        {
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.npc()).textData
+        },
+        dest,
+    );
 }
-pub(crate) unsafe fn MatchCall_GetMessage_Trainer(matchCall: match_call_t, dest: *mut u8) {
-    if (*matchCall.common).r#type != MC_TYPE_LEADER {
-        MatchCall_BufferCallMessageText((*matchCall.trainer).textData, dest);
+pub(crate) fn MatchCall_GetMessage_Trainer(
+    matchCall: match_call_t,
+    dest: crate::global::Loan<'_, u8>,
+) {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.common()).r#type
+    } != MC_TYPE_LEADER
+    {
+        MatchCall_BufferCallMessageText(
+            {
+                /* SAFETY: the game is the only user, as in C. */
+                (*matchCall.trainer()).textData
+            },
+            dest,
+        );
     } else {
         MatchCall_BufferCallMessageTextByRematchTeam(
-            (*matchCall.leader).textData,
-            (*matchCall.leader).rematchTableIdx,
+            {
+                /* SAFETY: the game is the only user, as in C. */
+                (*matchCall.leader()).textData
+            },
+            {
+                /* SAFETY: the game is the only user, as in C. */
+                (*matchCall.leader()).rematchTableIdx
+            },
             dest,
         );
     }
 }
-pub(crate) unsafe fn MatchCall_GetMessage_Wally(matchCall: match_call_t, dest: *mut u8) {
-    MatchCall_BufferCallMessageText((*matchCall.wally).textData, dest);
+pub(crate) fn MatchCall_GetMessage_Wally(
+    matchCall: match_call_t,
+    dest: crate::global::Loan<'_, u8>,
+) {
+    MatchCall_BufferCallMessageText(
+        {
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.wally()).textData
+        },
+        dest,
+    );
 }
-pub(crate) unsafe fn MatchCall_GetMessage_Rival(matchCall: match_call_t, dest: *mut u8) {
-    MatchCall_BufferCallMessageText((*matchCall.rival).textData, dest);
+pub(crate) fn MatchCall_GetMessage_Rival(
+    matchCall: match_call_t,
+    dest: crate::global::Loan<'_, u8>,
+) {
+    MatchCall_BufferCallMessageText(
+        {
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.rival()).textData
+        },
+        dest,
+    );
 }
-pub(crate) unsafe fn MatchCall_GetMessage_Birch(matchCall: match_call_t, dest: *mut u8) {
+pub(crate) fn MatchCall_GetMessage_Birch(
+    matchCall: match_call_t,
+    dest: crate::global::Loan<'_, u8>,
+) {
     BufferPokedexRatingForMatchCall(dest);
 }
-unsafe fn MatchCall_BufferCallMessageText(textData: *mut MatchCallTextDataStruct, dest: *mut u8) {
+fn MatchCall_BufferCallMessageText(
+    textData: crate::global::Loan<'_, MatchCallTextDataStruct>,
+    dest: crate::global::Loan<'_, u8>,
+) {
     let mut i: u32 = 0;
     while !(*textData.at(i)).text.is_null() {
         i += 1;
@@ -506,12 +687,12 @@ unsafe fn MatchCall_BufferCallMessageText(textData: *mut MatchCallTextDataStruct
     if (*textData.at(i)).flagToSetOnCompletion != NO_FLAG_TO_SET {
         FlagSet((*textData.at(i)).flagToSetOnCompletion);
     }
-    StringExpandPlaceholders(dest, (*textData.at(i)).text);
+    StringExpandPlaceholders(dest, ((*textData.at(i)).text).rom());
 }
-unsafe fn MatchCall_BufferCallMessageTextByRematchTeam(
-    textData: *mut MatchCallTextDataStruct,
+fn MatchCall_BufferCallMessageTextByRematchTeam(
+    textData: crate::global::Loan<'_, MatchCallTextDataStruct>,
     idx: u16,
-    dest: *mut u8,
+    dest: crate::global::Loan<'_, u8>,
 ) {
     let mut i: u32 = 0;
     while !(*textData.at(i)).text.is_null() {
@@ -530,10 +711,10 @@ unsafe fn MatchCall_BufferCallMessageTextByRematchTeam(
         if (*textData.at(i)).flagToSetOnCompletion != NO_FLAG_TO_SET {
             FlagSet((*textData.at(i)).flagToSetOnCompletion);
         }
-        StringExpandPlaceholders(dest, (*textData.at(i)).text);
+        StringExpandPlaceholders(dest, ((*textData.at(i)).text).rom());
     } else {
         if FlagGet(FLAG_SYS_GAME_CLEAR) != 0 {
-            if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[idx] != 0 {
+            if crate::gl!((crate::save_blocks::save1()).trainerRematches[idx]) != 0 {
                 i += 2;
             } else if CountBattledRematchTeams(idx) >= 2 {
                 i += 3;
@@ -541,79 +722,131 @@ unsafe fn MatchCall_BufferCallMessageTextByRematchTeam(
                 i += 1;
             }
         }
-        StringExpandPlaceholders(dest, (*textData.at(i)).text);
+        StringExpandPlaceholders(dest, ((*textData.at(i)).text).rom());
     }
 }
-pub unsafe fn MatchCall_GetNameAndDesc(idx: u32, desc: *mut *mut u8, name: *mut *mut u8) {
+pub fn MatchCall_GetNameAndDesc(
+    idx: u32,
+    desc: crate::global::Link<crate::global::Link<u8>>,
+    name: crate::global::Link<crate::global::Link<u8>>,
+) {
     if idx >= 21 {
         return;
     }
     let matchCall: match_call_t = sMatchCallHeaders[idx];
     let i: u32 = MatchCallGetFunctionIndex(matchCall);
-    sMatchCall_GetNameAndDescFunctions[i].unwrap_unchecked()(matchCall, desc, name);
+    sMatchCall_GetNameAndDescFunctions[i].unwrap_or_else(|| crate::c::missing())(
+        matchCall, desc, name,
+    );
 }
-pub(crate) unsafe fn MatchCall_GetNameAndDesc_NPC(
+pub(crate) fn MatchCall_GetNameAndDesc_NPC(
     matchCall: match_call_t,
-    desc: *mut *mut u8,
-    name: *mut *mut u8,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
-    *desc = (*matchCall.npc).desc;
-    *name = (*matchCall.npc).name;
+    *desc = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.npc()).desc
+    };
+    *name = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.npc()).name
+    };
 }
-pub(crate) unsafe fn MatchCall_GetNameAndDesc_Trainer(
+pub(crate) fn MatchCall_GetNameAndDesc_Trainer(
     matchCall: match_call_t,
-    desc: *mut *mut u8,
-    name: *mut *mut u8,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
     let mut _matchCall: match_call_t = matchCall;
-    if (*_matchCall.trainer).name.is_null() {
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*_matchCall.trainer()).name.is_null()
+    } {
         MatchCall_GetNameAndDescByRematchIdx(
-            (*_matchCall.trainer).rematchTableIdx as u32,
+            {
+                /* SAFETY: the game is the only user, as in C. */
+                (*_matchCall.trainer()).rematchTableIdx
+            } as u32,
             desc,
             name,
         );
     } else {
-        *name = (*_matchCall.trainer).name;
+        *name = {
+            /* SAFETY: the game is the only user, as in C. */
+            (*_matchCall.trainer()).name
+        };
     }
-    *desc = (*_matchCall.trainer).desc;
+    *desc = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*_matchCall.trainer()).desc
+    };
 }
-pub(crate) unsafe fn MatchCall_GetNameAndDesc_Wally(
+pub(crate) fn MatchCall_GetNameAndDesc_Wally(
     matchCall: match_call_t,
-    desc: *mut *mut u8,
-    name: *mut *mut u8,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
-    MatchCall_GetNameAndDescByRematchIdx((*matchCall.wally).rematchTableIdx as u32, desc, name);
-    *desc = (*matchCall.wally).desc;
+    MatchCall_GetNameAndDescByRematchIdx(
+        {
+            /* SAFETY: the game is the only user, as in C. */
+            (*matchCall.wally()).rematchTableIdx
+        } as u32,
+        desc,
+        name,
+    );
+    *desc = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.wally()).desc
+    };
 }
-pub(crate) unsafe fn MatchCall_GetNameAndDesc_Rival(
+pub(crate) fn MatchCall_GetNameAndDesc_Rival(
     matchCall: match_call_t,
-    desc: *mut *mut u8,
-    name: *mut *mut u8,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
-    *desc = (*matchCall.rival).desc;
-    *name = (*matchCall.rival).name;
+    *desc = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.rival()).desc
+    };
+    *name = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.rival()).name
+    };
 }
-pub(crate) unsafe fn MatchCall_GetNameAndDesc_Birch(
+pub(crate) fn MatchCall_GetNameAndDesc_Birch(
     matchCall: match_call_t,
-    desc: *mut *mut u8,
-    name: *mut *mut u8,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
-    *desc = (*matchCall.birch).desc;
-    *name = (*matchCall.birch).name;
+    *desc = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.birch()).desc
+    };
+    *name = {
+        /* SAFETY: the game is the only user, as in C. */
+        (*matchCall.birch()).name
+    };
 }
-unsafe fn MatchCall_GetNameAndDescByRematchIdx(idx: u32, desc: *mut *mut u8, name: *mut *mut u8) {
-    let trainer: *mut Trainer = (*(&raw const crate::data::data_tables::gTrainers)
-        .cast::<CArray<Trainer, 0>>())
-    .as_ptr()
-    .cast_mut()
-    .at(GetTrainerIdxByRematchIdx(idx));
-    *desc = (*(&raw const crate::data::data_tables::gTrainerClassNames)
-        .cast::<CArray<CArray<u8, 13>, 0>>())[(*trainer).trainerClass]
-        .as_ptr()
-        .cast_mut();
-    *name = (*trainer).trainerName.as_mut_ptr();
+fn MatchCall_GetNameAndDescByRematchIdx(
+    idx: u32,
+    mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
+) {
+    let trainer: &crate::global::Global<Trainer> = crate::global::cell(
+        (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+            .as_ptr()
+            .cast_mut()
+            .at(GetTrainerIdxByRematchIdx(idx)),
+    );
+    *desc = crate::global::Link::first(
+        &(*crate::c::view::<CArray<CArray<u8, 13>, 0>, _>(
+            &crate::data::data_tables::gTrainerClassNames,
+        ))[crate::gl!(trainer.trainerClass)],
+    );
+    *name = crate::global::Loan::to(crate::gl!(&trainer.trainerName[0]));
 }
-pub unsafe fn MatchCall_GetOverrideFlavorText(idx: u32, offset: u32) -> *mut u8 {
+pub fn MatchCall_GetOverrideFlavorText(idx: u32, offset: u32) -> crate::global::Link<u8> {
     let mut i: u32 = 0;
     while i < 4 {
         if sCheckPageOverrides[i].idx as u32 == idx {
@@ -627,7 +860,7 @@ pub unsafe fn MatchCall_GetOverrideFlavorText(idx: u32, offset: u32) -> *mut u8 
         }
         i += 1;
     }
-    null_mut()
+    crate::global::Link::NULL
 }
 pub fn MatchCall_GetOverrideFacilityClass(idx: u32) -> i32 {
     for i in 0..4u32 {
@@ -637,7 +870,7 @@ pub fn MatchCall_GetOverrideFacilityClass(idx: u32) -> i32 {
     }
     -1
 }
-pub unsafe fn MatchCall_HasRematchId(idx: u32) -> u32 {
+pub fn MatchCall_HasRematchId(idx: u32) -> u32 {
     for i in 0..21i32 {
         let id: u32 = MatchCall_GetRematchTableIdx(i as u32);
         if id != REMATCH_TABLE_ENTRIES as u32 && id == idx {
@@ -647,8 +880,8 @@ pub unsafe fn MatchCall_HasRematchId(idx: u32) -> u32 {
     FALSE as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMatchCallRegisteredFlag() {
-    let index: i32 = GetRematchIdxByTrainerIdx(gSpecialVar_0x8004 as i32);
+pub fn SetMatchCallRegisteredFlag() {
+    let index: i32 = GetRematchIdxByTrainerIdx(gSpecialVar_0x8004.get() as i32);
     if index >= 0 {
         FlagSet(TRAINER_REGISTERED_FLAGS_START + index as u16);
     }

@@ -1,6 +1,7 @@
 //! The wall-mounted region map in Pokémon Centers: no zoom, A or B closes it.
 //! The fly map and the shared map code live in region_map.c.
 
+use crate::agb_main::SetVBlankCallback;
 use crate::bg::{InitBgsFromTemplates, ResetBgsAndClearDma3BusyFlags, ShowBg};
 use crate::ffi::{
     AddTextPrinterParameterized, BgTemplate, COPYWIN_FULL_MODE, DUMMY_WIN_TEMPLATE,
@@ -10,10 +11,21 @@ use crate::ffi::{
 use crate::gpu_regs::{SetGpuReg, SetGpuRegBits};
 use crate::international_string_util::GetStringCenterAlignXOffset;
 use crate::malloc::{Alloc, Free};
+use crate::menu::ClearScheduledBgCopiesToVram;
+use crate::menu::DoScheduledBgTilemapCopiesToVram;
+use crate::menu::ScheduleBgCopyTilemapToVram;
+use crate::palette::BeginNormalPaletteFade;
+use crate::palette::TransferPlttBuffer;
+use crate::palette::UpdatePaletteFade;
+use crate::region_map::CreateRegionMapCursor;
+use crate::region_map::CreateRegionMapPlayerIcon;
+use crate::region_map::DoRegionMapInputCallback;
+use crate::region_map::FreeRegionMapIconResources;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
     ResetSpriteData,
 };
+use crate::text::DeactivateAllTextPrinters;
 use crate::text_window::LoadUserWindowBorderGfx;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, InitWindows};
 
@@ -42,7 +54,8 @@ const RM_MAPSEC_TYPE: usize = 0x02;
 const RM_MAPSEC_NAME: usize = 0x04;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static HANDLER: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static HANDLER: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 static BG_TEMPLATES: [BgTemplate; 2] = [
     BgTemplate::new(0, 0, 31, 0, 0, 0, 0),
@@ -52,248 +65,304 @@ static BG_TEMPLATES: [BgTemplate; 2] = [
 static WINDOW_TEMPLATES: [WindowTemplate; 3] = [
     WindowTemplate {
         bg: 0,
-        tilemap_left: 17,
-        tilemap_top: 17,
+        tilemapLeft: 17,
+        tilemapTop: 17,
         width: 12,
         height: 2,
-        palette_num: 15,
-        base_block: 1,
+        paletteNum: 15,
+        baseBlock: 1,
     },
     WindowTemplate {
         bg: 0,
-        tilemap_left: 22,
-        tilemap_top: 1,
+        tilemapLeft: 22,
+        tilemapTop: 1,
         width: 7,
         height: 2,
-        palette_num: 15,
-        base_block: 25,
+        paletteNum: 15,
+        baseBlock: 25,
     },
     DUMMY_WIN_TEMPLATE,
 ];
 
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
-}
-/// `SetVBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetVBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetVBlankCallback(a0);
-    }
-}
-/// `BeginNormalPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn BeginNormalPaletteFade(a0: u32, a1: i8, a2: u8, a3: u8, a4: u16) -> u8 {
-    unsafe { crate::palette::BeginNormalPaletteFade(a0, a1, a2, a3, a4) }
-}
-/// `UpdatePaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn UpdatePaletteFade() -> u8 {
-    unsafe { crate::palette::UpdatePaletteFade() }
-}
-/// `TransferPlttBuffer` with this module's view of its types.
-#[inline]
-unsafe fn TransferPlttBuffer() {
-    unsafe {
-        crate::palette::TransferPlttBuffer();
-    }
-}
-/// `DeactivateAllTextPrinters` with this module's view of its types.
-#[inline]
-unsafe fn DeactivateAllTextPrinters() {
-    unsafe {
-        crate::text::DeactivateAllTextPrinters();
-    }
-}
-/// `ClearScheduledBgCopiesToVram` with this module's view of its types.
-#[inline]
-unsafe fn ClearScheduledBgCopiesToVram() {
-    unsafe {
-        crate::menu::ClearScheduledBgCopiesToVram();
-    }
-}
-/// `DoScheduledBgTilemapCopiesToVram` with this module's view of its types.
-#[inline]
-unsafe fn DoScheduledBgTilemapCopiesToVram() {
-    unsafe {
-        crate::menu::DoScheduledBgTilemapCopiesToVram();
-    }
-}
-/// `ScheduleBgCopyTilemapToVram` with this module's view of its types.
-#[inline]
-unsafe fn ScheduleBgCopyTilemapToVram(a0: u8) {
-    crate::menu::ScheduleBgCopyTilemapToVram(a0);
 }
 /// `InitRegionMap` with this module's view of its types.
 #[inline]
-unsafe fn InitRegionMap(a0: *mut u8, a1: u8) {
-    unsafe {
-        crate::region_map::InitRegionMap(a0 as _, a1);
-    }
-}
-/// `CreateRegionMapPlayerIcon` with this module's view of its types.
-#[inline]
-unsafe fn CreateRegionMapPlayerIcon(a0: u16, a1: u16) {
-    unsafe {
-        crate::region_map::CreateRegionMapPlayerIcon(a0, a1);
-    }
-}
-/// `CreateRegionMapCursor` with this module's view of its types.
-#[inline]
-unsafe fn CreateRegionMapCursor(a0: u16, a1: u16) {
-    unsafe {
-        crate::region_map::CreateRegionMapCursor(a0, a1);
-    }
-}
-/// `DoRegionMapInputCallback` with this module's view of its types.
-#[inline]
-unsafe fn DoRegionMapInputCallback() -> u8 {
-    unsafe { crate::region_map::DoRegionMapInputCallback() }
-}
-/// `FreeRegionMapIconResources` with this module's view of its types.
-#[inline]
-unsafe fn FreeRegionMapIconResources() {
-    unsafe {
-        crate::region_map::FreeRegionMapIconResources();
+fn InitRegionMap(a0: crate::global::Link<u8>, a1: u8) {
+    {
+        crate::region_map::InitRegionMap(a0.seen(), a1);
     }
 }
 
 #[inline]
-unsafe fn handler() -> *mut u8 {
-    unsafe { (crate::gl!(&raw HANDLER).cast_const()).read() }
+fn handler() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&HANDLER)).read()
 }
 
 #[inline]
-unsafe fn state() -> *mut u16 {
-    unsafe { handler().add(H_STATE).cast() }
+fn state() -> crate::global::Link<u16> {
+    handler().add(H_STATE).cast()
 }
 
-unsafe fn advance() {
-    let state = unsafe { state() };
-    unsafe { state.write(state.read().wrapping_add(1)) };
+fn advance() {
+    let state = { state() };
+    {
+        state.write(state.read().wrapping_add(1))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FieldInitRegionMap(callback: MainCallback) {
-    unsafe { SetVBlankCallback(None) };
-    let h = unsafe { Alloc(H_SIZE) };
-    unsafe { (crate::gl!(&raw HANDLER)).write(h) };
-    unsafe { state().write(0) };
-    unsafe { h.add(H_CALLBACK).cast::<MainCallback>().write(callback) };
-    unsafe { SetMainCallback2(init_region_map_registers) };
+pub fn FieldInitRegionMap(callback: MainCallback) {
+    {
+        SetVBlankCallback(None)
+    };
+    let h = { Alloc(H_SIZE) };
+    {
+        crate::global::Loan::to(crate::gl!(&HANDLER)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(h)
+        })
+    };
+    {
+        state().write(0)
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            h.add(H_CALLBACK).cast::<MainCallback>().write(callback)
+        }
+    };
+    {
+        SetMainCallback2(init_region_map_registers)
+    };
 }
 
-unsafe fn init_region_map_registers() {
+fn init_region_map_registers() {
     // DISPCNT, then BG0..BG3 HOFS/VOFS.
-    unsafe { SetGpuReg(REG_OFFSET_DISPCNT, 0) };
+    {
+        SetGpuReg(REG_OFFSET_DISPCNT, 0)
+    };
     for reg in (0x10..0x20).step_by(2) {
-        unsafe { SetGpuReg(reg, 0) };
+        {
+            SetGpuReg(reg, 0)
+        };
     }
-    unsafe { ResetSpriteData() };
-    unsafe { FreeAllSpritePalettes() };
-    unsafe { ResetBgsAndClearDma3BusyFlags(0) };
-    unsafe { InitBgsFromTemplates(1, BG_TEMPLATES.as_ptr().cast(), BG_TEMPLATES.len() as u8) };
-    unsafe { InitWindows(WINDOW_TEMPLATES.as_ptr()) };
-    unsafe { DeactivateAllTextPrinters() };
-    unsafe { LoadUserWindowBorderGfx(0, 0x27, 13 * 16) };
-    unsafe { ClearScheduledBgCopiesToVram() };
-    unsafe { SetMainCallback2(field_update_region_map_cb2) };
-    unsafe { SetVBlankCallback(Some(vblank_cb)) };
+    {
+        ResetSpriteData()
+    };
+    {
+        FreeAllSpritePalettes()
+    };
+    {
+        ResetBgsAndClearDma3BusyFlags(0)
+    };
+    InitBgsFromTemplates(
+        1,
+        crate::global::Rom::of(&BG_TEMPLATES).cast(),
+        BG_TEMPLATES.len() as u8,
+    );
+    {
+        InitWindows(crate::global::Rom::of(&WINDOW_TEMPLATES[0]))
+    };
+    {
+        DeactivateAllTextPrinters()
+    };
+    {
+        LoadUserWindowBorderGfx(0, 0x27, 13 * 16)
+    };
+    {
+        ClearScheduledBgCopiesToVram()
+    };
+    {
+        SetMainCallback2(field_update_region_map_cb2)
+    };
+    {
+        SetVBlankCallback(Some(vblank_cb))
+    };
 }
 
-unsafe fn vblank_cb() {
-    unsafe { LoadOam() };
-    unsafe { ProcessSpriteCopyRequests() };
-    unsafe { TransferPlttBuffer() };
+fn vblank_cb() {
+    {
+        LoadOam()
+    };
+    {
+        ProcessSpriteCopyRequests()
+    };
+    {
+        TransferPlttBuffer()
+    };
 }
 
-unsafe fn field_update_region_map_cb2() {
-    unsafe { field_update_region_map() };
-    unsafe { AnimateSprites() };
-    unsafe { BuildOamBuffer() };
-    unsafe { UpdatePaletteFade() };
-    unsafe { DoScheduledBgTilemapCopiesToVram() };
+fn field_update_region_map_cb2() {
+    {
+        field_update_region_map()
+    };
+    {
+        AnimateSprites()
+    };
+    {
+        BuildOamBuffer()
+    };
+    {
+        UpdatePaletteFade()
+    };
+    {
+        DoScheduledBgTilemapCopiesToVram()
+    };
 }
 
-unsafe fn field_update_region_map() {
-    let h = unsafe { handler() };
-    match unsafe { state().read() } {
+fn field_update_region_map() {
+    let h = { handler() };
+    match { state().read() } {
         0 => {
-            unsafe { InitRegionMap(h.add(H_REGION_MAP), 0) };
-            unsafe { CreateRegionMapPlayerIcon(TAG_PLAYER_ICON, TAG_PLAYER_ICON) };
-            unsafe { CreateRegionMapCursor(TAG_CURSOR, TAG_CURSOR) };
-            unsafe { advance() };
+            {
+                InitRegionMap(h.add(H_REGION_MAP), 0)
+            };
+            {
+                CreateRegionMapPlayerIcon(TAG_PLAYER_ICON, TAG_PLAYER_ICON)
+            };
+            {
+                CreateRegionMapCursor(TAG_CURSOR, TAG_CURSOR)
+            };
+            {
+                advance()
+            };
         }
         1 => {
-            unsafe { DrawStdFrameWithCustomTileAndPalette(WIN_TITLE, 0, 0x27, 0xd) };
-            let hoenn = &raw const (*(&raw const crate::data::strings::gText_Hoenn).cast::<u8>());
-            let offset =
-                unsafe { GetStringCenterAlignXOffset(i32::from(FONT_NORMAL), hoenn, 0x38) };
-            unsafe {
-                AddTextPrinterParameterized(WIN_TITLE, FONT_NORMAL, hoenn, offset as u8, 1, 0, None)
+            {
+                DrawStdFrameWithCustomTileAndPalette(WIN_TITLE, 0, 0x27, 0xd)
             };
-            unsafe { ScheduleBgCopyTilemapToVram(0) };
-            unsafe { DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, 0, 0x27, 0xd) };
-            unsafe { print_region_map_sec_name() };
-            unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK) };
-            unsafe { advance() };
+            let hoenn = &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Hoenn));
+            let offset = {
+                GetStringCenterAlignXOffset(
+                    i32::from(FONT_NORMAL),
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        crate::global::Rom::new(hoenn)
+                    },
+                    0x38,
+                )
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    AddTextPrinterParameterized(
+                        WIN_TITLE,
+                        FONT_NORMAL,
+                        hoenn,
+                        offset as u8,
+                        1,
+                        0,
+                        None,
+                    )
+                }
+            };
+            {
+                ScheduleBgCopyTilemapToVram(0)
+            };
+            {
+                DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, 0, 0x27, 0xd)
+            };
+            {
+                print_region_map_sec_name()
+            };
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)
+            };
+            {
+                advance()
+            };
         }
         2 => {
-            unsafe { SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON) };
-            unsafe { ShowBg(0) };
-            unsafe { ShowBg(2) };
-            unsafe { advance() };
+            {
+                SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON)
+            };
+            {
+                ShowBg(0)
+            };
+            {
+                ShowBg(2)
+            };
+            {
+                advance()
+            };
         }
         3 => {
-            if !unsafe { palette_fade_active() } {
-                unsafe { advance() };
+            if !{ palette_fade_active() } {
+                {
+                    advance()
+                };
             }
         }
-        4 => match unsafe { DoRegionMapInputCallback() } {
-            MAP_INPUT_MOVE_END => unsafe { print_region_map_sec_name() },
-            MAP_INPUT_A_BUTTON | MAP_INPUT_B_BUTTON => unsafe { advance() },
+        4 => match { DoRegionMapInputCallback() } {
+            MAP_INPUT_MOVE_END => print_region_map_sec_name(),
+            MAP_INPUT_A_BUTTON | MAP_INPUT_B_BUTTON => advance(),
             _ => {}
         },
         5 => {
-            unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK) };
-            unsafe { advance() };
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK)
+            };
+            {
+                advance()
+            };
         }
         6 => {
-            if !unsafe { palette_fade_active() } {
-                unsafe { FreeRegionMapIconResources() };
-                let callback = unsafe { h.add(H_CALLBACK).cast::<MainCallback>().read() };
-                unsafe { SetMainCallback2(callback) };
-                unsafe { Free(h) };
-                unsafe { (crate::gl!(&raw HANDLER)).write(core::ptr::null_mut()) };
-                unsafe { FreeAllWindowBuffers() };
+            if !{ palette_fade_active() } {
+                {
+                    FreeRegionMapIconResources()
+                };
+                let callback = { h.add(H_CALLBACK).cast::<MainCallback>().read() };
+                {
+                    SetMainCallback2(callback)
+                };
+                {
+                    Free(h.ptr())
+                };
+                {
+                    crate::global::Loan::to(crate::gl!(&HANDLER)).write(crate::global::Link::NULL)
+                };
+                {
+                    FreeAllWindowBuffers()
+                };
             }
         }
         _ => {}
     }
 }
 
-unsafe fn print_region_map_sec_name() {
-    let region_map = unsafe { handler().add(H_REGION_MAP) };
-    unsafe { FillWindowPixelBuffer(WIN_MAPSEC_NAME, 0x11) };
-    if unsafe { region_map.add(RM_MAPSEC_TYPE).read() } != MAPSECTYPE_NONE {
-        unsafe {
-            AddTextPrinterParameterized(
-                WIN_MAPSEC_NAME,
-                FONT_NORMAL,
-                region_map.add(RM_MAPSEC_NAME),
-                0,
-                1,
-                0,
-                None,
-            )
+fn print_region_map_sec_name() {
+    let region_map = { handler().add(H_REGION_MAP) };
+    {
+        FillWindowPixelBuffer(WIN_MAPSEC_NAME, 0x11)
+    };
+    if { region_map.add(RM_MAPSEC_TYPE).read() } != MAPSECTYPE_NONE {
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                AddTextPrinterParameterized(
+                    WIN_MAPSEC_NAME,
+                    FONT_NORMAL,
+                    region_map.add(RM_MAPSEC_NAME).ptr(),
+                    0,
+                    1,
+                    0,
+                    None,
+                )
+            }
         };
-        unsafe { ScheduleBgCopyTilemapToVram(WIN_MAPSEC_NAME) };
+        {
+            ScheduleBgCopyTilemapToVram(WIN_MAPSEC_NAME)
+        };
     } else {
-        unsafe { CopyWindowToVram(WIN_MAPSEC_NAME, COPYWIN_FULL_MODE) };
+        {
+            CopyWindowToVram(WIN_MAPSEC_NAME, COPYWIN_FULL_MODE)
+        };
     }
 }
 

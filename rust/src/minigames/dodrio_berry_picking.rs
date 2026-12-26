@@ -22,13 +22,17 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect,
     FillBgTilemapBufferRect_Palette0, IsDma3ManagerBusyWithBgCopy, ResetBgsAndClearDma3BusyFlags,
     ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -47,7 +51,6 @@ use crate::link_rfu_2::{ClearRecvCommands, Rfu_SendPacket, Rfu_SetLinkStandbyCal
 use crate::link_rfu_3::{
     CreateWirelessStatusIndicatorSprite, LoadWirelessStatusIndicatorSpriteGfx,
 };
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::m4aSongNumStop;
 use crate::menu::{
     AddTextPrinterParameterized2, AddTextPrinterParameterized3, DecompressAndCopyTileDataToVram,
@@ -67,6 +70,11 @@ use crate::sound::{
     FadeOutAndFadeInNewMapMusic, FadeOutAndPlayNewMapMusic, IsSEPlaying, PlayFanfareByFanfareNum,
     PlayNewMapMusic, PlaySE, StopMapMusic, WaitFanfare,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::DestroySpriteAndFreeResources;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -78,6 +86,7 @@ use crate::task::{DestroyTask, ResetTasks, RunTasks};
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx_, rbox_fill_rectangle};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers,
     PutWindowTilemap, RemoveWindow,
@@ -85,137 +94,102 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `DestroySpriteAndFreeResources` with this module's view of its types.
-#[inline]
-unsafe fn DestroySpriteAndFreeResources(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySpriteAndFreeResources(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `DynamicPlaceholderTextUtil_ExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_ExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe {
+fn DynamicPlaceholderTextUtil_ExpandPlaceholders(
+    a0: crate::global::Link<u8>,
+    a1: crate::global::Link<u8>,
+) -> crate::global::Link<u8> {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_ExpandPlaceholders(
-            a0 as _, a1 as _,
-        ) as *mut u8
+            a0 as _,
+            a1.rom().cast(),
+        )
+        .cast()
     }
 }
 /// `DynamicPlaceholderTextUtil_SetPlaceholderPtr` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: *mut u8) {
-    unsafe {
+fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: crate::global::Link<u8>) {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_SetPlaceholderPtr(
-            a0, a1 as _,
+            a0,
+            a1.rom().cast(),
         );
     }
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadBgTiles` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTiles(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTiles(a0, a1 as _, a2, a3) }
+fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTiles(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sState: usize = 0;
@@ -229,7 +203,7 @@ const sUnused3: usize = 4;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct DodrioGame {
-    pub exitCallback: Option<unsafe fn()>,
+    pub exitCallback: Option<fn()>,
     pub taskId: u8,
     _pad0: [u8; 3],
     pub playersReceived: u8,
@@ -309,6 +283,9 @@ pub struct DodrioGame {
     pub scoreResults: CArray<DodrioGame_ScoreResults, 5>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame {}
+
 unsafe impl Sync for DodrioGame {}
 
 /// `struct StatusBar`
@@ -321,6 +298,9 @@ pub struct StatusBar {
     pub spriteIds: CArray<u16, 10>,
     pub flashTimer: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for StatusBar {}
 
 unsafe impl Sync for StatusBar {}
 
@@ -343,8 +323,11 @@ pub struct DodrioGame_Gfx {
     pub cursorSelection: u8,
     _pad5: [u8; 3],
     pub playAgainState: u8,
-    pub func: Option<unsafe fn()>,
+    pub func: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_Gfx {}
 
 unsafe impl Sync for DodrioGame_Gfx {}
 
@@ -359,6 +342,9 @@ pub struct DodrioGame_Player {
     pub unused: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_Player {}
+
 unsafe impl Sync for DodrioGame_Player {}
 
 /// `struct DodrioGame_MonInfo`
@@ -367,6 +353,9 @@ unsafe impl Sync for DodrioGame_Player {}
 pub struct DodrioGame_MonInfo {
     pub isShiny: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_MonInfo {}
 
 unsafe impl Sync for DodrioGame_MonInfo {}
 
@@ -381,6 +370,9 @@ pub struct DodrioGame_PlayerCommData {
     pub missedBerry: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_PlayerCommData {}
+
 unsafe impl Sync for DodrioGame_PlayerCommData {}
 
 /// `struct DodrioGame_Berries`
@@ -390,6 +382,9 @@ pub struct DodrioGame_Berries {
     pub ids: CArray<u8, 11>,
     pub fallDist: CArray<u8, 11>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_Berries {}
 
 unsafe impl Sync for DodrioGame_Berries {}
 
@@ -401,6 +396,9 @@ pub struct DodrioGame_ScoreResults {
     pub score: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DodrioGame_ScoreResults {}
+
 unsafe impl Sync for DodrioGame_ScoreResults {}
 
 /// `struct ReadyToStartPacket`
@@ -411,6 +409,9 @@ pub struct ReadyToStartPacket {
     _pad0: [u8; 3],
     pub ready: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ReadyToStartPacket {}
 
 unsafe impl Sync for ReadyToStartPacket {}
 
@@ -431,6 +432,9 @@ pub struct GameStatePacket {
     bits_10: u8,
     bits_11: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for GameStatePacket {}
 
 impl GameStatePacket {
     #[inline(always)]
@@ -739,6 +743,9 @@ impl GameStatePacket {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for GameStatePacket {}
+
 unsafe impl Sync for GameStatePacket {}
 
 /// `struct PickStatePacket`
@@ -750,6 +757,9 @@ pub struct PickStatePacket {
     pub pickState: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PickStatePacket {}
+
 unsafe impl Sync for PickStatePacket {}
 
 /// `struct ReadyToEndPacket`
@@ -759,6 +769,9 @@ pub struct ReadyToEndPacket {
     pub id: u8,
     pub ready: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ReadyToEndPacket {}
 
 unsafe impl Sync for ReadyToEndPacket {}
 
@@ -770,6 +783,9 @@ pub struct WinCoords {
     pub top: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WinCoords {}
+
 unsafe impl Sync for WinCoords {}
 
 /// `__typeof__(sGfxFuncs[0])`
@@ -777,8 +793,11 @@ unsafe impl Sync for WinCoords {}
 #[derive(Clone, Copy)]
 pub struct sGfxFuncs_0_t {
     pub id: u8,
-    pub func: Option<unsafe fn()>,
+    pub func: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sGfxFuncs_0_t {}
 
 unsafe impl Sync for sGfxFuncs_0_t {}
 
@@ -996,13 +1015,13 @@ static moveDelays_0: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::dodrio_berry_picking::moveDelays_0).cast());
 static sActiveColumnMap: Table<CArray<CArray<CArray<u8, 11>, 5>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sActiveColumnMap).cast());
-static sAnims_Berry: Table<CArray<*mut AnimCmd, 9>> =
+static sAnims_Berry: Table<CArray<crate::global::Rom<AnimCmd>, 9>> =
     Table((&raw const crate::data::dodrio_berry_picking::sAnims_Berry).cast());
-static sAnims_Cloud: Table<CArray<*mut AnimCmd, 1>> =
+static sAnims_Cloud: Table<CArray<crate::global::Rom<AnimCmd>, 1>> =
     Table((&raw const crate::data::dodrio_berry_picking::sAnims_Cloud).cast());
-static sAnims_Dodrio: Table<CArray<*mut AnimCmd, 5>> =
+static sAnims_Dodrio: Table<CArray<crate::global::Rom<AnimCmd>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sAnims_Dodrio).cast());
-static sAnims_StatusBar: Table<CArray<*mut AnimCmd, 3>> =
+static sAnims_StatusBar: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
     Table((&raw const crate::data::dodrio_berry_picking::sAnims_StatusBar).cast());
 static sBerries_Gfx: Table<CArray<u32, 109>> =
     Table((&raw const crate::data::dodrio_berry_picking::sBerries_Gfx).cast());
@@ -1030,7 +1049,7 @@ static sCloud_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::dodrio_berry_picking::sCloud_Pal).cast());
 static sDebug_BerryResults: Table<CArray<CArray<u16, 4>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sDebug_BerryResults).cast());
-static sDebug_PlayerNames: Table<CArray<*mut u8, 5>> =
+static sDebug_PlayerNames: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sDebug_PlayerNames).cast());
 static sDifficultyThresholds: Table<CArray<u8, 7>> =
     Table((&raw const crate::data::dodrio_berry_picking::sDifficultyThresholds).cast());
@@ -1046,11 +1065,11 @@ static sDodrio_Gfx: Table<CArray<u32, 1159>> =
     Table((&raw const crate::data::dodrio_berry_picking::sDodrio_Gfx).cast());
 static sGfxFuncs: Table<CArray<sGfxFuncs_0_t, 10>> =
     Table((&raw const crate::data::dodrio_berry_picking::sGfxFuncs).cast());
-static sLeaderFuncs: Table<CArray<Option<unsafe fn()>, 12>> =
+static sLeaderFuncs: Table<CArray<Option<fn()>, 12>> =
     Table((&raw const crate::data::dodrio_berry_picking::sLeaderFuncs).cast());
-static sMemberFuncs: Table<CArray<Option<unsafe fn()>, 12>> =
+static sMemberFuncs: Table<CArray<Option<fn()>, 12>> =
     Table((&raw const crate::data::dodrio_berry_picking::sMemberFuncs).cast());
-static sNameWindowCoords: Table<CArray<*mut WinCoords, 5>> =
+static sNameWindowCoords: Table<CArray<crate::global::Link<WinCoords>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sNameWindowCoords).cast());
 static sOamData_16x16_Priority0: Table<OamData> =
     Table((&raw const crate::data::dodrio_berry_picking::sOamData_16x16_Priority0).cast());
@@ -1064,7 +1083,7 @@ static sPlayerIdAtColumn: Table<CArray<CArray<u8, 11>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sPlayerIdAtColumn).cast());
 static sPrizeBerryIds: Table<CArray<CArray<u8, 10>, 3>> =
     Table((&raw const crate::data::dodrio_berry_picking::sPrizeBerryIds).cast());
-static sRankingTexts: Table<CArray<*mut u8, 5>> =
+static sRankingTexts: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sRankingTexts).cast());
 static sRankingYCoords: Table<CArray<u16, 5>> =
     Table((&raw const crate::data::dodrio_berry_picking::sRankingYCoords).cast());
@@ -1074,7 +1093,7 @@ static sRecordNumYCoords: Table<CArray<CArray<u8, 2>, 3>> =
     Table((&raw const crate::data::dodrio_berry_picking::sRecordNumYCoords).cast());
 static sRecordTextYCoords: Table<CArray<CArray<u8, 2>, 3>> =
     Table((&raw const crate::data::dodrio_berry_picking::sRecordTextYCoords).cast());
-static sRecordsTexts: Table<CArray<*mut u8, 3>> =
+static sRecordsTexts: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::dodrio_berry_picking::sRecordsTexts).cast());
 static sResultsXCoords: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::dodrio_berry_picking::sResultsXCoords).cast());
@@ -1110,107 +1129,88 @@ static sWindowTemplates_Results: Table<CArray<WindowTemplate, 2>> =
     Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplates_Results).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sGame: crate::global::Global<*mut DodrioGame> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sGame: crate::global::Slot<DodrioGame> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sDodrioSpriteIds: crate::global::Global<CArray<*mut u16, 5>> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub(crate) static sDodrioSpriteIds: crate::global::Global<CArray<crate::global::Link<u16>, 5>> =
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sCloudSpriteIds: crate::global::Global<CArray<*mut u16, 2>> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub(crate) static sCloudSpriteIds: crate::global::Global<CArray<crate::global::Link<u16>, 2>> =
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sBerrySpriteIds: crate::global::Global<CArray<*mut u16, 11>> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub(crate) static sBerrySpriteIds: crate::global::Global<CArray<crate::global::Link<u16>, 11>> =
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sBerryIconSpriteIds: crate::global::Global<CArray<*mut u16, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub(crate) static sBerryIconSpriteIds: crate::global::Global<CArray<crate::global::Link<u16>, 4>> =
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sStatusBar: crate::global::Global<*mut StatusBar> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sStatusBar: crate::global::Slot<StatusBar> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sGfx: crate::global::Global<*mut DodrioGame_Gfx> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sGfx: crate::global::Slot<DodrioGame_Gfx> = crate::global::Slot::new();
 pub(crate) static sExitingGame: crate::global::Global<u32> = crate::global::Global::new(0);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 /// `GetWindowFrameTilesPal` with this module's view of its types.
 #[inline]
-unsafe fn GetWindowFrameTilesPal(a0: u8) -> *mut TilesPal {
-    unsafe { crate::text_window::GetWindowFrameTilesPal(a0) as *mut TilesPal }
+fn GetWindowFrameTilesPal(a0: u8) -> crate::global::Link<TilesPal> {
+    // SAFETY: a table in ROM.
+    crate::text_window::GetWindowFrameTilesPal(a0).link().cast()
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn StartDodrioBerryPicking(partyId: u16, exitCallback: Option<unsafe fn()>) {
+pub fn StartDodrioBerryPicking(partyId: u16, exitCallback: Option<fn()>) {
     sExitingGame.set(FALSE as u32);
     if gReceivedRemoteLinkPlayers.get() != 0
         && !({
-            crate::gl!(sGame = AllocZeroed(13104) as *mut DodrioGame);
-            crate::gl!(sGame)
+            sGame.alloc_zeroed(13104);
+            sGame.ptr()
         })
         .is_null()
     {
         ResetTasksAndSprites();
-        InitDodrioGame(crate::gl!(sGame));
-        (*crate::gl!(sGame)).exitCallback = exitCallback;
-        (*crate::gl!(sGame)).multiplayerId = GetMultiplayerId();
-        (*crate::gl!(sGame)).player =
-            (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId];
+        InitDodrioGame(sGame.r());
+        crate::gl!((sGame.r()).exitCallback = exitCallback);
+        crate::gl!((sGame.r()).multiplayerId = GetMultiplayerId());
+        crate::gl!(
+            (sGame.r()).player =
+                crate::gl!((sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)])
+        );
         InitMonInfo(
-            &raw mut (*crate::gl!(sGame)).monInfo[(*crate::gl!(sGame)).multiplayerId],
-            crate::gl!(&raw gPlayerParty[partyId]),
+            crate::gl!(&(sGame.r()).monInfo[crate::gl!((sGame.r()).multiplayerId)]),
+            crate::gl!(&gPlayerParty[partyId]),
         );
         CreateTask(Some(Task_StartDodrioGame), 1);
         SetMainCallback2(Some(CB2_DodrioGame));
         SetRandomPrize();
         GetActiveBerryColumns(
-            (*crate::gl!(sGame)).numPlayers,
-            &raw mut (*crate::gl!(sGame)).berryColStart,
-            &raw mut (*crate::gl!(sGame)).berryColEnd,
+            crate::gl!((sGame.r()).numPlayers),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).berryColStart)),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).berryColEnd)),
         );
         StopMapMusic();
         PlayNewMapMusic(MUS_RG_BERRY_PICK);
@@ -1218,81 +1218,87 @@ pub unsafe fn StartDodrioBerryPicking(partyId: u16, exitCallback: Option<unsafe 
         SetMainCallback2(exitCallback);
     }
 }
-unsafe fn ResetTasksAndSprites() {
+fn ResetTasksAndSprites() {
     ResetTasks();
     ResetSpriteData();
     FreeAllSpritePalettes();
 }
-unsafe fn InitDodrioGame(game: *mut DodrioGame) {
-    (*game).startState = 0;
-    (*game).state = 0;
-    (*game).timer = 0;
-    (*game).funcId = FUNC_INTRO;
-    (*game).prevFuncId = FUNC_INTRO;
-    (*game).startGame = FALSE as u32;
-    (*game).berriesFalling = FALSE as u32;
-    (*game).countdownEndDelay = 0;
-    (*game).numGraySquares = 0;
-    (*game).unused2 = 0;
-    (*game).allReadyToEnd = FALSE as u32;
+fn InitDodrioGame(game: &crate::global::Global<DodrioGame>) {
+    crate::gl!(game.startState = 0);
+    crate::gl!(game.state = 0);
+    crate::gl!(game.timer = 0);
+    crate::gl!(game.funcId = FUNC_INTRO);
+    crate::gl!(game.prevFuncId = FUNC_INTRO);
+    crate::gl!(game.startGame = FALSE as u32);
+    crate::gl!(game.berriesFalling = FALSE as u32);
+    crate::gl!(game.countdownEndDelay = 0);
+    crate::gl!(game.numGraySquares = 0);
+    crate::gl!(game.unused2 = 0);
+    crate::gl!(game.allReadyToEnd = FALSE as u32);
     for i in 0..4u8 {
-        (*game).pickStateQueue[i] = PICK_NONE;
+        crate::gl!(game.pickStateQueue[i] = PICK_NONE);
     }
     let mut i: u8 = 0;
     while i < MAX_RFU_PLAYERS as u8 {
-        (*game).inputState[i] = INPUTSTATE_NONE;
-        (*game).inputDelay[i] = 0;
-        (*game).berryResults[i][0] = 0;
-        (*game).berryResults[i][1] = 0;
-        (*game).berryResults[i][2] = 0;
-        (*game).berryResults[i][3] = 0;
-        (*game).berryResults[i][5] = 0;
-        (*game).playAgainStates[i] = PLAY_AGAIN_NONE;
-        (*game).readyToEnd[i] = FALSE as u32;
+        crate::gl!(game.inputState[i] = INPUTSTATE_NONE);
+        crate::gl!(game.inputDelay[i] = 0);
+        crate::gl!(game.berryResults[i][0] = 0);
+        crate::gl!(game.berryResults[i][1] = 0);
+        crate::gl!(game.berryResults[i][2] = 0);
+        crate::gl!(game.berryResults[i][3] = 0);
+        crate::gl!(game.berryResults[i][5] = 0);
+        crate::gl!(game.playAgainStates[i] = PLAY_AGAIN_NONE);
+        crate::gl!(game.readyToEnd[i] = FALSE as u32);
         i += 1;
     }
     for i in 0..NUM_BERRY_COLUMNS {
-        (*game).fallTimer[i] = 0;
-        (*game).newBerryTimer[i] = 0;
-        (*game).berryState[i] = BERRYSTATE_NONE;
-        (*game).playersAttemptingPick[i][0] = PLAYER_NONE;
-        (*game).playersAttemptingPick[i][1] = PLAYER_NONE;
+        crate::gl!(game.fallTimer[i] = 0);
+        crate::gl!(game.newBerryTimer[i] = 0);
+        crate::gl!(game.berryState[i] = BERRYSTATE_NONE);
+        crate::gl!(game.playersAttemptingPick[i][0] = PLAYER_NONE);
+        crate::gl!(game.playersAttemptingPick[i][1] = PLAYER_NONE);
     }
-    (*game).isLeader = (if GetMultiplayerId() == 0 {
-        TRUE as i32
-    } else {
-        0
-    }) as u8;
-    (*game).numPlayers = GetLinkPlayerCount();
-    (*game).posToPlayerId[0] = GetMultiplayerId();
+    crate::gl!(
+        game.isLeader = (if GetMultiplayerId() == 0 {
+            TRUE as i32
+        } else {
+            0
+        }) as u8
+    );
+    crate::gl!(game.numPlayers = GetLinkPlayerCount());
+    crate::gl!(game.posToPlayerId[0] = GetMultiplayerId());
     i = 1;
-    while i < (*game).numPlayers {
-        (*game).posToPlayerId[i] = (*game).posToPlayerId[i as i32 - 1] + 1;
-        if (*game).posToPlayerId[i] as i32 > (*game).numPlayers as i32 - 1 {
-            (*game).posToPlayerId[i] =
-                rem_i32((*game).posToPlayerId[i] as i32, (*game).numPlayers as i32) as u8;
+    while i < crate::gl!(game.numPlayers) {
+        crate::gl!(game.posToPlayerId[i] = crate::gl!(game.posToPlayerId[i as i32 - 1]) + 1);
+        if crate::gl!(game.posToPlayerId[i]) as i32 > crate::gl!(game.numPlayers) as i32 - 1 {
+            crate::gl!(
+                game.posToPlayerId[i] = rem_i32(
+                    crate::gl!(game.posToPlayerId[i]) as i32,
+                    crate::gl!(game.numPlayers) as i32
+                ) as u8
+            );
         }
         i += 1;
     }
 }
-pub(crate) unsafe fn Task_StartDodrioGame(taskId: u8) {
+pub(crate) fn Task_StartDodrioGame(taskId: u8) {
     let mut numPlayers: u8 = 0;
-    match (*crate::gl!(sGame)).startState {
+    match crate::gl!((sGame.r()).startState) {
         0 => {
             SetVBlankCallback(None);
             CreateTask_(Some(Task_CommunicateMonInfo), 4);
-            (*crate::gl!(sGame)).startState += 1;
+            crate::gl!((sGame.r()).startState += 1);
         }
         1 => {
             if FuncIsActiveTask(Some(Task_CommunicateMonInfo)) == 0 {
-                InitGameGfx(&raw mut (*crate::gl!(sGame)).gfx);
-                (*crate::gl!(sGame)).startState += 1;
+                InitGameGfx(crate::gl!(&(sGame.r()).gfx));
+                crate::gl!((sGame.r()).startState += 1);
             }
         }
         2 => {
             if IsGfxFuncActive() == 0 {
                 Rfu_SetLinkStandbyCallback();
-                (*crate::gl!(sGame)).startState += 1;
+                crate::gl!((sGame.r()).startState += 1);
             }
         }
         3 => {
@@ -1301,40 +1307,40 @@ pub(crate) unsafe fn Task_StartDodrioGame(taskId: u8) {
                     LoadWirelessStatusIndicatorSpriteGfx();
                     CreateWirelessStatusIndicatorSprite(0, 0);
                 }
-                (*crate::gl!(sGame)).startState += 1;
+                crate::gl!((sGame.r()).startState += 1);
             }
         }
         4 => {
-            numPlayers = (*crate::gl!(sGame)).numPlayers;
+            numPlayers = crate::gl!((sGame.r()).numPlayers);
             LoadDodrioGfx();
             for i in 0..numPlayers {
                 CreateDodrioSprite(
-                    &raw mut (*crate::gl!(sGame)).monInfo[(*crate::gl!(sGame)).posToPlayerId[i]],
+                    crate::gl!(&(sGame.r()).monInfo[crate::gl!((sGame.r()).posToPlayerId[i])]),
                     i,
-                    (*crate::gl!(sGame)).posToPlayerId[i],
-                    (*crate::gl!(sGame)).numPlayers,
+                    crate::gl!((sGame.r()).posToPlayerId[i]),
+                    crate::gl!((sGame.r()).numPlayers),
                 );
             }
-            SetAllDodrioInvisibility(FALSE, (*crate::gl!(sGame)).numPlayers);
-            (*crate::gl!(sGame)).startState += 1;
+            SetAllDodrioInvisibility(FALSE, crate::gl!((sGame.r()).numPlayers));
+            crate::gl!((sGame.r()).startState += 1);
         }
         5 => {
             LoadBerryGfx();
             CreateBerrySprites();
             CreateCloudSprites();
             CreateStatusBarSprites();
-            (*crate::gl!(sGame)).startState += 1;
+            crate::gl!((sGame.r()).startState += 1);
         }
         6 => {
             BlendPalettes(PALETTES_ALL, 0x10, 0x00);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
             SetVBlankCallback(Some(VBlankCB_DodrioGame));
-            (*crate::gl!(sGame)).startState += 1;
+            crate::gl!((sGame.r()).startState += 1);
         }
         7 => {
             UpdatePaletteFade();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sGame)).startState += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sGame.r()).startState += 1);
             }
         }
         _ => {
@@ -1343,28 +1349,28 @@ pub(crate) unsafe fn Task_StartDodrioGame(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_DodrioGame_Leader(taskId: u8) {
+pub(crate) fn Task_DodrioGame_Leader(taskId: u8) {
     RecvLinkData_Leader();
-    sLeaderFuncs[(*crate::gl!(sGame)).funcId].unwrap_unchecked()();
+    sLeaderFuncs[crate::gl!((sGame.r()).funcId)].unwrap_or_else(|| crate::c::missing())();
     if sExitingGame.get() == 0 {
         UpdateGame_Leader();
     }
     SendLinkData_Leader();
 }
-pub(crate) unsafe fn Task_DodrioGame_Member(taskId: u8) {
+pub(crate) fn Task_DodrioGame_Member(taskId: u8) {
     RecvLinkData_Member();
-    sMemberFuncs[(*crate::gl!(sGame)).funcId].unwrap_unchecked()();
+    sMemberFuncs[crate::gl!((sGame.r()).funcId)].unwrap_or_else(|| crate::c::missing())();
     if sExitingGame.get() == 0 {
         UpdateGame_Member();
     }
     SendLinkData_Member();
 }
-pub(crate) unsafe fn DoGameIntro() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn DoGameIntro() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             StartDodrioIntroAnim(1);
             SetGfxFuncById(GFXFUNC_SHOW_NAMES);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 if IsGfxFuncActive() == 0 => {
             SetGameFunc(FUNC_INIT_COUNTDOWN);
@@ -1372,47 +1378,47 @@ pub(crate) unsafe fn DoGameIntro() {
         _ => {}
     }
 }
-pub(crate) unsafe fn InitCountdown() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn InitCountdown() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             InitFirstWaveOfBerries();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         _ => {
-            (*crate::gl!(sGame)).startCountdown = TRUE as u32;
+            crate::gl!((sGame.r()).startCountdown = TRUE as u32);
             SetGameFunc(FUNC_COUNTDOWN);
         }
     }
 }
-pub(crate) unsafe fn DoCountdown() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn DoCountdown() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             StartMinigameCountdown(GFXTAG_COUNTDOWN, PALTAG_COUNTDOWN, 120, 80, 0);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             Rfu_SetLinkStandbyCallback();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         2 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sGame)).state += 1;
-                (*crate::gl!(sGame)).countdownEndDelay = 0;
+                crate::gl!((sGame.r()).state += 1);
+                crate::gl!((sGame.r()).countdownEndDelay = 0);
             }
         }
         3 => {
             if IsMinigameCountdownRunning() == 0 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         4 => {
             if ({
-                (*crate::gl!(sGame)).countdownEndDelay += 1;
-                (*crate::gl!(sGame)).countdownEndDelay
+                crate::gl!((sGame.r()).countdownEndDelay += 1);
+                crate::gl!((sGame.r()).countdownEndDelay)
             }) > 5
             {
                 Rfu_SetLinkStandbyCallback();
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         5 if IsLinkTaskFinished() != 0 => {
@@ -1421,36 +1427,42 @@ pub(crate) unsafe fn DoCountdown() {
         _ => {}
     }
 }
-pub(crate) unsafe fn WaitGameStart() {
-    if (*crate::gl!(sGame)).state == 0 && (*crate::gl!(sGame)).startGame != 0 {
+pub(crate) fn WaitGameStart() {
+    if crate::gl!((sGame.r()).state) == 0 && crate::gl!((sGame.r()).startGame) != 0 {
         SetGameFunc(FUNC_PLAY_GAME);
     }
 }
-pub(crate) unsafe fn PlayGame_Leader() {
-    if (*crate::gl!(sGame)).state == 0 {
-        if (*crate::gl!(sGame)).numGraySquares < NUM_STATUS_SQUARES {
-            if (*crate::gl!(sGame)).inputState[0] == INPUTSTATE_NONE {
+pub(crate) fn PlayGame_Leader() {
+    if crate::gl!((sGame.r()).state) == 0 {
+        if crate::gl!((sGame.r()).numGraySquares) < NUM_STATUS_SQUARES {
+            if crate::gl!((sGame.r()).inputState[0]) == INPUTSTATE_NONE {
                 if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-                    if (*crate::gl!(sGame)).players[0].comm.pickState == PICK_NONE {
-                        (*crate::gl!(sGame)).players[0].comm.ateBerry = 0;
-                        (*crate::gl!(sGame)).players[0].comm.pickState =
-                            UpdatePickStateQueue(PICK_MIDDLE);
+                    if crate::gl!((sGame.r()).players[0].comm.pickState) == PICK_NONE {
+                        crate::gl!((sGame.r()).players[0].comm.ateBerry = 0);
+                        crate::gl!(
+                            (sGame.r()).players[0].comm.pickState =
+                                UpdatePickStateQueue(PICK_MIDDLE)
+                        );
                     }
                 } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
-                    if (*crate::gl!(sGame)).players[0].comm.pickState == PICK_NONE {
-                        (*crate::gl!(sGame)).players[0].comm.ateBerry = 0;
-                        (*crate::gl!(sGame)).players[0].comm.pickState =
-                            UpdatePickStateQueue(PICK_RIGHT);
+                    if crate::gl!((sGame.r()).players[0].comm.pickState) == PICK_NONE {
+                        crate::gl!((sGame.r()).players[0].comm.ateBerry = 0);
+                        crate::gl!(
+                            (sGame.r()).players[0].comm.pickState =
+                                UpdatePickStateQueue(PICK_RIGHT)
+                        );
                     }
                 } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
-                    if (*crate::gl!(sGame)).players[0].comm.pickState == PICK_NONE {
-                        (*crate::gl!(sGame)).players[0].comm.ateBerry = 0;
-                        (*crate::gl!(sGame)).players[0].comm.pickState =
-                            UpdatePickStateQueue(PICK_LEFT);
+                    if crate::gl!((sGame.r()).players[0].comm.pickState) == PICK_NONE {
+                        crate::gl!((sGame.r()).players[0].comm.ateBerry = 0);
+                        crate::gl!(
+                            (sGame.r()).players[0].comm.pickState = UpdatePickStateQueue(PICK_LEFT)
+                        );
                     }
                 } else {
-                    (*crate::gl!(sGame)).players[0].comm.pickState =
-                        UpdatePickStateQueue(PICK_NONE);
+                    crate::gl!(
+                        (sGame.r()).players[0].comm.pickState = UpdatePickStateQueue(PICK_NONE)
+                    );
                 }
             }
         } else {
@@ -1460,41 +1472,44 @@ pub(crate) unsafe fn PlayGame_Leader() {
         HandleSound_Leader();
     }
 }
-pub(crate) unsafe fn PlayGame_Member() {
-    if (*crate::gl!(sGame)).numGraySquares < NUM_STATUS_SQUARES {
+pub(crate) fn PlayGame_Member() {
+    if crate::gl!((sGame.r()).numGraySquares) < NUM_STATUS_SQUARES {
         if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-            if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState
-                == PICK_NONE
+            if crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState
+            ) == PICK_NONE
             {
-                (*crate::gl!(sGame)).player.comm.pickState = PICK_MIDDLE;
+                crate::gl!((sGame.r()).player.comm.pickState = PICK_MIDDLE);
             }
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
-            if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState
-                == PICK_NONE
+            if crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState
+            ) == PICK_NONE
             {
-                (*crate::gl!(sGame)).player.comm.pickState = PICK_RIGHT;
+                crate::gl!((sGame.r()).player.comm.pickState = PICK_RIGHT);
             }
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
-            if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState
-                == PICK_NONE
+            if crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState
+            ) == PICK_NONE
             {
-                (*crate::gl!(sGame)).player.comm.pickState = PICK_LEFT;
+                crate::gl!((sGame.r()).player.comm.pickState = PICK_LEFT);
             }
         } else {
-            (*crate::gl!(sGame)).player.comm.pickState = PICK_NONE;
+            crate::gl!((sGame.r()).player.comm.pickState = PICK_NONE);
         }
     } else {
         SetGameFunc(FUNC_WAIT_END_GAME);
     }
     HandleSound_Member();
 }
-pub(crate) unsafe fn WaitEndGame_Leader() {
+pub(crate) fn WaitEndGame_Leader() {
     let mut i: u8 = 0;
     UpdateFallingBerries();
     HandleSound_Leader();
@@ -1502,24 +1517,24 @@ pub(crate) unsafe fn WaitEndGame_Leader() {
         SetMaxBerriesPickedInRow();
         SetGameFunc(FUNC_INIT_RESULTS);
     } else {
-        (*crate::gl!(sGame)).allReadyToEnd = TRUE as u32;
+        crate::gl!((sGame.r()).allReadyToEnd = TRUE as u32);
         i = 1;
-        while i < (*crate::gl!(sGame)).numPlayers {
-            if (*crate::gl!(sGame)).readyToEnd[i] != TRUE as u32 {
-                (*crate::gl!(sGame)).allReadyToEnd = FALSE as u32;
+        while i < crate::gl!((sGame.r()).numPlayers) {
+            if crate::gl!((sGame.r()).readyToEnd[i]) != TRUE as u32 {
+                crate::gl!((sGame.r()).allReadyToEnd = FALSE as u32);
                 break;
             }
             i += 1;
         }
     }
 }
-pub(crate) unsafe fn WaitEndGame_Member() {
+pub(crate) fn WaitEndGame_Member() {
     HandleSound_Member();
     if ReadyToEndGame_Member() == TRUE as u32 {
         SetGameFunc(FUNC_INIT_RESULTS);
     }
 }
-unsafe fn AllLinkBlocksReceived() -> u32 {
+fn AllLinkBlocksReceived() -> u32 {
     let recvStatus: u8 = GetBlockReceivedStatus();
     let playerFlags: u8 = GetLinkPlayerCountAsBitFlags();
     if recvStatus == playerFlags {
@@ -1533,31 +1548,31 @@ unsafe fn AllLinkBlocksReceived() -> u32 {
         0
     }
 }
-pub(crate) unsafe fn InitResults_Leader() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn InitResults_Leader() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             if SendBlock(
                 0,
-                (*crate::gl!(sGame)).berryResults.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).berryResults[0])).cast(),
                 60,
             ) != 0
             {
-                (*crate::gl!(sGame)).playersReceived = 0;
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).playersReceived = 0);
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         1 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             if AllLinkBlocksReceived() != 0 {
-                (*crate::gl!(sGame)).playersReceived = (*crate::gl!(sGame)).numPlayers;
+                crate::gl!((sGame.r()).playersReceived = crate::gl!((sGame.r()).numPlayers));
             }
-            if (*crate::gl!(sGame)).playersReceived >= (*crate::gl!(sGame)).numPlayers {
-                (*crate::gl!(sGame)).timer += 1;
-                (*crate::gl!(sGame)).state += 1;
+            if crate::gl!((sGame.r()).playersReceived) >= crate::gl!((sGame.r()).numPlayers) {
+                crate::gl!((sGame.r()).timer += 1);
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
@@ -1568,102 +1583,122 @@ pub(crate) unsafe fn InitResults_Leader() {
         }
     }
 }
-pub(crate) unsafe fn InitResults_Member() {
+pub(crate) fn InitResults_Member() {
     let mut i: u8 = 0;
-    match (*crate::gl!(sGame)).state {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             if SendBlock(
                 0,
-                (*crate::gl!(sGame)).berryResults[(*crate::gl!(sGame)).timer].as_mut_ptr()
-                    as *mut c_void,
+                crate::global::Loan::to(crate::gl!(
+                    &(sGame.r()).berryResults[crate::gl!((sGame.r()).timer)][0]
+                ))
+                .cast(),
                 60,
             ) != 0
             {
-                (*crate::gl!(sGame)).playersReceived = 0;
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).playersReceived = 0);
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         1 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             if AllLinkBlocksReceived() != 0 {
                 i = 0;
-                while i < (*crate::gl!(sGame)).numPlayers {
-                    memcpy(
-                        (*crate::gl!(sGame)).berryResults.as_mut_ptr() as *mut u8,
-                        (*gBlockRecvBuffer.as_ptr()).as_mut_ptr() as *mut u8,
+                while i < crate::gl!((sGame.r()).numPlayers) {
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(&(sGame.r()).berryResults[0]))
+                            .cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0])).cast::<u8>(),
                         60,
                     );
-                    (*crate::gl!(sGame)).playersReceived = (*crate::gl!(sGame)).numPlayers;
+                    crate::gl!((sGame.r()).playersReceived = crate::gl!((sGame.r()).numPlayers));
                     i += 1;
                 }
             }
-            if (*crate::gl!(sGame)).playersReceived >= (*crate::gl!(sGame)).numPlayers {
-                (*crate::gl!(sGame)).timer += 1;
-                (*crate::gl!(sGame)).state += 1;
+            if crate::gl!((sGame.r()).playersReceived) >= crate::gl!((sGame.r()).numPlayers) {
+                crate::gl!((sGame.r()).timer += 1);
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
             if WaitFanfare(TRUE) != 0 {
-                (*crate::gl!(sGame)).maxBerriesPickedInRow =
-                    (*crate::gl!(sGame)).berryResults[(*crate::gl!(sGame)).multiplayerId][5];
+                crate::gl!(
+                    (sGame.r()).maxBerriesPickedInRow = crate::gl!(
+                        (sGame.r()).berryResults[crate::gl!((sGame.r()).multiplayerId)][5]
+                    )
+                );
                 SetGameFunc(FUNC_RESULTS);
                 FadeOutAndPlayNewMapMusic(MUS_RG_VICTORY_WILD, 4);
             }
         }
     }
 }
-pub(crate) unsafe fn DoResults() {
+pub(crate) fn DoResults() {
     let mut playAgainState: u8 = PLAY_AGAIN_YES;
     let mut i: u8 = 0;
-    match (*crate::gl!(sGame)).state {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             TryUpdateRecords();
             SetStatusBarInvisibility(TRUE);
             ResetCloudPos();
             SetCloudInvisibility(TRUE);
             SetGfxFuncById(GFXFUNC_SHOW_RESULTS);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             if IsGfxFuncActive() == 0 {
                 SetGfxFuncById(GFXFUNC_MSG_COMM_STANDBY);
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             playAgainState = GetPlayAgainState();
-            if SendBlock(0, &raw mut playAgainState as *mut c_void, 1) != 0 {
-                (*crate::gl!(sGame)).state += 1;
+            if SendBlock(
+                0,
+                {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new((&raw mut playAgainState as *mut c_void).cast())
+                    }
+                },
+                1,
+            ) != 0
+            {
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         3 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sGame)).state += 1;
-                (*crate::gl!(sGame)).playersReceived = 0;
+                crate::gl!((sGame.r()).state += 1);
+                crate::gl!((sGame.r()).playersReceived = 0);
             }
         }
         4 => {
             if AllLinkBlocksReceived() != 0 {
                 i = 0;
-                while i < (*crate::gl!(sGame)).numPlayers {
-                    (*crate::gl!(sGame)).playAgainStates[i] =
-                        *((*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr() as *mut u8);
-                    (*crate::gl!(sGame)).playersReceived = (*crate::gl!(sGame)).numPlayers;
+                while i < crate::gl!((sGame.r()).numPlayers) {
+                    crate::gl!(
+                        (sGame.r()).playAgainStates[i] =
+                            crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0]))
+                                .cast::<u8>()
+                                .read()
+                    );
+                    crate::gl!((sGame.r()).playersReceived = crate::gl!((sGame.r()).numPlayers));
                     i += 1;
                 }
             }
-            if (*crate::gl!(sGame)).playersReceived >= (*crate::gl!(sGame)).numPlayers
+            if crate::gl!((sGame.r()).playersReceived) >= crate::gl!((sGame.r()).numPlayers)
                 && ({
-                    (*crate::gl!(sGame)).timer += 1;
-                    (*crate::gl!(sGame)).timer
+                    crate::gl!((sGame.r()).timer += 1);
+                    crate::gl!((sGame.r()).timer)
                 }) >= 120
             {
                 SetGfxFuncById(GFXFUNC_ERASE_MSG);
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
@@ -1673,26 +1708,26 @@ pub(crate) unsafe fn DoResults() {
         }
     }
 }
-pub(crate) unsafe fn AskPlayAgain() {
+pub(crate) fn AskPlayAgain() {
     let mut playAgainState: u8 = 0;
     let mut i: u8 = 0;
-    match (*crate::gl!(sGame)).state {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             if GetHighestScore() >= PRIZE_SCORE {
                 SetGfxFuncById(GFXFUNC_MSG_SAVING);
             }
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             if IsGfxFuncActive() == 0 {
                 SetGfxFuncById(GFXFUNC_MSG_PLAY_AGAIN);
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             ResetBerryAndStatusBarSprites();
             ResetForPlayAgainPrompt();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         3 => {
             if ({
@@ -1700,46 +1735,60 @@ pub(crate) unsafe fn AskPlayAgain() {
                 playAgainState
             }) != PLAY_AGAIN_NONE
             {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         4 => {
             if IsGfxFuncActive() == 0 {
                 SetGfxFuncById(GFXFUNC_MSG_COMM_STANDBY);
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         5 => {
             playAgainState = GetPlayAgainState();
-            if SendBlock(0, &raw mut playAgainState as *mut c_void, 1) != 0 {
-                (*crate::gl!(sGame)).playersReceived = 0;
-                (*crate::gl!(sGame)).state += 1;
+            if SendBlock(
+                0,
+                {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new((&raw mut playAgainState as *mut c_void).cast())
+                    }
+                },
+                1,
+            ) != 0
+            {
+                crate::gl!((sGame.r()).playersReceived = 0);
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         6 => {
             if IsLinkTaskFinished() != 0 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         7 => {
             if AllLinkBlocksReceived() != 0 {
                 i = 0;
-                while i < (*crate::gl!(sGame)).numPlayers {
-                    (*crate::gl!(sGame)).playAgainStates[i] =
-                        *((*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr() as *mut u8);
-                    (*crate::gl!(sGame)).playersReceived = (*crate::gl!(sGame)).numPlayers;
+                while i < crate::gl!((sGame.r()).numPlayers) {
+                    crate::gl!(
+                        (sGame.r()).playAgainStates[i] =
+                            crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0]))
+                                .cast::<u8>()
+                                .read()
+                    );
+                    crate::gl!((sGame.r()).playersReceived = crate::gl!((sGame.r()).numPlayers));
                     i += 1;
                 }
             }
-            if (*crate::gl!(sGame)).playersReceived >= (*crate::gl!(sGame)).numPlayers {
+            if crate::gl!((sGame.r()).playersReceived) >= crate::gl!((sGame.r()).numPlayers) {
                 if ({
-                    (*crate::gl!(sGame)).timer += 1;
-                    (*crate::gl!(sGame)).timer
+                    crate::gl!((sGame.r()).timer += 1);
+                    crate::gl!((sGame.r()).timer)
                 }) >= 120
                 {
                     ResetPickState();
                     SetGfxFuncById(GFXFUNC_ERASE_MSG);
-                    (*crate::gl!(sGame)).state += 1;
+                    crate::gl!((sGame.r()).state += 1);
                 }
             } else {
                 HandleWaitPlayAgainInput();
@@ -1748,8 +1797,8 @@ pub(crate) unsafe fn AskPlayAgain() {
         _ => {
             if IsGfxFuncActive() == 0 {
                 i = 0;
-                while i < (*crate::gl!(sGame)).numPlayers {
-                    if (*crate::gl!(sGame)).playAgainStates[i] == PLAY_AGAIN_NO {
+                while i < crate::gl!((sGame.r()).numPlayers) {
+                    if crate::gl!((sGame.r()).playAgainStates[i]) == PLAY_AGAIN_NO {
                         SetGameFunc(FUNC_END_LINK);
                         return;
                     }
@@ -1760,21 +1809,21 @@ pub(crate) unsafe fn AskPlayAgain() {
         }
     }
 }
-pub(crate) unsafe fn EndLink() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn EndLink() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             SetCloseLinkCallback();
             SetGfxFuncById(GFXFUNC_MSG_PLAYER_DROPPED);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             if IsGfxFuncActive() == 0 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             if GetPlayAgainState() == PLAY_AGAIN_DROPPED {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
@@ -1784,48 +1833,48 @@ pub(crate) unsafe fn EndLink() {
         }
     }
 }
-pub(crate) unsafe fn ExitGame() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn ExitGame() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             UpdatePaletteFade();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sGame)).state += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
             FreeBerrySprites();
             FreeStatusBar();
-            FreeDodrioSprites((*crate::gl!(sGame)).numPlayers);
+            FreeDodrioSprites(crate::gl!((sGame.r()).numPlayers));
             FreeCloudSprites();
             sExitingGame.set(TRUE as u32);
             SetGfxFuncById(GFXFUNC_STOP);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         _ => {
             if IsGfxFuncActive() == 0 {
-                SetMainCallback2((*crate::gl!(sGame)).exitCallback);
-                DestroyTask((*crate::gl!(sGame)).taskId);
-                Free(crate::gl!(sGame) as *mut c_void);
+                SetMainCallback2(crate::gl!((sGame.r()).exitCallback));
+                DestroyTask(crate::gl!((sGame.r()).taskId));
+                Free(sGame.link().cast());
                 FreeAllWindowBuffers();
             }
         }
     }
 }
-pub(crate) unsafe fn ResetGame() {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn ResetGame() {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             SetGfxFuncById(GFXFUNC_IDLE);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         1 => {
             UpdatePaletteFade();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sGame)).state += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         2 => {
@@ -1837,59 +1886,59 @@ pub(crate) unsafe fn ResetGame() {
             ChangeBgY(2, 0, BG_COORD_SET);
             ChangeBgX(3, 0, BG_COORD_SET);
             ChangeBgY(3, 0, BG_COORD_SET);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         3 => {
             StopMapMusic();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         4 => {
             PlayNewMapMusic(MUS_RG_BERRY_PICK);
             StartCloudMovement();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         5 => {
             BlendPalettes(PALETTES_ALL, 16, 0);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         6 => {
             UpdatePaletteFade();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sGame)).state += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
-            DestroyTask((*crate::gl!(sGame)).taskId);
+            DestroyTask(crate::gl!((sGame.r()).taskId));
             CreateDodrioGameTask(Some(Task_NewGameIntro));
             ResetGfxState();
-            InitDodrioGame(crate::gl!(sGame));
+            InitDodrioGame(sGame.r());
             if gReceivedRemoteLinkPlayers.get() == 0 {
-                (*crate::gl!(sGame)).numPlayers = 1;
+                crate::gl!((sGame.r()).numPlayers = 1);
             }
             SetRandomPrize();
             SetCloudInvisibility(FALSE);
         }
     }
 }
-pub(crate) unsafe fn Task_NewGameIntro(taskId: u8) {
-    match (*crate::gl!(sGame)).state {
+pub(crate) fn Task_NewGameIntro(taskId: u8) {
+    match crate::gl!((sGame.r()).state) {
         0 => {
             if SlideTreeBordersOut() == TRUE as u32 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         1 => {
             InitStatusBarPos();
-            (*crate::gl!(sGame)).state += 1;
+            crate::gl!((sGame.r()).state += 1);
         }
         2 => {
             if DoStatusBarIntro() == TRUE as u32 {
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {
-            if (*crate::gl!(sGame)).isLeader != 0 {
+            if crate::gl!((sGame.r()).isLeader) != 0 {
                 CreateDodrioGameTask(Some(Task_DodrioGame_Leader));
             } else {
                 CreateDodrioGameTask(Some(Task_DodrioGame_Member));
@@ -1898,19 +1947,22 @@ pub(crate) unsafe fn Task_NewGameIntro(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_CommunicateMonInfo(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_CommunicateMonInfo(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let mut i: u8 = 0;
     match *data {
         0 => {
             if SendBlock(
                 0,
-                &raw mut (*crate::gl!(sGame)).monInfo[(*crate::gl!(sGame)).multiplayerId].isShiny
-                    as *mut c_void,
+                crate::global::Loan::to(crate::gl!(
+                    &(sGame.r()).monInfo[crate::gl!((sGame.r()).multiplayerId)].isShiny
+                ))
+                .cast(),
                 1,
             ) != 0
             {
-                (*crate::gl!(sGame)).playersReceived = 0;
+                crate::gl!((sGame.r()).playersReceived = 0);
                 *data += 1;
             }
         }
@@ -1922,140 +1974,144 @@ pub(crate) unsafe fn Task_CommunicateMonInfo(taskId: u8) {
         2 => {
             if AllLinkBlocksReceived() != 0 {
                 i = 0;
-                while i < (*crate::gl!(sGame)).numPlayers {
-                    *(&raw mut (*crate::gl!(sGame)).monInfo[i] as *mut u8) =
-                        *((*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr() as *mut u8);
-                    (*crate::gl!(sGame)).playersReceived = (*crate::gl!(sGame)).numPlayers;
+                while i < crate::gl!((sGame.r()).numPlayers) {
+                    *crate::global::Loan::to(crate::gl!(&(sGame.r()).monInfo[i])).cast::<u8>() =
+                        *crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0])).cast::<u8>();
+                    crate::gl!((sGame.r()).playersReceived = crate::gl!((sGame.r()).numPlayers));
                     i += 1;
                 }
             }
-            if (*crate::gl!(sGame)).playersReceived >= (*crate::gl!(sGame)).numPlayers {
+            if crate::gl!((sGame.r()).playersReceived) >= crate::gl!((sGame.r()).numPlayers) {
                 DestroyTask(taskId);
                 SetGfxFuncById(GFXFUNC_ERASE_MSG);
-                (*crate::gl!(sGame)).state += 1;
+                crate::gl!((sGame.r()).state += 1);
             }
         }
         _ => {}
     }
 }
-unsafe fn RecvLinkData_Gameplay() {
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
-    (*crate::gl!(sGame)).players[0].receivedGameStatePacket = RecvPacket_GameState(
-        0,
-        &raw mut (*crate::gl!(sGame)).players[0],
-        &raw mut (*crate::gl!(sGame)).players[0].comm,
-        &raw mut (*crate::gl!(sGame)).players[1].comm,
-        &raw mut (*crate::gl!(sGame)).players[2].comm,
-        &raw mut (*crate::gl!(sGame)).players[3].comm,
-        &raw mut (*crate::gl!(sGame)).players[4].comm,
-        &raw mut (*crate::gl!(sGame)).numGraySquares,
-        &raw mut (*crate::gl!(sGame)).berriesFalling,
-        &raw mut (*crate::gl!(sGame)).allReadyToEnd,
+fn RecvLinkData_Gameplay() {
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
+    crate::gl!(
+        (sGame.r()).players[0].receivedGameStatePacket = RecvPacket_GameState(
+            0,
+            crate::gl!(&(sGame.r()).players[0]),
+            crate::gl!(&(sGame.r()).players[0].comm),
+            crate::gl!(&(sGame.r()).players[1].comm),
+            crate::gl!(&(sGame.r()).players[2].comm),
+            crate::gl!(&(sGame.r()).players[3].comm),
+            crate::gl!(&(sGame.r()).players[4].comm),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).numGraySquares)),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).berriesFalling)),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).allReadyToEnd)),
+        )
     );
-    (*crate::gl!(sGame)).clearRecvCmds = TRUE;
+    crate::gl!((sGame.r()).clearRecvCmds = TRUE);
     let mut i: u8 = 1;
     while i < numPlayers {
-        if (*crate::gl!(sGame)).inputState[i] == INPUTSTATE_NONE
+        if crate::gl!((sGame.r()).inputState[i]) == INPUTSTATE_NONE
             && RecvPacket_PickState(
                 i as u32,
-                &raw mut (*crate::gl!(sGame)).players[i].comm.pickState,
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).players[i].comm.pickState)),
             ) == 0
         {
-            (*crate::gl!(sGame)).players[i].comm.pickState = PICK_NONE;
-            (*crate::gl!(sGame)).clearRecvCmds = FALSE;
+            crate::gl!((sGame.r()).players[i].comm.pickState = PICK_NONE);
+            crate::gl!((sGame.r()).clearRecvCmds = FALSE);
         }
         i += 1;
     }
     if ({
-        (*crate::gl!(sGame)).clearRecvCmdTimer += 1;
-        (*crate::gl!(sGame)).clearRecvCmdTimer
+        crate::gl!((sGame.r()).clearRecvCmdTimer += 1);
+        crate::gl!((sGame.r()).clearRecvCmdTimer)
     }) >= 60
     {
-        if (*crate::gl!(sGame)).clearRecvCmds != 0 {
+        if crate::gl!((sGame.r()).clearRecvCmds) != 0 {
             ClearRecvCommands();
-            (*crate::gl!(sGame)).clearRecvCmdTimer = 0;
-        } else if (*crate::gl!(sGame)).clearRecvCmdTimer > 70 {
+            crate::gl!((sGame.r()).clearRecvCmdTimer = 0);
+        } else if crate::gl!((sGame.r()).clearRecvCmdTimer) > 70 {
             ClearRecvCommands();
-            (*crate::gl!(sGame)).clearRecvCmdTimer = 0;
+            crate::gl!((sGame.r()).clearRecvCmdTimer = 0);
         }
     }
     for i in 0..numPlayers {
-        if (*crate::gl!(sGame)).players[i].comm.pickState != PICK_NONE
-            && (*crate::gl!(sGame)).inputState[i] == INPUTSTATE_NONE
+        if crate::gl!((sGame.r()).players[i].comm.pickState) != PICK_NONE
+            && crate::gl!((sGame.r()).inputState[i]) == INPUTSTATE_NONE
         {
-            (*crate::gl!(sGame)).inputState[i] = INPUTSTATE_TRY_PICK;
+            crate::gl!((sGame.r()).inputState[i] = INPUTSTATE_TRY_PICK);
         }
-        match (*crate::gl!(sGame)).inputState[i] {
+        match crate::gl!((sGame.r()).inputState[i]) {
             INPUTSTATE_TRY_PICK | INPUTSTATE_PICKED | INPUTSTATE_ATE_BERRY => {
                 if ({
-                    (*crate::gl!(sGame)).inputDelay[i] += 1;
-                    (*crate::gl!(sGame)).inputDelay[i]
+                    crate::gl!((sGame.r()).inputDelay[i] += 1);
+                    crate::gl!((sGame.r()).inputDelay[i])
                 }) >= 6
                 {
-                    (*crate::gl!(sGame)).inputDelay[i] = 0;
-                    (*crate::gl!(sGame)).inputState[i] = INPUTSTATE_NONE;
-                    (*crate::gl!(sGame)).players[i].comm.pickState = PICK_NONE;
-                    (*crate::gl!(sGame)).players[i].comm.ateBerry = FALSE;
-                    (*crate::gl!(sGame)).players[i].comm.missedBerry = FALSE;
+                    crate::gl!((sGame.r()).inputDelay[i] = 0);
+                    crate::gl!((sGame.r()).inputState[i] = INPUTSTATE_NONE);
+                    crate::gl!((sGame.r()).players[i].comm.pickState = PICK_NONE);
+                    crate::gl!((sGame.r()).players[i].comm.ateBerry = FALSE);
+                    crate::gl!((sGame.r()).players[i].comm.missedBerry = FALSE);
                 }
             }
             INPUTSTATE_BAD_MISS
                 if ({
-                    (*crate::gl!(sGame)).inputDelay[i] += 1;
-                    (*crate::gl!(sGame)).inputDelay[i]
+                    crate::gl!((sGame.r()).inputDelay[i] += 1);
+                    crate::gl!((sGame.r()).inputDelay[i])
                 }) >= 40 =>
             {
-                (*crate::gl!(sGame)).inputDelay[i] = 0;
-                (*crate::gl!(sGame)).inputState[i] = INPUTSTATE_NONE;
-                (*crate::gl!(sGame)).players[i].comm.pickState = PICK_NONE;
-                (*crate::gl!(sGame)).players[i].comm.ateBerry = FALSE;
-                (*crate::gl!(sGame)).players[i].comm.missedBerry = FALSE;
+                crate::gl!((sGame.r()).inputDelay[i] = 0);
+                crate::gl!((sGame.r()).inputState[i] = INPUTSTATE_NONE);
+                crate::gl!((sGame.r()).players[i].comm.pickState = PICK_NONE);
+                crate::gl!((sGame.r()).players[i].comm.ateBerry = FALSE);
+                crate::gl!((sGame.r()).players[i].comm.missedBerry = FALSE);
             }
             _ => {}
         }
     }
 }
-unsafe fn RecvLinkData_ReadyToEnd() {
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
-    (*crate::gl!(sGame)).players[0].receivedGameStatePacket = RecvPacket_GameState(
-        0,
-        &raw mut (*crate::gl!(sGame)).players[0],
-        &raw mut (*crate::gl!(sGame)).players[0].comm,
-        &raw mut (*crate::gl!(sGame)).players[1].comm,
-        &raw mut (*crate::gl!(sGame)).players[2].comm,
-        &raw mut (*crate::gl!(sGame)).players[3].comm,
-        &raw mut (*crate::gl!(sGame)).players[4].comm,
-        &raw mut (*crate::gl!(sGame)).numGraySquares,
-        &raw mut (*crate::gl!(sGame)).berriesFalling,
-        &raw mut (*crate::gl!(sGame)).allReadyToEnd,
+fn RecvLinkData_ReadyToEnd() {
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
+    crate::gl!(
+        (sGame.r()).players[0].receivedGameStatePacket = RecvPacket_GameState(
+            0,
+            crate::gl!(&(sGame.r()).players[0]),
+            crate::gl!(&(sGame.r()).players[0].comm),
+            crate::gl!(&(sGame.r()).players[1].comm),
+            crate::gl!(&(sGame.r()).players[2].comm),
+            crate::gl!(&(sGame.r()).players[3].comm),
+            crate::gl!(&(sGame.r()).players[4].comm),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).numGraySquares)),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).berriesFalling)),
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).allReadyToEnd)),
+        )
     );
-    (*crate::gl!(sGame)).clearRecvCmds = TRUE;
+    crate::gl!((sGame.r()).clearRecvCmds = TRUE);
     for i in 1..numPlayers {
         if RecvPacket_ReadyToEnd(i as u32) != 0 {
-            (*crate::gl!(sGame)).readyToEnd[i] = TRUE as u32;
-            (*crate::gl!(sGame)).clearRecvCmds = FALSE;
+            crate::gl!((sGame.r()).readyToEnd[i] = TRUE as u32);
+            crate::gl!((sGame.r()).clearRecvCmds = FALSE);
         }
     }
     if ({
-        (*crate::gl!(sGame)).clearRecvCmdTimer += 1;
-        (*crate::gl!(sGame)).clearRecvCmdTimer
+        crate::gl!((sGame.r()).clearRecvCmdTimer += 1);
+        crate::gl!((sGame.r()).clearRecvCmdTimer)
     }) >= 60
     {
-        if (*crate::gl!(sGame)).clearRecvCmds != 0 {
+        if crate::gl!((sGame.r()).clearRecvCmds) != 0 {
             ClearRecvCommands();
-            (*crate::gl!(sGame)).clearRecvCmdTimer = 0;
-        } else if (*crate::gl!(sGame)).clearRecvCmdTimer > 70 {
+            crate::gl!((sGame.r()).clearRecvCmdTimer = 0);
+        } else if crate::gl!((sGame.r()).clearRecvCmdTimer) > 70 {
             ClearRecvCommands();
-            (*crate::gl!(sGame)).clearRecvCmdTimer = 0;
+            crate::gl!((sGame.r()).clearRecvCmdTimer = 0);
         }
     }
 }
-pub(crate) unsafe fn RecvLinkData_Leader() {
-    match (*crate::gl!(sGame)).funcId {
+pub(crate) fn RecvLinkData_Leader() {
+    match crate::gl!((sGame.r()).funcId) {
         FUNC_WAIT_START => {
             if AllPlayersReadyToStart() == TRUE as u32 {
                 ResetReadyToStart();
-                (*crate::gl!(sGame)).startGame = TRUE as u32;
+                crate::gl!((sGame.r()).startGame = TRUE as u32);
             }
         }
         FUNC_PLAY_GAME => {
@@ -2067,226 +2123,237 @@ pub(crate) unsafe fn RecvLinkData_Leader() {
         _ => {}
     }
 }
-pub(crate) unsafe fn SendLinkData_Leader() {
-    match (*crate::gl!(sGame)).funcId {
+pub(crate) fn SendLinkData_Leader() {
+    match crate::gl!((sGame.r()).funcId) {
         FUNC_PLAY_GAME => {
             SendPacket_GameState(
-                &raw mut (*crate::gl!(sGame)).player,
-                &raw mut (*crate::gl!(sGame)).players[0].comm,
-                &raw mut (*crate::gl!(sGame)).players[1].comm,
-                &raw mut (*crate::gl!(sGame)).players[2].comm,
-                &raw mut (*crate::gl!(sGame)).players[3].comm,
-                &raw mut (*crate::gl!(sGame)).players[4].comm,
-                (*crate::gl!(sGame)).numGraySquares,
-                (*crate::gl!(sGame)).berriesFalling,
-                (*crate::gl!(sGame)).allReadyToEnd,
+                crate::gl!(&(sGame.r()).player),
+                crate::gl!(&(sGame.r()).players[0].comm),
+                crate::gl!(&(sGame.r()).players[1].comm),
+                crate::gl!(&(sGame.r()).players[2].comm),
+                crate::gl!(&(sGame.r()).players[3].comm),
+                crate::gl!(&(sGame.r()).players[4].comm),
+                crate::gl!((sGame.r()).numGraySquares),
+                crate::gl!((sGame.r()).berriesFalling),
+                crate::gl!((sGame.r()).allReadyToEnd),
             );
         }
         FUNC_WAIT_END_GAME => {
             SendPacket_GameState(
-                &raw mut (*crate::gl!(sGame)).player,
-                &raw mut (*crate::gl!(sGame)).players[0].comm,
-                &raw mut (*crate::gl!(sGame)).players[1].comm,
-                &raw mut (*crate::gl!(sGame)).players[2].comm,
-                &raw mut (*crate::gl!(sGame)).players[3].comm,
-                &raw mut (*crate::gl!(sGame)).players[4].comm,
-                (*crate::gl!(sGame)).numGraySquares,
-                (*crate::gl!(sGame)).berriesFalling,
-                (*crate::gl!(sGame)).allReadyToEnd,
+                crate::gl!(&(sGame.r()).player),
+                crate::gl!(&(sGame.r()).players[0].comm),
+                crate::gl!(&(sGame.r()).players[1].comm),
+                crate::gl!(&(sGame.r()).players[2].comm),
+                crate::gl!(&(sGame.r()).players[3].comm),
+                crate::gl!(&(sGame.r()).players[4].comm),
+                crate::gl!((sGame.r()).numGraySquares),
+                crate::gl!((sGame.r()).berriesFalling),
+                crate::gl!((sGame.r()).allReadyToEnd),
             );
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn RecvLinkData_Member() {
-    match (*crate::gl!(sGame)).funcId {
+pub(crate) fn RecvLinkData_Member() {
+    match crate::gl!((sGame.r()).funcId) {
         FUNC_PLAY_GAME => {
             RecvPacket_GameState(
-                (*crate::gl!(sGame)).multiplayerId as u32,
-                &raw mut (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId],
-                &raw mut (*crate::gl!(sGame)).players[0].comm,
-                &raw mut (*crate::gl!(sGame)).players[1].comm,
-                &raw mut (*crate::gl!(sGame)).players[2].comm,
-                &raw mut (*crate::gl!(sGame)).players[3].comm,
-                &raw mut (*crate::gl!(sGame)).players[4].comm,
-                &raw mut (*crate::gl!(sGame)).numGraySquares,
-                &raw mut (*crate::gl!(sGame)).berriesFalling,
-                &raw mut (*crate::gl!(sGame)).allReadyToEnd,
+                crate::gl!((sGame.r()).multiplayerId) as u32,
+                crate::gl!(&(sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]),
+                crate::gl!(&(sGame.r()).players[0].comm),
+                crate::gl!(&(sGame.r()).players[1].comm),
+                crate::gl!(&(sGame.r()).players[2].comm),
+                crate::gl!(&(sGame.r()).players[3].comm),
+                crate::gl!(&(sGame.r()).players[4].comm),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).numGraySquares)),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).berriesFalling)),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).allReadyToEnd)),
             );
         }
         FUNC_WAIT_END_GAME => {
             RecvPacket_GameState(
-                (*crate::gl!(sGame)).multiplayerId as u32,
-                &raw mut (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId],
-                &raw mut (*crate::gl!(sGame)).players[0].comm,
-                &raw mut (*crate::gl!(sGame)).players[1].comm,
-                &raw mut (*crate::gl!(sGame)).players[2].comm,
-                &raw mut (*crate::gl!(sGame)).players[3].comm,
-                &raw mut (*crate::gl!(sGame)).players[4].comm,
-                &raw mut (*crate::gl!(sGame)).numGraySquares,
-                &raw mut (*crate::gl!(sGame)).berriesFalling,
-                &raw mut (*crate::gl!(sGame)).allReadyToEnd,
+                crate::gl!((sGame.r()).multiplayerId) as u32,
+                crate::gl!(&(sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]),
+                crate::gl!(&(sGame.r()).players[0].comm),
+                crate::gl!(&(sGame.r()).players[1].comm),
+                crate::gl!(&(sGame.r()).players[2].comm),
+                crate::gl!(&(sGame.r()).players[3].comm),
+                crate::gl!(&(sGame.r()).players[4].comm),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).numGraySquares)),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).berriesFalling)),
+                crate::global::Loan::to(crate::gl!(&(sGame.r()).allReadyToEnd)),
             );
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SendLinkData_Member() {
-    match (*crate::gl!(sGame)).funcId {
+pub(crate) fn SendLinkData_Member() {
+    match crate::gl!((sGame.r()).funcId) {
         FUNC_WAIT_START => {
             SendPacket_ReadyToStart(TRUE as u32);
-            (*crate::gl!(sGame)).startGame = TRUE as u32;
+            crate::gl!((sGame.r()).startGame = TRUE as u32);
         }
         FUNC_PLAY_GAME => {
-            if (*crate::gl!(sGame)).player.comm.pickState != PICK_NONE {
-                SendPacket_PickState((*crate::gl!(sGame)).player.comm.pickState);
+            if crate::gl!((sGame.r()).player.comm.pickState) != PICK_NONE {
+                SendPacket_PickState(crate::gl!((sGame.r()).player.comm.pickState));
             }
         }
         FUNC_WAIT_END_GAME
-            if (*crate::gl!(sGame)).berriesFalling == 0
-                && (*crate::gl!(sGame)).allReadyToEnd == 0 =>
+            if crate::gl!((sGame.r()).berriesFalling) == 0
+                && crate::gl!((sGame.r()).allReadyToEnd) == 0 =>
         {
             SendPacket_ReadyToEnd(TRUE as u32);
         }
         _ => {}
     }
 }
-unsafe fn HandleSound_Leader() {
-    if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .pickState
-        == PICK_NONE
+fn HandleSound_Leader() {
+    if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .pickState
+    ) == PICK_NONE
     {
         if IsSEPlaying() == 0 {
-            (*crate::gl!(sGame)).playingPickSound = FALSE;
+            crate::gl!((sGame.r()).playingPickSound = FALSE);
         }
-    } else if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .ateBerry
-        == TRUE
-    {
-        if (*crate::gl!(sGame)).playingPickSound == 0 {
-            m4aSongNumStop(SE_SUCCESS);
-            PlaySE(SE_SUCCESS);
-            (*crate::gl!(sGame)).playingPickSound = TRUE;
-        }
-    } else if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .missedBerry
-        == TRUE
-        && (*crate::gl!(sGame)).playingPickSound == 0
-        && IsSEPlaying() == 0
-    {
-        PlaySE(SE_BOO);
-        StartDodrioMissedAnim(1);
-        (*crate::gl!(sGame)).playingPickSound = TRUE;
-    }
-    if (*crate::gl!(sGame)).endSoundState == 0
-        && (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES
-    {
-        StopMapMusic();
-        (*crate::gl!(sGame)).endSoundState = 1;
-    } else if (*crate::gl!(sGame)).endSoundState == 1 {
-        PlayFanfareByFanfareNum(FANFARE_TOO_BAD);
-        (*crate::gl!(sGame)).endSoundState = 2;
-    }
-}
-unsafe fn HandleSound_Member() {
-    let berryStart: u8 = (*crate::gl!(sGame)).berryColStart;
-    let berryEnd: u8 = (*crate::gl!(sGame)).berryColEnd;
-    if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .pickState
-        == PICK_NONE
-    {
-        if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
+    } else if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
             .comm
             .ateBerry
-            != TRUE
-            && (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .missedBerry
-                != TRUE
-        {
-            (*crate::gl!(sGame)).playingPickSound = 0;
-        }
-    } else if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .ateBerry
-        == TRUE
+    ) == TRUE
     {
-        if (*crate::gl!(sGame)).playingPickSound == 0 {
+        if crate::gl!((sGame.r()).playingPickSound) == 0 {
             m4aSongNumStop(SE_SUCCESS);
             PlaySE(SE_SUCCESS);
-            (*crate::gl!(sGame)).playingPickSound = TRUE;
+            crate::gl!((sGame.r()).playingPickSound = TRUE);
         }
-    } else if (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .missedBerry
-        == TRUE
-        && (*crate::gl!(sGame)).playingPickSound == 0
+    } else if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .missedBerry
+    ) == TRUE
+        && crate::gl!((sGame.r()).playingPickSound) == 0
         && IsSEPlaying() == 0
     {
         PlaySE(SE_BOO);
         StartDodrioMissedAnim(1);
-        (*crate::gl!(sGame)).playingPickSound = TRUE;
+        crate::gl!((sGame.r()).playingPickSound = TRUE);
     }
-    for i in berryStart..berryEnd {
-        let berries: *mut DodrioGame_Berries =
-            &raw mut (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId].berries;
-        if (*berries).fallDist[i] >= MAX_FALL_DIST {
-            if (*crate::gl!(sGame)).playingSquishSound[i] == 0 {
-                PlaySE(SE_BALLOON_RED + (*berries).ids[i] as u16);
-                (*crate::gl!(sGame)).playingSquishSound[i] = TRUE;
-            }
-        } else {
-            (*crate::gl!(sGame)).playingSquishSound[i] = FALSE;
-        }
-    }
-    if (*crate::gl!(sGame)).endSoundState == 0
-        && (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES
+    if crate::gl!((sGame.r()).endSoundState) == 0
+        && crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES
     {
         StopMapMusic();
-        (*crate::gl!(sGame)).endSoundState = 1;
-    } else if (*crate::gl!(sGame)).endSoundState == 1 {
+        crate::gl!((sGame.r()).endSoundState = 1);
+    } else if crate::gl!((sGame.r()).endSoundState) == 1 {
         PlayFanfareByFanfareNum(FANFARE_TOO_BAD);
-        (*crate::gl!(sGame)).endSoundState = 2;
+        crate::gl!((sGame.r()).endSoundState = 2);
     }
 }
-pub(crate) unsafe fn CB2_DodrioGame() {
+fn HandleSound_Member() {
+    let berryStart: u8 = crate::gl!((sGame.r()).berryColStart);
+    let berryEnd: u8 = crate::gl!((sGame.r()).berryColEnd);
+    if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .pickState
+    ) == PICK_NONE
+    {
+        if crate::gl!(
+            (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                .comm
+                .ateBerry
+        ) != TRUE
+            && crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .missedBerry
+            ) != TRUE
+        {
+            crate::gl!((sGame.r()).playingPickSound = 0);
+        }
+    } else if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .ateBerry
+    ) == TRUE
+    {
+        if crate::gl!((sGame.r()).playingPickSound) == 0 {
+            m4aSongNumStop(SE_SUCCESS);
+            PlaySE(SE_SUCCESS);
+            crate::gl!((sGame.r()).playingPickSound = TRUE);
+        }
+    } else if crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .missedBerry
+    ) == TRUE
+        && crate::gl!((sGame.r()).playingPickSound) == 0
+        && IsSEPlaying() == 0
+    {
+        PlaySE(SE_BOO);
+        StartDodrioMissedAnim(1);
+        crate::gl!((sGame.r()).playingPickSound = TRUE);
+    }
+    for i in berryStart..berryEnd {
+        let berries: &crate::global::Global<DodrioGame_Berries> =
+            crate::gl!(&(sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)].berries);
+        if crate::gl!(berries.fallDist[i]) >= MAX_FALL_DIST {
+            if crate::gl!((sGame.r()).playingSquishSound[i]) == 0 {
+                PlaySE(SE_BALLOON_RED + crate::gl!(berries.ids[i]) as u16);
+                crate::gl!((sGame.r()).playingSquishSound[i] = TRUE);
+            }
+        } else {
+            crate::gl!((sGame.r()).playingSquishSound[i] = FALSE);
+        }
+    }
+    if crate::gl!((sGame.r()).endSoundState) == 0
+        && crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES
+    {
+        StopMapMusic();
+        crate::gl!((sGame.r()).endSoundState = 1);
+    } else if crate::gl!((sGame.r()).endSoundState) == 1 {
+        PlayFanfareByFanfareNum(FANFARE_TOO_BAD);
+        crate::gl!((sGame.r()).endSoundState = 2);
+    }
+}
+pub(crate) fn CB2_DodrioGame() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB_DodrioGame() {
+pub(crate) fn VBlankCB_DodrioGame() {
     TransferPlttBuffer();
     LoadOam();
     ProcessSpriteCopyRequests();
 }
-unsafe fn InitMonInfo(monInfo: *mut DodrioGame_MonInfo, mon: *mut Pokemon) {
-    (*monInfo).isShiny = IsMonShiny(mon);
+fn InitMonInfo(
+    monInfo: &crate::global::Global<DodrioGame_MonInfo>,
+    mon: &crate::global::Global<Pokemon>,
+) {
+    crate::gl!(monInfo.isShiny = IsMonShiny(mon));
 }
-unsafe fn CreateTask_(func: Option<unsafe fn(u8)>, priority: u8) {
+fn CreateTask_(func: Option<fn(u8)>, priority: u8) {
     CreateTask(func, priority);
 }
-unsafe fn CreateDodrioGameTask(func: Option<unsafe fn(u8)>) {
-    (*crate::gl!(sGame)).taskId = CreateTask(func, 1);
-    (*crate::gl!(sGame)).state = 0;
-    (*crate::gl!(sGame)).startState = 0;
-    (*crate::gl!(sGame)).timer = 0;
+fn CreateDodrioGameTask(func: Option<fn(u8)>) {
+    crate::gl!((sGame.r()).taskId = CreateTask(func, 1));
+    crate::gl!((sGame.r()).state = 0);
+    crate::gl!((sGame.r()).startState = 0);
+    crate::gl!((sGame.r()).timer = 0);
 }
-unsafe fn SetGameFunc(funcId: u8) {
-    (*crate::gl!(sGame)).prevFuncId = (*crate::gl!(sGame)).funcId;
-    (*crate::gl!(sGame)).funcId = funcId;
-    (*crate::gl!(sGame)).state = 0;
-    (*crate::gl!(sGame)).timer = 0;
+fn SetGameFunc(funcId: u8) {
+    crate::gl!((sGame.r()).prevFuncId = crate::gl!((sGame.r()).funcId));
+    crate::gl!((sGame.r()).funcId = funcId);
+    crate::gl!((sGame.r()).state = 0);
+    crate::gl!((sGame.r()).timer = 0);
 }
-unsafe fn SlideTreeBordersOut() -> u32 {
-    let x: u8 = ((*crate::gl!(sGame)).timer as i32 / 4) as u8;
-    (*crate::gl!(sGame)).timer += 1;
-    if x != 0 && (*crate::gl!(sGame)).timer as i32 % 4 == 0 {
-        if x < sTreeBorderXPos[(*crate::gl!(sGame)).numPlayers as i32 - 1] {
+fn SlideTreeBordersOut() -> u32 {
+    let x: u8 = (crate::gl!((sGame.r()).timer) as i32 / 4) as u8;
+    crate::gl!((sGame.r()).timer += 1);
+    if x != 0 && crate::gl!((sGame.r()).timer) as i32 % 4 == 0 {
+        if x < sTreeBorderXPos[crate::gl!((sGame.r()).numPlayers) as i32 - 1] {
             SetGpuReg(REG_OFFSET_BG1HOFS, x as u16 * 8);
             SetGpuReg(REG_OFFSET_BG2HOFS, (x as u16 * 8).wrapping_neg());
             return FALSE as u32;
@@ -2301,46 +2368,48 @@ unsafe fn SlideTreeBordersOut() -> u32 {
         0
     }
 }
-unsafe fn InitFirstWaveOfBerries() {
-    let berryStart: u8 = (*crate::gl!(sGame)).berryColStart;
-    let berryEnd: u8 = (*crate::gl!(sGame)).berryColEnd;
+fn InitFirstWaveOfBerries() {
+    let berryStart: u8 = crate::gl!((sGame.r()).berryColStart);
+    let berryEnd: u8 = crate::gl!((sGame.r()).berryColEnd);
     for i in berryStart..berryEnd {
-        let berries: *mut DodrioGame_Berries = &raw mut (*crate::gl!(sGame)).player.berries;
-        (*berries).fallDist[i] = (if i as i32 % 2 == 0 { 1 } else { 0 }) as u8;
-        (*berries).ids[i] = BERRY_BLUE;
+        let berries: &crate::global::Global<DodrioGame_Berries> =
+            crate::gl!(&(sGame.r()).player.berries);
+        crate::gl!(berries.fallDist[i] = (if i as i32 % 2 == 0 { 1 } else { 0 }) as u8);
+        crate::gl!(berries.ids[i] = BERRY_BLUE);
     }
 }
-unsafe fn HandlePickBerries() {
-    let berryStart: u8 = (*crate::gl!(sGame)).berryColStart;
-    let berryEnd: u8 = (*crate::gl!(sGame)).berryColEnd;
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+fn HandlePickBerries() {
+    let berryStart: u8 = crate::gl!((sGame.r()).berryColStart);
+    let berryEnd: u8 = crate::gl!((sGame.r()).berryColEnd);
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     let mut column: u8 = 0;
-    if (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES {
+    if crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES {
         return;
     }
     let mut i: u8 = 0;
     while i < numPlayers {
-        let pickState: *mut u8 = &raw mut (*crate::gl!(sGame)).players[i].comm.pickState;
-        if *pickState != PICK_NONE && (*crate::gl!(sGame)).inputState[i] == INPUTSTATE_TRY_PICK {
+        let pickState: crate::global::Loan<'_, u8> =
+            crate::global::Loan::to(crate::gl!(&(sGame.r()).players[i].comm.pickState));
+        if *pickState != PICK_NONE && crate::gl!((sGame.r()).inputState[i]) == INPUTSTATE_TRY_PICK {
             for j in berryStart..berryEnd {
                 column = sActiveColumnMap[0][0][j];
-                if (*crate::gl!(sGame)).playersAttemptingPick[column][0] == i
-                    || (*crate::gl!(sGame)).playersAttemptingPick[column][1] == i
+                if crate::gl!((sGame.r()).playersAttemptingPick[column][0]) == i
+                    || crate::gl!((sGame.r()).playersAttemptingPick[column][1]) == i
                 {
                     break;
                 }
                 if TryPickBerry(i, *pickState, column) == TRUE as u32 {
                     for k in 0..2u8 {
-                        if (*crate::gl!(sGame)).playersAttemptingPick[column][k] == PLAYER_NONE {
-                            (*crate::gl!(sGame)).playersAttemptingPick[column][k] = i;
-                            (*crate::gl!(sGame)).inputState[i] = INPUTSTATE_PICKED;
-                            (*crate::gl!(sGame)).berryState[column] = BERRYSTATE_PICKED;
+                        if crate::gl!((sGame.r()).playersAttemptingPick[column][k]) == PLAYER_NONE {
+                            crate::gl!((sGame.r()).playersAttemptingPick[column][k] = i);
+                            crate::gl!((sGame.r()).inputState[i] = INPUTSTATE_PICKED);
+                            crate::gl!((sGame.r()).berryState[column] = BERRYSTATE_PICKED);
                             break;
                         }
                     }
                     break;
                 }
-                if (*crate::gl!(sGame)).players[i].comm.missedBerry == TRUE {
+                if crate::gl!((sGame.r()).players[i].comm.missedBerry) == TRUE {
                     break;
                 }
             }
@@ -2351,37 +2420,40 @@ unsafe fn HandlePickBerries() {
         'l4: {
             let mut playerIdMissed: u8 = PLAYER_NONE;
             column = sActiveColumnMap[0][0][j];
-            if (*crate::gl!(sGame)).berryState[column] == BERRYSTATE_PICKED {
+            if crate::gl!((sGame.r()).berryState[column]) == BERRYSTATE_PICKED {
                 let mut playerIdPicked: u8 = 0;
                 let mut delayStage: u8 =
-                    ((*crate::gl!(sGame)).difficulty[GetPlayerIdAtColumn(column)] as i32 / 7) as u8;
+                    (crate::gl!((sGame.r()).difficulty[GetPlayerIdAtColumn(column)]) as i32 / 7)
+                        as u8;
                 if delayStage >= 2 {
                     delayStage = 2;
                 }
                 let delayRemaining: i32 = sBerryFallDelays[delayStage]
-                    [(*crate::gl!(sGame)).players[0].berries.ids[column]]
+                    [crate::gl!((sGame.r()).players[0].berries.ids[column])]
                     as i32
-                    - (*crate::gl!(sGame)).fallTimer[column] as i32;
+                    - crate::gl!((sGame.r()).fallTimer[column]) as i32;
                 if delayRemaining < 6 {
-                    (*crate::gl!(sGame)).eatTimer[column] += delayRemaining as u8;
+                    crate::gl!((sGame.r()).eatTimer[column] += delayRemaining as u8);
                 }
                 if ({
-                    (*crate::gl!(sGame)).eatTimer[column] += 1;
-                    (*crate::gl!(sGame)).eatTimer[column]
+                    crate::gl!((sGame.r()).eatTimer[column] += 1);
+                    crate::gl!((sGame.r()).eatTimer[column])
                 }) >= 6
                 {
-                    (*crate::gl!(sGame)).eatTimer[column] = 0;
-                    if (*crate::gl!(sGame)).playersAttemptingPick[column][0] == PLAYER_NONE
-                        && (*crate::gl!(sGame)).playersAttemptingPick[column][1] == PLAYER_NONE
+                    crate::gl!((sGame.r()).eatTimer[column] = 0);
+                    if crate::gl!((sGame.r()).playersAttemptingPick[column][0]) == PLAYER_NONE
+                        && crate::gl!((sGame.r()).playersAttemptingPick[column][1]) == PLAYER_NONE
                     {
                         break 'l4;
-                    } else if (*crate::gl!(sGame)).playersAttemptingPick[column][0] != PLAYER_NONE
-                        && (*crate::gl!(sGame)).playersAttemptingPick[column][1] == PLAYER_NONE
+                    } else if crate::gl!((sGame.r()).playersAttemptingPick[column][0])
+                        != PLAYER_NONE
+                        && crate::gl!((sGame.r()).playersAttemptingPick[column][1]) == PLAYER_NONE
                     {
-                        playerIdPicked = (*crate::gl!(sGame)).playersAttemptingPick[column][0];
+                        playerIdPicked = crate::gl!((sGame.r()).playersAttemptingPick[column][0]);
                     } else {
-                        let playerId1: u8 = (*crate::gl!(sGame)).playersAttemptingPick[column][0];
-                        i = (*crate::gl!(sGame)).playersAttemptingPick[column][1];
+                        let playerId1: u8 =
+                            crate::gl!((sGame.r()).playersAttemptingPick[column][0]);
+                        i = crate::gl!((sGame.r()).playersAttemptingPick[column][1]);
                         if Random() as i32 & 1 == 0 {
                             playerIdPicked = playerId1;
                             playerIdMissed = i;
@@ -2390,34 +2462,35 @@ unsafe fn HandlePickBerries() {
                             playerIdMissed = playerId1;
                         }
                     }
-                    (*crate::gl!(sGame)).player.berries.fallDist[column] = EAT_FALL_DIST;
-                    (*crate::gl!(sGame)).berryState[column] = BERRYSTATE_EATEN;
-                    (*crate::gl!(sGame)).inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY;
-                    (*crate::gl!(sGame)).berryEatenBy[column] = playerIdPicked;
-                    (*crate::gl!(sGame)).players[playerIdPicked].comm.ateBerry = TRUE;
+                    crate::gl!((sGame.r()).player.berries.fallDist[column] = EAT_FALL_DIST);
+                    crate::gl!((sGame.r()).berryState[column] = BERRYSTATE_EATEN);
+                    crate::gl!((sGame.r()).inputState[playerIdPicked] = INPUTSTATE_ATE_BERRY);
+                    crate::gl!((sGame.r()).berryEatenBy[column] = playerIdPicked);
+                    crate::gl!((sGame.r()).players[playerIdPicked].comm.ateBerry = TRUE);
                     if playerIdMissed != PLAYER_NONE {
-                        (*crate::gl!(sGame)).players[playerIdMissed]
-                            .comm
-                            .missedBerry = TRUE;
+                        crate::gl!((sGame.r()).players[playerIdMissed].comm.missedBerry = TRUE);
                     }
-                    (*crate::gl!(sGame)).berriesEaten[playerIdPicked] += 1;
+                    crate::gl!((sGame.r()).berriesEaten[playerIdPicked] += 1);
                     IncrementBerryResult(0, column, playerIdPicked);
                     UpdateBerriesPickedInRow(TRUE as u32);
                     TryIncrementDifficulty(playerIdPicked);
-                    (*crate::gl!(sGame)).prevBerryIds[column] =
-                        (*crate::gl!(sGame)).player.berries.ids[column];
-                    (*crate::gl!(sGame)).player.berries.ids[column] = BERRY_MISSED;
-                    (*crate::gl!(sGame)).playersAttemptingPick[column][0] = PLAYER_NONE;
-                    (*crate::gl!(sGame)).playersAttemptingPick[column][1] = PLAYER_NONE;
+                    crate::gl!(
+                        (sGame.r()).prevBerryIds[column] =
+                            crate::gl!((sGame.r()).player.berries.ids[column])
+                    );
+                    crate::gl!((sGame.r()).player.berries.ids[column] = BERRY_MISSED);
+                    crate::gl!((sGame.r()).playersAttemptingPick[column][0] = PLAYER_NONE);
+                    crate::gl!((sGame.r()).playersAttemptingPick[column][1] = PLAYER_NONE);
                 }
             }
         }
     }
 }
-unsafe fn TryPickBerry(playerId: u8, pickState: u8, column: u8) -> u32 {
+fn TryPickBerry(playerId: u8, pickState: u8, column: u8) -> u32 {
     let mut pick: i32 = 0;
-    let numPlayersIdx: u8 = (*crate::gl!(sGame)).numPlayers - 1;
-    let berries: *mut DodrioGame_Berries = &raw mut (*crate::gl!(sGame)).player.berries;
+    let numPlayersIdx: u8 = crate::gl!((sGame.r()).numPlayers) - 1;
+    let berries: &crate::global::Global<DodrioGame_Berries> =
+        crate::gl!(&(sGame.r()).player.berries);
     match pickState {
         PICK_MIDDLE => {
             pick = 1;
@@ -2429,12 +2502,14 @@ unsafe fn TryPickBerry(playerId: u8, pickState: u8, column: u8) -> u32 {
             pick = 0;
         }
     }
-    if (*berries).fallDist[column] == 6 || (*berries).fallDist[column] == EAT_FALL_DIST {
+    if crate::gl!(berries.fallDist[column]) == 6
+        || crate::gl!(berries.fallDist[column]) == EAT_FALL_DIST
+    {
         if column == sDodrioHeadToColumnMap[numPlayersIdx][playerId][pick] {
-            if (*crate::gl!(sGame)).berryState[column] == BERRYSTATE_PICKED
-                || (*crate::gl!(sGame)).berryState[column] == BERRYSTATE_EATEN
+            if crate::gl!((sGame.r()).berryState[column]) == BERRYSTATE_PICKED
+                || crate::gl!((sGame.r()).berryState[column]) == BERRYSTATE_EATEN
             {
-                (*crate::gl!(sGame)).players[playerId].comm.missedBerry = TRUE;
+                crate::gl!((sGame.r()).players[playerId].comm.missedBerry = TRUE);
                 return FALSE as u32;
             } else {
                 return TRUE as u32;
@@ -2442,153 +2517,163 @@ unsafe fn TryPickBerry(playerId: u8, pickState: u8, column: u8) -> u32 {
         }
     } else {
         if column == sDodrioHeadToColumnMap[numPlayersIdx][playerId][pick] {
-            (*crate::gl!(sGame)).inputState[playerId] = INPUTSTATE_BAD_MISS;
-            (*crate::gl!(sGame)).players[playerId].comm.missedBerry = TRUE;
+            crate::gl!((sGame.r()).inputState[playerId] = INPUTSTATE_BAD_MISS);
+            crate::gl!((sGame.r()).players[playerId].comm.missedBerry = TRUE);
         }
     }
     FALSE as u32
 }
-unsafe fn UpdateFallingBerries() {
-    let berryStart: u8 = (*crate::gl!(sGame)).berryColStart;
-    let berryEnd: u8 = (*crate::gl!(sGame)).berryColEnd;
+fn UpdateFallingBerries() {
+    let berryStart: u8 = crate::gl!((sGame.r()).berryColStart);
+    let berryEnd: u8 = crate::gl!((sGame.r()).berryColEnd);
     let mut delayStage: u8 = 0;
     let mut otherBerryMissed: u8 = 0;
-    (*crate::gl!(sGame)).berriesFalling = FALSE as u32;
+    crate::gl!((sGame.r()).berriesFalling = FALSE as u32);
     let mut i: u8 = berryStart;
     while (i as i32) < berryEnd as i32 - 1 {
-        let game: *mut DodrioGame = crate::gl!(sGame);
-        if (*crate::gl!(sGame)).berryState[i] == BERRYSTATE_NONE
-            || (*crate::gl!(sGame)).berryState[i] == BERRYSTATE_PICKED
+        let game: &crate::global::Global<DodrioGame> = sGame.r();
+        if crate::gl!((sGame.r()).berryState[i]) == BERRYSTATE_NONE
+            || crate::gl!((sGame.r()).berryState[i]) == BERRYSTATE_PICKED
         {
-            (*crate::gl!(sGame)).berriesFalling = TRUE as u32;
-            if (*game).player.berries.fallDist[i] >= MAX_FALL_DIST {
-                (*game).player.berries.fallDist[i] = MAX_FALL_DIST;
-                (*crate::gl!(sGame)).berryState[i] = BERRYSTATE_SQUISHED;
-                if (*crate::gl!(sGame)).playingSquishSound[i] == 0 {
-                    (*crate::gl!(sGame)).playingSquishSound[i] = TRUE;
-                    PlaySE(SE_BALLOON_RED + (*game).player.berries.ids[i] as u16);
+            crate::gl!((sGame.r()).berriesFalling = TRUE as u32);
+            if crate::gl!(game.player.berries.fallDist[i]) >= MAX_FALL_DIST {
+                crate::gl!(game.player.berries.fallDist[i] = MAX_FALL_DIST);
+                crate::gl!((sGame.r()).berryState[i] = BERRYSTATE_SQUISHED);
+                if crate::gl!((sGame.r()).playingSquishSound[i]) == 0 {
+                    crate::gl!((sGame.r()).playingSquishSound[i] = TRUE);
+                    PlaySE(SE_BALLOON_RED + crate::gl!(game.player.berries.ids[i]) as u16);
                 }
-                if (*crate::gl!(sGame)).numGraySquares < NUM_STATUS_SQUARES
+                if crate::gl!((sGame.r()).numGraySquares) < NUM_STATUS_SQUARES
                     || otherBerryMissed == TRUE
                 {
                     otherBerryMissed = TRUE;
-                    (*crate::gl!(sGame)).playingSquishSound[i] = FALSE;
-                    if (*crate::gl!(sGame)).numGraySquares < NUM_STATUS_SQUARES {
-                        (*crate::gl!(sGame)).numGraySquares += 1;
+                    crate::gl!((sGame.r()).playingSquishSound[i] = FALSE);
+                    if crate::gl!((sGame.r()).numGraySquares) < NUM_STATUS_SQUARES {
+                        crate::gl!((sGame.r()).numGraySquares += 1);
                     }
                     IncrementBerryResult(BERRY_MISSED, i, 0);
                     UpdateBerriesPickedInRow(FALSE as u32);
                 }
             } else {
                 delayStage =
-                    ((*crate::gl!(sGame)).difficulty[GetPlayerIdAtColumn(i)] as i32 / 7) as u8;
+                    (crate::gl!((sGame.r()).difficulty[GetPlayerIdAtColumn(i)]) as i32 / 7) as u8;
                 if delayStage >= 2 {
                     delayStage = 2;
                 }
-                let delay: u8 = sBerryFallDelays[delayStage][(*game).player.berries.ids[i]];
+                let delay: u8 =
+                    sBerryFallDelays[delayStage][crate::gl!(game.player.berries.ids[i])];
                 if ({
-                    (*crate::gl!(sGame)).fallTimer[i] += 1;
-                    (*crate::gl!(sGame)).fallTimer[i]
+                    crate::gl!((sGame.r()).fallTimer[i] += 1);
+                    crate::gl!((sGame.r()).fallTimer[i])
                 }) >= delay
                 {
-                    (*game).player.berries.fallDist[i] += 1;
-                    (*crate::gl!(sGame)).fallTimer[i] = 0;
+                    crate::gl!(game.player.berries.fallDist[i] += 1);
+                    crate::gl!((sGame.r()).fallTimer[i] = 0);
                 }
                 HandlePickBerries();
             }
-        } else if (*crate::gl!(sGame)).berryState[i] == BERRYSTATE_EATEN {
-            (*crate::gl!(sGame)).berriesFalling = TRUE as u32;
+        } else if crate::gl!((sGame.r()).berryState[i]) == BERRYSTATE_EATEN {
+            crate::gl!((sGame.r()).berriesFalling = TRUE as u32);
             if ({
-                (*crate::gl!(sGame)).newBerryTimer[i] += 1;
-                (*crate::gl!(sGame)).newBerryTimer[i]
+                crate::gl!((sGame.r()).newBerryTimer[i] += 1);
+                crate::gl!((sGame.r()).newBerryTimer[i])
             }) >= 20
             {
-                (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).berryEatenBy[i]]
-                    .comm
-                    .ateBerry = FALSE;
-                (*crate::gl!(sGame)).newBerryTimer[i] = 0;
-                (*crate::gl!(sGame)).fallTimer[i] = 0;
-                (*crate::gl!(sGame)).berryState[i] = BERRYSTATE_NONE;
-                (*game).player.berries.fallDist[i] = 1;
-                (*game).player.berries.ids[i] = GetNewBerryId(GetPlayerIdAtColumn(i), i);
+                crate::gl!(
+                    (sGame.r()).players[crate::gl!((sGame.r()).berryEatenBy[i])]
+                        .comm
+                        .ateBerry = FALSE
+                );
+                crate::gl!((sGame.r()).newBerryTimer[i] = 0);
+                crate::gl!((sGame.r()).fallTimer[i] = 0);
+                crate::gl!((sGame.r()).berryState[i] = BERRYSTATE_NONE);
+                crate::gl!(game.player.berries.fallDist[i] = 1);
+                crate::gl!(game.player.berries.ids[i] = GetNewBerryId(GetPlayerIdAtColumn(i), i));
             }
-        } else if (*crate::gl!(sGame)).berryState[i] == BERRYSTATE_SQUISHED
+        } else if crate::gl!((sGame.r()).berryState[i]) == BERRYSTATE_SQUISHED
             && ({
-                (*crate::gl!(sGame)).newBerryTimer[i] += 1;
-                (*crate::gl!(sGame)).newBerryTimer[i]
+                crate::gl!((sGame.r()).newBerryTimer[i] += 1);
+                crate::gl!((sGame.r()).newBerryTimer[i])
             }) >= 20
-            && (*crate::gl!(sGame)).numGraySquares < NUM_STATUS_SQUARES
+            && crate::gl!((sGame.r()).numGraySquares) < NUM_STATUS_SQUARES
         {
-            (*crate::gl!(sGame)).newBerryTimer[i] = 0;
-            (*crate::gl!(sGame)).fallTimer[i] = 0;
-            (*crate::gl!(sGame)).berryState[i] = BERRYSTATE_NONE;
-            (*game).player.berries.fallDist[i] = 1;
-            (*crate::gl!(sGame)).prevBerryIds[i] = (*game).player.berries.ids[i];
-            (*game).player.berries.ids[i] = GetNewBerryId(GetPlayerIdAtColumn(i), i);
+            crate::gl!((sGame.r()).newBerryTimer[i] = 0);
+            crate::gl!((sGame.r()).fallTimer[i] = 0);
+            crate::gl!((sGame.r()).berryState[i] = BERRYSTATE_NONE);
+            crate::gl!(game.player.berries.fallDist[i] = 1);
+            crate::gl!((sGame.r()).prevBerryIds[i] = crate::gl!(game.player.berries.ids[i]));
+            crate::gl!(game.player.berries.ids[i] = GetNewBerryId(GetPlayerIdAtColumn(i), i));
         }
         i += 1;
     }
 }
-unsafe fn UpdateBerrySprites() {
-    let berryStart: u8 = (*crate::gl!(sGame)).berryColStart;
-    let berryEnd: u8 = (*crate::gl!(sGame)).berryColEnd;
+fn UpdateBerrySprites() {
+    let berryStart: u8 = crate::gl!((sGame.r()).berryColStart);
+    let berryEnd: u8 = crate::gl!((sGame.r()).berryColEnd);
     for i in berryStart..berryEnd {
-        let player: *mut DodrioGame_Player =
-            &raw mut (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId];
-        let column: u8 = sActiveColumnMap[(*crate::gl!(sGame)).numPlayers as i32 - 1]
-            [(*crate::gl!(sGame)).multiplayerId][i];
-        if (*player).berries.fallDist[column] != 0 {
+        let player: &crate::global::Global<DodrioGame_Player> =
+            crate::gl!(&(sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]);
+        let column: u8 = sActiveColumnMap[crate::gl!((sGame.r()).numPlayers) as i32 - 1]
+            [crate::gl!((sGame.r()).multiplayerId)][i];
+        if crate::gl!(player.berries.fallDist[column]) != 0 {
             SetBerryInvisibility(i, FALSE);
         } else {
             SetBerryInvisibility(i, TRUE);
         }
-        if (*player).berries.fallDist[column] >= MAX_FALL_DIST {
-            SetBerryAnim(i as u16, (*player).berries.ids[column] + BERRY_MISSED);
-            SetBerryYPos(i, (*player).berries.fallDist[column] * 2 - 1);
-        } else if (*player).berries.ids[column] == 3 {
-            (*player).berries.fallDist[column] = EAT_FALL_DIST;
+        if crate::gl!(player.berries.fallDist[column]) >= MAX_FALL_DIST {
+            SetBerryAnim(
+                i as u16,
+                crate::gl!(player.berries.ids[column]) + BERRY_MISSED,
+            );
+            SetBerryYPos(i, crate::gl!(player.berries.fallDist[column]) * 2 - 1);
+        } else if crate::gl!(player.berries.ids[column]) == 3 {
+            crate::gl!(player.berries.fallDist[column] = EAT_FALL_DIST);
             SetBerryAnim(i as u16, 6);
-            SetBerryYPos(i, (*player).berries.fallDist[column] * 2 - 1);
+            SetBerryYPos(i, crate::gl!(player.berries.fallDist[column]) * 2 - 1);
         } else {
-            SetBerryAnim(i as u16, (*player).berries.ids[column]);
-            SetBerryYPos(i, (*player).berries.fallDist[column] * 2);
+            SetBerryAnim(i as u16, crate::gl!(player.berries.ids[column]));
+            SetBerryYPos(i, crate::gl!(player.berries.fallDist[column]) * 2);
         }
     }
 }
-unsafe fn UpdateAllDodrioAnims() {
+fn UpdateAllDodrioAnims() {
     let mut numPlayers: u8 = 0;
-    numPlayers = (*crate::gl!(sGame)).numPlayers;
+    numPlayers = crate::gl!((sGame.r()).numPlayers);
     for i in 0..numPlayers {
-        let player: *mut DodrioGame_Player = &raw mut (*crate::gl!(sGame)).players[i];
-        SetDodrioAnim(i, (*player).comm.pickState);
+        let player: &crate::global::Global<DodrioGame_Player> = crate::gl!(&(sGame.r()).players[i]);
+        SetDodrioAnim(i, crate::gl!(player.comm.pickState));
     }
 }
-unsafe fn SetAllDodrioDisabled() {
+fn SetAllDodrioDisabled() {
     let mut numPlayers: u8 = 0;
-    numPlayers = (*crate::gl!(sGame)).numPlayers;
+    numPlayers = crate::gl!((sGame.r()).numPlayers);
     for i in 0..numPlayers {
         SetDodrioAnim(i, PICK_DISABLED);
     }
 }
-unsafe fn UpdateGame_Leader() {
+fn UpdateGame_Leader() {
     UpdateBerrySprites();
-    if (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES {
+    if crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES {
         SetAllDodrioDisabled();
     } else {
         UpdateAllDodrioAnims();
     }
-    UpdateStatusBarAnim((*crate::gl!(sGame)).numGraySquares);
+    UpdateStatusBarAnim(crate::gl!((sGame.r()).numGraySquares));
 }
-unsafe fn UpdateGame_Member() {
+fn UpdateGame_Member() {
     UpdateBerrySprites();
-    if (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES {
+    if crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES {
         SetAllDodrioDisabled();
     } else {
         UpdateAllDodrioAnims();
     }
-    UpdateStatusBarAnim((*crate::gl!(sGame)).numGraySquares);
+    UpdateStatusBarAnim(crate::gl!((sGame.r()).numGraySquares));
 }
-unsafe fn GetActiveBerryColumns(numPlayers: u8, start: *mut u8, end: *mut u8) {
+fn GetActiveBerryColumns(
+    numPlayers: u8,
+    mut start: crate::global::Loan<'_, u8>,
+    mut end: crate::global::Loan<'_, u8>,
+) {
     match numPlayers {
         1 => {
             *start = 4;
@@ -2613,55 +2698,55 @@ unsafe fn GetActiveBerryColumns(numPlayers: u8, start: *mut u8, end: *mut u8) {
         _ => {}
     }
 }
-unsafe fn AllPlayersReadyToStart() -> u32 {
+fn AllPlayersReadyToStart() -> u32 {
     let mut numPlayers: u8 = 0;
-    numPlayers = (*crate::gl!(sGame)).numPlayers;
+    numPlayers = crate::gl!((sGame.r()).numPlayers);
     let mut i: u8 = 1;
     while i < numPlayers {
-        if (*crate::gl!(sGame)).readyToStart[i] == FALSE {
-            (*crate::gl!(sGame)).readyToStart[i] = RecvPacket_ReadyToStart(i as u32) as u8;
+        if crate::gl!((sGame.r()).readyToStart[i]) == FALSE {
+            crate::gl!((sGame.r()).readyToStart[i] = RecvPacket_ReadyToStart(i as u32) as u8);
         }
         i += 1;
     }
     numPlayers = numPlayers;
     while i < numPlayers {
-        if (*crate::gl!(sGame)).readyToStart[i] == FALSE {
+        if crate::gl!((sGame.r()).readyToStart[i]) == FALSE {
             return FALSE as u32;
         }
         i += 1;
     }
     TRUE as u32
 }
-unsafe fn ResetReadyToStart() {
+fn ResetReadyToStart() {
     for i in 0..(MAX_RFU_PLAYERS as u8) {
-        (*crate::gl!(sGame)).readyToStart[i] = FALSE;
+        crate::gl!((sGame.r()).readyToStart[i] = FALSE);
     }
 }
-unsafe fn ReadyToEndGame_Leader() -> u32 {
-    if (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES
-        && (*crate::gl!(sGame)).berriesFalling == 0
+fn ReadyToEndGame_Leader() -> u32 {
+    if crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES
+        && crate::gl!((sGame.r()).berriesFalling) == 0
     {
-        (*crate::gl!(sGame)).numGraySquares = NUM_STATUS_SQUARES;
-        if (*crate::gl!(sGame)).allReadyToEnd != 0 {
+        crate::gl!((sGame.r()).numGraySquares = NUM_STATUS_SQUARES);
+        if crate::gl!((sGame.r()).allReadyToEnd) != 0 {
             return TRUE as u32;
         }
     }
     FALSE as u32
 }
-unsafe fn ReadyToEndGame_Member() -> u32 {
+fn ReadyToEndGame_Member() -> u32 {
     let mut berryStart: u8 = 0;
     let mut berryEnd: u8 = 0;
-    if (*crate::gl!(sGame)).numGraySquares >= NUM_STATUS_SQUARES {
-        berryStart = (*crate::gl!(sGame)).berryColStart;
-        berryEnd = (*crate::gl!(sGame)).berryColEnd;
-        (*crate::gl!(sGame)).numGraySquares = NUM_STATUS_SQUARES;
-        if (*crate::gl!(sGame)).allReadyToEnd != 0 {
+    if crate::gl!((sGame.r()).numGraySquares) >= NUM_STATUS_SQUARES {
+        berryStart = crate::gl!((sGame.r()).berryColStart);
+        berryEnd = crate::gl!((sGame.r()).berryColEnd);
+        crate::gl!((sGame.r()).numGraySquares = NUM_STATUS_SQUARES);
+        if crate::gl!((sGame.r()).allReadyToEnd) != 0 {
             for i in berryStart..berryEnd {
-                let player: *mut DodrioGame_Player =
-                    &raw mut (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId];
-                let column: u8 = sActiveColumnMap[(*crate::gl!(sGame)).numPlayers as i32 - 1]
-                    [(*crate::gl!(sGame)).multiplayerId][i];
-                if (*player).berries.fallDist[column] != MAX_FALL_DIST {
+                let player: &crate::global::Global<DodrioGame_Player> =
+                    crate::gl!(&(sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]);
+                let column: u8 = sActiveColumnMap[crate::gl!((sGame.r()).numPlayers) as i32 - 1]
+                    [crate::gl!((sGame.r()).multiplayerId)][i];
+                if crate::gl!(player.berries.fallDist[column]) != MAX_FALL_DIST {
                     return FALSE as u32;
                 }
             }
@@ -2670,19 +2755,20 @@ unsafe fn ReadyToEndGame_Member() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn TryIncrementDifficulty(playerId: u8) {
-    let threshold: u8 = sDifficultyThresholds[(*crate::gl!(sGame)).difficulty[playerId] as i32 % 7]
-        + ((*crate::gl!(sGame)).difficulty[playerId] as i32 / 7) as u8 * 100;
-    if (*crate::gl!(sGame)).berriesEaten[playerId] >= threshold as u16 {
-        (*crate::gl!(sGame)).difficulty[playerId] += 1;
+fn TryIncrementDifficulty(playerId: u8) {
+    let threshold: u8 = sDifficultyThresholds
+        [crate::gl!((sGame.r()).difficulty[playerId]) as i32 % 7]
+        + (crate::gl!((sGame.r()).difficulty[playerId]) as i32 / 7) as u8 * 100;
+    if crate::gl!((sGame.r()).berriesEaten[playerId]) >= threshold as u16 {
+        crate::gl!((sGame.r()).difficulty[playerId] += 1);
     }
 }
-unsafe fn GetPlayerIdAtColumn(column: u8) -> u8 {
-    sPlayerIdAtColumn[(*crate::gl!(sGame)).numPlayers as i32 - 1][column]
+fn GetPlayerIdAtColumn(column: u8) -> u8 {
+    sPlayerIdAtColumn[crate::gl!((sGame.r()).numPlayers) as i32 - 1][column]
 }
-unsafe fn GetNewBerryId(playerId: u8, column: u8) -> u8 {
+fn GetNewBerryId(playerId: u8, column: u8) -> u8 {
     let mut highestDifficulty: u8 = 0;
-    let numPlayersIdx: u8 = (*crate::gl!(sGame)).numPlayers - 1;
+    let numPlayersIdx: u8 = crate::gl!((sGame.r()).numPlayers) - 1;
     let leftPlayer: u8 = sDodrioNeighborMap[numPlayersIdx][playerId][0];
     let middlePlayer: u8 = sDodrioNeighborMap[numPlayersIdx][playerId][1];
     let rightPlayer: u8 = sDodrioNeighborMap[numPlayersIdx][playerId][2];
@@ -2690,24 +2776,26 @@ unsafe fn GetNewBerryId(playerId: u8, column: u8) -> u8 {
     while sUnsharedColumns[numPlayersIdx][i] != 0 {
         if column == sUnsharedColumns[numPlayersIdx][i] {
             return GetNewBerryIdByDifficulty(
-                (*crate::gl!(sGame)).difficulty[middlePlayer],
+                crate::gl!((sGame.r()).difficulty[middlePlayer]),
                 column,
             );
         }
         i += 1;
     }
-    if (*crate::gl!(sGame)).difficulty[leftPlayer] > (*crate::gl!(sGame)).difficulty[middlePlayer] {
-        highestDifficulty = (*crate::gl!(sGame)).difficulty[leftPlayer];
+    if crate::gl!((sGame.r()).difficulty[leftPlayer])
+        > crate::gl!((sGame.r()).difficulty[middlePlayer])
+    {
+        highestDifficulty = crate::gl!((sGame.r()).difficulty[leftPlayer]);
     } else {
-        highestDifficulty = (*crate::gl!(sGame)).difficulty[middlePlayer];
+        highestDifficulty = crate::gl!((sGame.r()).difficulty[middlePlayer]);
     }
-    if (*crate::gl!(sGame)).difficulty[rightPlayer] > highestDifficulty {
-        highestDifficulty = (*crate::gl!(sGame)).difficulty[rightPlayer];
+    if crate::gl!((sGame.r()).difficulty[rightPlayer]) > highestDifficulty {
+        highestDifficulty = crate::gl!((sGame.r()).difficulty[rightPlayer]);
     }
     GetNewBerryIdByDifficulty(highestDifficulty, column)
 }
-unsafe fn GetNewBerryIdByDifficulty(difficulty: u8, column: u8) -> u8 {
-    let prevBerryId: u8 = (*crate::gl!(sGame)).prevBerryIds[column];
+fn GetNewBerryIdByDifficulty(difficulty: u8, column: u8) -> u8 {
+    let prevBerryId: u8 = crate::gl!((sGame.r()).prevBerryIds[column]);
     'l1: {
         let sw1: i32 = difficulty as i32 % 7;
         let matched =
@@ -2761,7 +2849,7 @@ unsafe fn GetNewBerryIdByDifficulty(difficulty: u8, column: u8) -> u8 {
         0
     }
 }
-unsafe fn IsTotalBerriesMissedOver10(berryResults: *mut CArray<u16, 6>) -> u32 {
+fn IsTotalBerriesMissedOver10(berryResults: crate::global::Loan<'_, CArray<u16, 6>>) -> u32 {
     let mut missed: i32 = 0;
     let mut i: i32 = 0;
     while i < GetLinkPlayerCount() as i32 {
@@ -2778,130 +2866,135 @@ unsafe fn IsTotalBerriesMissedOver10(berryResults: *mut CArray<u16, 6>) -> u32 {
         0
     }
 }
-unsafe fn IncrementBerryResult(berryIdArg: u8, column: u8, playerId: u8) {
+fn IncrementBerryResult(berryIdArg: u8, column: u8, playerId: u8) {
     let mut berryId: u8 = 0;
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     'l1: {
         match berryIdArg {
             BERRY_BLUE | BERRY_GREEN | BERRY_GOLD => {
-                berryId = (*crate::gl!(sGame)).players[0].berries.ids[column];
-                (*crate::gl!(sGame)).berryResults[playerId][berryId] = IncrementWithLimit(
-                    (*crate::gl!(sGame)).berryResults[playerId][berryId] as u32,
-                    20000,
-                ) as u16;
+                berryId = crate::gl!((sGame.r()).players[0].berries.ids[column]);
+                crate::gl!(
+                    (sGame.r()).berryResults[playerId][berryId] = IncrementWithLimit(
+                        crate::gl!((sGame.r()).berryResults[playerId][berryId]) as u32,
+                        20000,
+                    ) as u16
+                );
             }
             BERRY_MISSED => {
-                if IsTotalBerriesMissedOver10((*crate::gl!(sGame)).berryResults.as_mut_ptr()) != 0 {
+                if IsTotalBerriesMissedOver10(
+                    crate::global::Loan::to(crate::gl!(&(sGame.r()).berryResults[0])).cast(),
+                ) != 0
+                {
                     break 'l1;
                 }
                 match numPlayers {
                     5 => match column {
                         0 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
                         }
                         1 => {
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
                         }
                         2 => {
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[4][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[4][3] += 1);
                         }
                         3 => {
-                            (*crate::gl!(sGame)).berryResults[4][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[4][3] += 1);
                         }
                         4 => {
-                            (*crate::gl!(sGame)).berryResults[4][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[4][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         5 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         6 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         7 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         8 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         9 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         _ => {}
                     },
                     4 => match column {
                         1 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
                         }
                         2 => {
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
                         }
                         3 => {
-                            (*crate::gl!(sGame)).berryResults[3][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[3][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         4 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         5 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         6 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         7 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         8 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         _ => {}
                     },
                     3 => match column {
                         2 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         3 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
                         }
                         4 => {
-                            (*crate::gl!(sGame)).berryResults[2][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[2][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         5 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         6 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         7 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         _ => {}
                     },
                     2 => match column {
                         3 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         4 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
                         }
                         5 => {
-                            (*crate::gl!(sGame)).berryResults[0][3] += 1;
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[0][3] += 1);
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         6 => {
-                            (*crate::gl!(sGame)).berryResults[1][3] += 1;
+                            crate::gl!((sGame.r()).berryResults[1][3] += 1);
                         }
                         _ => {}
                     },
@@ -2912,62 +3005,68 @@ unsafe fn IncrementBerryResult(berryIdArg: u8, column: u8, playerId: u8) {
         }
     }
 }
-unsafe fn UpdateBerriesPickedInRow(picked: u32) {
-    if (*crate::gl!(sGame)).numPlayers != MAX_RFU_PLAYERS as u8 {
+fn UpdateBerriesPickedInRow(picked: u32) {
+    if crate::gl!((sGame.r()).numPlayers) != MAX_RFU_PLAYERS as u8 {
         return;
     }
     if picked == TRUE as u32 {
         if ({
-            (*crate::gl!(sGame)).berriesPickedInRow += 1;
-            (*crate::gl!(sGame)).berriesPickedInRow
-        }) > (*crate::gl!(sGame)).maxBerriesPickedInRow
+            crate::gl!((sGame.r()).berriesPickedInRow += 1);
+            crate::gl!((sGame.r()).berriesPickedInRow)
+        }) > crate::gl!((sGame.r()).maxBerriesPickedInRow)
         {
-            (*crate::gl!(sGame)).maxBerriesPickedInRow = (*crate::gl!(sGame)).berriesPickedInRow;
+            crate::gl!(
+                (sGame.r()).maxBerriesPickedInRow = crate::gl!((sGame.r()).berriesPickedInRow)
+            );
         }
-        if (*crate::gl!(sGame)).berriesPickedInRow > MAX_BERRIES as u16 {
-            (*crate::gl!(sGame)).berriesPickedInRow = MAX_BERRIES as u16;
+        if crate::gl!((sGame.r()).berriesPickedInRow) > MAX_BERRIES as u16 {
+            crate::gl!((sGame.r()).berriesPickedInRow = MAX_BERRIES as u16);
         }
     } else {
-        if (*crate::gl!(sGame)).berriesPickedInRow > (*crate::gl!(sGame)).maxBerriesPickedInRow {
-            (*crate::gl!(sGame)).maxBerriesPickedInRow = (*crate::gl!(sGame)).berriesPickedInRow;
+        if crate::gl!((sGame.r()).berriesPickedInRow)
+            > crate::gl!((sGame.r()).maxBerriesPickedInRow)
+        {
+            crate::gl!(
+                (sGame.r()).maxBerriesPickedInRow = crate::gl!((sGame.r()).berriesPickedInRow)
+            );
         }
-        (*crate::gl!(sGame)).berriesPickedInRow = 0;
+        crate::gl!((sGame.r()).berriesPickedInRow = 0);
     }
 }
-unsafe fn SetMaxBerriesPickedInRow() {
+fn SetMaxBerriesPickedInRow() {
     let mut i: u8 = 0;
-    while i < (*crate::gl!(sGame)).numPlayers {
-        (*crate::gl!(sGame)).berryResults[i][5] = (*crate::gl!(sGame)).maxBerriesPickedInRow;
+    while i < crate::gl!((sGame.r()).numPlayers) {
+        crate::gl!((sGame.r()).berryResults[i][5] = crate::gl!((sGame.r()).maxBerriesPickedInRow));
         i += 1;
     }
 }
-unsafe fn ResetForPlayAgainPrompt() {
+fn ResetForPlayAgainPrompt() {
     for i in 0..(MAX_RFU_PLAYERS as u8) {
         for j in 0..NUM_BERRY_COLUMNS {
-            (*crate::gl!(sGame)).players[i].berries.fallDist[j] = 0;
+            crate::gl!((sGame.r()).players[i].berries.fallDist[j] = 0);
         }
-        (*crate::gl!(sGame)).players[i].comm.pickState = PICK_NONE;
-        (*crate::gl!(sGame)).players[i].comm.ateBerry = FALSE;
-        (*crate::gl!(sGame)).difficulty[i] = 0;
-        (*crate::gl!(sGame)).berriesEaten[i] = 0;
-        (*crate::gl!(sGame)).scoreResults[i].ranking = 0;
-        (*crate::gl!(sGame)).scoreResults[i].score = 0;
-        (*crate::gl!(sGame)).berryResults[i][0] = 0;
-        (*crate::gl!(sGame)).berryResults[i][1] = 0;
-        (*crate::gl!(sGame)).berryResults[i][2] = 0;
-        (*crate::gl!(sGame)).berryResults[i][3] = 0;
-        (*crate::gl!(sGame)).berryResults[i][4] = 0;
-        (*crate::gl!(sGame)).berryResults[i][5] = 0;
+        crate::gl!((sGame.r()).players[i].comm.pickState = PICK_NONE);
+        crate::gl!((sGame.r()).players[i].comm.ateBerry = FALSE);
+        crate::gl!((sGame.r()).difficulty[i] = 0);
+        crate::gl!((sGame.r()).berriesEaten[i] = 0);
+        crate::gl!((sGame.r()).scoreResults[i].ranking = 0);
+        crate::gl!((sGame.r()).scoreResults[i].score = 0);
+        crate::gl!((sGame.r()).berryResults[i][0] = 0);
+        crate::gl!((sGame.r()).berryResults[i][1] = 0);
+        crate::gl!((sGame.r()).berryResults[i][2] = 0);
+        crate::gl!((sGame.r()).berryResults[i][3] = 0);
+        crate::gl!((sGame.r()).berryResults[i][4] = 0);
+        crate::gl!((sGame.r()).berryResults[i][5] = 0);
     }
-    (*crate::gl!(sGame)).endSoundState = 0;
-    (*crate::gl!(sGame)).berriesPickedInRow = 0;
-    (*crate::gl!(sGame)).numGraySquares = 0;
+    crate::gl!((sGame.r()).endSoundState = 0);
+    crate::gl!((sGame.r()).berriesPickedInRow = 0);
+    crate::gl!((sGame.r()).numGraySquares = 0);
     UpdateAllDodrioAnims();
     UpdateBerrySprites();
 }
-unsafe fn SetRandomPrize() {
+fn SetRandomPrize() {
     let mut prizeSet: u8 = 0;
-    match (*crate::gl!(sGame)).numPlayers {
+    match crate::gl!((sGame.r()).numPlayers) {
         4 => {
             prizeSet = 1;
         }
@@ -2978,106 +3077,121 @@ unsafe fn SetRandomPrize() {
     }
     let prizeIdx: u8 = (Random() % 10) as u8;
     for i in 0..(MAX_RFU_PLAYERS as u8) {
-        (*crate::gl!(sGame)).berryResults[i][4] = sPrizeBerryIds[prizeSet][prizeIdx] as u16;
+        crate::gl!((sGame.r()).berryResults[i][4] = sPrizeBerryIds[prizeSet][prizeIdx] as u16);
     }
 }
-unsafe fn GetBerriesPicked(playerId: u8) -> u32 {
-    let sum: u32 = (*crate::gl!(sGame)).berryResults[playerId][0] as u32
-        + (*crate::gl!(sGame)).berryResults[playerId][1] as u32
-        + (*crate::gl!(sGame)).berryResults[playerId][2] as u32;
+fn GetBerriesPicked(playerId: u8) -> u32 {
+    let sum: u32 = crate::gl!((sGame.r()).berryResults[playerId][0]) as u32
+        + crate::gl!((sGame.r()).berryResults[playerId][1]) as u32
+        + crate::gl!((sGame.r()).berryResults[playerId][2]) as u32;
     if sum < MAX_BERRIES { sum } else { MAX_BERRIES }
 }
-pub(crate) unsafe fn TryUpdateRecords() {
+pub(crate) fn TryUpdateRecords() {
     let berriesPicked: u32 = Min(
-        GetBerriesPicked((*crate::gl!(sGame)).multiplayerId),
+        GetBerriesPicked(crate::gl!((sGame.r()).multiplayerId)),
         MAX_BERRIES,
     );
-    let score: u32 = Min(GetScore((*crate::gl!(sGame)).multiplayerId), MAX_SCORE);
-    if (*crate::gl!(gSaveBlock2Ptr)).berryPick.bestScore < score {
-        (*crate::gl!(gSaveBlock2Ptr)).berryPick.bestScore = score;
+    let score: u32 = Min(GetScore(crate::gl!((sGame.r()).multiplayerId)), MAX_SCORE);
+    if crate::gl!((crate::save_blocks::save2()).berryPick.bestScore) < score {
+        crate::gl!((crate::save_blocks::save2()).berryPick.bestScore = score);
     }
-    if ((*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPicked as u32) < berriesPicked {
-        (*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPicked = berriesPicked as u16;
+    if (crate::gl!((crate::save_blocks::save2()).berryPick.berriesPicked) as u32) < berriesPicked {
+        crate::gl!((crate::save_blocks::save2()).berryPick.berriesPicked = berriesPicked as u16);
     }
-    if (*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPickedInRow
-        < (*crate::gl!(sGame)).maxBerriesPickedInRow
+    if crate::gl!((crate::save_blocks::save2()).berryPick.berriesPickedInRow)
+        < crate::gl!((sGame.r()).maxBerriesPickedInRow)
     {
-        (*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPickedInRow =
-            (*crate::gl!(sGame)).maxBerriesPickedInRow;
+        crate::gl!(
+            (crate::save_blocks::save2()).berryPick.berriesPickedInRow =
+                crate::gl!((sGame.r()).maxBerriesPickedInRow)
+        );
     }
 }
-unsafe fn UpdatePickStateQueue(pickState: u8) -> u8 {
-    let nextState: u8 = (*crate::gl!(sGame)).pickStateQueue[3];
+fn UpdatePickStateQueue(pickState: u8) -> u8 {
+    let nextState: u8 = crate::gl!((sGame.r()).pickStateQueue[3]);
     let mut i: u8 = 3;
     while i != 0 {
-        (*crate::gl!(sGame)).pickStateQueue[i] = (*crate::gl!(sGame)).pickStateQueue[i as i32 - 1];
+        crate::gl!(
+            (sGame.r()).pickStateQueue[i] = crate::gl!((sGame.r()).pickStateQueue[i as i32 - 1])
+        );
         i -= 1;
     }
-    (*crate::gl!(sGame)).pickStateQueue[0] = pickState;
+    crate::gl!((sGame.r()).pickStateQueue[0] = pickState);
     nextState
 }
-unsafe fn HandleWaitPlayAgainInput() {
-    if (*crate::gl!(sGame)).inputDelay[(*crate::gl!(sGame)).multiplayerId] == 0 {
+fn HandleWaitPlayAgainInput() {
+    if crate::gl!((sGame.r()).inputDelay[crate::gl!((sGame.r()).multiplayerId)]) == 0 {
         if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-            (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState = PICK_MIDDLE;
-            (*crate::gl!(sGame)).inputDelay[(*crate::gl!(sGame)).multiplayerId] = 6;
+            crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState = PICK_MIDDLE
+            );
+            crate::gl!((sGame.r()).inputDelay[crate::gl!((sGame.r()).multiplayerId)] = 6);
             PlaySE(SE_M_CHARM);
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
-            (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState = PICK_LEFT;
-            (*crate::gl!(sGame)).inputDelay[(*crate::gl!(sGame)).multiplayerId] = 6;
+            crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState = PICK_LEFT
+            );
+            crate::gl!((sGame.r()).inputDelay[crate::gl!((sGame.r()).multiplayerId)] = 6);
             PlaySE(SE_M_CHARM);
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
-            (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState = PICK_RIGHT;
-            (*crate::gl!(sGame)).inputDelay[(*crate::gl!(sGame)).multiplayerId] = 6;
+            crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState = PICK_RIGHT
+            );
+            crate::gl!((sGame.r()).inputDelay[crate::gl!((sGame.r()).multiplayerId)] = 6);
             PlaySE(SE_M_CHARM);
         } else {
-            (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-                .comm
-                .pickState = PICK_NONE;
+            crate::gl!(
+                (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+                    .comm
+                    .pickState = PICK_NONE
+            );
         }
     } else {
-        (*crate::gl!(sGame)).inputDelay[(*crate::gl!(sGame)).multiplayerId] -= 1;
+        crate::gl!((sGame.r()).inputDelay[crate::gl!((sGame.r()).multiplayerId)] -= 1);
     }
 }
-unsafe fn ResetPickState() {
-    (*crate::gl!(sGame)).players[(*crate::gl!(sGame)).multiplayerId]
-        .comm
-        .pickState = PICK_NONE;
+fn ResetPickState() {
+    crate::gl!(
+        (sGame.r()).players[crate::gl!((sGame.r()).multiplayerId)]
+            .comm
+            .pickState = PICK_NONE
+    );
 }
-pub(crate) unsafe fn GetPrizeItemId() -> u16 {
-    (*crate::gl!(sGame)).berryResults[(*crate::gl!(sGame)).multiplayerId][4] + ITEM_CHERI_BERRY
+pub(crate) fn GetPrizeItemId() -> u16 {
+    crate::gl!((sGame.r()).berryResults[crate::gl!((sGame.r()).multiplayerId)][4])
+        + ITEM_CHERI_BERRY
 }
-unsafe fn GetNumPlayers() -> u8 {
-    (*crate::gl!(sGame)).numPlayers
+fn GetNumPlayers() -> u8 {
+    crate::gl!((sGame.r()).numPlayers)
 }
-unsafe fn GetPlayerName(id: u8) -> *mut u8 {
+fn GetPlayerName(id: u8) -> crate::global::Link<u8> {
     if gReceivedRemoteLinkPlayers.get() != 0 {
-        return (*gLinkPlayers.as_ptr())[id].name.as_mut_ptr();
+        return crate::global::Loan::to(crate::gl!(&gLinkPlayers[id].name[0]));
     } else {
-        return (*crate::gl!(sGame)).players[id].name.as_mut_ptr();
+        return crate::global::Loan::to(crate::gl!(&(sGame.r()).players[id].name[0]));
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-unsafe fn GetBerryResult(playerId: u8, berryId: u8) -> u16 {
-    (*crate::gl!(sGame)).berryResults[playerId][berryId]
+fn GetBerryResult(playerId: u8, berryId: u8) -> u16 {
+    crate::gl!((sGame.r()).berryResults[playerId][berryId])
 }
-unsafe fn GetScore(playerId: u8) -> u32 {
+fn GetScore(playerId: u8) -> u32 {
     let mut score: u32 = 0;
     for i in 0..BERRY_MISSED {
-        score += (*crate::gl!(sGame)).berryResults[playerId][i] as u32
+        score += crate::gl!((sGame.r()).berryResults[playerId][i]) as u32
             * sBerryScoreMultipliers[i] as u32;
     }
     let scoreLost: u32 =
-        (*crate::gl!(sGame)).berryResults[playerId][3] as u32 * sBerryScoreMultipliers[3] as u32;
+        crate::gl!((sGame.r()).berryResults[playerId][3]) as u32 * sBerryScoreMultipliers[3] as u32;
     if score <= scoreLost {
         return 0;
     } else {
@@ -3088,8 +3202,8 @@ unsafe fn GetScore(playerId: u8) -> u32 {
         0
     }
 }
-unsafe fn GetHighestScore() -> u32 {
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+fn GetHighestScore() -> u32 {
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     let mut maxScore: u32 = GetScore(0);
     for i in 1..numPlayers {
         let score: u32 = GetScore(i);
@@ -3099,22 +3213,22 @@ unsafe fn GetHighestScore() -> u32 {
     }
     Min(maxScore, MAX_SCORE)
 }
-unsafe fn GetHighestBerryResult(berryId: u8) -> u32 {
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
-    let mut maxScore: u16 = (*crate::gl!(sGame)).berryResults[0][berryId];
+fn GetHighestBerryResult(berryId: u8) -> u32 {
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
+    let mut maxScore: u16 = crate::gl!((sGame.r()).berryResults[0][berryId]);
     for i in 0..numPlayers {
-        let score: u16 = (*crate::gl!(sGame)).berryResults[i][berryId];
+        let score: u16 = crate::gl!((sGame.r()).berryResults[i][berryId]);
         if score > maxScore {
             maxScore = score;
         }
     }
     maxScore as u32
 }
-unsafe fn GetScoreByRanking(ranking: u8) -> u32 {
+fn GetScoreByRanking(ranking: u8) -> u32 {
     let mut scores: CArray<u32, 5> = zeroed();
     let mut temp: u32 = 0;
     let mut unsorted: i16 = TRUE as i16;
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     let mut i: u8 = 0;
     while i < numPlayers {
         scores[i] = {
@@ -3138,30 +3252,30 @@ unsafe fn GetScoreByRanking(ranking: u8) -> u32 {
     }
     scores[ranking]
 }
-unsafe fn SetScoreResults() -> u32 {
+fn SetScoreResults() -> u32 {
     let mut i: u8 = 0;
     let mut ranking: u8 = 0;
     let mut nextRanking: u8 = 0;
     let mut playersRanked: u8 = 0;
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     GetHighestScore();
     if GetHighestScore() == 0 {
         for i in 0..numPlayers {
-            (*crate::gl!(sGame)).scoreResults[i].ranking = 4;
-            (*crate::gl!(sGame)).scoreResults[i].score = 0;
+            crate::gl!((sGame.r()).scoreResults[i].ranking = 4);
+            crate::gl!((sGame.r()).scoreResults[i].score = 0);
         }
     }
     i = 0;
     while i < numPlayers {
-        (*crate::gl!(sGame)).scoreResults[i].score = Min(GetScore(i), MAX_SCORE);
+        crate::gl!((sGame.r()).scoreResults[i].score = Min(GetScore(i), MAX_SCORE));
         i += 1;
     }
     loop {
         let score: u32 = GetScoreByRanking(ranking);
         let curRanking: u8 = nextRanking;
         for i in 0..numPlayers {
-            if score == (*crate::gl!(sGame)).scoreResults[i].score {
-                (*crate::gl!(sGame)).scoreResults[i].ranking = curRanking;
+            if score == crate::gl!((sGame.r()).scoreResults[i].score) {
+                crate::gl!((sGame.r()).scoreResults[i].ranking = curRanking);
                 nextRanking += 1;
                 playersRanked += 1;
             }
@@ -3173,12 +3287,12 @@ unsafe fn SetScoreResults() -> u32 {
     }
     0
 }
-unsafe fn GetScoreResults(dst: *mut DodrioGame_ScoreResults, playerId: u8) {
-    *dst = (*crate::gl!(sGame)).scoreResults[playerId];
+fn GetScoreResults(dst: &crate::global::Global<DodrioGame_ScoreResults>, playerId: u8) {
+    dst.set(crate::gl!((sGame.r()).scoreResults[playerId]));
 }
-unsafe fn GetScoreRanking(playerId: u8) -> u8 {
+fn GetScoreRanking(playerId: u8) -> u8 {
     let mut ranking: u8 = 0;
-    let numPlayers: u8 = (*crate::gl!(sGame)).numPlayers;
+    let numPlayers: u8 = crate::gl!((sGame.r()).numPlayers);
     let mut scores: CArray<u32, 5> = CArray([0, 0, 0, 0, 0]);
     let mut i: u8 = 0;
     while i < numPlayers {
@@ -3193,8 +3307,8 @@ unsafe fn GetScoreRanking(playerId: u8) -> u8 {
     }
     ranking
 }
-pub(crate) unsafe fn TryGivePrize() -> u8 {
-    let multiplayerId: u8 = (*crate::gl!(sGame)).multiplayerId;
+pub(crate) fn TryGivePrize() -> u8 {
+    let multiplayerId: u8 = crate::gl!((sGame.r()).multiplayerId);
     let itemId: u16 = GetPrizeItemId();
     if GetScore(multiplayerId) != GetHighestScore() {
         return NO_PRIZE;
@@ -3208,7 +3322,7 @@ pub(crate) unsafe fn TryGivePrize() -> u8 {
     }
     PRIZE_RECEIVED
 }
-unsafe fn IncrementWithLimit(num: u32, max: u32) -> u32 {
+fn IncrementWithLimit(num: u32, max: u32) -> u32 {
     if num < max {
         return num + 1;
     } else {
@@ -3219,7 +3333,7 @@ unsafe fn IncrementWithLimit(num: u32, max: u32) -> u32 {
         0
     }
 }
-unsafe fn Min(a: u32, b: u32) -> u32 {
+fn Min(a: u32, b: u32) -> u32 {
     if a < b {
         return a;
     } else {
@@ -3230,44 +3344,38 @@ unsafe fn Min(a: u32, b: u32) -> u32 {
         0
     }
 }
-unsafe fn GetPlayerIdByPos(id: u8) -> u8 {
-    (*crate::gl!(sGame)).posToPlayerId[id]
+fn GetPlayerIdByPos(id: u8) -> u8 {
+    crate::gl!((sGame.r()).posToPlayerId[id])
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsDodrioInParty() {
+pub fn IsDodrioInParty() {
     for i in 0..PARTY_SIZE {
-        if GetMonData2(
-            crate::gl!(&raw gPlayerParty[i]),
-            MON_DATA_SANITY_HAS_SPECIES,
-        ) != 0
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG)
-                == SPECIES_DODRIO
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SANITY_HAS_SPECIES) != 0
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) == SPECIES_DODRIO
         {
-            gSpecialVar_Result = TRUE as u16;
+            gSpecialVar_Result.set(TRUE as u16);
             return;
         }
     }
-    gSpecialVar_Result = FALSE as u16;
+    gSpecialVar_Result.set(FALSE as u16);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowDodrioBerryPickingRecords() {
+pub fn ShowDodrioBerryPickingRecords() {
     let taskId: u8 = CreateTask(Some(Task_ShowDodrioBerryPickingRecords), 0);
     Task_ShowDodrioBerryPickingRecords(taskId);
 }
-pub(crate) unsafe fn Task_ShowDodrioBerryPickingRecords(taskId: u8) {
+pub(crate) fn Task_ShowDodrioBerryPickingRecords(taskId: u8) {
     let mut window: WindowTemplate = zeroed();
     let mut width: i32 = 0;
     let mut widthCurr: i32 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             window = *sWindowTemplates_Records;
             width = GetStringWidth(
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_BerryPickingRecords)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_BerryPickingRecords),
                 0,
             );
             for i in 0..3i32 {
@@ -3282,7 +3390,7 @@ pub(crate) unsafe fn Task_ShowDodrioBerryPickingRecords(taskId: u8) {
             }
             window.tilemapLeft = ((30 - width) / 2) as u8;
             window.width = width as u8;
-            *data.at(1) = AddWindow(&raw mut window) as i16;
+            *data.at(1) = AddWindow(&window) as i16;
             PrintRecordsText(*data.at(1) as u8, width);
             CopyWindowToVram(*data.at(1) as u8, COPYWIN_FULL);
             *data += 1;
@@ -3307,27 +3415,23 @@ pub(crate) unsafe fn Task_ShowDodrioBerryPickingRecords(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn PrintRecordsText(windowId: u8, width: i32) {
+pub(crate) fn PrintRecordsText(windowId: u8, width: i32) {
     let mut x: i32 = 0;
     let mut numWidth: i32 = 0;
     let mut recordNums: CArray<i32, 3> = zeroed();
-    recordNums[0] = (*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPicked as i32;
-    recordNums[1] = (*crate::gl!(gSaveBlock2Ptr)).berryPick.bestScore as i32;
-    recordNums[2] = (*crate::gl!(gSaveBlock2Ptr)).berryPick.berriesPickedInRow as i32;
+    recordNums[0] = crate::gl!((crate::save_blocks::save2()).berryPick.berriesPicked) as i32;
+    recordNums[1] = crate::gl!((crate::save_blocks::save2()).berryPick.bestScore) as i32;
+    recordNums[2] = crate::gl!((crate::save_blocks::save2()).berryPick.berriesPickedInRow) as i32;
     LoadUserWindowBorderGfx_(windowId, 0x21D, 208);
     DrawTextBorderOuter(windowId, 0x21D, 13);
     FillWindowPixelBuffer(windowId, 17);
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_BerryPickingRecords).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BerryPickingRecords),
         GetStringCenterAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_BerryPickingRecords).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_BerryPickingRecords),
             width * 8,
         ) as u8,
         1,
@@ -3336,12 +3440,16 @@ pub(crate) unsafe fn PrintRecordsText(windowId: u8, width: i32) {
     );
     for i in 0..NUM_RECORD_TYPES {
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             recordNums[i],
             STR_CONV_MODE_LEFT_ALIGN,
             sRecordNumMaxDigits[i],
         );
-        numWidth = GetStringWidth(FONT_NORMAL, gStringVar1.as_mut_ptr(), -1);
+        numWidth = GetStringWidth(
+            FONT_NORMAL,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            -1,
+        );
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
@@ -3355,7 +3463,7 @@ pub(crate) unsafe fn PrintRecordsText(windowId: u8, width: i32) {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             x as u8,
             sRecordNumYCoords[i][0],
             TEXT_SKIP_DRAW,
@@ -3364,252 +3472,244 @@ pub(crate) unsafe fn PrintRecordsText(windowId: u8, width: i32) {
     }
     PutWindowTilemap(windowId);
 }
-unsafe fn Debug_UpdateNumPlayers() {
-    (*crate::gl!(sGame)).numPlayers = GetLinkPlayerCount();
+fn Debug_UpdateNumPlayers() {
+    crate::gl!((sGame.r()).numPlayers = GetLinkPlayerCount());
 }
-unsafe fn Debug_SetPlayerNamesAndResults() {
-    let mut playerId: u8 = (*crate::gl!(sGame)).numPlayers;
+fn Debug_SetPlayerNamesAndResults() {
+    let mut playerId: u8 = crate::gl!((sGame.r()).numPlayers);
     while playerId < 5 {
         StringCopy(
-            (*gLinkPlayers.as_ptr())[playerId].name.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gLinkPlayers[playerId].name[0])),
             sDebug_PlayerNames[playerId],
         );
         playerId += 1;
     }
-    (*crate::gl!(sGame)).numPlayers = MAX_RFU_PLAYERS as u8;
+    crate::gl!((sGame.r()).numPlayers = MAX_RFU_PLAYERS as u8);
     for i in 0..NUM_BERRY_TYPES {
         playerId = 0;
-        while playerId < (*crate::gl!(sGame)).numPlayers {
-            (*crate::gl!(sGame)).berryResults[playerId][i] = sDebug_BerryResults[playerId][i];
+        while playerId < crate::gl!((sGame.r()).numPlayers) {
+            crate::gl!((sGame.r()).berryResults[playerId][i] = sDebug_BerryResults[playerId][i]);
             playerId += 1;
         }
     }
 }
-unsafe fn SendPacket_ReadyToStart(ready: u32) {
+fn SendPacket_ReadyToStart(ready: u32) {
     let mut packet: ReadyToStartPacket = zeroed();
     packet.id = PACKET_READY_START;
     packet.ready = ready as u8;
-    Rfu_SendPacket(&raw mut packet as *mut c_void);
+    Rfu_SendPacket(crate::global::Loan::of(&mut packet).cast());
 }
-unsafe fn RecvPacket_ReadyToStart(playerId: u32) -> u32 {
+fn RecvPacket_ReadyToStart(playerId: u32) -> u32 {
     if crate::gl!(gRecvCmds[0][0]) as i32 & RFUCMD_MASK != RFUCMD_SEND_PACKET {
         return FALSE as u32;
     }
-    let packet: *mut ReadyToStartPacket =
-        &raw mut (*(crate::gl!(&raw @at crate::link::gRecvCmds;).cast_const())
-            .cast::<CArray<CArray<u16, 8>, 5>>()
-            .cast_mut())[playerId][1] as *mut c_void as *mut ReadyToStartPacket;
-    if (*packet).id == PACKET_READY_START {
-        return (*packet).ready as u32;
+    let packet: &crate::global::Global<ReadyToStartPacket> =
+        crate::global::Loan::to(crate::gl!(&@at crate::link::gRecvCmds;[playerId][1])).seen();
+    if crate::gl!(packet.id) == PACKET_READY_START {
+        return crate::gl!(packet.ready) as u32;
     }
     FALSE as u32
 }
-unsafe fn SendPacket_GameState(
-    player: *mut DodrioGame_Player,
-    player1: *mut DodrioGame_PlayerCommData,
-    player2: *mut DodrioGame_PlayerCommData,
-    player3: *mut DodrioGame_PlayerCommData,
-    player4: *mut DodrioGame_PlayerCommData,
-    player5: *mut DodrioGame_PlayerCommData,
+fn SendPacket_GameState(
+    player: &crate::global::Global<DodrioGame_Player>,
+    player1: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player2: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player3: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player4: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player5: &crate::global::Global<DodrioGame_PlayerCommData>,
     numGraySquares: u8,
     berriesFalling: u32,
     allReadyToEnd: u32,
 ) {
     let mut packet: GameStatePacket = zeroed();
-    let berries: *mut DodrioGame_Berries = &raw mut (*player).berries;
+    let berries: &crate::global::Global<DodrioGame_Berries> = crate::gl!(&player.berries);
     packet.id = PACKET_GAME_STATE;
-    packet.set_fallDist_Col0((*berries).fallDist[0]);
-    packet.set_fallDist_Col1((*berries).fallDist[1]);
-    packet.set_fallDist_Col2((*berries).fallDist[2] as u16);
-    packet.set_fallDist_Col3((*berries).fallDist[3] as u16);
-    packet.set_fallDist_Col4((*berries).fallDist[4] as u16);
-    packet.set_fallDist_Col5((*berries).fallDist[5] as u16);
-    packet.set_fallDist_Col6((*berries).fallDist[6] as u16);
-    packet.set_fallDist_Col7((*berries).fallDist[7] as u16);
-    packet.set_fallDist_Col8((*berries).fallDist[8] as u16);
-    packet.set_fallDist_Col9((*berries).fallDist[9] as u16);
-    packet.set_berryId_Col0((*berries).ids[0] as u16);
-    packet.set_berryId_Col1((*berries).ids[1] as u16);
-    packet.set_berryId_Col2((*berries).ids[2] as u16);
-    packet.set_berryId_Col3((*berries).ids[3] as u16);
-    packet.set_berryId_Col4((*berries).ids[4] as u16);
-    packet.set_berryId_Col5((*berries).ids[5] as u16);
-    packet.set_berryId_Col6((*berries).ids[6] as u16);
-    packet.set_berryId_Col7((*berries).ids[7] as u16);
-    packet.set_berryId_Col8((*berries).ids[8]);
-    packet.set_berryId_Col9((*berries).ids[9]);
-    packet.set_pickState_Player1((*player1).pickState);
-    packet.set_pickState_Player2((*player2).pickState);
-    packet.set_pickState_Player3((*player3).pickState);
-    packet.set_pickState_Player4((*player4).pickState);
-    packet.set_pickState_Player5((*player5).pickState);
-    packet.set_ateBerry_Player1((*player1).ateBerry);
-    packet.set_ateBerry_Player2((*player2).ateBerry);
-    packet.set_ateBerry_Player3((*player3).ateBerry);
-    packet.set_ateBerry_Player4((*player4).ateBerry);
-    packet.set_ateBerry_Player5((*player5).ateBerry);
-    packet.set_missedBerry_Player1((*player1).missedBerry);
-    packet.set_missedBerry_Player2((*player2).missedBerry);
-    packet.set_missedBerry_Player3((*player3).missedBerry);
-    packet.set_missedBerry_Player4((*player4).missedBerry);
-    packet.set_missedBerry_Player5((*player5).missedBerry);
+    packet.set_fallDist_Col0(crate::gl!(berries.fallDist[0]));
+    packet.set_fallDist_Col1(crate::gl!(berries.fallDist[1]));
+    packet.set_fallDist_Col2(crate::gl!(berries.fallDist[2]) as u16);
+    packet.set_fallDist_Col3(crate::gl!(berries.fallDist[3]) as u16);
+    packet.set_fallDist_Col4(crate::gl!(berries.fallDist[4]) as u16);
+    packet.set_fallDist_Col5(crate::gl!(berries.fallDist[5]) as u16);
+    packet.set_fallDist_Col6(crate::gl!(berries.fallDist[6]) as u16);
+    packet.set_fallDist_Col7(crate::gl!(berries.fallDist[7]) as u16);
+    packet.set_fallDist_Col8(crate::gl!(berries.fallDist[8]) as u16);
+    packet.set_fallDist_Col9(crate::gl!(berries.fallDist[9]) as u16);
+    packet.set_berryId_Col0(crate::gl!(berries.ids[0]) as u16);
+    packet.set_berryId_Col1(crate::gl!(berries.ids[1]) as u16);
+    packet.set_berryId_Col2(crate::gl!(berries.ids[2]) as u16);
+    packet.set_berryId_Col3(crate::gl!(berries.ids[3]) as u16);
+    packet.set_berryId_Col4(crate::gl!(berries.ids[4]) as u16);
+    packet.set_berryId_Col5(crate::gl!(berries.ids[5]) as u16);
+    packet.set_berryId_Col6(crate::gl!(berries.ids[6]) as u16);
+    packet.set_berryId_Col7(crate::gl!(berries.ids[7]) as u16);
+    packet.set_berryId_Col8(crate::gl!(berries.ids[8]));
+    packet.set_berryId_Col9(crate::gl!(berries.ids[9]));
+    packet.set_pickState_Player1(crate::gl!(player1.pickState));
+    packet.set_pickState_Player2(crate::gl!(player2.pickState));
+    packet.set_pickState_Player3(crate::gl!(player3.pickState));
+    packet.set_pickState_Player4(crate::gl!(player4.pickState));
+    packet.set_pickState_Player5(crate::gl!(player5.pickState));
+    packet.set_ateBerry_Player1(crate::gl!(player1.ateBerry));
+    packet.set_ateBerry_Player2(crate::gl!(player2.ateBerry));
+    packet.set_ateBerry_Player3(crate::gl!(player3.ateBerry));
+    packet.set_ateBerry_Player4(crate::gl!(player4.ateBerry));
+    packet.set_ateBerry_Player5(crate::gl!(player5.ateBerry));
+    packet.set_missedBerry_Player1(crate::gl!(player1.missedBerry));
+    packet.set_missedBerry_Player2(crate::gl!(player2.missedBerry));
+    packet.set_missedBerry_Player3(crate::gl!(player3.missedBerry));
+    packet.set_missedBerry_Player4(crate::gl!(player4.missedBerry));
+    packet.set_missedBerry_Player5(crate::gl!(player5.missedBerry));
     packet.set_numGraySquares(numGraySquares);
     packet.set_berriesFalling(berriesFalling as u8);
     packet.set_allReadyToEnd(allReadyToEnd as u8);
-    Rfu_SendPacket(&raw mut packet as *mut c_void);
+    Rfu_SendPacket(crate::global::Loan::of(&mut packet).cast());
 }
-unsafe fn RecvPacket_GameState(
+fn RecvPacket_GameState(
     playerId: u32,
-    player: *mut DodrioGame_Player,
-    player1: *mut DodrioGame_PlayerCommData,
-    player2: *mut DodrioGame_PlayerCommData,
-    player3: *mut DodrioGame_PlayerCommData,
-    player4: *mut DodrioGame_PlayerCommData,
-    player5: *mut DodrioGame_PlayerCommData,
-    numGraySquares: *mut u8,
-    berriesFalling: *mut u32,
-    allReadyToEnd: *mut u32,
+    player: &crate::global::Global<DodrioGame_Player>,
+    player1: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player2: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player3: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player4: &crate::global::Global<DodrioGame_PlayerCommData>,
+    player5: &crate::global::Global<DodrioGame_PlayerCommData>,
+    mut numGraySquares: crate::global::Loan<'_, u8>,
+    mut berriesFalling: crate::global::Loan<'_, u32>,
+    mut allReadyToEnd: crate::global::Loan<'_, u32>,
 ) -> u32 {
-    let berries: *mut DodrioGame_Berries = &raw mut (*player).berries;
+    let berries: &crate::global::Global<DodrioGame_Berries> = crate::gl!(&player.berries);
     if crate::gl!(gRecvCmds[0][0]) as i32 & RFUCMD_MASK != RFUCMD_SEND_PACKET {
         return FALSE as u32;
     }
-    let packet: *mut GameStatePacket =
-        &raw mut (*(crate::gl!(&raw @at crate::link::gRecvCmds;).cast_const())
-            .cast::<CArray<CArray<u16, 8>, 5>>()
-            .cast_mut())[0][1] as *mut c_void as *mut GameStatePacket;
-    if (*packet).id == PACKET_GAME_STATE {
-        (*berries).fallDist[0] = (*packet).fallDist_Col0();
-        (*berries).fallDist[1] = (*packet).fallDist_Col1();
-        (*berries).fallDist[2] = (*packet).fallDist_Col2() as u8;
-        (*berries).fallDist[3] = (*packet).fallDist_Col3() as u8;
-        (*berries).fallDist[4] = (*packet).fallDist_Col4() as u8;
-        (*berries).fallDist[5] = (*packet).fallDist_Col5() as u8;
-        (*berries).fallDist[6] = (*packet).fallDist_Col6() as u8;
-        (*berries).fallDist[7] = (*packet).fallDist_Col7() as u8;
-        (*berries).fallDist[8] = (*packet).fallDist_Col8() as u8;
-        (*berries).fallDist[9] = (*packet).fallDist_Col9() as u8;
-        (*berries).fallDist[10] = (*packet).fallDist_Col0();
-        (*berries).ids[0] = (*packet).berryId_Col0() as u8;
-        (*berries).ids[1] = (*packet).berryId_Col1() as u8;
-        (*berries).ids[2] = (*packet).berryId_Col2() as u8;
-        (*berries).ids[3] = (*packet).berryId_Col3() as u8;
-        (*berries).ids[4] = (*packet).berryId_Col4() as u8;
-        (*berries).ids[5] = (*packet).berryId_Col5() as u8;
-        (*berries).ids[6] = (*packet).berryId_Col6() as u8;
-        (*berries).ids[7] = (*packet).berryId_Col7() as u8;
-        (*berries).ids[8] = (*packet).berryId_Col8();
-        (*berries).ids[9] = (*packet).berryId_Col9();
-        (*berries).ids[10] = (*packet).berryId_Col0() as u8;
-        (*player1).pickState = (*packet).pickState_Player1();
-        (*player1).ateBerry = (*packet).ateBerry_Player1();
-        (*player1).missedBerry = (*packet).missedBerry_Player1();
-        (*player2).pickState = (*packet).pickState_Player2();
-        (*player2).ateBerry = (*packet).ateBerry_Player2();
-        (*player2).missedBerry = (*packet).missedBerry_Player2();
-        (*player3).pickState = (*packet).pickState_Player3();
-        (*player3).ateBerry = (*packet).ateBerry_Player3();
-        (*player3).missedBerry = (*packet).missedBerry_Player3();
-        (*player4).pickState = (*packet).pickState_Player4();
-        (*player4).ateBerry = (*packet).ateBerry_Player4();
-        (*player4).missedBerry = (*packet).missedBerry_Player4();
-        (*player5).pickState = (*packet).pickState_Player5();
-        (*player5).ateBerry = (*packet).ateBerry_Player5();
-        (*player5).missedBerry = (*packet).missedBerry_Player5();
-        *numGraySquares = (*packet).numGraySquares();
-        *berriesFalling = (*packet).berriesFalling() as u32;
-        *allReadyToEnd = (*packet).allReadyToEnd() as u32;
+    let packet: &crate::global::Global<GameStatePacket> =
+        crate::global::Loan::to(crate::gl!(&@at crate::link::gRecvCmds;[0][1])).seen();
+    if crate::gl!(packet.id) == PACKET_GAME_STATE {
+        crate::gl!(berries.fallDist[0] = crate::gl!(packet.fallDist_Col0()));
+        crate::gl!(berries.fallDist[1] = crate::gl!(packet.fallDist_Col1()));
+        crate::gl!(berries.fallDist[2] = crate::gl!(packet.fallDist_Col2()) as u8);
+        crate::gl!(berries.fallDist[3] = crate::gl!(packet.fallDist_Col3()) as u8);
+        crate::gl!(berries.fallDist[4] = crate::gl!(packet.fallDist_Col4()) as u8);
+        crate::gl!(berries.fallDist[5] = crate::gl!(packet.fallDist_Col5()) as u8);
+        crate::gl!(berries.fallDist[6] = crate::gl!(packet.fallDist_Col6()) as u8);
+        crate::gl!(berries.fallDist[7] = crate::gl!(packet.fallDist_Col7()) as u8);
+        crate::gl!(berries.fallDist[8] = crate::gl!(packet.fallDist_Col8()) as u8);
+        crate::gl!(berries.fallDist[9] = crate::gl!(packet.fallDist_Col9()) as u8);
+        crate::gl!(berries.fallDist[10] = crate::gl!(packet.fallDist_Col0()));
+        crate::gl!(berries.ids[0] = crate::gl!(packet.berryId_Col0()) as u8);
+        crate::gl!(berries.ids[1] = crate::gl!(packet.berryId_Col1()) as u8);
+        crate::gl!(berries.ids[2] = crate::gl!(packet.berryId_Col2()) as u8);
+        crate::gl!(berries.ids[3] = crate::gl!(packet.berryId_Col3()) as u8);
+        crate::gl!(berries.ids[4] = crate::gl!(packet.berryId_Col4()) as u8);
+        crate::gl!(berries.ids[5] = crate::gl!(packet.berryId_Col5()) as u8);
+        crate::gl!(berries.ids[6] = crate::gl!(packet.berryId_Col6()) as u8);
+        crate::gl!(berries.ids[7] = crate::gl!(packet.berryId_Col7()) as u8);
+        crate::gl!(berries.ids[8] = crate::gl!(packet.berryId_Col8()));
+        crate::gl!(berries.ids[9] = crate::gl!(packet.berryId_Col9()));
+        crate::gl!(berries.ids[10] = crate::gl!(packet.berryId_Col0()) as u8);
+        crate::gl!(player1.pickState = crate::gl!(packet.pickState_Player1()));
+        crate::gl!(player1.ateBerry = crate::gl!(packet.ateBerry_Player1()));
+        crate::gl!(player1.missedBerry = crate::gl!(packet.missedBerry_Player1()));
+        crate::gl!(player2.pickState = crate::gl!(packet.pickState_Player2()));
+        crate::gl!(player2.ateBerry = crate::gl!(packet.ateBerry_Player2()));
+        crate::gl!(player2.missedBerry = crate::gl!(packet.missedBerry_Player2()));
+        crate::gl!(player3.pickState = crate::gl!(packet.pickState_Player3()));
+        crate::gl!(player3.ateBerry = crate::gl!(packet.ateBerry_Player3()));
+        crate::gl!(player3.missedBerry = crate::gl!(packet.missedBerry_Player3()));
+        crate::gl!(player4.pickState = crate::gl!(packet.pickState_Player4()));
+        crate::gl!(player4.ateBerry = crate::gl!(packet.ateBerry_Player4()));
+        crate::gl!(player4.missedBerry = crate::gl!(packet.missedBerry_Player4()));
+        crate::gl!(player5.pickState = crate::gl!(packet.pickState_Player5()));
+        crate::gl!(player5.ateBerry = crate::gl!(packet.ateBerry_Player5()));
+        crate::gl!(player5.missedBerry = crate::gl!(packet.missedBerry_Player5()));
+        *numGraySquares = crate::gl!(packet.numGraySquares());
+        *berriesFalling = crate::gl!(packet.berriesFalling()) as u32;
+        *allReadyToEnd = crate::gl!(packet.allReadyToEnd()) as u32;
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn SendPacket_PickState(pickState: u8) {
+fn SendPacket_PickState(pickState: u8) {
     let mut packet: PickStatePacket = zeroed();
     packet.id = PACKET_PICK_STATE;
     packet.pickState = pickState;
-    Rfu_SendPacket(&raw mut packet as *mut c_void);
+    Rfu_SendPacket(crate::global::Loan::of(&mut packet).cast());
 }
-unsafe fn RecvPacket_PickState(playerId: u32, pickState: *mut u8) -> u32 {
+fn RecvPacket_PickState(playerId: u32, mut pickState: crate::global::Loan<'_, u8>) -> u32 {
     if crate::gl!(gRecvCmds[0][0]) as i32 & RFUCMD_MASK != RFUCMD_SEND_PACKET {
         return FALSE as u32;
     }
-    let packet: *mut PickStatePacket =
-        &raw mut (*(crate::gl!(&raw @at crate::link::gRecvCmds;).cast_const())
-            .cast::<CArray<CArray<u16, 8>, 5>>()
-            .cast_mut())[playerId][1] as *mut c_void as *mut PickStatePacket;
-    if (*packet).id == PACKET_PICK_STATE {
-        *pickState = (*packet).pickState;
+    let packet: &crate::global::Global<PickStatePacket> =
+        crate::global::Loan::to(crate::gl!(&@at crate::link::gRecvCmds;[playerId][1])).seen();
+    if crate::gl!(packet.id) == PACKET_PICK_STATE {
+        *pickState = crate::gl!(packet.pickState);
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn SendPacket_ReadyToEnd(ready: u32) {
+fn SendPacket_ReadyToEnd(ready: u32) {
     let mut packet: ReadyToEndPacket = zeroed();
     packet.id = PACKET_READY_END;
     packet.ready = ready;
-    Rfu_SendPacket(&raw mut packet as *mut c_void);
+    Rfu_SendPacket(crate::global::Loan::of(&mut packet).cast());
 }
-unsafe fn RecvPacket_ReadyToEnd(playerId: u32) -> u32 {
+fn RecvPacket_ReadyToEnd(playerId: u32) -> u32 {
     if crate::gl!(gRecvCmds[0][0]) as i32 & RFUCMD_MASK != RFUCMD_SEND_PACKET {
         return FALSE as u32;
     }
-    let packet: *mut ReadyToEndPacket =
-        &raw mut (*(crate::gl!(&raw @at crate::link::gRecvCmds;).cast_const())
-            .cast::<CArray<CArray<u16, 8>, 5>>()
-            .cast_mut())[playerId][1] as *mut c_void as *mut ReadyToEndPacket;
-    if (*packet).id == PACKET_READY_END {
-        return (*packet).ready;
+    let packet: &crate::global::Global<ReadyToEndPacket> =
+        crate::global::Loan::to(crate::gl!(&@at crate::link::gRecvCmds;[playerId][1])).seen();
+    if crate::gl!(packet.id) == PACKET_READY_END {
+        return crate::gl!(packet.ready);
     }
     FALSE as u32
 }
-unsafe fn LoadDodrioGfx() {
-    let ptr: *mut c_void = AllocZeroed(0x3000);
+fn LoadDodrioGfx() {
+    let ptr: crate::global::Loan<'_, u8> = AllocZeroed(0x3000);
     let mut normal: SpritePalette = zeroed();
-    normal.data = sDodrioNormal_Pal.as_ptr().cast_mut();
+    normal.data = crate::global::Rom::of(&*sDodrioNormal_Pal).link().cast();
     normal.tag = PALTAG_DODRIO_NORMAL;
     let mut shiny: SpritePalette = zeroed();
-    shiny.data = sDodrioShiny_Pal.as_ptr().cast_mut();
+    shiny.data = crate::global::Rom::of(&*sDodrioShiny_Pal).link().cast();
     shiny.tag = PALTAG_DODRIO_SHINY;
-    LZ77UnCompWram(sDodrio_Gfx.as_ptr().cast_mut(), ptr);
+    LZ77UnCompWram(crate::global::Link::first(&sDodrio_Gfx), ptr.cast());
     if !ptr.is_null() {
         let mut sheet: SpriteSheet = zeroed();
-        sheet.data = ptr;
+        sheet.data = ptr.cast();
         sheet.size = 0x3000;
         sheet.tag = GFXTAG_DODRIO;
-        LoadSpriteSheet(&raw mut sheet);
-        Free(ptr);
+        LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
+        Free(ptr.cast());
     }
-    LoadSpritePalette(&raw mut normal);
-    LoadSpritePalette(&raw mut shiny);
+    LoadSpritePalette(crate::global::Loan::of(&mut normal));
+    LoadSpritePalette(crate::global::Loan::of(&mut shiny));
 }
-unsafe fn CreateDodrioSprite(
-    monInfo: *mut DodrioGame_MonInfo,
+fn CreateDodrioSprite(
+    monInfo: &crate::global::Global<DodrioGame_MonInfo>,
     playerId: u8,
     id: u8,
     numPlayers: u8,
 ) {
     let mut template: SpriteTemplate = zeroed();
     template.tileTag = GFXTAG_DODRIO;
-    template.paletteTag = (*monInfo).isShiny as u16;
-    template.oam = (&raw const *sOamData_Dodrio).cast_mut();
-    template.anims = sAnims_Dodrio.as_ptr().cast_mut();
-    template.images = null_mut();
-    template.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-        .cast::<CArray<*mut AffineAnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
+    template.paletteTag = crate::gl!(monInfo.isShiny) as u16;
+    template.oam = crate::global::Rom::of(&*sOamData_Dodrio);
+    template.anims = crate::global::Rom::of(&sAnims_Dodrio[0]);
+    template.images = crate::global::Rom::NULL;
+    template.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     template.callback = Some(SpriteCB_Dodrio);
-    crate::gl!(sDodrioSpriteIds[id] = AllocZeroed(4) as *mut u16);
+    crate::gl!(sDodrioSpriteIds[id] = crate::global::Link::<u16>::alloc_zeroed(4));
     *crate::gl!(sDodrioSpriteIds[id]) = CreateSprite(
-        &raw mut template,
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const template)
+        },
         GetDodrioXPos(playerId, numPlayers),
         136,
         3,
     ) as u16;
     SetDodrioInvisibility(TRUE, id);
 }
-pub(crate) unsafe fn SpriteCB_Dodrio(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_Dodrio(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {}
         1 => {
             DoDodrioMissedAnim(sprite);
@@ -3620,42 +3720,42 @@ pub(crate) unsafe fn SpriteCB_Dodrio(sprite: *mut Sprite) {
         _ => {}
     }
 }
-unsafe fn StartDodrioMissedAnim(unused: u8) {
-    let sprite: *mut Sprite = {
+fn StartDodrioMissedAnim(unused: u8) {
+    let sprite: &crate::global::Global<Sprite> = {
         let gl_i0 = *{
             let gl_i0 = GetMultiplayerId();
             crate::gl!(sDodrioSpriteIds[gl_i0])
         };
-        crate::gl!(&raw gSprites[gl_i0])
+        crate::gl!(&gSprites[gl_i0])
     };
-    (*sprite).data[sState] = 1;
-    (*sprite).data[sTimer] = 0;
-    (*sprite).data[sUnused1] = 0;
-    (*sprite).data[sUnused2] = 0;
-    (*sprite).data[sUnused3] = 0;
+    crate::gl!(sprite.data[sState] = 1);
+    crate::gl!(sprite.data[sTimer] = 0);
+    crate::gl!(sprite.data[sUnused1] = 0);
+    crate::gl!(sprite.data[sUnused2] = 0);
+    crate::gl!(sprite.data[sUnused3] = 0);
 }
-unsafe fn StartDodrioIntroAnim(unused: u8) {
-    let sprite: *mut Sprite = {
+fn StartDodrioIntroAnim(unused: u8) {
+    let sprite: &crate::global::Global<Sprite> = {
         let gl_i1 = *{
             let gl_i1 = GetMultiplayerId();
             crate::gl!(sDodrioSpriteIds[gl_i1])
         };
-        crate::gl!(&raw gSprites[gl_i1])
+        crate::gl!(&gSprites[gl_i1])
     };
-    (*sprite).data[sState] = 2;
-    (*sprite).data[sTimer] = 0;
-    (*sprite).data[sUnused1] = 0;
-    (*sprite).data[sUnused2] = 0;
-    (*sprite).data[sUnused3] = 0;
+    crate::gl!(sprite.data[sState] = 2);
+    crate::gl!(sprite.data[sTimer] = 0);
+    crate::gl!(sprite.data[sUnused1] = 0);
+    crate::gl!(sprite.data[sUnused2] = 0);
+    crate::gl!(sprite.data[sUnused3] = 0);
 }
-unsafe fn DoDodrioMissedAnim(sprite: *mut Sprite) -> u32 {
+fn DoDodrioMissedAnim(sprite: &crate::global::Global<Sprite>) -> u32 {
     let mut x: i8 = 0;
     let state: u8 = (({
-        (*sprite).data[sTimer] += 1;
-        (*sprite).data[sTimer]
+        crate::gl!(sprite.data[sTimer] += 1);
+        crate::gl!(sprite.data[sTimer])
     }) / 2
         % 4) as u8;
-    if (*sprite).data[sTimer] >= 3 {
+    if crate::gl!(sprite.data[sTimer]) >= 3 {
         match state {
             1 | 2 => {
                 x = -1;
@@ -3664,141 +3764,147 @@ unsafe fn DoDodrioMissedAnim(sprite: *mut Sprite) -> u32 {
                 x = 1;
             }
         }
-        (*sprite).x += x as i16;
+        crate::gl!(sprite.x += x as i16);
         if ({
-            (*sprite).data[sTimer] += 1;
-            (*sprite).data[sTimer]
+            crate::gl!(sprite.data[sTimer] += 1);
+            crate::gl!(sprite.data[sTimer])
         }) >= 40
         {
-            (*sprite).data[sState] = 0;
-            (*sprite).x = GetDodrioXPos(0, GetNumPlayers());
+            crate::gl!(sprite.data[sState] = 0);
+            crate::gl!(sprite.x = GetDodrioXPos(0, GetNumPlayers()));
         }
     }
     0
 }
-unsafe fn DoDodrioIntroAnim(sprite: *mut Sprite) -> u32 {
+fn DoDodrioIntroAnim(sprite: &crate::global::Global<Sprite>) -> u32 {
     let mut pickState: u8 = (({
-        (*sprite).data[sTimer] += 1;
-        (*sprite).data[sTimer]
+        crate::gl!(sprite.data[sTimer] += 1);
+        crate::gl!(sprite.data[sTimer])
     }) / 13
         % 4) as u8;
-    if (*sprite).data[sTimer] % 13 == 0 && pickState != PICK_NONE {
+    if crate::gl!(sprite.data[sTimer]) % 13 == 0 && pickState != PICK_NONE {
         PlaySE(SE_M_CHARM);
     }
-    if (*sprite).data[sTimer] >= 104 {
-        (*sprite).data[sState] = 0;
+    if crate::gl!(sprite.data[sTimer]) >= 104 {
+        crate::gl!(sprite.data[sState] = 0);
         pickState = PICK_NONE;
     }
     SetDodrioAnim(GetMultiplayerId(), pickState);
     0
 }
-unsafe fn FreeDodrioSprites(numPlayers: u8) {
+fn FreeDodrioSprites(numPlayers: u8) {
     for i in 0..numPlayers {
-        let sprite: *mut Sprite = {
+        let sprite: crate::global::Loan<'_, Sprite> = {
             let gl_i2 = *crate::gl!(sDodrioSpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i2])
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i2]))
         };
         if !sprite.is_null() {
-            DestroySpriteAndFreeResources(sprite);
+            DestroySpriteAndFreeResources(sprite.r());
         }
     }
 }
-unsafe fn SetDodrioInvisibility(invisible: u8, id: u8) {
-    (*gSprites.as_ptr())[*crate::gl!(sDodrioSpriteIds[id])].set_invisible(invisible as u16);
+fn SetDodrioInvisibility(invisible: u8, id: u8) {
+    crate::gl!(gSprites[*crate::gl!(sDodrioSpriteIds[id])].set_invisible(invisible as u16));
 }
-unsafe fn SetAllDodrioInvisibility(invisible: u8, count: u8) {
+fn SetAllDodrioInvisibility(invisible: u8, count: u8) {
     for i in 0..count {
         SetDodrioInvisibility(invisible, i);
     }
 }
-unsafe fn SetDodrioAnim(id: u8, pickState: u8) {
+fn SetDodrioAnim(id: u8, pickState: u8) {
     StartSpriteAnim(
         {
             let gl_i3 = *crate::gl!(sDodrioSpriteIds[id]);
-            crate::gl!(&raw gSprites[gl_i3])
+            crate::gl!(&gSprites[gl_i3])
         },
         pickState,
     );
 }
-pub(crate) fn SpriteCB_Status(sprite: *mut Sprite) {}
-unsafe fn InitStatusBarPos() {
+pub(crate) fn SpriteCB_Status(sprite: &crate::global::Global<Sprite>) {}
+fn InitStatusBarPos() {
     for i in 0..NUM_STATUS_SQUARES {
-        let sprite: *mut Sprite = {
-            let gl_i4 = (*crate::gl!(sStatusBar)).spriteIds[i];
-            crate::gl!(&raw gSprites[gl_i4])
+        let sprite: &crate::global::Global<Sprite> = {
+            let gl_i4 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+            crate::gl!(&gSprites[gl_i4])
         };
-        (*sprite).x = i as i16 * 16 + 48;
-        (*sprite).y = -8 - i as i16 * 8;
-        (*crate::gl!(sStatusBar)).entered[i] = FALSE;
+        crate::gl!(sprite.x = i as i16 * 16 + 48);
+        crate::gl!(sprite.y = -8 - i as i16 * 8);
+        crate::gl!((sStatusBar.r()).entered[i] = FALSE);
     }
 }
-unsafe fn CreateStatusBarSprites() {
-    let ptr: *mut c_void = AllocZeroed(0x180);
+fn CreateStatusBarSprites() {
+    let ptr: crate::global::Loan<'_, u8> = AllocZeroed(0x180);
     let mut pal: SpritePalette = zeroed();
-    pal.data = sStatus_Pal.as_ptr().cast_mut();
+    pal.data = crate::global::Rom::of(&*sStatus_Pal).link().cast();
     pal.tag = PALTAG_STATUS;
-    LZ77UnCompWram(sStatus_Gfx.as_ptr().cast_mut(), ptr);
+    LZ77UnCompWram(crate::global::Link::first(&sStatus_Gfx), ptr.cast());
     if !ptr.is_null() {
         let mut sheet: SpriteSheet = zeroed();
-        sheet.data = ptr;
+        sheet.data = ptr.cast();
         sheet.size = 0x180;
         sheet.tag = GFXTAG_STATUS;
         let mut template: SpriteTemplate = zeroed();
         template.tileTag = GFXTAG_STATUS;
         template.paletteTag = PALTAG_STATUS;
-        template.oam = (&raw const *sOamData_16x16_Priority0).cast_mut();
-        template.anims = sAnims_StatusBar.as_ptr().cast_mut();
-        template.images = null_mut();
-        template.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-            .cast::<CArray<*mut AffineAnimCmd, 0>>())
-        .as_ptr()
-        .cast_mut();
+        template.oam = crate::global::Rom::of(&*sOamData_16x16_Priority0);
+        template.anims = crate::global::Rom::of(&sAnims_StatusBar[0]);
+        template.images = crate::global::Rom::NULL;
+        template.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
         template.callback = Some(SpriteCB_Status);
-        crate::gl!(sStatusBar = AllocZeroed(64) as *mut StatusBar);
-        LoadSpriteSheet(&raw mut sheet);
-        LoadSpritePalette(&raw mut pal);
+        sStatusBar.alloc_zeroed(64);
+        LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
+        LoadSpritePalette(crate::global::Loan::of(&mut pal));
         for i in 0..NUM_STATUS_SQUARES {
-            (*crate::gl!(sStatusBar)).spriteIds[i] =
-                CreateSprite(&raw mut template, i as i16 * 16 + 48, -8 - i as i16 * 8, 0) as u16;
+            crate::gl!(
+                (sStatusBar.r()).spriteIds[i] = CreateSprite(
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        crate::global::Rom::new(&raw const template)
+                    },
+                    i as i16 * 16 + 48,
+                    -8 - i as i16 * 8,
+                    0
+                ) as u16
+            );
         }
     }
-    Free(ptr);
+    Free(ptr.cast());
 }
-unsafe fn FreeStatusBar() {
+fn FreeStatusBar() {
     for i in 0..NUM_STATUS_SQUARES {
-        let sprite: *mut Sprite = {
-            let gl_i5 = (*crate::gl!(sStatusBar)).spriteIds[i];
-            crate::gl!(&raw gSprites[gl_i5])
+        let sprite: crate::global::Loan<'_, Sprite> = {
+            let gl_i5 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i5]))
         };
         if !sprite.is_null() {
-            DestroySpriteAndFreeResources(sprite);
+            DestroySpriteAndFreeResources(sprite.r());
         }
     }
-    Free(crate::gl!(sStatusBar) as *mut c_void);
-    crate::gl!(sStatusBar = null_mut());
+    Free(sStatusBar.link().cast());
+    sStatusBar.clear();
 }
-unsafe fn DoStatusBarIntro() -> u32 {
+fn DoStatusBarIntro() -> u32 {
     let mut animActive: u32 = FALSE as u32;
     for i in 0..NUM_STATUS_SQUARES {
         'l1: {
-            let sprite: *mut Sprite = {
-                let gl_i6 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                crate::gl!(&raw gSprites[gl_i6])
+            let sprite: &crate::global::Global<Sprite> = {
+                let gl_i6 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                crate::gl!(&gSprites[gl_i6])
             };
-            (*crate::gl!(sStatusBar)).yChange[i] = 2;
-            if (*crate::gl!(sStatusBar)).entered[i] != 0 && (*sprite).y == 8 {
+            crate::gl!((sStatusBar.r()).yChange[i] = 2);
+            if crate::gl!((sStatusBar.r()).entered[i]) != 0 && crate::gl!(sprite.y) == 8 {
                 break 'l1;
             }
             animActive = TRUE as u32;
-            if (*sprite).y == 8 {
-                if (*crate::gl!(sStatusBar)).entered[i] != 0 {
+            if crate::gl!(sprite.y) == 8 {
+                if crate::gl!((sStatusBar.r()).entered[i]) != 0 {
                     break 'l1;
                 }
-                (*crate::gl!(sStatusBar)).entered[i] = TRUE;
-                (*crate::gl!(sStatusBar)).yChange[i] = -16;
+                crate::gl!((sStatusBar.r()).entered[i] = TRUE);
+                crate::gl!((sStatusBar.r()).yChange[i] = -16);
                 PlaySE(SE_CLICK);
             }
-            (*sprite).y += (*crate::gl!(sStatusBar)).yChange[i];
+            crate::gl!(sprite.y += crate::gl!((sStatusBar.r()).yChange[i]));
         }
     }
     if animActive != 0 {
@@ -3811,14 +3917,14 @@ unsafe fn DoStatusBarIntro() -> u32 {
         0
     }
 }
-unsafe fn UpdateStatusBarAnim(numEmpty: u8) {
+fn UpdateStatusBarAnim(numEmpty: u8) {
     let mut i: u8 = 0;
     if numEmpty > NUM_STATUS_SQUARES {
         for i in 0..NUM_STATUS_SQUARES {
             StartSpriteAnim(
                 {
-                    let gl_i7 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                    crate::gl!(&raw gSprites[gl_i7])
+                    let gl_i7 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                    crate::gl!(&gSprites[gl_i7])
                 },
                 STATUS_GRAY,
             );
@@ -3827,22 +3933,22 @@ unsafe fn UpdateStatusBarAnim(numEmpty: u8) {
         i = 0;
         while (i as i32) < NUM_STATUS_SQUARES as i32 - numEmpty as i32 {
             if numEmpty > 6 {
-                (*crate::gl!(sStatusBar)).flashTimer += numEmpty as u16 - 6;
-                if (*crate::gl!(sStatusBar)).flashTimer > 30 {
-                    (*crate::gl!(sStatusBar)).flashTimer = 0;
-                } else if (*crate::gl!(sStatusBar)).flashTimer > 10 {
+                crate::gl!((sStatusBar.r()).flashTimer += numEmpty as u16 - 6);
+                if crate::gl!((sStatusBar.r()).flashTimer) > 30 {
+                    crate::gl!((sStatusBar.r()).flashTimer = 0);
+                } else if crate::gl!((sStatusBar.r()).flashTimer) > 10 {
                     StartSpriteAnim(
                         {
-                            let gl_i8 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                            crate::gl!(&raw gSprites[gl_i8])
+                            let gl_i8 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                            crate::gl!(&gSprites[gl_i8])
                         },
                         STATUS_RED,
                     );
                 } else {
                     StartSpriteAnim(
                         {
-                            let gl_i9 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                            crate::gl!(&raw gSprites[gl_i9])
+                            let gl_i9 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                            crate::gl!(&gSprites[gl_i9])
                         },
                         STATUS_YELLOW,
                     );
@@ -3850,8 +3956,8 @@ unsafe fn UpdateStatusBarAnim(numEmpty: u8) {
             } else {
                 StartSpriteAnim(
                     {
-                        let gl_i10 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                        crate::gl!(&raw gSprites[gl_i10])
+                        let gl_i10 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                        crate::gl!(&gSprites[gl_i10])
                     },
                     STATUS_YELLOW,
                 );
@@ -3861,8 +3967,8 @@ unsafe fn UpdateStatusBarAnim(numEmpty: u8) {
         while i < NUM_STATUS_SQUARES {
             StartSpriteAnim(
                 {
-                    let gl_i11 = (*crate::gl!(sStatusBar)).spriteIds[i];
-                    crate::gl!(&raw gSprites[gl_i11])
+                    let gl_i11 = crate::gl!((sStatusBar.r()).spriteIds[i]);
+                    crate::gl!(&gSprites[gl_i11])
                 },
                 STATUS_GRAY,
             );
@@ -3870,126 +3976,142 @@ unsafe fn UpdateStatusBarAnim(numEmpty: u8) {
         }
     }
 }
-unsafe fn SetStatusBarInvisibility(invisible: u8) {
+fn SetStatusBarInvisibility(invisible: u8) {
     for i in 0..NUM_STATUS_SQUARES {
-        (*gSprites.as_ptr())[(*crate::gl!(sStatusBar)).spriteIds[i]]
-            .set_invisible(invisible as u16);
+        crate::gl!(
+            gSprites[crate::gl!((sStatusBar.r()).spriteIds[i])].set_invisible(invisible as u16)
+        );
     }
 }
-pub(crate) unsafe fn LoadBerryGfx() {
-    let ptr: *mut c_void = AllocZeroed(0x480);
+pub(crate) fn LoadBerryGfx() {
+    let ptr: crate::global::Loan<'_, u8> = AllocZeroed(0x480);
     let mut pal: SpritePalette = zeroed();
-    pal.data = sBerries_Pal.as_ptr().cast_mut();
+    pal.data = crate::global::Rom::of(&*sBerries_Pal).link().cast();
     pal.tag = PALTAG_BERRIES;
-    LZ77UnCompWram(sBerries_Gfx.as_ptr().cast_mut(), ptr);
+    LZ77UnCompWram(crate::global::Link::first(&sBerries_Gfx), ptr.cast());
     if !ptr.is_null() {
         let mut sheet: SpriteSheet = zeroed();
-        sheet.data = ptr;
+        sheet.data = ptr.cast();
         sheet.size = 0x480;
         sheet.tag = GFXTAG_BERRIES;
-        LoadSpriteSheet(&raw mut sheet);
+        LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
     }
-    LoadSpritePalette(&raw mut pal);
-    Free(ptr);
+    LoadSpritePalette(crate::global::Loan::of(&mut pal));
+    Free(ptr.cast());
 }
-pub(crate) unsafe fn CreateBerrySprites() {
+pub(crate) fn CreateBerrySprites() {
     let mut x: i16 = 0;
     let mut berry: SpriteTemplate = zeroed();
     berry.tileTag = GFXTAG_BERRIES;
     berry.paletteTag = PALTAG_BERRIES;
-    berry.oam = (&raw const *sOamData_Berry).cast_mut();
-    berry.anims = sAnims_Berry.as_ptr().cast_mut();
-    berry.images = null_mut();
-    berry.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-        .cast::<CArray<*mut AffineAnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
+    berry.oam = crate::global::Rom::of(&*sOamData_Berry);
+    berry.anims = crate::global::Rom::of(&sAnims_Berry[0]);
+    berry.images = crate::global::Rom::NULL;
+    berry.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     berry.callback = Some(SpriteCallbackDummy);
     let mut berryIcon: SpriteTemplate = zeroed();
     berryIcon.tileTag = GFXTAG_BERRIES;
     berryIcon.paletteTag = PALTAG_BERRIES;
-    berryIcon.oam = (&raw const *sOamData_16x16_Priority0).cast_mut();
-    berryIcon.anims = sAnims_Berry.as_ptr().cast_mut();
-    berryIcon.images = null_mut();
-    berryIcon.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-        .cast::<CArray<*mut AffineAnimCmd, 0>>())
-    .as_ptr()
-    .cast_mut();
+    berryIcon.oam = crate::global::Rom::of(&*sOamData_16x16_Priority0);
+    berryIcon.anims = crate::global::Rom::of(&sAnims_Berry[0]);
+    berryIcon.images = crate::global::Rom::NULL;
+    berryIcon.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     berryIcon.callback = Some(SpriteCallbackDummy);
     let mut i: u8 = 0;
     while i < NUM_BERRY_COLUMNS {
-        crate::gl!(sBerrySpriteIds[i] = AllocZeroed(4) as *mut u16);
+        crate::gl!(sBerrySpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
         x = i as i16 * 16;
-        *crate::gl!(sBerrySpriteIds[i]) =
-            CreateSprite(&raw mut berry, x + i as i16 * 8, 8, 1) as u16;
+        *crate::gl!(sBerrySpriteIds[i]) = CreateSprite(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw const berry)
+            },
+            x + i as i16 * 8,
+            8,
+            1,
+        ) as u16;
         SetBerryInvisibility(i, TRUE);
         i += 1;
     }
     for i in 0..NUM_BERRY_TYPES {
-        crate::gl!(sBerryIconSpriteIds[i] = AllocZeroed(4) as *mut u16);
+        crate::gl!(sBerryIconSpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
         if i == BERRY_MISSED {
-            *crate::gl!(sBerryIconSpriteIds[i]) =
-                CreateSprite(&raw mut berryIcon, sBerryIconXCoords[i], 49, 0) as u16;
+            *crate::gl!(sBerryIconSpriteIds[i]) = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const berryIcon)
+                },
+                sBerryIconXCoords[i],
+                49,
+                0,
+            ) as u16;
         } else {
-            *crate::gl!(sBerryIconSpriteIds[i]) =
-                CreateSprite(&raw mut berryIcon, sBerryIconXCoords[i], 52, 0) as u16;
+            *crate::gl!(sBerryIconSpriteIds[i]) = CreateSprite(
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const berryIcon)
+                },
+                sBerryIconXCoords[i],
+                52,
+                0,
+            ) as u16;
         }
         StartSpriteAnim(
             {
                 let gl_i12 = *crate::gl!(sBerryIconSpriteIds[i]);
-                crate::gl!(&raw gSprites[gl_i12])
+                crate::gl!(&gSprites[gl_i12])
             },
             i,
         );
     }
     SetBerryIconsInvisibility(TRUE);
 }
-unsafe fn FreeBerrySprites() {
-    let mut sprite: *mut Sprite = null_mut();
+fn FreeBerrySprites() {
+    let mut sprite: crate::global::Loan<'_, Sprite> = crate::global::Link::NULL;
     let mut i: u8 = 0;
     while i < NUM_BERRY_COLUMNS {
         sprite = {
             let gl_i13 = *crate::gl!(sBerrySpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i13])
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i13]))
         };
         if !sprite.is_null() {
-            DestroySprite(sprite);
+            DestroySprite(sprite.r());
         }
-        Free(crate::gl!(sBerrySpriteIds[i]) as *mut c_void);
-        crate::gl!(sBerrySpriteIds[i] = null_mut());
+        Free(crate::gl!(sBerrySpriteIds[i]).cast());
+        crate::gl!(sBerrySpriteIds[i] = crate::global::Link::NULL);
         i += 1;
     }
     for i in 0..NUM_BERRY_TYPES {
         sprite = {
             let gl_i14 = *crate::gl!(sBerryIconSpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i14])
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i14]))
         };
         if !sprite.is_null() {
-            DestroySprite(sprite);
+            DestroySprite(sprite.r());
         }
-        Free(crate::gl!(sBerryIconSpriteIds[i]) as *mut c_void);
-        crate::gl!(sBerryIconSpriteIds[i] = null_mut());
+        Free(crate::gl!(sBerryIconSpriteIds[i]).cast());
+        crate::gl!(sBerryIconSpriteIds[i] = crate::global::Link::NULL);
     }
 }
-unsafe fn SetBerryInvisibility(id: u8, invisible: u8) {
-    (*gSprites.as_ptr())[*crate::gl!(sBerrySpriteIds[id])].set_invisible(invisible as u16);
+fn SetBerryInvisibility(id: u8, invisible: u8) {
+    crate::gl!(gSprites[*crate::gl!(sBerrySpriteIds[id])].set_invisible(invisible as u16));
 }
-unsafe fn SetBerryIconsInvisibility(invisible: u8) {
+fn SetBerryIconsInvisibility(invisible: u8) {
     for i in 0..NUM_BERRY_TYPES {
-        (*gSprites.as_ptr())[*crate::gl!(sBerryIconSpriteIds[i])].set_invisible(invisible as u16);
+        crate::gl!(gSprites[*crate::gl!(sBerryIconSpriteIds[i])].set_invisible(invisible as u16));
     }
 }
-unsafe fn SetBerryYPos(id: u8, y: u8) {
+fn SetBerryYPos(id: u8, y: u8) {
     {
         let gl_i15 = *crate::gl!(sBerrySpriteIds[id]);
         crate::gl!(gSprites[gl_i15].y = y as i16 * 8)
     };
 }
-unsafe fn SetBerryAnim(id: u16, animNum: u8) {
+fn SetBerryAnim(id: u16, animNum: u8) {
     StartSpriteAnim(
         {
             let gl_i16 = *crate::gl!(sBerrySpriteIds[id]);
-            crate::gl!(&raw gSprites[gl_i16])
+            crate::gl!(&gSprites[gl_i16])
         },
         animNum,
     );
@@ -3998,95 +4120,95 @@ fn UnusedSetSpritePos(spriteId: u8) {
     crate::gl!(gSprites[spriteId].x = 20 * spriteId as i16 + 50);
     crate::gl!(gSprites[spriteId].y = 50);
 }
-pub(crate) unsafe fn SpriteCB_Cloud(sprite: *mut Sprite) {
-    if (*sprite).data[1] != TRUE as i16 {
+pub(crate) fn SpriteCB_Cloud(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[1]) != TRUE as i16 {
         for i in 0..NUM_CLOUDS {
             if ({
-                *(*sCloudSpriteIds.as_ptr())[i].at(1) += 1;
-                *(*sCloudSpriteIds.as_ptr())[i].at(1)
+                *crate::gl!(sCloudSpriteIds[i]).at(1) += 1;
+                *crate::gl!(sCloudSpriteIds[i]).at(1)
             }) > moveDelays_0[i] as u16
             {
-                (*sprite).x -= 1;
-                *(*sCloudSpriteIds.as_ptr())[i].at(1) = 0;
+                crate::gl!(sprite.x -= 1);
+                *crate::gl!(sCloudSpriteIds[i]).at(1) = 0;
             }
         }
     }
 }
-pub(crate) unsafe fn CreateCloudSprites() {
-    let ptr: *mut c_void = AllocZeroed(0x400);
+pub(crate) fn CreateCloudSprites() {
+    let ptr: crate::global::Loan<'_, u8> = AllocZeroed(0x400);
     let mut pal: SpritePalette = zeroed();
-    pal.data = sCloud_Pal.as_ptr().cast_mut();
+    pal.data = crate::global::Rom::of(&*sCloud_Pal).link().cast();
     pal.tag = PALTAG_CLOUD;
-    LZ77UnCompWram(sCloud_Gfx.as_ptr().cast_mut(), ptr);
+    LZ77UnCompWram(crate::global::Link::first(&sCloud_Gfx), ptr.cast());
     if !ptr.is_null() {
         let mut sheet: SpriteSheet = zeroed();
-        sheet.data = ptr;
+        sheet.data = ptr.cast();
         sheet.size = 0x400;
         sheet.tag = GFXTAG_CLOUD;
         let mut template: SpriteTemplate = zeroed();
         template.tileTag = GFXTAG_CLOUD;
         template.paletteTag = PALTAG_CLOUD;
-        template.oam = (&raw const *sOamData_Cloud).cast_mut();
-        template.anims = sAnims_Cloud.as_ptr().cast_mut();
-        template.images = null_mut();
-        template.affineAnims = (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-            .cast::<CArray<*mut AffineAnimCmd, 0>>())
-        .as_ptr()
-        .cast_mut();
+        template.oam = crate::global::Rom::of(&*sOamData_Cloud);
+        template.anims = crate::global::Rom::of(&sAnims_Cloud[0]);
+        template.images = crate::global::Rom::NULL;
+        template.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
         template.callback = Some(SpriteCB_Cloud);
-        LoadSpriteSheet(&raw mut sheet);
-        LoadSpritePalette(&raw mut pal);
+        LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
+        LoadSpritePalette(crate::global::Loan::of(&mut pal));
         for i in 0..NUM_CLOUDS {
-            crate::gl!(sCloudSpriteIds[i] = AllocZeroed(4) as *mut u16);
+            crate::gl!(sCloudSpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
             *crate::gl!(sCloudSpriteIds[i]) = CreateSprite(
-                &raw mut template,
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(&raw const template)
+                },
                 sCloudStartCoords[i][0],
                 sCloudStartCoords[i][1],
                 4,
             ) as u16;
         }
     }
-    Free(ptr);
+    Free(ptr.cast());
 }
-unsafe fn ResetCloudPos() {
+fn ResetCloudPos() {
     for i in 0..NUM_CLOUDS {
-        let sprite: *mut Sprite = {
+        let sprite: &crate::global::Global<Sprite> = {
             let gl_i17 = *crate::gl!(sCloudSpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i17])
+            crate::gl!(&gSprites[gl_i17])
         };
-        (*sprite).data[1] = TRUE as i16;
-        (*sprite).x = sCloudStartCoords[i][0];
-        (*sprite).y = sCloudStartCoords[i][1];
+        crate::gl!(sprite.data[1] = TRUE as i16);
+        crate::gl!(sprite.x = sCloudStartCoords[i][0]);
+        crate::gl!(sprite.y = sCloudStartCoords[i][1]);
     }
 }
-unsafe fn StartCloudMovement() {
+fn StartCloudMovement() {
     for i in 0..NUM_CLOUDS {
-        let sprite: *mut Sprite = {
+        let sprite: &crate::global::Global<Sprite> = {
             let gl_i18 = *crate::gl!(sCloudSpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i18])
+            crate::gl!(&gSprites[gl_i18])
         };
-        (*sprite).data[1] = FALSE as i16;
+        crate::gl!(sprite.data[1] = FALSE as i16);
     }
 }
-unsafe fn FreeCloudSprites() {
+fn FreeCloudSprites() {
     for i in 0..NUM_CLOUDS {
-        let sprite: *mut Sprite = {
+        let sprite: crate::global::Loan<'_, Sprite> = {
             let gl_i19 = *crate::gl!(sCloudSpriteIds[i]);
-            crate::gl!(&raw gSprites[gl_i19])
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i19]))
         };
         if !sprite.is_null() {
-            DestroySprite(sprite);
+            DestroySprite(sprite.r());
         }
-        Free(crate::gl!(sCloudSpriteIds[i]) as *mut c_void);
-        crate::gl!(sCloudSpriteIds[i] = null_mut());
+        Free(crate::gl!(sCloudSpriteIds[i]).cast());
+        crate::gl!(sCloudSpriteIds[i] = crate::global::Link::NULL);
     }
 }
-unsafe fn SetCloudInvisibility(invisible: u8) {
+fn SetCloudInvisibility(invisible: u8) {
     for i in 0..NUM_CLOUDS {
-        (*gSprites.as_ptr())[*crate::gl!(sCloudSpriteIds[i])].set_invisible(invisible as u16);
+        crate::gl!(gSprites[*crate::gl!(sCloudSpriteIds[i])].set_invisible(invisible as u16));
     }
 }
-unsafe fn GetDodrioXPos(playerId: u8, numPlayers: u8) -> i16 {
+fn GetDodrioXPos(playerId: u8, numPlayers: u8) -> i16 {
     let mut x: i16 = 0;
     match numPlayers {
         1 => {
@@ -4150,43 +4272,39 @@ unsafe fn GetDodrioXPos(playerId: u8, numPlayers: u8) -> i16 {
     }
     x * 8
 }
-unsafe fn ResetBerryAndStatusBarSprites() {
+fn ResetBerryAndStatusBarSprites() {
     for i in 0..NUM_BERRY_COLUMNS {
         SetBerryInvisibility(i, TRUE);
         SetBerryYPos(i, 1);
     }
     SetStatusBarInvisibility(FALSE);
 }
-unsafe fn LoadWindowFrameGfx(frameId: u8) {
+fn LoadWindowFrameGfx(frameId: u8) {
     LoadBgTiles(
         BG_INTERFACE,
-        (*GetWindowFrameTilesPal(frameId)).tiles as *mut c_void,
+        ((*GetWindowFrameTilesPal(frameId)).tiles).cast(),
         0x120,
         1,
     );
-    LoadPalette(
-        (*GetWindowFrameTilesPal(frameId)).pal as *mut c_void,
-        160,
-        32,
-    );
+    LoadPalette(((*GetWindowFrameTilesPal(frameId)).pal).cast(), 160, 32);
 }
-unsafe fn LoadUserWindowFrameGfx() {
+fn LoadUserWindowFrameGfx() {
     LoadUserWindowBorderGfx_(0, 0xA, 176);
 }
-unsafe fn ResetGfxState() {
-    (*crate::gl!(sGfx)).finished = FALSE as u32;
-    (*crate::gl!(sGfx)).state = 0;
-    (*crate::gl!(sGfx)).loadState = 0;
-    (*crate::gl!(sGfx)).cursorSelection = 0;
-    (*crate::gl!(sGfx)).playAgainState = PLAY_AGAIN_NONE;
+fn ResetGfxState() {
+    crate::gl!((sGfx.r()).finished = FALSE as u32);
+    crate::gl!((sGfx.r()).state = 0);
+    crate::gl!((sGfx.r()).loadState = 0);
+    crate::gl!((sGfx.r()).cursorSelection = 0);
+    crate::gl!((sGfx.r()).playAgainState = PLAY_AGAIN_NONE);
 }
-unsafe fn DrawYesNoMessageWindow(template: *mut WindowTemplate) {
+fn DrawYesNoMessageWindow(template: &crate::global::Global<WindowTemplate>) {
     let pal: u8 = 10;
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         1,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop - 1,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop) - 1,
         1,
         1,
         pal,
@@ -4194,17 +4312,17 @@ unsafe fn DrawYesNoMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         2,
-        (*template).tilemapLeft,
-        (*template).tilemapTop - 1,
-        (*template).width,
+        crate::gl!(template.tilemapLeft),
+        crate::gl!(template.tilemapTop) - 1,
+        crate::gl!(template.width),
         1,
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         3,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop - 1,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop) - 1,
         1,
         1,
         pal,
@@ -4212,26 +4330,26 @@ unsafe fn DrawYesNoMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         4,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop),
         1,
-        (*template).height,
+        crate::gl!(template.height),
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         6,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop),
         1,
-        (*template).height,
+        crate::gl!(template.height),
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         7,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop + (*template).height,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
         1,
         1,
         pal,
@@ -4239,29 +4357,29 @@ unsafe fn DrawYesNoMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         8,
-        (*template).tilemapLeft,
-        (*template).tilemapTop + (*template).height,
-        (*template).width,
+        crate::gl!(template.tilemapLeft),
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
+        crate::gl!(template.width),
         1,
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         9,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop + (*template).height,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
         1,
         1,
         pal,
     );
 }
-unsafe fn DrawMessageWindow(template: *mut WindowTemplate) {
+fn DrawMessageWindow(template: &crate::global::Global<WindowTemplate>) {
     let pal: u8 = 11;
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         10,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop - 1,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop) - 1,
         1,
         1,
         pal,
@@ -4269,17 +4387,17 @@ unsafe fn DrawMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         11,
-        (*template).tilemapLeft,
-        (*template).tilemapTop - 1,
-        (*template).width,
+        crate::gl!(template.tilemapLeft),
+        crate::gl!(template.tilemapTop) - 1,
+        crate::gl!(template.width),
         1,
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         12,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop - 1,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop) - 1,
         1,
         1,
         pal,
@@ -4287,26 +4405,26 @@ unsafe fn DrawMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         13,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop),
         1,
-        (*template).height,
+        crate::gl!(template.height),
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         15,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop),
         1,
-        (*template).height,
+        crate::gl!(template.height),
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         16,
-        (*template).tilemapLeft - 1,
-        (*template).tilemapTop + (*template).height,
+        crate::gl!(template.tilemapLeft) - 1,
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
         1,
         1,
         pal,
@@ -4314,108 +4432,114 @@ unsafe fn DrawMessageWindow(template: *mut WindowTemplate) {
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         17,
-        (*template).tilemapLeft,
-        (*template).tilemapTop + (*template).height,
-        (*template).width,
+        crate::gl!(template.tilemapLeft),
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
+        crate::gl!(template.width),
         1,
         pal,
     );
     FillBgTilemapBufferRect(
         BG_INTERFACE,
         18,
-        (*template).tilemapLeft + (*template).width,
-        (*template).tilemapTop + (*template).height,
+        crate::gl!(template.tilemapLeft) + crate::gl!(template.width),
+        crate::gl!(template.tilemapTop) + crate::gl!(template.height),
         1,
         1,
         pal,
     );
 }
-unsafe fn InitGameGfx(ptr: *mut DodrioGame_Gfx) {
-    crate::gl!(sGfx = ptr);
-    (*crate::gl!(sGfx)).finished = FALSE as u32;
-    (*crate::gl!(sGfx)).state = 0;
-    (*crate::gl!(sGfx)).loadState = 0;
-    (*crate::gl!(sGfx)).cursorSelection = 0;
-    (*crate::gl!(sGfx)).playAgainState = PLAY_AGAIN_NONE;
-    (*crate::gl!(sGfx)).taskId = CreateTask(Some(Task_TryRunGfxFunc), 3);
+fn InitGameGfx(ptr: crate::global::Ref<DodrioGame_Gfx>) {
+    sGfx.follow(crate::global::Loan::to(ptr));
+    crate::gl!((sGfx.r()).finished = FALSE as u32);
+    crate::gl!((sGfx.r()).state = 0);
+    crate::gl!((sGfx.r()).loadState = 0);
+    crate::gl!((sGfx.r()).cursorSelection = 0);
+    crate::gl!((sGfx.r()).playAgainState = PLAY_AGAIN_NONE);
+    crate::gl!((sGfx.r()).taskId = CreateTask(Some(Task_TryRunGfxFunc), 3));
     SetGfxFunc(Some(LoadGfx));
 }
-unsafe fn FreeAllWindowBuffers_() {
+fn FreeAllWindowBuffers_() {
     FreeAllWindowBuffers();
 }
-unsafe fn SetGfxFuncById(funcId: u8) {
+fn SetGfxFuncById(funcId: u8) {
     for i in 0..10u8 {
         if sGfxFuncs[i].id == funcId {
             SetGfxFunc(sGfxFuncs[i].func);
         }
     }
 }
-pub(crate) unsafe fn Task_TryRunGfxFunc(taskId: u8) {
-    if (*crate::gl!(sGfx)).finished == 0 {
-        GetGfxFunc().unwrap_unchecked()();
+pub(crate) fn Task_TryRunGfxFunc(taskId: u8) {
+    if crate::gl!((sGfx.r()).finished) == 0 {
+        GetGfxFunc().unwrap_or_else(|| crate::c::missing())();
     }
 }
-pub(crate) unsafe fn LoadGfx() {
-    match (*crate::gl!(sGfx)).state {
+pub(crate) fn LoadGfx() {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
             InitBgs();
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         1 => {
             if LoadBgGfx() == TRUE as u32 {
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         2 => {
             CopyToBgTilemapBuffer(
                 BG_SCENERY,
-                sBg_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sBg_Tilemap).link().cast(),
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 BG_TREE_LEFT,
-                sTreeBorderLeft_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreeBorderLeft_Tilemap)
+                    .link()
+                    .cast(),
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 BG_TREE_RIGHT,
-                sTreeBorderRight_Tilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreeBorderRight_Tilemap)
+                    .link()
+                    .cast(),
                 0,
                 0,
             );
             CopyBgTilemapBufferToVram(BG_SCENERY);
             CopyBgTilemapBufferToVram(BG_TREE_LEFT);
             CopyBgTilemapBufferToVram(BG_TREE_RIGHT);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         3 => {
             ShowBg(BG_INTERFACE);
             ShowBg(BG_SCENERY);
             ShowBg(BG_TREE_LEFT);
             ShowBg(BG_TREE_RIGHT);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         4 => {
-            LoadWindowFrameGfx((*crate::gl!(gSaveBlock2Ptr)).optionsWindowFrameType() as u8);
+            LoadWindowFrameGfx(
+                crate::gl!((crate::save_blocks::save2()).optionsWindowFrameType()) as u8,
+            );
             LoadUserWindowFrameGfx();
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         _ => {
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn ShowNames() {
+pub(crate) fn ShowNames() {
     let mut numPlayers: u8 = 0;
     let mut playerId: u8 = 0;
     let mut colorsId: u8 = 0;
-    let mut name: *mut u8 = null_mut();
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut left: u32 = 0;
     let mut window: WindowTemplate = zeroed();
-    let mut coords: *mut WinCoords = null_mut();
-    match (*crate::gl!(sGfx)).state {
+    let mut coords: crate::global::Loan<'_, WinCoords> = crate::global::Link::NULL;
+    match crate::gl!((sGfx.r()).state) {
         0 => {
             numPlayers = GetNumPlayers();
             coords = sNameWindowCoords[numPlayers as i32 - 1];
@@ -4430,49 +4554,49 @@ pub(crate) unsafe fn ShowNames() {
                 left = (56 - GetStringWidth(FONT_NORMAL, GetPlayerName(playerId), -1) as u32) / 2;
                 window.tilemapLeft = (*coords).left;
                 window.tilemapTop = (*coords).top;
-                (*crate::gl!(sGfx)).windowIds[i] = AddWindow(&raw mut window) as u8;
-                ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[i]);
-                FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[i], 17);
+                crate::gl!((sGfx.r()).windowIds[i] = AddWindow(&window) as u8);
+                ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[i]));
+                FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[i]), 17);
                 if playerId == GetMultiplayerId() {
                     colorsId = COLORID_BLUE;
                 }
                 name = GetPlayerName(playerId);
                 AddTextPrinterParameterized3(
-                    (*crate::gl!(sGfx)).windowIds[i],
+                    crate::gl!((sGfx.r()).windowIds[i]),
                     FONT_NORMAL,
                     left as u8,
                     1,
-                    sTextColorTable[colorsId].as_ptr().cast_mut(),
+                    crate::global::Link::first(&sTextColorTable[colorsId]),
                     TEXT_SKIP_DRAW as i8,
                     name,
                 );
-                CopyWindowToVram((*crate::gl!(sGfx)).windowIds[i], COPYWIN_GFX);
+                CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[i]), COPYWIN_GFX);
                 window.baseBlock += 0xE;
-                DrawMessageWindow(&raw mut window);
+                DrawMessageWindow(crate::global::lend(&mut window));
                 coords = coords.at(1);
             }
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 numPlayers = GetNumPlayers();
                 for i in 0..numPlayers {
-                    PutWindowTilemap((*crate::gl!(sGfx)).windowIds[i]);
+                    PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[i]));
                 }
                 CopyBgTilemapBufferToVram(BG_INTERFACE);
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         _ => {
             if ({
-                (*crate::gl!(sGfx)).state += 1;
-                (*crate::gl!(sGfx)).state
+                crate::gl!((sGfx.r()).state += 1);
+                crate::gl!((sGfx.r()).state)
             }) > 180
             {
                 numPlayers = GetNumPlayers();
                 for i in 0..numPlayers {
-                    ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[i]);
-                    RemoveWindow((*crate::gl!(sGfx)).windowIds[i]);
+                    ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[i]));
+                    RemoveWindow(crate::gl!((sGfx.r()).windowIds[i]));
                 }
                 FillBgTilemapBufferRect_Palette0(
                     BG_INTERFACE,
@@ -4483,16 +4607,16 @@ pub(crate) unsafe fn ShowNames() {
                     DISPLAY_TILE_HEIGHT,
                 );
                 CopyBgTilemapBufferToVram(BG_INTERFACE);
-                (*crate::gl!(sGfx)).finished = TRUE as u32;
+                crate::gl!((sGfx.r()).finished = TRUE as u32);
             }
         }
     }
 }
-unsafe fn PrintRankedScores(numPlayers_: u8) {
+fn PrintRankedScores(numPlayers_: u8) {
     let mut ranking: u8 = 0;
     let mut rankedPlayers: u8 = 0;
     let numPlayers: u8 = numPlayers_;
-    let mut name: *mut u8 = null_mut();
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut numWidth: u32 = 0;
     let mut numString: CArray<u8, 32> = zeroed();
     let mut playersByRanking: CArray<u8, 5> = CArray([0, 1, 2, 3, 4]);
@@ -4501,7 +4625,7 @@ unsafe fn PrintRankedScores(numPlayers_: u8) {
     let mut i: u8 = 0;
     while i < numPlayers {
         playersByRanking[i] = i;
-        GetScoreResults(&raw mut temp, i);
+        GetScoreResults(crate::global::lend(&mut temp), i);
         scoreResults[i] = temp;
         i += 1;
     }
@@ -4529,9 +4653,7 @@ unsafe fn PrintRankedScores(numPlayers_: u8) {
     let x: u32 = 216
         - GetStringWidth(
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_SpacePoints).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_SpacePoints),
             0,
         ) as u32;
     for i in 0..numPlayers {
@@ -4539,7 +4661,7 @@ unsafe fn PrintRankedScores(numPlayers_: u8) {
         let playerId: u8 = playersByRanking[i];
         let points: u32 = scoreResults[playerId].score;
         AddTextPrinterParameterized(
-            (*crate::gl!(sGfx)).windowIds[1],
+            crate::gl!((sGfx.r()).windowIds[1]),
             FONT_NORMAL,
             sRankingTexts[scoreResults[playerId].ranking],
             8,
@@ -4552,36 +4674,47 @@ unsafe fn PrintRankedScores(numPlayers_: u8) {
         }
         name = GetPlayerName(playerId);
         AddTextPrinterParameterized3(
-            (*crate::gl!(sGfx)).windowIds[1],
+            crate::gl!((sGfx.r()).windowIds[1]),
             FONT_NORMAL,
             28,
             sRankingYCoords[i] as u8,
-            sTextColorTable[colorsId].as_ptr().cast_mut(),
+            crate::global::Link::first(&sTextColorTable[colorsId]),
             TEXT_SKIP_DRAW as i8,
             name,
         );
         ConvertIntToDecimalStringN(
-            numString.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+                crate::global::Link::new(numString.as_mut_ptr())
+            },
             points as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             7,
         );
-        numWidth = GetStringWidth(FONT_NORMAL, numString.as_mut_ptr(), -1) as u32;
-        AddTextPrinterParameterized(
-            (*crate::gl!(sGfx)).windowIds[1],
+        numWidth = GetStringWidth(
             FONT_NORMAL,
-            numString.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
+                crate::global::Link::new(numString.as_mut_ptr())
+            },
+            -1,
+        ) as u32;
+        AddTextPrinterParameterized(
+            crate::gl!((sGfx.r()).windowIds[1]),
+            FONT_NORMAL,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(numString.as_mut_ptr())
+            },
             x as u8 - numWidth as u8,
             sRankingYCoords[i] as u8,
             TEXT_SKIP_DRAW,
             None,
         );
         AddTextPrinterParameterized(
-            (*crate::gl!(sGfx)).windowIds[1],
+            crate::gl!((sGfx.r()).windowIds[1]),
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_SpacePoints).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_SpacePoints),
             x as u8,
             sRankingYCoords[i] as u8,
             TEXT_SKIP_DRAW,
@@ -4589,59 +4722,57 @@ unsafe fn PrintRankedScores(numPlayers_: u8) {
         );
     }
 }
-pub(crate) unsafe fn ShowResults() {
+pub(crate) fn ShowResults() {
     let mut prizeState: u8 = 0;
     let numPlayers: u8 = GetNumPlayers();
-    let mut name: *mut u8 = null_mut();
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut strWidth: u32 = 0;
     let mut x: u32 = 0;
-    match (*crate::gl!(sGfx)).state {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
             SetScoreResults();
-            (*crate::gl!(sGfx)).timer = 0;
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).timer = 0);
+            crate::gl!((sGfx.r()).state += 1);
         }
         1 => {
-            (*crate::gl!(sGfx)).windowIds[0] =
-                AddWindow((&raw const sWindowTemplates_Results[0]).cast_mut()) as u8;
-            (*crate::gl!(sGfx)).windowIds[1] =
-                AddWindow((&raw const sWindowTemplates_Results[1]).cast_mut()) as u8;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
-            DrawMessageWindow((&raw const sWindowTemplates_Results[0]).cast_mut());
-            DrawMessageWindow((&raw const sWindowTemplates_Results[1]).cast_mut());
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).windowIds[0] = AddWindow(&sWindowTemplates_Results[0]) as u8);
+            crate::gl!((sGfx.r()).windowIds[1] = AddWindow(&sWindowTemplates_Results[1]) as u8);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
+            DrawMessageWindow(
+                crate::global::Rom::of(&sWindowTemplates_Results[0])
+                    .link()
+                    .r(),
+            );
+            DrawMessageWindow(
+                crate::global::Rom::of(&sWindowTemplates_Results[1])
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sGfx.r()).state += 1);
         }
         2 => {
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[1], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[1]), 17);
             strWidth = GetStringWidth(
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_BerryPickingResults)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_BerryPickingResults),
                 -1,
             ) as u32;
             x = (224 - strWidth) / 2;
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_BerryPickingResults)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_BerryPickingResults),
                 x as u8,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_10P30P50P50P).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_10P30P50P50P),
                 68,
                 17,
                 TEXT_SKIP_DRAW,
@@ -4654,11 +4785,11 @@ pub(crate) unsafe fn ShowResults() {
                 }
                 name = GetPlayerName(i);
                 AddTextPrinterParameterized3(
-                    (*crate::gl!(sGfx)).windowIds[1],
+                    crate::gl!((sGfx.r()).windowIds[1]),
                     FONT_NORMAL,
                     0,
                     sResultsYCoords[i] as u8,
-                    sTextColorTable[colorsId].as_ptr().cast_mut(),
+                    crate::global::Link::first(&sTextColorTable[colorsId]),
                     TEXT_SKIP_DRAW as i8,
                     name,
                 );
@@ -4666,28 +4797,31 @@ pub(crate) unsafe fn ShowResults() {
                     let berriesPicked: u16 = Min(GetBerryResult(i, j) as u32, MAX_BERRIES) as u16;
                     let maxBerriesPicked: u16 = Min(GetHighestBerryResult(j), MAX_BERRIES) as u16;
                     ConvertIntToDecimalStringN(
-                        gStringVar4.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                         berriesPicked as i32,
                         STR_CONV_MODE_LEFT_ALIGN,
                         4,
                     );
-                    let width: u32 =
-                        GetStringWidth(FONT_NORMAL, gStringVar4.as_mut_ptr(), -1) as u32;
+                    let width: u32 = GetStringWidth(
+                        FONT_NORMAL,
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        -1,
+                    ) as u32;
                     if maxBerriesPicked == berriesPicked && maxBerriesPicked != 0 {
                         AddTextPrinterParameterized3(
-                            (*crate::gl!(sGfx)).windowIds[1],
+                            crate::gl!((sGfx.r()).windowIds[1]),
                             FONT_NORMAL,
                             sResultsXCoords[j] as u8 - width as u8,
                             sResultsYCoords[i] as u8,
-                            sTextColorTable[1].as_ptr().cast_mut(),
+                            crate::global::Link::first(&sTextColorTable[1]),
                             TEXT_SKIP_DRAW as i8,
-                            gStringVar4.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                         );
                     } else {
                         AddTextPrinterParameterized(
-                            (*crate::gl!(sGfx)).windowIds[1],
+                            crate::gl!((sGfx.r()).windowIds[1]),
                             FONT_NORMAL,
-                            gStringVar4.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                             sResultsXCoords[j] as u8 - width as u8,
                             sResultsYCoords[i] as u8,
                             TEXT_SKIP_DRAW,
@@ -4696,133 +4830,124 @@ pub(crate) unsafe fn ShowResults() {
                     }
                 }
             }
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[1], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[1]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         3 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             SetBerryIconsInvisibility(FALSE);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         4 => {
             if ({
-                (*crate::gl!(sGfx)).timer += 1;
-                (*crate::gl!(sGfx)).timer
+                crate::gl!((sGfx.r()).timer += 1);
+                crate::gl!((sGfx.r()).timer)
             }) >= 30
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
             {
-                (*crate::gl!(sGfx)).timer = 0;
+                crate::gl!((sGfx.r()).timer = 0);
                 PlaySE(SE_SELECT);
                 SetBerryIconsInvisibility(TRUE);
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         5 => {
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[1], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[1]), 17);
             strWidth = GetStringWidth(
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_AnnouncingRankings)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_AnnouncingRankings),
                 -1,
             ) as u32;
             x = (224 - strWidth) / 2;
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_AnnouncingRankings)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_AnnouncingRankings),
                 x as u8,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         6 => {
             PrintRankedScores(numPlayers);
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[1], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[1]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         7 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         8 => {
             if ({
-                (*crate::gl!(sGfx)).timer += 1;
-                (*crate::gl!(sGfx)).timer
+                crate::gl!((sGfx.r()).timer += 1);
+                crate::gl!((sGfx.r()).timer)
             }) >= 30
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
             {
-                (*crate::gl!(sGfx)).timer = 0;
+                crate::gl!((sGfx.r()).timer = 0);
                 PlaySE(SE_SELECT);
                 if GetHighestScore() < PRIZE_SCORE {
-                    (*crate::gl!(sGfx)).state = 127;
+                    crate::gl!((sGfx.r()).state = 127);
                 } else {
                     StopMapMusic();
-                    (*crate::gl!(sGfx)).state += 1;
+                    crate::gl!((sGfx.r()).state += 1);
                 }
                 FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 5, DISPLAY_TILE_WIDTH, 15);
-                RemoveWindow((*crate::gl!(sGfx)).windowIds[1]);
-                (*crate::gl!(sGfx)).windowIds[1] =
-                    AddWindow((&raw const *sWindowTemplate_Prize).cast_mut()) as u8;
-                ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
-                DrawMessageWindow((&raw const *sWindowTemplate_Prize).cast_mut());
+                RemoveWindow(crate::gl!((sGfx.r()).windowIds[1]));
+                crate::gl!((sGfx.r()).windowIds[1] = AddWindow(&*sWindowTemplate_Prize) as u8);
+                ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
+                DrawMessageWindow(crate::global::Rom::of(&*sWindowTemplate_Prize).link().r());
             }
         }
         9 => {
             PlayNewMapMusic(MUS_LEVEL_UP);
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[1], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[1]), 17);
             strWidth = GetStringWidth(
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_AnnouncingPrizes)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_AnnouncingPrizes),
                 -1,
             ) as u32;
             x = (224 - strWidth) / 2;
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_AnnouncingPrizes)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_AnnouncingPrizes),
                 x as u8,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
             DynamicPlaceholderTextUtil_Reset();
-            CopyItemName(GetPrizeItemId(), gStringVar1.as_mut_ptr());
-            DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gStringVar1.as_mut_ptr());
+            CopyItemName(
+                GetPrizeItemId(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            );
+            DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+                0,
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            );
             DynamicPlaceholderTextUtil_ExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_FirstPlacePrize).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Link::table(&crate::data::strings::gText_FirstPlacePrize),
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -4831,65 +4956,65 @@ pub(crate) unsafe fn ShowResults() {
             prizeState = TryGivePrize();
             if prizeState != PRIZE_RECEIVED && prizeState != NO_PRIZE {
                 DynamicPlaceholderTextUtil_Reset();
-                CopyItemName(GetPrizeItemId(), gStringVar1.as_mut_ptr());
-                DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gStringVar1.as_mut_ptr());
+                CopyItemName(
+                    GetPrizeItemId(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                );
+                DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+                    0,
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                );
                 if prizeState == PRIZE_NO_ROOM {
                     DynamicPlaceholderTextUtil_ExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::strings::gText_CantHoldAnyMore)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Link::table(&crate::data::strings::gText_CantHoldAnyMore),
                     );
                 } else if prizeState == PRIZE_FILLED_BAG {
                     DynamicPlaceholderTextUtil_ExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::strings::gText_FilledStorageSpace)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Link::table(&crate::data::strings::gText_FilledStorageSpace),
                     );
                 }
                 AddTextPrinterParameterized(
-                    (*crate::gl!(sGfx)).windowIds[1],
+                    crate::gl!((sGfx.r()).windowIds[1]),
                     FONT_NORMAL,
-                    gStringVar4.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                     0,
                     41,
                     TEXT_SKIP_DRAW,
                     None,
                 );
             }
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[1], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[1]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         10 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             FadeOutAndFadeInNewMapMusic(MUS_RG_VICTORY_WILD, 20, 10);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         11 => {
             if ({
-                (*crate::gl!(sGfx)).timer += 1;
-                (*crate::gl!(sGfx)).timer
+                crate::gl!((sGfx.r()).timer += 1);
+                crate::gl!((sGfx.r()).timer)
             }) >= 30
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
             {
-                (*crate::gl!(sGfx)).timer = 0;
+                crate::gl!((sGfx.r()).timer = 0);
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         _ => {
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
-            RemoveWindow((*crate::gl!(sGfx)).windowIds[0]);
-            RemoveWindow((*crate::gl!(sGfx)).windowIds[1]);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
+            RemoveWindow(crate::gl!((sGfx.r()).windowIds[0]));
+            RemoveWindow(crate::gl!((sGfx.r()).windowIds[1]));
             FillBgTilemapBufferRect_Palette0(
                 BG_INTERFACE,
                 0,
@@ -4899,157 +5024,149 @@ pub(crate) unsafe fn ShowResults() {
                 DISPLAY_TILE_HEIGHT,
             );
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn Msg_WantToPlayAgain() {
+pub(crate) fn Msg_WantToPlayAgain() {
     let mut y: u8 = 0;
-    match (*crate::gl!(sGfx)).state {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
-            (*crate::gl!(sGfx)).windowIds[0] =
-                AddWindow((&raw const sWindowTemplates_PlayAgain[0]).cast_mut()) as u8;
-            (*crate::gl!(sGfx)).windowIds[1] =
-                AddWindow((&raw const sWindowTemplates_PlayAgain[1]).cast_mut()) as u8;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
-            DrawMessageWindow((&raw const sWindowTemplates_PlayAgain[0]).cast_mut());
-            DrawYesNoMessageWindow((&raw const sWindowTemplates_PlayAgain[1]).cast_mut());
-            (*crate::gl!(sGfx)).state += 1;
-            (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_NONE;
-            (*crate::gl!(sGfx)).playAgainState = PLAY_AGAIN_NONE;
+            crate::gl!((sGfx.r()).windowIds[0] = AddWindow(&sWindowTemplates_PlayAgain[0]) as u8);
+            crate::gl!((sGfx.r()).windowIds[1] = AddWindow(&sWindowTemplates_PlayAgain[1]) as u8);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
+            DrawMessageWindow(
+                crate::global::Rom::of(&sWindowTemplates_PlayAgain[0])
+                    .link()
+                    .r(),
+            );
+            DrawYesNoMessageWindow(
+                crate::global::Rom::of(&sWindowTemplates_PlayAgain[1])
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sGfx.r()).state += 1);
+            crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_NONE);
+            crate::gl!((sGfx.r()).playAgainState = PLAY_AGAIN_NONE);
         }
         1 => {
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[1], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[1]), 17);
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_WantToPlayAgain).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_WantToPlayAgain),
                 0,
                 5,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_Yes).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_Yes),
                 8,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_No).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_No),
                 8,
                 17,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_SelectorArrow2).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_SelectorArrow2),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[1], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[1]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         3 => {
-            y = (*crate::gl!(sGfx)).cursorSelection;
+            y = crate::gl!((sGfx.r()).cursorSelection);
             if y == PLAY_AGAIN_NONE {
                 y = PLAY_AGAIN_YES;
             }
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[1], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[1]), 17);
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_Yes).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_Yes),
                 8,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_No).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_No),
                 8,
                 17,
                 TEXT_SKIP_DRAW,
                 None,
             );
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[1],
+                crate::gl!((sGfx.r()).windowIds[1]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_SelectorArrow2).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_SelectorArrow2),
                 0,
                 (y - 1) * 16 + 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[1], COPYWIN_FULL);
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[1]), COPYWIN_FULL);
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                if (*crate::gl!(sGfx)).cursorSelection == PLAY_AGAIN_NONE {
-                    (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_YES;
+                if crate::gl!((sGfx.r()).cursorSelection) == PLAY_AGAIN_NONE {
+                    crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_YES);
                 }
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             } else if crate::gl!(gMain.newKeys) as i32 & 192 != 0 {
                 PlaySE(SE_SELECT);
-                match (*crate::gl!(sGfx)).cursorSelection {
+                match crate::gl!((sGfx.r()).cursorSelection) {
                     PLAY_AGAIN_NONE => {
-                        (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_NO;
+                        crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_NO);
                     }
                     PLAY_AGAIN_YES => {
-                        (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_NO;
+                        crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_NO);
                     }
                     PLAY_AGAIN_NO => {
-                        (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_YES;
+                        crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_YES);
                     }
                     _ => {}
                 }
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
-                (*crate::gl!(sGfx)).cursorSelection = PLAY_AGAIN_NO;
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).cursorSelection = PLAY_AGAIN_NO);
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         _ => {
-            (*crate::gl!(sGfx)).playAgainState = (*crate::gl!(sGfx)).cursorSelection;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[1]);
-            RemoveWindow((*crate::gl!(sGfx)).windowIds[0]);
-            RemoveWindow((*crate::gl!(sGfx)).windowIds[1]);
+            crate::gl!((sGfx.r()).playAgainState = crate::gl!((sGfx.r()).cursorSelection));
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[1]));
+            RemoveWindow(crate::gl!((sGfx.r()).windowIds[0]));
+            RemoveWindow(crate::gl!((sGfx.r()).windowIds[1]));
             FillBgTilemapBufferRect_Palette0(
                 BG_INTERFACE,
                 0,
@@ -5059,41 +5176,39 @@ pub(crate) unsafe fn Msg_WantToPlayAgain() {
                 DISPLAY_TILE_HEIGHT,
             );
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn Msg_SavingDontTurnOff() {
-    match (*crate::gl!(sGfx)).state {
+pub(crate) fn Msg_SavingDontTurnOff() {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
             DrawDialogueFrame(0, 0);
             AddTextPrinterParameterized2(
                 0,
                 FONT_NORMAL,
-                (*crate::asmdata::gText_SavingDontTurnOffPower.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(gText_SavingDontTurnOffPower).link(),
                 0,
                 None,
                 TEXT_COLOR_DARK_GRAY,
                 TEXT_COLOR_WHITE,
                 TEXT_COLOR_LIGHT_GRAY,
             );
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         1 => {
             CopyWindowToVram(0, COPYWIN_FULL);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 CreateTask(Some(Task_LinkFullSave), 0);
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         3 => {
             if FuncIsActiveTask(Some(Task_LinkFullSave)) == 0 {
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         _ => {
@@ -5106,51 +5221,51 @@ pub(crate) unsafe fn Msg_SavingDontTurnOff() {
                 DISPLAY_TILE_HEIGHT,
             );
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn Msg_CommunicationStandby() {
-    match (*crate::gl!(sGfx)).state {
+pub(crate) fn Msg_CommunicationStandby() {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
-            (*crate::gl!(sGfx)).windowIds[0] =
-                AddWindow((&raw const *sWindowTemplate_CommStandby).cast_mut()) as u8;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            DrawMessageWindow((&raw const *sWindowTemplate_CommStandby).cast_mut());
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).windowIds[0] = AddWindow(&*sWindowTemplate_CommStandby) as u8);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            DrawMessageWindow(
+                crate::global::Rom::of(&*sWindowTemplate_CommStandby)
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sGfx.r()).state += 1);
         }
         1 => {
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_CommunicationStandby3)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_CommunicationStandby3),
                 0,
                 5,
                 TEXT_SKIP_DRAW,
                 None,
             );
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         _ => {
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn EraseMessage() {
-    ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-    RemoveWindow((*crate::gl!(sGfx)).windowIds[0]);
+pub(crate) fn EraseMessage() {
+    ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+    RemoveWindow(crate::gl!((sGfx.r()).windowIds[0]));
     FillBgTilemapBufferRect_Palette0(
         BG_INTERFACE,
         0,
@@ -5160,57 +5275,57 @@ pub(crate) unsafe fn EraseMessage() {
         DISPLAY_TILE_HEIGHT,
     );
     CopyBgTilemapBufferToVram(BG_INTERFACE);
-    (*crate::gl!(sGfx)).finished = TRUE as u32;
+    crate::gl!((sGfx.r()).finished = TRUE as u32);
 }
-pub(crate) unsafe fn Msg_SomeoneDroppedOut() {
-    match (*crate::gl!(sGfx)).state {
+pub(crate) fn Msg_SomeoneDroppedOut() {
+    match crate::gl!((sGfx.r()).state) {
         0 => {
-            (*crate::gl!(sGfx)).windowIds[0] =
-                AddWindow((&raw const *sWindowTemplate_DroppedOut).cast_mut()) as u8;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            DrawMessageWindow((&raw const *sWindowTemplate_DroppedOut).cast_mut());
-            (*crate::gl!(sGfx)).state += 1;
-            (*crate::gl!(sGfx)).timer = 0;
-            (*crate::gl!(sGfx)).cursorSelection = 0;
-            (*crate::gl!(sGfx)).playAgainState = PLAY_AGAIN_NONE;
+            crate::gl!((sGfx.r()).windowIds[0] = AddWindow(&*sWindowTemplate_DroppedOut) as u8);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            DrawMessageWindow(
+                crate::global::Rom::of(&*sWindowTemplate_DroppedOut)
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sGfx.r()).state += 1);
+            crate::gl!((sGfx.r()).timer = 0);
+            crate::gl!((sGfx.r()).cursorSelection = 0);
+            crate::gl!((sGfx.r()).playAgainState = PLAY_AGAIN_NONE);
         }
         1 => {
-            FillWindowPixelBuffer((*crate::gl!(sGfx)).windowIds[0], 17);
+            FillWindowPixelBuffer(crate::gl!((sGfx.r()).windowIds[0]), 17);
             AddTextPrinterParameterized(
-                (*crate::gl!(sGfx)).windowIds[0],
+                crate::gl!((sGfx.r()).windowIds[0]),
                 FONT_NORMAL,
-                (*(&raw const crate::data::strings::gText_SomeoneDroppedOut)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::strings::gText_SomeoneDroppedOut),
                 0,
                 5,
                 TEXT_SKIP_DRAW,
                 None,
             );
-            CopyWindowToVram((*crate::gl!(sGfx)).windowIds[0], COPYWIN_GFX);
-            (*crate::gl!(sGfx)).state += 1;
+            CopyWindowToVram(crate::gl!((sGfx.r()).windowIds[0]), COPYWIN_GFX);
+            crate::gl!((sGfx.r()).state += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
-                PutWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
+                PutWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
             }
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).state += 1;
+            crate::gl!((sGfx.r()).state += 1);
         }
         3 => {
             if ({
-                (*crate::gl!(sGfx)).timer += 1;
-                (*crate::gl!(sGfx)).timer
+                crate::gl!((sGfx.r()).timer += 1);
+                crate::gl!((sGfx.r()).timer)
             }) >= 120
             {
-                (*crate::gl!(sGfx)).state += 1;
+                crate::gl!((sGfx.r()).state += 1);
             }
         }
         _ => {
-            (*crate::gl!(sGfx)).playAgainState = PLAY_AGAIN_DROPPED;
-            ClearWindowTilemap((*crate::gl!(sGfx)).windowIds[0]);
-            RemoveWindow((*crate::gl!(sGfx)).windowIds[0]);
+            crate::gl!((sGfx.r()).playAgainState = PLAY_AGAIN_DROPPED);
+            ClearWindowTilemap(crate::gl!((sGfx.r()).windowIds[0]));
+            RemoveWindow(crate::gl!((sGfx.r()).windowIds[0]));
             FillBgTilemapBufferRect_Palette0(
                 BG_INTERFACE,
                 0,
@@ -5220,25 +5335,25 @@ pub(crate) unsafe fn Msg_SomeoneDroppedOut() {
                 DISPLAY_TILE_HEIGHT,
             );
             CopyBgTilemapBufferToVram(BG_INTERFACE);
-            (*crate::gl!(sGfx)).finished = TRUE as u32;
+            crate::gl!((sGfx.r()).finished = TRUE as u32);
         }
     }
 }
-pub(crate) unsafe fn StopGfxFuncs() {
-    DestroyTask((*crate::gl!(sGfx)).taskId);
-    (*crate::gl!(sGfx)).finished = TRUE as u32;
+pub(crate) fn StopGfxFuncs() {
+    DestroyTask(crate::gl!((sGfx.r()).taskId));
+    crate::gl!((sGfx.r()).finished = TRUE as u32);
 }
 pub(crate) fn GfxIdle() {}
-unsafe fn SetGfxFunc(func: Option<unsafe fn()>) {
-    (*crate::gl!(sGfx)).state = 0;
-    (*crate::gl!(sGfx)).finished = FALSE as u32;
-    (*crate::gl!(sGfx)).func = func;
+fn SetGfxFunc(func: Option<fn()>) {
+    crate::gl!((sGfx.r()).state = 0);
+    crate::gl!((sGfx.r()).finished = FALSE as u32);
+    crate::gl!((sGfx.r()).func = func);
 }
-unsafe fn GetGfxFunc() -> Option<unsafe fn()> {
-    (*crate::gl!(sGfx)).func
+fn GetGfxFunc() -> Option<fn()> {
+    crate::gl!((sGfx.r()).func)
 }
-unsafe fn IsGfxFuncActive() -> u32 {
-    if (*crate::gl!(sGfx)).finished == TRUE as u32 {
+fn IsGfxFuncActive() -> u32 {
+    if crate::gl!((sGfx.r()).finished) == TRUE as u32 {
         return FALSE as u32;
     } else {
         return TRUE as u32;
@@ -5248,42 +5363,45 @@ unsafe fn IsGfxFuncActive() -> u32 {
         0
     }
 }
-unsafe fn GetPlayAgainState() -> u8 {
-    (*crate::gl!(sGfx)).playAgainState
+fn GetPlayAgainState() -> u8 {
+    crate::gl!((sGfx.r()).playAgainState)
 }
-unsafe fn InitBgs() {
+fn InitBgs() {
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -5295,18 +5413,20 @@ unsafe fn InitBgs() {
     }
     {
         {
-            let mut _dest: *mut u32 = OAM as i32 as usize as *mut c_void as *mut u32;
+            let mut _dest: crate::global::Loan<'_, u32> =
+                crate::global::Link::<u32>::video((OAM as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = OAM_SIZE;
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -5316,18 +5436,20 @@ unsafe fn InitBgs() {
     }
     {
         {
-            let mut _dest: *mut u16 = PLTT as i32 as usize as *mut c_void as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video((PLTT as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -5337,7 +5459,7 @@ unsafe fn InitBgs() {
     }
     SetGpuReg(0x0, 0);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 4);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 4);
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -5351,21 +5473,21 @@ unsafe fn InitBgs() {
     SetGpuReg(REG_OFFSET_DISPCNT, 4160);
     SetBgTilemapBuffer(
         BG_SCENERY,
-        (*crate::gl!(sGfx)).tilemapBuffers[0].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sGfx.r()).tilemapBuffers[0][0])).cast(),
     );
     SetBgTilemapBuffer(
         BG_TREE_LEFT,
-        (*crate::gl!(sGfx)).tilemapBuffers[1].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sGfx.r()).tilemapBuffers[1][0])).cast(),
     );
     SetBgTilemapBuffer(
         BG_TREE_RIGHT,
-        (*crate::gl!(sGfx)).tilemapBuffers[2].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sGfx.r()).tilemapBuffers[2][0])).cast(),
     );
 }
-unsafe fn LoadBgGfx() -> u32 {
-    match (*crate::gl!(sGfx)).loadState {
+fn LoadBgGfx() -> u32 {
+    match crate::gl!((sGfx.r()).loadState) {
         0 => {
-            LoadPalette(sBg_Pal.as_ptr().cast_mut() as *mut c_void, 0, 64);
+            LoadPalette(crate::global::Rom::of(&*sBg_Pal).link().cast(), 0, 64);
         }
         1 => {
             ResetTempTileDataBuffers();
@@ -5373,7 +5495,7 @@ unsafe fn LoadBgGfx() -> u32 {
         2 => {
             DecompressAndCopyTileDataToVram(
                 BG_SCENERY,
-                sBg_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sBg_Gfx).link().cast(),
                 0,
                 0,
                 0,
@@ -5382,7 +5504,7 @@ unsafe fn LoadBgGfx() -> u32 {
         3 => {
             DecompressAndCopyTileDataToVram(
                 BG_TREE_LEFT,
-                sTreeBorder_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTreeBorder_Gfx).link().cast(),
                 0,
                 0,
                 0,
@@ -5394,13 +5516,13 @@ unsafe fn LoadBgGfx() -> u32 {
             }
         }
         5 => {
-            LoadPalette(GetTextWindowPalette(3) as *mut c_void, 208, 32);
+            LoadPalette((GetTextWindowPalette(3)).cast(), 208, 32);
         }
         _ => {
-            (*crate::gl!(sGfx)).loadState = 0;
+            crate::gl!((sGfx.r()).loadState = 0);
             return TRUE as u32;
         }
     }
-    (*crate::gl!(sGfx)).loadState += 1;
+    crate::gl!((sGfx.r()).loadState += 1);
     FALSE as u32
 }

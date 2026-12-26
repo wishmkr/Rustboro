@@ -38,9 +38,12 @@ use crate::battle_main::{
 };
 use crate::battle_main::{gBattlerPartyIndexes, gBattlerSpriteIds, gHealthboxSpriteIds};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
+use crate::dma3_manager::RequestDma3Fill;
 use crate::gpu_regs::{GetGpuReg, SetGpuReg, SetGpuRegBits};
 use crate::m4a::m4aMPlayAllStop;
 use crate::palette::{
@@ -49,6 +52,15 @@ use crate::palette::{
 use crate::pokeball::{FreeBallGfx, LoadBallGfx};
 use crate::pokemon::{GetMonData2, gEnemyParty, gPlayerParty};
 use crate::sound::{PlaySE, PlaySE12WithPanning};
+use crate::sprite::AnimateSprite;
+use crate::sprite::ChangeSpriteAffineAnim;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::DestroySpriteAndFreeResources;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AllocSpritePalette, FreeOamMatrix, FreeSpritePaletteByTag, FreeSpriteTilesByTag,
@@ -63,99 +75,31 @@ use crate::util::BlendPalette;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AnimateSprite` with this module's view of its types.
-#[inline]
-unsafe fn AnimateSprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::AnimateSprite(a0 as _);
-    }
-}
-/// `ChangeSpriteAffineAnim` with this module's view of its types.
-#[inline]
-fn ChangeSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::ChangeSpriteAffineAnim(a0 as _, a1);
-    }
-}
 /// `CreateInvisibleSpriteWithCallback` with this module's view of its types.
 #[inline]
-fn CreateInvisibleSpriteWithCallback(a0: Option<unsafe fn(*mut Sprite)>) -> u8 {
-    unsafe { crate::util::CreateInvisibleSpriteWithCallback(core::mem::transmute(a0)) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CreateInvisibleSpriteWithCallback(a0: Option<fn(crate::global::Ref<Sprite>)>) -> u8 {
+    crate::util::CreateInvisibleSpriteWithCallback(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `DestroySpriteAndFreeResources` with this module's view of its types.
-#[inline]
-unsafe fn DestroySpriteAndFreeResources(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySpriteAndFreeResources(a0 as _);
-    }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `LoadCompressedSpritePaletteUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePaletteUsingHeap(a0: *mut CompressedSpritePalette) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpritePaletteUsingHeap(a0 as _) }
+fn LoadCompressedSpritePaletteUsingHeap(a0: &crate::global::Global<CompressedSpritePalette>) -> u8 {
+    crate::decompress::LoadCompressedSpritePaletteUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadCompressedSpriteSheetUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpriteSheetUsingHeap(a0: *mut CompressedSpriteSheet) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheetUsingHeap(a0 as _) }
-}
-/// `RequestDma3Fill` with this module's view of its types.
-#[inline]
-unsafe fn RequestDma3Fill(a0: i32, a1: *mut c_void, a2: u16, a3: u8) -> i16 {
-    unsafe { crate::dma3_manager::RequestDma3Fill(a0, a1 as _, a2, a3) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheetUsingHeap(a0: &crate::global::Global<CompressedSpriteSheet>) -> u8 {
+    crate::decompress::LoadCompressedSpriteSheetUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 // The C's names for task and sprite data slots.
 const sDuration: usize = 0;
@@ -186,6 +130,9 @@ pub struct CaptureStar {
     pub yOffset: i8,
     pub amplitude: i8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CaptureStar {}
 
 unsafe impl Sync for CaptureStar {}
 
@@ -218,7 +165,7 @@ static gBallOpenFadeColors: Table<CArray<u16, 20>> =
     Table((&raw const crate::data::battle_anim_throw::gBallOpenFadeColors).cast());
 static sBallParticleAnimNums: Table<CArray<u8, 12>> =
     Table((&raw const crate::data::battle_anim_throw::sBallParticleAnimNums).cast());
-static sBallParticleAnimationFuncs: Table<CArray<Option<unsafe fn(u8)>, 12>> =
+static sBallParticleAnimationFuncs: Table<CArray<Option<fn(u8)>, 12>> =
     Table((&raw const crate::data::battle_anim_throw::sBallParticleAnimationFuncs).cast());
 static sBallParticlePalettes: Table<CArray<CompressedSpritePalette, 12>> =
     Table((&raw const crate::data::battle_anim_throw::sBallParticlePalettes).cast());
@@ -236,7 +183,7 @@ pub static gMonShrinkDelta: crate::global::Global<u16> = crate::global::Global::
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMonShrinkDistance: crate::global::Global<u16> = crate::global::Global::new(0);
 
-pub unsafe fn AnimTask_UnusedLevelUpHealthBox(taskId: u8) {
+pub fn AnimTask_UnusedLevelUpHealthBox(taskId: u8) {
     let mut animBgData: BattleAnimBgData = zeroed();
     let battler: u8 = gBattleAnimAttacker.get();
     gBattle_WIN0H.set(0);
@@ -255,38 +202,27 @@ pub unsafe fn AnimTask_UnusedLevelUpHealthBox(taskId: u8) {
     let spriteId2: u8 = crate::gl!(gSprites[healthBoxSpriteId].data[5]) as u8;
     let spriteId3: u8 = CreateInvisibleSpriteWithCallback(Some(SpriteCallbackDummy));
     let spriteId4: u8 = CreateInvisibleSpriteWithCallback(Some(SpriteCallbackDummy));
-    (*gSprites.as_ptr())[healthBoxSpriteId].oam.set_priority(1);
-    (*gSprites.as_ptr())[spriteId1].oam.set_priority(1);
-    (*gSprites.as_ptr())[spriteId2].oam.set_priority(1);
+    crate::gl!(gSprites[healthBoxSpriteId].oam.set_priority(1));
+    crate::gl!(gSprites[spriteId1].oam.set_priority(1));
+    crate::gl!(gSprites[spriteId2].oam.set_priority(1));
     crate::gl!(gSprites[spriteId3] = crate::gl!(gSprites[healthBoxSpriteId]));
     crate::gl!(gSprites[spriteId4] = crate::gl!(gSprites[spriteId1]));
-    (*gSprites.as_ptr())[spriteId3]
-        .oam
-        .set_objMode(ST_OAM_OBJ_WINDOW);
-    (*gSprites.as_ptr())[spriteId4]
-        .oam
-        .set_objMode(ST_OAM_OBJ_WINDOW);
+    crate::gl!(gSprites[spriteId3].oam.set_objMode(ST_OAM_OBJ_WINDOW));
+    crate::gl!(gSprites[spriteId4].oam.set_objMode(ST_OAM_OBJ_WINDOW));
     crate::gl!(gSprites[spriteId3].callback = Some(SpriteCallbackDummy));
     crate::gl!(gSprites[spriteId4].callback = Some(SpriteCallbackDummy));
-    GetBattleAnimBg1Data(&raw mut animBgData);
-    AnimLoadCompressedBgTilemap(
-        animBgData.bgId as u32,
-        (*(&raw const crate::data::graphics::UnusedLevelupAnimationTilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
-    );
+    GetBattleAnimBg1Data(crate::global::lend(&mut animBgData));
+    AnimLoadCompressedBgTilemap(animBgData.bgId as u32, {
+        crate::global::Link::<u32>::table(&crate::data::graphics::UnusedLevelupAnimationTilemap)
+            .cast()
+    });
     AnimLoadCompressedBgGfx(
         animBgData.bgId as u32,
-        (*(&raw const crate::data::graphics::UnusedLevelupAnimationGfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::UnusedLevelupAnimationGfx),
         animBgData.tilesOffset as u32,
     );
     LoadCompressedPalette(
-        (*(&raw const crate::data::graphics::gCureBubblesPal).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gCureBubblesPal),
         animBgData.paletteId as u16 * 16,
         32,
     );
@@ -297,7 +233,7 @@ pub unsafe fn AnimTask_UnusedLevelUpHealthBox(taskId: u8) {
     task_set(taskId, 2, spriteId4 as i16);
     task_set_func(taskId, Some(AnimTask_UnusedLevelUpHealthBox_Step));
 }
-pub(crate) unsafe fn AnimTask_UnusedLevelUpHealthBox_Step(taskId: u8) {
+pub(crate) fn AnimTask_UnusedLevelUpHealthBox_Step(taskId: u8) {
     let mut spriteId1: u8 = 0;
     let mut spriteId2: u8 = 0;
     let battler: u8 = gBattleAnimAttacker.get();
@@ -364,73 +300,77 @@ pub(crate) unsafe fn AnimTask_UnusedLevelUpHealthBox_Step(taskId: u8) {
                 SetGpuReg(REG_OFFSET_BLDALPHA, 0);
                 DestroySprite({
                     let gl_i0 = task_get(taskId, 0);
-                    crate::gl!(&raw gSprites[gl_i0])
+                    crate::gl!(&gSprites[gl_i0])
                 });
                 DestroySprite({
                     let gl_i1 = task_get(taskId, 2);
-                    crate::gl!(&raw gSprites[gl_i1])
+                    crate::gl!(&gSprites[gl_i1])
                 });
                 SetAnimBgAttribute(1, BG_ANIM_AREA_OVERFLOW_MODE, 0);
-                spriteId1 = (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[battler])]
-                    .oam
-                    .affineParam as u8;
+                spriteId1 = crate::gl!(
+                    gSprites[crate::gl!(gHealthboxSpriteIds[battler])]
+                        .oam
+                        .affineParam
+                ) as u8;
                 spriteId2 =
-                    (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[battler])].data[5] as u8;
-                (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[battler])]
-                    .oam
-                    .set_priority(1);
-                (*gSprites.as_ptr())[spriteId1].oam.set_priority(1);
-                (*gSprites.as_ptr())[spriteId2].oam.set_priority(1);
+                    crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[battler])].data[5]) as u8;
+                crate::gl!(
+                    gSprites[crate::gl!(gHealthboxSpriteIds[battler])]
+                        .oam
+                        .set_priority(1)
+                );
+                crate::gl!(gSprites[spriteId1].oam.set_priority(1));
+                crate::gl!(gSprites[spriteId2].oam.set_priority(1));
                 DestroyAnimVisualTask(taskId);
             }
         }
         _ => {}
     }
 }
-unsafe fn LoadHealthboxPalsForLevelUp(paletteId1: *mut u8, paletteId2: *mut u8, battler: u8) {
+fn LoadHealthboxPalsForLevelUp(
+    mut paletteId1: crate::global::Loan<'_, u8>,
+    mut paletteId2: crate::global::Loan<'_, u8>,
+    battler: u8,
+) {
     let healthBoxSpriteId: u8 = crate::gl!(gHealthboxSpriteIds[battler]);
     let spriteId1: u8 = crate::gl!(gSprites[healthBoxSpriteId].oam.affineParam) as u8;
     let spriteId2: u8 = crate::gl!(gSprites[healthBoxSpriteId].data[5]) as u8;
     *paletteId1 = AllocSpritePalette(TAG_HEALTHBOX_PALS_1);
     *paletteId2 = AllocSpritePalette(TAG_HEALTHBOX_PALS_2);
-    let offset1: u16 = 0x100 + (*gSprites.as_ptr())[healthBoxSpriteId].oam.paletteNum() * 16;
-    let offset2: u16 = 0x100 + (*gSprites.as_ptr())[spriteId2].oam.paletteNum() * 16;
+    let offset1: u16 = 0x100 + crate::gl!(gSprites[healthBoxSpriteId].oam.paletteNum()) * 16;
+    let offset2: u16 = 0x100 + crate::gl!(gSprites[spriteId2].oam.paletteNum()) * 16;
     LoadPalette(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[offset1] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[offset1]))
+            .cast(),
         0x100 + *paletteId1 as u16 * 16,
         32,
     );
     LoadPalette(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[offset2] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[offset2]))
+            .cast(),
         0x100 + *paletteId2 as u16 * 16,
         32,
     );
-    (*gSprites.as_ptr())[healthBoxSpriteId]
-        .oam
-        .set_paletteNum(*paletteId1 as u16);
-    (*gSprites.as_ptr())[spriteId1]
-        .oam
-        .set_paletteNum(*paletteId1 as u16);
-    (*gSprites.as_ptr())[spriteId2]
-        .oam
-        .set_paletteNum(*paletteId2 as u16);
+    crate::gl!(
+        gSprites[healthBoxSpriteId]
+            .oam
+            .set_paletteNum(*paletteId1 as u16)
+    );
+    crate::gl!(gSprites[spriteId1].oam.set_paletteNum(*paletteId1 as u16));
+    crate::gl!(gSprites[spriteId2].oam.set_paletteNum(*paletteId2 as u16));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_LoadHealthboxPalsForLevelUp(taskId: u8) {
+pub fn AnimTask_LoadHealthboxPalsForLevelUp(taskId: u8) {
     let mut paletteId1: u8 = 0;
     let mut paletteId2: u8 = 0;
     LoadHealthboxPalsForLevelUp(
-        &raw mut paletteId1,
-        &raw mut paletteId2,
+        crate::global::Loan::of(&mut paletteId1),
+        crate::global::Loan::of(&mut paletteId2),
         gBattleAnimAttacker.get(),
     );
     DestroyAnimVisualTask(taskId);
 }
-unsafe fn FreeHealthboxPalsForLevelUp(battler: u8) {
+fn FreeHealthboxPalsForLevelUp(battler: u8) {
     let healthBoxSpriteId: u8 = crate::gl!(gHealthboxSpriteIds[battler]);
     let spriteId1: u8 = crate::gl!(gSprites[healthBoxSpriteId].oam.affineParam) as u8;
     let spriteId2: u8 = crate::gl!(gSprites[healthBoxSpriteId].data[5]) as u8;
@@ -438,18 +378,16 @@ unsafe fn FreeHealthboxPalsForLevelUp(battler: u8) {
     FreeSpritePaletteByTag(TAG_HEALTHBOX_PALS_2);
     let paletteId1: u8 = IndexOfSpritePaletteTag(TAG_HEALTHBOX_PAL);
     let paletteId2: u8 = IndexOfSpritePaletteTag(TAG_HEALTHBAR_PAL);
-    (*gSprites.as_ptr())[healthBoxSpriteId]
-        .oam
-        .set_paletteNum(paletteId1 as u16);
-    (*gSprites.as_ptr())[spriteId1]
-        .oam
-        .set_paletteNum(paletteId1 as u16);
-    (*gSprites.as_ptr())[spriteId2]
-        .oam
-        .set_paletteNum(paletteId2 as u16);
+    crate::gl!(
+        gSprites[healthBoxSpriteId]
+            .oam
+            .set_paletteNum(paletteId1 as u16)
+    );
+    crate::gl!(gSprites[spriteId1].oam.set_paletteNum(paletteId1 as u16));
+    crate::gl!(gSprites[spriteId2].oam.set_paletteNum(paletteId2 as u16));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_FreeHealthboxPalsForLevelUp(taskId: u8) {
+pub fn AnimTask_FreeHealthboxPalsForLevelUp(taskId: u8) {
     FreeHealthboxPalsForLevelUp(gBattleAnimAttacker.get());
     DestroyAnimVisualTask(taskId);
 }
@@ -459,7 +397,7 @@ pub fn AnimTask_FlashHealthboxOnLevelUp(taskId: u8) {
     task_set(taskId, 11, crate::gl!(gBattleAnimArgs[1]));
     task_set_func(taskId, Some(AnimTask_FlashHealthboxOnLevelUp_Step));
 }
-pub(crate) unsafe fn AnimTask_FlashHealthboxOnLevelUp_Step(taskId: u8) {
+pub(crate) fn AnimTask_FlashHealthboxOnLevelUp_Step(taskId: u8) {
     let mut paletteNum: u8 = 0;
     let mut paletteOffset: u32 = 0;
     let mut colorOffset: u32 = 0;
@@ -511,7 +449,7 @@ pub(crate) unsafe fn AnimTask_FlashHealthboxOnLevelUp_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_SwitchOutShrinkMon(taskId: u8) {
+pub fn AnimTask_SwitchOutShrinkMon(taskId: u8) {
     let spriteId: u8 = {
         let gl_i2 = gBattleAnimAttacker.get();
         crate::gl!(gBattlerSpriteIds[gl_i2])
@@ -532,14 +470,14 @@ pub unsafe fn AnimTask_SwitchOutShrinkMon(taskId: u8) {
         }
         2 => {
             ResetSpriteRotScale(spriteId);
-            (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+            crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             DestroyAnimVisualTask(taskId);
         }
         _ => {}
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_SwitchOutBallEffect(taskId: u8) {
+pub fn AnimTask_SwitchOutBallEffect(taskId: u8) {
     let mut ball: u16 = 0;
     let mut x: u8 = 0;
     let mut y: u8 = 0;
@@ -552,18 +490,22 @@ pub unsafe fn AnimTask_SwitchOutBallEffect(taskId: u8) {
     };
     if GetBattlerSide(gBattleAnimAttacker.get()) == B_SIDE_PLAYER {
         ball = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i4 = gBattleAnimAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i4])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i4 = gBattleAnimAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i4])
+                }]
+            ),
             MON_DATA_POKEBALL,
         ) as u16;
     } else {
         ball = GetMonData2(
-            &raw mut (*gEnemyParty.as_ptr())[{
-                let gl_i5 = gBattleAnimAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i5])
-            }],
+            crate::gl!(
+                &gEnemyParty[{
+                    let gl_i5 = gBattleAnimAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i5])
+                }]
+            ),
             MON_DATA_POKEBALL,
         ) as u16;
     }
@@ -572,7 +514,7 @@ pub unsafe fn AnimTask_SwitchOutBallEffect(taskId: u8) {
         0 => {
             x = GetBattlerSpriteCoord(gBattleAnimAttacker.get(), BATTLER_COORD_X);
             y = GetBattlerSpriteCoord(gBattleAnimAttacker.get(), BATTLER_COORD_Y);
-            priority = (*gSprites.as_ptr())[spriteId].oam.priority() as u8;
+            priority = crate::gl!(gSprites[spriteId].oam.priority()) as u8;
             subpriority = crate::gl!(gSprites[spriteId].subpriority);
             task_set(
                 taskId,
@@ -589,8 +531,8 @@ pub unsafe fn AnimTask_SwitchOutBallEffect(taskId: u8) {
             );
             task_set(taskId, 0, task_get(taskId, 0) + 1);
         }
-        1 if (*gTasks.as_ptr())[task_get(taskId, 10)].isActive == 0
-            && (*gTasks.as_ptr())[task_get(taskId, 11)].isActive == 0 =>
+        1 if crate::gl!(gTasks[task_get(taskId, 10)].isActive) == 0
+            && crate::gl!(gTasks[task_get(taskId, 11)].isActive) == 0 =>
         {
             DestroyAnimVisualTask(taskId);
         }
@@ -598,20 +540,22 @@ pub unsafe fn AnimTask_SwitchOutBallEffect(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_LoadBallGfx(taskId: u8) {
+pub fn AnimTask_LoadBallGfx(taskId: u8) {
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
     LoadBallGfx(ballId);
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_FreeBallGfx(taskId: u8) {
+pub fn AnimTask_FreeBallGfx(taskId: u8) {
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
     FreeBallGfx(ballId);
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_IsBallBlockedByTrainer(taskId: u8) {
-    if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId == BALL_TRAINER_BLOCK {
+pub fn AnimTask_IsBallBlockedByTrainer(taskId: u8) {
+    if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId)
+        == BALL_TRAINER_BLOCK
+    {
         crate::gl!(gBattleAnimArgs[7] = -1);
     } else {
         crate::gl!(gBattleAnimArgs[7] = 0);
@@ -663,12 +607,19 @@ pub fn ItemIdToBallId(ballItem: u16) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_ThrowBall(taskId: u8) {
+pub fn AnimTask_ThrowBall(taskId: u8) {
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
     let spriteId: u8 = CreateSprite(
-        (&raw const (*(&raw const crate::data::pokeball::gBallSpriteTemplates)
-            .cast::<CArray<SpriteTemplate, 0>>())[ballId])
-            .cast_mut(),
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (&raw const (*crate::global::Rom::of(
+                    &crate::data::pokeball::gBallSpriteTemplates,
+                )
+                .cast::<CArray<SpriteTemplate, 0>>())[ballId])
+                    .cast_mut(),
+            )
+        },
         32,
         80,
         29,
@@ -683,12 +634,16 @@ pub unsafe fn AnimTask_ThrowBall(taskId: u8) {
             GetBattlerSpriteCoord(gBattleAnimTarget.get(), BATTLER_COORD_Y) as i16 - 16
     );
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Ball_Throw));
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).set_wildMonInvisible(
-        (*gSprites.as_ptr())[{
-            let gl_i6 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i6])
-        }]
-        .invisible() as u8,
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).set_wildMonInvisible(
+            crate::gl!(
+                gSprites[{
+                    let gl_i6 = gBattleAnimTarget.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i6])
+                }]
+                .invisible()
+            ) as u8
+        )
     );
     task_set(taskId, 0, spriteId as i16);
     task_set_func(taskId, Some(AnimTask_ThrowBall_Step));
@@ -700,7 +655,7 @@ pub(crate) fn AnimTask_ThrowBall_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_ThrowBall_StandingTrainer(taskId: u8) {
+pub fn AnimTask_ThrowBall_StandingTrainer(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_WALLY_TUTORIAL != 0 {
@@ -714,9 +669,16 @@ pub unsafe fn AnimTask_ThrowBall_StandingTrainer(taskId: u8) {
     let subpriority: u8 =
         GetBattlerSpriteSubpriority(GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT)) + 1;
     let spriteId: u8 = CreateSprite(
-        (&raw const (*(&raw const crate::data::pokeball::gBallSpriteTemplates)
-            .cast::<CArray<SpriteTemplate, 0>>())[ballId])
-            .cast_mut(),
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (&raw const (*crate::global::Rom::of(
+                    &crate::data::pokeball::gBallSpriteTemplates,
+                )
+                .cast::<CArray<SpriteTemplate, 0>>())[ballId])
+                    .cast_mut(),
+            )
+        },
         x + 32,
         y | 80,
         subpriority,
@@ -731,21 +693,24 @@ pub unsafe fn AnimTask_ThrowBall_StandingTrainer(taskId: u8) {
             GetBattlerSpriteCoord(gBattleAnimTarget.get(), BATTLER_COORD_Y) as i16 - 16
     );
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-    (*gSprites.as_ptr())[{
-        let gl_i7 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-        crate::gl!(gBattlerSpriteIds[gl_i7])
-    }]
-    .callback = Some(SpriteCB_TrainerThrowObject);
+    crate::gl!(
+        gSprites[{
+            let gl_i7 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+            crate::gl!(gBattlerSpriteIds[gl_i7])
+        }]
+        .callback = Some(SpriteCB_TrainerThrowObject)
+    );
     task_set(taskId, 0, spriteId as i16);
     task_set_func(taskId, Some(AnimTask_ThrowBall_StandingTrainer_Step));
 }
-pub(crate) unsafe fn AnimTask_ThrowBall_StandingTrainer_Step(taskId: u8) {
-    if (*gSprites.as_ptr())[{
-        let gl_i8 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-        crate::gl!(gBattlerSpriteIds[gl_i8])
-    }]
-    .animCmdIndex
-        == 1
+pub(crate) fn AnimTask_ThrowBall_StandingTrainer_Step(taskId: u8) {
+    if crate::gl!(
+        gSprites[{
+            let gl_i8 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+            crate::gl!(gBattlerSpriteIds[gl_i8])
+        }]
+        .animCmdIndex
+    ) == 1
     {
         PlaySE12WithPanning(SE_BALL_THROW, 0);
         {
@@ -756,82 +721,93 @@ pub(crate) unsafe fn AnimTask_ThrowBall_StandingTrainer_Step(taskId: u8) {
         task_set_func(taskId, Some(AnimTask_ThrowBall_Step));
     }
 }
-pub(crate) unsafe fn Task_PlayerThrow_Wait(taskId: u8) {
-    if (*gSprites.as_ptr())[{
-        let gl_i10 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-        crate::gl!(gBattlerSpriteIds[gl_i10])
-    }]
-    .animEnded()
-        != 0
+pub(crate) fn Task_PlayerThrow_Wait(taskId: u8) {
+    if crate::gl!(
+        gSprites[{
+            let gl_i10 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+            crate::gl!(gBattlerSpriteIds[gl_i10])
+        }]
+        .animEnded()
+    ) != 0
     {
         StartSpriteAnim(
-            &raw mut (*gSprites.as_ptr())[{
-                let gl_i11 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-                crate::gl!(gBattlerSpriteIds[gl_i11])
-            }],
+            crate::gl!(
+                &gSprites[{
+                    let gl_i11 = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+                    crate::gl!(gBattlerSpriteIds[gl_i11])
+                }]
+            ),
             0,
         );
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Throw(sprite: *mut Sprite) {
-    let targetX: u16 = (*sprite).data[1] as u16;
-    let targetY: u16 = (*sprite).data[2] as u16;
-    (*sprite).data[1] = (*sprite).x;
-    (*sprite).data[2] = targetX as i16;
-    (*sprite).data[3] = (*sprite).y;
-    (*sprite).data[4] = targetY as i16;
-    (*sprite).data[5] = -40;
+pub(crate) fn SpriteCB_Ball_Throw(sprite: &crate::global::Global<Sprite>) {
+    let targetX: u16 = crate::gl!(sprite.data[1]) as u16;
+    let targetY: u16 = crate::gl!(sprite.data[2]) as u16;
+    crate::gl!(sprite.data[1] = crate::gl!(sprite.x));
+    crate::gl!(sprite.data[2] = targetX as i16);
+    crate::gl!(sprite.data[3] = crate::gl!(sprite.y));
+    crate::gl!(sprite.data[4] = targetY as i16);
+    crate::gl!(sprite.data[5] = -40);
     InitAnimArcTranslation(sprite);
-    (*sprite).callback = Some(SpriteCB_Ball_Arc);
+    crate::gl!(sprite.callback = Some(SpriteCB_Ball_Arc));
 }
-pub(crate) unsafe fn SpriteCB_Ball_Arc(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Arc(sprite: &crate::global::Global<Sprite>) {
     let mut ballId: u8 = 0;
     if TranslateAnimHorizontalArc(sprite) != 0 {
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId
+        if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId)
             == BALL_TRAINER_BLOCK
         {
-            (*sprite).callback = Some(SpriteCB_Ball_Block);
+            crate::gl!(sprite.callback = Some(SpriteCB_Ball_Block));
         } else {
             StartSpriteAnim(sprite, 1);
-            (*sprite).x += (*sprite).x2;
-            (*sprite).y += (*sprite).y2;
-            (*sprite).x2 = 0;
-            (*sprite).y2 = 0;
+            crate::gl!(sprite.x += crate::gl!(sprite.x2));
+            crate::gl!(sprite.y += crate::gl!(sprite.y2));
+            crate::gl!(sprite.x2 = 0);
+            crate::gl!(sprite.y2 = 0);
             for i in 0..8i32 {
-                (*sprite).data[i] = 0;
+                crate::gl!(sprite.data[i] = 0);
             }
-            (*sprite).data[5] = 0;
-            (*sprite).callback = Some(SpriteCB_Ball_MonShrink);
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.callback = Some(SpriteCB_Ball_MonShrink));
             ballId = ItemIdToBallId(gLastUsedItem.get());
             if let 0..=11 = ballId {
-                AnimateBallOpenParticles((*sprite).x as u8, (*sprite).y as u8 - 5, 1, 28, ballId);
+                AnimateBallOpenParticles(
+                    crate::gl!(sprite.x) as u8,
+                    crate::gl!(sprite.y) as u8 - 5,
+                    1,
+                    28,
+                    ballId,
+                );
                 LaunchBallFadeMonTask(FALSE, gBattleAnimTarget.get(), 14, ballId);
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_MonShrink(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_MonShrink(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[5] += 1;
-        (*sprite).data[5]
+        crate::gl!(sprite.data[5] += 1);
+        crate::gl!(sprite.data[5])
     }) == 10
     {
-        (*sprite).data[5] = CreateTask(Some(TaskDummy), 50) as i16;
-        (*sprite).callback = Some(SpriteCB_Ball_MonShrink_Step);
-        (*gSprites.as_ptr())[{
-            let gl_i12 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i12])
-        }]
-        .data[1] = 0;
+        crate::gl!(sprite.data[5] = CreateTask(Some(TaskDummy), 50) as i16);
+        crate::gl!(sprite.callback = Some(SpriteCB_Ball_MonShrink_Step));
+        crate::gl!(
+            gSprites[{
+                let gl_i12 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i12])
+            }]
+            .data[1] = 0
+        );
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_MonShrink_Step(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_MonShrink_Step(sprite: &crate::global::Global<Sprite>) {
     let spriteId: u8 = {
         let gl_i13 = gBattleAnimTarget.get();
         crate::gl!(gBattlerSpriteIds[gl_i13])
     };
-    let taskId: u8 = (*sprite).data[5] as u8;
+    let taskId: u8 = crate::gl!(sprite.data[5]) as u8;
     if ({
         task_set(taskId, 1, task_get(taskId, 1) + 1);
         task_get(taskId, 1)
@@ -846,7 +822,7 @@ pub(crate) unsafe fn SpriteCB_Ball_MonShrink_Step(sprite: *mut Sprite) {
             gMonShrinkDuration.set(28);
             gMonShrinkDistance.set(
                 crate::gl!(gSprites[spriteId].y) as u16 + crate::gl!(gSprites[spriteId].y2) as u16
-                    - ((*sprite).y as u16 + (*sprite).y2 as u16),
+                    - (crate::gl!(sprite.y) as u16 + crate::gl!(sprite.y2) as u16),
             );
             gMonShrinkDelta.set(div_u32(
                 gMonShrinkDistance.get() as u32 * 256,
@@ -866,42 +842,42 @@ pub(crate) unsafe fn SpriteCB_Ball_MonShrink_Step(sprite: *mut Sprite) {
         }
         MON_SHRINK_INVISIBLE => {
             ResetSpriteRotScale(spriteId);
-            (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+            crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         _ => {
             if task_get(taskId, 1) > 10 {
                 DestroyTask(taskId);
                 StartSpriteAnim(sprite, 2);
-                (*sprite).data[5] = 0;
-                (*sprite).callback = Some(SpriteCB_Ball_Bounce);
+                crate::gl!(sprite.data[5] = 0);
+                crate::gl!(sprite.callback = Some(SpriteCB_Ball_Bounce));
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Bounce(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Bounce(sprite: &crate::global::Global<Sprite>) {
     let mut phase: i16 = 0;
-    if (*sprite).animEnded() != 0 {
-        (*sprite).data[3] = 0;
-        (*sprite).data[4] = 40;
-        (*sprite).data[5] = 0;
+    if crate::gl!(sprite.animEnded()) != 0 {
+        crate::gl!(sprite.data[3] = 0);
+        crate::gl!(sprite.data[4] = 40);
+        crate::gl!(sprite.data[5] = 0);
         phase = 0;
-        (*sprite).y += Cos(phase, 40);
-        (*sprite).y2 = -Cos(phase, (*sprite).data[4]);
-        (*sprite).callback = Some(SpriteCB_Ball_Bounce_Step);
+        crate::gl!(sprite.y += Cos(phase, 40));
+        crate::gl!(sprite.y2 = -Cos(phase, crate::gl!(sprite.data[4])));
+        crate::gl!(sprite.callback = Some(SpriteCB_Ball_Bounce_Step));
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Bounce_Step(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Bounce_Step(sprite: &crate::global::Global<Sprite>) {
     let mut bounceCount: i16 = 0;
     let mut lastBounce: u8 = FALSE;
-    match (*sprite).data[3] as i32 & 0xFF {
+    match crate::gl!(sprite.data[3]) as i32 & 0xFF {
         BALL_FALLING => {
-            (*sprite).y2 = -Cos((*sprite).data[5], (*sprite).data[4]);
-            (*sprite).data[5] += ((*sprite).data[3] >> 8) + 4;
-            if (*sprite).data[5] >= 64 {
-                (*sprite).data[4] -= 10;
-                (*sprite).data[3] += 257;
-                bounceCount = (*sprite).data[3] >> 8;
+            crate::gl!(sprite.y2 = -Cos(crate::gl!(sprite.data[5]), crate::gl!(sprite.data[4])));
+            crate::gl!(sprite.data[5] += (crate::gl!(sprite.data[3]) >> 8) + 4);
+            if crate::gl!(sprite.data[5]) >= 64 {
+                crate::gl!(sprite.data[4] -= 10);
+                crate::gl!(sprite.data[3] += 257);
+                bounceCount = crate::gl!(sprite.data[3]) >> 8;
                 if bounceCount == 4 {
                     lastBounce = TRUE;
                 }
@@ -922,48 +898,50 @@ pub(crate) unsafe fn SpriteCB_Ball_Bounce_Step(sprite: *mut Sprite) {
             }
         }
         BALL_RISING => {
-            (*sprite).y2 = -Cos((*sprite).data[5], (*sprite).data[4]);
-            (*sprite).data[5] -= ((*sprite).data[3] >> 8) + 4;
-            if (*sprite).data[5] <= 0 {
-                (*sprite).data[5] = 0;
-                (*sprite).data[3] &= -256;
+            crate::gl!(sprite.y2 = -Cos(crate::gl!(sprite.data[5]), crate::gl!(sprite.data[4])));
+            crate::gl!(sprite.data[5] -= (crate::gl!(sprite.data[3]) >> 8) + 4);
+            if crate::gl!(sprite.data[5]) <= 0 {
+                crate::gl!(sprite.data[5] = 0);
+                crate::gl!(sprite.data[3] &= -256);
             }
         }
         _ => {}
     }
     if lastBounce != 0 {
-        (*sprite).data[3] = 0;
-        (*sprite).y += Cos(64, 40);
-        (*sprite).y2 = 0;
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId == BALL_NO_SHAKES {
-            (*sprite).data[5] = 0;
-            (*sprite).callback = Some(SpriteCB_Ball_Release);
+        crate::gl!(sprite.data[3] = 0);
+        crate::gl!(sprite.y += Cos(64, 40));
+        crate::gl!(sprite.y2 = 0);
+        if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId)
+            == BALL_NO_SHAKES
+        {
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.callback = Some(SpriteCB_Ball_Release));
         } else {
-            (*sprite).callback = Some(SpriteCB_Ball_Wobble);
-            (*sprite).data[4] = 1;
-            (*sprite).data[5] = 0;
+            crate::gl!(sprite.callback = Some(SpriteCB_Ball_Wobble));
+            crate::gl!(sprite.data[4] = 1);
+            crate::gl!(sprite.data[5] = 0);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Wobble(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Wobble(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[3] += 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] += 1);
+        crate::gl!(sprite.data[3])
     }) == 31
     {
-        (*sprite).data[3] = 0;
-        (*sprite).set_affineAnimPaused(TRUE);
+        crate::gl!(sprite.data[3] = 0);
+        crate::gl!(sprite.set_affineAnimPaused(TRUE));
         StartSpriteAffineAnim(sprite, BALL_ROTATE_RIGHT);
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx = 0;
-        (*sprite).callback = Some(SpriteCB_Ball_Wobble_Step);
+        crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_Ball_Wobble_Step));
         PlaySE(SE_BALL);
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Wobble_Step(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Wobble_Step(sprite: &crate::global::Global<Sprite>) {
     let mut shakes: i8 = 0;
     let mut frame: u16 = 0;
     'l1: {
-        let sw1: i32 = (*sprite).data[3] as i32 & 0xFF;
+        let sw1: i32 = crate::gl!(sprite.data[3]) as i32 & 0xFF;
         let matched = sw1 == BALL_ROLL_1
             || sw1 == BALL_PIVOT_1
             || sw1 == BALL_ROLL_2
@@ -973,130 +951,157 @@ pub(crate) unsafe fn SpriteCB_Ball_Wobble_Step(sprite: *mut Sprite) {
             || sw1 == BALL_WAIT_NEXT_SHAKE;
         let mut fall = false;
         if sw1 == BALL_ROLL_1 {
-            if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx > 255 {
-                (*sprite).x2 += (*sprite).data[sDirection];
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx &= 0xFF;
+            if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx)
+                > 255
+            {
+                crate::gl!(sprite.x2 += crate::gl!(sprite.data[sDirection]));
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx &= 0xFF
+                );
             } else {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx += 176;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx += 176
+                );
             }
-            (*sprite).data[5] += 1;
-            (*sprite).set_affineAnimPaused(FALSE);
-            frame = (*sprite).data[5] as u16 + 7;
+            crate::gl!(sprite.data[5] += 1);
+            crate::gl!(sprite.set_affineAnimPaused(FALSE));
+            frame = crate::gl!(sprite.data[5]) as u16 + 7;
             if frame > 14 {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx = 0;
-                (*sprite).data[3] += 1;
-                (*sprite).data[5] = 0;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx = 0
+                );
+                crate::gl!(sprite.data[3] += 1);
+                crate::gl!(sprite.data[5] = 0);
             }
             break 'l1;
         }
         if sw1 == BALL_PIVOT_1 {
             if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
             }) == 1
             {
-                (*sprite).data[5] = 0;
-                (*sprite).data[sDirection] = -(*sprite).data[sDirection];
-                (*sprite).data[3] += 1;
-                (*sprite).set_affineAnimPaused(FALSE);
-                if (*sprite).data[sDirection] < 0 {
+                crate::gl!(sprite.data[5] = 0);
+                crate::gl!(sprite.data[sDirection] = -crate::gl!(sprite.data[sDirection]));
+                crate::gl!(sprite.data[3] += 1);
+                crate::gl!(sprite.set_affineAnimPaused(FALSE));
+                if crate::gl!(sprite.data[sDirection]) < 0 {
                     ChangeSpriteAffineAnim(sprite, BALL_ROTATE_LEFT);
                 } else {
                     ChangeSpriteAffineAnim(sprite, BALL_ROTATE_RIGHT);
                 }
             } else {
-                (*sprite).set_affineAnimPaused(TRUE);
+                crate::gl!(sprite.set_affineAnimPaused(TRUE));
             }
             break 'l1;
         }
         if sw1 == BALL_ROLL_2 {
-            if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx > 255 {
-                (*sprite).x2 += (*sprite).data[sDirection];
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx &= 0xFF;
+            if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx)
+                > 255
+            {
+                crate::gl!(sprite.x2 += crate::gl!(sprite.data[sDirection]));
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx &= 0xFF
+                );
             } else {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx += 176;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx += 176
+                );
             }
-            (*sprite).data[5] += 1;
-            (*sprite).set_affineAnimPaused(FALSE);
-            frame = (*sprite).data[5] as u16 + 12;
+            crate::gl!(sprite.data[5] += 1);
+            crate::gl!(sprite.set_affineAnimPaused(FALSE));
+            frame = crate::gl!(sprite.data[5]) as u16 + 12;
             if frame > 24 {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx = 0;
-                (*sprite).data[3] += 1;
-                (*sprite).data[5] = 0;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx = 0
+                );
+                crate::gl!(sprite.data[3] += 1);
+                crate::gl!(sprite.data[5] = 0);
             }
             break 'l1;
         }
         if sw1 == BALL_PIVOT_2 {
             fall = true;
             if ({
-                let t3 = (*sprite).data[5];
-                (*sprite).data[5] += 1;
+                let t3 = crate::gl!(sprite.data[5]);
+                crate::gl!(sprite.data[5] += 1);
                 t3
             }) < 0
             {
-                (*sprite).set_affineAnimPaused(TRUE);
+                crate::gl!(sprite.set_affineAnimPaused(TRUE));
                 break 'l1;
             }
-            (*sprite).data[5] = 0;
-            (*sprite).data[sDirection] = -(*sprite).data[sDirection];
-            (*sprite).data[3] += 1;
-            (*sprite).set_affineAnimPaused(FALSE);
-            if (*sprite).data[sDirection] < 0 {
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[sDirection] = -crate::gl!(sprite.data[sDirection]));
+            crate::gl!(sprite.data[3] += 1);
+            crate::gl!(sprite.set_affineAnimPaused(FALSE));
+            if crate::gl!(sprite.data[sDirection]) < 0 {
                 ChangeSpriteAffineAnim(sprite, BALL_ROTATE_LEFT);
             } else {
                 ChangeSpriteAffineAnim(sprite, BALL_ROTATE_RIGHT);
             }
         }
         if fall || sw1 == BALL_ROLL_3 {
-            if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx > 0xFF {
-                (*sprite).x2 += (*sprite).data[sDirection];
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx &= 0xFF;
+            if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx)
+                > 0xFF
+            {
+                crate::gl!(sprite.x2 += crate::gl!(sprite.data[sDirection]));
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx &= 0xFF
+                );
             } else {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx += 176;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx += 176
+                );
             }
-            (*sprite).data[5] += 1;
-            (*sprite).set_affineAnimPaused(FALSE);
-            frame = (*sprite).data[5] as u16 + 4;
+            crate::gl!(sprite.data[5] += 1);
+            crate::gl!(sprite.set_affineAnimPaused(FALSE));
+            frame = crate::gl!(sprite.data[5]) as u16 + 4;
             if frame > 8 {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballSubpx = 0;
-                (*sprite).data[3] += 1;
-                (*sprite).data[5] = 0;
-                (*sprite).data[sDirection] = -(*sprite).data[sDirection];
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballSubpx = 0
+                );
+                crate::gl!(sprite.data[3] += 1);
+                crate::gl!(sprite.data[5] = 0);
+                crate::gl!(sprite.data[sDirection] = -crate::gl!(sprite.data[sDirection]));
             }
             break 'l1;
         }
         if sw1 == BALL_NEXT_MOVE {
-            (*sprite).data[3] += 0x100;
-            shakes = ((*sprite).data[3] >> 8) as i8;
+            crate::gl!(sprite.data[3] += 0x100);
+            shakes = (crate::gl!(sprite.data[3]) >> 8) as i8;
             if shakes as i32
-                == (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId as i32
+                == crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId
+                ) as i32
             {
-                (*sprite).set_affineAnimPaused(TRUE);
-                (*sprite).callback = Some(SpriteCB_Ball_Release);
+                crate::gl!(sprite.set_affineAnimPaused(TRUE));
+                crate::gl!(sprite.callback = Some(SpriteCB_Ball_Release));
             } else {
-                if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId
-                    == BALL_3_SHAKES_SUCCESS
+                if crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId
+                ) == BALL_3_SHAKES_SUCCESS
                     && shakes == 3
                 {
-                    (*sprite).callback = Some(SpriteCB_Ball_Capture);
-                    (*sprite).set_affineAnimPaused(TRUE);
+                    crate::gl!(sprite.callback = Some(SpriteCB_Ball_Capture));
+                    crate::gl!(sprite.set_affineAnimPaused(TRUE));
                 } else {
-                    (*sprite).data[3] += 1;
-                    (*sprite).set_affineAnimPaused(TRUE);
+                    crate::gl!(sprite.data[3] += 1);
+                    crate::gl!(sprite.set_affineAnimPaused(TRUE));
                 }
             }
             break 'l1;
         }
         if sw1 == BALL_WAIT_NEXT_SHAKE || !matched {
             if ({
-                (*sprite).data[5] += 1;
-                (*sprite).data[5]
+                crate::gl!(sprite.data[5] += 1);
+                crate::gl!(sprite.data[5])
             }) == 31
             {
-                (*sprite).data[5] = 0;
-                (*sprite).data[3] &= -256;
+                crate::gl!(sprite.data[5] = 0);
+                crate::gl!(sprite.data[3] &= -256);
                 StartSpriteAffineAnim(sprite, 3);
-                if (*sprite).data[sDirection] < 0 {
+                if crate::gl!(sprite.data[sDirection]) < 0 {
                     StartSpriteAffineAnim(sprite, BALL_ROTATE_LEFT);
                 } else {
                     StartSpriteAffineAnim(sprite, BALL_ROTATE_RIGHT);
@@ -1107,76 +1112,76 @@ pub(crate) unsafe fn SpriteCB_Ball_Wobble_Step(sprite: *mut Sprite) {
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Release(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Release(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[5] += 1;
-        (*sprite).data[5]
+        crate::gl!(sprite.data[5] += 1);
+        crate::gl!(sprite.data[5])
     }) == 31
     {
-        (*sprite).data[5] = 0;
-        (*sprite).callback = Some(SpriteCB_Ball_Release_Step);
+        crate::gl!(sprite.data[5] = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_Ball_Release_Step));
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Capture(sprite: *mut Sprite) {
-    (*sprite).set_animPaused(TRUE);
-    (*sprite).callback = Some(SpriteCB_Ball_Capture_Step);
-    (*sprite).data[3] = 0;
-    (*sprite).data[4] = 0;
-    (*sprite).data[5] = 0;
+pub(crate) fn SpriteCB_Ball_Capture(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_animPaused(TRUE));
+    crate::gl!(sprite.callback = Some(SpriteCB_Ball_Capture_Step));
+    crate::gl!(sprite.data[3] = 0);
+    crate::gl!(sprite.data[4] = 0);
+    crate::gl!(sprite.data[5] = 0);
 }
-pub(crate) unsafe fn SpriteCB_Ball_Capture_Step(sprite: *mut Sprite) {
-    let battler: *mut u8 = gBattleAnimTarget.as_ptr();
-    (*sprite).data[4] += 1;
-    if (*sprite).data[4] == 40 {
+pub(crate) fn SpriteCB_Ball_Capture_Step(sprite: &crate::global::Global<Sprite>) {
+    let battler: crate::global::Loan<'_, u8> = crate::global::Loan::to(&gBattleAnimTarget);
+    crate::gl!(sprite.data[4] += 1);
+    if crate::gl!(sprite.data[4]) == 40 {
         PlaySE(SE_RG_BALL_CLICK);
         BlendPalettes(
-            shl_i32(0x10000, (*sprite).oam.paletteNum() as u32) as u32,
+            shl_i32(0x10000, crate::gl!(sprite.oam.paletteNum()) as u32) as u32,
             6,
             0,
         );
         MakeCaptureStars(sprite);
-    } else if (*sprite).data[4] == 60 {
+    } else if crate::gl!(sprite.data[4]) == 60 {
         BeginNormalPaletteFade(
-            shl_i32(0x10000, (*sprite).oam.paletteNum() as u32) as u32,
+            shl_i32(0x10000, crate::gl!(sprite.oam.paletteNum()) as u32) as u32,
             2,
             6,
             0,
             0,
         );
-    } else if (*sprite).data[4] == 95 {
+    } else if crate::gl!(sprite.data[4]) == 95 {
         gDoingBattleAnim.set(FALSE);
         UpdateOamPriorityInAllHealthboxes(1);
         m4aMPlayAllStop();
         PlaySE(MUS_RG_CAUGHT_INTRO);
-    } else if (*sprite).data[4] == 315 {
-        FreeOamMatrix(
-            (*gSprites.as_ptr())[{
+    } else if crate::gl!(sprite.data[4]) == 315 {
+        FreeOamMatrix(crate::gl!(
+            gSprites[{
                 let gl_i14 = *battler;
                 crate::gl!(gBattlerSpriteIds[gl_i14])
             }]
             .oam
-            .matrixNum() as u8,
-        );
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+            .matrixNum()
+        ) as u8);
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i15 = *battler;
                 crate::gl!(gBattlerSpriteIds[gl_i15])
-            }],
-        );
-        (*sprite).data[0] = 0;
-        (*sprite).callback = Some(SpriteCB_Ball_FadeOut);
+            }]
+        ));
+        crate::gl!(sprite.data[0] = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_Ball_FadeOut));
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_FadeOut(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_FadeOut(sprite: &crate::global::Global<Sprite>) {
     let mut paletteIndex: u8 = 0;
-    match (*sprite).data[0] {
+    match crate::gl!(sprite.data[0]) {
         0 => {
-            (*sprite).data[1] = 0;
-            (*sprite).data[2] = 0;
-            (*sprite).oam.set_objMode(ST_OAM_OBJ_BLEND);
+            crate::gl!(sprite.data[1] = 0);
+            crate::gl!(sprite.data[2] = 0);
+            crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_BLEND));
             SetGpuReg(REG_OFFSET_BLDCNT, 16192);
             SetGpuReg(REG_OFFSET_BLDALPHA, 16);
-            paletteIndex = IndexOfSpritePaletteTag((*(*sprite).template).paletteTag);
+            paletteIndex = IndexOfSpritePaletteTag(crate::gl!(sprite.template).get().paletteTag);
             BeginNormalPaletteFade(
                 shl_i32(1, paletteIndex as u32 + 0x10) as u32,
                 0,
@@ -1184,62 +1189,63 @@ pub(crate) unsafe fn SpriteCB_Ball_FadeOut(sprite: *mut Sprite) {
                 16,
                 32767,
             );
-            (*sprite).data[0] += 1;
+            crate::gl!(sprite.data[0] += 1);
         }
         1 => {
             if ({
-                let t1 = (*sprite).data[1];
-                (*sprite).data[1] += 1;
+                let t1 = crate::gl!(sprite.data[1]);
+                crate::gl!(sprite.data[1] += 1);
                 t1
             }) > 0
             {
-                (*sprite).data[1] = 0;
-                (*sprite).data[2] += 1;
+                crate::gl!(sprite.data[1] = 0);
+                crate::gl!(sprite.data[2] += 1);
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    (((*sprite).data[2] as u16) << 8) | (16 - (*sprite).data[2] as u16),
+                    ((crate::gl!(sprite.data[2]) as u16) << 8)
+                        | (16 - crate::gl!(sprite.data[2]) as u16),
                 );
-                if (*sprite).data[2] == 16 {
-                    (*sprite).data[0] += 1;
+                if crate::gl!(sprite.data[2]) == 16 {
+                    crate::gl!(sprite.data[0] += 1);
                 }
             }
         }
         2 => {
-            (*sprite).set_invisible(TRUE as u16);
-            (*sprite).data[0] += 1;
+            crate::gl!(sprite.set_invisible(TRUE as u16));
+            crate::gl!(sprite.data[0] += 1);
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 SetGpuReg(REG_OFFSET_BLDCNT, 0);
                 SetGpuReg(REG_OFFSET_BLDALPHA, 0);
-                (*sprite).data[0] = 0;
-                (*sprite).callback = Some(DestroySpriteAfterOneFrame);
+                crate::gl!(sprite.data[0] = 0);
+                crate::gl!(sprite.callback = Some(DestroySpriteAfterOneFrame));
             }
         }
     }
 }
-pub(crate) unsafe fn DestroySpriteAfterOneFrame(sprite: *mut Sprite) {
-    if (*sprite).data[sFrame] == 0 {
-        (*sprite).data[sFrame] = -1;
+pub(crate) fn DestroySpriteAfterOneFrame(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sFrame]) == 0 {
+        crate::gl!(sprite.data[sFrame] = -1);
     } else {
         FreeSpriteOamMatrix(sprite);
         DestroySprite(sprite);
     }
 }
-unsafe fn MakeCaptureStars(sprite: *mut Sprite) {
+fn MakeCaptureStars(sprite: &crate::global::Global<Sprite>) {
     let mut subpriority: u8 = 0;
-    if (*sprite).subpriority != 0 {
-        subpriority = (*sprite).subpriority - 1;
+    if crate::gl!(sprite.subpriority) != 0 {
+        subpriority = crate::gl!(sprite.subpriority) - 1;
     } else {
         subpriority = 0;
-        (*sprite).subpriority = 1;
+        crate::gl!(sprite.subpriority = 1);
     }
     LoadBallParticleGfx(BALL_MASTER);
     for i in 0..3u32 {
         let spriteId: u8 = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[4]).cast_mut(),
-            (*sprite).x,
-            (*sprite).y,
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[4]),
+            crate::gl!(sprite.x),
+            crate::gl!(sprite.y),
             subpriority,
         );
         if spriteId != MAX_SPRITES {
@@ -1247,154 +1253,179 @@ unsafe fn MakeCaptureStars(sprite: *mut Sprite) {
                 let gl_i16 = sDuration;
                 crate::gl!(gSprites[spriteId].data[gl_i16] = 24)
             };
-            crate::gl!(gSprites[spriteId].data[2] = (*sprite).x + sCaptureStars[i].xOffset as i16);
-            crate::gl!(gSprites[spriteId].data[4] = (*sprite).y + sCaptureStars[i].yOffset as i16);
-            crate::gl!(gSprites[spriteId].data[5] = sCaptureStars[i].amplitude as i16);
-            InitAnimArcTranslation(crate::gl!(&raw gSprites[spriteId]));
-            crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_CaptureStar_Flicker));
-            StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
-                sBallParticleAnimNums[4],
+            crate::gl!(
+                gSprites[spriteId].data[2] = crate::gl!(sprite.x) + sCaptureStars[i].xOffset as i16
             );
+            crate::gl!(
+                gSprites[spriteId].data[4] = crate::gl!(sprite.y) + sCaptureStars[i].yOffset as i16
+            );
+            crate::gl!(gSprites[spriteId].data[5] = sCaptureStars[i].amplitude as i16);
+            InitAnimArcTranslation(crate::gl!(&gSprites[spriteId]));
+            crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_CaptureStar_Flicker));
+            StartSpriteAnim(crate::gl!(&gSprites[spriteId]), sBallParticleAnimNums[4]);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_CaptureStar_Flicker(sprite: *mut Sprite) {
-    (*sprite).set_invisible(((*sprite).invisible() == 0) as u16);
+pub(crate) fn SpriteCB_CaptureStar_Flicker(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_invisible((crate::gl!(sprite.invisible()) == 0) as u16));
     if TranslateAnimHorizontalArc(sprite) != 0 {
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Release_Step(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Release_Step(sprite: &crate::global::Global<Sprite>) {
     StartSpriteAnim(sprite, 1);
     StartSpriteAffineAnim(sprite, 0);
-    (*sprite).callback = Some(SpriteCB_Ball_Release_Wait);
+    crate::gl!(sprite.callback = Some(SpriteCB_Ball_Release_Wait));
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
     if let 0..=11 = ballId {
-        AnimateBallOpenParticles((*sprite).x as u8, (*sprite).y as u8 - 5, 1, 28, ballId);
+        AnimateBallOpenParticles(
+            crate::gl!(sprite.x) as u8,
+            crate::gl!(sprite.y) as u8 - 5,
+            1,
+            28,
+            ballId,
+        );
         LaunchBallFadeMonTask(TRUE, gBattleAnimTarget.get(), 14, ballId);
     }
-    (*gSprites.as_ptr())[{
-        let gl_i17 = gBattleAnimTarget.get();
-        crate::gl!(gBattlerSpriteIds[gl_i17])
-    }]
-    .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[{
+            let gl_i17 = gBattleAnimTarget.get();
+            crate::gl!(gBattlerSpriteIds[gl_i17])
+        }]
+        .set_invisible(FALSE as u16)
+    );
     StartSpriteAffineAnim(
-        &raw mut (*gSprites.as_ptr())[{
-            let gl_i18 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i18])
-        }],
+        crate::gl!(
+            &gSprites[{
+                let gl_i18 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i18])
+            }]
+        ),
         BATTLER_AFFINE_EMERGE,
     );
-    AnimateSprite(
-        &raw mut (*gSprites.as_ptr())[{
+    AnimateSprite(crate::gl!(
+        &gSprites[{
             let gl_i19 = gBattleAnimTarget.get();
             crate::gl!(gBattlerSpriteIds[gl_i19])
-        }],
+        }]
+    ));
+    crate::gl!(
+        gSprites[{
+            let gl_i20 = gBattleAnimTarget.get();
+            crate::gl!(gBattlerSpriteIds[gl_i20])
+        }]
+        .data[1] = 4096
     );
-    (*gSprites.as_ptr())[{
-        let gl_i20 = gBattleAnimTarget.get();
-        crate::gl!(gBattlerSpriteIds[gl_i20])
-    }]
-    .data[1] = 4096;
 }
-pub(crate) unsafe fn SpriteCB_Ball_Release_Wait(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Ball_Release_Wait(sprite: &crate::global::Global<Sprite>) {
     let mut released: u8 = FALSE;
-    if (*sprite).animEnded() != 0 {
-        (*sprite).set_invisible(TRUE as u16);
+    if crate::gl!(sprite.animEnded()) != 0 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
-    if (*gSprites.as_ptr())[{
-        let gl_i21 = gBattleAnimTarget.get();
-        crate::gl!(gBattlerSpriteIds[gl_i21])
-    }]
-    .affineAnimEnded()
-        != 0
+    if crate::gl!(
+        gSprites[{
+            let gl_i21 = gBattleAnimTarget.get();
+            crate::gl!(gBattlerSpriteIds[gl_i21])
+        }]
+        .affineAnimEnded()
+    ) != 0
     {
         StartSpriteAffineAnim(
-            &raw mut (*gSprites.as_ptr())[{
-                let gl_i22 = gBattleAnimTarget.get();
-                crate::gl!(gBattlerSpriteIds[gl_i22])
-            }],
+            crate::gl!(
+                &gSprites[{
+                    let gl_i22 = gBattleAnimTarget.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i22])
+                }]
+            ),
             BATTLER_AFFINE_NORMAL,
         );
         released = TRUE;
     } else {
-        (*gSprites.as_ptr())[{
-            let gl_i23 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i23])
-        }]
-        .data[1] -= 288;
-        (*gSprites.as_ptr())[{
-            let gl_i24 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i24])
-        }]
-        .y2 = (*gSprites.as_ptr())[{
-            let gl_i25 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i25])
-        }]
-        .data[1]
-            >> 8;
-    }
-    if (*sprite).animEnded() != 0 && released != 0 {
-        (*gSprites.as_ptr())[{
-            let gl_i26 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i26])
-        }]
-        .y2 = 0;
-        (*gSprites.as_ptr())[{
-            let gl_i27 = gBattleAnimTarget.get();
-            crate::gl!(gBattlerSpriteIds[gl_i27])
-        }]
-        .set_invisible(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).wildMonInvisible() as u16,
+        crate::gl!(
+            gSprites[{
+                let gl_i23 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i23])
+            }]
+            .data[1] -= 288
         );
-        (*sprite).data[sFrame] = 0;
-        (*sprite).callback = Some(DestroySpriteAfterOneFrame);
+        crate::gl!(
+            gSprites[{
+                let gl_i24 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i24])
+            }]
+            .y2 = crate::gl!(
+                gSprites[{
+                    let gl_i25 = gBattleAnimTarget.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i25])
+                }]
+                .data[1]
+            ) >> 8
+        );
+    }
+    if crate::gl!(sprite.animEnded()) != 0 && released != 0 {
+        crate::gl!(
+            gSprites[{
+                let gl_i26 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i26])
+            }]
+            .y2 = 0
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i27 = gBattleAnimTarget.get();
+                crate::gl!(gBattlerSpriteIds[gl_i27])
+            }]
+            .set_invisible(crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).wildMonInvisible()
+            ) as u16)
+        );
+        crate::gl!(sprite.data[sFrame] = 0);
+        crate::gl!(sprite.callback = Some(DestroySpriteAfterOneFrame));
         gDoingBattleAnim.set(0);
         UpdateOamPriorityInAllHealthboxes(1);
     }
 }
-pub(crate) unsafe fn SpriteCB_Ball_Block(sprite: *mut Sprite) {
-    (*sprite).x += (*sprite).x2;
-    (*sprite).y += (*sprite).y2;
-    (*sprite).y2 = 0;
-    (*sprite).x2 = 0;
+pub(crate) fn SpriteCB_Ball_Block(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x += crate::gl!(sprite.x2));
+    crate::gl!(sprite.y += crate::gl!(sprite.y2));
+    crate::gl!(sprite.y2 = 0);
+    crate::gl!(sprite.x2 = 0);
     for i in 0..6i32 {
-        (*sprite).data[i] = 0;
+        crate::gl!(sprite.data[i] = 0);
     }
-    (*sprite).callback = Some(SpriteCB_Ball_Block_Step);
+    crate::gl!(sprite.callback = Some(SpriteCB_Ball_Block_Step));
 }
-pub(crate) unsafe fn SpriteCB_Ball_Block_Step(sprite: *mut Sprite) {
-    let dy: i16 = (*sprite).data[0] + 0x800;
-    let dx: i16 = (*sprite).data[sDx] + 0x680;
-    (*sprite).x2 -= dx >> 8;
-    (*sprite).y2 += dy >> 8;
-    (*sprite).data[0] = ((*sprite).data[0] + 0x800) & 0xFF;
-    (*sprite).data[sDx] = ((*sprite).data[sDx] + 0x680) & 0xFF;
-    if (*sprite).y as i32 + (*sprite).y2 as i32 > DISPLAY_HEIGHT as i32
-        || ((*sprite).x as i32 + (*sprite).x2 as i32) < -8
+pub(crate) fn SpriteCB_Ball_Block_Step(sprite: &crate::global::Global<Sprite>) {
+    let dy: i16 = crate::gl!(sprite.data[0]) + 0x800;
+    let dx: i16 = crate::gl!(sprite.data[sDx]) + 0x680;
+    crate::gl!(sprite.x2 -= dx >> 8);
+    crate::gl!(sprite.y2 += dy >> 8);
+    crate::gl!(sprite.data[0] = (crate::gl!(sprite.data[0]) + 0x800) & 0xFF);
+    crate::gl!(sprite.data[sDx] = (crate::gl!(sprite.data[sDx]) + 0x680) & 0xFF);
+    if crate::gl!(sprite.y) as i32 + crate::gl!(sprite.y2) as i32 > DISPLAY_HEIGHT as i32
+        || (crate::gl!(sprite.x) as i32 + crate::gl!(sprite.x2) as i32) < -8
     {
-        (*sprite).data[0] = 0;
-        (*sprite).callback = Some(DestroySpriteAfterOneFrame);
+        crate::gl!(sprite.data[0] = 0);
+        crate::gl!(sprite.callback = Some(DestroySpriteAfterOneFrame));
         gDoingBattleAnim.set(0);
         UpdateOamPriorityInAllHealthboxes(1);
     }
 }
-unsafe fn LoadBallParticleGfx(ballId: u8) {
+fn LoadBallParticleGfx(ballId: u8) {
     if GetSpriteTileStartByTag(sBallParticleSpriteSheets[ballId].tag) == 0xFFFF {
         LoadCompressedSpriteSheetUsingHeap(
-            (&raw const sBallParticleSpriteSheets[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteSheets[ballId])
+                .link()
+                .r(),
         );
-        LoadCompressedSpritePaletteUsingHeap((&raw const sBallParticlePalettes[ballId]).cast_mut());
+        LoadCompressedSpritePaletteUsingHeap(
+            crate::global::Rom::of(&sBallParticlePalettes[ballId])
+                .link()
+                .r(),
+        );
     }
 }
-pub unsafe fn AnimateBallOpenParticles(
-    x: u8,
-    y: u8,
-    priority: u8,
-    subpriority: u8,
-    ballId: u8,
-) -> u8 {
+pub fn AnimateBallOpenParticles(x: u8, y: u8, priority: u8, subpriority: u8, ballId: u8) -> u8 {
     LoadBallParticleGfx(ballId);
     let taskId: u8 = CreateTask(sBallParticleAnimationFuncs[ballId], 5);
     task_set(taskId, 1, x as i16);
@@ -1405,12 +1436,14 @@ pub unsafe fn AnimateBallOpenParticles(
     PlaySE(SE_BALL_OPEN);
     taskId
 }
-unsafe fn IncrBallParticleCount() {
-    if (*gMain.as_ptr()).inBattle() != 0 {
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).numBallParticles += 1;
+fn IncrBallParticleCount() {
+    if crate::gl!(gMain.inBattle()) != 0 {
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).numBallParticles += 1
+        );
     }
 }
-pub(crate) unsafe fn PokeBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn PokeBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let mut x: u8 = 0;
     let mut y: u8 = 0;
@@ -1424,7 +1457,7 @@ pub(crate) unsafe fn PokeBallOpenParticleAnimation(taskId: u8) {
         priority = task_get(taskId, 3) as u8;
         subpriority = task_get(taskId, 4) as u8;
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1432,13 +1465,11 @@ pub(crate) unsafe fn PokeBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(PokeBallOpenParticleAnimation_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             var0 = task_get(taskId, 0) as u8;
             if var0 >= 8 {
                 var0 -= 8;
@@ -1446,7 +1477,7 @@ pub(crate) unsafe fn PokeBallOpenParticleAnimation(taskId: u8) {
             crate::gl!(gSprites[spriteId].data[0] = var0 as i16 * 32);
         }
         if task_get(taskId, 0) == 15 {
-            if (*gMain.as_ptr()).inBattle() == 0 {
+            if crate::gl!(gMain.inBattle()) == 0 {
                 crate::gl!(gSprites[spriteId].data[7] = 1);
             }
             DestroyTask(taskId);
@@ -1455,22 +1486,22 @@ pub(crate) unsafe fn PokeBallOpenParticleAnimation(taskId: u8) {
     }
     task_set(taskId, 0, task_get(taskId, 0) + 1);
 }
-pub(crate) unsafe fn PokeBallOpenParticleAnimation_Step1(sprite: *mut Sprite) {
-    if (*sprite).data[1] == 0 {
-        (*sprite).callback = Some(PokeBallOpenParticleAnimation_Step2);
+pub(crate) fn PokeBallOpenParticleAnimation_Step1(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[1]) == 0 {
+        crate::gl!(sprite.callback = Some(PokeBallOpenParticleAnimation_Step2));
     } else {
-        (*sprite).data[1] -= 1;
+        crate::gl!(sprite.data[1] -= 1);
     }
 }
-pub(crate) unsafe fn PokeBallOpenParticleAnimation_Step2(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[0], (*sprite).data[1]);
-    (*sprite).y2 = Cos((*sprite).data[0], (*sprite).data[1]);
-    (*sprite).data[1] += 2;
-    if (*sprite).data[1] == 50 {
+pub(crate) fn PokeBallOpenParticleAnimation_Step2(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[1])));
+    crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[1])));
+    crate::gl!(sprite.data[1] += 2);
+    if crate::gl!(sprite.data[1]) == 50 {
         DestroyBallOpenAnimationParticle(sprite);
     }
 }
-pub(crate) unsafe fn TimerBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn TimerBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1479,7 +1510,7 @@ pub(crate) unsafe fn TimerBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..8u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1487,25 +1518,23 @@ pub(crate) unsafe fn TimerBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
             crate::gl!(gSprites[spriteId].data[4] = 10);
             crate::gl!(gSprites[spriteId].data[5] = 2);
             crate::gl!(gSprites[spriteId].data[6] = 1);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn DiveBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn DiveBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1514,7 +1543,7 @@ pub(crate) unsafe fn DiveBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..8u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1522,25 +1551,23 @@ pub(crate) unsafe fn DiveBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
             crate::gl!(gSprites[spriteId].data[4] = 10);
             crate::gl!(gSprites[spriteId].data[5] = 1);
             crate::gl!(gSprites[spriteId].data[6] = 2);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn SafariBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn SafariBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1549,7 +1576,7 @@ pub(crate) unsafe fn SafariBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..8u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1557,25 +1584,23 @@ pub(crate) unsafe fn SafariBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
             crate::gl!(gSprites[spriteId].data[4] = 4);
             crate::gl!(gSprites[spriteId].data[5] = 1);
             crate::gl!(gSprites[spriteId].data[6] = 1);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn UltraBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn UltraBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1584,7 +1609,7 @@ pub(crate) unsafe fn UltraBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..10u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1592,25 +1617,23 @@ pub(crate) unsafe fn UltraBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 25);
             crate::gl!(gSprites[spriteId].data[4] = 5);
             crate::gl!(gSprites[spriteId].data[5] = 1);
             crate::gl!(gSprites[spriteId].data[6] = 1);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn GreatBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn GreatBallOpenParticleAnimation(taskId: u8) {
     let mut x: u8 = 0;
     let mut y: u8 = 0;
     let mut priority: u8 = 0;
@@ -1627,7 +1650,7 @@ pub(crate) unsafe fn GreatBallOpenParticleAnimation(taskId: u8) {
         subpriority = task_get(taskId, 4) as u8;
         for i in 0..8u8 {
             spriteId = CreateSprite(
-                (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+                crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
                 x as i16,
                 y as i16,
                 subpriority,
@@ -1635,13 +1658,11 @@ pub(crate) unsafe fn GreatBallOpenParticleAnimation(taskId: u8) {
             if spriteId != MAX_SPRITES {
                 IncrBallParticleCount();
                 StartSpriteAnim(
-                    crate::gl!(&raw gSprites[spriteId]),
+                    crate::gl!(&gSprites[spriteId]),
                     sBallParticleAnimNums[ballId],
                 );
                 crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-                (*gSprites.as_ptr())[spriteId]
-                    .oam
-                    .set_priority(priority as u16);
+                crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
                 crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
                 crate::gl!(gSprites[spriteId].data[4] = 8);
                 crate::gl!(gSprites[spriteId].data[5] = 2);
@@ -1654,28 +1675,28 @@ pub(crate) unsafe fn GreatBallOpenParticleAnimation(taskId: u8) {
             task_get(taskId, 0)
         }) == 2
         {
-            if (*gMain.as_ptr()).inBattle() == 0 {
+            if crate::gl!(gMain.inBattle()) == 0 {
                 crate::gl!(gSprites[spriteId].data[7] = 1);
             }
             DestroyTask(taskId);
         }
     }
 }
-pub(crate) unsafe fn FanOutBallOpenParticles_Step1(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[0], (*sprite).data[1]);
-    (*sprite).y2 = Cos((*sprite).data[0], (*sprite).data[2]);
-    (*sprite).data[0] = ((*sprite).data[0] + (*sprite).data[4]) & 0xFF;
-    (*sprite).data[1] += (*sprite).data[5];
-    (*sprite).data[2] += (*sprite).data[6];
+pub(crate) fn FanOutBallOpenParticles_Step1(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[1])));
+    crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[2])));
+    crate::gl!(sprite.data[0] = (crate::gl!(sprite.data[0]) + crate::gl!(sprite.data[4])) & 0xFF);
+    crate::gl!(sprite.data[1] += crate::gl!(sprite.data[5]));
+    crate::gl!(sprite.data[2] += crate::gl!(sprite.data[6]));
     if ({
-        (*sprite).data[3] += 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] += 1);
+        crate::gl!(sprite.data[3])
     }) == 51
     {
         DestroyBallOpenAnimationParticle(sprite);
     }
 }
-pub(crate) unsafe fn RepeatBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn RepeatBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1684,7 +1705,7 @@ pub(crate) unsafe fn RepeatBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..12u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1692,36 +1713,39 @@ pub(crate) unsafe fn RepeatBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(RepeatBallOpenParticleAnimation_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 21);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn RepeatBallOpenParticleAnimation_Step1(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[0], (*sprite).data[1]);
-    (*sprite).y2 = Cos((*sprite).data[0], Sin((*sprite).data[0], (*sprite).data[2]));
-    (*sprite).data[0] = ((*sprite).data[0] + 6) & 0xFF;
-    (*sprite).data[1] += 1;
-    (*sprite).data[2] += 1;
+pub(crate) fn RepeatBallOpenParticleAnimation_Step1(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[1])));
+    crate::gl!(
+        sprite.y2 = Cos(
+            crate::gl!(sprite.data[0]),
+            Sin(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[2]))
+        )
+    );
+    crate::gl!(sprite.data[0] = (crate::gl!(sprite.data[0]) + 6) & 0xFF);
+    crate::gl!(sprite.data[1] += 1);
+    crate::gl!(sprite.data[2] += 1);
     if ({
-        (*sprite).data[3] += 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] += 1);
+        crate::gl!(sprite.data[3])
     }) == 51
     {
         DestroyBallOpenAnimationParticle(sprite);
     }
 }
-pub(crate) unsafe fn MasterBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn MasterBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1731,7 +1755,7 @@ pub(crate) unsafe fn MasterBallOpenParticleAnimation(taskId: u8) {
     for j in 0..2u8 {
         for i in 0..8u8 {
             spriteId = CreateSprite(
-                (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+                crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
                 x as i16,
                 y as i16,
                 subpriority,
@@ -1739,13 +1763,11 @@ pub(crate) unsafe fn MasterBallOpenParticleAnimation(taskId: u8) {
             if spriteId != MAX_SPRITES {
                 IncrBallParticleCount();
                 StartSpriteAnim(
-                    crate::gl!(&raw gSprites[spriteId]),
+                    crate::gl!(&gSprites[spriteId]),
                     sBallParticleAnimNums[ballId],
                 );
                 crate::gl!(gSprites[spriteId].callback = Some(FanOutBallOpenParticles_Step1));
-                (*gSprites.as_ptr())[spriteId]
-                    .oam
-                    .set_priority(priority as u16);
+                crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
                 crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
                 crate::gl!(gSprites[spriteId].data[4] = 8);
                 if j == 0 {
@@ -1758,12 +1780,12 @@ pub(crate) unsafe fn MasterBallOpenParticleAnimation(taskId: u8) {
             }
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn PremierBallOpenParticleAnimation(taskId: u8) {
+pub(crate) fn PremierBallOpenParticleAnimation(taskId: u8) {
     let mut spriteId: u8 = 0;
     let ballId: u8 = task_get(taskId, 15) as u8;
     let x: u8 = task_get(taskId, 1) as u8;
@@ -1772,7 +1794,7 @@ pub(crate) unsafe fn PremierBallOpenParticleAnimation(taskId: u8) {
     let subpriority: u8 = task_get(taskId, 4) as u8;
     for i in 0..8u8 {
         spriteId = CreateSprite(
-            (&raw const sBallParticleSpriteTemplates[ballId]).cast_mut(),
+            crate::global::Rom::of(&sBallParticleSpriteTemplates[ballId]),
             x as i16,
             y as i16,
             subpriority,
@@ -1780,49 +1802,56 @@ pub(crate) unsafe fn PremierBallOpenParticleAnimation(taskId: u8) {
         if spriteId != MAX_SPRITES {
             IncrBallParticleCount();
             StartSpriteAnim(
-                crate::gl!(&raw gSprites[spriteId]),
+                crate::gl!(&gSprites[spriteId]),
                 sBallParticleAnimNums[ballId],
             );
             crate::gl!(gSprites[spriteId].callback = Some(PremierBallOpenParticleAnimation_Step1));
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_priority(priority as u16);
+            crate::gl!(gSprites[spriteId].oam.set_priority(priority as u16));
             crate::gl!(gSprites[spriteId].data[0] = i as i16 * 32);
         }
     }
-    if (*gMain.as_ptr()).inBattle() == 0 {
+    if crate::gl!(gMain.inBattle()) == 0 {
         crate::gl!(gSprites[spriteId].data[7] = 1);
     }
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn PremierBallOpenParticleAnimation_Step1(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[0], (*sprite).data[1]);
-    (*sprite).y2 = Cos(
-        (*sprite).data[0],
-        Sin((*sprite).data[0] & 0x3F, (*sprite).data[2]),
+pub(crate) fn PremierBallOpenParticleAnimation_Step1(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[0]), crate::gl!(sprite.data[1])));
+    crate::gl!(
+        sprite.y2 = Cos(
+            crate::gl!(sprite.data[0]),
+            Sin(
+                crate::gl!(sprite.data[0]) & 0x3F,
+                crate::gl!(sprite.data[2])
+            ),
+        )
     );
-    (*sprite).data[0] = ((*sprite).data[0] + 10) & 0xFF;
-    (*sprite).data[1] += 1;
-    (*sprite).data[2] += 1;
+    crate::gl!(sprite.data[0] = (crate::gl!(sprite.data[0]) + 10) & 0xFF);
+    crate::gl!(sprite.data[1] += 1);
+    crate::gl!(sprite.data[2] += 1);
     if ({
-        (*sprite).data[3] += 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] += 1);
+        crate::gl!(sprite.data[3])
     }) == 51
     {
         DestroyBallOpenAnimationParticle(sprite);
     }
 }
-unsafe fn DestroyBallOpenAnimationParticle(sprite: *mut Sprite) {
+fn DestroyBallOpenAnimationParticle(sprite: &crate::global::Global<Sprite>) {
     let mut i: i32 = 0;
-    if (*gMain.as_ptr()).inBattle() == 0 {
-        if (*sprite).data[7] == 1 {
+    if crate::gl!(gMain.inBattle()) == 0 {
+        if crate::gl!(sprite.data[7]) == 1 {
             DestroySpriteAndFreeResources(sprite);
         } else {
             DestroySprite(sprite);
         }
     } else {
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).numBallParticles -= 1;
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).numBallParticles == 0 {
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).numBallParticles -= 1
+        );
+        if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).numBallParticles)
+            == 0
+        {
             i = 0;
             while i < POKEBALL_COUNT {
                 if FuncIsActiveTask(sBallParticleAnimationFuncs[i]) == TRUE {
@@ -1842,7 +1871,7 @@ unsafe fn DestroyBallOpenAnimationParticle(sprite: *mut Sprite) {
         }
     }
 }
-pub unsafe fn LaunchBallFadeMonTask(
+pub fn LaunchBallFadeMonTask(
     unfadeLater: u8,
     spritePalNum: u8,
     selectedPalettes: u32,
@@ -1875,7 +1904,7 @@ pub unsafe fn LaunchBallFadeMonTask(
     BeginNormalPaletteFade(selectedPalettes, 0, 0, 16, 32767);
     taskId
 }
-pub(crate) unsafe fn Task_FadeMon_ToBallColor(taskId: u8) {
+pub(crate) fn Task_FadeMon_ToBallColor(taskId: u8) {
     let ballId: u8 = task_get(taskId, tBallId) as u8;
     if task_get(taskId, 2) <= 16 {
         BlendPalette(
@@ -1890,22 +1919,22 @@ pub(crate) unsafe fn Task_FadeMon_ToBallColor(taskId: u8) {
             task_get(taskId, tCoeff) + (task_get(taskId, tdCoeff)),
         );
         task_set(taskId, 2, task_get(taskId, 2) + 1);
-    } else if (*gPaletteFade.as_ptr()).active() == 0 {
+    } else if crate::gl!(gPaletteFade.active()) == 0 {
         let selectedPalettes: u32 = task_get(taskId, tPaletteLo) as u16 as u32
             | (task_get(taskId, tPaletteHi) as u16 as u32) << 16;
         BeginNormalPaletteFade(selectedPalettes, 0, 16, 0, 32767);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_FadeMon_ToNormal(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_FadeMon_ToNormal(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         let selectedPalettes: u32 = task_get(taskId, tPaletteLo) as u16 as u32
             | (task_get(taskId, tPaletteHi) as u16 as u32) << 16;
         BeginNormalPaletteFade(selectedPalettes, 0, 16, 0, 32767);
         task_set_func(taskId, Some(Task_FadeMon_ToNormal_Step));
     }
 }
-pub(crate) unsafe fn Task_FadeMon_ToNormal_Step(taskId: u8) {
+pub(crate) fn Task_FadeMon_ToNormal_Step(taskId: u8) {
     let ballId: u8 = task_get(taskId, tBallId) as u8;
     if task_get(taskId, 2) <= 16 {
         BlendPalette(
@@ -1925,7 +1954,7 @@ pub(crate) unsafe fn Task_FadeMon_ToNormal_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_SwapMonSpriteToFromSubstitute(taskId: u8) {
+pub fn AnimTask_SwapMonSpriteToFromSubstitute(taskId: u8) {
     let mut x: u32 = 0;
     let mut done: u32 = FALSE as u32;
     let spriteId: u8 = {
@@ -1984,7 +2013,7 @@ pub unsafe fn AnimTask_SwapMonSpriteToFromSubstitute(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_SubstituteFadeToInvisible(taskId: u8) {
+pub fn AnimTask_SubstituteFadeToInvisible(taskId: u8) {
     let mut spriteId: u8 = 0;
     match task_get(taskId, 15) {
         0 => {
@@ -2022,11 +2051,16 @@ pub unsafe fn AnimTask_SubstituteFadeToInvisible(taskId: u8) {
             };
             RequestDma3Fill(
                 0,
-                (OBJ_VRAM0 as usize as *mut c_void as *mut u8).at((*gSprites.as_ptr())[spriteId]
-                    .oam
-                    .tileNum()
-                    as i32
-                    * 32) as *mut c_void,
+                {
+                    crate::global::Link::<u8>::video(
+                        ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(crate::gl!(
+                            gSprites[spriteId].oam.tileNum()
+                        )
+                            as i32
+                            * 32)) as usize,
+                    )
+                    .cast()
+                },
                 MON_PIC_SIZE,
                 1,
             );
@@ -2037,12 +2071,14 @@ pub unsafe fn AnimTask_SubstituteFadeToInvisible(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_IsAttackerBehindSubstitute(taskId: u8) {
+pub fn AnimTask_IsAttackerBehindSubstitute(taskId: u8) {
     crate::gl!(
-        gBattleAnimArgs[7] = (*(*crate::gl!(gBattleSpritesDataPtr))
-            .battlerData
-            .at(gBattleAnimAttacker.get()))
-        .behindSubstitute() as i16
+        gBattleAnimArgs[7] = crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(gBattleAnimAttacker.get())
+                .r())
+            .behindSubstitute()
+        ) as i16
     );
     DestroyAnimVisualTask(taskId);
 }
@@ -2051,15 +2087,17 @@ pub fn AnimTask_SetTargetToEffectBattler(taskId: u8) {
     gBattleAnimTarget.set(gEffectBattler.get());
     DestroyAnimVisualTask(taskId);
 }
-pub unsafe fn TryShinyAnimation(battler: u8, mon: *mut Pokemon) {
+pub fn TryShinyAnimation(battler: u8, mon: &crate::global::Global<Pokemon>) {
     let mut shinyValue: u32 = 0;
     let mut taskCirc: u8 = 0;
     let mut taskDgnl: u8 = 0;
     let mut isShiny: u8 = FALSE;
-    (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(battler))
-    .set_triedShinyMonAnim(TRUE);
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(battler)
+            .r())
+        .set_triedShinyMonAnim(TRUE)
+    );
     let otId: u32 = GetMonData2(mon, MON_DATA_OT_ID);
     let personality: u32 = GetMonData2(mon, MON_DATA_PERSONALITY);
     if IsBattlerSpriteVisible(battler) != 0 {
@@ -2073,14 +2111,22 @@ pub unsafe fn TryShinyAnimation(battler: u8, mon: *mut Pokemon) {
         if isShiny != 0 {
             if GetSpriteTileStartByTag(ANIM_TAG_GOLD_STARS) == 0xFFFF {
                 LoadCompressedSpriteSheetUsingHeap(
-                    (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPicTable)
-                        .cast::<CArray<CompressedSpriteSheet, 0>>())[233])
-                        .cast_mut(),
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::battle_anim::gBattleAnimPicTable,
+                        ))[233],
+                    )
+                    .link()
+                    .r(),
                 );
                 LoadCompressedSpritePaletteUsingHeap(
-                    (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPaletteTable)
-                        .cast::<CArray<CompressedSpritePalette, 0>>())[233])
-                        .cast_mut(),
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                            &crate::data::battle_anim::gBattleAnimPaletteTable,
+                        ))[233],
+                    )
+                    .link()
+                    .r(),
                 );
             }
             taskCirc = CreateTask(Some(Task_ShinyStars), 10);
@@ -2092,19 +2138,22 @@ pub unsafe fn TryShinyAnimation(battler: u8, mon: *mut Pokemon) {
             return;
         }
     }
-    (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(battler))
-    .set_finishedShinyMonAnim(TRUE);
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(battler)
+            .r())
+        .set_finishedShinyMonAnim(TRUE)
+    );
 }
-pub(crate) unsafe fn Task_ShinyStars(taskId: u8) {
+pub(crate) fn Task_ShinyStars(taskId: u8) {
     let mut spriteId: u8 = 0;
     let mut pan: u8 = 0;
     if task_get(taskId, 13) < 60 {
         task_set(taskId, 13, task_get(taskId, 13) + 1);
         return;
     }
-    if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).numBallParticles != 0 {
+    if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).numBallParticles) != 0
+    {
         return;
     }
     let timer: u16 = ({
@@ -2121,31 +2170,42 @@ pub(crate) unsafe fn Task_ShinyStars(taskId: u8) {
     let starIdx: i16 = task_get(taskId, tStarIdx);
     if starIdx == 0 {
         spriteId = CreateSprite(
-            (&raw const (*(&raw const crate::data::battle_anim_effects_3::gWishStarSpriteTemplate).cast::<SpriteTemplate>())).cast_mut(),
+            crate::global::Rom::of(&crate::data::battle_anim_effects_3::gWishStarSpriteTemplate)
+                .cast::<SpriteTemplate>(),
             x as i16,
             y as i16,
             5,
         );
     } else if starIdx >= 0 && task_get(taskId, tStarIdx) < 4 {
         spriteId = CreateSprite(
-            (&raw const (*(&raw const crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate).cast::<SpriteTemplate>())).cast_mut(),
+            crate::global::Rom::of(
+                &crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate,
+            )
+            .cast::<SpriteTemplate>(),
             x as i16,
             y as i16,
             5,
         );
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_tileNum((*gSprites.as_ptr())[spriteId].oam.tileNum() + 4);
+        crate::gl!(
+            gSprites[spriteId]
+                .oam
+                .set_tileNum(crate::gl!(gSprites[spriteId].oam.tileNum()) + 4)
+        );
     } else {
         spriteId = CreateSprite(
-            (&raw const (*(&raw const crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate).cast::<SpriteTemplate>())).cast_mut(),
+            crate::global::Rom::of(
+                &crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate,
+            )
+            .cast::<SpriteTemplate>(),
             x as i16,
             y as i16,
             5,
         );
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_tileNum((*gSprites.as_ptr())[spriteId].oam.tileNum() + 5);
+        crate::gl!(
+            gSprites[spriteId]
+                .oam
+                .set_tileNum(crate::gl!(gSprites[spriteId].oam.tileNum()) + 5)
+        );
     }
     if task_get(taskId, tStarMove) == SHINY_STAR_ENCIRCLE {
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_ShinyStars_Encircle));
@@ -2153,7 +2213,7 @@ pub(crate) unsafe fn Task_ShinyStars(taskId: u8) {
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_ShinyStars_Diagonal));
         crate::gl!(gSprites[spriteId].x2 = -32);
         crate::gl!(gSprites[spriteId].y2 = 32);
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         if task_get(taskId, tStarIdx) == 0 {
             if GetBattlerSide(battler) == B_SIDE_PLAYER {
                 pan = 192;
@@ -2172,45 +2232,47 @@ pub(crate) unsafe fn Task_ShinyStars(taskId: u8) {
         task_set_func(taskId, Some(Task_ShinyStars_Wait));
     }
 }
-pub(crate) unsafe fn Task_ShinyStars_Wait(taskId: u8) {
+pub(crate) fn Task_ShinyStars_Wait(taskId: u8) {
     let mut battler: u8 = 0;
     if task_get(taskId, tNumStars) == 0 {
         if task_get(taskId, tStarMove) == SHINY_STAR_DIAGONAL {
             battler = task_get(taskId, tBattler) as u8;
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(battler))
-            .set_finishedShinyMonAnim(TRUE);
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(battler)
+                    .r())
+                .set_finishedShinyMonAnim(TRUE)
+            );
         }
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn SpriteCB_ShinyStars_Encircle(sprite: *mut Sprite) {
-    (*sprite).x2 = Sin((*sprite).data[1], 24);
-    (*sprite).y2 = Cos((*sprite).data[1], 24);
-    (*sprite).data[1] += 12;
-    if (*sprite).data[1] > 255 {
+pub(crate) fn SpriteCB_ShinyStars_Encircle(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[1]), 24));
+    crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[1]), 24));
+    crate::gl!(sprite.data[1] += 12);
+    if crate::gl!(sprite.data[1]) > 255 {
         task_set(
-            (*sprite).data[sTaskId],
+            crate::gl!(sprite.data[sTaskId]),
             tNumStars,
-            task_get((*sprite).data[sTaskId], tNumStars) - 1,
+            task_get(crate::gl!(sprite.data[sTaskId]), tNumStars) - 1,
         );
         FreeSpriteOamMatrix(sprite);
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_ShinyStars_Diagonal(sprite: *mut Sprite) {
-    if (*sprite).data[1] < 4 {
-        (*sprite).data[1] += 1;
+pub(crate) fn SpriteCB_ShinyStars_Diagonal(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[1]) < 4 {
+        crate::gl!(sprite.data[1] += 1);
     } else {
-        (*sprite).set_invisible(FALSE as u16);
-        (*sprite).x2 += 5;
-        (*sprite).y2 -= 5;
-        if (*sprite).x2 > 32 {
+        crate::gl!(sprite.set_invisible(FALSE as u16));
+        crate::gl!(sprite.x2 += 5);
+        crate::gl!(sprite.y2 -= 5);
+        if crate::gl!(sprite.x2) > 32 {
             task_set(
-                (*sprite).data[sTaskId],
+                crate::gl!(sprite.data[sTaskId]),
                 tNumStars,
-                task_get((*sprite).data[sTaskId], tNumStars) - 1,
+                task_get(crate::gl!(sprite.data[sTaskId]), tNumStars) - 1,
             );
             FreeSpriteOamMatrix(sprite);
             DestroySprite(sprite);
@@ -2218,90 +2280,108 @@ pub(crate) unsafe fn SpriteCB_ShinyStars_Diagonal(sprite: *mut Sprite) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_LoadPokeblockGfx(taskId: u8) {
+pub fn AnimTask_LoadPokeblockGfx(taskId: u8) {
     LoadCompressedSpriteSheetUsingHeap(
-        (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPicTable)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())[269])
-            .cast_mut(),
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::battle_anim::gBattleAnimPicTable,
+            ))[269],
+        )
+        .link()
+        .r(),
     );
     LoadCompressedSpritePaletteUsingHeap(
-        (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[269])
-            .cast_mut(),
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                &crate::data::battle_anim::gBattleAnimPaletteTable,
+            ))[269],
+        )
+        .link()
+        .r(),
     );
     let paletteIndex: u8 = IndexOfSpritePaletteTag(ANIM_TAG_POKEBLOCK);
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_FreePokeblockGfx(taskId: u8) {
+pub fn AnimTask_FreePokeblockGfx(taskId: u8) {
     FreeSpriteTilesByTag(ANIM_TAG_POKEBLOCK);
     FreeSpritePaletteByTag(ANIM_TAG_POKEBLOCK);
     DestroyAnimVisualTask(taskId);
 }
-pub(crate) unsafe fn SpriteCB_PokeBlock_Throw(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_PokeBlock_Throw(sprite: &crate::global::Global<Sprite>) {
     InitSpritePosToAnimAttacker(sprite, FALSE);
-    (*sprite).data[sDuration] = 30;
-    (*sprite).data[2] = GetBattlerSpriteCoord(
-        GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT),
-        BATTLER_COORD_X,
-    ) as i16
-        + crate::gl!(gBattleAnimArgs[2]);
-    (*sprite).data[4] = GetBattlerSpriteCoord(
-        GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT),
-        BATTLER_COORD_Y,
-    ) as i16
-        + crate::gl!(gBattleAnimArgs[3]);
-    (*sprite).data[5] = -32;
+    crate::gl!(sprite.data[sDuration] = 30);
+    crate::gl!(
+        sprite.data[2] = GetBattlerSpriteCoord(
+            GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT),
+            BATTLER_COORD_X,
+        ) as i16
+            + crate::gl!(gBattleAnimArgs[2])
+    );
+    crate::gl!(
+        sprite.data[4] = GetBattlerSpriteCoord(
+            GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT),
+            BATTLER_COORD_Y,
+        ) as i16
+            + crate::gl!(gBattleAnimArgs[3])
+    );
+    crate::gl!(sprite.data[5] = -32);
     InitAnimArcTranslation(sprite);
-    (*gSprites.as_ptr())[{
-        let gl_i30 = gBattleAnimAttacker.get();
-        crate::gl!(gBattlerSpriteIds[gl_i30])
-    }]
-    .callback = Some(SpriteCB_TrainerThrowObject);
-    (*sprite).callback = Some(SpriteCB_PokeBlock_LiftArm);
+    crate::gl!(
+        gSprites[{
+            let gl_i30 = gBattleAnimAttacker.get();
+            crate::gl!(gBattlerSpriteIds[gl_i30])
+        }]
+        .callback = Some(SpriteCB_TrainerThrowObject)
+    );
+    crate::gl!(sprite.callback = Some(SpriteCB_PokeBlock_LiftArm));
 }
-pub(crate) unsafe fn SpriteCB_PokeBlock_LiftArm(sprite: *mut Sprite) {
-    if (*gSprites.as_ptr())[{
-        let gl_i31 = gBattleAnimAttacker.get();
-        crate::gl!(gBattlerSpriteIds[gl_i31])
-    }]
-    .animCmdIndex
-        == 1
+pub(crate) fn SpriteCB_PokeBlock_LiftArm(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(
+        gSprites[{
+            let gl_i31 = gBattleAnimAttacker.get();
+            crate::gl!(gBattlerSpriteIds[gl_i31])
+        }]
+        .animCmdIndex
+    ) == 1
     {
-        (*sprite).callback = Some(SpriteCB_PokeBlock_Arc);
+        crate::gl!(sprite.callback = Some(SpriteCB_PokeBlock_Arc));
     }
 }
-pub(crate) unsafe fn SpriteCB_PokeBlock_Arc(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_PokeBlock_Arc(sprite: &crate::global::Global<Sprite>) {
     if TranslateAnimHorizontalArc(sprite) != 0 {
-        (*sprite).data[0] = 0;
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).callback = Some(SpriteCB_ThrowPokeBlock_Free);
+        crate::gl!(sprite.data[0] = 0);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.callback = Some(SpriteCB_ThrowPokeBlock_Free));
     }
 }
-pub(crate) unsafe fn SpriteCB_ThrowPokeBlock_Free(sprite: *mut Sprite) {
-    if (*gSprites.as_ptr())[{
-        let gl_i32 = gBattleAnimAttacker.get();
-        crate::gl!(gBattlerSpriteIds[gl_i32])
-    }]
-    .animEnded()
-        != 0
+pub(crate) fn SpriteCB_ThrowPokeBlock_Free(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(
+        gSprites[{
+            let gl_i32 = gBattleAnimAttacker.get();
+            crate::gl!(gBattlerSpriteIds[gl_i32])
+        }]
+        .animEnded()
+    ) != 0
         && ({
-            (*sprite).data[0] += 1;
-            (*sprite).data[0]
+            crate::gl!(sprite.data[0] += 1);
+            crate::gl!(sprite.data[0])
         }) > 0
     {
         StartSpriteAnim(
-            &raw mut (*gSprites.as_ptr())[{
-                let gl_i33 = gBattleAnimAttacker.get();
-                crate::gl!(gBattlerSpriteIds[gl_i33])
-            }],
+            crate::gl!(
+                &gSprites[{
+                    let gl_i33 = gBattleAnimAttacker.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i33])
+                }]
+            ),
             0,
         );
         DestroyAnimSprite(sprite);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_SetAttackerTargetLeftPos(taskId: u8) {
+pub fn AnimTask_SetAttackerTargetLeftPos(taskId: u8) {
     match crate::gl!(gBattleAnimArgs[0]) {
         0 => {
             gBattleAnimAttacker.set(GetBattlerAtPosition(B_POSITION_PLAYER_LEFT));
@@ -2316,14 +2396,22 @@ pub unsafe fn AnimTask_SetAttackerTargetLeftPos(taskId: u8) {
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_GetTrappedMoveAnimId(taskId: u8) {
-    if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg == MOVE_FIRE_SPIN {
+pub fn AnimTask_GetTrappedMoveAnimId(taskId: u8) {
+    if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg)
+        == MOVE_FIRE_SPIN
+    {
         crate::gl!(gBattleAnimArgs[0] = TRAP_ANIM_FIRE_SPIN);
-    } else if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg == MOVE_WHIRLPOOL {
+    } else if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg)
+        == MOVE_WHIRLPOOL
+    {
         crate::gl!(gBattleAnimArgs[0] = TRAP_ANIM_WHIRLPOOL);
-    } else if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg == MOVE_CLAMP {
+    } else if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg)
+        == MOVE_CLAMP
+    {
         crate::gl!(gBattleAnimArgs[0] = TRAP_ANIM_CLAMP);
-    } else if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg == MOVE_SAND_TOMB {
+    } else if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg)
+        == MOVE_SAND_TOMB
+    {
         crate::gl!(gBattleAnimArgs[0] = TRAP_ANIM_SAND_TOMB);
     } else {
         crate::gl!(gBattleAnimArgs[0] = 0);
@@ -2331,9 +2419,12 @@ pub unsafe fn AnimTask_GetTrappedMoveAnimId(taskId: u8) {
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AnimTask_GetBattlersFromArg(taskId: u8) {
-    gBattleAnimAttacker.set((*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg as u8);
-    gBattleAnimTarget
-        .set(((*(*crate::gl!(gBattleSpritesDataPtr)).animationData).animArg >> 8) as u8);
+pub fn AnimTask_GetBattlersFromArg(taskId: u8) {
+    gBattleAnimAttacker
+        .set(crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg) as u8);
+    gBattleAnimTarget.set(
+        (crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg) >> 8)
+            as u8,
+    );
     DestroyAnimVisualTask(taskId);
 }

@@ -3,6 +3,9 @@
 //! the game keeps in the save.
 
 use crate::load_save::gSaveBlock2Ptr;
+use crate::siirtc::SiiRtcProbe;
+use crate::siirtc::SiiRtcReset;
+use crate::siirtc::SiiRtcUnprotect;
 
 const RTC_INIT_ERROR: u16 = 0x001;
 const RTC_INIT_WARNING: u16 = 0x002;
@@ -24,7 +27,7 @@ const HOURS_PER_DAY: i32 = 24;
 const MINUTES_PER_HOUR: i32 = 60;
 const SECONDS_PER_MINUTE: i32 = 60;
 
-const REG_IME: *mut u16 = 0x0400_0208 as *mut u16;
+const REG_IME: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0208 as usize);
 const SB2_LOCAL_TIME_OFFSET: usize = 0x98;
 
 /// `struct SiiRtcInfo`: BCD year, month, day, weekday, hour, minute, second,
@@ -43,6 +46,9 @@ pub struct SiiRtcInfo {
     pub alarm_hour: u8,
     pub alarm_minute: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SiiRtcInfo {}
 
 pub use crate::types::Time;
 
@@ -86,32 +92,15 @@ pub static gLocalTime: crate::global::Global<Time> = crate::global::Global::new(
     seconds: 0,
 });
 
-/// `SiiRtcUnprotect` with this module's view of its types.
-#[inline]
-unsafe fn SiiRtcUnprotect() {
-    unsafe {
-        crate::siirtc::SiiRtcUnprotect();
-    }
-}
-/// `SiiRtcProbe` with this module's view of its types.
-#[inline]
-unsafe fn SiiRtcProbe() -> u8 {
-    unsafe { crate::siirtc::SiiRtcProbe() }
-}
-/// `SiiRtcReset` with this module's view of its types.
-#[inline]
-unsafe fn SiiRtcReset() -> u8 {
-    unsafe { crate::siirtc::SiiRtcReset() }
-}
 /// `SiiRtcGetStatus` with this module's view of its types.
 #[inline]
-unsafe fn SiiRtcGetStatus(a0: *mut SiiRtcInfo) -> u8 {
-    unsafe { crate::siirtc::SiiRtcGetStatus(a0 as _) }
+fn SiiRtcGetStatus(a0: &crate::global::Global<SiiRtcInfo>) -> u8 {
+    crate::siirtc::SiiRtcGetStatus(crate::global::cell(a0.as_ptr().cast()))
 }
 /// `SiiRtcGetDateTime` with this module's view of its types.
 #[inline]
-unsafe fn SiiRtcGetDateTime(a0: *mut SiiRtcInfo) -> u8 {
-    unsafe { crate::siirtc::SiiRtcGetDateTime(a0 as _) }
+fn SiiRtcGetDateTime(a0: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
+    crate::siirtc::SiiRtcGetDateTime(a0.cast())
 }
 
 /// `sNumDaysInMonths[month - 1]`. An invalid month reads outside the table
@@ -124,14 +113,20 @@ fn days_in_month(month: i32) -> i32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcDisableInterrupts() {
-    unsafe { (SAVED_IME.as_ptr()).write(REG_IME.read_volatile()) };
-    unsafe { REG_IME.write_volatile(0) };
+pub fn RtcDisableInterrupts() {
+    {
+        crate::global::Loan::to(&SAVED_IME).write(REG_IME.read_volatile())
+    };
+    {
+        REG_IME.write_volatile(0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcRestoreInterrupts() {
-    unsafe { REG_IME.write_volatile((SAVED_IME.as_ptr().cast_const()).read()) };
+pub fn RtcRestoreInterrupts() {
+    {
+        REG_IME.write_volatile(SAVED_IME.get())
+    };
 }
 
 #[unsafe(no_mangle)]
@@ -168,8 +163,8 @@ pub fn ConvertDateToDayCount(year: u8, month: u8, day: u8) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetDayCount(rtc: *const SiiRtcInfo) -> u16 {
-    let rtc = unsafe { rtc.read() };
+pub fn RtcGetDayCount(rtc: crate::global::View<'_, SiiRtcInfo>) -> u16 {
+    let rtc = { rtc.get() };
     ConvertDateToDayCount(
         ConvertBcdToBinary(rtc.year) as u8,
         ConvertBcdToBinary(rtc.month) as u8,
@@ -178,16 +173,28 @@ pub unsafe fn RtcGetDayCount(rtc: *const SiiRtcInfo) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcInit() {
-    unsafe { (ERROR_STATUS.as_ptr()).write(0) };
-    unsafe { RtcDisableInterrupts() };
-    unsafe { SiiRtcUnprotect() };
-    let probe = unsafe { SiiRtcProbe() };
-    unsafe { (PROBE_RESULT.as_ptr()).write(probe) };
-    unsafe { RtcRestoreInterrupts() };
+pub fn RtcInit() {
+    {
+        crate::global::Loan::to(&ERROR_STATUS).write(0)
+    };
+    {
+        RtcDisableInterrupts()
+    };
+    {
+        SiiRtcUnprotect()
+    };
+    let probe = { SiiRtcProbe() };
+    {
+        crate::global::Loan::to(&PROBE_RESULT).write(probe)
+    };
+    {
+        RtcRestoreInterrupts()
+    };
 
     if probe & 0xf != 1 {
-        unsafe { (ERROR_STATUS.as_ptr()).write(RTC_INIT_ERROR) };
+        {
+            crate::global::Loan::to(&ERROR_STATUS).write(RTC_INIT_ERROR)
+        };
         return;
     }
     let status = if probe & 0xf0 != 0 {
@@ -195,49 +202,78 @@ pub unsafe fn RtcInit() {
     } else {
         0
     };
-    unsafe { (ERROR_STATUS.as_ptr()).write(status) };
-    unsafe { RtcGetRawInfo(crate::gl!(&raw RTC)) };
-    let checked = unsafe { RtcCheckInfo(crate::gl!(&raw RTC).cast_const()) };
-    unsafe { (ERROR_STATUS.as_ptr()).write(checked) };
+    {
+        crate::global::Loan::to(&ERROR_STATUS).write(status)
+    };
+    {
+        RtcGetRawInfo(crate::gl!(&RTC))
+    };
+    let checked = { RtcCheckInfo(crate::global::View::of_cell(crate::gl!(&RTC)).cast()) };
+    {
+        crate::global::Loan::to(&ERROR_STATUS).write(checked)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetErrorStatus() -> u16 {
-    unsafe { (ERROR_STATUS.as_ptr().cast_const()).read() }
+pub fn RtcGetErrorStatus() -> u16 {
+    ERROR_STATUS.get()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetInfo(rtc: *mut SiiRtcInfo) {
-    if unsafe { (ERROR_STATUS.as_ptr().cast_const()).read() } & RTC_ERR_FLAG_MASK != 0 {
-        unsafe { rtc.write(RTC_DUMMY) };
+pub fn RtcGetInfo(rtc: &crate::global::Global<SiiRtcInfo>) {
+    if { ERROR_STATUS.get() } & RTC_ERR_FLAG_MASK != 0 {
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                rtc.as_ptr().write(RTC_DUMMY)
+            }
+        };
     } else {
-        unsafe { RtcGetRawInfo(rtc) };
+        {
+            RtcGetRawInfo(rtc)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetDateTime(rtc: *mut SiiRtcInfo) {
-    unsafe { RtcDisableInterrupts() };
-    unsafe { SiiRtcGetDateTime(rtc) };
-    unsafe { RtcRestoreInterrupts() };
+pub fn RtcGetDateTime(rtc: &crate::global::Global<SiiRtcInfo>) {
+    {
+        RtcDisableInterrupts()
+    };
+    {
+        SiiRtcGetDateTime(crate::global::Loan::to(rtc))
+    };
+    {
+        RtcRestoreInterrupts()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetStatus(rtc: *mut SiiRtcInfo) {
-    unsafe { RtcDisableInterrupts() };
-    unsafe { SiiRtcGetStatus(rtc) };
-    unsafe { RtcRestoreInterrupts() };
+pub fn RtcGetStatus(rtc: &crate::global::Global<SiiRtcInfo>) {
+    {
+        RtcDisableInterrupts()
+    };
+    {
+        SiiRtcGetStatus(rtc)
+    };
+    {
+        RtcRestoreInterrupts()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetRawInfo(rtc: *mut SiiRtcInfo) {
-    unsafe { RtcGetStatus(rtc) };
-    unsafe { RtcGetDateTime(rtc) };
+pub fn RtcGetRawInfo(rtc: &crate::global::Global<SiiRtcInfo>) {
+    {
+        RtcGetStatus(rtc)
+    };
+    {
+        RtcGetDateTime(rtc)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcCheckInfo(rtc: *const SiiRtcInfo) -> u16 {
-    let rtc = unsafe { rtc.read() };
+pub fn RtcCheckInfo(rtc: crate::global::View<'_, SiiRtcInfo>) -> u16 {
+    let rtc = { rtc.get() };
     let mut errors = 0u16;
     if rtc.status & SIIRTCINFO_POWER != 0 {
         errors |= RTC_ERR_POWER_FAILURE;
@@ -278,10 +314,16 @@ pub unsafe fn RtcCheckInfo(rtc: *const SiiRtcInfo) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcReset() {
-    unsafe { RtcDisableInterrupts() };
-    unsafe { SiiRtcReset() };
-    unsafe { RtcRestoreInterrupts() };
+pub fn RtcReset() {
+    {
+        RtcDisableInterrupts()
+    };
+    {
+        SiiRtcReset()
+    };
+    {
+        RtcRestoreInterrupts()
+    };
 }
 
 /// Borrows seconds, minutes and hours downwards like a subtraction by hand.
@@ -301,9 +343,13 @@ fn normalize(result: &mut Time) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcCalcTimeDifference(rtc: *const SiiRtcInfo, result: *mut Time, t: *const Time) {
-    let days = unsafe { RtcGetDayCount(rtc) };
-    let (rtc, t) = unsafe { (rtc.read(), t.read()) };
+pub fn RtcCalcTimeDifference(
+    rtc: crate::global::View<'_, SiiRtcInfo>,
+    result: &crate::global::Global<Time>,
+    t: crate::global::View<'_, Time>,
+) {
+    let days = { RtcGetDayCount(rtc) };
+    let (rtc, t) = { (rtc.get(), t.get()) };
     let mut out = Time {
         seconds: (ConvertBcdToBinary(rtc.second) as i32 - i32::from(t.seconds)) as i8,
         minutes: (ConvertBcdToBinary(rtc.minute) as i32 - i32::from(t.minutes)) as i8,
@@ -311,58 +357,80 @@ pub unsafe fn RtcCalcTimeDifference(rtc: *const SiiRtcInfo, result: *mut Time, t
         days: (i32::from(days) - i32::from(t.days)) as i16,
     };
     normalize(&mut out);
-    unsafe { result.write(out) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            result.as_ptr().write(out)
+        }
+    };
 }
 
-unsafe fn local_time_offset() -> *mut Time {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read()
-            .cast::<u8>()
-            .add(SB2_LOCAL_TIME_OFFSET)
-            .cast()
+fn local_time_offset() -> crate::global::Link<Time> {
+    {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                (gSaveBlock2Ptr.as_ptr().cast_const())
+                    .read()
+                    .cast::<u8>()
+                    .add(SB2_LOCAL_TIME_OFFSET)
+                    .cast(),
+            )
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcCalcLocalTime() {
-    unsafe { RtcGetInfo(crate::gl!(&raw RTC)) };
-    unsafe {
+pub fn RtcCalcLocalTime() {
+    {
+        RtcGetInfo(crate::gl!(&RTC))
+    };
+    {
         RtcCalcTimeDifference(
-            crate::gl!(&raw RTC).cast_const(),
-            crate::gl!(&raw gLocalTime),
-            local_time_offset(),
+            crate::global::View::of_cell(crate::gl!(&RTC)).cast(),
+            crate::gl!(&gLocalTime),
+            local_time_offset().rom(),
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcInitLocalTimeOffset(hour: i32, minute: i32) {
-    unsafe { RtcCalcLocalTimeOffset(0, hour, minute, 0) };
+pub fn RtcInitLocalTimeOffset(hour: i32, minute: i32) {
+    {
+        RtcCalcLocalTimeOffset(0, hour, minute, 0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcCalcLocalTimeOffset(days: i32, hours: i32, minutes: i32, seconds: i32) {
+pub fn RtcCalcLocalTimeOffset(days: i32, hours: i32, minutes: i32, seconds: i32) {
     let local = Time {
         days: days as i16,
         hours: hours as i8,
         minutes: minutes as i8,
         seconds: seconds as i8,
     };
-    unsafe { (crate::gl!(&raw gLocalTime)).write(local) };
-    unsafe { RtcGetInfo(crate::gl!(&raw RTC)) };
-    unsafe {
+    {
+        crate::global::Loan::to(crate::gl!(&gLocalTime)).write(local)
+    };
+    {
+        RtcGetInfo(crate::gl!(&RTC))
+    };
+    {
         RtcCalcTimeDifference(
-            crate::gl!(&raw RTC).cast_const(),
-            local_time_offset(),
-            crate::gl!(&raw gLocalTime).cast_const(),
+            crate::global::View::of_cell(crate::gl!(&RTC)).cast(),
+            local_time_offset().r(),
+            crate::global::View::of_cell(crate::gl!(&gLocalTime)).cast(),
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CalcTimeDifference(result: *mut Time, t1: *const Time, t2: *const Time) {
-    let (t1, t2) = unsafe { (t1.read(), t2.read()) };
+pub fn CalcTimeDifference(
+    result: &crate::global::Global<Time>,
+    t1: crate::global::View<'_, Time>,
+    t2: crate::global::View<'_, Time>,
+) {
+    let (t1, t2) = { (t1.get(), t2.get()) };
     let mut out = Time {
         seconds: t2.seconds.wrapping_sub(t1.seconds),
         minutes: t2.minutes.wrapping_sub(t1.minutes),
@@ -370,23 +438,34 @@ pub unsafe fn CalcTimeDifference(result: *mut Time, t1: *const Time, t2: *const 
         days: t2.days.wrapping_sub(t1.days),
     };
     normalize(&mut out);
-    unsafe { result.write(out) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            result.as_ptr().write(out)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetMinuteCount() -> u32 {
-    unsafe { RtcGetInfo(crate::gl!(&raw RTC)) };
-    let rtc = unsafe { (crate::gl!(&raw RTC).cast_const()).read() };
+pub fn RtcGetMinuteCount() -> u32 {
+    {
+        RtcGetInfo(crate::gl!(&RTC))
+    };
+    let rtc = { crate::global::Loan::to(crate::gl!(&RTC)).read() };
     // Hour and minute are used as raw BCD here, as in the original.
-    let days = u32::from(unsafe { RtcGetDayCount(crate::gl!(&raw RTC).cast_const()) });
+    let days = u32::from(RtcGetDayCount(
+        crate::global::View::of_cell(crate::gl!(&RTC)).cast(),
+    ));
     (HOURS_PER_DAY * MINUTES_PER_HOUR) as u32 * days
         + MINUTES_PER_HOUR as u32 * u32::from(rtc.hour)
         + u32::from(rtc.minute)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RtcGetLocalDayCount() -> u32 {
-    u32::from(unsafe { RtcGetDayCount(crate::gl!(&raw RTC).cast_const()) })
+pub fn RtcGetLocalDayCount() -> u32 {
+    u32::from(RtcGetDayCount(
+        crate::global::View::of_cell(crate::gl!(&RTC)).cast(),
+    ))
 }
 
 #[cfg(test)]

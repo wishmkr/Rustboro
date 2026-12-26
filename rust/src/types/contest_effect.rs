@@ -15,6 +15,9 @@ pub struct ContestMove {
     pub comboMoves: CArray<u8, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestMove {}
+
 impl ContestMove {
     #[inline(always)]
     pub fn contestCategory(&self) -> u8 {
@@ -26,6 +29,9 @@ impl ContestMove {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestMove {}
+
 unsafe impl Sync for ContestMove {}
 
 /// `struct ContestEffect`
@@ -36,6 +42,9 @@ pub struct ContestEffect {
     pub appeal: u8,
     pub jam: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestEffect {}
 
 unsafe impl Sync for ContestEffect {}
 

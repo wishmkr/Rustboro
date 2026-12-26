@@ -1,8 +1,9 @@
 use crate::ffi::{
     GetVarPointer, StringCopy, VarSet, gSpecialVar_Result, gStringVar1, gStringVar2, gStringVar3,
 };
+use crate::pokedex::GetPokedexHeightWeight;
+use crate::pokemon::SpeciesToNationalPokedexNum;
 use core::ffi::c_int;
-use core::ptr::{addr_of, addr_of_mut};
 
 const DEFAULT_MAX_SIZE: u16 = 0x8000;
 
@@ -49,6 +50,9 @@ struct SizeEntry {
     threshold: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SizeEntry {}
+
 const fn entry(base: u16, step: u8, threshold: i32) -> SizeEntry {
     SizeEntry {
         base,
@@ -81,54 +85,54 @@ const BIG_MON_SIZE_TABLE: [SizeEntry; 16] = [
 
 /// `GetMonData2` with this module's view of its types.
 #[inline]
-unsafe fn GetMonData2(a0: *mut u8, a1: c_int) -> u32 {
-    unsafe { crate::pokemon::GetMonData2(a0 as _, a1) }
-}
-/// `GetPokedexHeightWeight` with this module's view of its types.
-#[inline]
-unsafe fn GetPokedexHeightWeight(a0: u16, a1: u8) -> u16 {
-    crate::pokedex::GetPokedexHeightWeight(a0, a1)
-}
-/// `SpeciesToNationalPokedexNum` with this module's view of its types.
-#[inline]
-unsafe fn SpeciesToNationalPokedexNum(a0: u16) -> u16 {
-    unsafe { crate::pokemon::SpeciesToNationalPokedexNum(a0) }
+fn GetMonData2(a0: crate::global::Loan<'_, u8>, a1: c_int) -> u32 {
+    crate::pokemon::GetMonData2(a0.seen(), a1)
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: c_int, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: c_int,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *const u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1 as _).cast()
 }
 
-unsafe fn party_mon(index: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(index * POKEMON_SIZE)
+fn party_mon(index: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
+        .cast::<u8>()
+        .add(index * POKEMON_SIZE)
+}
+
+fn species_name(species: u16) -> crate::global::Rom<u8> {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (&raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gSpeciesNames)))
+                    .add(species as usize * POKEMON_NAME_BUFFER),
+            )
+        }
     }
 }
 
-unsafe fn species_name(species: u16) -> *const u8 {
-    unsafe {
-        (&raw const (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<u8>()))
-            .add(species as usize * POKEMON_NAME_BUFFER)
-    }
-}
-
-unsafe fn mon_size_hash(mon: *mut u8) -> u32 {
-    let personality = unsafe { GetMonData2(mon, MON_DATA_PERSONALITY) } as u16;
-    let hp_iv = unsafe { GetMonData2(mon, MON_DATA_HP_IV) } as u16 & 0xf;
-    let attack_iv = unsafe { GetMonData2(mon, MON_DATA_ATK_IV) } as u16 & 0xf;
-    let defense_iv = unsafe { GetMonData2(mon, MON_DATA_DEF_IV) } as u16 & 0xf;
-    let speed_iv = unsafe { GetMonData2(mon, MON_DATA_SPEED_IV) } as u16 & 0xf;
-    let sp_atk_iv = unsafe { GetMonData2(mon, MON_DATA_SPATK_IV) } as u16 & 0xf;
-    let sp_def_iv = unsafe { GetMonData2(mon, MON_DATA_SPDEF_IV) } as u16 & 0xf;
+fn mon_size_hash(mon: crate::global::Loan<'_, u8>) -> u32 {
+    let personality = { GetMonData2(mon, MON_DATA_PERSONALITY) } as u16;
+    let hp_iv = { GetMonData2(mon, MON_DATA_HP_IV) } as u16 & 0xf;
+    let attack_iv = { GetMonData2(mon, MON_DATA_ATK_IV) } as u16 & 0xf;
+    let defense_iv = { GetMonData2(mon, MON_DATA_DEF_IV) } as u16 & 0xf;
+    let speed_iv = { GetMonData2(mon, MON_DATA_SPEED_IV) } as u16 & 0xf;
+    let sp_atk_iv = { GetMonData2(mon, MON_DATA_SPATK_IV) } as u16 & 0xf;
+    let sp_def_iv = { GetMonData2(mon, MON_DATA_SPDEF_IV) } as u16 & 0xf;
 
     let hibyte = u32::from((attack_iv ^ defense_iv) * hp_iv) ^ u32::from(personality & 0xff);
     let lobyte = u32::from((sp_atk_iv ^ sp_def_iv) * speed_iv) ^ u32::from(personality >> 8);
@@ -147,9 +151,11 @@ fn translate_table_index(value: u16) -> usize {
     index
 }
 
-unsafe fn mon_size(species: u16, params: u16) -> u32 {
-    let height =
-        u32::from(unsafe { GetPokedexHeightWeight(SpeciesToNationalPokedexNum(species), 0) });
+fn mon_size(species: u16, params: u16) -> u32 {
+    let height = u32::from(GetPokedexHeightWeight(
+        SpeciesToNationalPokedexNum(species),
+        0,
+    ));
     let selected = BIG_MON_SIZE_TABLE[translate_table_index(params) & 15];
 
     let base = u64::from(selected.base);
@@ -167,106 +173,137 @@ unsafe fn mon_size(species: u16, params: u16) -> u32 {
     (u64::from(height).wrapping_mul(base.wrapping_add(offset)) / 10) as u32
 }
 
-unsafe fn format_mon_size_record(string: *mut u8, size: u32) {
+fn format_mon_size_record(string: crate::global::Loan<'_, u8>, size: u32) {
     // UNITS_IMPERIAL: centimeters are converted to inches in double precision.
     let size = (f64::from(size.wrapping_mul(10)) / CM_PER_INCH_X10) as u32;
 
-    let string = unsafe {
-        ConvertIntToDecimalStringN(string, (size / 10) as i32, STR_CONV_MODE_LEFT_ALIGN, 8)
-    };
-    let string = unsafe {
+    let string =
+        { ConvertIntToDecimalStringN(string, (size / 10) as i32, STR_CONV_MODE_LEFT_ALIGN, 8) };
+    let string = {
         StringAppend(
             string,
-            &raw const (*(&raw const crate::data::strings::gText_DecimalPoint).cast::<u8>()),
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_DecimalPoint,
+            )),
         )
     };
-    let _ = unsafe {
-        ConvertIntToDecimalStringN(string, (size % 10) as i32, STR_CONV_MODE_LEFT_ALIGN, 1)
-    };
+    let _ = { ConvertIntToDecimalStringN(string, (size % 10) as i32, STR_CONV_MODE_LEFT_ALIGN, 1) };
 }
 
-unsafe fn compare_mon_size(species: u16, size_record: *mut u16) -> u8 {
-    let chosen = unsafe { addr_of!(gSpecialVar_Result).read() };
+fn compare_mon_size(species: u16, mut size_record: crate::global::Loan<'_, u16>) -> u8 {
+    let chosen = gSpecialVar_Result.get();
     if chosen == PARTY_NOTHING_CHOSEN {
         return COMPARE_SIZE_NONE;
     }
 
-    let mon = unsafe { party_mon(chosen as usize) };
-    if unsafe { GetMonData2(mon, MON_DATA_IS_EGG) } == 1
-        || unsafe { GetMonData2(mon, MON_DATA_SPECIES) } as u16 != species
+    let mon = { party_mon(chosen as usize) };
+    if { GetMonData2(mon, MON_DATA_IS_EGG) } == 1 || { GetMonData2(mon, MON_DATA_SPECIES) } as u16
+        != species
     {
         return COMPARE_SIZE_INCORRECT_SPECIES;
     }
 
-    let size_params = unsafe { mon_size_hash(mon) } as u16;
-    let new_size = unsafe { mon_size(species, size_params) };
-    let old_size = unsafe { mon_size(species, size_record.read()) };
+    let size_params = { mon_size_hash(mon) } as u16;
+    let new_size = { mon_size(species, size_params) };
+    let old_size = { mon_size(species, *size_record) };
 
-    unsafe { format_mon_size_record((crate::gl!(&raw gStringVar2)).cast::<u8>(), new_size) };
+    format_mon_size_record(
+        crate::global::Loan::to(crate::gl!(&gStringVar2)).cast(),
+        new_size,
+    );
 
     if new_size <= old_size {
         COMPARE_SIZE_SMALLER
     } else {
-        unsafe { size_record.write(size_params) };
+        {
+            *size_record = size_params
+        };
         COMPARE_SIZE_LARGER
     }
 }
 
 /// Stores the species name in `gStringVar1`, the trainer name in `gStringVar2`
 /// and the formatted size in `gStringVar3`.
-unsafe fn mon_size_record_info(species: u16, size_record: *mut u16) {
-    let record = unsafe { size_record.read() };
-    let size = unsafe { mon_size(species, record) };
+fn mon_size_record_info(species: u16, size_record: crate::global::Loan<'_, u16>) {
+    let record = { *size_record };
+    let size = { mon_size(species, record) };
 
-    unsafe { format_mon_size_record((crate::gl!(&raw gStringVar3)).cast::<u8>(), size) };
-    let _ = unsafe { StringCopy((&raw mut gStringVar1).cast::<u8>(), species_name(species)) };
+    format_mon_size_record(
+        crate::global::Loan::to(crate::gl!(&gStringVar3)).cast(),
+        size,
+    );
+    let _ = {
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+            species_name(species),
+        )
+    };
 
-    let name: *const u8 = if record == DEFAULT_MAX_SIZE {
-        &raw const (*(&raw const crate::data::strings::gText_Marco).cast::<u8>())
+    let name: crate::global::View<'_, u8> = if record == DEFAULT_MAX_SIZE {
+        crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Marco))
     } else {
-        unsafe {
-            *(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-                .cast::<*mut u8>()
-                .cast_mut()
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(
+                    (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
+                        .cast::<crate::global::Link<u8>>()
+                        .cast_mut())
+                    .ptr(),
+                )
+            }
         }
     };
-    let _ = unsafe { StringCopy((crate::gl!(&raw gStringVar2)).cast::<u8>(), name) };
+    let _ = {
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar2)).cast(),
+            name,
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitSeedotSizeRecord() {
-    let _ = unsafe { VarSet(VAR_SEEDOT_SIZE_RECORD, DEFAULT_MAX_SIZE) };
+pub fn InitSeedotSizeRecord() {
+    let _ = { VarSet(VAR_SEEDOT_SIZE_RECORD, DEFAULT_MAX_SIZE) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetSeedotSizeRecordInfo() {
-    let size_record = unsafe { GetVarPointer(VAR_SEEDOT_SIZE_RECORD) };
-    unsafe { mon_size_record_info(SPECIES_SEEDOT, size_record) };
+pub fn GetSeedotSizeRecordInfo() {
+    let size_record = { GetVarPointer(VAR_SEEDOT_SIZE_RECORD) };
+    {
+        mon_size_record_info(SPECIES_SEEDOT, size_record)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CompareSeedotSize() {
-    let size_record = unsafe { GetVarPointer(VAR_SEEDOT_SIZE_RECORD) };
-    let result = unsafe { compare_mon_size(SPECIES_SEEDOT, size_record) };
-    unsafe { addr_of_mut!(gSpecialVar_Result).write(u16::from(result)) };
+pub fn CompareSeedotSize() {
+    let size_record = { GetVarPointer(VAR_SEEDOT_SIZE_RECORD) };
+    let result = { compare_mon_size(SPECIES_SEEDOT, size_record) };
+    {
+        gSpecialVar_Result.set(u16::from(result))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitLotadSizeRecord() {
-    let _ = unsafe { VarSet(VAR_LOTAD_SIZE_RECORD, DEFAULT_MAX_SIZE) };
+pub fn InitLotadSizeRecord() {
+    let _ = { VarSet(VAR_LOTAD_SIZE_RECORD, DEFAULT_MAX_SIZE) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetLotadSizeRecordInfo() {
-    let size_record = unsafe { GetVarPointer(VAR_LOTAD_SIZE_RECORD) };
-    unsafe { mon_size_record_info(SPECIES_LOTAD, size_record) };
+pub fn GetLotadSizeRecordInfo() {
+    let size_record = { GetVarPointer(VAR_LOTAD_SIZE_RECORD) };
+    {
+        mon_size_record_info(SPECIES_LOTAD, size_record)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CompareLotadSize() {
-    let size_record = unsafe { GetVarPointer(VAR_LOTAD_SIZE_RECORD) };
-    let result = unsafe { compare_mon_size(SPECIES_LOTAD, size_record) };
-    unsafe { addr_of_mut!(gSpecialVar_Result).write(u16::from(result)) };
+pub fn CompareLotadSize() {
+    let size_record = { GetVarPointer(VAR_LOTAD_SIZE_RECORD) };
+    let result = { compare_mon_size(SPECIES_LOTAD, size_record) };
+    {
+        gSpecialVar_Result.set(u16::from(result))
+    };
 }
 
 #[cfg(test)]

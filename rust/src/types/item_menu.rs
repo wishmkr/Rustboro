@@ -9,7 +9,7 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BagPosition {
-    pub exitCallback: Option<unsafe fn()>,
+    pub exitCallback: Option<fn()>,
     pub location: u8,
     pub pocket: u8,
     pub pocketSwitchArrowPos: u16,
@@ -17,13 +17,16 @@ pub struct BagPosition {
     pub scrollPosition: CArray<u16, 5>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BagPosition {}
+
 unsafe impl Sync for BagPosition {}
 
 /// `struct BagMenu`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BagMenu {
-    pub newScreenCallback: Option<unsafe fn()>,
+    pub newScreenCallback: Option<fn()>,
     pub tilemapBuffer: CArray<u8, 2048>,
     pub spriteIds: CArray<u8, 12>,
     pub windowIds: CArray<u8, 10>,
@@ -32,7 +35,7 @@ pub struct BagMenu {
     pub unused1: CArray<u8, 2>,
     pub pocketScrollArrowsTask: u8,
     pub pocketSwitchArrowsTask: u8,
-    pub contextMenuItemsPtr: *mut u8,
+    pub contextMenuItemsPtr: crate::global::Link<u8>,
     pub contextMenuItemsBuffer: CArray<u8, 4>,
     pub contextMenuNumItems: u8,
     pub numItemStacks: CArray<u8, 5>,
@@ -42,6 +45,9 @@ pub struct BagMenu {
     pub pocketNameBuffer: CArray<CArray<u8, 32>, 32>,
     pub unused3: CArray<u8, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BagMenu {}
 
 impl BagMenu {
     #[inline(always)]
@@ -77,6 +83,9 @@ impl BagMenu {
         self.bits_2075 = (self.bits_2075 & !(0x1 << 7)) | ((v as u8 & 0x1) << 7);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BagMenu {}
 
 unsafe impl Sync for BagMenu {}
 

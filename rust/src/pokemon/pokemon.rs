@@ -54,6 +54,8 @@ use crate::battle_util::{
 };
 use crate::box_mon::GetBoxMonData3;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -67,7 +69,6 @@ use crate::field_specials::{GetPCBoxToSendMon, SetPCBoxToSendMon};
 use crate::fieldmap::gMapHeader;
 use crate::item::{GetItemHoldEffect, GetItemHoldEffectParam};
 use crate::link::{GetMultiplayerId, gLinkPlayers};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::m4a::m4aMPlayAllStop;
 use crate::overworld::GetCurrentRegionMapSectionId;
 use crate::party_menu::GetPartyIdFromBattlePartyId;
@@ -82,6 +83,8 @@ use crate::random::Random;
 use crate::recorded_battle::gRecordedBattleMultiplayerId;
 use crate::rtc::{RtcCalcLocalTime, gLocalTime};
 use crate::sound::{PlayBGM, PlayCry_Normal, PlayNewMapMusic, ResetMapMusic};
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::string_util::StripExtCtrlCodes;
 use crate::string_util::{StringCompare, StringCopy, StringCopy_Nickname};
 use crate::string_util::{gStringVar1, gStringVar4};
@@ -94,45 +97,29 @@ use crate::util::gBitTable;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `SetBoxMonData` with this module's view of its types.
 #[inline]
-unsafe fn SetBoxMonData(a0: *mut BoxPokemon, a1: i32, a2: *mut c_void) {
-    unsafe {
-        crate::box_mon::SetBoxMonData(a0 as _, a1, a2 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
+fn SetBoxMonData(a0: &crate::global::Global<BoxPokemon>, a1: i32, a2: crate::global::Loan<'_, u8>) {
+    {
+        crate::box_mon::SetBoxMonData(a0 as _, a1, a2.rom());
     }
 }
 // The C's names for task and sprite data slots.
@@ -149,7 +136,19 @@ pub union gTMHMLearnsets_0_t {
     pub as_u32s: CArray<u32, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for gTMHMLearnsets_0_t {}
+
 unsafe impl Sync for gTMHMLearnsets_0_t {}
+
+#[allow(non_snake_case, dead_code)]
+impl gTMHMLearnsets_0_t {
+    #[inline(always)]
+    pub fn as_u32s(&self) -> &CArray<u32, 2> {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.as_u32s }
+    }
+}
 
 /// `struct SpeciesItem`
 #[repr(C, align(4))]
@@ -158,6 +157,9 @@ pub struct SpeciesItem {
     pub species: u16,
     pub item: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpeciesItem {}
 
 unsafe impl Sync for SpeciesItem {}
 
@@ -174,6 +176,9 @@ pub struct TMHMLearnset {
     bits_6: u8,
     bits_7: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TMHMLearnset {}
 
 impl TMHMLearnset {
     #[inline(always)]
@@ -686,9 +691,9 @@ static gFacilityClassToPicIndex: Table<CArray<u8, 82>> =
     Table((&raw const crate::data::pokemon::gFacilityClassToPicIndex).cast());
 static gFacilityClassToTrainerClass: Table<CArray<u8, 82>> =
     Table((&raw const crate::data::pokemon::gFacilityClassToTrainerClass).cast());
-static gItemEffectTable: Table<CArray<*mut u8, 163>> =
+pub(crate) static gItemEffectTable: Table<CArray<crate::global::Link<u8>, 163>> =
     Table((&raw const crate::data::pokemon::gItemEffectTable).cast());
-static gLevelUpLearnsets: Table<CArray<*mut u16, 412>> =
+pub(crate) static gLevelUpLearnsets: Table<CArray<crate::global::Link<u16>, 412>> =
     Table((&raw const crate::data::pokemon::gLevelUpLearnsets).cast());
 static gNatureStatTable: Table<CArray<CArray<i8, 5>, 25>> =
     Table((&raw const crate::data::pokemon::gNatureStatTable).cast());
@@ -750,63 +755,87 @@ pub static gEnemyPartyCount: crate::global::Global<u8> = crate::global::Global::
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPlayerParty: crate::global::Global<CArray<Pokemon, 6>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gEnemyParty: crate::global::Global<CArray<Pokemon, 6>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gMultiuseSpriteTemplate: crate::global::Global<SpriteTemplate> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMonSpritesGfxManagers: crate::global::Global<
-    CArray<*mut MonSpritesGfxManager, 2>,
-> = crate::global::Global::new(unsafe { zeroed() });
+    CArray<crate::global::Link<MonSpritesGfxManager>, 2>,
+> = crate::global::Global::new(zeroed());
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-pub unsafe fn ZeroBoxMonData(boxMon: *mut BoxPokemon) {
-    let raw: *mut u8 = boxMon as *mut u8;
+pub fn ZeroBoxMonData(boxMon: crate::global::Loan<'_, BoxPokemon>) {
+    let raw: crate::global::Loan<'_, u8> = boxMon.cast();
     for i in 0..80u32 {
         *raw.at(i) = 0;
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ZeroMonData(mon: *mut Pokemon) {
-    ZeroBoxMonData(&raw mut (*mon).r#box);
+pub fn ZeroMonData(mon: &crate::global::Global<Pokemon>) {
+    ZeroBoxMonData(crate::global::Loan::to(crate::gl!(&mon.r#box)));
     let mut arg: u32 = 0;
-    SetMonData(mon, MON_DATA_STATUS, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_LEVEL, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_HP, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_MAX_HP, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_ATK, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_DEF, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_SPEED, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_SPATK, &raw mut arg as *mut c_void);
-    SetMonData(mon, MON_DATA_SPDEF, &raw mut arg as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_STATUS,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_LEVEL,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
+    SetMonData(mon, MON_DATA_HP, crate::global::Loan::of(&mut arg).cast());
+    SetMonData(
+        mon,
+        MON_DATA_MAX_HP,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
+    SetMonData(mon, MON_DATA_ATK, crate::global::Loan::of(&mut arg).cast());
+    SetMonData(mon, MON_DATA_DEF, crate::global::Loan::of(&mut arg).cast());
+    SetMonData(
+        mon,
+        MON_DATA_SPEED,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_SPATK,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_SPDEF,
+        crate::global::Loan::of(&mut arg).cast(),
+    );
     arg = MAIL_NONE;
-    SetMonData(mon, MON_DATA_MAIL, &raw mut arg as *mut c_void);
+    SetMonData(mon, MON_DATA_MAIL, crate::global::Loan::of(&mut arg).cast());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ZeroPlayerPartyMons() {
+pub fn ZeroPlayerPartyMons() {
     for i in 0..PARTY_SIZE {
-        ZeroMonData(crate::gl!(&raw gPlayerParty[i]));
+        ZeroMonData(crate::gl!(&gPlayerParty[i]));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ZeroEnemyPartyMons() {
+pub fn ZeroEnemyPartyMons() {
     for i in 0..PARTY_SIZE {
-        ZeroMonData(crate::gl!(&raw gEnemyParty[i]));
+        ZeroMonData(crate::gl!(&gEnemyParty[i]));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateMon(
-    mon: *mut Pokemon,
+pub fn CreateMon(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     mut level: u8,
     fixedIV: u8,
@@ -817,7 +846,7 @@ pub unsafe fn CreateMon(
 ) {
     ZeroMonData(mon);
     CreateBoxMon(
-        &raw mut (*mon).r#box,
+        crate::gl!(&mon.r#box),
         species,
         level,
         fixedIV,
@@ -826,13 +855,19 @@ pub unsafe fn CreateMon(
         otIdType,
         fixedOtId,
     );
-    SetMonData(mon, MON_DATA_LEVEL, &raw mut level as *mut c_void);
+    SetMonData(mon, MON_DATA_LEVEL, {
+        crate::global::Loan::of(&mut level).cast()
+    });
     let mut mail: u32 = MAIL_NONE;
-    SetMonData(mon, MON_DATA_MAIL, &raw mut mail as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_MAIL,
+        crate::global::Loan::of(&mut mail).cast(),
+    );
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateBoxMon(
-    boxMon: *mut BoxPokemon,
+pub fn CreateBoxMon(
+    boxMon: &crate::global::Global<BoxPokemon>,
     mut species: u16,
     mut level: u8,
     mut fixedIV: u8,
@@ -844,7 +879,7 @@ pub unsafe fn CreateBoxMon(
     let mut speciesName: CArray<u8, 11> = zeroed();
     let mut personality: u32 = 0;
     let mut value: u32 = 0;
-    ZeroBoxMonData(boxMon);
+    ZeroBoxMonData(crate::global::Loan::to(boxMon));
     if hasFixedPersonality != 0 {
         personality = fixedPersonality;
     } else {
@@ -853,7 +888,7 @@ pub unsafe fn CreateBoxMon(
     SetBoxMonData(
         boxMon,
         MON_DATA_PERSONALITY,
-        &raw mut personality as *mut c_void,
+        crate::global::Loan::of(&mut personality).cast(),
     );
     if otIdType == OT_ID_RANDOM_NO_SHINY {
         let mut shinyValue: u32 = 0;
@@ -870,89 +905,153 @@ pub unsafe fn CreateBoxMon(
     } else if otIdType == OT_ID_PRESET {
         value = fixedOtId;
     } else {
-        value = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u32
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u32) << 8
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[2] as u32) << 16
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[3] as u32) << 24;
+        value = crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u32
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u32) << 8
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[2]) as u32) << 16
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[3]) as u32) << 24;
     }
-    SetBoxMonData(boxMon, MON_DATA_OT_ID, &raw mut value as *mut c_void);
+    SetBoxMonData(
+        boxMon,
+        MON_DATA_OT_ID,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     let mut checksum: u16 = CalculateBoxMonChecksum(boxMon);
-    SetBoxMonData(boxMon, MON_DATA_CHECKSUM, &raw mut checksum as *mut c_void);
+    SetBoxMonData(
+        boxMon,
+        MON_DATA_CHECKSUM,
+        crate::global::Loan::of(&mut checksum).cast(),
+    );
     EncryptBoxMon(boxMon);
-    GetSpeciesName(speciesName.as_mut_ptr(), species);
+    GetSpeciesName(crate::global::Loan::items(&mut speciesName), species);
     SetBoxMonData(
         boxMon,
         MON_DATA_NICKNAME,
-        speciesName.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::items(&mut speciesName).cast(),
     );
     SetBoxMonData(
         boxMon,
         MON_DATA_LANGUAGE,
-        (&raw const gGameLanguage).cast_mut() as *mut c_void,
+        crate::global::Rom::of(&gGameLanguage).link().cast(),
     );
     SetBoxMonData(
         boxMon,
         MON_DATA_OT_NAME,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])).cast(),
     );
-    SetBoxMonData(boxMon, MON_DATA_SPECIES, &raw mut species as *mut c_void);
-    SetBoxMonData(
-        boxMon,
-        MON_DATA_EXP,
-        (&raw const gExperienceTables[gSpeciesInfo[species].growthRate][level]).cast_mut()
-            as *mut c_void,
-    );
-    SetBoxMonData(
-        boxMon,
-        MON_DATA_FRIENDSHIP,
-        (&raw const gSpeciesInfo[species].friendship).cast_mut() as *mut c_void,
-    );
+    SetBoxMonData(boxMon, MON_DATA_SPECIES, {
+        crate::global::Loan::of(&mut species).cast()
+    });
+    SetBoxMonData(boxMon, MON_DATA_EXP, {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                ((&raw const gExperienceTables[gSpeciesInfo[species].growthRate][level]).cast_mut()
+                    as *mut c_void)
+                    .cast(),
+            )
+        }
+    });
+    SetBoxMonData(boxMon, MON_DATA_FRIENDSHIP, {
+        crate::global::Rom::of(&gSpeciesInfo[species].friendship)
+            .link()
+            .cast()
+    });
     value = GetCurrentRegionMapSectionId() as u32;
-    SetBoxMonData(boxMon, MON_DATA_MET_LOCATION, &raw mut value as *mut c_void);
-    SetBoxMonData(boxMon, MON_DATA_MET_LEVEL, &raw mut level as *mut c_void);
+    SetBoxMonData(
+        boxMon,
+        MON_DATA_MET_LOCATION,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    SetBoxMonData(boxMon, MON_DATA_MET_LEVEL, {
+        crate::global::Loan::of(&mut level).cast()
+    });
     SetBoxMonData(
         boxMon,
         MON_DATA_MET_GAME,
-        (&raw const gGameVersion).cast_mut() as *mut c_void,
+        crate::global::Rom::of(&gGameVersion).link().cast(),
     );
     value = ITEM_POKE_BALL as u32;
-    SetBoxMonData(boxMon, MON_DATA_POKEBALL, &raw mut value as *mut c_void);
+    SetBoxMonData(
+        boxMon,
+        MON_DATA_POKEBALL,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     SetBoxMonData(
         boxMon,
         MON_DATA_OT_GENDER,
-        &raw mut (*crate::gl!(gSaveBlock2Ptr)).playerGender as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerGender)).cast(),
     );
     if fixedIV < USE_RANDOM_IVS {
-        SetBoxMonData(boxMon, MON_DATA_HP_IV, &raw mut fixedIV as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_ATK_IV, &raw mut fixedIV as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_DEF_IV, &raw mut fixedIV as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_SPEED_IV, &raw mut fixedIV as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_SPATK_IV, &raw mut fixedIV as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_SPDEF_IV, &raw mut fixedIV as *mut c_void);
+        SetBoxMonData(boxMon, MON_DATA_HP_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
+        SetBoxMonData(boxMon, MON_DATA_ATK_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
+        SetBoxMonData(boxMon, MON_DATA_DEF_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
+        SetBoxMonData(boxMon, MON_DATA_SPEED_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
+        SetBoxMonData(boxMon, MON_DATA_SPATK_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
+        SetBoxMonData(boxMon, MON_DATA_SPDEF_IV, {
+            crate::global::Loan::of(&mut fixedIV).cast()
+        });
     } else {
         value = Random() as u32;
         let mut iv: u32 = value & MAX_IV_MASK;
-        SetBoxMonData(boxMon, MON_DATA_HP_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_HP_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
         iv = (value & 992) >> 5;
-        SetBoxMonData(boxMon, MON_DATA_ATK_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_ATK_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
         iv = (value & 31744) >> 10;
-        SetBoxMonData(boxMon, MON_DATA_DEF_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_DEF_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
         value = Random() as u32;
         iv = value & MAX_IV_MASK;
-        SetBoxMonData(boxMon, MON_DATA_SPEED_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_SPEED_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
         iv = (value & 992) >> 5;
-        SetBoxMonData(boxMon, MON_DATA_SPATK_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_SPATK_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
         iv = (value & 31744) >> 10;
-        SetBoxMonData(boxMon, MON_DATA_SPDEF_IV, &raw mut iv as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_SPDEF_IV,
+            crate::global::Loan::of(&mut iv).cast(),
+        );
     }
     if gSpeciesInfo[species].abilities[1] != 0 {
         value = personality & 1;
-        SetBoxMonData(boxMon, MON_DATA_ABILITY_NUM, &raw mut value as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_ABILITY_NUM,
+            crate::global::Loan::of(&mut value).cast(),
+        );
     }
     GiveBoxMonInitialMoveset(boxMon);
 }
-pub unsafe fn CreateMonWithNature(
-    mon: *mut Pokemon,
+pub fn CreateMonWithNature(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     fixedIV: u8,
@@ -967,8 +1066,8 @@ pub unsafe fn CreateMonWithNature(
     }
     CreateMon(mon, species, level, fixedIV, TRUE, personality, 0, 0);
 }
-pub unsafe fn CreateMonWithGenderNatureLetter(
-    mon: *mut Pokemon,
+pub fn CreateMonWithGenderNatureLetter(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     fixedIV: u8,
@@ -1005,7 +1104,7 @@ pub unsafe fn CreateMonWithGenderNatureLetter(
     }
     CreateMon(mon, species, level, fixedIV, TRUE, personality, 0, 0);
 }
-pub unsafe fn CreateMaleMon(mon: *mut Pokemon, species: u16, level: u8) {
+pub fn CreateMaleMon(mon: &crate::global::Global<Pokemon>, species: u16, level: u8) {
     let mut personality: u32 = 0;
     let mut otId: u32 = 0;
     loop {
@@ -1018,35 +1117,37 @@ pub unsafe fn CreateMaleMon(mon: *mut Pokemon, species: u16, level: u8) {
     CreateMon(mon, species, level, USE_RANDOM_IVS, 1, personality, 1, otId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateMonWithIVsPersonality(
-    mon: *mut Pokemon,
+pub fn CreateMonWithIVsPersonality(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     mut ivs: u32,
     personality: u32,
 ) {
     CreateMon(mon, species, level, 0, TRUE, personality, 0, 0);
-    SetMonData(mon, MON_DATA_IVS, &raw mut ivs as *mut c_void);
+    SetMonData(mon, MON_DATA_IVS, {
+        crate::global::Loan::of(&mut ivs).cast()
+    });
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateMonWithIVsOTID(
-    mon: *mut Pokemon,
+pub fn CreateMonWithIVsOTID(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
-    ivs: *mut u8,
+    ivs: crate::global::Loan<'_, u8>,
     otId: u32,
 ) {
     CreateMon(mon, species, level, 0, 0, 0, OT_ID_PRESET, otId);
-    SetMonData(mon, MON_DATA_HP_IV, ivs as *mut c_void);
-    SetMonData(mon, MON_DATA_ATK_IV, ivs.at(1) as *mut c_void);
-    SetMonData(mon, MON_DATA_DEF_IV, ivs.at(2) as *mut c_void);
-    SetMonData(mon, MON_DATA_SPEED_IV, ivs.at(3) as *mut c_void);
-    SetMonData(mon, MON_DATA_SPATK_IV, ivs.at(4) as *mut c_void);
-    SetMonData(mon, MON_DATA_SPDEF_IV, ivs.at(5) as *mut c_void);
+    SetMonData(mon, MON_DATA_HP_IV, ivs.cast());
+    SetMonData(mon, MON_DATA_ATK_IV, (ivs.at(1)).cast());
+    SetMonData(mon, MON_DATA_DEF_IV, (ivs.at(2)).cast());
+    SetMonData(mon, MON_DATA_SPEED_IV, (ivs.at(3)).cast());
+    SetMonData(mon, MON_DATA_SPATK_IV, (ivs.at(4)).cast());
+    SetMonData(mon, MON_DATA_SPDEF_IV, (ivs.at(5)).cast());
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateMonWithEVSpread(
-    mon: *mut Pokemon,
+pub fn CreateMonWithEVSpread(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     fixedIV: u8,
@@ -1067,210 +1168,311 @@ pub unsafe fn CreateMonWithEVSpread(
     evsBits = 1;
     for i in 0..NUM_STATS {
         if evSpread as i32 & evsBits as i32 != 0 {
-            SetMonData(mon, MON_DATA_HP_EV + i, &raw mut evAmount as *mut c_void);
+            SetMonData(
+                mon,
+                MON_DATA_HP_EV + i,
+                crate::global::Loan::of(&mut evAmount).cast(),
+            );
         }
         evsBits <<= 1;
     }
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateBattleTowerMon(mon: *mut Pokemon, src: *mut BattleTowerPokemon) {
+pub fn CreateBattleTowerMon(
+    mon: &crate::global::Global<Pokemon>,
+    src: &crate::global::Global<BattleTowerPokemon>,
+) {
     let mut nickname: CArray<u8, 32> = zeroed();
     let mut language: u8 = 0;
     CreateMon(
         mon,
-        (*src).species,
-        (*src).level,
+        crate::gl!(src.species),
+        crate::gl!(src.level),
         0,
         1,
-        (*src).personality,
+        crate::gl!(src.personality),
         1,
-        (*src).otId,
+        crate::gl!(src.otId),
     );
     for i in 0..MAX_MON_MOVES {
-        SetMonMoveSlot(mon, (*src).moves[i], i as u8);
+        SetMonMoveSlot(mon, crate::gl!(src.moves[i]), i as u8);
     }
     SetMonData(
         mon,
         MON_DATA_PP_BONUSES,
-        &raw mut (*src).ppBonuses as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.ppBonuses)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_HELD_ITEM,
-        &raw mut (*src).heldItem as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.heldItem)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_FRIENDSHIP,
-        &raw mut (*src).friendship as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.friendship)).cast(),
     );
-    StringCopy(nickname.as_mut_ptr(), (*src).nickname.as_mut_ptr());
+    StringCopy(
+        crate::global::Loan::items(&mut nickname),
+        crate::global::View::of_cell(crate::gl!(&src.nickname[0])),
+    );
     if nickname[0] == EXT_CTRL_CODE_BEGIN && nickname[1] == EXT_CTRL_CODE_JPN {
         language = LANGUAGE_JAPANESE;
-        StripExtCtrlCodes(nickname.as_mut_ptr());
+        StripExtCtrlCodes(crate::global::Loan::items(&mut nickname));
     } else {
         language = GAME_LANGUAGE;
     }
-    SetMonData(mon, MON_DATA_LANGUAGE, &raw mut language as *mut c_void);
-    SetMonData(mon, MON_DATA_NICKNAME, nickname.as_mut_ptr() as *mut c_void);
-    SetMonData(mon, MON_DATA_HP_EV, &raw mut (*src).hpEV as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_LANGUAGE,
+        crate::global::Loan::of(&mut language).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::items(&mut nickname).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_HP_EV,
+        crate::global::Loan::to(crate::gl!(&src.hpEV)).cast(),
+    );
     SetMonData(
         mon,
         MON_DATA_ATK_EV,
-        &raw mut (*src).attackEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.attackEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_DEF_EV,
-        &raw mut (*src).defenseEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.defenseEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPEED_EV,
-        &raw mut (*src).speedEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.speedEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPATK_EV,
-        &raw mut (*src).spAttackEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.spAttackEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPDEF_EV,
-        &raw mut (*src).spDefenseEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.spDefenseEV)).cast(),
     );
-    let mut value: u8 = (*src).abilityNum() as u8;
-    SetMonData(mon, MON_DATA_ABILITY_NUM, &raw mut value as *mut c_void);
-    value = (*src).hpIV() as u8;
-    SetMonData(mon, MON_DATA_HP_IV, &raw mut value as *mut c_void);
-    value = (*src).attackIV() as u8;
-    SetMonData(mon, MON_DATA_ATK_IV, &raw mut value as *mut c_void);
-    value = (*src).defenseIV() as u8;
-    SetMonData(mon, MON_DATA_DEF_IV, &raw mut value as *mut c_void);
-    value = (*src).speedIV() as u8;
-    SetMonData(mon, MON_DATA_SPEED_IV, &raw mut value as *mut c_void);
-    value = (*src).spAttackIV() as u8;
-    SetMonData(mon, MON_DATA_SPATK_IV, &raw mut value as *mut c_void);
-    value = (*src).spDefenseIV() as u8;
-    SetMonData(mon, MON_DATA_SPDEF_IV, &raw mut value as *mut c_void);
+    let mut value: u8 = crate::gl!(src.abilityNum()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_ABILITY_NUM,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.hpIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_HP_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.attackIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_ATK_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.defenseIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_DEF_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.speedIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPEED_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.spAttackIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPATK_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.spDefenseIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPDEF_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     MonRestorePP(mon);
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateBattleTowerMon_HandleLevel(
-    mon: *mut Pokemon,
-    src: *mut BattleTowerPokemon,
+pub fn CreateBattleTowerMon_HandleLevel(
+    mon: &crate::global::Global<Pokemon>,
+    src: &crate::global::Global<BattleTowerPokemon>,
     lvl50: u8,
 ) {
     let mut nickname: CArray<u8, 32> = zeroed();
     let mut level: u8 = 0;
     let mut language: u8 = 0;
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() != FRONTIER_LVL_50 {
-        level = GetFrontierEnemyMonLevel((*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode());
+    if crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) != FRONTIER_LVL_50 {
+        level =
+            GetFrontierEnemyMonLevel(crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()));
     } else if lvl50 != 0 {
         level = FRONTIER_MAX_LEVEL_50;
     } else {
-        level = (*src).level;
+        level = crate::gl!(src.level);
     }
     CreateMon(
         mon,
-        (*src).species,
+        crate::gl!(src.species),
         level,
         0,
         1,
-        (*src).personality,
+        crate::gl!(src.personality),
         1,
-        (*src).otId,
+        crate::gl!(src.otId),
     );
     for i in 0..MAX_MON_MOVES {
-        SetMonMoveSlot(mon, (*src).moves[i], i as u8);
+        SetMonMoveSlot(mon, crate::gl!(src.moves[i]), i as u8);
     }
     SetMonData(
         mon,
         MON_DATA_PP_BONUSES,
-        &raw mut (*src).ppBonuses as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.ppBonuses)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_HELD_ITEM,
-        &raw mut (*src).heldItem as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.heldItem)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_FRIENDSHIP,
-        &raw mut (*src).friendship as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.friendship)).cast(),
     );
-    StringCopy(nickname.as_mut_ptr(), (*src).nickname.as_mut_ptr());
+    StringCopy(
+        crate::global::Loan::items(&mut nickname),
+        crate::global::View::of_cell(crate::gl!(&src.nickname[0])),
+    );
     if nickname[0] == EXT_CTRL_CODE_BEGIN && nickname[1] == EXT_CTRL_CODE_JPN {
         language = LANGUAGE_JAPANESE;
-        StripExtCtrlCodes(nickname.as_mut_ptr());
+        StripExtCtrlCodes(crate::global::Loan::items(&mut nickname));
     } else {
         language = GAME_LANGUAGE;
     }
-    SetMonData(mon, MON_DATA_LANGUAGE, &raw mut language as *mut c_void);
-    SetMonData(mon, MON_DATA_NICKNAME, nickname.as_mut_ptr() as *mut c_void);
-    SetMonData(mon, MON_DATA_HP_EV, &raw mut (*src).hpEV as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_LANGUAGE,
+        crate::global::Loan::of(&mut language).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::items(&mut nickname).cast(),
+    );
+    SetMonData(
+        mon,
+        MON_DATA_HP_EV,
+        crate::global::Loan::to(crate::gl!(&src.hpEV)).cast(),
+    );
     SetMonData(
         mon,
         MON_DATA_ATK_EV,
-        &raw mut (*src).attackEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.attackEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_DEF_EV,
-        &raw mut (*src).defenseEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.defenseEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPEED_EV,
-        &raw mut (*src).speedEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.speedEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPATK_EV,
-        &raw mut (*src).spAttackEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.spAttackEV)).cast(),
     );
     SetMonData(
         mon,
         MON_DATA_SPDEF_EV,
-        &raw mut (*src).spDefenseEV as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.spDefenseEV)).cast(),
     );
-    let mut value: u8 = (*src).abilityNum() as u8;
-    SetMonData(mon, MON_DATA_ABILITY_NUM, &raw mut value as *mut c_void);
-    value = (*src).hpIV() as u8;
-    SetMonData(mon, MON_DATA_HP_IV, &raw mut value as *mut c_void);
-    value = (*src).attackIV() as u8;
-    SetMonData(mon, MON_DATA_ATK_IV, &raw mut value as *mut c_void);
-    value = (*src).defenseIV() as u8;
-    SetMonData(mon, MON_DATA_DEF_IV, &raw mut value as *mut c_void);
-    value = (*src).speedIV() as u8;
-    SetMonData(mon, MON_DATA_SPEED_IV, &raw mut value as *mut c_void);
-    value = (*src).spAttackIV() as u8;
-    SetMonData(mon, MON_DATA_SPATK_IV, &raw mut value as *mut c_void);
-    value = (*src).spDefenseIV() as u8;
-    SetMonData(mon, MON_DATA_SPDEF_IV, &raw mut value as *mut c_void);
+    let mut value: u8 = crate::gl!(src.abilityNum()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_ABILITY_NUM,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.hpIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_HP_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.attackIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_ATK_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.defenseIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_DEF_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.speedIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPEED_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.spAttackIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPATK_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    value = crate::gl!(src.spDefenseIV()) as u8;
+    SetMonData(
+        mon,
+        MON_DATA_SPDEF_IV,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     MonRestorePP(mon);
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateApprenticeMon(mon: *mut Pokemon, src: *mut Apprentice, monId: u8) {
+pub fn CreateApprenticeMon(
+    mon: &crate::global::Global<Pokemon>,
+    src: &crate::global::Global<Apprentice>,
+    monId: u8,
+) {
     let mut language: u8 = 0;
-    let otId: u32 = (*(&raw const crate::data::apprentice::gApprentices)
-        .cast::<CArray<ApprenticeTrainer, 0>>())[(*src).id()]
+    let otId: u32 = (*crate::c::view::<CArray<ApprenticeTrainer, 0>, _>(
+        &crate::data::apprentice::gApprentices,
+    ))[crate::gl!(src.id())]
     .otId as u32;
-    let personality: u32 = (((*(&raw const crate::data::apprentice::gApprentices)
-        .cast::<CArray<ApprenticeTrainer, 0>>())[(*src).id()]
+    let personality: u32 = (((*crate::c::view::<CArray<ApprenticeTrainer, 0>, _>(
+        &crate::data::apprentice::gApprentices,
+    ))[crate::gl!(src.id())]
     .otId
         >> 8) as u32
-        | ((*(&raw const crate::data::apprentice::gApprentices)
-            .cast::<CArray<ApprenticeTrainer, 0>>())[(*src).id()]
+        | ((*crate::c::view::<CArray<ApprenticeTrainer, 0>, _>(
+            &crate::data::apprentice::gApprentices,
+        ))[crate::gl!(src.id())]
         .otId as u32
             & 0xFF)
             << 8)
-        + (*src).party[monId].species as u32
-        + (*src).number as u32;
+        + crate::gl!(src.party[monId].species) as u32
+        + crate::gl!(src.number) as u32;
     CreateMon(
         mon,
-        (*src).party[monId].species,
-        GetFrontierEnemyMonLevel((*src).lvlMode() - 1),
+        crate::gl!(src.party[monId].species),
+        GetFrontierEnemyMonLevel(crate::gl!(src.lvlMode()) - 1),
         MAX_PER_STAT_IVS,
         TRUE,
         personality,
@@ -1280,28 +1482,34 @@ pub unsafe fn CreateApprenticeMon(mon: *mut Pokemon, src: *mut Apprentice, monId
     SetMonData(
         mon,
         MON_DATA_HELD_ITEM,
-        &raw mut (*src).party[monId].item as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&src.party[monId].item)).cast(),
     );
     let mut i: i32 = 0;
     while i < MAX_MON_MOVES {
-        SetMonMoveSlot(mon, (*src).party[monId].moves[i], i as u8);
+        SetMonMoveSlot(mon, crate::gl!(src.party[monId].moves[i]), i as u8);
         i += 1;
     }
     let mut evAmount: u16 = 85;
     for i in 0..NUM_STATS {
-        SetMonData(mon, MON_DATA_HP_EV + i, &raw mut evAmount as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_HP_EV + i,
+            crate::global::Loan::of(&mut evAmount).cast(),
+        );
     }
-    language = (*src).language;
-    SetMonData(mon, MON_DATA_LANGUAGE, &raw mut language as *mut c_void);
+    language = crate::gl!(src.language);
     SetMonData(
         mon,
-        MON_DATA_OT_NAME,
-        GetApprenticeNameInLanguage((*src).id() as u32, language as i32) as *mut c_void,
+        MON_DATA_LANGUAGE,
+        crate::global::Loan::of(&mut language).cast(),
     );
+    SetMonData(mon, MON_DATA_OT_NAME, {
+        (GetApprenticeNameInLanguage(crate::gl!(src.id()) as u32, language as i32)).cast()
+    });
     CalculateMonStats(mon);
 }
-pub unsafe fn CreateMonWithEVSpreadNatureOTID(
-    mon: *mut Pokemon,
+pub fn CreateMonWithEVSpreadNatureOTID(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     nature: u8,
@@ -1331,44 +1539,83 @@ pub unsafe fn CreateMonWithEVSpreadNatureOTID(
     evsBits = 1;
     for i in 0..NUM_STATS {
         if evSpread as i32 & evsBits as i32 != 0 {
-            SetMonData(mon, MON_DATA_HP_EV + i, &raw mut evAmount as *mut c_void);
+            SetMonData(
+                mon,
+                MON_DATA_HP_EV + i,
+                crate::global::Loan::of(&mut evAmount).cast(),
+            );
         }
         evsBits <<= 1;
     }
     CalculateMonStats(mon);
 }
-pub unsafe fn ConvertPokemonToBattleTowerPokemon(mon: *mut Pokemon, dest: *mut BattleTowerPokemon) {
-    (*dest).species = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let mut heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, null_mut()) as u16;
+pub fn ConvertPokemonToBattleTowerPokemon(
+    mon: &crate::global::Global<Pokemon>,
+    dest: &crate::global::Global<BattleTowerPokemon>,
+) {
+    crate::gl!(dest.species = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16);
+    let mut heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, crate::global::Link::NULL) as u16;
     if heldItem == ITEM_ENIGMA_BERRY {
         heldItem = ITEM_NONE;
     }
-    (*dest).heldItem = heldItem;
+    crate::gl!(dest.heldItem = heldItem);
     for i in 0..MAX_MON_MOVES {
-        (*dest).moves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, null_mut()) as u16;
+        crate::gl!(
+            dest.moves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16
+        );
     }
-    (*dest).level = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8;
-    (*dest).ppBonuses = GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut()) as u8;
-    (*dest).otId = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    (*dest).hpEV = GetMonData3(mon, MON_DATA_HP_EV, null_mut()) as u8;
-    (*dest).attackEV = GetMonData3(mon, MON_DATA_ATK_EV, null_mut()) as u8;
-    (*dest).defenseEV = GetMonData3(mon, MON_DATA_DEF_EV, null_mut()) as u8;
-    (*dest).speedEV = GetMonData3(mon, MON_DATA_SPEED_EV, null_mut()) as u8;
-    (*dest).spAttackEV = GetMonData3(mon, MON_DATA_SPATK_EV, null_mut()) as u8;
-    (*dest).spDefenseEV = GetMonData3(mon, MON_DATA_SPDEF_EV, null_mut()) as u8;
-    (*dest).friendship = GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) as u8;
-    (*dest).set_hpIV(GetMonData3(mon, MON_DATA_HP_IV, null_mut()));
-    (*dest).set_attackIV(GetMonData3(mon, MON_DATA_ATK_IV, null_mut()));
-    (*dest).set_defenseIV(GetMonData3(mon, MON_DATA_DEF_IV, null_mut()));
-    (*dest).set_speedIV(GetMonData3(mon, MON_DATA_SPEED_IV, null_mut()));
-    (*dest).set_spAttackIV(GetMonData3(mon, MON_DATA_SPATK_IV, null_mut()));
-    (*dest).set_spDefenseIV(GetMonData3(mon, MON_DATA_SPDEF_IV, null_mut()));
-    (*dest).set_abilityNum(GetMonData3(mon, MON_DATA_ABILITY_NUM, null_mut()));
-    (*dest).personality = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
-    GetMonData3(mon, MON_DATA_NICKNAME, (*dest).nickname.as_mut_ptr());
+    crate::gl!(dest.level = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8);
+    crate::gl!(
+        dest.ppBonuses = GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u8
+    );
+    crate::gl!(dest.otId = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL));
+    crate::gl!(dest.hpEV = GetMonData3(mon, MON_DATA_HP_EV, crate::global::Link::NULL) as u8);
+    crate::gl!(dest.attackEV = GetMonData3(mon, MON_DATA_ATK_EV, crate::global::Link::NULL) as u8);
+    crate::gl!(dest.defenseEV = GetMonData3(mon, MON_DATA_DEF_EV, crate::global::Link::NULL) as u8);
+    crate::gl!(dest.speedEV = GetMonData3(mon, MON_DATA_SPEED_EV, crate::global::Link::NULL) as u8);
+    crate::gl!(
+        dest.spAttackEV = GetMonData3(mon, MON_DATA_SPATK_EV, crate::global::Link::NULL) as u8
+    );
+    crate::gl!(
+        dest.spDefenseEV = GetMonData3(mon, MON_DATA_SPDEF_EV, crate::global::Link::NULL) as u8
+    );
+    crate::gl!(
+        dest.friendship = GetMonData3(mon, MON_DATA_FRIENDSHIP, crate::global::Link::NULL) as u8
+    );
+    crate::gl!(dest.set_hpIV(GetMonData3(mon, MON_DATA_HP_IV, crate::global::Link::NULL)));
+    crate::gl!(dest.set_attackIV(GetMonData3(mon, MON_DATA_ATK_IV, crate::global::Link::NULL)));
+    crate::gl!(dest.set_defenseIV(GetMonData3(mon, MON_DATA_DEF_IV, crate::global::Link::NULL)));
+    crate::gl!(dest.set_speedIV(GetMonData3(
+        mon,
+        MON_DATA_SPEED_IV,
+        crate::global::Link::NULL
+    )));
+    crate::gl!(dest.set_spAttackIV(GetMonData3(
+        mon,
+        MON_DATA_SPATK_IV,
+        crate::global::Link::NULL
+    )));
+    crate::gl!(dest.set_spDefenseIV(GetMonData3(
+        mon,
+        MON_DATA_SPDEF_IV,
+        crate::global::Link::NULL
+    )));
+    crate::gl!(dest.set_abilityNum(GetMonData3(
+        mon,
+        MON_DATA_ABILITY_NUM,
+        crate::global::Link::NULL
+    )));
+    crate::gl!(
+        dest.personality = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL)
+    );
+    GetMonData3(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::to(crate::gl!(&dest.nickname[0])),
+    );
 }
-unsafe fn CreateEventMon(
-    mon: *mut Pokemon,
+fn CreateEventMon(
+    mon: &crate::global::Global<Pokemon>,
     species: u16,
     level: u8,
     fixedIV: u8,
@@ -1391,16 +1638,16 @@ unsafe fn CreateEventMon(
     SetMonData(
         mon,
         MON_DATA_MODERN_FATEFUL_ENCOUNTER,
-        &raw mut isModernFatefulEncounter as *mut c_void,
+        crate::global::Loan::of(&mut isModernFatefulEncounter).cast(),
     );
 }
-pub unsafe fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
+pub fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
     match caseId {
         1 => {
             if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI == 0 {
                 return FALSE;
             }
-            if (*gMain.as_ptr()).inBattle() == 0 {
+            if crate::gl!(gMain.inBattle()) == 0 {
                 return FALSE;
             }
             if ({
@@ -1416,7 +1663,7 @@ pub unsafe fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
             if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI == 0 {
                 return FALSE;
             }
-            if (*gMain.as_ptr()).inBattle() == 0 {
+            if crate::gl!(gMain.inBattle()) == 0 {
                 return FALSE;
             }
             if battler == 1 || battler == 4 || battler == 5 {
@@ -1427,7 +1674,7 @@ pub unsafe fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
         4 => {}
         5 => {
             if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
-                if (*gMain.as_ptr()).inBattle() == 0 {
+                if crate::gl!(gMain.inBattle()) == 0 {
                     return FALSE;
                 }
                 if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0 {
@@ -1444,7 +1691,7 @@ pub unsafe fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
                     }
                 }
             } else {
-                if (*gMain.as_ptr()).inBattle() == 0 {
+                if crate::gl!(gMain.inBattle()) == 0 {
                     return FALSE;
                 }
                 if GetBattlerSide(battler) == B_SIDE_PLAYER {
@@ -1458,44 +1705,64 @@ pub unsafe fn ShouldIgnoreDeoxysForm(caseId: u8, battler: u8) -> u8 {
     }
     TRUE
 }
-unsafe fn GetDeoxysStat(mon: *mut Pokemon, statId: i32) -> u16 {
+fn GetDeoxysStat(mon: &crate::global::Global<Pokemon>, statId: i32) -> u16 {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK_IN_BATTLE != 0
-        || GetMonData3(mon, MON_DATA_SPECIES, null_mut()) != SPECIES_DEOXYS
+        || GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) != SPECIES_DEOXYS
     {
         return 0;
     }
-    let ivVal: i32 = GetMonData3(mon, MON_DATA_HP_IV + statId, null_mut()) as i32;
-    let evVal: i32 = GetMonData3(mon, MON_DATA_HP_EV + statId, null_mut()) as i32;
+    let ivVal: i32 = GetMonData3(mon, MON_DATA_HP_IV + statId, crate::global::Link::NULL) as i32;
+    let evVal: i32 = GetMonData3(mon, MON_DATA_HP_EV + statId, crate::global::Link::NULL) as i32;
     let mut statValue: u16 = ((sDeoxysBaseStats[statId] as i32 * 2 + ivVal + evVal / 4)
-        * (*mon).level as i32
+        * crate::gl!(mon.level) as i32
         / 100) as u16
         + 5;
     let nature: u8 = GetNature(mon);
     statValue = ModifyStatByNature(nature, statValue, statId as u8);
     statValue
 }
-pub unsafe fn SetDeoxysStats() {
+pub fn SetDeoxysStats() {
     let mut value: i32 = 0;
     for i in 0..PARTY_SIZE {
         'l1: {
-            let mon: *mut Pokemon = crate::gl!(&raw gPlayerParty[i]);
-            if GetMonData3(mon, MON_DATA_SPECIES, null_mut()) != SPECIES_DEOXYS {
+            let mon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[i]);
+            if GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) != SPECIES_DEOXYS {
                 break 'l1;
             }
-            value = GetMonData3(mon, MON_DATA_ATK, null_mut()) as i32;
-            SetMonData(mon, MON_DATA_ATK, &raw mut value as *mut c_void);
-            value = GetMonData3(mon, MON_DATA_DEF, null_mut()) as i32;
-            SetMonData(mon, MON_DATA_DEF, &raw mut value as *mut c_void);
-            value = GetMonData3(mon, MON_DATA_SPEED, null_mut()) as i32;
-            SetMonData(mon, MON_DATA_SPEED, &raw mut value as *mut c_void);
-            value = GetMonData3(mon, MON_DATA_SPATK, null_mut()) as i32;
-            SetMonData(mon, MON_DATA_SPATK, &raw mut value as *mut c_void);
-            value = GetMonData3(mon, MON_DATA_SPDEF, null_mut()) as i32;
-            SetMonData(mon, MON_DATA_SPDEF, &raw mut value as *mut c_void);
+            value = GetMonData3(mon, MON_DATA_ATK, crate::global::Link::NULL) as i32;
+            SetMonData(
+                mon,
+                MON_DATA_ATK,
+                crate::global::Loan::of(&mut value).cast(),
+            );
+            value = GetMonData3(mon, MON_DATA_DEF, crate::global::Link::NULL) as i32;
+            SetMonData(
+                mon,
+                MON_DATA_DEF,
+                crate::global::Loan::of(&mut value).cast(),
+            );
+            value = GetMonData3(mon, MON_DATA_SPEED, crate::global::Link::NULL) as i32;
+            SetMonData(
+                mon,
+                MON_DATA_SPEED,
+                crate::global::Loan::of(&mut value).cast(),
+            );
+            value = GetMonData3(mon, MON_DATA_SPATK, crate::global::Link::NULL) as i32;
+            SetMonData(
+                mon,
+                MON_DATA_SPATK,
+                crate::global::Loan::of(&mut value).cast(),
+            );
+            value = GetMonData3(mon, MON_DATA_SPDEF, crate::global::Link::NULL) as i32;
+            SetMonData(
+                mon,
+                MON_DATA_SPDEF,
+                crate::global::Loan::of(&mut value).cast(),
+            );
         }
     }
 }
-pub unsafe fn GetUnionRoomTrainerPic() -> u16 {
+pub fn GetUnionRoomTrainerPic() -> u16 {
     let mut linkId: u8 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_RECORDED_LINK != 0 {
         linkId = gRecordedBattleMultiplayerId.get() ^ 1;
@@ -1506,7 +1773,7 @@ pub unsafe fn GetUnionRoomTrainerPic() -> u16 {
     arrId |= crate::gl!(gLinkPlayers[linkId].gender) as u32 * NUM_UNION_ROOM_CLASSES;
     FacilityClassToPicIndex(gUnionRoomFacilityClasses[arrId])
 }
-pub unsafe fn GetUnionRoomTrainerClass() -> u16 {
+pub fn GetUnionRoomTrainerClass() -> u16 {
     let mut linkId: u8 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_RECORDED_LINK != 0 {
         linkId = gRecordedBattleMultiplayerId.get() ^ 1;
@@ -1518,13 +1785,13 @@ pub unsafe fn GetUnionRoomTrainerClass() -> u16 {
     gFacilityClassToTrainerClass[gUnionRoomFacilityClasses[arrId]] as u16
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateEnemyEventMon() {
-    let species: i32 = gSpecialVar_0x8004 as i32;
-    let level: i32 = gSpecialVar_0x8005 as i32;
-    let itemId: i32 = gSpecialVar_0x8006 as i32;
+pub fn CreateEnemyEventMon() {
+    let species: i32 = gSpecialVar_0x8004.get() as i32;
+    let level: i32 = gSpecialVar_0x8005.get() as i32;
+    let itemId: i32 = gSpecialVar_0x8006.get() as i32;
     ZeroEnemyPartyMons();
     CreateEventMon(
-        crate::gl!(&raw gEnemyParty[0]),
+        crate::gl!(&gEnemyParty[0]),
         species as u16,
         level as u8,
         USE_RANDOM_IVS,
@@ -1538,53 +1805,73 @@ pub unsafe fn CreateEnemyEventMon() {
         heldItem[0] = itemId as u8;
         heldItem[1] = (itemId >> 8) as u8;
         SetMonData(
-            crate::gl!(&raw gEnemyParty[0]),
+            crate::gl!(&gEnemyParty[0]),
             MON_DATA_HELD_ITEM,
-            heldItem.as_mut_ptr() as *mut c_void,
+            crate::global::Loan::items(&mut heldItem).cast(),
         );
     }
 }
-unsafe fn CalculateBoxMonChecksum(boxMon: *mut BoxPokemon) -> u16 {
+fn CalculateBoxMonChecksum(boxMon: &crate::global::Global<BoxPokemon>) -> u16 {
     let mut checksum: u16 = 0;
-    let substruct0: *mut PokemonSubstruct = GetSubstruct(boxMon, (*boxMon).personality, 0);
-    let substruct1: *mut PokemonSubstruct = GetSubstruct(boxMon, (*boxMon).personality, 1);
-    let substruct2: *mut PokemonSubstruct = GetSubstruct(boxMon, (*boxMon).personality, 2);
-    let substruct3: *mut PokemonSubstruct = GetSubstruct(boxMon, (*boxMon).personality, 3);
+    let substruct0: crate::global::Loan<'_, PokemonSubstruct> =
+        GetSubstruct(boxMon, crate::gl!(boxMon.personality), 0);
+    let substruct1: crate::global::Loan<'_, PokemonSubstruct> =
+        GetSubstruct(boxMon, crate::gl!(boxMon.personality), 1);
+    let substruct2: crate::global::Loan<'_, PokemonSubstruct> =
+        GetSubstruct(boxMon, crate::gl!(boxMon.personality), 2);
+    let substruct3: crate::global::Loan<'_, PokemonSubstruct> =
+        GetSubstruct(boxMon, crate::gl!(boxMon.personality), 3);
     for i in 0..6i32 {
-        checksum += (*substruct0).raw[i];
+        checksum += unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            (*substruct0).raw[i]
+        };
     }
     let mut i: i32 = 0;
     while i < 6 {
-        checksum += (*substruct1).raw[i];
+        checksum += unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            (*substruct1).raw[i]
+        };
         i += 1;
     }
     for i in 0..6i32 {
-        checksum += (*substruct2).raw[i];
+        checksum += unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            (*substruct2).raw[i]
+        };
     }
     for i in 0..6i32 {
-        checksum += (*substruct3).raw[i];
+        checksum += unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            (*substruct3).raw[i]
+        };
     }
     checksum
 }
-pub unsafe fn CalculateMonStats(mon: *mut Pokemon) {
-    let oldMaxHP: i32 = GetMonData3(mon, MON_DATA_MAX_HP, null_mut()) as i32;
-    let mut currentHP: i32 = GetMonData3(mon, MON_DATA_HP, null_mut()) as i32;
-    let hpIV: i32 = GetMonData3(mon, MON_DATA_HP_IV, null_mut()) as i32;
-    let hpEV: i32 = GetMonData3(mon, MON_DATA_HP_EV, null_mut()) as i32;
-    let attackIV: i32 = GetMonData3(mon, MON_DATA_ATK_IV, null_mut()) as i32;
-    let attackEV: i32 = GetMonData3(mon, MON_DATA_ATK_EV, null_mut()) as i32;
-    let defenseIV: i32 = GetMonData3(mon, MON_DATA_DEF_IV, null_mut()) as i32;
-    let defenseEV: i32 = GetMonData3(mon, MON_DATA_DEF_EV, null_mut()) as i32;
-    let speedIV: i32 = GetMonData3(mon, MON_DATA_SPEED_IV, null_mut()) as i32;
-    let speedEV: i32 = GetMonData3(mon, MON_DATA_SPEED_EV, null_mut()) as i32;
-    let spAttackIV: i32 = GetMonData3(mon, MON_DATA_SPATK_IV, null_mut()) as i32;
-    let spAttackEV: i32 = GetMonData3(mon, MON_DATA_SPATK_EV, null_mut()) as i32;
-    let spDefenseIV: i32 = GetMonData3(mon, MON_DATA_SPDEF_IV, null_mut()) as i32;
-    let spDefenseEV: i32 = GetMonData3(mon, MON_DATA_SPDEF_EV, null_mut()) as i32;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
+pub fn CalculateMonStats(mon: &crate::global::Global<Pokemon>) {
+    let oldMaxHP: i32 = GetMonData3(mon, MON_DATA_MAX_HP, crate::global::Link::NULL) as i32;
+    let mut currentHP: i32 = GetMonData3(mon, MON_DATA_HP, crate::global::Link::NULL) as i32;
+    let hpIV: i32 = GetMonData3(mon, MON_DATA_HP_IV, crate::global::Link::NULL) as i32;
+    let hpEV: i32 = GetMonData3(mon, MON_DATA_HP_EV, crate::global::Link::NULL) as i32;
+    let attackIV: i32 = GetMonData3(mon, MON_DATA_ATK_IV, crate::global::Link::NULL) as i32;
+    let attackEV: i32 = GetMonData3(mon, MON_DATA_ATK_EV, crate::global::Link::NULL) as i32;
+    let defenseIV: i32 = GetMonData3(mon, MON_DATA_DEF_IV, crate::global::Link::NULL) as i32;
+    let defenseEV: i32 = GetMonData3(mon, MON_DATA_DEF_EV, crate::global::Link::NULL) as i32;
+    let speedIV: i32 = GetMonData3(mon, MON_DATA_SPEED_IV, crate::global::Link::NULL) as i32;
+    let speedEV: i32 = GetMonData3(mon, MON_DATA_SPEED_EV, crate::global::Link::NULL) as i32;
+    let spAttackIV: i32 = GetMonData3(mon, MON_DATA_SPATK_IV, crate::global::Link::NULL) as i32;
+    let spAttackEV: i32 = GetMonData3(mon, MON_DATA_SPATK_EV, crate::global::Link::NULL) as i32;
+    let spDefenseIV: i32 = GetMonData3(mon, MON_DATA_SPDEF_IV, crate::global::Link::NULL) as i32;
+    let spDefenseEV: i32 = GetMonData3(mon, MON_DATA_SPDEF_EV, crate::global::Link::NULL) as i32;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
     let mut level: i32 = GetLevelFromMonExp(mon) as i32;
     let mut newMaxHP: i32 = 0;
-    SetMonData(mon, MON_DATA_LEVEL, &raw mut level as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_LEVEL,
+        crate::global::Loan::of(&mut level).cast(),
+    );
     if species == SPECIES_SHEDINJA {
         newMaxHP = 1;
     } else {
@@ -1595,34 +1882,38 @@ pub unsafe fn CalculateMonStats(mon: *mut Pokemon) {
     if crate::gl!(gBattleScripting.levelUpHP) == 0 {
         crate::gl!(gBattleScripting.levelUpHP = 1);
     }
-    SetMonData(mon, MON_DATA_MAX_HP, &raw mut newMaxHP as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_MAX_HP,
+        crate::global::Loan::of(&mut newMaxHP).cast(),
+    );
     {
         let baseStat: u8 = gSpeciesInfo[species].baseAttack;
         let mut n: i32 = (2 * baseStat as i32 + attackIV + attackEV / 4) * level / 100 + 5;
         let nature: u8 = GetNature(mon);
         n = ModifyStatByNature(nature, n as u16, STAT_ATK) as i32;
-        SetMonData(mon, MON_DATA_ATK, &raw mut n as *mut c_void);
+        SetMonData(mon, MON_DATA_ATK, crate::global::Loan::of(&mut n).cast());
     }
     {
         let baseStat: u8 = gSpeciesInfo[species].baseDefense;
         let mut n: i32 = (STAT_DEF * baseStat as i32 + defenseIV + defenseEV / 4) * level / 100 + 5;
         let nature: u8 = GetNature(mon);
         n = ModifyStatByNature(nature, n as u16, STAT_DEF as u8) as i32;
-        SetMonData(mon, MON_DATA_DEF, &raw mut n as *mut c_void);
+        SetMonData(mon, MON_DATA_DEF, crate::global::Loan::of(&mut n).cast());
     }
     {
         let baseStat: u8 = gSpeciesInfo[species].baseSpeed;
         let mut n: i32 = (2 * baseStat as i32 + speedIV + speedEV / 4) * level / 100 + 5;
         let nature: u8 = GetNature(mon);
         n = ModifyStatByNature(nature, n as u16, STAT_SPEED) as i32;
-        SetMonData(mon, MON_DATA_SPEED, &raw mut n as *mut c_void);
+        SetMonData(mon, MON_DATA_SPEED, crate::global::Loan::of(&mut n).cast());
     }
     {
         let baseStat: u8 = gSpeciesInfo[species].baseSpAttack;
         let mut n: i32 = (2 * baseStat as i32 + spAttackIV + spAttackEV / 4) * level / 100 + 5;
         let nature: u8 = GetNature(mon);
         n = ModifyStatByNature(nature, n as u16, STAT_SPATK) as i32;
-        SetMonData(mon, MON_DATA_SPATK, &raw mut n as *mut c_void);
+        SetMonData(mon, MON_DATA_SPATK, crate::global::Loan::of(&mut n).cast());
     }
     {
         let baseStat: u8 = gSpeciesInfo[species].baseSpDefense;
@@ -1630,7 +1921,7 @@ pub unsafe fn CalculateMonStats(mon: *mut Pokemon) {
             (2 * baseStat as i32 + spDefenseIV + spDefenseEV / 4) * level / 100 + STAT_SPDEF;
         let nature: u8 = GetNature(mon);
         n = ModifyStatByNature(nature, n as u16, STAT_SPDEF as u8) as i32;
-        SetMonData(mon, MON_DATA_SPDEF, &raw mut n as *mut c_void);
+        SetMonData(mon, MON_DATA_SPDEF, crate::global::Loan::of(&mut n).cast());
     }
     if species == SPECIES_SHEDINJA {
         if currentHP != 0 || oldMaxHP == 0 {
@@ -1647,21 +1938,41 @@ pub unsafe fn CalculateMonStats(mon: *mut Pokemon) {
             return;
         }
     }
-    SetMonData(mon, MON_DATA_HP, &raw mut currentHP as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_HP,
+        crate::global::Loan::of(&mut currentHP).cast(),
+    );
 }
-pub unsafe fn BoxMonToMon(src: *mut BoxPokemon, dest: *mut Pokemon) {
+pub fn BoxMonToMon(src: &crate::global::Global<BoxPokemon>, dest: &crate::global::Global<Pokemon>) {
     let mut value: u32 = 0;
-    (*dest).r#box = *src;
-    SetMonData(dest, MON_DATA_STATUS, &raw mut value as *mut c_void);
-    SetMonData(dest, MON_DATA_HP, &raw mut value as *mut c_void);
-    SetMonData(dest, MON_DATA_MAX_HP, &raw mut value as *mut c_void);
+    crate::gl!(dest.r#box = src.get());
+    SetMonData(
+        dest,
+        MON_DATA_STATUS,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    SetMonData(
+        dest,
+        MON_DATA_HP,
+        crate::global::Loan::of(&mut value).cast(),
+    );
+    SetMonData(
+        dest,
+        MON_DATA_MAX_HP,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     value = MAIL_NONE;
-    SetMonData(dest, MON_DATA_MAIL, &raw mut value as *mut c_void);
+    SetMonData(
+        dest,
+        MON_DATA_MAIL,
+        crate::global::Loan::of(&mut value).cast(),
+    );
     CalculateMonStats(dest);
 }
-pub unsafe fn GetLevelFromMonExp(mon: *mut Pokemon) -> u8 {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let exp: u32 = GetMonData3(mon, MON_DATA_EXP, null_mut());
+pub fn GetLevelFromMonExp(mon: &crate::global::Global<Pokemon>) -> u8 {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let exp: u32 = GetMonData3(mon, MON_DATA_EXP, crate::global::Link::NULL);
     let mut level: i32 = 1;
     while level <= MAX_LEVEL as i32
         && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp
@@ -1670,9 +1981,9 @@ pub unsafe fn GetLevelFromMonExp(mon: *mut Pokemon) -> u8 {
     }
     level as u8 - 1
 }
-pub unsafe fn GetLevelFromBoxMonExp(boxMon: *mut BoxPokemon) -> u8 {
-    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, null_mut()) as u16;
-    let exp: u32 = GetBoxMonData3(boxMon, MON_DATA_EXP, null_mut());
+pub fn GetLevelFromBoxMonExp(boxMon: &crate::global::Global<BoxPokemon>) -> u8 {
+    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let exp: u32 = GetBoxMonData3(boxMon, MON_DATA_EXP, crate::global::Link::NULL);
     let mut level: i32 = 1;
     while level <= MAX_LEVEL as i32
         && gExperienceTables[gSpeciesInfo[species].growthRate][level] <= exp
@@ -1681,19 +1992,25 @@ pub unsafe fn GetLevelFromBoxMonExp(boxMon: *mut BoxPokemon) -> u8 {
     }
     level as u8 - 1
 }
-pub unsafe fn GiveMoveToMon(mon: *mut Pokemon, r#move: u16) -> u16 {
-    GiveMoveToBoxMon(&raw mut (*mon).r#box, r#move)
+pub fn GiveMoveToMon(mon: &crate::global::Global<Pokemon>, r#move: u16) -> u16 {
+    GiveMoveToBoxMon(crate::gl!(&mon.r#box), r#move)
 }
-unsafe fn GiveMoveToBoxMon(boxMon: *mut BoxPokemon, mut r#move: u16) -> u16 {
+fn GiveMoveToBoxMon(boxMon: &crate::global::Global<BoxPokemon>, mut r#move: u16) -> u16 {
     for i in 0..MAX_MON_MOVES {
-        let existingMove: u16 = GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, null_mut()) as u16;
+        let existingMove: u16 =
+            GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16;
         if existingMove == MOVE_NONE {
-            SetBoxMonData(boxMon, MON_DATA_MOVE1 + i, &raw mut r#move as *mut c_void);
-            SetBoxMonData(
-                boxMon,
-                MON_DATA_PP1 + i,
-                (&raw const gBattleMoves[r#move].pp).cast_mut() as *mut c_void,
-            );
+            SetBoxMonData(boxMon, MON_DATA_MOVE1 + i, {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new((&raw mut r#move as *mut c_void).cast())
+                }
+            });
+            SetBoxMonData(boxMon, MON_DATA_PP1 + i, {
+                crate::global::Rom::of(&gBattleMoves[r#move].pp)
+                    .link()
+                    .cast()
+            });
             return r#move;
         }
         if existingMove == r#move {
@@ -1702,38 +2019,39 @@ unsafe fn GiveMoveToBoxMon(boxMon: *mut BoxPokemon, mut r#move: u16) -> u16 {
     }
     MON_HAS_MAX_MOVES
 }
-pub unsafe fn GiveMoveToBattleMon(mon: *mut BattlePokemon, r#move: u16) -> u16 {
+pub fn GiveMoveToBattleMon(mon: &crate::global::Global<BattlePokemon>, r#move: u16) -> u16 {
     for i in 0..MAX_MON_MOVES {
-        if (*mon).moves[i] == MOVE_NONE {
-            (*mon).moves[i] = r#move;
-            (*mon).pp[i] = gBattleMoves[r#move].pp;
+        if crate::gl!(mon.moves[i]) == MOVE_NONE {
+            crate::gl!(mon.moves[i] = r#move);
+            crate::gl!(mon.pp[i] = gBattleMoves[r#move].pp);
             return r#move;
         }
     }
     MON_HAS_MAX_MOVES
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMonMoveSlot(mon: *mut Pokemon, mut r#move: u16, slot: u8) {
-    SetMonData(
-        mon,
-        MON_DATA_MOVE1 + slot as i32,
-        &raw mut r#move as *mut c_void,
-    );
-    SetMonData(
-        mon,
-        MON_DATA_PP1 + slot as i32,
-        (&raw const gBattleMoves[r#move].pp).cast_mut() as *mut c_void,
-    );
+pub fn SetMonMoveSlot(mon: &crate::global::Global<Pokemon>, mut r#move: u16, slot: u8) {
+    SetMonData(mon, MON_DATA_MOVE1 + slot as i32, {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new((&raw mut r#move as *mut c_void).cast())
+        }
+    });
+    SetMonData(mon, MON_DATA_PP1 + slot as i32, {
+        crate::global::Rom::of(&gBattleMoves[r#move].pp)
+            .link()
+            .cast()
+    });
 }
-pub unsafe fn SetBattleMonMoveSlot(mon: *mut BattlePokemon, r#move: u16, slot: u8) {
-    (*mon).moves[slot] = r#move;
-    (*mon).pp[slot] = gBattleMoves[r#move].pp;
+pub fn SetBattleMonMoveSlot(mon: &crate::global::Global<BattlePokemon>, r#move: u16, slot: u8) {
+    crate::gl!(mon.moves[slot] = r#move);
+    crate::gl!(mon.pp[slot] = gBattleMoves[r#move].pp);
 }
-pub unsafe fn GiveMonInitialMoveset(mon: *mut Pokemon) {
-    GiveBoxMonInitialMoveset(&raw mut (*mon).r#box);
+pub fn GiveMonInitialMoveset(mon: &crate::global::Global<Pokemon>) {
+    GiveBoxMonInitialMoveset(crate::gl!(&mon.r#box));
 }
-pub unsafe fn GiveBoxMonInitialMoveset(boxMon: *mut BoxPokemon) {
-    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, null_mut()) as u16;
+pub fn GiveBoxMonInitialMoveset(boxMon: &crate::global::Global<BoxPokemon>) {
+    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
     let level: i32 = GetLevelFromBoxMonExp(boxMon) as i32;
     let mut i: i32 = 0;
     while *gLevelUpLearnsets[species].at(i) != LEVEL_UP_END {
@@ -1748,10 +2066,10 @@ pub unsafe fn GiveBoxMonInitialMoveset(boxMon: *mut BoxPokemon) {
         i += 1;
     }
 }
-pub unsafe fn MonTryLearningNewMove(mon: *mut Pokemon, firstMove: u8) -> u16 {
+pub fn MonTryLearningNewMove(mon: &crate::global::Global<Pokemon>, firstMove: u8) -> u16 {
     let mut retVal: u32 = MOVE_NONE as u32;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8;
     if firstMove != 0 {
         sLearningMoveTableID.set(0);
         while *gLevelUpLearnsets[species].at(sLearningMoveTableID.get()) as i32 & LEVEL_UP_MOVE_LV
@@ -1773,51 +2091,72 @@ pub unsafe fn MonTryLearningNewMove(mon: *mut Pokemon, firstMove: u8) -> u16 {
     }
     retVal as u16
 }
-pub unsafe fn DeleteFirstMoveAndGiveMoveToMon(mon: *mut Pokemon, r#move: u16) {
+pub fn DeleteFirstMoveAndGiveMoveToMon(mon: &crate::global::Global<Pokemon>, r#move: u16) {
     let mut moves: CArray<u16, 4> = zeroed();
     let mut pp: CArray<u8, 4> = zeroed();
     let mut i: i32 = 0;
     while i < 3 {
-        moves[i] = GetMonData3(mon, MON_DATA_MOVE2 + i, null_mut()) as u16;
-        pp[i] = GetMonData3(mon, MON_DATA_PP2 + i, null_mut()) as u8;
+        moves[i] = GetMonData3(mon, MON_DATA_MOVE2 + i, crate::global::Link::NULL) as u16;
+        pp[i] = GetMonData3(mon, MON_DATA_PP2 + i, crate::global::Link::NULL) as u8;
         i += 1;
     }
-    let mut ppBonuses: u8 = GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut()) as u8;
+    let mut ppBonuses: u8 = GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u8;
     ppBonuses >>= 2;
     moves[3] = r#move;
     pp[3] = gBattleMoves[r#move].pp;
     for i in 0..MAX_MON_MOVES {
-        SetMonData(mon, MON_DATA_MOVE1 + i, &raw mut moves[i] as *mut c_void);
-        SetMonData(mon, MON_DATA_PP1 + i, &raw mut pp[i] as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_MOVE1 + i,
+            crate::global::Loan::items(&mut moves).at(i).cast(),
+        );
+        SetMonData(
+            mon,
+            MON_DATA_PP1 + i,
+            crate::global::Loan::items(&mut pp).at(i).cast(),
+        );
     }
-    SetMonData(mon, MON_DATA_PP_BONUSES, &raw mut ppBonuses as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_PP_BONUSES,
+        crate::global::Loan::of(&mut ppBonuses).cast(),
+    );
 }
-pub unsafe fn DeleteFirstMoveAndGiveMoveToBoxMon(boxMon: *mut BoxPokemon, r#move: u16) {
+pub fn DeleteFirstMoveAndGiveMoveToBoxMon(boxMon: &crate::global::Global<BoxPokemon>, r#move: u16) {
     let mut moves: CArray<u16, 4> = zeroed();
     let mut pp: CArray<u8, 4> = zeroed();
     let mut i: i32 = 0;
     while i < 3 {
-        moves[i] = GetBoxMonData3(boxMon, MON_DATA_MOVE2 + i, null_mut()) as u16;
-        pp[i] = GetBoxMonData3(boxMon, MON_DATA_PP2 + i, null_mut()) as u8;
+        moves[i] = GetBoxMonData3(boxMon, MON_DATA_MOVE2 + i, crate::global::Link::NULL) as u16;
+        pp[i] = GetBoxMonData3(boxMon, MON_DATA_PP2 + i, crate::global::Link::NULL) as u8;
         i += 1;
     }
-    let mut ppBonuses: u8 = GetBoxMonData3(boxMon, MON_DATA_PP_BONUSES, null_mut()) as u8;
+    let mut ppBonuses: u8 =
+        GetBoxMonData3(boxMon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u8;
     ppBonuses >>= 2;
     moves[3] = r#move;
     pp[3] = gBattleMoves[r#move].pp;
     for i in 0..MAX_MON_MOVES {
-        SetBoxMonData(boxMon, MON_DATA_MOVE1 + i, &raw mut moves[i] as *mut c_void);
-        SetBoxMonData(boxMon, MON_DATA_PP1 + i, &raw mut pp[i] as *mut c_void);
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_MOVE1 + i,
+            crate::global::Loan::items(&mut moves).at(i).cast(),
+        );
+        SetBoxMonData(
+            boxMon,
+            MON_DATA_PP1 + i,
+            crate::global::Loan::items(&mut pp).at(i).cast(),
+        );
     }
     SetBoxMonData(
         boxMon,
         MON_DATA_PP_BONUSES,
-        &raw mut ppBonuses as *mut c_void,
+        crate::global::Loan::of(&mut ppBonuses).cast(),
     );
 }
-pub unsafe fn CalculateBaseDamage(
-    attacker: *mut BattlePokemon,
-    defender: *mut BattlePokemon,
+pub fn CalculateBaseDamage(
+    attacker: &crate::global::Global<BattlePokemon>,
+    defender: &crate::global::Global<BattlePokemon>,
     r#move: u32,
     sideStatus: u16,
     powerOverride: u16,
@@ -1846,25 +2185,27 @@ pub unsafe fn CalculateBaseDamage(
     } else {
         r#type = typeOverride & DYNAMIC_TYPE_MASK as u8;
     }
-    attack = (*attacker).attack;
-    defense = (*defender).defense;
-    spAttack = (*attacker).spAttack;
-    spDefense = (*defender).spDefense;
-    if (*attacker).item == ITEM_ENIGMA_BERRY {
+    attack = crate::gl!(attacker.attack);
+    defense = crate::gl!(defender.defense);
+    spAttack = crate::gl!(attacker.spAttack);
+    spDefense = crate::gl!(defender.spDefense);
+    if crate::gl!(attacker.item) == ITEM_ENIGMA_BERRY {
         attackerHoldEffect = crate::gl!(gEnigmaBerries[battlerIdAtk].holdEffect);
         attackerHoldEffectParam = crate::gl!(gEnigmaBerries[battlerIdAtk].holdEffectParam);
     } else {
-        attackerHoldEffect = GetItemHoldEffect((*attacker).item);
-        attackerHoldEffectParam = GetItemHoldEffectParam((*attacker).item);
+        attackerHoldEffect = GetItemHoldEffect(crate::gl!(attacker.item));
+        attackerHoldEffectParam = GetItemHoldEffectParam(crate::gl!(attacker.item));
     }
-    if (*defender).item == ITEM_ENIGMA_BERRY {
+    if crate::gl!(defender.item) == ITEM_ENIGMA_BERRY {
         defenderHoldEffect = crate::gl!(gEnigmaBerries[battlerIdDef].holdEffect);
         defenderHoldEffectParam = crate::gl!(gEnigmaBerries[battlerIdDef].holdEffectParam);
     } else {
-        defenderHoldEffect = GetItemHoldEffect((*defender).item);
-        defenderHoldEffectParam = GetItemHoldEffectParam((*defender).item);
+        defenderHoldEffect = GetItemHoldEffect(crate::gl!(defender.item));
+        defenderHoldEffectParam = GetItemHoldEffectParam(crate::gl!(defender.item));
     }
-    if (*attacker).ability == ABILITY_HUGE_POWER || (*attacker).ability == ABILITY_PURE_POWER {
+    if crate::gl!(attacker.ability) == ABILITY_HUGE_POWER
+        || crate::gl!(attacker.ability) == ABILITY_PURE_POWER
+    {
         attack *= 2;
     }
     if ShouldGetStatBadgeBoost(FLAG_BADGE01_GET as u16, battlerIdAtk) != 0 {
@@ -1894,51 +2235,66 @@ pub unsafe fn CalculateBaseDamage(
     }
     if attackerHoldEffect == HOLD_EFFECT_SOUL_DEW
         && gBattleTypeFlags.get() & BATTLE_TYPE_FRONTIER == 0
-        && ((*attacker).species == SPECIES_LATIAS || (*attacker).species == SPECIES_LATIOS)
+        && (crate::gl!(attacker.species) == SPECIES_LATIAS
+            || crate::gl!(attacker.species) == SPECIES_LATIOS)
     {
         spAttack = (150 * spAttack as i32 / 100) as u16;
     }
     if defenderHoldEffect == HOLD_EFFECT_SOUL_DEW
         && gBattleTypeFlags.get() & BATTLE_TYPE_FRONTIER == 0
-        && ((*defender).species == SPECIES_LATIAS || (*defender).species == SPECIES_LATIOS)
+        && (crate::gl!(defender.species) == SPECIES_LATIAS
+            || crate::gl!(defender.species) == SPECIES_LATIOS)
     {
         spDefense = (150 * spDefense as i32 / 100) as u16;
     }
-    if attackerHoldEffect == HOLD_EFFECT_DEEP_SEA_TOOTH && (*attacker).species == SPECIES_CLAMPERL {
+    if attackerHoldEffect == HOLD_EFFECT_DEEP_SEA_TOOTH
+        && crate::gl!(attacker.species) == SPECIES_CLAMPERL
+    {
         spAttack *= 2;
     }
-    if defenderHoldEffect == HOLD_EFFECT_DEEP_SEA_SCALE && (*defender).species == SPECIES_CLAMPERL {
+    if defenderHoldEffect == HOLD_EFFECT_DEEP_SEA_SCALE
+        && crate::gl!(defender.species) == SPECIES_CLAMPERL
+    {
         spDefense *= 2;
     }
-    if attackerHoldEffect == HOLD_EFFECT_LIGHT_BALL && (*attacker).species == SPECIES_PIKACHU {
+    if attackerHoldEffect == HOLD_EFFECT_LIGHT_BALL
+        && crate::gl!(attacker.species) == SPECIES_PIKACHU
+    {
         spAttack *= 2;
     }
-    if defenderHoldEffect == HOLD_EFFECT_METAL_POWDER && (*defender).species == SPECIES_DITTO {
+    if defenderHoldEffect == HOLD_EFFECT_METAL_POWDER
+        && crate::gl!(defender.species) == SPECIES_DITTO
+    {
         defense *= 2;
     }
     if attackerHoldEffect == HOLD_EFFECT_THICK_CLUB
-        && ((*attacker).species == SPECIES_CUBONE || (*attacker).species == SPECIES_MAROWAK)
+        && (crate::gl!(attacker.species) == SPECIES_CUBONE
+            || crate::gl!(attacker.species) == SPECIES_MAROWAK)
     {
         attack *= 2;
     }
-    if (*defender).ability == ABILITY_THICK_FAT && (r#type == TYPE_FIRE || r#type == TYPE_ICE) {
+    if crate::gl!(defender.ability) == ABILITY_THICK_FAT
+        && (r#type == TYPE_FIRE || r#type == TYPE_ICE)
+    {
         spAttack = (spAttack as i32 / 2) as u16;
     }
-    if (*attacker).ability == ABILITY_HUSTLE {
+    if crate::gl!(attacker.ability) == ABILITY_HUSTLE {
         attack = (150 * attack as i32 / 100) as u16;
     }
-    if (*attacker).ability == ABILITY_PLUS && AbilityBattleEffects(14, 0, ABILITY_MINUS, 0, 0) != 0
+    if crate::gl!(attacker.ability) == ABILITY_PLUS
+        && AbilityBattleEffects(14, 0, ABILITY_MINUS, 0, 0) != 0
     {
         spAttack = (150 * spAttack as i32 / 100) as u16;
     }
-    if (*attacker).ability == ABILITY_MINUS && AbilityBattleEffects(14, 0, ABILITY_PLUS, 0, 0) != 0
+    if crate::gl!(attacker.ability) == ABILITY_MINUS
+        && AbilityBattleEffects(14, 0, ABILITY_PLUS, 0, 0) != 0
     {
         spAttack = (150 * spAttack as i32 / 100) as u16;
     }
-    if (*attacker).ability == ABILITY_GUTS && (*attacker).status1 != 0 {
+    if crate::gl!(attacker.ability) == ABILITY_GUTS && crate::gl!(attacker.status1) != 0 {
         attack = (150 * attack as i32 / 100) as u16;
     }
-    if (*defender).ability == ABILITY_MARVEL_SCALE && (*defender).status1 != 0 {
+    if crate::gl!(defender.ability) == ABILITY_MARVEL_SCALE && crate::gl!(defender.status1) != 0 {
         defense = (150 * defense as i32 / 100) as u16;
     }
     if r#type == TYPE_ELECTRIC
@@ -1958,26 +2314,26 @@ pub unsafe fn CalculateBaseDamage(
         gBattleMovePower.set((gBattleMovePower.get() as i32 / 2) as u16);
     }
     if r#type == TYPE_GRASS
-        && (*attacker).ability == ABILITY_OVERGROW
-        && (*attacker).hp as i32 <= (*attacker).maxHP as i32 / 3
+        && crate::gl!(attacker.ability) == ABILITY_OVERGROW
+        && crate::gl!(attacker.hp) as i32 <= crate::gl!(attacker.maxHP) as i32 / 3
     {
         gBattleMovePower.set((150 * gBattleMovePower.get() as i32 / 100) as u16);
     }
     if r#type == TYPE_FIRE
-        && (*attacker).ability == ABILITY_BLAZE
-        && (*attacker).hp as i32 <= (*attacker).maxHP as i32 / 3
+        && crate::gl!(attacker.ability) == ABILITY_BLAZE
+        && crate::gl!(attacker.hp) as i32 <= crate::gl!(attacker.maxHP) as i32 / 3
     {
         gBattleMovePower.set((150 * gBattleMovePower.get() as i32 / 100) as u16);
     }
     if r#type == TYPE_WATER
-        && (*attacker).ability == ABILITY_TORRENT
-        && (*attacker).hp as i32 <= (*attacker).maxHP as i32 / 3
+        && crate::gl!(attacker.ability) == ABILITY_TORRENT
+        && crate::gl!(attacker.hp) as i32 <= crate::gl!(attacker.maxHP) as i32 / 3
     {
         gBattleMovePower.set((150 * gBattleMovePower.get() as i32 / 100) as u16);
     }
     if r#type == TYPE_BUG
-        && (*attacker).ability == ABILITY_SWARM
-        && (*attacker).hp as i32 <= (*attacker).maxHP as i32 / 3
+        && crate::gl!(attacker.ability) == ABILITY_SWARM
+        && crate::gl!(attacker.hp) as i32 <= crate::gl!(attacker.maxHP) as i32 / 3
     {
         gBattleMovePower.set((150 * gBattleMovePower.get() as i32 / 100) as u16);
     }
@@ -1986,45 +2342,49 @@ pub unsafe fn CalculateBaseDamage(
     }
     if r#type < 9 {
         if gCritMultiplier.get() == 2 {
-            if (*attacker).statStages[1] > DEFAULT_STAT_STAGE {
-                damage = attack as i32 * gStatStageRatios[(*attacker).statStages[1]][0] as i32;
+            if crate::gl!(attacker.statStages[1]) > DEFAULT_STAT_STAGE {
+                damage =
+                    attack as i32 * gStatStageRatios[crate::gl!(attacker.statStages[1])][0] as i32;
                 damage = div_i32(
                     damage,
-                    gStatStageRatios[(*attacker).statStages[1]][1] as i32,
+                    gStatStageRatios[crate::gl!(attacker.statStages[1])][1] as i32,
                 );
             } else {
                 damage = attack as i32;
             }
         } else {
-            damage = attack as i32 * gStatStageRatios[(*attacker).statStages[1]][0] as i32;
+            damage = attack as i32 * gStatStageRatios[crate::gl!(attacker.statStages[1])][0] as i32;
             damage = div_i32(
                 damage,
-                gStatStageRatios[(*attacker).statStages[1]][1] as i32,
+                gStatStageRatios[crate::gl!(attacker.statStages[1])][1] as i32,
             );
         }
         damage *= gBattleMovePower.get() as i32;
-        damage *= 2 * (*attacker).level as i32 / 5 + 2;
+        damage *= 2 * crate::gl!(attacker.level) as i32 / 5 + 2;
         if gCritMultiplier.get() == 2 {
-            if (*defender).statStages[2] < DEFAULT_STAT_STAGE {
+            if crate::gl!(defender.statStages[2]) < DEFAULT_STAT_STAGE {
                 damageHelper =
-                    defense as i32 * gStatStageRatios[(*defender).statStages[2]][0] as i32;
+                    defense as i32 * gStatStageRatios[crate::gl!(defender.statStages[2])][0] as i32;
                 damageHelper = div_i32(
                     damageHelper,
-                    gStatStageRatios[(*defender).statStages[2]][1] as i32,
+                    gStatStageRatios[crate::gl!(defender.statStages[2])][1] as i32,
                 );
             } else {
                 damageHelper = defense as i32;
             }
         } else {
-            damageHelper = defense as i32 * gStatStageRatios[(*defender).statStages[2]][0] as i32;
+            damageHelper =
+                defense as i32 * gStatStageRatios[crate::gl!(defender.statStages[2])][0] as i32;
             damageHelper = div_i32(
                 damageHelper,
-                gStatStageRatios[(*defender).statStages[2]][1] as i32,
+                gStatStageRatios[crate::gl!(defender.statStages[2])][1] as i32,
             );
         }
         damage = div_i32(damage, damageHelper);
         damage /= 50;
-        if (*attacker).status1 & STATUS1_BURN != 0 && (*attacker).ability != ABILITY_GUTS {
+        if crate::gl!(attacker.status1) & STATUS1_BURN != 0
+            && crate::gl!(attacker.ability) != ABILITY_GUTS
+        {
             damage /= 2;
         }
         if sideStatus as i32 & 1 != 0 && gCritMultiplier.get() == 1 {
@@ -2049,40 +2409,43 @@ pub unsafe fn CalculateBaseDamage(
     }
     if r#type > 9 {
         if gCritMultiplier.get() == 2 {
-            if (*attacker).statStages[4] > DEFAULT_STAT_STAGE {
-                damage = spAttack as i32 * gStatStageRatios[(*attacker).statStages[4]][0] as i32;
+            if crate::gl!(attacker.statStages[4]) > DEFAULT_STAT_STAGE {
+                damage = spAttack as i32
+                    * gStatStageRatios[crate::gl!(attacker.statStages[4])][0] as i32;
                 damage = div_i32(
                     damage,
-                    gStatStageRatios[(*attacker).statStages[4]][1] as i32,
+                    gStatStageRatios[crate::gl!(attacker.statStages[4])][1] as i32,
                 );
             } else {
                 damage = spAttack as i32;
             }
         } else {
-            damage = spAttack as i32 * gStatStageRatios[(*attacker).statStages[4]][0] as i32;
+            damage =
+                spAttack as i32 * gStatStageRatios[crate::gl!(attacker.statStages[4])][0] as i32;
             damage = div_i32(
                 damage,
-                gStatStageRatios[(*attacker).statStages[4]][1] as i32,
+                gStatStageRatios[crate::gl!(attacker.statStages[4])][1] as i32,
             );
         }
         damage *= gBattleMovePower.get() as i32;
-        damage *= 2 * (*attacker).level as i32 / 5 + 2;
+        damage *= 2 * crate::gl!(attacker.level) as i32 / 5 + 2;
         if gCritMultiplier.get() == 2 {
-            if (*defender).statStages[5] < DEFAULT_STAT_STAGE {
-                damageHelper =
-                    spDefense as i32 * gStatStageRatios[(*defender).statStages[5]][0] as i32;
+            if crate::gl!(defender.statStages[5]) < DEFAULT_STAT_STAGE {
+                damageHelper = spDefense as i32
+                    * gStatStageRatios[crate::gl!(defender.statStages[5])][0] as i32;
                 damageHelper = div_i32(
                     damageHelper,
-                    gStatStageRatios[(*defender).statStages[5]][1] as i32,
+                    gStatStageRatios[crate::gl!(defender.statStages[5])][1] as i32,
                 );
             } else {
                 damageHelper = spDefense as i32;
             }
         } else {
-            damageHelper = spDefense as i32 * gStatStageRatios[(*defender).statStages[5]][0] as i32;
+            damageHelper =
+                spDefense as i32 * gStatStageRatios[crate::gl!(defender.statStages[5])][0] as i32;
             damageHelper = div_i32(
                 damageHelper,
-                gStatStageRatios[(*defender).statStages[5]][1] as i32,
+                gStatStageRatios[crate::gl!(defender.statStages[5])][1] as i32,
             );
         }
         damage = div_i32(damage, damageHelper);
@@ -2128,7 +2491,8 @@ pub unsafe fn CalculateBaseDamage(
                 }
             }
         }
-        if (*(*crate::gl!(gBattleResources)).flags).flags[battlerIdAtk] & RESOURCE_FLAG_FLASH_FIRE
+        if crate::gl!((crate::gl!((gBattleResources.r()).flags).r()).flags[battlerIdAtk])
+            & RESOURCE_FLAG_FLASH_FIRE
             != 0
             && r#type == TYPE_FIRE
         {
@@ -2137,14 +2501,14 @@ pub unsafe fn CalculateBaseDamage(
     }
     damage + 2
 }
-pub unsafe fn CountAliveMonsInBattle(caseId: u8) -> u8 {
+pub fn CountAliveMonsInBattle(caseId: u8) -> u8 {
     let mut retVal: u8 = 0;
     match caseId {
         BATTLE_ALIVE_EXCEPT_ACTIVE => {
             for i in 0..(MAX_BATTLERS_COUNT as i32) {
                 if i != gActiveBattler.get() as i32
                     && gAbsentBattlerFlags.get() as u32
-                        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[i]
+                        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[i]
                         == 0
                 {
                     retVal += 1;
@@ -2155,7 +2519,7 @@ pub unsafe fn CountAliveMonsInBattle(caseId: u8) -> u8 {
             for i in 0..(MAX_BATTLERS_COUNT as i32) {
                 if GetBattlerSide(i as u8) == GetBattlerSide(gBattlerAttacker.get())
                     && gAbsentBattlerFlags.get() as u32
-                        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[i]
+                        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[i]
                         == 0
                 {
                     retVal += 1;
@@ -2166,7 +2530,7 @@ pub unsafe fn CountAliveMonsInBattle(caseId: u8) -> u8 {
             for i in 0..(MAX_BATTLERS_COUNT as i32) {
                 if GetBattlerSide(i as u8) == GetBattlerSide(gBattlerTarget.get())
                     && gAbsentBattlerFlags.get() as u32
-                        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[i]
+                        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[i]
                         == 0
                 {
                     retVal += 1;
@@ -2177,7 +2541,7 @@ pub unsafe fn CountAliveMonsInBattle(caseId: u8) -> u8 {
     }
     retVal
 }
-unsafe fn ShouldGetStatBadgeBoost(badgeFlag: u16, battler: u8) -> u8 {
+fn ShouldGetStatBadgeBoost(badgeFlag: u16, battler: u8) -> u8 {
     if gBattleTypeFlags.get() & 0x23f0902 != 0 {
         return FALSE;
     } else if GetBattlerSide(battler) != B_SIDE_PLAYER {
@@ -2196,7 +2560,7 @@ unsafe fn ShouldGetStatBadgeBoost(badgeFlag: u16, battler: u8) -> u8 {
         0
     }
 }
-pub unsafe fn GetDefaultMoveTarget(battler: u8) -> u8 {
+pub fn GetDefaultMoveTarget(battler: u8) -> u8 {
     let opposing: u8 = GetBattlerPosition(battler) & 1 ^ 1;
     if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE == 0 {
         return GetBattlerAtPosition(opposing);
@@ -2211,7 +2575,7 @@ pub unsafe fn GetDefaultMoveTarget(battler: u8) -> u8 {
         return GetBattlerAtPosition(position);
     } else {
         if gAbsentBattlerFlags.get() as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[opposing]
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[opposing]
             != 0
         {
             return GetBattlerAtPosition(opposing ^ 2);
@@ -2224,12 +2588,12 @@ pub unsafe fn GetDefaultMoveTarget(battler: u8) -> u8 {
         0
     }
 }
-pub unsafe fn GetMonGender(mon: *mut Pokemon) -> u8 {
-    GetBoxMonGender(&raw mut (*mon).r#box)
+pub fn GetMonGender(mon: &crate::global::Global<Pokemon>) -> u8 {
+    GetBoxMonGender(crate::gl!(&mon.r#box))
 }
-pub unsafe fn GetBoxMonGender(boxMon: *mut BoxPokemon) -> u8 {
-    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, null_mut()) as u16;
-    let personality: u32 = GetBoxMonData3(boxMon, MON_DATA_PERSONALITY, null_mut());
+pub fn GetBoxMonGender(boxMon: &crate::global::Global<BoxPokemon>) -> u8 {
+    let species: u16 = GetBoxMonData3(boxMon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetBoxMonData3(boxMon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
     match gSpeciesInfo[species].genderRatio {
         MON_MALE | MON_FEMALE | MON_GENDERLESS => {
             return gSpeciesInfo[species].genderRatio;
@@ -2246,7 +2610,7 @@ pub unsafe fn GetBoxMonGender(boxMon: *mut BoxPokemon) -> u8 {
         0
     }
 }
-pub unsafe fn GetGenderFromSpeciesAndPersonality(species: u16, personality: u32) -> u8 {
+pub fn GetGenderFromSpeciesAndPersonality(species: u16, personality: u32) -> u8 {
     match gSpeciesInfo[species].genderRatio {
         MON_MALE | MON_FEMALE | MON_GENDERLESS => {
             return gSpeciesInfo[species].genderRatio;
@@ -2264,18 +2628,19 @@ pub unsafe fn GetGenderFromSpeciesAndPersonality(species: u16, personality: u32)
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMultiuseSpriteTemplateToPokemon(speciesTag: u16, battlerPosition: u8) {
-    if !(*gMonSpritesGfxPtr.as_ptr()).is_null() {
+pub fn SetMultiuseSpriteTemplateToPokemon(speciesTag: u16, battlerPosition: u8) {
+    if !gMonSpritesGfxPtr.link().is_null() {
         crate::gl!(
-            gMultiuseSpriteTemplate = (*crate::gl!(gMonSpritesGfxPtr)).templates[battlerPosition]
+            gMultiuseSpriteTemplate =
+                crate::gl!((gMonSpritesGfxPtr.r()).templates[battlerPosition])
         );
-    } else if !(*sMonSpritesGfxManagers.as_ptr())[0].is_null() {
+    } else if !crate::gl!(sMonSpritesGfxManagers[0]).is_null() {
         crate::gl!(
             gMultiuseSpriteTemplate = *(*crate::gl!(sMonSpritesGfxManagers[0]))
                 .templates
                 .at(battlerPosition)
         );
-    } else if !(*sMonSpritesGfxManagers.as_ptr())[1].is_null() {
+    } else if !crate::gl!(sMonSpritesGfxManagers[1]).is_null() {
         crate::gl!(
             gMultiuseSpriteTemplate = *(*crate::gl!(sMonSpritesGfxManagers[1]))
                 .templates
@@ -2287,67 +2652,71 @@ pub unsafe fn SetMultiuseSpriteTemplateToPokemon(speciesTag: u16, battlerPositio
     crate::gl!(gMultiuseSpriteTemplate.paletteTag = speciesTag);
     if battlerPosition == B_POSITION_PLAYER_LEFT || battlerPosition == B_POSITION_PLAYER_RIGHT {
         crate::gl!(
-            gMultiuseSpriteTemplate.anims = (*(&raw const crate::data::data_tables::gAnims_MonPic)
-                .cast::<CArray<*mut AnimCmd, 0>>())
-            .as_ptr()
-            .cast_mut()
+            gMultiuseSpriteTemplate.anims = crate::global::Rom::of(
+                &(*crate::global::Rom::of(&crate::data::data_tables::gAnims_MonPic)
+                    .cast::<CArray<crate::global::Rom<AnimCmd>, 0>>()
+                    .whole())[0]
+            )
         );
     } else if speciesTag > SPECIES_SHINY_TAG {
         crate::gl!(
-            gMultiuseSpriteTemplate.anims =
-                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable).cast::<CArray<
-                    *mut *mut AnimCmd,
-                    0,
-                >>(
-                ))[speciesTag as i32 - SPECIES_SHINY_TAG as i32]
+            gMultiuseSpriteTemplate.anims = unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
+                    .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                    [speciesTag as i32 - SPECIES_SHINY_TAG as i32]
+            }
         );
     } else {
         crate::gl!(
-            gMultiuseSpriteTemplate.anims =
-                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable).cast::<CArray<
-                    *mut *mut AnimCmd,
-                    0,
-                >>(
-                ))[speciesTag]
+            gMultiuseSpriteTemplate.anims = unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
+                    .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                    [speciesTag]
+            }
         );
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMultiuseSpriteTemplateToTrainerBack(trainerPicId: u16, battlerPosition: u8) {
+pub fn SetMultiuseSpriteTemplateToTrainerBack(trainerPicId: u16, battlerPosition: u8) {
     crate::gl!(gMultiuseSpriteTemplate.paletteTag = trainerPicId);
     if battlerPosition == B_POSITION_PLAYER_LEFT || battlerPosition == B_POSITION_PLAYER_RIGHT {
         crate::gl!(gMultiuseSpriteTemplate = sTrainerBackSpriteTemplates[trainerPicId]);
         crate::gl!(
             gMultiuseSpriteTemplate.anims =
-                (*(&raw const crate::data::data_tables::gTrainerBackAnimsPtrTable).cast::<CArray<
-                    *mut *mut AnimCmd,
-                    0,
-                >>(
-                ))[trainerPicId]
+                unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(&raw const crate::data::data_tables::gTrainerBackAnimsPtrTable)
+                        .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                        [trainerPicId]
+                }
         );
     } else {
-        if !(*gMonSpritesGfxPtr.as_ptr()).is_null() {
+        if !gMonSpritesGfxPtr.link().is_null() {
             crate::gl!(
                 gMultiuseSpriteTemplate =
-                    (*crate::gl!(gMonSpritesGfxPtr)).templates[battlerPosition]
+                    crate::gl!((gMonSpritesGfxPtr.r()).templates[battlerPosition])
             );
         } else {
             crate::gl!(gMultiuseSpriteTemplate = gBattlerSpriteTemplates[battlerPosition]);
         }
         crate::gl!(
             gMultiuseSpriteTemplate.anims =
-                (*(&raw const crate::data::data_tables::gTrainerFrontAnimsPtrTable).cast::<CArray<
-                    *mut *mut AnimCmd,
-                    0,
-                >>(
-                ))[trainerPicId]
+                unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(&raw const crate::data::data_tables::gTrainerFrontAnimsPtrTable)
+                        .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                        [trainerPicId]
+                }
         );
     }
 }
-pub unsafe fn SetMultiuseSpriteTemplateToTrainerFront(trainerPicId: u16, battlerPosition: u8) {
-    if !(*gMonSpritesGfxPtr.as_ptr()).is_null() {
+pub fn SetMultiuseSpriteTemplateToTrainerFront(trainerPicId: u16, battlerPosition: u8) {
+    if !gMonSpritesGfxPtr.link().is_null() {
         crate::gl!(
-            gMultiuseSpriteTemplate = (*crate::gl!(gMonSpritesGfxPtr)).templates[battlerPosition]
+            gMultiuseSpriteTemplate =
+                crate::gl!((gMonSpritesGfxPtr.r()).templates[battlerPosition])
         );
     } else {
         crate::gl!(gMultiuseSpriteTemplate = gBattlerSpriteTemplates[battlerPosition]);
@@ -2355,55 +2724,80 @@ pub unsafe fn SetMultiuseSpriteTemplateToTrainerFront(trainerPicId: u16, battler
     crate::gl!(gMultiuseSpriteTemplate.paletteTag = trainerPicId);
     crate::gl!(
         gMultiuseSpriteTemplate.anims =
-            (*(&raw const crate::data::data_tables::gTrainerFrontAnimsPtrTable)
-                .cast::<CArray<*mut *mut AnimCmd, 0>>())[trainerPicId]
+            (*crate::global::Rom::of(&crate::data::data_tables::gTrainerFrontAnimsPtrTable)
+                .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                [trainerPicId]
     );
 }
-unsafe fn EncryptBoxMon(boxMon: *mut BoxPokemon) {
+fn EncryptBoxMon(boxMon: &crate::global::Global<BoxPokemon>) {
     for i in 0..12u32 {
-        (*boxMon).secure.raw[i] ^= (*boxMon).personality;
-        (*boxMon).secure.raw[i] ^= (*boxMon).otId;
+        crate::gl!(boxMon.secure.raw[i] ^= crate::gl!(boxMon.personality));
+        crate::gl!(boxMon.secure.raw[i] ^= crate::gl!(boxMon.otId));
     }
 }
-unsafe fn DecryptBoxMon(boxMon: *mut BoxPokemon) {
+fn DecryptBoxMon(boxMon: &crate::global::Global<BoxPokemon>) {
     for i in 0..12u32 {
-        (*boxMon).secure.raw[i] ^= (*boxMon).otId;
-        (*boxMon).secure.raw[i] ^= (*boxMon).personality;
+        crate::gl!(boxMon.secure.raw[i] ^= crate::gl!(boxMon.otId));
+        crate::gl!(boxMon.secure.raw[i] ^= crate::gl!(boxMon.personality));
     }
 }
-unsafe fn GetSubstruct(
-    boxMon: *mut BoxPokemon,
+fn GetSubstruct<'a>(
+    boxMon: &'a crate::global::Global<BoxPokemon>,
     personality: u32,
     substructType: u8,
-) -> *mut PokemonSubstruct {
-    let mut substruct: *mut PokemonSubstruct = null_mut();
+) -> crate::global::Loan<'a, PokemonSubstruct> {
+    let mut substruct: crate::global::Loan<'_, PokemonSubstruct> = crate::global::Link::NULL;
     'l1: {
         match personality % 24 {
             0 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs0;
@@ -2422,30 +2816,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             1 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs1;
@@ -2464,30 +2882,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             2 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs2;
@@ -2506,30 +2948,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             3 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs3;
@@ -2548,30 +3014,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             4 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs4;
@@ -2590,30 +3080,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             5 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs5;
@@ -2632,30 +3146,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             6 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs6.at(1);
@@ -2674,30 +3212,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             7 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs7.at(1);
@@ -2716,30 +3278,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             8 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs8.at(2);
@@ -2758,30 +3344,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             9 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs9.at(3);
@@ -2800,30 +3410,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             10 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs10.at(2);
@@ -2842,30 +3476,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             11 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs11.at(3);
@@ -2884,30 +3542,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             12 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs12.at(1);
@@ -2926,30 +3608,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             13 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs13.at(1);
@@ -2968,30 +3674,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             14 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs14.at(2);
@@ -3010,30 +3740,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             15 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs15.at(3);
@@ -3052,30 +3806,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             16 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs16.at(2);
@@ -3094,30 +3872,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             17 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs17.at(3);
@@ -3136,30 +3938,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             18 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs18.at(1);
@@ -3178,30 +4004,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             19 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs19.at(1);
@@ -3220,30 +4070,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             20 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs20.at(2);
@@ -3262,30 +4136,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             21 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs21.at(3);
@@ -3304,30 +4202,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             22 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs22.at(2);
@@ -3346,30 +4268,54 @@ unsafe fn GetSubstruct(
                 break 'l1;
             }
             23 => {
-                let substructs0: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs1: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs2: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs3: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs4: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs5: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs6: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs7: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs8: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs9: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs10: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs11: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs12: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs13: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs14: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs15: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs16: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs17: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs18: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs19: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs20: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs21: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs22: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
-                let substructs23: *mut PokemonSubstruct = (*boxMon).secure.substructs.as_mut_ptr();
+                let substructs0: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs1: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs2: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs3: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs4: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs5: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs6: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs7: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs8: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs9: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs10: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs11: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs12: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs13: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs14: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs15: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs16: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs17: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs18: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs19: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs20: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs21: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs22: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
+                let substructs23: crate::global::Loan<'_, PokemonSubstruct> =
+                    crate::global::Loan::to(crate::gl!(&boxMon.secure.substructs[0]));
                 match substructType {
                     0 => {
                         substruct = substructs23.at(3);
@@ -3393,148 +4339,161 @@ unsafe fn GetSubstruct(
     substruct
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMonData3(mon: *mut Pokemon, field: i32, data: *mut u8) -> u32 {
+pub fn GetMonData3(
+    mon: &crate::global::Global<Pokemon>,
+    field: i32,
+    data: crate::global::Loan<'_, u8>,
+) -> u32 {
     let mut ret: u32 = 0;
     match field {
         MON_DATA_STATUS => {
-            ret = (*mon).status;
+            ret = crate::gl!(mon.status);
         }
         MON_DATA_LEVEL => {
-            ret = (*mon).level as u32;
+            ret = crate::gl!(mon.level) as u32;
         }
         MON_DATA_HP => {
-            ret = (*mon).hp as u32;
+            ret = crate::gl!(mon.hp) as u32;
         }
         MON_DATA_MAX_HP => {
-            ret = (*mon).maxHP as u32;
+            ret = crate::gl!(mon.maxHP) as u32;
         }
         MON_DATA_ATK => {
             ret = GetDeoxysStat(mon, STAT_ATK as i32) as u32;
             if ret == 0 {
-                ret = (*mon).attack as u32;
+                ret = crate::gl!(mon.attack) as u32;
             }
         }
         MON_DATA_DEF => {
             ret = GetDeoxysStat(mon, STAT_DEF) as u32;
             if ret == 0 {
-                ret = (*mon).defense as u32;
+                ret = crate::gl!(mon.defense) as u32;
             }
         }
         MON_DATA_SPEED => {
             ret = GetDeoxysStat(mon, STAT_SPEED as i32) as u32;
             if ret == 0 {
-                ret = (*mon).speed as u32;
+                ret = crate::gl!(mon.speed) as u32;
             }
         }
         MON_DATA_SPATK => {
             ret = GetDeoxysStat(mon, STAT_SPATK as i32) as u32;
             if ret == 0 {
-                ret = (*mon).spAttack as u32;
+                ret = crate::gl!(mon.spAttack) as u32;
             }
         }
         MON_DATA_SPDEF => {
             ret = GetDeoxysStat(mon, STAT_SPDEF) as u32;
             if ret == 0 {
-                ret = (*mon).spDefense as u32;
+                ret = crate::gl!(mon.spDefense) as u32;
             }
         }
         MON_DATA_ATK2 => {
-            ret = (*mon).attack as u32;
+            ret = crate::gl!(mon.attack) as u32;
         }
         MON_DATA_DEF2 => {
-            ret = (*mon).defense as u32;
+            ret = crate::gl!(mon.defense) as u32;
         }
         MON_DATA_SPEED2 => {
-            ret = (*mon).speed as u32;
+            ret = crate::gl!(mon.speed) as u32;
         }
         MON_DATA_SPATK2 => {
-            ret = (*mon).spAttack as u32;
+            ret = crate::gl!(mon.spAttack) as u32;
         }
         MON_DATA_SPDEF2 => {
-            ret = (*mon).spDefense as u32;
+            ret = crate::gl!(mon.spDefense) as u32;
         }
         MON_DATA_MAIL => {
-            ret = (*mon).mail as u32;
+            ret = crate::gl!(mon.mail) as u32;
         }
         _ => {
-            ret = GetBoxMonData3(&raw mut (*mon).r#box, field, data);
+            ret = GetBoxMonData3(crate::gl!(&mon.r#box), field, data);
         }
     }
     ret
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMonData2(mon: *mut Pokemon, field: i32) -> u32 {
-    GetMonData3(mon, field, null_mut())
+pub fn GetMonData2(mon: &crate::global::Global<Pokemon>, field: i32) -> u32 {
+    GetMonData3(mon, field, crate::global::Link::NULL)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMonData(mon: *mut Pokemon, field: i32, dataArg: *mut c_void) {
-    let data: *mut u8 = dataArg as *mut u8;
+pub fn SetMonData(
+    mon: &crate::global::Global<Pokemon>,
+    field: i32,
+    dataArg: crate::global::Loan<'_, u8>,
+) {
+    let data: crate::global::Loan<'_, u8> = dataArg;
     match field {
         MON_DATA_STATUS => {
-            (*mon).status = *data as u32
-                + ((*data.at(1) as u32) << 8)
-                + ((*data.at(2) as u32) << 16)
-                + ((*data.at(3) as u32) << 24);
+            crate::gl!(
+                mon.status = *data as u32
+                    + ((*data.at(1) as u32) << 8)
+                    + ((*data.at(2) as u32) << 16)
+                    + ((*data.at(3) as u32) << 24)
+            );
         }
         MON_DATA_LEVEL => {
-            (*mon).level = *data;
+            crate::gl!(mon.level = *data);
         }
         MON_DATA_HP => {
-            (*mon).hp = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.hp = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_MAX_HP => {
-            (*mon).maxHP = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.maxHP = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_ATK => {
-            (*mon).attack = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.attack = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_DEF => {
-            (*mon).defense = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.defense = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_SPEED => {
-            (*mon).speed = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.speed = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_SPATK => {
-            (*mon).spAttack = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.spAttack = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_SPDEF => {
-            (*mon).spDefense = *data as u16 + ((*data.at(1) as u16) << 8);
+            crate::gl!(mon.spDefense = *data as u16 + ((*data.at(1) as u16) << 8));
         }
         MON_DATA_MAIL => {
-            (*mon).mail = *data;
+            crate::gl!(mon.mail = *data);
         }
         MON_DATA_SPECIES_OR_EGG => {}
         _ => {
-            SetBoxMonData(&raw mut (*mon).r#box, field, data as *mut c_void);
+            SetBoxMonData(crate::gl!(&mon.r#box), field, data.cast());
         }
     }
 }
-pub unsafe fn CopyMon(dest: *mut c_void, src: *mut c_void, size: u32) {
-    memcpy(dest as *mut u8, src as *mut u8, size);
+pub fn CopyMon(dest: crate::global::Loan<'_, u8>, src: crate::global::Loan<'_, u8>, size: u32) {
+    memcpy(dest.cast(), src.cast(), size);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GiveMonToPlayer(mon: *mut Pokemon) -> u8 {
+pub fn GiveMonToPlayer(mon: crate::global::Loan<'_, Pokemon>) -> u8 {
     SetMonData(
-        mon,
+        mon.r(),
         MON_DATA_OT_NAME,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])).cast(),
     );
     SetMonData(
-        mon,
+        mon.r(),
         MON_DATA_OT_GENDER,
-        &raw mut (*crate::gl!(gSaveBlock2Ptr)).playerGender as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerGender)).cast(),
     );
     SetMonData(
-        mon,
+        mon.r(),
         MON_DATA_OT_ID,
-        (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save2()).playerTrainerId[0]
+        ))
+        .cast(),
     );
     let mut i: i32 = 0;
     while i < PARTY_SIZE {
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) == SPECIES_NONE as u32
         {
             break;
@@ -3542,31 +4501,34 @@ pub unsafe fn GiveMonToPlayer(mon: *mut Pokemon) -> u8 {
         i += 1;
     }
     if i >= PARTY_SIZE {
-        return CopyMonToPC(mon);
+        return CopyMonToPC(mon.r());
     }
     CopyMon(
-        crate::gl!(&raw gPlayerParty[i]) as *mut c_void,
-        mon as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gPlayerParty[i])).cast(),
+        mon.cast(),
         100,
     );
     gPlayerPartyCount.set(i as u8 + 1);
     MON_GIVEN_TO_PARTY
 }
-unsafe fn CopyMonToPC(mon: *mut Pokemon) -> u8 {
+fn CopyMonToPC(mon: &crate::global::Global<Pokemon>) -> u8 {
     SetPCBoxToSendMon(VarGet(VAR_PC_BOX_TO_SEND_MON) as u8);
     let mut boxNo: i32 = StorageGetCurrentBox() as i32;
     loop {
         for boxPos in 0..IN_BOX_COUNT {
-            let checkingMon: *mut BoxPokemon = GetBoxedMonPtr(boxNo as u8, boxPos as u8);
-            if GetBoxMonData3(checkingMon, MON_DATA_SPECIES, null_mut()) == SPECIES_NONE as u32 {
+            let checkingMon: crate::global::Loan<'_, BoxPokemon> =
+                GetBoxedMonPtr(boxNo as u8, boxPos as u8);
+            if GetBoxMonData3(checkingMon.r(), MON_DATA_SPECIES, crate::global::Link::NULL)
+                == SPECIES_NONE as u32
+            {
                 MonRestorePP(mon);
                 CopyMon(
-                    checkingMon as *mut c_void,
-                    &raw mut (*mon).r#box as *mut c_void,
+                    checkingMon.cast(),
+                    crate::global::Loan::to(crate::gl!(&mon.r#box)).cast(),
                     80,
                 );
-                gSpecialVar_MonBoxId = boxNo as u16;
-                gSpecialVar_MonBoxPos = boxPos as u16;
+                gSpecialVar_MonBoxId.set(boxNo as u16);
+                gSpecialVar_MonBoxPos.set(boxPos as u16);
                 if GetPCBoxToSendMon() as i32 != boxNo {
                     FlagClear(FLAG_SHOWN_BOX_WAS_FULL_MESSAGE);
                 }
@@ -3585,32 +4547,32 @@ unsafe fn CopyMonToPC(mon: *mut Pokemon) -> u8 {
     MON_CANT_GIVE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CalculatePlayerPartyCount() -> u8 {
+pub fn CalculatePlayerPartyCount() -> u8 {
     gPlayerPartyCount.set(0);
     while gPlayerPartyCount.get() < PARTY_SIZE as u8
         && GetMonData3(
             {
                 let gl_i2 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i2])
+                crate::gl!(&gPlayerParty[gl_i2])
             },
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != SPECIES_NONE as u32
     {
         gPlayerPartyCount.set(gPlayerPartyCount.get() + (1));
     }
     gPlayerPartyCount.get()
 }
-pub unsafe fn CalculateEnemyPartyCount() -> u8 {
+pub fn CalculateEnemyPartyCount() -> u8 {
     gEnemyPartyCount.set(0);
     while gEnemyPartyCount.get() < PARTY_SIZE as u8
         && GetMonData3(
             {
                 let gl_i3 = gEnemyPartyCount.get();
-                crate::gl!(&raw gEnemyParty[gl_i3])
+                crate::gl!(&gEnemyParty[gl_i3])
             },
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != SPECIES_NONE as u32
     {
         gEnemyPartyCount.set(gEnemyPartyCount.get() + (1));
@@ -3618,7 +4580,7 @@ pub unsafe fn CalculateEnemyPartyCount() -> u8 {
     gEnemyPartyCount.get()
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMonsStateToDoubles() -> u8 {
+pub fn GetMonsStateToDoubles() -> u8 {
     let mut aliveCount: i32 = 0;
     CalculatePlayerPartyCount();
     if gPlayerPartyCount.get() == 1 {
@@ -3627,15 +4589,19 @@ pub unsafe fn GetMonsStateToDoubles() -> u8 {
     let mut i: i32 = 0;
     while i < gPlayerPartyCount.get() as i32 {
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES_OR_EGG,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != SPECIES_EGG
-            && GetMonData3(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HP, null_mut()) != 0
             && GetMonData3(
-                crate::gl!(&raw gPlayerParty[i]),
+                crate::gl!(&gPlayerParty[i]),
+                MON_DATA_HP,
+                crate::global::Link::NULL,
+            ) != 0
+            && GetMonData3(
+                crate::gl!(&gPlayerParty[i]),
                 MON_DATA_SPECIES_OR_EGG,
-                null_mut(),
+                crate::global::Link::NULL,
             ) != SPECIES_NONE as u32
         {
             aliveCount += 1;
@@ -3648,17 +4614,21 @@ pub unsafe fn GetMonsStateToDoubles() -> u8 {
         PLAYER_HAS_ONE_USABLE_MON
     }) as u8
 }
-pub unsafe fn GetMonsStateToDoubles_2() -> u8 {
+pub fn GetMonsStateToDoubles_2() -> u8 {
     let mut aliveCount: i32 = 0;
     for i in 0..PARTY_SIZE {
         let species: u32 = GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES_OR_EGG,
-            null_mut(),
+            crate::global::Link::NULL,
         );
         if species != SPECIES_EGG
             && species != SPECIES_NONE as u32
-            && GetMonData3(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HP, null_mut()) != 0
+            && GetMonData3(
+                crate::gl!(&gPlayerParty[i]),
+                MON_DATA_HP,
+                crate::global::Link::NULL,
+            ) != 0
         {
             aliveCount += 1;
         }
@@ -3680,85 +4650,117 @@ pub fn GetAbilityBySpecies(species: u16, abilityNum: u8) -> u8 {
     }
     gLastUsedAbility.get()
 }
-pub unsafe fn GetMonAbility(mon: *mut Pokemon) -> u8 {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let abilityNum: u8 = GetMonData3(mon, MON_DATA_ABILITY_NUM, null_mut()) as u8;
+pub fn GetMonAbility(mon: &crate::global::Global<Pokemon>) -> u8 {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let abilityNum: u8 = GetMonData3(mon, MON_DATA_ABILITY_NUM, crate::global::Link::NULL) as u8;
     GetAbilityBySpecies(species, abilityNum)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateSecretBaseEnemyParty(secretBaseRecord: *mut SecretBase) {
+pub fn CreateSecretBaseEnemyParty(secretBaseRecord: &crate::global::Global<SecretBase>) {
     let mut j: i32 = 0;
     ZeroEnemyPartyMons();
-    *(*crate::gl!(gBattleResources)).secretBase = *secretBaseRecord;
+    *crate::gl!((gBattleResources.r()).secretBase) = secretBaseRecord.get();
     for i in 0..PARTY_SIZE {
-        if (*(*crate::gl!(gBattleResources)).secretBase).party.species[i] != 0 {
+        if crate::gl!(
+            (crate::gl!((gBattleResources.r()).secretBase).r())
+                .party
+                .species[i]
+        ) != 0
+        {
             CreateMon(
-                crate::gl!(&raw gEnemyParty[i]),
-                (*(*crate::gl!(gBattleResources)).secretBase).party.species[i],
-                (*(*crate::gl!(gBattleResources)).secretBase).party.levels[i],
+                crate::gl!(&gEnemyParty[i]),
+                crate::gl!(
+                    (crate::gl!((gBattleResources.r()).secretBase).r())
+                        .party
+                        .species[i]
+                ),
+                crate::gl!(
+                    (crate::gl!((gBattleResources.r()).secretBase).r())
+                        .party
+                        .levels[i]
+                ),
                 15,
                 TRUE,
-                (*(*crate::gl!(gBattleResources)).secretBase)
-                    .party
-                    .personality[i],
+                crate::gl!(
+                    (crate::gl!((gBattleResources.r()).secretBase).r())
+                        .party
+                        .personality[i]
+                ),
                 OT_ID_RANDOM_NO_SHINY,
                 0,
             );
             SetMonData(
-                crate::gl!(&raw gEnemyParty[i]),
+                crate::gl!(&gEnemyParty[i]),
                 MON_DATA_HELD_ITEM,
-                &raw mut (*(*crate::gl!(gBattleResources)).secretBase)
-                    .party
-                    .heldItems[i] as *mut c_void,
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!((gBattleResources.r()).secretBase).r())
+                        .party
+                        .heldItems[i]
+                ))
+                .cast(),
             );
             j = 0;
             while j < NUM_STATS {
                 SetMonData(
-                    crate::gl!(&raw gEnemyParty[i]),
+                    crate::gl!(&gEnemyParty[i]),
                     MON_DATA_HP_EV + j,
-                    &raw mut (*(*crate::gl!(gBattleResources)).secretBase).party.EVs[i]
-                        as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!((gBattleResources.r()).secretBase).r())
+                            .party
+                            .EVs[i]
+                    ))
+                    .cast(),
                 );
                 j += 1;
             }
             for j in 0..MAX_MON_MOVES {
                 SetMonData(
-                    crate::gl!(&raw gEnemyParty[i]),
+                    crate::gl!(&gEnemyParty[i]),
                     MON_DATA_MOVE1 + j,
-                    &raw mut (*(*crate::gl!(gBattleResources)).secretBase).party.moves
-                        [i * MAX_MON_MOVES + j] as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!((gBattleResources.r()).secretBase).r())
+                            .party
+                            .moves[i * MAX_MON_MOVES + j]
+                    ))
+                    .cast(),
                 );
-                SetMonData(
-                    crate::gl!(&raw gEnemyParty[i]),
-                    MON_DATA_PP1 + j,
-                    (&raw const gBattleMoves[(*(*crate::gl!(gBattleResources)).secretBase)
-                        .party
-                        .moves[i * MAX_MON_MOVES + j]]
-                        .pp)
-                        .cast_mut() as *mut c_void,
-                );
+                SetMonData(crate::gl!(&gEnemyParty[i]), MON_DATA_PP1 + j, {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(
+                            ((&raw const gBattleMoves[crate::gl!(
+                                (crate::gl!((gBattleResources.r()).secretBase).r())
+                                    .party
+                                    .moves[i * MAX_MON_MOVES + j]
+                            )]
+                            .pp)
+                                .cast_mut() as *mut c_void)
+                                .cast(),
+                        )
+                    }
+                });
             }
         }
     }
 }
-pub unsafe fn GetSecretBaseTrainerPicIndex() -> u8 {
+pub fn GetSecretBaseTrainerPicIndex() -> u8 {
     let facilityClass: u8 = sSecretBaseFacilityClasses
-        [(*(*crate::gl!(gBattleResources)).secretBase).gender()]
-        [(*(*crate::gl!(gBattleResources)).secretBase).trainerId[0] as i32 % 5];
+        [crate::gl!((crate::gl!((gBattleResources.r()).secretBase).r()).gender())]
+        [crate::gl!((crate::gl!((gBattleResources.r()).secretBase).r()).trainerId[0]) as i32 % 5];
     gFacilityClassToPicIndex[facilityClass]
 }
-pub unsafe fn GetSecretBaseTrainerClass() -> u8 {
+pub fn GetSecretBaseTrainerClass() -> u8 {
     let facilityClass: u8 = sSecretBaseFacilityClasses
-        [(*(*crate::gl!(gBattleResources)).secretBase).gender()]
-        [(*(*crate::gl!(gBattleResources)).secretBase).trainerId[0] as i32 % 5];
+        [crate::gl!((crate::gl!((gBattleResources.r()).secretBase).r()).gender())]
+        [crate::gl!((crate::gl!((gBattleResources.r()).secretBase).r()).trainerId[0]) as i32 % 5];
     gFacilityClassToTrainerClass[facilityClass]
 }
-pub unsafe fn IsPlayerPartyAndPokemonStorageFull() -> u8 {
+pub fn IsPlayerPartyAndPokemonStorageFull() -> u8 {
     for i in 0..PARTY_SIZE {
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) == SPECIES_NONE as u32
         {
             return FALSE;
@@ -3766,7 +4768,7 @@ pub unsafe fn IsPlayerPartyAndPokemonStorageFull() -> u8 {
     }
     IsPokemonStorageFull()
 }
-pub unsafe fn IsPokemonStorageFull() -> u8 {
+pub fn IsPokemonStorageFull() -> u8 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonDataAt(i as u8, j as u8, MON_DATA_SPECIES) == SPECIES_NONE as u32 {
@@ -3776,15 +4778,17 @@ pub unsafe fn IsPokemonStorageFull() -> u8 {
     }
     TRUE
 }
-pub unsafe fn GetSpeciesName(name: *mut u8, species: u16) {
+pub fn GetSpeciesName(name: crate::global::Loan<'_, u8>, species: u16) {
     let mut i: i32 = 0;
     while i <= POKEMON_NAME_LENGTH as i32 {
         if species > NUM_SPECIES {
-            *name.at(i) = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[0][i];
+            *name.at(i) = (*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[0][i];
         } else {
-            *name.at(i) = (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species][i];
+            *name.at(i) = (*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species][i];
         }
         if *name.at(i) == EOS {
             break;
@@ -3794,7 +4798,7 @@ pub unsafe fn GetSpeciesName(name: *mut u8, species: u16) {
     *name.at(i) = EOS;
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CalculatePPWithBonus(r#move: u16, ppBonuses: u8, moveIndex: u8) -> u8 {
+pub fn CalculatePPWithBonus(r#move: u16, ppBonuses: u8, moveIndex: u8) -> u8 {
     let basePP: u8 = gBattleMoves[r#move].pp;
     basePP
         + (basePP as i32
@@ -3805,184 +4809,188 @@ pub unsafe fn CalculatePPWithBonus(r#move: u16, ppBonuses: u8, moveIndex: u8) ->
             )
             / 100) as u8
 }
-pub unsafe fn RemoveMonPPBonus(mon: *mut Pokemon, moveIndex: u8) {
-    let mut ppBonuses: u8 = GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut()) as u8;
+pub fn RemoveMonPPBonus(mon: &crate::global::Global<Pokemon>, moveIndex: u8) {
+    let mut ppBonuses: u8 = GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u8;
     ppBonuses &= gPPUpClearMask[moveIndex];
-    SetMonData(mon, MON_DATA_PP_BONUSES, &raw mut ppBonuses as *mut c_void);
+    SetMonData(
+        mon,
+        MON_DATA_PP_BONUSES,
+        crate::global::Loan::of(&mut ppBonuses).cast(),
+    );
 }
-pub unsafe fn RemoveBattleMonPPBonus(mon: *mut BattlePokemon, moveIndex: u8) {
-    (*mon).ppBonuses &= gPPUpClearMask[moveIndex];
+pub fn RemoveBattleMonPPBonus(mon: &crate::global::Global<BattlePokemon>, moveIndex: u8) {
+    crate::gl!(mon.ppBonuses &= gPPUpClearMask[moveIndex]);
 }
-pub unsafe fn CopyPlayerPartyMonToBattleData(battler: u8, partyIndex: u8) {
+pub fn CopyPlayerPartyMonToBattleData(battler: u8, partyIndex: u8) {
     let mut nickname: CArray<u8, 20> = zeroed();
     crate::gl!(
         gBattleMons[battler].species = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].item = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_HELD_ITEM,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
     let mut i: i32 = 0;
     while i < MAX_MON_MOVES {
         crate::gl!(
             gBattleMons[battler].moves[i] = GetMonData3(
-                crate::gl!(&raw gPlayerParty[partyIndex]),
+                crate::gl!(&gPlayerParty[partyIndex]),
                 MON_DATA_MOVE1 + i,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16
         );
         crate::gl!(
             gBattleMons[battler].pp[i] = GetMonData3(
-                crate::gl!(&raw gPlayerParty[partyIndex]),
+                crate::gl!(&gPlayerParty[partyIndex]),
                 MON_DATA_PP1 + i,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u8
         );
         i += 1;
     }
     crate::gl!(
         gBattleMons[battler].ppBonuses = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_PP_BONUSES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u8
     );
     crate::gl!(
         gBattleMons[battler].friendship = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_FRIENDSHIP,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u8
     );
     crate::gl!(
         gBattleMons[battler].experience = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_EXP,
-            null_mut()
+            crate::global::Link::NULL
         )
     );
-    (*gBattleMons.as_ptr())[battler].set_hpIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+    crate::gl!(gBattleMons[battler].set_hpIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_HP_IV,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_attackIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_attackIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_ATK_IV,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_defenseIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_defenseIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_DEF_IV,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_speedIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_speedIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_SPEED_IV,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_spAttackIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_spAttackIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_SPATK_IV,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_spDefenseIV(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_spDefenseIV(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_SPDEF_IV,
-        null_mut(),
-    ));
+        crate::global::Link::NULL,
+    )));
     crate::gl!(
         gBattleMons[battler].personality = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_PERSONALITY,
-            null_mut(),
+            crate::global::Link::NULL,
         )
     );
     crate::gl!(
         gBattleMons[battler].status1 = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_STATUS,
-            null_mut(),
+            crate::global::Link::NULL,
         )
     );
     crate::gl!(
         gBattleMons[battler].level = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_LEVEL,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u8
     );
     crate::gl!(
         gBattleMons[battler].hp = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_HP,
-            null_mut()
+            crate::global::Link::NULL
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].maxHP = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_MAX_HP,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].attack = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_ATK,
-            null_mut()
+            crate::global::Link::NULL
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].defense = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_DEF,
-            null_mut()
+            crate::global::Link::NULL
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].speed = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_SPEED,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].spAttack = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_SPATK,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
     crate::gl!(
         gBattleMons[battler].spDefense = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_SPDEF,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16
     );
-    (*gBattleMons.as_ptr())[battler].set_isEgg(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+    crate::gl!(gBattleMons[battler].set_isEgg(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_IS_EGG,
-        null_mut(),
-    ));
-    (*gBattleMons.as_ptr())[battler].set_abilityNum(GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::global::Link::NULL,
+    )));
+    crate::gl!(gBattleMons[battler].set_abilityNum(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_ABILITY_NUM,
-        null_mut(),
-    ));
+        crate::global::Link::NULL,
+    )));
     crate::gl!(
         gBattleMons[battler].otId = GetMonData3(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_OT_ID,
-            null_mut(),
+            crate::global::Link::NULL,
         )
     );
     crate::gl!(
@@ -3996,25 +5004,26 @@ pub unsafe fn CopyPlayerPartyMonToBattleData(battler: u8, partyIndex: u8) {
     crate::gl!(
         gBattleMons[battler].ability = GetAbilityBySpecies(
             crate::gl!(gBattleMons[battler].species),
-            (*gBattleMons.as_ptr())[battler].abilityNum() as u8,
+            crate::gl!(gBattleMons[battler].abilityNum()) as u8,
         )
     );
     GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_NICKNAME,
-        nickname.as_mut_ptr(),
+        crate::global::Loan::items(&mut nickname),
     );
     StringCopy_Nickname(
-        (*gBattleMons.as_ptr())[battler].nickname.as_mut_ptr(),
-        nickname.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gBattleMons[battler].nickname[0])),
+        crate::global::Loan::items(&mut nickname).rom(),
     );
     GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_OT_NAME,
-        (*gBattleMons.as_ptr())[battler].otName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gBattleMons[battler].otName[0])),
     );
-    let hpSwitchout: *mut u16 =
-        &raw mut (*crate::gl!(gBattleStruct)).hpOnSwitchout[GetBattlerSide(battler)];
+    let mut hpSwitchout: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+        &(gBattleStruct.r()).hpOnSwitchout[GetBattlerSide(battler)]
+    ));
     *hpSwitchout = crate::gl!(gBattleMons[battler].hp);
     for i in 0..NUM_BATTLE_STATS {
         crate::gl!(gBattleMons[battler].statStages[i] = DEFAULT_STAT_STAGE);
@@ -4023,16 +5032,16 @@ pub unsafe fn CopyPlayerPartyMonToBattleData(battler: u8, partyIndex: u8) {
     UpdateSentPokesToOpponentValue(battler);
     ClearTemporarySpeciesSpriteData(battler, FALSE);
 }
-pub unsafe fn ExecuteTableBasedItemEffect(
-    mon: *mut Pokemon,
+pub fn ExecuteTableBasedItemEffect(
+    mon: &crate::global::Global<Pokemon>,
     item: u16,
     partyIndex: u8,
     moveIndex: u8,
 ) -> u8 {
     PokemonUseItemEffects(mon, item, partyIndex, moveIndex, FALSE)
 }
-pub unsafe fn PokemonUseItemEffects(
-    mon: *mut Pokemon,
+pub fn PokemonUseItemEffects(
+    mon: &crate::global::Global<Pokemon>,
     item: u16,
     partyIndex: u8,
     moveIndex: u8,
@@ -4043,7 +5052,7 @@ pub unsafe fn PokemonUseItemEffects(
     let mut friendship: i32 = 0;
     let mut i: i32 = 0;
     let mut retVal: u8 = TRUE;
-    let mut itemEffect: *mut u8 = null_mut();
+    let mut itemEffect: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut itemEffectParam: u8 = ITEM_EFFECT_ARG_START;
     let mut temp1: u32 = 0;
     let mut temp2: u32 = 0;
@@ -4054,21 +5063,21 @@ pub unsafe fn PokemonUseItemEffects(
     let mut effectFlags: u8 = 0;
     let mut evChange: i8 = 0;
     let mut evCount: u16 = 0;
-    let heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, null_mut()) as u16;
+    let heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, crate::global::Link::NULL) as u16;
     if heldItem == ITEM_ENIGMA_BERRY {
-        if (*gMain.as_ptr()).inBattle() != 0 {
+        if crate::gl!(gMain.inBattle()) != 0 {
             holdEffect = {
                 let gl_i0 = gBattlerInMenuId.get();
                 crate::gl!(gEnigmaBerries[gl_i0].holdEffect)
             };
         } else {
-            holdEffect = (*crate::gl!(gSaveBlock1Ptr)).enigmaBerry.holdEffect;
+            holdEffect = crate::gl!((crate::save_blocks::save1()).enigmaBerry.holdEffect);
         }
     } else {
         holdEffect = GetItemHoldEffect(heldItem);
     }
     gPotentialItemEffectBattler.set(gBattlerInMenuId.get());
-    if (*gMain.as_ptr()).inBattle() != 0 {
+    if crate::gl!(gMain.inBattle()) != 0 {
         gActiveBattler.set(gBattlerInMenuId.get());
         i = (GetBattlerSide(gActiveBattler.get()) != B_SIDE_PLAYER) as i32;
         while i < gBattlersCount.get() as i32 {
@@ -4089,15 +5098,14 @@ pub unsafe fn PokemonUseItemEffects(
         return TRUE;
     }
     if item == ITEM_ENIGMA_BERRY {
-        if (*gMain.as_ptr()).inBattle() != 0 {
-            itemEffect = (*gEnigmaBerries.as_ptr())[gActiveBattler.get()]
-                .itemEffect
-                .as_mut_ptr();
+        if crate::gl!(gMain.inBattle()) != 0 {
+            itemEffect = crate::global::Loan::to(crate::gl!(
+                &gEnigmaBerries[gActiveBattler.get()].itemEffect[0]
+            ));
         } else {
-            itemEffect = (*crate::gl!(gSaveBlock1Ptr))
-                .enigmaBerry
-                .itemEffect
-                .as_mut_ptr();
+            itemEffect = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).enigmaBerry.itemEffect[0]
+            ));
         }
     } else {
         itemEffect = gItemEffectTable[item as i32 - ITEM_POTION];
@@ -4106,7 +5114,7 @@ pub unsafe fn PokemonUseItemEffects(
         match i {
             0 => {
                 if *itemEffect.at(i) as i32 & ITEM0_INFATUATION != 0
-                    && (*gMain.as_ptr()).inBattle() != 0
+                    && crate::gl!(gMain.inBattle()) != 0
                     && battler != MAX_BATTLERS_COUNT
                     && crate::gl!(gBattleMons[battler].status2) & STATUS2_INFATUATION != 0
                 {
@@ -4270,12 +5278,16 @@ pub unsafe fn PokemonUseItemEffects(
                     retVal = FALSE;
                 }
                 if *itemEffect.at(i) as i32 & ITEM3_LEVEL_UP != 0
-                    && GetMonData3(mon, MON_DATA_LEVEL, null_mut()) != MAX_LEVEL
+                    && GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) != MAX_LEVEL
                 {
-                    dataUnsigned = gExperienceTables
-                        [gSpeciesInfo[GetMonData3(mon, MON_DATA_SPECIES, null_mut())].growthRate]
-                        [GetMonData3(mon, MON_DATA_LEVEL, null_mut()) + 1];
-                    SetMonData(mon, MON_DATA_EXP, &raw mut dataUnsigned as *mut c_void);
+                    dataUnsigned = gExperienceTables[gSpeciesInfo
+                        [GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL)]
+                    .growthRate][GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) + 1];
+                    SetMonData(
+                        mon,
+                        MON_DATA_EXP,
+                        crate::global::Loan::of(&mut dataUnsigned).cast(),
+                    );
                     CalculateMonStats(mon);
                     retVal = FALSE;
                 }
@@ -4308,7 +5320,7 @@ pub unsafe fn PokemonUseItemEffects(
                     retVal = FALSE;
                 }
                 if *itemEffect.at(i) as i32 & ITEM3_CONFUSION != 0
-                    && (*gMain.as_ptr()).inBattle() != 0
+                    && crate::gl!(gMain.inBattle()) != 0
                     && battler != MAX_BATTLERS_COUNT
                     && crate::gl!(gBattleMons[battler].status2) & STATUS2_CONFUSION != 0
                 {
@@ -4321,35 +5333,47 @@ pub unsafe fn PokemonUseItemEffects(
                 if effectFlags as i32 & ITEM4_PP_UP != 0 {
                     effectFlags &= 223;
                     dataUnsigned = shr_u32(
-                        GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut())
+                        GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL)
                             & gPPUpGetMask[moveIndex] as u32,
                         moveIndex as u32 * 2,
                     );
                     temp1 = CalculatePPWithBonus(
-                        GetMonData3(mon, MON_DATA_MOVE1 + moveIndex as i32, null_mut()) as u16,
-                        GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut()) as u8,
+                        GetMonData3(
+                            mon,
+                            MON_DATA_MOVE1 + moveIndex as i32,
+                            crate::global::Link::NULL,
+                        ) as u16,
+                        GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u8,
                         moveIndex,
                     ) as u32;
                     if dataUnsigned <= 2 && temp1 > 4 {
-                        dataUnsigned = GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut())
-                            + gPPUpAddValues[moveIndex] as u32;
+                        dataUnsigned =
+                            GetMonData3(mon, MON_DATA_PP_BONUSES, crate::global::Link::NULL)
+                                + gPPUpAddValues[moveIndex] as u32;
                         SetMonData(
                             mon,
                             MON_DATA_PP_BONUSES,
-                            &raw mut dataUnsigned as *mut c_void,
+                            crate::global::Loan::of(&mut dataUnsigned).cast(),
                         );
                         dataUnsigned = CalculatePPWithBonus(
-                            GetMonData3(mon, MON_DATA_MOVE1 + moveIndex as i32, null_mut()) as u16,
+                            GetMonData3(
+                                mon,
+                                MON_DATA_MOVE1 + moveIndex as i32,
+                                crate::global::Link::NULL,
+                            ) as u16,
                             dataUnsigned as u8,
                             moveIndex,
                         ) as u32
                             - temp1;
-                        dataUnsigned +=
-                            GetMonData3(mon, MON_DATA_PP1 + moveIndex as i32, null_mut());
+                        dataUnsigned += GetMonData3(
+                            mon,
+                            MON_DATA_PP1 + moveIndex as i32,
+                            crate::global::Link::NULL,
+                        );
                         SetMonData(
                             mon,
                             MON_DATA_PP1 + moveIndex as i32,
-                            &raw mut dataUnsigned as *mut c_void,
+                            crate::global::Loan::of(&mut dataUnsigned).cast(),
                         );
                         retVal = FALSE;
                     }
@@ -4365,7 +5389,7 @@ pub unsafe fn PokemonUseItemEffects(
                                     dataSigned = GetMonData3(
                                         mon,
                                         sGetMonDataEVConstants[temp1] as i32,
-                                        null_mut(),
+                                        crate::global::Link::NULL,
                                     ) as i32;
                                     evChange = temp2 as i8;
                                     if evChange > 0 {
@@ -4401,7 +5425,7 @@ pub unsafe fn PokemonUseItemEffects(
                                     SetMonData(
                                         mon,
                                         sGetMonDataEVConstants[temp1] as i32,
-                                        &raw mut dataSigned as *mut c_void,
+                                        crate::global::Loan::of(&mut dataSigned).cast(),
                                     );
                                     CalculateMonStats(mon);
                                     itemEffectParam += 1;
@@ -4409,11 +5433,13 @@ pub unsafe fn PokemonUseItemEffects(
                                 }
                                 2 => {
                                     if effectFlags as i32 & 16 != 0 {
-                                        if GetMonData3(mon, MON_DATA_HP, null_mut()) != 0 {
+                                        if GetMonData3(mon, MON_DATA_HP, crate::global::Link::NULL)
+                                            != 0
+                                        {
                                             itemEffectParam += 1;
                                             break 'l5;
                                         }
-                                        if (*gMain.as_ptr()).inBattle() != 0 {
+                                        if crate::gl!(gMain.inBattle()) != 0 {
                                             if battler != MAX_BATTLERS_COUNT {
                                                 gAbsentBattlerFlags.set(
                                                     gAbsentBattlerFlags.get()
@@ -4450,7 +5476,9 @@ pub unsafe fn PokemonUseItemEffects(
                                             }
                                         }
                                     } else {
-                                        if GetMonData3(mon, MON_DATA_HP, null_mut()) == 0 {
+                                        if GetMonData3(mon, MON_DATA_HP, crate::global::Link::NULL)
+                                            == 0
+                                        {
                                             itemEffectParam += 1;
                                             break 'l5;
                                         }
@@ -4462,13 +5490,22 @@ pub unsafe fn PokemonUseItemEffects(
                                     }) as u32;
                                     match dataUnsigned {
                                         255 => {
-                                            dataUnsigned =
-                                                GetMonData3(mon, MON_DATA_MAX_HP, null_mut())
-                                                    - GetMonData3(mon, MON_DATA_HP, null_mut());
+                                            dataUnsigned = GetMonData3(
+                                                mon,
+                                                MON_DATA_MAX_HP,
+                                                crate::global::Link::NULL,
+                                            ) - GetMonData3(
+                                                mon,
+                                                MON_DATA_HP,
+                                                crate::global::Link::NULL,
+                                            );
                                         }
                                         254 => {
-                                            dataUnsigned =
-                                                GetMonData3(mon, MON_DATA_MAX_HP, null_mut()) / 2;
+                                            dataUnsigned = GetMonData3(
+                                                mon,
+                                                MON_DATA_MAX_HP,
+                                                crate::global::Link::NULL,
+                                            ) / 2;
                                             if dataUnsigned == 0 {
                                                 dataUnsigned = 1;
                                             }
@@ -4479,24 +5516,34 @@ pub unsafe fn PokemonUseItemEffects(
                                         }
                                         _ => {}
                                     }
-                                    if GetMonData3(mon, MON_DATA_MAX_HP, null_mut())
-                                        != GetMonData3(mon, MON_DATA_HP, null_mut())
+                                    if GetMonData3(mon, MON_DATA_MAX_HP, crate::global::Link::NULL)
+                                        != GetMonData3(mon, MON_DATA_HP, crate::global::Link::NULL)
                                     {
                                         if usedByAI == 0 {
-                                            dataUnsigned +=
-                                                GetMonData3(mon, MON_DATA_HP, null_mut());
+                                            dataUnsigned += GetMonData3(
+                                                mon,
+                                                MON_DATA_HP,
+                                                crate::global::Link::NULL,
+                                            );
                                             if dataUnsigned
-                                                > GetMonData3(mon, MON_DATA_MAX_HP, null_mut())
+                                                > GetMonData3(
+                                                    mon,
+                                                    MON_DATA_MAX_HP,
+                                                    crate::global::Link::NULL,
+                                                )
                                             {
-                                                dataUnsigned =
-                                                    GetMonData3(mon, MON_DATA_MAX_HP, null_mut());
+                                                dataUnsigned = GetMonData3(
+                                                    mon,
+                                                    MON_DATA_MAX_HP,
+                                                    crate::global::Link::NULL,
+                                                );
                                             }
                                             SetMonData(
                                                 mon,
                                                 MON_DATA_HP,
-                                                &raw mut dataUnsigned as *mut c_void,
+                                                crate::global::Loan::of(&mut dataUnsigned).cast(),
                                             );
-                                            if (*gMain.as_ptr()).inBattle() != 0
+                                            if crate::gl!(gMain.inBattle()) != 0
                                                 && battler != MAX_BATTLERS_COUNT
                                             {
                                                 crate::gl!(
@@ -4508,9 +5555,11 @@ pub unsafe fn PokemonUseItemEffects(
                                                 {
                                                     crate::gl!(
                                                         gBattleResults.numHealingItemsUsed =
-                                                            (*gBattleResults.as_ptr())
-                                                                .numHealingItemsUsed
-                                                                .saturating_add(1)
+                                                            crate::gl!(
+                                                                (gBattleResults)
+                                                                    .numHealingItemsUsed
+                                                            )
+                                                            .saturating_add(1)
                                                     );
                                                     temp2 = gActiveBattler.get() as u32;
                                                     gActiveBattler.set(battler);
@@ -4539,12 +5588,12 @@ pub unsafe fn PokemonUseItemEffects(
                                             dataUnsigned = GetMonData3(
                                                 mon,
                                                 MON_DATA_PP1 + temp2 as i32,
-                                                null_mut(),
+                                                crate::global::Link::NULL,
                                             );
                                             let mut r#move: u16 = GetMonData3(
                                                 mon,
                                                 MON_DATA_MOVE1 + temp2 as i32,
-                                                null_mut(),
+                                                crate::global::Link::NULL,
                                             )
                                                 as u16;
                                             if dataUnsigned
@@ -4553,7 +5602,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                     GetMonData3(
                                                         mon,
                                                         MON_DATA_PP_BONUSES,
-                                                        null_mut(),
+                                                        crate::global::Link::NULL,
                                                     )
                                                         as u8,
                                                     temp2 as u8,
@@ -4565,7 +5614,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                 r#move = GetMonData3(
                                                     mon,
                                                     MON_DATA_MOVE1 + temp2 as i32,
-                                                    null_mut(),
+                                                    crate::global::Link::NULL,
                                                 )
                                                     as u16;
                                                 if dataUnsigned
@@ -4574,7 +5623,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                         GetMonData3(
                                                             mon,
                                                             MON_DATA_PP_BONUSES,
-                                                            null_mut(),
+                                                            crate::global::Link::NULL,
                                                         )
                                                             as u8,
                                                         temp2 as u8,
@@ -4584,7 +5633,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                     r#move = GetMonData3(
                                                         mon,
                                                         MON_DATA_MOVE1 + temp2 as i32,
-                                                        null_mut(),
+                                                        crate::global::Link::NULL,
                                                     )
                                                         as u16;
                                                     dataUnsigned = CalculatePPWithBonus(
@@ -4592,7 +5641,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                         GetMonData3(
                                                             mon,
                                                             MON_DATA_PP_BONUSES,
-                                                            null_mut(),
+                                                            crate::global::Link::NULL,
                                                         )
                                                             as u8,
                                                         temp2 as u8,
@@ -4602,18 +5651,22 @@ pub unsafe fn PokemonUseItemEffects(
                                                 SetMonData(
                                                     mon,
                                                     MON_DATA_PP1 + temp2 as i32,
-                                                    &raw mut dataUnsigned as *mut c_void,
+                                                    crate::global::Loan::of(&mut dataUnsigned)
+                                                        .cast(),
                                                 );
-                                                if (*gMain.as_ptr()).inBattle() != 0
+                                                if crate::gl!(gMain.inBattle()) != 0
                                                     && battler != MAX_BATTLERS_COUNT
                                                     && (crate::gl!(gBattleMons[battler].status2)
                                                         & 0x200000
                                                         == 0
-                                                        && (*gDisableStructs.as_ptr())[battler]
-                                                            .mimickedMoves()
+                                                        && crate::gl!(
+                                                            gDisableStructs[battler]
+                                                                .mimickedMoves()
+                                                        )
                                                             as u32
-                                                            & (*(&raw const crate::util::gBitTable)
-                                                                .cast::<CArray<u32, 0>>())[temp2]
+                                                            & (*crate::c::view::<CArray<u32, 0>, _>(
+                                                                &crate::util::gBitTable,
+                                                            ))[temp2]
                                                             == 0)
                                                 {
                                                     crate::gl!(
@@ -4630,18 +5683,22 @@ pub unsafe fn PokemonUseItemEffects(
                                         dataUnsigned = GetMonData3(
                                             mon,
                                             MON_DATA_PP1 + moveIndex as i32,
-                                            null_mut(),
+                                            crate::global::Link::NULL,
                                         );
                                         let mut r#move: u16 = GetMonData3(
                                             mon,
                                             MON_DATA_MOVE1 + moveIndex as i32,
-                                            null_mut(),
+                                            crate::global::Link::NULL,
                                         )
                                             as u16;
                                         if dataUnsigned
                                             != CalculatePPWithBonus(
                                                 r#move,
-                                                GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut())
+                                                GetMonData3(
+                                                    mon,
+                                                    MON_DATA_PP_BONUSES,
+                                                    crate::global::Link::NULL,
+                                                )
                                                     as u8,
                                                 moveIndex,
                                             ) as u32
@@ -4655,7 +5712,7 @@ pub unsafe fn PokemonUseItemEffects(
                                             r#move = GetMonData3(
                                                 mon,
                                                 MON_DATA_MOVE1 + moveIndex as i32,
-                                                null_mut(),
+                                                crate::global::Link::NULL,
                                             )
                                                 as u16;
                                             if dataUnsigned
@@ -4664,7 +5721,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                     GetMonData3(
                                                         mon,
                                                         MON_DATA_PP_BONUSES,
-                                                        null_mut(),
+                                                        crate::global::Link::NULL,
                                                     )
                                                         as u8,
                                                     moveIndex,
@@ -4674,7 +5731,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                 r#move = GetMonData3(
                                                     mon,
                                                     MON_DATA_MOVE1 + moveIndex as i32,
-                                                    null_mut(),
+                                                    crate::global::Link::NULL,
                                                 )
                                                     as u16;
                                                 dataUnsigned = CalculatePPWithBonus(
@@ -4682,7 +5739,7 @@ pub unsafe fn PokemonUseItemEffects(
                                                     GetMonData3(
                                                         mon,
                                                         MON_DATA_PP_BONUSES,
-                                                        null_mut(),
+                                                        crate::global::Link::NULL,
                                                     )
                                                         as u8,
                                                     moveIndex,
@@ -4692,18 +5749,20 @@ pub unsafe fn PokemonUseItemEffects(
                                             SetMonData(
                                                 mon,
                                                 MON_DATA_PP1 + moveIndex as i32,
-                                                &raw mut dataUnsigned as *mut c_void,
+                                                crate::global::Loan::of(&mut dataUnsigned).cast(),
                                             );
-                                            if (*gMain.as_ptr()).inBattle() != 0
+                                            if crate::gl!(gMain.inBattle()) != 0
                                                 && battler != MAX_BATTLERS_COUNT
                                                 && (crate::gl!(gBattleMons[battler].status2)
                                                     & 0x200000
                                                     == 0
-                                                    && (*gDisableStructs.as_ptr())[battler]
-                                                        .mimickedMoves()
+                                                    && crate::gl!(
+                                                        gDisableStructs[battler].mimickedMoves()
+                                                    )
                                                         as u32
-                                                        & (*(&raw const crate::util::gBitTable)
-                                                            .cast::<CArray<u32, 0>>())[moveIndex]
+                                                        & (*crate::c::view::<CArray<u32, 0>, _>(
+                                                            &crate::util::gBitTable,
+                                                        ))[moveIndex]
                                                         == 0)
                                             {
                                                 crate::gl!(
@@ -4744,7 +5803,7 @@ pub unsafe fn PokemonUseItemEffects(
                                     dataSigned = GetMonData3(
                                         mon,
                                         sGetMonDataEVConstants[temp1 + 2] as i32,
-                                        null_mut(),
+                                        crate::global::Link::NULL,
                                     ) as i32;
                                     evChange = temp2 as i8;
                                     if evChange > 0 {
@@ -4780,7 +5839,7 @@ pub unsafe fn PokemonUseItemEffects(
                                     SetMonData(
                                         mon,
                                         sGetMonDataEVConstants[temp1 + 2] as i32,
-                                        &raw mut dataSigned as *mut c_void,
+                                        crate::global::Loan::of(&mut dataSigned).cast(),
                                     );
                                     CalculateMonStats(mon);
                                     retVal = FALSE;
@@ -4788,34 +5847,44 @@ pub unsafe fn PokemonUseItemEffects(
                                 }
                                 4 => {
                                     dataUnsigned = shr_u32(
-                                        GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut())
-                                            & gPPUpGetMask[moveIndex] as u32,
+                                        GetMonData3(
+                                            mon,
+                                            MON_DATA_PP_BONUSES,
+                                            crate::global::Link::NULL,
+                                        ) & gPPUpGetMask[moveIndex] as u32,
                                         moveIndex as u32 * 2,
                                     );
                                     temp2 = CalculatePPWithBonus(
                                         GetMonData3(
                                             mon,
                                             MON_DATA_MOVE1 + moveIndex as i32,
-                                            null_mut(),
+                                            crate::global::Link::NULL,
                                         ) as u16,
-                                        GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut()) as u8,
+                                        GetMonData3(
+                                            mon,
+                                            MON_DATA_PP_BONUSES,
+                                            crate::global::Link::NULL,
+                                        ) as u8,
                                         moveIndex,
                                     ) as u32;
                                     if dataUnsigned < 3 && temp2 >= 5 {
-                                        dataUnsigned =
-                                            GetMonData3(mon, MON_DATA_PP_BONUSES, null_mut());
+                                        dataUnsigned = GetMonData3(
+                                            mon,
+                                            MON_DATA_PP_BONUSES,
+                                            crate::global::Link::NULL,
+                                        );
                                         dataUnsigned &= gPPUpClearMask[moveIndex] as u32;
                                         dataUnsigned += gPPUpAddValues[moveIndex] as u32 * 3;
                                         SetMonData(
                                             mon,
                                             MON_DATA_PP_BONUSES,
-                                            &raw mut dataUnsigned as *mut c_void,
+                                            crate::global::Loan::of(&mut dataUnsigned).cast(),
                                         );
                                         dataUnsigned = CalculatePPWithBonus(
                                             GetMonData3(
                                                 mon,
                                                 MON_DATA_MOVE1 + moveIndex as i32,
-                                                null_mut(),
+                                                crate::global::Link::NULL,
                                             ) as u16,
                                             dataUnsigned as u8,
                                             moveIndex,
@@ -4825,39 +5894,52 @@ pub unsafe fn PokemonUseItemEffects(
                                         dataUnsigned += GetMonData3(
                                             mon,
                                             MON_DATA_PP1 + moveIndex as i32,
-                                            null_mut(),
+                                            crate::global::Link::NULL,
                                         );
                                         SetMonData(
                                             mon,
                                             MON_DATA_PP1 + moveIndex as i32,
-                                            &raw mut dataUnsigned as *mut c_void,
+                                            crate::global::Loan::of(&mut dataUnsigned).cast(),
                                         );
                                         retVal = FALSE;
                                     }
                                 }
                                 5 => {
-                                    if GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) < 100
+                                    if GetMonData3(
+                                        mon,
+                                        MON_DATA_FRIENDSHIP,
+                                        crate::global::Link::NULL,
+                                    ) < 100
                                         && (retVal == 0 || friendshipOnly != 0)
                                         && ShouldSkipFriendshipChange() == 0
                                         && friendshipChange == 0
                                     {
                                         friendshipChange = *itemEffect.at(itemEffectParam) as i8;
-                                        friendship =
-                                            GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut())
-                                                as i32;
+                                        friendship = GetMonData3(
+                                            mon,
+                                            MON_DATA_FRIENDSHIP,
+                                            crate::global::Link::NULL,
+                                        )
+                                            as i32;
                                         if friendshipChange > 0 && holdEffect == 27 {
                                             friendship += 150 * friendshipChange as i32 / 100;
                                         } else {
                                             friendship += friendshipChange as i32;
                                         }
                                         if friendshipChange > 0 {
-                                            if GetMonData3(mon, MON_DATA_POKEBALL, null_mut())
-                                                == ITEM_LUXURY_BALL
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_POKEBALL,
+                                                crate::global::Link::NULL,
+                                            ) == ITEM_LUXURY_BALL
                                             {
                                                 friendship += 1;
                                             }
-                                            if GetMonData3(mon, MON_DATA_MET_LOCATION, null_mut())
-                                                == GetCurrentRegionMapSectionId() as u32
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_MET_LOCATION,
+                                                crate::global::Link::NULL,
+                                            ) == GetCurrentRegionMapSectionId() as u32
                                             {
                                                 friendship += 1;
                                             }
@@ -4871,36 +5953,53 @@ pub unsafe fn PokemonUseItemEffects(
                                         SetMonData(
                                             mon,
                                             MON_DATA_FRIENDSHIP,
-                                            &raw mut friendship as *mut c_void,
+                                            crate::global::Loan::of(&mut friendship).cast(),
                                         );
                                         retVal = 0;
                                     }
                                     itemEffectParam += 1;
                                 }
                                 6 => {
-                                    if GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) >= 100
-                                        && GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) < 200
+                                    if GetMonData3(
+                                        mon,
+                                        MON_DATA_FRIENDSHIP,
+                                        crate::global::Link::NULL,
+                                    ) >= 100
+                                        && GetMonData3(
+                                            mon,
+                                            MON_DATA_FRIENDSHIP,
+                                            crate::global::Link::NULL,
+                                        ) < 200
                                         && (retVal == 0 || friendshipOnly != 0)
                                         && ShouldSkipFriendshipChange() == 0
                                         && friendshipChange == 0
                                     {
                                         friendshipChange = *itemEffect.at(itemEffectParam) as i8;
-                                        friendship =
-                                            GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut())
-                                                as i32;
+                                        friendship = GetMonData3(
+                                            mon,
+                                            MON_DATA_FRIENDSHIP,
+                                            crate::global::Link::NULL,
+                                        )
+                                            as i32;
                                         if friendshipChange > 0 && holdEffect == 27 {
                                             friendship += 150 * friendshipChange as i32 / 100;
                                         } else {
                                             friendship += friendshipChange as i32;
                                         }
                                         if friendshipChange > 0 {
-                                            if GetMonData3(mon, MON_DATA_POKEBALL, null_mut())
-                                                == ITEM_LUXURY_BALL
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_POKEBALL,
+                                                crate::global::Link::NULL,
+                                            ) == ITEM_LUXURY_BALL
                                             {
                                                 friendship += 1;
                                             }
-                                            if GetMonData3(mon, MON_DATA_MET_LOCATION, null_mut())
-                                                == GetCurrentRegionMapSectionId() as u32
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_MET_LOCATION,
+                                                crate::global::Link::NULL,
+                                            ) == GetCurrentRegionMapSectionId() as u32
                                             {
                                                 friendship += 1;
                                             }
@@ -4914,35 +6013,48 @@ pub unsafe fn PokemonUseItemEffects(
                                         SetMonData(
                                             mon,
                                             MON_DATA_FRIENDSHIP,
-                                            &raw mut friendship as *mut c_void,
+                                            crate::global::Loan::of(&mut friendship).cast(),
                                         );
                                         retVal = 0;
                                     }
                                     itemEffectParam += 1;
                                 }
                                 7 => {
-                                    if GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) >= 200
+                                    if GetMonData3(
+                                        mon,
+                                        MON_DATA_FRIENDSHIP,
+                                        crate::global::Link::NULL,
+                                    ) >= 200
                                         && (retVal == 0 || friendshipOnly != 0)
                                         && ShouldSkipFriendshipChange() == 0
                                         && friendshipChange == 0
                                     {
                                         friendshipChange = *itemEffect.at(itemEffectParam) as i8;
-                                        friendship =
-                                            GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut())
-                                                as i32;
+                                        friendship = GetMonData3(
+                                            mon,
+                                            MON_DATA_FRIENDSHIP,
+                                            crate::global::Link::NULL,
+                                        )
+                                            as i32;
                                         if friendshipChange > 0 && holdEffect == 27 {
                                             friendship += 150 * friendshipChange as i32 / 100;
                                         } else {
                                             friendship += friendshipChange as i32;
                                         }
                                         if friendshipChange > 0 {
-                                            if GetMonData3(mon, MON_DATA_POKEBALL, null_mut())
-                                                == ITEM_LUXURY_BALL
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_POKEBALL,
+                                                crate::global::Link::NULL,
+                                            ) == ITEM_LUXURY_BALL
                                             {
                                                 friendship += 1;
                                             }
-                                            if GetMonData3(mon, MON_DATA_MET_LOCATION, null_mut())
-                                                == GetCurrentRegionMapSectionId() as u32
+                                            if GetMonData3(
+                                                mon,
+                                                MON_DATA_MET_LOCATION,
+                                                crate::global::Link::NULL,
+                                            ) == GetCurrentRegionMapSectionId() as u32
                                             {
                                                 friendship += 1;
                                             }
@@ -4956,7 +6068,7 @@ pub unsafe fn PokemonUseItemEffects(
                                         SetMonData(
                                             mon,
                                             MON_DATA_FRIENDSHIP,
-                                            &raw mut friendship as *mut c_void,
+                                            crate::global::Loan::of(&mut friendship).cast(),
                                         );
                                         retVal = 0;
                                     }
@@ -4975,17 +6087,21 @@ pub unsafe fn PokemonUseItemEffects(
     }
     retVal
 }
-pub unsafe fn HealStatusConditions(
-    mon: *mut Pokemon,
+pub fn HealStatusConditions(
+    mon: &crate::global::Global<Pokemon>,
     battlePartyId: u32,
     healMask: u32,
     battler: u8,
 ) -> u8 {
-    let mut status: u32 = GetMonData3(mon, MON_DATA_STATUS, null_mut());
+    let mut status: u32 = GetMonData3(mon, MON_DATA_STATUS, crate::global::Link::NULL);
     if status & healMask != 0 {
         status &= !healMask;
-        SetMonData(mon, MON_DATA_STATUS, &raw mut status as *mut c_void);
-        if (*gMain.as_ptr()).inBattle() != 0 && battler != MAX_BATTLERS_COUNT {
+        SetMonData(
+            mon,
+            MON_DATA_STATUS,
+            crate::global::Loan::of(&mut status).cast(),
+        );
+        if crate::gl!(gMain.inBattle()) != 0 && battler != MAX_BATTLERS_COUNT {
             crate::gl!(gBattleMons[battler].status1 &= !healMask);
         }
         return FALSE;
@@ -4997,19 +6113,19 @@ pub unsafe fn HealStatusConditions(
         0
     }
 }
-pub unsafe fn GetItemEffectParamOffset(itemId: u16, effectByte: u8, mut effectBit: u8) -> u8 {
-    let mut itemEffect: *mut u8 = null_mut();
+pub fn GetItemEffectParamOffset(itemId: u16, effectByte: u8, mut effectBit: u8) -> u8 {
+    let mut itemEffect: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut j: u8 = 0;
     let mut effectFlags: u8 = 0;
     let mut offset: u8 = ITEM_EFFECT_ARG_START;
-    let mut temp: *mut u8 = gItemEffectTable[itemId as i32 - ITEM_POTION];
+    let mut temp: crate::global::Loan<'_, u8> = gItemEffectTable[itemId as i32 - ITEM_POTION];
     if temp.is_null() && itemId != ITEM_ENIGMA_BERRY {
         return 0;
     }
     if itemId == ITEM_ENIGMA_BERRY {
-        temp = (*gEnigmaBerries.as_ptr())[gActiveBattler.get()]
-            .itemEffect
-            .as_mut_ptr();
+        temp = crate::global::Loan::to(crate::gl!(
+            &gEnigmaBerries[gActiveBattler.get()].itemEffect[0]
+        ));
     }
     itemEffect = temp;
     for i in 0..(ITEM_EFFECT_ARG_START as i32) {
@@ -5110,38 +6226,31 @@ pub unsafe fn GetItemEffectParamOffset(itemId: u16, effectByte: u8, mut effectBi
     }
     offset
 }
-unsafe fn BufferStatRoseMessage(statIdx: i32) {
+fn BufferStatRoseMessage(statIdx: i32) {
     gBattlerTarget.set(gBattlerInMenuId.get());
     StringCopy(
-        (*gBattleTextBuff1.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::battle_message::gStatNamesTable).cast::<CArray<*mut u8, 0>>())
-            [sStatsToRaise[statIdx]],
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0])),
+        crate::battle_message::gStatNamesTable[sStatsToRaise[statIdx]].rom(),
     );
     StringCopy(
-        (*gBattleTextBuff2.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::battle_message::gText_StatRose).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff2[0])),
+        crate::global::Rom::table(&crate::data::battle_message::gText_StatRose),
     );
-    BattleStringExpandPlaceholdersToDisplayedString(
-        (*(&raw const crate::data::battle_message::gText_DefendersStatRose)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut(),
-    );
+    BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+        &crate::data::battle_message::gText_DefendersStatRose,
+    ));
 }
-pub unsafe fn UseStatIncreaseItem(itemId: u16) -> *mut u8 {
-    let mut itemEffect: *mut u8 = null_mut();
+pub fn UseStatIncreaseItem(itemId: u16) -> crate::global::Link<u8> {
+    let mut itemEffect: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if itemId == ITEM_ENIGMA_BERRY {
-        if (*gMain.as_ptr()).inBattle() != 0 {
-            itemEffect = (*gEnigmaBerries.as_ptr())[gBattlerInMenuId.get()]
-                .itemEffect
-                .as_mut_ptr();
+        if crate::gl!(gMain.inBattle()) != 0 {
+            itemEffect = crate::global::Loan::to(crate::gl!(
+                &gEnigmaBerries[gBattlerInMenuId.get()].itemEffect[0]
+            ));
         } else {
-            itemEffect = (*crate::gl!(gSaveBlock1Ptr))
-                .enigmaBerry
-                .itemEffect
-                .as_mut_ptr();
+            itemEffect = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).enigmaBerry.itemEffect[0]
+            ));
         }
     } else {
         itemEffect = gItemEffectTable[itemId as i32 - ITEM_POTION];
@@ -5156,44 +6265,42 @@ pub unsafe fn UseStatIncreaseItem(itemId: u16) -> *mut u8 {
                 BufferStatRoseMessage(i * 2 + 1);
             } else {
                 gBattlerAttacker.set(gBattlerInMenuId.get());
-                BattleStringExpandPlaceholdersToDisplayedString(
-                    (*(&raw const crate::data::battle_message::gText_PkmnGettingPumped)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                    &crate::data::battle_message::gText_PkmnGettingPumped,
+                ));
             }
         }
     }
     if *itemEffect.at(3) as i32 & ITEM3_GUARD_SPEC != 0 {
         gBattlerAttacker.set(gBattlerInMenuId.get());
-        BattleStringExpandPlaceholdersToDisplayedString(
-            (*(&raw const crate::data::battle_message::gText_PkmnShroudedInMist)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        );
+        BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+            &crate::data::battle_message::gText_PkmnShroudedInMist,
+        ));
     }
-    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr()
+    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0]))
 }
-pub unsafe fn GetNature(mon: *mut Pokemon) -> u8 {
-    (GetMonData3(mon, MON_DATA_PERSONALITY, null_mut()) % 25) as u8
+pub fn GetNature(mon: &crate::global::Global<Pokemon>) -> u8 {
+    (GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL) % 25) as u8
 }
-pub unsafe fn GetNatureFromPersonality(personality: u32) -> u8 {
+pub fn GetNatureFromPersonality(personality: u32) -> u8 {
     (personality % 25) as u8
 }
-pub unsafe fn GetEvolutionTargetSpecies(mon: *mut Pokemon, mode: u8, evolutionItem: u16) -> u16 {
+pub fn GetEvolutionTargetSpecies(
+    mon: &crate::global::Global<Pokemon>,
+    mode: u8,
+    evolutionItem: u16,
+) -> u16 {
     let mut targetSpecies: u16 = 0;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let mut heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, null_mut()) as u16;
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let mut heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, crate::global::Link::NULL) as u16;
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
     let mut level: u8 = 0;
     let mut friendship: u16 = 0;
-    let beauty: u8 = GetMonData3(mon, MON_DATA_BEAUTY, null_mut()) as u8;
+    let beauty: u8 = GetMonData3(mon, MON_DATA_BEAUTY, crate::global::Link::NULL) as u8;
     let upperPersonality: u16 = (personality >> 16) as u16;
     let mut holdEffect: u8 = 0;
     if heldItem == ITEM_ENIGMA_BERRY {
-        holdEffect = (*crate::gl!(gSaveBlock1Ptr)).enigmaBerry.holdEffect;
+        holdEffect = crate::gl!((crate::save_blocks::save1()).enigmaBerry.holdEffect);
     } else {
         holdEffect = GetItemHoldEffect(heldItem);
     }
@@ -5202,8 +6309,8 @@ pub unsafe fn GetEvolutionTargetSpecies(mon: *mut Pokemon, mode: u8, evolutionIt
     }
     match mode {
         EVO_MODE_NORMAL => {
-            level = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8;
-            friendship = GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) as u16;
+            level = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8;
+            friendship = GetMonData3(mon, MON_DATA_FRIENDSHIP, crate::global::Link::NULL) as u16;
             for i in 0..EVOS_PER_MON {
                 match gEvolutionTable[species][i].method {
                     EVO_FRIENDSHIP => {
@@ -5236,24 +6343,24 @@ pub unsafe fn GetEvolutionTargetSpecies(mon: *mut Pokemon, mode: u8, evolutionIt
                     }
                     EVO_LEVEL_ATK_GT_DEF => {
                         if gEvolutionTable[species][i].param <= level as u16
-                            && GetMonData3(mon, MON_DATA_ATK, null_mut())
-                                > GetMonData3(mon, MON_DATA_DEF, null_mut())
+                            && GetMonData3(mon, MON_DATA_ATK, crate::global::Link::NULL)
+                                > GetMonData3(mon, MON_DATA_DEF, crate::global::Link::NULL)
                         {
                             targetSpecies = gEvolutionTable[species][i].targetSpecies;
                         }
                     }
                     EVO_LEVEL_ATK_EQ_DEF => {
                         if gEvolutionTable[species][i].param <= level as u16
-                            && GetMonData3(mon, MON_DATA_ATK, null_mut())
-                                == GetMonData3(mon, MON_DATA_DEF, null_mut())
+                            && GetMonData3(mon, MON_DATA_ATK, crate::global::Link::NULL)
+                                == GetMonData3(mon, MON_DATA_DEF, crate::global::Link::NULL)
                         {
                             targetSpecies = gEvolutionTable[species][i].targetSpecies;
                         }
                     }
                     EVO_LEVEL_ATK_LT_DEF => {
                         if gEvolutionTable[species][i].param <= level as u16
-                            && GetMonData3(mon, MON_DATA_ATK, null_mut())
-                                < GetMonData3(mon, MON_DATA_DEF, null_mut())
+                            && GetMonData3(mon, MON_DATA_ATK, crate::global::Link::NULL)
+                                < GetMonData3(mon, MON_DATA_DEF, crate::global::Link::NULL)
                         {
                             targetSpecies = gEvolutionTable[species][i].targetSpecies;
                         }
@@ -5292,7 +6399,11 @@ pub unsafe fn GetEvolutionTargetSpecies(mon: *mut Pokemon, mode: u8, evolutionIt
                     }
                     EVO_TRADE_ITEM if gEvolutionTable[species][i].param == heldItem => {
                         heldItem = ITEM_NONE;
-                        SetMonData(mon, MON_DATA_HELD_ITEM, &raw mut heldItem as *mut c_void);
+                        SetMonData(
+                            mon,
+                            MON_DATA_HELD_ITEM,
+                            crate::global::Loan::of(&mut heldItem).cast(),
+                        );
                         targetSpecies = gEvolutionTable[species][i].targetSpecies;
                     }
                     _ => {}
@@ -5326,7 +6437,7 @@ pub fn HoennPokedexNumToSpecies(hoennNum: u16) -> u16 {
     }
     species + 1
 }
-pub unsafe fn NationalPokedexNumToSpecies(nationalNum: u16) -> u16 {
+pub fn NationalPokedexNumToSpecies(nationalNum: u16) -> u16 {
     if nationalNum == 0 {
         return 0;
     }
@@ -5353,7 +6464,7 @@ pub fn NationalToHoennOrder(nationalNum: u16) -> u16 {
     hoennNum + 1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SpeciesToNationalPokedexNum(species: u16) -> u16 {
+pub fn SpeciesToNationalPokedexNum(species: u16) -> u16 {
     if species == 0 {
         return 0;
     }
@@ -5380,10 +6491,16 @@ pub fn SpeciesToCryId(species: u16) -> u16 {
     }
     gSpeciesIdToCryId[species as i32 - 276]
 }
-unsafe fn DrawSpindaSpotsUnused(species: u16, mut personality: u32, dest: *mut u8) {
+fn DrawSpindaSpotsUnused(species: u16, mut personality: u32, dest: crate::global::Loan<'_, u8>) {
     if species == SPECIES_SPINDA
-        && !core::ptr::addr_eq(dest, (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[0])
-        && !core::ptr::addr_eq(dest, (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[2])
+        && !core::ptr::addr_eq(
+            dest.ptr(),
+            crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[0]).ptr(),
+        )
+        && !core::ptr::addr_eq(
+            dest.ptr(),
+            crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[2]).ptr(),
+        )
     {
         for i in 0..4i32 {
             let x: u8 = gSpindaSpotGraphics[i].x + ((personality as u8 & 0x0F) - 8);
@@ -5391,7 +6508,7 @@ unsafe fn DrawSpindaSpotsUnused(species: u16, mut personality: u32, dest: *mut u
             for row in 0..16i32 {
                 let mut spotPixelRow: i32 = gSpindaSpotGraphics[i].image[row] as i32;
                 for column in (x as i32)..(x as i32 + 16) {
-                    let destPixels: *mut u8 = dest
+                    let mut destPixels: crate::global::Loan<'_, u8> = dest
                         .at(column / 8 * 32)
                         .at(column % 8 / 2)
                         .at(y as i32 / 8 * 32 * 8)
@@ -5416,7 +6533,12 @@ unsafe fn DrawSpindaSpotsUnused(species: u16, mut personality: u32, dest: *mut u
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DrawSpindaSpots(species: u16, mut personality: u32, dest: *mut u8, isFrontPic: u8) {
+pub fn DrawSpindaSpots(
+    species: u16,
+    mut personality: u32,
+    dest: crate::global::Loan<'_, u8>,
+    isFrontPic: u8,
+) {
     if species == SPECIES_SPINDA && isFrontPic != 0 {
         for i in 0..4i32 {
             let x: u8 = gSpindaSpotGraphics[i].x + ((personality as u8 & 0x0F) - 8);
@@ -5424,7 +6546,7 @@ pub unsafe fn DrawSpindaSpots(species: u16, mut personality: u32, dest: *mut u8,
             for row in 0..16i32 {
                 let mut spotPixelRow: i32 = gSpindaSpotGraphics[i].image[row] as i32;
                 for column in (x as i32)..(x as i32 + 16) {
-                    let destPixels: *mut u8 = dest
+                    let mut destPixels: crate::global::Loan<'_, u8> = dest
                         .at(column / 8 * 32)
                         .at(column % 8 / 2)
                         .at(y as i32 / 8 * 32 * 8)
@@ -5448,30 +6570,39 @@ pub unsafe fn DrawSpindaSpots(species: u16, mut personality: u32, dest: *mut u8,
         }
     }
 }
-pub unsafe fn EvolutionRenameMon(mon: *mut Pokemon, oldSpecies: u16, newSpecies: u16) {
+pub fn EvolutionRenameMon(mon: &crate::global::Global<Pokemon>, oldSpecies: u16, newSpecies: u16) {
     let mut language: u8 = 0;
-    GetMonData3(mon, MON_DATA_NICKNAME, gStringVar1.as_mut_ptr());
-    language = GetMonData3(mon, MON_DATA_LANGUAGE, &raw mut language) as u8;
+    GetMonData3(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+    );
+    language = GetMonData3(
+        mon,
+        MON_DATA_LANGUAGE,
+        crate::global::Loan::of(&mut language),
+    ) as u8;
     if language == GAME_LANGUAGE
         && StringCompare(
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[oldSpecies]
-                .as_ptr()
-                .cast_mut(),
-            gStringVar1.as_mut_ptr(),
+            crate::global::Rom::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[oldSpecies],
+            ),
+            crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
         ) == 0
     {
-        SetMonData(
-            mon,
-            MON_DATA_NICKNAME,
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[newSpecies]
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-        );
+        SetMonData(mon, MON_DATA_NICKNAME, {
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[newSpecies],
+            )
+            .cast()
+        });
     }
 }
-pub unsafe fn GetPlayerFlankId() -> u8 {
+pub fn GetPlayerFlankId() -> u8 {
     let mut flankId: u8 = 0;
     match {
         let gl_i26 = GetMultiplayerId();
@@ -5500,7 +6631,7 @@ pub fn GetLinkTrainerFlankId(linkPlayerId: u8) -> u16 {
     }
     flankId
 }
-pub unsafe fn GetBattlerMultiplayerId(id: u16) -> i32 {
+pub fn GetBattlerMultiplayerId(id: u16) -> i32 {
     let mut multiplayerId: i32 = 0;
     while multiplayerId < MAX_LINK_PLAYERS {
         if crate::gl!(gLinkPlayers[multiplayerId].id) == id {
@@ -5510,13 +6641,13 @@ pub unsafe fn GetBattlerMultiplayerId(id: u16) -> i32 {
     }
     multiplayerId
 }
-pub unsafe fn GetTrainerEncounterMusicId(trainerOpponentId: u16) -> u8 {
+pub fn GetTrainerEncounterMusicId(trainerOpponentId: u16) -> u8 {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         return GetTrainerEncounterMusicIdInBattlePyramid(trainerOpponentId);
     } else if InTrainerHillChallenge() != 0 {
         return GetTrainerEncounterMusicIdInTrainerHill(trainerOpponentId);
     } else {
-        return (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        return (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [trainerOpponentId]
             .encounterMusic_gender
             & 0x7F;
@@ -5526,7 +6657,7 @@ pub unsafe fn GetTrainerEncounterMusicId(trainerOpponentId: u16) -> u8 {
         0
     }
 }
-pub unsafe fn ModifyStatByNature(nature: u8, stat: u16, statIndex: u8) -> u16 {
+pub fn ModifyStatByNature(nature: u8, stat: u16, statIndex: u8) -> u16 {
     let mut retVal: u16 = 0;
     if statIndex <= STAT_HP || statIndex > NUM_NATURE_STATS as u8 {
         return stat;
@@ -5547,26 +6678,27 @@ pub unsafe fn ModifyStatByNature(nature: u8, stat: u16, statIndex: u8) -> u16 {
     retVal
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AdjustFriendship(mon: *mut Pokemon, event: u8) {
+pub fn AdjustFriendship(mon: &crate::global::Global<Pokemon>, event: u8) {
     let mut holdEffect: u8 = 0;
     let mut r#mod: i8 = 0;
     if ShouldSkipFriendshipChange() != 0 {
         return;
     }
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
-    let heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, null_mut()) as u16;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, crate::global::Link::NULL) as u16;
+    let heldItem: u16 = GetMonData3(mon, MON_DATA_HELD_ITEM, crate::global::Link::NULL) as u16;
     if heldItem == ITEM_ENIGMA_BERRY {
-        if (*gMain.as_ptr()).inBattle() != 0 {
+        if crate::gl!(gMain.inBattle()) != 0 {
             holdEffect = crate::gl!(gEnigmaBerries[0].holdEffect);
         } else {
-            holdEffect = (*crate::gl!(gSaveBlock1Ptr)).enigmaBerry.holdEffect;
+            holdEffect = crate::gl!((crate::save_blocks::save1()).enigmaBerry.holdEffect);
         }
     } else {
         holdEffect = GetItemHoldEffect(heldItem);
     }
     if species != 0 && species != SPECIES_EGG as u16 {
         let mut friendshipLevel: u8 = 0;
-        let mut friendship: i16 = GetMonData3(mon, MON_DATA_FRIENDSHIP, null_mut()) as i16;
+        let mut friendship: i16 =
+            GetMonData3(mon, MON_DATA_FRIENDSHIP, crate::global::Link::NULL) as i16;
         if friendship > 99 {
             friendshipLevel += 1;
         }
@@ -5580,15 +6712,15 @@ pub unsafe fn AdjustFriendship(mon: *mut Pokemon, event: u8) {
             if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER == 0 {
                 return;
             }
-            if !((*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+            if !((*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
                 [gTrainerBattleOpponent_A.get()]
             .trainerClass
                 == TRAINER_CLASS_LEADER
-                || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+                || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
                     [gTrainerBattleOpponent_A.get()]
                 .trainerClass
                     == TRAINER_CLASS_ELITE_FOUR
-                || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+                || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
                     [gTrainerBattleOpponent_A.get()]
                 .trainerClass
                     == TRAINER_CLASS_CHAMPION)
@@ -5602,10 +6734,10 @@ pub unsafe fn AdjustFriendship(mon: *mut Pokemon, event: u8) {
         }
         friendship += r#mod as i16;
         if r#mod > 0 {
-            if GetMonData3(mon, MON_DATA_POKEBALL, null_mut()) == ITEM_LUXURY_BALL {
+            if GetMonData3(mon, MON_DATA_POKEBALL, crate::global::Link::NULL) == ITEM_LUXURY_BALL {
                 friendship += 1;
             }
-            if GetMonData3(mon, MON_DATA_MET_LOCATION, null_mut())
+            if GetMonData3(mon, MON_DATA_MET_LOCATION, crate::global::Link::NULL)
                 == GetCurrentRegionMapSectionId() as u32
             {
                 friendship += 1;
@@ -5617,10 +6749,14 @@ pub unsafe fn AdjustFriendship(mon: *mut Pokemon, event: u8) {
         if friendship > MAX_FRIENDSHIP as i16 {
             friendship = MAX_FRIENDSHIP as i16;
         }
-        SetMonData(mon, MON_DATA_FRIENDSHIP, &raw mut friendship as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_FRIENDSHIP,
+            crate::global::Loan::of(&mut friendship).cast(),
+        );
     }
 }
-pub unsafe fn MonGainEVs(mon: *mut Pokemon, defeatedSpecies: u16) {
+pub fn MonGainEVs(mon: &crate::global::Global<Pokemon>, defeatedSpecies: u16) {
     let mut evs: CArray<u8, 6> = zeroed();
     let mut evIncrease: u16 = 0;
     let mut totalEVs: u16 = 0;
@@ -5629,7 +6765,7 @@ pub unsafe fn MonGainEVs(mon: *mut Pokemon, defeatedSpecies: u16) {
     let mut multiplier: i32 = 0;
     let mut i: i32 = 0;
     while i < NUM_STATS {
-        evs[i] = GetMonData3(mon, MON_DATA_HP_EV + i, null_mut()) as u8;
+        evs[i] = GetMonData3(mon, MON_DATA_HP_EV + i, crate::global::Link::NULL) as u8;
         totalEVs += evs[i] as u16;
         i += 1;
     }
@@ -5637,7 +6773,7 @@ pub unsafe fn MonGainEVs(mon: *mut Pokemon, defeatedSpecies: u16) {
         if totalEVs >= MAX_TOTAL_EVS as u16 {
             break;
         }
-        if CheckPartyHasHadPokerus(mon, 0) != 0 {
+        if CheckPartyHasHadPokerus(crate::global::Loan::to(mon), 0) != 0 {
             multiplier = 2;
         } else {
             multiplier = 1;
@@ -5663,12 +6799,12 @@ pub unsafe fn MonGainEVs(mon: *mut Pokemon, defeatedSpecies: u16) {
             }
             _ => {}
         }
-        heldItem = GetMonData3(mon, MON_DATA_HELD_ITEM, null_mut()) as u16;
+        heldItem = GetMonData3(mon, MON_DATA_HELD_ITEM, crate::global::Link::NULL) as u16;
         if heldItem == ITEM_ENIGMA_BERRY {
-            if (*gMain.as_ptr()).inBattle() != 0 {
+            if crate::gl!(gMain.inBattle()) != 0 {
                 holdEffect = crate::gl!(gEnigmaBerries[0].holdEffect);
             } else {
-                holdEffect = (*crate::gl!(gSaveBlock1Ptr)).enigmaBerry.holdEffect;
+                holdEffect = crate::gl!((crate::save_blocks::save1()).enigmaBerry.holdEffect);
             }
         } else {
             holdEffect = GetItemHoldEffect(heldItem);
@@ -5686,25 +6822,29 @@ pub unsafe fn MonGainEVs(mon: *mut Pokemon, defeatedSpecies: u16) {
         }
         evs[i] += evIncrease as u8;
         totalEVs += evIncrease;
-        SetMonData(mon, MON_DATA_HP_EV + i, &raw mut evs[i] as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_HP_EV + i,
+            crate::global::Loan::items(&mut evs).at(i).cast(),
+        );
     }
 }
-pub unsafe fn GetMonEVCount(mon: *mut Pokemon) -> u16 {
+pub fn GetMonEVCount(mon: &crate::global::Global<Pokemon>) -> u16 {
     let mut count: u16 = 0;
     for i in 0..NUM_STATS {
-        count += GetMonData3(mon, MON_DATA_HP_EV + i, null_mut()) as u16;
+        count += GetMonData3(mon, MON_DATA_HP_EV + i, crate::global::Link::NULL) as u16;
     }
     count
 }
-pub unsafe fn RandomlyGivePartyPokerus(party: *mut Pokemon) {
+pub fn RandomlyGivePartyPokerus(party: crate::global::Loan<'_, Pokemon>) {
     let mut rnd: u16 = Random();
     if rnd == 0x4000 || rnd == 0x8000 || rnd == 0xC000 {
-        let mut mon: *mut Pokemon = null_mut();
+        let mut mon: &crate::global::Global<Pokemon> = crate::global::nothing();
         loop {
             rnd = (Random() as i32 % 6) as u16;
-            mon = party.at(rnd);
-            if !(GetMonData3(mon, MON_DATA_SPECIES, null_mut()) == 0
-                || GetMonData3(mon, MON_DATA_IS_EGG, null_mut()) != 0)
+            mon = (party.at(rnd)).r();
+            if !(GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) == 0
+                || GetMonData3(mon, MON_DATA_IS_EGG, crate::global::Link::NULL) != 0)
             {
                 break;
             }
@@ -5724,21 +6864,26 @@ pub unsafe fn RandomlyGivePartyPokerus(party: *mut Pokemon) {
             rnd2 &= 0xF3;
             rnd2 += 1;
             SetMonData(
-                party.at(rnd),
+                (party.at(rnd)).r(),
                 MON_DATA_POKERUS,
-                &raw mut rnd2 as *mut c_void,
+                crate::global::Loan::of(&mut rnd2).cast(),
             );
         }
     }
 }
-pub unsafe fn CheckPartyPokerus(party: *mut Pokemon, mut selection: u8) -> u8 {
+pub fn CheckPartyPokerus(party: crate::global::Loan<'_, Pokemon>, mut selection: u8) -> u8 {
     let mut partyIndex: i32 = 0;
     let mut curBit: u32 = 1;
     let mut retVal: u8 = 0;
     if selection != 0 {
         loop {
             if selection as i32 & 1 != 0
-                && GetMonData3(party.at(partyIndex), MON_DATA_POKERUS, null_mut()) & 0xF != 0
+                && GetMonData3(
+                    (party.at(partyIndex)).r(),
+                    MON_DATA_POKERUS,
+                    crate::global::Link::NULL,
+                ) & 0xF
+                    != 0
             {
                 retVal |= curBit as u8;
             }
@@ -5749,19 +6894,23 @@ pub unsafe fn CheckPartyPokerus(party: *mut Pokemon, mut selection: u8) -> u8 {
                 break;
             }
         }
-    } else if GetMonData3(party, MON_DATA_POKERUS, null_mut()) & 0xF != 0 {
+    } else if GetMonData3(party.r(), MON_DATA_POKERUS, crate::global::Link::NULL) & 0xF != 0 {
         retVal = 1;
     }
     retVal
 }
-pub unsafe fn CheckPartyHasHadPokerus(party: *mut Pokemon, mut selection: u8) -> u8 {
+pub fn CheckPartyHasHadPokerus(party: crate::global::Loan<'_, Pokemon>, mut selection: u8) -> u8 {
     let mut partyIndex: i32 = 0;
     let mut curBit: u32 = 1;
     let mut retVal: u8 = 0;
     if selection != 0 {
         loop {
             if selection as i32 & 1 != 0
-                && GetMonData3(party.at(partyIndex), MON_DATA_POKERUS, null_mut()) != 0
+                && GetMonData3(
+                    (party.at(partyIndex)).r(),
+                    MON_DATA_POKERUS,
+                    crate::global::Link::NULL,
+                ) != 0
             {
                 retVal |= curBit as u8;
             }
@@ -5772,24 +6921,24 @@ pub unsafe fn CheckPartyHasHadPokerus(party: *mut Pokemon, mut selection: u8) ->
                 break;
             }
         }
-    } else if GetMonData3(party, MON_DATA_POKERUS, null_mut()) != 0 {
+    } else if GetMonData3(party.r(), MON_DATA_POKERUS, crate::global::Link::NULL) != 0 {
         retVal = 1;
     }
     retVal
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UpdatePartyPokerusTime(days: u16) {
+pub fn UpdatePartyPokerusTime(days: u16) {
     for i in 0..PARTY_SIZE {
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != 0
         {
             let mut pokerus: u8 = GetMonData3(
-                crate::gl!(&raw gPlayerParty[i]),
+                crate::gl!(&gPlayerParty[i]),
                 MON_DATA_POKERUS,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u8;
             if pokerus as i32 & 0xF != 0 {
                 if pokerus as i32 & 0xF < days as i32 || days > 4 {
@@ -5801,38 +6950,57 @@ pub unsafe fn UpdatePartyPokerusTime(days: u16) {
                     pokerus = 0x10;
                 }
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[i]),
+                    crate::gl!(&gPlayerParty[i]),
                     MON_DATA_POKERUS,
-                    &raw mut pokerus as *mut c_void,
+                    crate::global::Loan::of(&mut pokerus).cast(),
                 );
             }
         }
     }
 }
-pub unsafe fn PartySpreadPokerus(party: *mut Pokemon) {
+pub fn PartySpreadPokerus(party: crate::global::Loan<'_, Pokemon>) {
     if Random() as i32 % 3 == 0 {
         let mut i: i32 = 0;
         while i < PARTY_SIZE {
-            if GetMonData3(party.at(i), MON_DATA_SPECIES, null_mut()) != 0 {
-                let pokerus: u8 = GetMonData3(party.at(i), MON_DATA_POKERUS, null_mut()) as u8;
+            if GetMonData3(
+                (party.at(i)).r(),
+                MON_DATA_SPECIES,
+                crate::global::Link::NULL,
+            ) != 0
+            {
+                let pokerus: u8 = GetMonData3(
+                    (party.at(i)).r(),
+                    MON_DATA_POKERUS,
+                    crate::global::Link::NULL,
+                ) as u8;
                 let mut curPokerus: u8 = pokerus;
                 if pokerus != 0 && pokerus as i32 & 0xF != 0 {
                     if i != 0
-                        && GetMonData3(party.at(i - 1), MON_DATA_POKERUS, null_mut()) & 0xF0 == 0
+                        && GetMonData3(
+                            (party.at(i - 1)).r(),
+                            MON_DATA_POKERUS,
+                            crate::global::Link::NULL,
+                        ) & 0xF0
+                            == 0
                     {
                         SetMonData(
-                            party.at(i - 1),
+                            (party.at(i - 1)).r(),
                             MON_DATA_POKERUS,
-                            &raw mut curPokerus as *mut c_void,
+                            crate::global::Loan::of(&mut curPokerus).cast(),
                         );
                     }
                     if i != 5
-                        && GetMonData3(party.at(i + 1), MON_DATA_POKERUS, null_mut()) & 0xF0 == 0
+                        && GetMonData3(
+                            (party.at(i + 1)).r(),
+                            MON_DATA_POKERUS,
+                            crate::global::Link::NULL,
+                        ) & 0xF0
+                            == 0
                     {
                         SetMonData(
-                            party.at(i + 1),
+                            (party.at(i + 1)).r(),
                             MON_DATA_POKERUS,
-                            &raw mut curPokerus as *mut c_void,
+                            crate::global::Loan::of(&mut curPokerus).cast(),
                         );
                         i += 1;
                     }
@@ -5842,20 +7010,28 @@ pub unsafe fn PartySpreadPokerus(party: *mut Pokemon) {
         }
     }
 }
-pub unsafe fn TryIncrementMonLevel(mon: *mut Pokemon) -> u8 {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let mut nextLevel: u8 = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8 + 1;
-    let mut expPoints: u32 = GetMonData3(mon, MON_DATA_EXP, null_mut());
+pub fn TryIncrementMonLevel(mon: &crate::global::Global<Pokemon>) -> u8 {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let mut nextLevel: u8 = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8 + 1;
+    let mut expPoints: u32 = GetMonData3(mon, MON_DATA_EXP, crate::global::Link::NULL);
     if expPoints > gExperienceTables[gSpeciesInfo[species].growthRate][100] {
         expPoints = gExperienceTables[gSpeciesInfo[species].growthRate][100];
-        SetMonData(mon, MON_DATA_EXP, &raw mut expPoints as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_EXP,
+            crate::global::Loan::of(&mut expPoints).cast(),
+        );
     }
     if nextLevel > MAX_LEVEL as u8
         || expPoints < gExperienceTables[gSpeciesInfo[species].growthRate][nextLevel]
     {
         return FALSE;
     } else {
-        SetMonData(mon, MON_DATA_LEVEL, &raw mut nextLevel as *mut c_void);
+        SetMonData(
+            mon,
+            MON_DATA_LEVEL,
+            crate::global::Loan::of(&mut nextLevel).cast(),
+        );
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -5863,61 +7039,82 @@ pub unsafe fn TryIncrementMonLevel(mon: *mut Pokemon) -> u8 {
         0
     }
 }
-pub unsafe fn CanMonLearnTMHM(mon: *mut Pokemon, tm: u8) -> u32 {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
+pub fn CanMonLearnTMHM(mon: &crate::global::Global<Pokemon>, tm: u8) -> u32 {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, crate::global::Link::NULL) as u16;
     if species == SPECIES_EGG as u16 {
         return 0;
     }
     if 8 <= 8 {
         if tm < 32 {
             let mask: u32 = shl_i32(1, tm as u32) as u32;
-            return gTMHMLearnsets[species].as_u32s[0] & mask;
+            return {
+                /* SAFETY: the game is the only user, as in C. */
+                gTMHMLearnsets[species].as_u32s()[0]
+            } & mask;
         } else {
             let mask: u32 = shl_i32(1, tm as u32 - 32) as u32;
-            return gTMHMLearnsets[species].as_u32s[1] & mask;
+            return {
+                /* SAFETY: the game is the only user, as in C. */
+                gTMHMLearnsets[species].as_u32s()[1]
+            } & mask;
         }
     } else {
         let index: u32 = (tm as i32 / 32) as u32;
         let mask: u32 = shl_i32(1, (tm as i32 % 32) as u32) as u32;
-        return gTMHMLearnsets[species].as_u32s[index] & mask;
+        return {
+            /* SAFETY: the game is the only user, as in C. */
+            gTMHMLearnsets[species].as_u32s()[index]
+        } & mask;
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-pub unsafe fn CanSpeciesLearnTMHM(species: u16, tm: u8) -> u32 {
+pub fn CanSpeciesLearnTMHM(species: u16, tm: u8) -> u32 {
     if species == SPECIES_EGG as u16 {
         return 0;
     }
     if 8 <= 8 {
         if tm < 32 {
             let mask: u32 = shl_i32(1, tm as u32) as u32;
-            return gTMHMLearnsets[species].as_u32s[0] & mask;
+            return {
+                /* SAFETY: the game is the only user, as in C. */
+                gTMHMLearnsets[species].as_u32s()[0]
+            } & mask;
         } else {
             let mask: u32 = shl_i32(1, tm as u32 - 32) as u32;
-            return gTMHMLearnsets[species].as_u32s[1] & mask;
+            return {
+                /* SAFETY: the game is the only user, as in C. */
+                gTMHMLearnsets[species].as_u32s()[1]
+            } & mask;
         }
     } else {
         let index: u32 = (tm as i32 / 32) as u32;
         let mask: u32 = shl_i32(1, (tm as i32 % 32) as u32) as u32;
-        return gTMHMLearnsets[species].as_u32s[index] & mask;
+        return {
+            /* SAFETY: the game is the only user, as in C. */
+            gTMHMLearnsets[species].as_u32s()[index]
+        } & mask;
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-pub unsafe fn GetMoveRelearnerMoves(mon: *mut Pokemon, moves: *mut u16) -> u8 {
+pub fn GetMoveRelearnerMoves(
+    mon: &crate::global::Global<Pokemon>,
+    moves: crate::global::Loan<'_, u16>,
+) -> u8 {
     let mut learnedMoves: CArray<u16, 4> = zeroed();
     let mut numMoves: u8 = 0;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, null_mut()) as u16;
-    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES, crate::global::Link::NULL) as u16;
+    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8;
     let mut j: i32 = 0;
     let mut k: i32 = 0;
     let mut i: i32 = 0;
     while i < MAX_MON_MOVES {
-        learnedMoves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, null_mut()) as u16;
+        learnedMoves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16;
         i += 1;
     }
     for i in 0..MAX_LEVEL_UP_MOVES {
@@ -5953,7 +7150,7 @@ pub unsafe fn GetMoveRelearnerMoves(mon: *mut Pokemon, moves: *mut u16) -> u8 {
     }
     numMoves
 }
-pub unsafe fn GetLevelUpMovesBySpecies(species: u16, moves: *mut u16) -> u8 {
+pub fn GetLevelUpMovesBySpecies(species: u16, moves: crate::global::Loan<'_, u16>) -> u8 {
     let mut numMoves: u8 = 0;
     let mut i: i32 = 0;
     while i < MAX_LEVEL_UP_MOVES && *gLevelUpLearnsets[species].at(i) != LEVEL_UP_END {
@@ -5966,12 +7163,12 @@ pub unsafe fn GetLevelUpMovesBySpecies(species: u16, moves: *mut u16) -> u8 {
     }
     numMoves
 }
-pub unsafe fn GetNumberOfRelearnableMoves(mon: *mut Pokemon) -> u8 {
+pub fn GetNumberOfRelearnableMoves(mon: &crate::global::Global<Pokemon>) -> u8 {
     let mut learnedMoves: CArray<u16, 4> = zeroed();
     let mut moves: CArray<u16, 20> = zeroed();
     let mut numMoves: u8 = 0;
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
-    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, null_mut()) as u8;
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, crate::global::Link::NULL) as u16;
+    let level: u8 = GetMonData3(mon, MON_DATA_LEVEL, crate::global::Link::NULL) as u8;
     let mut j: i32 = 0;
     let mut k: i32 = 0;
     if species == SPECIES_EGG as u16 {
@@ -5979,7 +7176,7 @@ pub unsafe fn GetNumberOfRelearnableMoves(mon: *mut Pokemon) -> u8 {
     }
     let mut i: i32 = 0;
     while i < MAX_MON_MOVES {
-        learnedMoves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, null_mut()) as u16;
+        learnedMoves[i] = GetMonData3(mon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16;
         i += 1;
     }
     for i in 0..MAX_LEVEL_UP_MOVES {
@@ -6015,7 +7212,7 @@ pub unsafe fn GetNumberOfRelearnableMoves(mon: *mut Pokemon) -> u8 {
     }
     numMoves
 }
-pub unsafe fn SpeciesToPokedexNum(mut species: u16) -> u16 {
+pub fn SpeciesToPokedexNum(mut species: u16) -> u16 {
     if IsNationalPokedexEnabled() != 0 {
         return SpeciesToNationalPokedexNum(species);
     } else {
@@ -6046,7 +7243,7 @@ pub fn ClearBattleMonForms() {
         crate::gl!(gBattleMonForms[i] = 0);
     }
 }
-pub unsafe fn GetBattleBGM() -> u16 {
+pub fn GetBattleBGM() -> u16 {
     if gBattleTypeFlags.get() & BATTLE_TYPE_KYOGRE_GROUDON != 0 {
         return MUS_VS_KYOGRE_GROUDON;
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_REGI != 0 {
@@ -6060,9 +7257,10 @@ pub unsafe fn GetBattleBGM() -> u16 {
         } else if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER_HILL != 0 {
             trainerClass = TRAINER_CLASS_EXPERT;
         } else {
-            trainerClass = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
-            .trainerClass;
+            trainerClass =
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [gTrainerBattleOpponent_A.get()]
+                .trainerClass;
         }
         match trainerClass {
             TRAINER_CLASS_AQUA_LEADER | TRAINER_CLASS_MAGMA_LEADER => {
@@ -6085,15 +7283,14 @@ pub unsafe fn GetBattleBGM() -> u16 {
                     return MUS_VS_RIVAL;
                 }
                 if StringCompare(
-                    (*(&raw const crate::data::data_tables::gTrainers)
-                        .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
-                    .trainerName
-                    .as_ptr()
-                    .cast_mut(),
-                    (*(&raw const crate::data::battle_message::gText_BattleWallyName)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::first(
+                        &(*crate::c::view::<CArray<Trainer, 0>, _>(
+                            &crate::data::data_tables::gTrainers,
+                        ))[gTrainerBattleOpponent_A.get()]
+                        .trainerName,
+                    )
+                    .rom(),
+                    crate::global::Rom::table(&crate::data::battle_message::gText_BattleWallyName),
                 ) == 0
                 {
                     return MUS_VS_TRAINER;
@@ -6124,12 +7321,12 @@ pub unsafe fn GetBattleBGM() -> u16 {
         0
     }
 }
-pub unsafe fn PlayBattleBGM() {
+pub fn PlayBattleBGM() {
     ResetMapMusic();
     m4aMPlayAllStop();
     PlayBGM(GetBattleBGM());
 }
-pub unsafe fn PlayMapChosenOrBattleBGM(songId: u16) {
+pub fn PlayMapChosenOrBattleBGM(songId: u16) {
     ResetMapMusic();
     m4aMPlayAllStop();
     if songId != 0 {
@@ -6138,13 +7335,13 @@ pub unsafe fn PlayMapChosenOrBattleBGM(songId: u16) {
         PlayNewMapMusic(GetBattleBGM());
     }
 }
-pub unsafe fn CreateTask_PlayMapChosenOrBattleBGM(songId: u16) {
+pub fn CreateTask_PlayMapChosenOrBattleBGM(songId: u16) {
     ResetMapMusic();
     m4aMPlayAllStop();
     let taskId: u8 = CreateTask(Some(Task_PlayMapChosenOrBattleBGM), 0);
     task_set(taskId, tSongId, songId as i16);
 }
-pub(crate) unsafe fn Task_PlayMapChosenOrBattleBGM(taskId: u8) {
+pub(crate) fn Task_PlayMapChosenOrBattleBGM(taskId: u8) {
     if task_get(taskId, tSongId) != 0 {
         PlayNewMapMusic(task_get(taskId, tSongId) as u16);
     } else {
@@ -6152,21 +7349,22 @@ pub(crate) unsafe fn Task_PlayMapChosenOrBattleBGM(taskId: u8) {
     }
     DestroyTask(taskId);
 }
-pub unsafe fn GetMonFrontSpritePal(mon: *mut Pokemon) -> *mut u32 {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
+pub fn GetMonFrontSpritePal(mon: &crate::global::Global<Pokemon>) -> crate::global::Link<u32> {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, crate::global::Link::NULL) as u16;
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
     GetMonSpritePalFromSpeciesAndPersonality(species, otId, personality)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMonSpritePalFromSpeciesAndPersonality(
+pub fn GetMonSpritePalFromSpeciesAndPersonality(
     species: u16,
     otId: u32,
     personality: u32,
-) -> *mut u32 {
+) -> crate::global::Link<u32> {
     if species > NUM_SPECIES {
-        return (*(&raw const crate::data::data_tables::gMonPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[0]
+        return (*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+            &crate::data::data_tables::gMonPaletteTable,
+        ))[0]
             .data;
     }
     let shinyValue: u32 = (otId & 0xFFFF0000) >> 16
@@ -6174,47 +7372,57 @@ pub unsafe fn GetMonSpritePalFromSpeciesAndPersonality(
         ^ (personality & 0xFFFF0000) >> 16
         ^ personality & 0xFFFF;
     if shinyValue < SHINY_ODDS {
-        return (*(&raw const crate::data::data_tables::gMonShinyPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[species]
+        return (*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+            &crate::data::data_tables::gMonShinyPaletteTable,
+        ))[species]
             .data;
     } else {
-        return (*(&raw const crate::data::data_tables::gMonPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[species]
+        return (*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+            &crate::data::data_tables::gMonPaletteTable,
+        ))[species]
             .data;
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn GetMonSpritePalStruct(mon: *mut Pokemon) -> *mut CompressedSpritePalette {
-    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, null_mut()) as u16;
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
+pub fn GetMonSpritePalStruct(
+    mon: &crate::global::Global<Pokemon>,
+) -> crate::global::Link<CompressedSpritePalette> {
+    let species: u16 = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG, crate::global::Link::NULL) as u16;
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
     GetMonSpritePalStructFromOtIdPersonality(species, otId, personality)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetMonSpritePalStructFromOtIdPersonality(
+pub fn GetMonSpritePalStructFromOtIdPersonality(
     species: u16,
     otId: u32,
     personality: u32,
-) -> *mut CompressedSpritePalette {
+) -> crate::global::Link<CompressedSpritePalette> {
     let shinyValue: u32 = (otId & 0xFFFF0000) >> 16
         ^ otId & 0xFFFF
         ^ (personality & 0xFFFF0000) >> 16
         ^ personality & 0xFFFF;
     if shinyValue < SHINY_ODDS {
-        return (&raw const (*(&raw const crate::data::data_tables::gMonShinyPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[species])
-            .cast_mut();
+        return crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                &crate::data::data_tables::gMonShinyPaletteTable,
+            ))[species],
+        )
+        .link();
     } else {
-        return (&raw const (*(&raw const crate::data::data_tables::gMonPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())[species])
-            .cast_mut();
+        return crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                &crate::data::data_tables::gMonPaletteTable,
+            ))[species],
+        )
+        .link();
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
 pub fn IsHMMove2(r#move: u16) -> u32 {
@@ -6231,35 +7439,47 @@ pub fn IsHMMove2(r#move: u16) -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn IsMonSpriteNotFlipped(species: u16) -> u8 {
+pub fn IsMonSpriteNotFlipped(species: u16) -> u8 {
     gSpeciesInfo[species].noFlip()
 }
-pub unsafe fn GetMonFlavorRelation(mon: *mut Pokemon, flavor: u8) -> i8 {
+pub fn GetMonFlavorRelation(mon: &crate::global::Global<Pokemon>, flavor: u8) -> i8 {
     let nature: u8 = GetNature(mon);
-    (*(&raw const crate::data::pokeblock::gPokeblockFlavorCompatibilityTable)
-        .cast::<CArray<i8, 125>>())[nature as i32 * FLAVOR_COUNT + flavor as i32]
+    (*crate::c::view::<CArray<i8, 125>, _>(
+        &crate::data::pokeblock::gPokeblockFlavorCompatibilityTable,
+    ))[nature as i32 * FLAVOR_COUNT + flavor as i32]
 }
-pub unsafe fn GetFlavorRelationByPersonality(personality: u32, flavor: u8) -> i8 {
+pub fn GetFlavorRelationByPersonality(personality: u32, flavor: u8) -> i8 {
     let nature: u8 = GetNatureFromPersonality(personality);
-    (*(&raw const crate::data::pokeblock::gPokeblockFlavorCompatibilityTable)
-        .cast::<CArray<i8, 125>>())[nature as i32 * FLAVOR_COUNT + flavor as i32]
+    (*crate::c::view::<CArray<i8, 125>, _>(
+        &crate::data::pokeblock::gPokeblockFlavorCompatibilityTable,
+    ))[nature as i32 * FLAVOR_COUNT + flavor as i32]
 }
-pub unsafe fn IsTradedMon(mon: *mut Pokemon) -> u8 {
+pub fn IsTradedMon(mon: &crate::global::Global<Pokemon>) -> u8 {
     let mut otName: CArray<u8, 8> = zeroed();
-    GetMonData3(mon, MON_DATA_OT_NAME, otName.as_mut_ptr());
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    IsOtherTrainer(otId, otName.as_mut_ptr())
+    GetMonData3(
+        mon,
+        MON_DATA_OT_NAME,
+        crate::global::Loan::items(&mut otName),
+    );
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    IsOtherTrainer(otId, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut otName)
+        }
+    })
 }
-pub unsafe fn IsOtherTrainer(otId: u32, otName: *mut u8) -> u8 {
+pub fn IsOtherTrainer(otId: u32, otName: crate::global::Loan<'_, u8>) -> u8 {
     if otId
-        == (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u32
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u32) << 8
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[2] as u32) << 16
-            | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[3] as u32) << 24
+        == crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u32
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u32) << 8
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[2]) as u32) << 16
+            | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[3]) as u32) << 24
     {
         let mut i: i32 = 0;
         while *otName.at(i) != EOS {
-            if *otName.at(i) != (*crate::gl!(gSaveBlock2Ptr)).playerName[i] {
+            if *otName.at(i) != crate::gl!((crate::save_blocks::save2()).playerName[i]) {
                 return TRUE;
             }
             i += 1;
@@ -6268,37 +7488,42 @@ pub unsafe fn IsOtherTrainer(otId: u32, otName: *mut u8) -> u8 {
     }
     TRUE
 }
-pub unsafe fn MonRestorePP(mon: *mut Pokemon) {
-    BoxMonRestorePP(&raw mut (*mon).r#box);
+pub fn MonRestorePP(mon: &crate::global::Global<Pokemon>) {
+    BoxMonRestorePP(crate::gl!(&mon.r#box));
 }
-pub unsafe fn BoxMonRestorePP(boxMon: *mut BoxPokemon) {
+pub fn BoxMonRestorePP(boxMon: &crate::global::Global<BoxPokemon>) {
     for i in 0..MAX_MON_MOVES {
-        if GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, null_mut()) != 0 {
-            let r#move: u16 = GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, null_mut()) as u16;
-            let bonus: u16 = GetBoxMonData3(boxMon, MON_DATA_PP_BONUSES, null_mut()) as u16;
+        if GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) != 0 {
+            let r#move: u16 =
+                GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16;
+            let bonus: u16 =
+                GetBoxMonData3(boxMon, MON_DATA_PP_BONUSES, crate::global::Link::NULL) as u16;
             let mut pp: u8 = CalculatePPWithBonus(r#move, bonus as u8, i as u8);
-            SetBoxMonData(boxMon, MON_DATA_PP1 + i, &raw mut pp as *mut c_void);
+            SetBoxMonData(
+                boxMon,
+                MON_DATA_PP1 + i,
+                crate::global::Loan::of(&mut pp).cast(),
+            );
         }
     }
 }
-pub unsafe fn SetMonPreventsSwitchingString() {
-    gLastUsedAbility.set((*crate::gl!(gBattleStruct)).abilityPreventingSwitchout);
+pub fn SetMonPreventsSwitchingString() {
+    gLastUsedAbility.set(crate::gl!((gBattleStruct.r()).abilityPreventingSwitchout));
     crate::gl!(gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN);
     crate::gl!(gBattleTextBuff1[1] = B_BUFF_MON_NICK_WITH_PREFIX);
-    crate::gl!(gBattleTextBuff1[2] = (*crate::gl!(gBattleStruct)).battlerPreventingSwitchout);
+    crate::gl!(gBattleTextBuff1[2] = crate::gl!((gBattleStruct.r()).battlerPreventingSwitchout));
     crate::gl!(gBattleTextBuff1[4] = B_BUFF_EOS);
-    if GetBattlerSide((*crate::gl!(gBattleStruct)).battlerPreventingSwitchout) == B_SIDE_PLAYER {
+    if GetBattlerSide(crate::gl!((gBattleStruct.r()).battlerPreventingSwitchout)) == B_SIDE_PLAYER {
         crate::gl!(
-            gBattleTextBuff1[3] = GetPartyIdFromBattlePartyId(
-                (*gBattlerPartyIndexes.as_ptr())
-                    [(*crate::gl!(gBattleStruct)).battlerPreventingSwitchout] as u8,
-            )
+            gBattleTextBuff1[3] = GetPartyIdFromBattlePartyId(crate::gl!(
+                gBattlerPartyIndexes[crate::gl!((gBattleStruct.r()).battlerPreventingSwitchout)]
+            ) as u8,)
         );
     } else {
         crate::gl!(
-            gBattleTextBuff1[3] = (*gBattlerPartyIndexes.as_ptr())
-                [(*crate::gl!(gBattleStruct)).battlerPreventingSwitchout]
-                as u8
+            gBattleTextBuff1[3] = crate::gl!(
+                gBattlerPartyIndexes[crate::gl!((gBattleStruct.r()).battlerPreventingSwitchout)]
+            ) as u8
         );
     }
     crate::gl!(gBattleTextBuff2[0] = 0xFD);
@@ -6314,11 +7539,8 @@ pub unsafe fn SetMonPreventsSwitchingString() {
     );
     crate::gl!(gBattleTextBuff2[4] = 0xFF);
     BattleStringExpandPlaceholders(
-        (*(&raw const crate::data::battle_message::gText_PkmnsXPreventsSwitching)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut(),
-        gStringVar4.as_mut_ptr(),
+        crate::global::Link::table(&crate::data::battle_message::gText_PkmnsXPreventsSwitching),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
     );
 }
 fn GetWildMonTableIdInAlteringCave(species: u16) -> i32 {
@@ -6329,22 +7551,22 @@ fn GetWildMonTableIdInAlteringCave(species: u16) -> i32 {
     }
     0
 }
-pub unsafe fn SetWildMonHeldItem() {
+pub fn SetWildMonHeldItem() {
     if gBattleTypeFlags.get() & 0x302008 == 0 {
         let rnd: u16 = (Random() as i32 % 100) as u16;
         let species: u16 = GetMonData3(
-            crate::gl!(&raw gEnemyParty[0]),
+            crate::gl!(&gEnemyParty[0]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16;
         let mut chanceNoItem: u16 = 45;
         let mut chanceNotRare: u16 = 95;
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[0]),
+            crate::gl!(&gPlayerParty[0]),
             MON_DATA_SANITY_IS_EGG,
-            null_mut(),
+            crate::global::Link::NULL,
         ) == 0
-            && GetMonAbility(crate::gl!(&raw gPlayerParty[0])) == ABILITY_COMPOUND_EYES
+            && GetMonAbility(crate::gl!(&gPlayerParty[0])) == ABILITY_COMPOUND_EYES
         {
             chanceNoItem = 20;
             chanceNotRare = 80;
@@ -6355,63 +7577,62 @@ pub unsafe fn SetWildMonHeldItem() {
                 if rnd < chanceNotRare {
                     return;
                 }
-                SetMonData(
-                    crate::gl!(&raw gEnemyParty[0]),
-                    MON_DATA_HELD_ITEM,
-                    (&raw const sAlteringCaveWildMonHeldItems[alteringCaveId].item).cast_mut()
-                        as *mut c_void,
-                );
+                SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                    crate::global::Rom::of(&sAlteringCaveWildMonHeldItems[alteringCaveId].item)
+                        .link()
+                        .cast()
+                });
             } else {
                 if rnd < chanceNoItem {
                     return;
                 }
                 if rnd < chanceNotRare {
-                    SetMonData(
-                        crate::gl!(&raw gEnemyParty[0]),
-                        MON_DATA_HELD_ITEM,
-                        (&raw const gSpeciesInfo[species].itemCommon).cast_mut() as *mut c_void,
-                    );
+                    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                        crate::global::Rom::of(&gSpeciesInfo[species].itemCommon)
+                            .link()
+                            .cast()
+                    });
                 } else {
-                    SetMonData(
-                        crate::gl!(&raw gEnemyParty[0]),
-                        MON_DATA_HELD_ITEM,
-                        (&raw const gSpeciesInfo[species].itemRare).cast_mut() as *mut c_void,
-                    );
+                    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                        crate::global::Rom::of(&gSpeciesInfo[species].itemRare)
+                            .link()
+                            .cast()
+                    });
                 }
             }
         } else {
             if gSpeciesInfo[species].itemCommon == gSpeciesInfo[species].itemRare
                 && gSpeciesInfo[species].itemCommon != ITEM_NONE
             {
-                SetMonData(
-                    crate::gl!(&raw gEnemyParty[0]),
-                    MON_DATA_HELD_ITEM,
-                    (&raw const gSpeciesInfo[species].itemCommon).cast_mut() as *mut c_void,
-                );
+                SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                    crate::global::Rom::of(&gSpeciesInfo[species].itemCommon)
+                        .link()
+                        .cast()
+                });
             } else {
                 if rnd < chanceNoItem {
                     return;
                 }
                 if rnd < chanceNotRare {
-                    SetMonData(
-                        crate::gl!(&raw gEnemyParty[0]),
-                        MON_DATA_HELD_ITEM,
-                        (&raw const gSpeciesInfo[species].itemCommon).cast_mut() as *mut c_void,
-                    );
+                    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                        crate::global::Rom::of(&gSpeciesInfo[species].itemCommon)
+                            .link()
+                            .cast()
+                    });
                 } else {
-                    SetMonData(
-                        crate::gl!(&raw gEnemyParty[0]),
-                        MON_DATA_HELD_ITEM,
-                        (&raw const gSpeciesInfo[species].itemRare).cast_mut() as *mut c_void,
-                    );
+                    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_HELD_ITEM, {
+                        crate::global::Rom::of(&gSpeciesInfo[species].itemRare)
+                            .link()
+                            .cast()
+                    });
                 }
             }
         }
     }
 }
-pub unsafe fn IsMonShiny(mon: *mut Pokemon) -> u8 {
-    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, null_mut());
-    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, null_mut());
+pub fn IsMonShiny(mon: &crate::global::Global<Pokemon>) -> u8 {
+    let otId: u32 = GetMonData3(mon, MON_DATA_OT_ID, crate::global::Link::NULL);
+    let personality: u32 = GetMonData3(mon, MON_DATA_PERSONALITY, crate::global::Link::NULL);
     IsShinyOtIdPersonality(otId, personality)
 }
 pub fn IsShinyOtIdPersonality(otId: u32, personality: u32) -> u8 {
@@ -6425,68 +7646,87 @@ pub fn IsShinyOtIdPersonality(otId: u32, personality: u32) -> u8 {
     }
     retVal
 }
-pub unsafe fn GetTrainerPartnerName() -> *mut u8 {
+pub fn GetTrainerPartnerName() -> crate::global::Link<u8> {
     if gBattleTypeFlags.get() & BATTLE_TYPE_INGAME_PARTNER != 0 {
         if gPartnerTrainerId.get() == TRAINER_STEVEN_PARTNER {
-            return (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[804]
-                .trainerName
-                .as_ptr()
-                .cast_mut();
+            return crate::global::Link::first(
+                &(*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [804]
+                    .trainerName,
+            );
         } else {
-            GetFrontierTrainerName(gStringVar1.as_mut_ptr(), gPartnerTrainerId.get());
-            return gStringVar1.as_mut_ptr();
+            GetFrontierTrainerName(
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                gPartnerTrainerId.get(),
+            );
+            return crate::global::Loan::to(crate::gl!(&gStringVar1[0]));
         }
     } else {
         let id: u8 = GetMultiplayerId();
-        return (*gLinkPlayers.as_ptr())
-            [GetBattlerMultiplayerId(crate::gl!(gLinkPlayers[id].id) ^ 2)]
-        .name
-        .as_mut_ptr();
+        return crate::global::Loan::to(crate::gl!(
+            &gLinkPlayers[GetBattlerMultiplayerId(crate::gl!(gLinkPlayers[id].id) ^ 2)].name[0]
+        ));
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub(crate) unsafe fn Task_AnimateAfterDelay(taskId: u8) {
+pub(crate) fn Task_AnimateAfterDelay(taskId: u8) {
     if ({
         task_set(taskId, sAnimDelay, task_get(taskId, sAnimDelay) - 1);
         task_get(taskId, sAnimDelay)
     }) == 0
     {
         LaunchAnimationTaskForFrontSprite(
-            (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16) as usize
-                as *mut c_void as *mut Sprite,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16)
+                        as usize as *mut c_void as *mut Sprite,
+                )
+            },
             task_get(taskId, sAnimId) as u8,
         );
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_PokemonSummaryAnimateAfterDelay(taskId: u8) {
+pub(crate) fn Task_PokemonSummaryAnimateAfterDelay(taskId: u8) {
     if ({
         task_set(taskId, sAnimDelay, task_get(taskId, sAnimDelay) - 1);
         task_get(taskId, sAnimDelay)
     }) == 0
     {
         StartMonSummaryAnimation(
-            (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16) as usize
-                as *mut c_void as *mut Sprite,
+            crate::global::cell(
+                (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16)
+                    as usize as *mut c_void as *mut Sprite,
+            ),
             task_get(taskId, sAnimId) as u8,
         );
         SummaryScreen_SetAnimDelayTaskId(TASK_NONE);
         DestroyTask(taskId);
     }
 }
-pub unsafe fn BattleAnimateFrontSprite(sprite: *mut Sprite, species: u16, noCry: u8, panMode: u8) {
+pub fn BattleAnimateFrontSprite(
+    sprite: &crate::global::Global<Sprite>,
+    species: u16,
+    noCry: u8,
+    panMode: u8,
+) {
     if gHitMarker.get() & HITMARKER_NO_ANIMATIONS != 0 && gBattleTypeFlags.get() & 0x2000002 == 0 {
-        DoMonFrontSpriteAnimation(sprite, species, noCry, panMode | SKIP_FRONT_ANIM);
+        DoMonFrontSpriteAnimation(
+            crate::global::Loan::to(sprite),
+            species,
+            noCry,
+            panMode | SKIP_FRONT_ANIM,
+        );
     } else {
-        DoMonFrontSpriteAnimation(sprite, species, noCry, panMode);
+        DoMonFrontSpriteAnimation(crate::global::Loan::to(sprite), species, noCry, panMode);
     }
 }
-pub unsafe fn DoMonFrontSpriteAnimation(
-    sprite: *mut Sprite,
+pub fn DoMonFrontSpriteAnimation(
+    mut sprite: crate::global::Loan<'_, Sprite>,
     species: u16,
     noCry: u8,
     panModeAnimFlag: u8,
@@ -6512,13 +7752,13 @@ pub unsafe fn DoMonFrontSpriteAnimation(
         if noCry == 0 {
             PlayCry_Normal(species, pan);
             if HasTwoFramesAnimation(species) != 0 {
-                StartSpriteAnim(sprite, 1);
+                StartSpriteAnim(sprite.r(), 1);
             }
         }
         if sMonAnimationDelayTable[species as i32 - 1] != 0 {
             let taskId: u8 = CreateTask(Some(Task_AnimateAfterDelay), 0);
-            task_set(taskId, 0, sprite as usize as u32 as i16);
-            task_set(taskId, 1, (sprite as usize as u32 >> 16) as i16);
+            task_set(taskId, 0, sprite.ptr() as usize as u32 as i16);
+            task_set(taskId, 1, (sprite.ptr() as usize as u32 >> 16) as i16);
             task_set(
                 taskId,
                 sAnimId,
@@ -6535,14 +7775,18 @@ pub unsafe fn DoMonFrontSpriteAnimation(
         (*sprite).callback = Some(SpriteCallbackDummy_2);
     }
 }
-pub unsafe fn PokemonSummaryDoMonAnimation(sprite: *mut Sprite, species: u16, oneFrame: u8) {
+pub fn PokemonSummaryDoMonAnimation(
+    sprite: crate::global::Loan<'_, Sprite>,
+    species: u16,
+    oneFrame: u8,
+) {
     if oneFrame == 0 && HasTwoFramesAnimation(species) != 0 {
-        StartSpriteAnim(sprite, 1);
+        StartSpriteAnim(sprite.r(), 1);
     }
     if sMonAnimationDelayTable[species as i32 - 1] != 0 {
         let taskId: u8 = CreateTask(Some(Task_PokemonSummaryAnimateAfterDelay), 0);
-        task_set(taskId, 0, sprite as usize as u32 as i16);
-        task_set(taskId, 1, (sprite as usize as u32 >> 16) as i16);
+        task_set(taskId, 0, sprite.ptr() as usize as u32 as i16);
+        task_set(taskId, 1, (sprite.ptr() as usize as u32 >> 16) as i16);
         task_set(
             taskId,
             sAnimId,
@@ -6554,26 +7798,29 @@ pub unsafe fn PokemonSummaryDoMonAnimation(sprite: *mut Sprite, species: u16, on
             sMonAnimationDelayTable[species as i32 - 1] as i16,
         );
         SummaryScreen_SetAnimDelayTaskId(taskId);
-        SetSpriteCB_MonAnimDummy(sprite);
+        SetSpriteCB_MonAnimDummy(sprite.r());
     } else {
-        StartMonSummaryAnimation(sprite, sMonFrontAnimIdsTable[species as i32 - 1]);
+        StartMonSummaryAnimation(sprite.r(), sMonFrontAnimIdsTable[species as i32 - 1]);
     }
 }
-pub unsafe fn StopPokemonAnimationDelayTask() {
+pub fn StopPokemonAnimationDelayTask() {
     let delayTaskId: u8 = FindTaskIdByFunc(Some(Task_PokemonSummaryAnimateAfterDelay));
     if delayTaskId != TASK_NONE {
         DestroyTask(delayTaskId);
     }
 }
-pub unsafe fn BattleAnimateBackSprite(sprite: *mut Sprite, species: u16) {
+pub fn BattleAnimateBackSprite(sprite: &crate::global::Global<Sprite>, species: u16) {
     if gHitMarker.get() & HITMARKER_NO_ANIMATIONS != 0 && gBattleTypeFlags.get() & 0x2000002 == 0 {
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     } else {
-        LaunchAnimationTaskForBackSprite(sprite, GetSpeciesBackAnimSet(species));
-        (*sprite).callback = Some(SpriteCallbackDummy_2);
+        LaunchAnimationTaskForBackSprite(
+            crate::global::Loan::to(sprite),
+            GetSpeciesBackAnimSet(species),
+        );
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy_2));
     }
 }
-unsafe fn GetOwnOpposingLinkMultiBattlerId(rightSide: u8) -> u8 {
+fn GetOwnOpposingLinkMultiBattlerId(rightSide: u8) -> u8 {
     let mut battler: i32 = 0;
     let multiplayerId: u8 = GetMultiplayerId();
     match crate::gl!(gLinkPlayers[multiplayerId].id) {
@@ -6614,10 +7861,10 @@ pub fn GetOpposingLinkMultiBattlerId(rightSide: u8, multiplayerId: u8) -> u8 {
     }
     i as u8
 }
-pub unsafe fn FacilityClassToPicIndex(facilityClass: u16) -> u16 {
+pub fn FacilityClassToPicIndex(facilityClass: u16) -> u16 {
     gFacilityClassToPicIndex[facilityClass] as u16
 }
-pub unsafe fn PlayerGenderToFrontTrainerPicId(playerGender: u8) -> u16 {
+pub fn PlayerGenderToFrontTrainerPicId(playerGender: u8) -> u16 {
     if playerGender != MALE {
         return FacilityClassToPicIndex(FACILITY_CLASS_MAY);
     } else {
@@ -6628,7 +7875,7 @@ pub unsafe fn PlayerGenderToFrontTrainerPicId(playerGender: u8) -> u16 {
         0
     }
 }
-pub unsafe fn HandleSetPokedexFlag(nationalNum: u16, caseId: u8, personality: u32) {
+pub fn HandleSetPokedexFlag(nationalNum: u16, caseId: u8, personality: u32) {
     let getFlagCaseId: u8 = (if caseId == FLAG_SET_SEEN {
         FLAG_GET_SEEN as i32
     } else {
@@ -6637,98 +7884,120 @@ pub unsafe fn HandleSetPokedexFlag(nationalNum: u16, caseId: u8, personality: u3
     if GetSetPokedexFlag(nationalNum, getFlagCaseId) == 0 {
         GetSetPokedexFlag(nationalNum, caseId);
         if NationalPokedexNumToSpecies(nationalNum) == SPECIES_UNOWN {
-            (*crate::gl!(gSaveBlock2Ptr)).pokedex.unownPersonality = personality;
+            crate::gl!((crate::save_blocks::save2()).pokedex.unownPersonality = personality);
         }
         if NationalPokedexNumToSpecies(nationalNum) == SPECIES_SPINDA {
-            (*crate::gl!(gSaveBlock2Ptr)).pokedex.spindaPersonality = personality;
+            crate::gl!((crate::save_blocks::save2()).pokedex.spindaPersonality = personality);
         }
     }
 }
-pub unsafe fn GetTrainerClassNameFromId(mut trainerId: u16) -> *mut u8 {
+pub fn GetTrainerClassNameFromId(mut trainerId: u16) -> crate::global::Link<u8> {
     if trainerId >= TRAINERS_COUNT {
         trainerId = TRAINER_NONE;
     }
-    (*(&raw const crate::data::data_tables::gTrainerClassNames).cast::<CArray<CArray<u8, 13>, 0>>())
-        [(*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    crate::global::Link::first(
+        &(*crate::c::view::<CArray<CArray<u8, 13>, 0>, _>(
+            &crate::data::data_tables::gTrainerClassNames,
+        ))[(*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [trainerId]
-            .trainerClass]
-        .as_ptr()
-        .cast_mut()
+            .trainerClass],
+    )
 }
-pub unsafe fn GetTrainerNameFromId(mut trainerId: u16) -> *mut u8 {
+pub fn GetTrainerNameFromId(mut trainerId: u16) -> crate::global::Link<u8> {
     if trainerId >= TRAINERS_COUNT {
         trainerId = TRAINER_NONE;
     }
-    (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())[trainerId]
-        .trainerName
-        .as_ptr()
-        .cast_mut()
+    crate::global::Link::first(
+        &(*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+            [trainerId]
+            .trainerName,
+    )
 }
-pub unsafe fn HasTwoFramesAnimation(species: u16) -> u8 {
+pub fn HasTwoFramesAnimation(species: u16) -> u8 {
     (species != SPECIES_CASTFORM
         && species != SPECIES_DEOXYS as u16
         && species != SPECIES_SPINDA
         && species != SPECIES_UNOWN) as u8
 }
-unsafe fn ShouldSkipFriendshipChange() -> u8 {
-    if (*gMain.as_ptr()).inBattle() != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_FRONTIER != 0 {
+fn ShouldSkipFriendshipChange() -> u8 {
+    if crate::gl!(gMain.inBattle()) != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_FRONTIER != 0 {
         return TRUE;
     }
-    if (*gMain.as_ptr()).inBattle() == 0
+    if crate::gl!(gMain.inBattle()) == 0
         && (InBattlePike() != 0 || CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
     {
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitMonSpritesGfx_Battle(gfx: *mut MonSpritesGfxManager) {
+fn InitMonSpritesGfx_Battle(gfx: &crate::global::Global<MonSpritesGfxManager>) {
     let mut j: u16 = 0;
     let mut i: u16 = 0;
-    while (i as u32) < (*gfx).numSprites() {
-        *(*gfx).templates.at(i) = gBattlerSpriteTemplates[i];
+    while (i as u32) < crate::gl!(gfx.numSprites()) {
+        *crate::gl!(gfx.templates).at(i) = gBattlerSpriteTemplates[i];
         j = 0;
-        while (j as u32) < (*gfx).numFrames() {
-            (*(*gfx)
-                .frameImages
-                .at(i as u32 * (*gfx).numFrames() + j as u32))
-            .data =
-                (*(*gfx).spritePointers.at(i)).at(j as i32 * MON_PIC_SIZE as i32) as *mut c_void;
+        while (j as u32) < crate::gl!(gfx.numFrames()) {
+            crate::gl!(
+                (crate::gl!(gfx.frameImages)
+                    .at(i as u32 * crate::gl!(gfx.numFrames()) + j as u32)
+                    .r())
+                .data = ((*crate::gl!(gfx.spritePointers).at(i))
+                    .at(j as i32 * MON_PIC_SIZE as i32))
+                .cast()
+            );
             j += 1;
         }
-        (*(*gfx).templates.at(i)).images = (*gfx).frameImages.at(i as u32 * (*gfx).numFrames());
+        crate::gl!(
+            (crate::gl!(gfx.templates).at(i).r()).images = crate::gl!(gfx.frameImages)
+                .at(i as u32 * crate::gl!(gfx.numFrames()))
+                .rom()
+        );
         i += 1;
     }
 }
-unsafe fn InitMonSpritesGfx_FullParty(gfx: *mut MonSpritesGfxManager) {
+fn InitMonSpritesGfx_FullParty(gfx: &crate::global::Global<MonSpritesGfxManager>) {
     let mut j: u16 = 0;
     let mut i: u16 = 0;
-    while (i as u32) < (*gfx).numSprites() {
-        *(*gfx).templates.at(i) = *sSpriteTemplate_64x64;
+    while (i as u32) < crate::gl!(gfx.numSprites()) {
+        *crate::gl!(gfx.templates).at(i) = *sSpriteTemplate_64x64;
         j = 0;
-        while (j as u32) < (*gfx).numFrames() {
-            (*(*gfx)
-                .frameImages
-                .at(i as u32 * (*gfx).numSprites() + j as u32))
-            .data =
-                (*(*gfx).spritePointers.at(i)).at(j as i32 * MON_PIC_SIZE as i32) as *mut c_void;
+        while (j as u32) < crate::gl!(gfx.numFrames()) {
+            crate::gl!(
+                (crate::gl!(gfx.frameImages)
+                    .at(i as u32 * crate::gl!(gfx.numSprites()) + j as u32)
+                    .r())
+                .data = ((*crate::gl!(gfx.spritePointers).at(i))
+                    .at(j as i32 * MON_PIC_SIZE as i32))
+                .cast()
+            );
             j += 1;
         }
-        (*(*gfx).templates.at(i)).images = (*gfx).frameImages.at(i as u32 * (*gfx).numSprites());
-        (*(*gfx).templates.at(i)).anims = (*(&raw const crate::data::data_tables::gAnims_MonPic)
-            .cast::<CArray<*mut AnimCmd, 0>>())
-        .as_ptr()
-        .cast_mut();
-        (*(*gfx).templates.at(i)).paletteTag = i;
+        crate::gl!(
+            (crate::gl!(gfx.templates).at(i).r()).images = crate::gl!(gfx.frameImages)
+                .at(i as u32 * crate::gl!(gfx.numSprites()))
+                .rom()
+        );
+        crate::gl!(
+            (crate::gl!(gfx.templates).at(i).r()).anims = crate::global::Rom::of(
+                &(*crate::global::Rom::of(&crate::data::data_tables::gAnims_MonPic)
+                    .cast::<CArray<crate::global::Rom<AnimCmd>, 0>>()
+                    .whole())[0],
+            )
+        );
+        crate::gl!((crate::gl!(gfx.templates).at(i).r()).paletteTag = i);
         i += 1;
     }
 }
-pub unsafe fn CreateMonSpritesGfxManager(mut managerId: u8, mode: u8) -> *mut MonSpritesGfxManager {
+pub fn CreateMonSpritesGfxManager(
+    mut managerId: u8,
+    mode: u8,
+) -> crate::global::Link<MonSpritesGfxManager> {
     let mut i: u8 = 0;
     let mut failureFlags: u8 = 0;
     managerId = (managerId as i32 % 2) as u8;
-    let gfx: *mut MonSpritesGfxManager = AllocZeroed(20) as *mut MonSpritesGfxManager;
+    let mut gfx: crate::global::Loan<'_, MonSpritesGfxManager> = AllocZeroed(20).cast();
     if gfx.is_null() {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     match mode {
         2 => {
@@ -6746,114 +8015,122 @@ pub unsafe fn CreateMonSpritesGfxManager(mut managerId: u8, mode: u8) -> *mut Mo
             (*gfx).set_mode(MON_SPR_GFX_MODE_NORMAL);
         }
     }
-    (*gfx).spriteBuffer = AllocZeroed(
+    (*gfx).spriteBuffer = (AllocZeroed(
         (*gfx).dataSize() * MON_PIC_SIZE as u32 * MAX_MON_PIC_FRAMES * (*gfx).numSprites(),
-    );
-    (*gfx).spritePointers = AllocZeroed((*gfx).numSprites() * 32) as *mut *mut u8;
+    ))
+    .cast();
+    (*gfx).spritePointers = AllocZeroed((*gfx).numSprites() * 32).cast();
     if (*gfx).spriteBuffer.is_null() || (*gfx).spritePointers.is_null() {
         failureFlags |= ALLOC_FAIL_BUFFER;
     } else {
         i = 0;
         while (i as u32) < (*gfx).numSprites() {
-            *(*gfx).spritePointers.at(i) = ((*gfx).spriteBuffer as *mut u8)
-                .at((*gfx).dataSize() * MON_PIC_SIZE as u32 * MAX_MON_PIC_FRAMES * i as u32)
-                as *mut c_void as *mut u8;
+            *(*gfx).spritePointers.at(i) = ((*gfx)
+                .spriteBuffer
+                .at((*gfx).dataSize() * MON_PIC_SIZE as u32 * MAX_MON_PIC_FRAMES * i as u32))
+            .cast();
             i += 1;
         }
     }
-    (*gfx).templates = AllocZeroed(24 * (*gfx).numSprites()) as *mut SpriteTemplate;
-    (*gfx).frameImages =
-        AllocZeroed(8 * (*gfx).numSprites() * (*gfx).numFrames()) as *mut SpriteFrameImage;
+    (*gfx).templates = AllocZeroed(24 * (*gfx).numSprites()).cast();
+    (*gfx).frameImages = AllocZeroed(8 * (*gfx).numSprites() * (*gfx).numFrames()).cast();
     if (*gfx).templates.is_null() || (*gfx).frameImages.is_null() {
         failureFlags |= ALLOC_FAIL_STRUCT;
     } else {
         i = 0;
         while (i as u32) < (*gfx).numFrames() * (*gfx).numSprites() {
-            (*(*gfx).frameImages.at(i)).size = MON_PIC_SIZE;
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*(*gfx).frameImages.at(i).ptr()).size = MON_PIC_SIZE
+            };
             i += 1;
         }
         match (*gfx).mode() {
             MON_SPR_GFX_MODE_FULL_PARTY => {
-                InitMonSpritesGfx_FullParty(gfx);
+                InitMonSpritesGfx_FullParty(gfx.r());
             }
             _ => {
-                InitMonSpritesGfx_Battle(gfx);
+                InitMonSpritesGfx_Battle(gfx.r());
             }
         }
     }
     if failureFlags as i32 & ALLOC_FAIL_STRUCT as i32 != 0 {
         if !(*gfx).frameImages.is_null() {
-            Free((*gfx).frameImages as *mut c_void);
-            (*gfx).frameImages = null_mut();
+            Free(((*gfx).frameImages).cast());
+            (*gfx).frameImages = crate::global::Link::NULL;
         }
         if !(*gfx).templates.is_null() {
-            Free((*gfx).templates as *mut c_void);
-            (*gfx).templates = null_mut();
+            Free(((*gfx).templates).cast());
+            (*gfx).templates = crate::global::Link::NULL;
         }
     }
     if failureFlags as i32 & ALLOC_FAIL_BUFFER as i32 != 0 {
         if !(*gfx).spritePointers.is_null() {
-            Free((*gfx).spritePointers as *mut c_void);
-            (*gfx).spritePointers = null_mut();
+            Free(((*gfx).spritePointers).cast());
+            (*gfx).spritePointers = crate::global::Link::NULL;
         }
         if !(*gfx).spriteBuffer.is_null() {
-            Free((*gfx).spriteBuffer);
-            (*gfx).spriteBuffer = null_mut();
+            Free((*gfx).spriteBuffer.cast());
+            (*gfx).spriteBuffer = crate::global::Link::NULL;
         }
     }
     if failureFlags != 0 {
-        memset(gfx as *mut u8, 0, 20);
-        Free(gfx as *mut c_void);
+        crate::c::fill(gfx.cast::<u8>(), 0, 20);
+        Free(gfx.cast());
     } else {
         (*gfx).set_active(GFX_MANAGER_ACTIVE);
         crate::gl!(sMonSpritesGfxManagers[managerId] = gfx);
     }
     crate::gl!(sMonSpritesGfxManagers[managerId])
 }
-pub unsafe fn DestroyMonSpritesGfxManager(mut managerId: u8) {
+pub fn DestroyMonSpritesGfxManager(mut managerId: u8) {
     managerId = (managerId as i32 % 2) as u8;
-    let gfx: *mut MonSpritesGfxManager = crate::gl!(sMonSpritesGfxManagers[managerId]);
+    let mut gfx: crate::global::Loan<'_, MonSpritesGfxManager> =
+        crate::gl!(sMonSpritesGfxManagers[managerId]);
     if gfx.is_null() {
         return;
     }
     if (*gfx).active() != GFX_MANAGER_ACTIVE {
-        memset(gfx as *mut u8, 0, 20);
+        crate::c::fill(gfx.cast::<u8>(), 0, 20);
     } else {
         if !(*gfx).frameImages.is_null() {
-            Free((*gfx).frameImages as *mut c_void);
-            (*gfx).frameImages = null_mut();
+            Free(((*gfx).frameImages).cast());
+            (*gfx).frameImages = crate::global::Link::NULL;
         }
         if !(*gfx).templates.is_null() {
-            Free((*gfx).templates as *mut c_void);
-            (*gfx).templates = null_mut();
+            Free(((*gfx).templates).cast());
+            (*gfx).templates = crate::global::Link::NULL;
         }
         if !(*gfx).spritePointers.is_null() {
-            Free((*gfx).spritePointers as *mut c_void);
-            (*gfx).spritePointers = null_mut();
+            Free(((*gfx).spritePointers).cast());
+            (*gfx).spritePointers = crate::global::Link::NULL;
         }
         if !(*gfx).spriteBuffer.is_null() {
-            Free((*gfx).spriteBuffer);
-            (*gfx).spriteBuffer = null_mut();
+            Free((*gfx).spriteBuffer.cast());
+            (*gfx).spriteBuffer = crate::global::Link::NULL;
         }
-        memset(gfx as *mut u8, 0, 20);
-        Free(gfx as *mut c_void);
+        crate::c::fill(gfx.cast::<u8>(), 0, 20);
+        Free(gfx.cast());
     }
 }
-pub unsafe fn MonSpritesGfxManager_GetSpritePtr(managerId: u8, mut spriteNum: u8) -> *mut u8 {
-    let gfx: *mut MonSpritesGfxManager = {
+pub fn MonSpritesGfxManager_GetSpritePtr(
+    managerId: u8,
+    mut spriteNum: u8,
+) -> crate::global::Link<u8> {
+    let gfx: &crate::global::Global<MonSpritesGfxManager> = {
         let gl_i3 = managerId as i32 % 2;
-        crate::gl!(sMonSpritesGfxManagers[gl_i3])
+        crate::gl!(sMonSpritesGfxManagers[gl_i3]).r()
     };
-    if (*gfx).active() != GFX_MANAGER_ACTIVE {
-        return null_mut();
+    if crate::gl!(gfx.active()) != GFX_MANAGER_ACTIVE {
+        return crate::global::Link::NULL;
     } else {
-        if spriteNum as u32 >= (*gfx).numSprites() {
+        if spriteNum as u32 >= crate::gl!(gfx.numSprites()) {
             spriteNum = 0;
         }
-        return *(*gfx).spritePointers.at(spriteNum);
+        return *crate::gl!(gfx.spritePointers).at(spriteNum);
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }

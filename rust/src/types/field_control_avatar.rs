@@ -14,6 +14,9 @@ pub struct FieldInput {
     pub dpadDirection: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FieldInput {}
+
 impl FieldInput {
     #[inline(always)]
     pub fn pressedAButton(&self) -> u8 {
@@ -144,6 +147,9 @@ impl FieldInput {
         self.bits_1 = (self.bits_1 & !(0x1 << 7)) | ((v as u8 & 0x1) << 7);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for FieldInput {}
 
 unsafe impl Sync for FieldInput {}
 

@@ -16,6 +16,7 @@
     unused_labels
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetVBlankCallback, gSoftResetDisabled};
 use crate::battle_pike::InBattlePike;
@@ -24,6 +25,8 @@ use crate::battle_pyramid::{
 };
 use crate::battle_pyramid_bag::CB2_PyramidBagMenuFromStartMenu;
 use crate::bg::{ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -42,7 +45,6 @@ use crate::gpu_regs::{EnableInterrupts, SetGpuReg};
 use crate::international_string_util::GetStringRightAlignXOffset;
 use crate::item_menu::CB2_BagMenuFromStartMenu;
 use crate::link::{Link_AnyPartnersPlayingFRLG_JP, gWirelessCommType};
-use crate::load_save::gSaveBlock2Ptr;
 use crate::load_save::{ClearContinueGameWarpStatus2, SetContinueGameWarpStatusToDynamicWarp};
 use crate::menu::{
     AddStartMenuWindow, AddTextPrinterForMessage_2, AddTextPrinterParameterized2,
@@ -85,52 +87,38 @@ use crate::trainer_card::{ShowPlayerTrainerCard, ShowTrainerCardInLink};
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::union_room::{InUnionRoom, SetUsingUnionRoomStartMenu};
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap, RemoveWindow,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 // The C's names for task and sprite data slots.
 const tInBattleTower: usize = 2;
@@ -156,7 +144,7 @@ const SAVE_SUCCESS: u8 = 1;
 
 static sBgTemplates_LinkBattleSave: Table<CArray<BgTemplate, 1>> =
     Table((&raw const crate::data::start_menu::sBgTemplates_LinkBattleSave).cast());
-static sPyramidFloorNames: Table<CArray<*mut u8, 8>> =
+static sPyramidFloorNames: Table<CArray<crate::global::Link<u8>, 8>> =
     Table((&raw const crate::data::start_menu::sPyramidFloorNames).cast());
 static sSaveInfoWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::start_menu::sSaveInfoWindowTemplate).cast());
@@ -172,7 +160,7 @@ static sWindowTemplates_LinkBattleSave: Table<CArray<WindowTemplate, 2>> =
     Table((&raw const crate::data::start_menu::sWindowTemplates_LinkBattleSave).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gMenuCallback: crate::global::Global<Option<unsafe fn() -> u8>> =
+pub static gMenuCallback: crate::global::Global<Option<fn() -> u8>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSafariBallsWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -185,12 +173,12 @@ pub(crate) static sStartMenuCursorPos: crate::global::Global<u8> = crate::global
 pub(crate) static sNumStartMenuActions: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCurrentStartMenuActions: crate::global::Global<Aligned<CArray<u8, 9>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sInitStartMenuData: crate::global::Global<Aligned<CArray<i8, 2>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sSaveDialogCallback: crate::global::Global<Option<unsafe fn() -> u8>> =
+pub(crate) static sSaveDialogCallback: crate::global::Global<Option<fn() -> u8>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSaveDialogTimer: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -201,41 +189,24 @@ pub(crate) static sSaveInfoWindowId: crate::global::Global<u8> = crate::global::
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-pub unsafe fn SetDexPokemonPokenavFlags() {
+pub fn SetDexPokemonPokenavFlags() {
     FlagSet(FLAG_SYS_POKEDEX_GET);
     FlagSet(FLAG_SYS_POKEMON_GET);
     FlagSet(FLAG_SYS_POKENAV_GET);
 }
-unsafe fn BuildStartMenuActions() {
+fn BuildStartMenuActions() {
     sNumStartMenuActions.set(0);
     if IsOverworldLinkActive() == TRUE as u32 {
         BuildLinkModeStartMenu();
@@ -253,14 +224,14 @@ unsafe fn BuildStartMenuActions() {
         BuildNormalStartMenu();
     }
 }
-unsafe fn AddStartMenuAction(action: u8) {
+fn AddStartMenuAction(action: u8) {
     AppendToList(
-        (*sCurrentStartMenuActions.as_ptr()).as_mut_ptr(),
-        sNumStartMenuActions.as_ptr(),
+        crate::global::Loan::to(crate::gl!(&sCurrentStartMenuActions[0])),
+        crate::global::Loan::to(&sNumStartMenuActions),
         action,
     );
 }
-unsafe fn BuildNormalStartMenu() {
+fn BuildNormalStartMenu() {
     if FlagGet(FLAG_SYS_POKEDEX_GET) == TRUE {
         AddStartMenuAction(MENU_ACTION_POKEDEX);
     }
@@ -276,7 +247,7 @@ unsafe fn BuildNormalStartMenu() {
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildSafariZoneStartMenu() {
+fn BuildSafariZoneStartMenu() {
     AddStartMenuAction(MENU_ACTION_RETIRE_SAFARI);
     AddStartMenuAction(MENU_ACTION_POKEDEX);
     AddStartMenuAction(MENU_ACTION_POKEMON);
@@ -285,7 +256,7 @@ unsafe fn BuildSafariZoneStartMenu() {
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildLinkModeStartMenu() {
+fn BuildLinkModeStartMenu() {
     AddStartMenuAction(MENU_ACTION_POKEMON);
     AddStartMenuAction(MENU_ACTION_BAG);
     if FlagGet(FLAG_SYS_POKENAV_GET) == TRUE {
@@ -295,7 +266,7 @@ unsafe fn BuildLinkModeStartMenu() {
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildUnionRoomStartMenu() {
+fn BuildUnionRoomStartMenu() {
     AddStartMenuAction(MENU_ACTION_POKEMON);
     AddStartMenuAction(MENU_ACTION_BAG);
     if FlagGet(FLAG_SYS_POKENAV_GET) == TRUE {
@@ -305,14 +276,14 @@ unsafe fn BuildUnionRoomStartMenu() {
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildBattlePikeStartMenu() {
+fn BuildBattlePikeStartMenu() {
     AddStartMenuAction(MENU_ACTION_POKEDEX);
     AddStartMenuAction(MENU_ACTION_POKEMON);
     AddStartMenuAction(MENU_ACTION_PLAYER);
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildBattlePyramidStartMenu() {
+fn BuildBattlePyramidStartMenu() {
     AddStartMenuAction(MENU_ACTION_POKEMON);
     AddStartMenuAction(MENU_ACTION_PYRAMID_BAG);
     AddStartMenuAction(MENU_ACTION_PLAYER);
@@ -321,32 +292,30 @@ unsafe fn BuildBattlePyramidStartMenu() {
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn BuildMultiPartnerRoomStartMenu() {
+fn BuildMultiPartnerRoomStartMenu() {
     AddStartMenuAction(MENU_ACTION_POKEMON);
     AddStartMenuAction(MENU_ACTION_PLAYER);
     AddStartMenuAction(MENU_ACTION_OPTION);
     AddStartMenuAction(MENU_ACTION_EXIT);
 }
-unsafe fn ShowSafariBallsWindow() {
-    sSafariBallsWindowId.set(AddWindow((&raw const *sWindowTemplate_SafariBalls).cast_mut()) as u8);
+fn ShowSafariBallsWindow() {
+    sSafariBallsWindowId.set(AddWindow(&*sWindowTemplate_SafariBalls) as u8);
     PutWindowTilemap(sSafariBallsWindowId.get());
     DrawStdWindowFrame(sSafariBallsWindowId.get(), FALSE);
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         gNumSafariBalls.get() as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_SafariBallStock).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_SafariBallStock),
     );
     AddTextPrinterParameterized(
         sSafariBallsWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         TEXT_SKIP_DRAW,
@@ -354,31 +323,30 @@ unsafe fn ShowSafariBallsWindow() {
     );
     CopyWindowToVram(sSafariBallsWindowId.get(), COPYWIN_GFX);
 }
-unsafe fn ShowPyramidFloorWindow() {
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum == FRONTIER_STAGES_PER_CHALLENGE
+fn ShowPyramidFloorWindow() {
+    if crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum)
+        == FRONTIER_STAGES_PER_CHALLENGE
     {
-        sBattlePyramidFloorWindowId
-            .set(AddWindow((&raw const *sWindowTemplate_PyramidPeak).cast_mut()) as u8);
+        sBattlePyramidFloorWindowId.set(AddWindow(&*sWindowTemplate_PyramidPeak) as u8);
     } else {
-        sBattlePyramidFloorWindowId
-            .set(AddWindow((&raw const *sWindowTemplate_PyramidFloor).cast_mut()) as u8);
+        sBattlePyramidFloorWindowId.set(AddWindow(&*sWindowTemplate_PyramidFloor) as u8);
     }
     PutWindowTilemap(sBattlePyramidFloorWindowId.get());
     DrawStdWindowFrame(sBattlePyramidFloorWindowId.get(), FALSE);
     StringCopy(
-        gStringVar1.as_mut_ptr(),
-        sPyramidFloorNames[(*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum],
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        sPyramidFloorNames
+            [crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum)]
+        .rom(),
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_BattlePyramidFloor).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_BattlePyramidFloor),
     );
     AddTextPrinterParameterized(
         sBattlePyramidFloorWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         TEXT_SKIP_DRAW,
@@ -386,7 +354,7 @@ unsafe fn ShowPyramidFloorWindow() {
     );
     CopyWindowToVram(sBattlePyramidFloorWindowId.get(), COPYWIN_GFX);
 }
-unsafe fn RemoveExtraStartMenuWindows() {
+fn RemoveExtraStartMenuWindows() {
     if GetSafariZoneFlag() != 0 {
         ClearStdWindowAndFrameToTransparent(sSafariBallsWindowId.get(), FALSE);
         CopyWindowToVram(sSafariBallsWindowId.get(), COPYWIN_GFX);
@@ -397,13 +365,15 @@ unsafe fn RemoveExtraStartMenuWindows() {
         RemoveWindow(sBattlePyramidFloorWindowId.get());
     }
 }
-unsafe fn PrintStartMenuActions(pIndex: *mut i8, mut count: u32) -> u32 {
+fn PrintStartMenuActions(mut pIndex: crate::global::Loan<'_, i8>, mut count: u32) -> u32 {
     let mut index: i8 = *pIndex;
     loop {
-        if sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])]
-            .func
-            .u8_void
-            == Some(StartMenuPlayerNameCallback as unsafe fn() -> u8)
+        if unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])]
+                .func
+                .u8_void
+        } == Some(StartMenuPlayerNameCallback as fn() -> u8)
         {
             PrintPlayerNameOnWindow(
                 GetStartMenuWindowId(),
@@ -413,13 +383,15 @@ unsafe fn PrintStartMenuActions(pIndex: *mut i8, mut count: u32) -> u32 {
             );
         } else {
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])].text,
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])]
+                    .text
+                    .rom(),
             );
             AddTextPrinterParameterized(
                 GetStartMenuWindowId(),
                 FONT_NORMAL,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 8,
                 ((index as u8) << 4) + 9,
                 TEXT_SKIP_DRAW,
@@ -439,7 +411,7 @@ unsafe fn PrintStartMenuActions(pIndex: *mut i8, mut count: u32) -> u32 {
     *pIndex = index;
     FALSE as u32
 }
-unsafe fn InitStartMenuStep() -> u32 {
+fn InitStartMenuStep() -> u32 {
     let state: i8 = crate::gl!(sInitStartMenuData[0]);
     match state {
         0 => {
@@ -465,7 +437,11 @@ unsafe fn InitStartMenuStep() -> u32 {
             crate::gl!(sInitStartMenuData[0] += 1);
         }
         4 => {
-            if PrintStartMenuActions(crate::gl!(&raw sInitStartMenuData[1]), 2) != 0 {
+            if PrintStartMenuActions(
+                crate::global::Loan::to(crate::gl!(&sInitStartMenuData[1])),
+                2,
+            ) != 0
+            {
                 crate::gl!(sInitStartMenuData[0] += 1);
             }
         }
@@ -486,23 +462,23 @@ unsafe fn InitStartMenuStep() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn InitStartMenu() {
+fn InitStartMenu() {
     crate::gl!(sInitStartMenuData[0] = 0);
     crate::gl!(sInitStartMenuData[1] = 0);
     while InitStartMenuStep() == 0 {}
 }
-pub(crate) unsafe fn StartMenuTask(taskId: u8) {
+pub(crate) fn StartMenuTask(taskId: u8) {
     if InitStartMenuStep() == TRUE as u32 {
         SwitchTaskToFollowupFunc(taskId);
     }
 }
-unsafe fn CreateStartMenuTask(followupFunc: Option<unsafe fn(u8)>) {
+fn CreateStartMenuTask(followupFunc: Option<fn(u8)>) {
     crate::gl!(sInitStartMenuData[0] = 0);
     crate::gl!(sInitStartMenuData[1] = 0);
     let taskId: u8 = CreateTask(Some(StartMenuTask), 0x50);
     SetTaskFuncWithFollowupFunc(taskId, Some(StartMenuTask), followupFunc);
 }
-pub(crate) unsafe fn FieldCB_ReturnToFieldStartMenu() -> u8 {
+pub(crate) fn FieldCB_ReturnToFieldStartMenu() -> u8 {
     if InitStartMenuStep() == FALSE as u32 {
         return FALSE;
     }
@@ -514,23 +490,23 @@ pub fn ShowReturnToFieldStartMenu() {
     crate::gl!(sInitStartMenuData[1] = 0);
     crate::gl!(gFieldCallback2 = Some(FieldCB_ReturnToFieldStartMenu));
 }
-pub unsafe fn Task_ShowStartMenu(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[0] {
+pub fn Task_ShowStartMenu(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[0]) {
         0 => {
             if InUnionRoom() == TRUE as u32 {
                 SetUsingUnionRoomStartMenu();
             }
             crate::gl!(gMenuCallback = Some(HandleStartMenuInput));
-            (*task).data[0] += 1;
+            crate::gl!(task.data[0] += 1);
         }
-        1 if (*gMenuCallback.as_ptr()).unwrap_unchecked()() == TRUE => {
+        1 if gMenuCallback.get().unwrap_or_else(|| crate::c::missing())() == TRUE => {
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
-pub unsafe fn ShowStartMenu() {
+pub fn ShowStartMenu() {
     if IsOverworldLinkActive() == 0 {
         FreezeObjectEvents();
         PlayerFreeze();
@@ -539,7 +515,7 @@ pub unsafe fn ShowStartMenu() {
     CreateStartMenuTask(Some(Task_ShowStartMenu));
     LockPlayerFieldControls();
 }
-pub(crate) unsafe fn HandleStartMenuInput() -> u8 {
+pub(crate) fn HandleStartMenuInput() -> u8 {
     if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
         PlaySE(SE_SELECT);
         sStartMenuCursorPos.set(Menu_MoveCursor(-1));
@@ -550,31 +526,34 @@ pub(crate) unsafe fn HandleStartMenuInput() -> u8 {
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
-        if sStartMenuItems[{
-            let gl_i0 = sStartMenuCursorPos.get();
-            crate::gl!(sCurrentStartMenuActions[gl_i0])
-        }]
-        .func
-        .u8_void
-            == Some(StartMenuPokedexCallback as unsafe fn() -> u8)
+        if unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            sStartMenuItems[{
+                let gl_i0 = sStartMenuCursorPos.get();
+                crate::gl!(sCurrentStartMenuActions[gl_i0])
+            }]
+            .func
+            .u8_void
+        } == Some(StartMenuPokedexCallback as fn() -> u8)
             && GetNationalPokedexCount(FLAG_GET_SEEN) == 0
         {
             return FALSE;
         }
         crate::gl!(
-            gMenuCallback = sStartMenuItems[{
-                let gl_i1 = sStartMenuCursorPos.get();
-                crate::gl!(sCurrentStartMenuActions[gl_i1])
-            }]
-            .func
-            .u8_void
+            gMenuCallback = unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                sStartMenuItems[{
+                    let gl_i1 = sStartMenuCursorPos.get();
+                    crate::gl!(sCurrentStartMenuActions[gl_i1])
+                }]
+                .func
+                .u8_void
+            }
         );
-        if crate::gl!(gMenuCallback) != Some(StartMenuSaveCallback as unsafe fn() -> u8)
-            && crate::gl!(gMenuCallback) != Some(StartMenuExitCallback as unsafe fn() -> u8)
-            && crate::gl!(gMenuCallback)
-                != Some(StartMenuSafariZoneRetireCallback as unsafe fn() -> u8)
-            && crate::gl!(gMenuCallback)
-                != Some(StartMenuBattlePyramidRetireCallback as unsafe fn() -> u8)
+        if crate::gl!(gMenuCallback) != Some(StartMenuSaveCallback as fn() -> u8)
+            && crate::gl!(gMenuCallback) != Some(StartMenuExitCallback as fn() -> u8)
+            && crate::gl!(gMenuCallback) != Some(StartMenuSafariZoneRetireCallback as fn() -> u8)
+            && crate::gl!(gMenuCallback) != Some(StartMenuBattlePyramidRetireCallback as fn() -> u8)
         {
             FadeScreen(FADE_TO_BLACK, 0);
         }
@@ -587,8 +566,8 @@ pub(crate) unsafe fn HandleStartMenuInput() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuPokedexCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuPokedexCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         IncrementGameStat(GAME_STAT_CHECKED_POKEDEX);
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
@@ -598,8 +577,8 @@ pub(crate) unsafe fn StartMenuPokedexCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuPokemonCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuPokemonCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -608,8 +587,8 @@ pub(crate) unsafe fn StartMenuPokemonCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuBagCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuBagCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -618,8 +597,8 @@ pub(crate) unsafe fn StartMenuBagCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuPokeNavCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuPokeNavCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -628,8 +607,8 @@ pub(crate) unsafe fn StartMenuPokeNavCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuPlayerNameCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuPlayerNameCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -644,15 +623,15 @@ pub(crate) unsafe fn StartMenuPlayerNameCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuSaveCallback() -> u8 {
+pub(crate) fn StartMenuSaveCallback() -> u8 {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         RemoveExtraStartMenuWindows();
     }
     crate::gl!(gMenuCallback = Some(SaveStartCallback));
     FALSE
 }
-pub(crate) unsafe fn StartMenuOptionCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuOptionCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -662,19 +641,19 @@ pub(crate) unsafe fn StartMenuOptionCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn StartMenuExitCallback() -> u8 {
+pub(crate) fn StartMenuExitCallback() -> u8 {
     RemoveExtraStartMenuWindows();
     HideStartMenu();
     TRUE
 }
-pub(crate) unsafe fn StartMenuSafariZoneRetireCallback() -> u8 {
+pub(crate) fn StartMenuSafariZoneRetireCallback() -> u8 {
     RemoveExtraStartMenuWindows();
     HideStartMenu();
     SafariZoneRetirePrompt();
     TRUE
 }
-pub(crate) unsafe fn StartMenuLinkModePlayerNameCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuLinkModePlayerNameCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         CleanupOverworldWindowsAndTilemaps();
         ShowTrainerCardInLink(
@@ -689,14 +668,14 @@ pub(crate) fn StartMenuBattlePyramidRetireCallback() -> u8 {
     crate::gl!(gMenuCallback = Some(BattlePyramidRetireStartCallback));
     FALSE
 }
-pub unsafe fn ShowBattlePyramidStartMenu() {
+pub fn ShowBattlePyramidStartMenu() {
     ClearDialogWindowAndFrameToTransparent(0, 0);
     ScriptUnfreezeObjectEvents();
     CreateStartMenuTask(Some(Task_ShowStartMenu));
     LockPlayerFieldControls();
 }
-pub(crate) unsafe fn StartMenuBattlePyramidBagCallback() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn StartMenuBattlePyramidBagCallback() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         PlayRainStoppingSoundEffect();
         RemoveExtraStartMenuWindows();
         CleanupOverworldWindowsAndTilemaps();
@@ -705,12 +684,12 @@ pub(crate) unsafe fn StartMenuBattlePyramidBagCallback() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn SaveStartCallback() -> u8 {
+pub(crate) fn SaveStartCallback() -> u8 {
     InitSave();
     crate::gl!(gMenuCallback = Some(SaveCallback));
     FALSE
 }
-pub(crate) unsafe fn SaveCallback() -> u8 {
+pub(crate) fn SaveCallback() -> u8 {
     match RunSaveCallback() {
         SAVE_IN_PROGRESS => {
             return FALSE;
@@ -737,12 +716,12 @@ pub(crate) fn BattlePyramidRetireStartCallback() -> u8 {
     crate::gl!(gMenuCallback = Some(BattlePyramidRetireCallback));
     FALSE
 }
-pub(crate) unsafe fn BattlePyramidRetireReturnCallback() -> u8 {
+pub(crate) fn BattlePyramidRetireReturnCallback() -> u8 {
     InitStartMenu();
     crate::gl!(gMenuCallback = Some(HandleStartMenuInput));
     FALSE
 }
-pub(crate) unsafe fn BattlePyramidRetireCallback() -> u8 {
+pub(crate) fn BattlePyramidRetireCallback() -> u8 {
     match RunSaveCallback() {
         SAVE_SUCCESS => {
             RemoveExtraStartMenuWindows();
@@ -756,49 +735,50 @@ pub(crate) unsafe fn BattlePyramidRetireCallback() -> u8 {
             ClearDialogWindowAndFrameToTransparent(0, TRUE);
             ScriptUnfreezeObjectEvents();
             UnlockPlayerFieldControls();
-            ScriptContext_SetupScript(
-                (*crate::asmdata::BattlePyramid_Retire.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(BattlePyramid_Retire));
             return TRUE;
         }
         _ => {}
     }
     FALSE
 }
-unsafe fn InitSave() {
+fn InitSave() {
     SaveMapView();
     crate::gl!(sSaveDialogCallback = Some(SaveConfirmSaveCallback));
     sSavingComplete.set(FALSE);
 }
-unsafe fn RunSaveCallback() -> u8 {
+fn RunSaveCallback() -> u8 {
     if RunTextPrintersAndIsPrinter0Active() == TRUE as u16 {
         return SAVE_IN_PROGRESS;
     }
     sSavingComplete.set(FALSE);
-    (*sSaveDialogCallback.as_ptr()).unwrap_unchecked()()
+    sSaveDialogCallback
+        .get()
+        .unwrap_or_else(|| crate::c::missing())()
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SaveGame() {
+pub fn SaveGame() {
     InitSave();
     CreateTask(Some(SaveGameTask), 0x50);
 }
-unsafe fn ShowSaveMessage(message: *mut u8, saveCallback: Option<unsafe fn() -> u8>) {
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), message);
+fn ShowSaveMessage(message: crate::global::Loan<'_, u8>, saveCallback: Option<fn() -> u8>) {
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        message.rom(),
+    );
     LoadMessageBoxAndFrameGfx(0, TRUE);
     AddTextPrinterForMessage_2(TRUE);
     sSavingComplete.set(TRUE);
     crate::gl!(sSaveDialogCallback = saveCallback);
 }
-pub(crate) unsafe fn SaveGameTask(taskId: u8) {
+pub(crate) fn SaveGameTask(taskId: u8) {
     let status: u8 = RunSaveCallback();
     match status {
         SAVE_CANCELED | SAVE_ERROR => {
-            gSpecialVar_Result = 0;
+            gSpecialVar_Result.set(0);
         }
         SAVE_SUCCESS => {
-            gSpecialVar_Result = status as u16;
+            gSpecialVar_Result.set(status as u16);
         }
         SAVE_IN_PROGRESS => {
             return;
@@ -808,16 +788,16 @@ pub(crate) unsafe fn SaveGameTask(taskId: u8) {
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
-unsafe fn HideSaveMessageWindow() {
+fn HideSaveMessageWindow() {
     ClearDialogWindowAndFrame(0, TRUE);
 }
-unsafe fn HideSaveInfoWindow() {
+fn HideSaveInfoWindow() {
     RemoveSaveInfoWindow();
 }
 fn SaveStartTimer() {
     sSaveDialogTimer.set(60);
 }
-unsafe fn SaveSuccesTimer() -> u8 {
+fn SaveSuccesTimer() -> u8 {
     sSaveDialogTimer.set(sSaveDialogTimer.get() - (1));
     if crate::gl!(gMain.heldKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
@@ -836,33 +816,29 @@ fn SaveErrorTimer() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn SaveConfirmSaveCallback() -> u8 {
+pub(crate) fn SaveConfirmSaveCallback() -> u8 {
     ClearStdWindowAndFrame(GetStartMenuWindowId(), FALSE);
     RemoveStartMenuWindow();
     ShowSaveInfoWindow();
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         ShowSaveMessage(
-            (*crate::asmdata::gText_BattlePyramidConfirmRest.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_BattlePyramidConfirmRest).link(),
             Some(SaveYesNoCallback),
         );
     } else {
         ShowSaveMessage(
-            (*crate::asmdata::gText_ConfirmSave.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_ConfirmSave).link(),
             Some(SaveYesNoCallback),
         );
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveYesNoCallback() -> u8 {
+pub(crate) fn SaveYesNoCallback() -> u8 {
     DisplayYesNoMenuDefaultYes();
     crate::gl!(sSaveDialogCallback = Some(SaveConfirmInputCallback));
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveConfirmInputCallback() -> u8 {
+pub(crate) fn SaveConfirmInputCallback() -> u8 {
     'l1: {
         let sw1: i8 = Menu_ProcessInputNoWrapClearOnChoose();
         let fall = false;
@@ -890,35 +866,31 @@ pub(crate) unsafe fn SaveConfirmInputCallback() -> u8 {
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveFileExistsCallback() -> u8 {
+pub(crate) fn SaveFileExistsCallback() -> u8 {
     if gDifferentSaveFile.get() == TRUE {
         ShowSaveMessage(
-            (*crate::asmdata::gText_DifferentSaveFile.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_DifferentSaveFile).link(),
             Some(SaveConfirmOverwriteDefaultNoCallback),
         );
     } else {
         ShowSaveMessage(
-            (*crate::asmdata::gText_AlreadySavedFile.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_AlreadySavedFile).link(),
             Some(SaveConfirmOverwriteCallback),
         );
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveConfirmOverwriteDefaultNoCallback() -> u8 {
+pub(crate) fn SaveConfirmOverwriteDefaultNoCallback() -> u8 {
     DisplayYesNoMenuWithDefault(1);
     crate::gl!(sSaveDialogCallback = Some(SaveOverwriteInputCallback));
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveConfirmOverwriteCallback() -> u8 {
+pub(crate) fn SaveConfirmOverwriteCallback() -> u8 {
     DisplayYesNoMenuDefaultYes();
     crate::gl!(sSaveDialogCallback = Some(SaveOverwriteInputCallback));
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveOverwriteInputCallback() -> u8 {
+pub(crate) fn SaveOverwriteInputCallback() -> u8 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         0 => {
             crate::gl!(sSaveDialogCallback = Some(SaveSavingMessageCallback));
@@ -933,16 +905,14 @@ pub(crate) unsafe fn SaveOverwriteInputCallback() -> u8 {
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveSavingMessageCallback() -> u8 {
+pub(crate) fn SaveSavingMessageCallback() -> u8 {
     ShowSaveMessage(
-        (*crate::asmdata::gText_SavingDontTurnOff.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::label!(gText_SavingDontTurnOff).link(),
         Some(SaveDoSaveCallback),
     );
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveDoSaveCallback() -> u8 {
+pub(crate) fn SaveDoSaveCallback() -> u8 {
     let mut saveStatus: u8 = 0;
     IncrementGameStat(GAME_STAT_SAVED_GAME);
     PausePyramidChallenge();
@@ -954,30 +924,26 @@ pub(crate) unsafe fn SaveDoSaveCallback() -> u8 {
     }
     if saveStatus == SAVE_STATUS_OK {
         ShowSaveMessage(
-            (*crate::asmdata::gText_PlayerSavedGame.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_PlayerSavedGame).link(),
             Some(SaveSuccessCallback),
         );
     } else {
         ShowSaveMessage(
-            (*crate::asmdata::gText_SaveError.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(gText_SaveError).link(),
             Some(SaveErrorCallback),
         );
     }
     SaveStartTimer();
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveSuccessCallback() -> u8 {
+pub(crate) fn SaveSuccessCallback() -> u8 {
     if IsTextPrinterActive(0) == 0 {
         PlaySE(SE_SAVE);
         crate::gl!(sSaveDialogCallback = Some(SaveReturnSuccessCallback));
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveReturnSuccessCallback() -> u8 {
+pub(crate) fn SaveReturnSuccessCallback() -> u8 {
     if IsSEPlaying() == 0 && SaveSuccesTimer() != 0 {
         HideSaveInfoWindow();
         return SAVE_SUCCESS;
@@ -989,14 +955,14 @@ pub(crate) unsafe fn SaveReturnSuccessCallback() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn SaveErrorCallback() -> u8 {
+pub(crate) fn SaveErrorCallback() -> u8 {
     if IsTextPrinterActive(0) == 0 {
         PlaySE(SE_BOO);
         crate::gl!(sSaveDialogCallback = Some(SaveReturnErrorCallback));
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn SaveReturnErrorCallback() -> u8 {
+pub(crate) fn SaveReturnErrorCallback() -> u8 {
     if SaveErrorTimer() == 0 {
         return SAVE_IN_PROGRESS;
     } else {
@@ -1012,23 +978,21 @@ fn InitBattlePyramidRetire() {
     crate::gl!(sSaveDialogCallback = Some(BattlePyramidConfirmRetireCallback));
     sSavingComplete.set(FALSE);
 }
-pub(crate) unsafe fn BattlePyramidConfirmRetireCallback() -> u8 {
+pub(crate) fn BattlePyramidConfirmRetireCallback() -> u8 {
     ClearStdWindowAndFrame(GetStartMenuWindowId(), FALSE);
     RemoveStartMenuWindow();
     ShowSaveMessage(
-        (*crate::asmdata::gText_BattlePyramidConfirmRetire.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::label!(gText_BattlePyramidConfirmRetire).link(),
         Some(BattlePyramidRetireYesNoCallback),
     );
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn BattlePyramidRetireYesNoCallback() -> u8 {
+pub(crate) fn BattlePyramidRetireYesNoCallback() -> u8 {
     DisplayYesNoMenuWithDefault(1);
     crate::gl!(sSaveDialogCallback = Some(BattlePyramidRetireInputCallback));
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn BattlePyramidRetireInputCallback() -> u8 {
+pub(crate) fn BattlePyramidRetireInputCallback() -> u8 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         0 => {
             return SAVE_CANCELED;
@@ -1041,10 +1005,10 @@ pub(crate) unsafe fn BattlePyramidRetireInputCallback() -> u8 {
     }
     SAVE_IN_PROGRESS
 }
-pub(crate) unsafe fn VBlankCB_LinkBattleSave() {
+pub(crate) fn VBlankCB_LinkBattleSave() {
     TransferPlttBuffer();
 }
-unsafe fn InitSaveWindowAfterLinkBattle(state: *mut u8) -> u32 {
+fn InitSaveWindowAfterLinkBattle(mut state: crate::global::Loan<'_, u8>) -> u32 {
     match *state {
         0 => {
             SetGpuReg(0x0, 0x0000);
@@ -1052,18 +1016,20 @@ unsafe fn InitSaveWindowAfterLinkBattle(state: *mut u8) -> u32 {
             ScanlineEffect_Stop();
             {
                 {
-                    let mut _dest: *mut u16 = PLTT as i32 as usize as *mut u16;
+                    let mut _dest: crate::global::Loan<'_, u16> =
+                        crate::global::Link::<u16>::video(PLTT as usize);
                     let mut _size: u32 = PLTT_SIZE;
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -1072,37 +1038,40 @@ unsafe fn InitSaveWindowAfterLinkBattle(state: *mut u8) -> u32 {
                 }
             }
             {
-                let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+                let mut _dest: crate::global::Loan<'_, u8> =
+                    { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
                 let mut _size: u32 = VRAM_SIZE;
                 loop {
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000800);
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                    dmaRegs.at(2).write_volatile(0x81000800);
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
                         }
                     }
-                    _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                    _dest = _dest.cast::<u8>().at(4096).cast();
                     _size -= 0x1000;
                     if _size <= 0x1000 {
                         {
                             {
                                 let mut tmp: u16 = 0;
-                                volatile_write(&raw mut tmp, 0);
+                                crate::store!(tmp, 0);
                                 {
                                     {
-                                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                        volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                        volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                        let dmaRegs: crate::global::Loan<'_, u32> =
+                                            crate::global::Link::<u32>::io(67109076_);
+                                        dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                        (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                         let _ = (dmaRegs.at(2)).read_volatile();
                                     }
                                 }
@@ -1121,8 +1090,12 @@ unsafe fn InitSaveWindowAfterLinkBattle(state: *mut u8) -> u32 {
         }
         2 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sBgTemplates_LinkBattleSave.as_ptr().cast_mut(), 1);
-            InitWindows(sWindowTemplates_LinkBattleSave.as_ptr().cast_mut());
+            InitBgsFromTemplates(
+                0,
+                crate::global::Link::first(&sBgTemplates_LinkBattleSave),
+                1,
+            );
+            InitWindows(crate::global::Rom::of(&sWindowTemplates_LinkBattleSave[0]));
             LoadUserWindowBorderGfx_(0, 8, 224);
             Menu_LoadStdPalAt(240);
         }
@@ -1140,28 +1113,27 @@ unsafe fn InitSaveWindowAfterLinkBattle(state: *mut u8) -> u32 {
     *state += 1;
     FALSE as u32
 }
-pub unsafe fn CB2_SetUpSaveAfterLinkBattle() {
-    if InitSaveWindowAfterLinkBattle(crate::gl!(&raw gMain.state)) != 0 {
+pub fn CB2_SetUpSaveAfterLinkBattle() {
+    if InitSaveWindowAfterLinkBattle(crate::global::Loan::to(crate::gl!(&gMain.state))) != 0 {
         CreateTask(Some(Task_SaveAfterLinkBattle), 0x50);
         SetMainCallback2(Some(CB2_SaveAfterLinkBattle));
     }
 }
-pub(crate) unsafe fn CB2_SaveAfterLinkBattle() {
+pub(crate) fn CB2_SaveAfterLinkBattle() {
     RunTasks();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn Task_SaveAfterLinkBattle(taskId: u8) {
-    let state: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_SaveAfterLinkBattle(taskId: u8) {
+    let mut state: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 {
         match *state {
             0 => {
                 FillWindowPixelBuffer(0, 17);
                 AddTextPrinterParameterized2(
                     0,
                     FONT_NORMAL,
-                    (*crate::asmdata::gText_SavingDontTurnOffPower.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::label!(gText_SavingDontTurnOffPower).link(),
                     TEXT_SKIP_DRAW,
                     None,
                     TEXT_COLOR_DARK_GRAY,
@@ -1215,14 +1187,14 @@ pub(crate) unsafe fn Task_SaveAfterLinkBattle(taskId: u8) {
         }
     }
 }
-unsafe fn ShowSaveInfoWindow() {
+fn ShowSaveInfoWindow() {
     let mut saveInfoWindow: WindowTemplate = *sSaveInfoWindowTemplate;
     if FlagGet(FLAG_SYS_POKEDEX_GET) == 0 {
         saveInfoWindow.height -= 2;
     }
-    sSaveInfoWindowId.set(AddWindow(&raw mut saveInfoWindow) as u8);
+    sSaveInfoWindowId.set(AddWindow(&saveInfoWindow) as u8);
     DrawStdWindowFrame(sSaveInfoWindowId.get(), FALSE);
-    let gender: u8 = (*crate::gl!(gSaveBlock2Ptr)).playerGender;
+    let gender: u8 = crate::gl!((crate::save_blocks::save2()).playerGender);
     let mut color: u8 = TEXT_COLOR_RED;
     if gender == MALE {
         color = TEXT_COLOR_BLUE;
@@ -1230,13 +1202,13 @@ unsafe fn ShowSaveInfoWindow() {
     let mut yOffset: u32 = 1;
     BufferSaveMenuText(
         SAVE_MENU_LOCATION,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         TEXT_COLOR_GREEN,
     );
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         yOffset as u8,
         TEXT_SKIP_DRAW,
@@ -1246,20 +1218,25 @@ unsafe fn ShowSaveInfoWindow() {
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_SavingPlayer).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SavingPlayer),
         0,
         yOffset as u8,
         TEXT_SKIP_DRAW,
         None,
     );
-    BufferSaveMenuText(SAVE_MENU_NAME, gStringVar4.as_mut_ptr(), color);
-    let mut xOffset: u32 =
-        GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x70) as u32;
+    BufferSaveMenuText(
+        SAVE_MENU_NAME,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        color,
+    );
+    let mut xOffset: u32 = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        0x70,
+    ) as u32;
     PrintPlayerNameOnWindow(
         sSaveInfoWindowId.get(),
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         xOffset as u16,
         yOffset as u16,
     );
@@ -1267,20 +1244,26 @@ unsafe fn ShowSaveInfoWindow() {
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_SavingBadges).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SavingBadges),
         0,
         yOffset as u8,
         TEXT_SKIP_DRAW,
         None,
     );
-    BufferSaveMenuText(SAVE_MENU_BADGES, gStringVar4.as_mut_ptr(), color);
-    xOffset = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x70) as u32;
+    BufferSaveMenuText(
+        SAVE_MENU_BADGES,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        color,
+    );
+    xOffset = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        0x70,
+    ) as u32;
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         xOffset as u8,
         yOffset as u8,
         TEXT_SKIP_DRAW,
@@ -1291,21 +1274,26 @@ unsafe fn ShowSaveInfoWindow() {
         AddTextPrinterParameterized(
             sSaveInfoWindowId.get(),
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_SavingPokedex).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_SavingPokedex),
             0,
             yOffset as u8,
             TEXT_SKIP_DRAW,
             None,
         );
-        BufferSaveMenuText(SAVE_MENU_CAUGHT, gStringVar4.as_mut_ptr(), color);
-        xOffset =
-            GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x70) as u32;
+        BufferSaveMenuText(
+            SAVE_MENU_CAUGHT,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            color,
+        );
+        xOffset = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+            0x70,
+        ) as u32;
         AddTextPrinterParameterized(
             sSaveInfoWindowId.get(),
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             xOffset as u8,
             yOffset as u8,
             TEXT_SKIP_DRAW,
@@ -1316,20 +1304,26 @@ unsafe fn ShowSaveInfoWindow() {
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_SavingTime).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SavingTime),
         0,
         yOffset as u8,
         TEXT_SKIP_DRAW,
         None,
     );
-    BufferSaveMenuText(SAVE_MENU_PLAY_TIME, gStringVar4.as_mut_ptr(), color);
-    xOffset = GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x70) as u32;
+    BufferSaveMenuText(
+        SAVE_MENU_PLAY_TIME,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        color,
+    );
+    xOffset = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        0x70,
+    ) as u32;
     AddTextPrinterParameterized(
         sSaveInfoWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         xOffset as u8,
         yOffset as u8,
         TEXT_SKIP_DRAW,
@@ -1337,18 +1331,18 @@ unsafe fn ShowSaveInfoWindow() {
     );
     CopyWindowToVram(sSaveInfoWindowId.get(), COPYWIN_GFX);
 }
-unsafe fn RemoveSaveInfoWindow() {
+fn RemoveSaveInfoWindow() {
     ClearStdWindowAndFrame(sSaveInfoWindowId.get(), FALSE);
     RemoveWindow(sSaveInfoWindowId.get());
 }
-pub(crate) unsafe fn Task_WaitForBattleTowerLinkSave(taskId: u8) {
+pub(crate) fn Task_WaitForBattleTowerLinkSave(taskId: u8) {
     if FuncIsActiveTask(Some(Task_LinkFullSave)) == 0 {
         DestroyTask(taskId);
         ScriptContext_Enable();
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SaveForBattleTowerLink() {
+pub fn SaveForBattleTowerLink() {
     let taskId: u8 = CreateTask(Some(Task_LinkFullSave), 5);
     task_set(taskId, tInBattleTower, TRUE as i16);
     task_set(
@@ -1357,17 +1351,21 @@ pub unsafe fn SaveForBattleTowerLink() {
         taskId as i16,
     );
 }
-unsafe fn HideStartMenuWindow() {
+fn HideStartMenuWindow() {
     ClearStdWindowAndFrame(GetStartMenuWindowId(), TRUE);
     RemoveStartMenuWindow();
     ScriptUnfreezeObjectEvents();
     UnlockPlayerFieldControls();
 }
-pub unsafe fn HideStartMenu() {
+pub fn HideStartMenu() {
     PlaySE(SE_SELECT);
     HideStartMenuWindow();
 }
-pub unsafe fn AppendToList(list: *mut u8, pos: *mut u8, newEntry: u8) {
+pub fn AppendToList(
+    list: crate::global::Loan<'_, u8>,
+    mut pos: crate::global::Loan<'_, u8>,
+    newEntry: u8,
+) {
     *list.at(*pos) = newEntry;
     *pos += 1;
 }

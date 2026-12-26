@@ -18,6 +18,8 @@
 use crate::AgbRfu_LinkManager::lman;
 use crate::agb_main::gMain;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -26,8 +28,9 @@ use crate::librfu_rfu::gRfuLinkStatus;
 use crate::link::{GetLinkPlayerCount, GetMultiplayerId, gLinkPlayers, gWirelessCommType};
 use crate::link_rfu_2::gHostRfuUsername;
 use crate::link_rfu_2::{IsRfuRecoveringFromLinkLoss, IsRfuSerialNumberValid, RfuGetStatus};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::random::Random;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::GetSpriteTileStartByTag;
 use crate::sprite::gSprites;
 #[allow(unused_imports)]
@@ -35,47 +38,36 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `StringCompare` with this module's view of its types.
 #[inline]
-unsafe fn StringCompare(a0: *mut u8, a1: *mut u8) -> i32 {
-    unsafe { crate::string_util::StringCompare(a0 as _, a1 as _) }
+fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>) -> i32 {
+    crate::string_util::StringCompare(a0.rom().cast(), a1.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sNextAnimNum: usize = 0;
@@ -97,6 +89,9 @@ pub struct RfuUnusedQueue {
     pub count: u8,
     pub full: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuUnusedQueue {}
 
 unsafe impl Sync for RfuUnusedQueue {}
 
@@ -143,57 +138,58 @@ pub(crate) static sSequenceArrayValOffset: crate::global::Global<u8> =
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn RfuRecvQueue_Reset(queue: *mut RfuRecvQueue) {
+pub fn RfuRecvQueue_Reset(queue: &crate::global::Global<RfuRecvQueue>) {
     for i in 0..RECV_QUEUE_NUM_SLOTS {
         for j in 0..70i32 {
-            (*queue).slots[i][j] = 0;
+            crate::gl!(queue.slots[i][j] = 0);
         }
     }
-    volatile_write(&raw mut (*queue).sendSlot, 0);
-    volatile_write(&raw mut (*queue).recvSlot, 0);
-    volatile_write(&raw mut (*queue).count, 0);
-    volatile_write(&raw mut (*queue).full, FALSE);
+    crate::gl!(&queue.sendSlot).write_volatile(0);
+    crate::gl!(&queue.recvSlot).write_volatile(0);
+    crate::gl!(&queue.count).write_volatile(0);
+    crate::gl!(&queue.full).write_volatile(FALSE);
 }
-pub unsafe fn RfuSendQueue_Reset(queue: *mut RfuSendQueue) {
+pub fn RfuSendQueue_Reset(queue: &crate::global::Global<RfuSendQueue>) {
     for i in 0..SEND_QUEUE_NUM_SLOTS {
         for j in 0..COMM_SLOT_LENGTH {
-            (*queue).slots[i][j] = 0;
+            crate::gl!(queue.slots[i][j] = 0);
         }
     }
-    volatile_write(&raw mut (*queue).sendSlot, 0);
-    volatile_write(&raw mut (*queue).recvSlot, 0);
-    volatile_write(&raw mut (*queue).count, 0);
-    volatile_write(&raw mut (*queue).full, FALSE);
+    crate::gl!(&queue.sendSlot).write_volatile(0);
+    crate::gl!(&queue.recvSlot).write_volatile(0);
+    crate::gl!(&queue.count).write_volatile(0);
+    crate::gl!(&queue.full).write_volatile(FALSE);
 }
-unsafe fn RfuUnusedQueue_Reset(queue: *mut RfuUnusedQueue) {
+fn RfuUnusedQueue_Reset(queue: &crate::global::Global<RfuUnusedQueue>) {
     for i in 0..UNUSED_QUEUE_NUM_SLOTS {
         for j in 0..UNUSED_QUEUE_SLOT_LENGTH {
-            (*queue).slots[i][j] = 0;
+            crate::gl!(queue.slots[i][j] = 0);
         }
     }
-    volatile_write(&raw mut (*queue).sendSlot, 0);
-    volatile_write(&raw mut (*queue).recvSlot, 0);
-    volatile_write(&raw mut (*queue).count, 0);
-    volatile_write(&raw mut (*queue).full, FALSE);
+    crate::gl!(&queue.sendSlot).write_volatile(0);
+    crate::gl!(&queue.recvSlot).write_volatile(0);
+    crate::gl!(&queue.count).write_volatile(0);
+    crate::gl!(&queue.full).write_volatile(FALSE);
 }
-pub unsafe fn RfuRecvQueue_Enqueue(queue: *mut RfuRecvQueue, data: *mut u8) {
+pub fn RfuRecvQueue_Enqueue(
+    queue: &crate::global::Global<RfuRecvQueue>,
+    data: crate::global::Loan<'_, u8>,
+) {
     let mut i: i32 = 0;
     let mut imeBak: u16 = 0;
     let mut count: u8 = 0;
-    if (&raw mut (*queue).count).read_volatile() < RECV_QUEUE_NUM_SLOTS as u8 {
-        imeBak = (67109384_usize as *mut u16).read_volatile();
-        volatile_write(67109384_usize as *mut u16, 0);
+    if crate::gl!(&queue.count).read_volatile() < RECV_QUEUE_NUM_SLOTS as u8 {
+        imeBak = crate::global::Link::<u16>::io(67109384_).read_volatile();
+        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
         count = 0;
         i = 0;
         while i < 70 {
@@ -204,35 +200,33 @@ pub unsafe fn RfuRecvQueue_Enqueue(queue: *mut RfuRecvQueue, data: *mut u8) {
         }
         if count != MAX_RFU_PLAYERS as u8 {
             for i in 0..70i32 {
-                (*queue).slots[(&raw mut (*queue).recvSlot).read_volatile()][i] = *data.at(i);
+                crate::gl!(
+                    queue.slots[crate::gl!(&queue.recvSlot).read_volatile()][i] = *data.at(i)
+                );
             }
-            volatile_write(
-                &raw mut (*queue).recvSlot,
-                (&raw mut (*queue).recvSlot).read_volatile() + 1,
-            );
-            volatile_write(
-                &raw mut (*queue).recvSlot,
-                ((&raw mut (*queue).recvSlot).read_volatile() as i32 % 32) as u8,
-            );
-            volatile_write(
-                &raw mut (*queue).count,
-                (&raw mut (*queue).count).read_volatile() + 1,
-            );
+            crate::gl!(&queue.recvSlot)
+                .write_volatile(crate::gl!(&queue.recvSlot).read_volatile() + 1);
+            crate::gl!(&queue.recvSlot)
+                .write_volatile((crate::gl!(&queue.recvSlot).read_volatile() as i32 % 32) as u8);
+            crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() + 1);
             for i in 0..70i32 {
                 *data.at(i) = 0;
             }
         }
-        volatile_write(67109384_usize as *mut u16, imeBak);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     } else {
-        volatile_write(&raw mut (*queue).full, TRUE);
+        crate::gl!(&queue.full).write_volatile(TRUE);
     }
 }
-pub unsafe fn RfuSendQueue_Enqueue(queue: *mut RfuSendQueue, data: *mut u8) {
+pub fn RfuSendQueue_Enqueue(
+    queue: &crate::global::Global<RfuSendQueue>,
+    data: crate::global::Loan<'_, u8>,
+) {
     let mut i: i32 = 0;
     let mut imeBak: u16 = 0;
-    if (&raw mut (*queue).count).read_volatile() < SEND_QUEUE_NUM_SLOTS as u8 {
-        imeBak = (67109384_usize as *mut u16).read_volatile();
-        volatile_write(67109384_usize as *mut u16, 0);
+    if crate::gl!(&queue.count).read_volatile() < SEND_QUEUE_NUM_SLOTS as u8 {
+        imeBak = crate::global::Link::<u16>::io(67109384_).read_volatile();
+        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
         i = 0;
         while i < COMM_SLOT_LENGTH {
             if *data.at(i) != 0 {
@@ -243,182 +237,144 @@ pub unsafe fn RfuSendQueue_Enqueue(queue: *mut RfuSendQueue, data: *mut u8) {
         if i != COMM_SLOT_LENGTH {
             i = 0;
             while i < COMM_SLOT_LENGTH {
-                (*queue).slots[(&raw mut (*queue).recvSlot).read_volatile()][i] = *data.at(i);
+                crate::gl!(
+                    queue.slots[crate::gl!(&queue.recvSlot).read_volatile()][i] = *data.at(i)
+                );
                 i += 1;
             }
-            volatile_write(
-                &raw mut (*queue).recvSlot,
-                (&raw mut (*queue).recvSlot).read_volatile() + 1,
-            );
-            volatile_write(
-                &raw mut (*queue).recvSlot,
-                ((&raw mut (*queue).recvSlot).read_volatile() as i32 % 40) as u8,
-            );
-            volatile_write(
-                &raw mut (*queue).count,
-                (&raw mut (*queue).count).read_volatile() + 1,
-            );
+            crate::gl!(&queue.recvSlot)
+                .write_volatile(crate::gl!(&queue.recvSlot).read_volatile() + 1);
+            crate::gl!(&queue.recvSlot)
+                .write_volatile((crate::gl!(&queue.recvSlot).read_volatile() as i32 % 40) as u8);
+            crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() + 1);
             for i in 0..COMM_SLOT_LENGTH {
                 *data.at(i) = 0;
             }
         }
-        volatile_write(67109384_usize as *mut u16, imeBak);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     } else {
-        volatile_write(&raw mut (*queue).full, TRUE);
+        crate::gl!(&queue.full).write_volatile(TRUE);
     }
 }
-pub unsafe fn RfuRecvQueue_Dequeue(queue: *mut RfuRecvQueue, src: *mut u8) -> u8 {
-    let imeBak: u16 = (67109384_usize as *mut u16).read_volatile();
-    volatile_write(67109384_usize as *mut u16, 0);
-    if (&raw mut (*queue).recvSlot).read_volatile() == (&raw mut (*queue).sendSlot).read_volatile()
-        || (&raw mut (*queue).full).read_volatile() != 0
+pub fn RfuRecvQueue_Dequeue(
+    queue: &crate::global::Global<RfuRecvQueue>,
+    src: crate::global::Loan<'_, u8>,
+) -> u8 {
+    let imeBak: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    if crate::gl!(&queue.recvSlot).read_volatile() == crate::gl!(&queue.sendSlot).read_volatile()
+        || crate::gl!(&queue.full).read_volatile() != 0
     {
         for i in 0..70i32 {
             *src.at(i) = 0;
         }
-        volatile_write(67109384_usize as *mut u16, imeBak);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
         return FALSE;
     }
     for i in 0..70i32 {
-        *src.at(i) = (*queue).slots[(&raw mut (*queue).sendSlot).read_volatile()][i];
+        *src.at(i) = crate::gl!(queue.slots[crate::gl!(&queue.sendSlot).read_volatile()][i]);
     }
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        (&raw mut (*queue).sendSlot).read_volatile() + 1,
-    );
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        ((&raw mut (*queue).sendSlot).read_volatile() as i32 % 32) as u8,
-    );
-    volatile_write(
-        &raw mut (*queue).count,
-        (&raw mut (*queue).count).read_volatile() - 1,
-    );
-    volatile_write(67109384_usize as *mut u16, imeBak);
+    crate::gl!(&queue.sendSlot).write_volatile(crate::gl!(&queue.sendSlot).read_volatile() + 1);
+    crate::gl!(&queue.sendSlot)
+        .write_volatile((crate::gl!(&queue.sendSlot).read_volatile() as i32 % 32) as u8);
+    crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() - 1);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     TRUE
 }
-pub unsafe fn RfuSendQueue_Dequeue(queue: *mut RfuSendQueue, src: *mut u8) -> u8 {
-    if (&raw mut (*queue).recvSlot).read_volatile() == (&raw mut (*queue).sendSlot).read_volatile()
-        || (&raw mut (*queue).full).read_volatile() != 0
+pub fn RfuSendQueue_Dequeue(
+    queue: &crate::global::Global<RfuSendQueue>,
+    src: crate::global::Loan<'_, u8>,
+) -> u8 {
+    if crate::gl!(&queue.recvSlot).read_volatile() == crate::gl!(&queue.sendSlot).read_volatile()
+        || crate::gl!(&queue.full).read_volatile() != 0
     {
         return FALSE;
     }
-    let imeBak: u16 = (67109384_usize as *mut u16).read_volatile();
-    volatile_write(67109384_usize as *mut u16, 0);
+    let imeBak: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     for i in 0..COMM_SLOT_LENGTH {
-        *src.at(i) = (*queue).slots[(&raw mut (*queue).sendSlot).read_volatile()][i];
+        *src.at(i) = crate::gl!(queue.slots[crate::gl!(&queue.sendSlot).read_volatile()][i]);
     }
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        (&raw mut (*queue).sendSlot).read_volatile() + 1,
-    );
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        ((&raw mut (*queue).sendSlot).read_volatile() as i32 % 40) as u8,
-    );
-    volatile_write(
-        &raw mut (*queue).count,
-        (&raw mut (*queue).count).read_volatile() - 1,
-    );
-    volatile_write(67109384_usize as *mut u16, imeBak);
+    crate::gl!(&queue.sendSlot).write_volatile(crate::gl!(&queue.sendSlot).read_volatile() + 1);
+    crate::gl!(&queue.sendSlot)
+        .write_volatile((crate::gl!(&queue.sendSlot).read_volatile() as i32 % 40) as u8);
+    crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() - 1);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     TRUE
 }
-pub unsafe fn RfuBackupQueue_Enqueue(queue: *mut RfuBackupQueue, data: *mut u8) {
+pub fn RfuBackupQueue_Enqueue(
+    queue: &crate::global::Global<RfuBackupQueue>,
+    data: crate::global::Loan<'_, u8>,
+) {
     if *data.at(1) == 0 {
-        RfuBackupQueue_Dequeue(queue, null_mut());
+        RfuBackupQueue_Dequeue(queue, crate::global::Link::NULL);
     } else {
         for i in 0..COMM_SLOT_LENGTH {
-            (*queue).slots[(&raw mut (*queue).recvSlot).read_volatile()][i] = *data.at(i);
+            crate::gl!(queue.slots[crate::gl!(&queue.recvSlot).read_volatile()][i] = *data.at(i));
         }
-        volatile_write(
-            &raw mut (*queue).recvSlot,
-            (&raw mut (*queue).recvSlot).read_volatile() + 1,
-        );
-        volatile_write(
-            &raw mut (*queue).recvSlot,
-            ((&raw mut (*queue).recvSlot).read_volatile() as i32 % 2) as u8,
-        );
-        if (&raw mut (*queue).count).read_volatile() < BACKUP_QUEUE_NUM_SLOTS {
-            volatile_write(
-                &raw mut (*queue).count,
-                (&raw mut (*queue).count).read_volatile() + 1,
-            );
+        crate::gl!(&queue.recvSlot).write_volatile(crate::gl!(&queue.recvSlot).read_volatile() + 1);
+        crate::gl!(&queue.recvSlot)
+            .write_volatile((crate::gl!(&queue.recvSlot).read_volatile() as i32 % 2) as u8);
+        if crate::gl!(&queue.count).read_volatile() < BACKUP_QUEUE_NUM_SLOTS {
+            crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() + 1);
         } else {
-            volatile_write(
-                &raw mut (*queue).sendSlot,
-                (&raw mut (*queue).recvSlot).read_volatile(),
-            );
+            crate::gl!(&queue.sendSlot).write_volatile(crate::gl!(&queue.recvSlot).read_volatile());
         }
     }
 }
-pub unsafe fn RfuBackupQueue_Dequeue(queue: *mut RfuBackupQueue, src: *mut u8) -> u8 {
-    if (&raw mut (*queue).count).read_volatile() == 0 {
+pub fn RfuBackupQueue_Dequeue(
+    queue: &crate::global::Global<RfuBackupQueue>,
+    src: crate::global::Loan<'_, u8>,
+) -> u8 {
+    if crate::gl!(&queue.count).read_volatile() == 0 {
         return FALSE;
     }
     if !src.is_null() {
         for i in 0..COMM_SLOT_LENGTH {
-            *src.at(i) = (*queue).slots[(&raw mut (*queue).sendSlot).read_volatile()][i];
+            *src.at(i) = crate::gl!(queue.slots[crate::gl!(&queue.sendSlot).read_volatile()][i]);
         }
     }
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        (&raw mut (*queue).sendSlot).read_volatile() + 1,
-    );
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        ((&raw mut (*queue).sendSlot).read_volatile() as i32 % 2) as u8,
-    );
-    volatile_write(
-        &raw mut (*queue).count,
-        (&raw mut (*queue).count).read_volatile() - 1,
-    );
+    crate::gl!(&queue.sendSlot).write_volatile(crate::gl!(&queue.sendSlot).read_volatile() + 1);
+    crate::gl!(&queue.sendSlot)
+        .write_volatile((crate::gl!(&queue.sendSlot).read_volatile() as i32 % 2) as u8);
+    crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() - 1);
     TRUE
 }
-unsafe fn RfuUnusedQueue_Enqueue(queue: *mut RfuUnusedQueue, data: *mut u8) {
-    if (&raw mut (*queue).count).read_volatile() < UNUSED_QUEUE_NUM_SLOTS as u8 {
+fn RfuUnusedQueue_Enqueue(
+    queue: &crate::global::Global<RfuUnusedQueue>,
+    data: crate::global::Loan<'_, u8>,
+) {
+    if crate::gl!(&queue.count).read_volatile() < UNUSED_QUEUE_NUM_SLOTS as u8 {
         for i in 0..UNUSED_QUEUE_SLOT_LENGTH {
-            (*queue).slots[(&raw mut (*queue).recvSlot).read_volatile()][i] = *data.at(i);
+            crate::gl!(queue.slots[crate::gl!(&queue.recvSlot).read_volatile()][i] = *data.at(i));
         }
-        volatile_write(
-            &raw mut (*queue).recvSlot,
-            (&raw mut (*queue).recvSlot).read_volatile() + 1,
-        );
-        volatile_write(
-            &raw mut (*queue).recvSlot,
-            ((&raw mut (*queue).recvSlot).read_volatile() as i32 % 2) as u8,
-        );
-        volatile_write(
-            &raw mut (*queue).count,
-            (&raw mut (*queue).count).read_volatile() + 1,
-        );
+        crate::gl!(&queue.recvSlot).write_volatile(crate::gl!(&queue.recvSlot).read_volatile() + 1);
+        crate::gl!(&queue.recvSlot)
+            .write_volatile((crate::gl!(&queue.recvSlot).read_volatile() as i32 % 2) as u8);
+        crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() + 1);
     } else {
-        volatile_write(&raw mut (*queue).full, TRUE);
+        crate::gl!(&queue.full).write_volatile(TRUE);
     }
 }
-unsafe fn RfuUnusedQueue_Dequeue(queue: *mut RfuUnusedQueue, dest: *mut u8) -> u8 {
-    if (&raw mut (*queue).recvSlot).read_volatile() == (&raw mut (*queue).sendSlot).read_volatile()
-        || (&raw mut (*queue).full).read_volatile() != 0
+fn RfuUnusedQueue_Dequeue(
+    queue: &crate::global::Global<RfuUnusedQueue>,
+    dest: crate::global::Loan<'_, u8>,
+) -> u8 {
+    if crate::gl!(&queue.recvSlot).read_volatile() == crate::gl!(&queue.sendSlot).read_volatile()
+        || crate::gl!(&queue.full).read_volatile() != 0
     {
         return FALSE;
     }
     for i in 0..UNUSED_QUEUE_SLOT_LENGTH {
-        *dest.at(i) = (*queue).slots[(&raw mut (*queue).sendSlot).read_volatile()][i];
+        *dest.at(i) = crate::gl!(queue.slots[crate::gl!(&queue.sendSlot).read_volatile()][i]);
     }
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        (&raw mut (*queue).sendSlot).read_volatile() + 1,
-    );
-    volatile_write(
-        &raw mut (*queue).sendSlot,
-        ((&raw mut (*queue).sendSlot).read_volatile() as i32 % 2) as u8,
-    );
-    volatile_write(
-        &raw mut (*queue).count,
-        (&raw mut (*queue).count).read_volatile() - 1,
-    );
+    crate::gl!(&queue.sendSlot).write_volatile(crate::gl!(&queue.sendSlot).read_volatile() + 1);
+    crate::gl!(&queue.sendSlot)
+        .write_volatile((crate::gl!(&queue.sendSlot).read_volatile() as i32 % 2) as u8);
+    crate::gl!(&queue.count).write_volatile(crate::gl!(&queue.count).read_volatile() - 1);
     TRUE
 }
-unsafe fn PopulateArrayWithSequence(arr: *mut u8, mode: u8) {
+fn PopulateArrayWithSequence(arr: crate::global::Loan<'_, u8>, mode: u8) {
     let mut i: i32 = 0;
     let mut rval: u8 = 0;
     let mut total: u16 = 0;
@@ -430,14 +386,14 @@ unsafe fn PopulateArrayWithSequence(arr: *mut u8, mode: u8) {
                 total += i as u16 + 1;
                 i += 1;
             }
-            *(arr.at(i) as *mut u16) = total;
+            *(arr.at(i)).cast::<u16>() = total;
         }
         1 => {
             for i in 0..100i32 {
                 *arr.at(i) = i as u8 + 1;
                 total += i as u16 + 1;
             }
-            *(arr.at(200) as *mut u16) = total;
+            *(arr.at(200)).cast::<u16>() = total;
         }
         2 => {
             i = 0;
@@ -447,7 +403,7 @@ unsafe fn PopulateArrayWithSequence(arr: *mut u8, mode: u8) {
                 total += rval as u16;
                 i += 1;
             }
-            *(arr.at(i) as *mut u16) = total;
+            *(arr.at(i)).cast::<u16>() = total;
         }
         3 => {
             i = 0;
@@ -456,13 +412,13 @@ unsafe fn PopulateArrayWithSequence(arr: *mut u8, mode: u8) {
                 total += (i as u16 + 1 + sSequenceArrayValOffset.get() as u16) & 0xFF;
                 i += 1;
             }
-            *(arr.at(i) as *mut u16) = total;
+            *(arr.at(i)).cast::<u16>() = total;
             sSequenceArrayValOffset.set(sSequenceArrayValOffset.get() + 1);
         }
         _ => {}
     }
 }
-unsafe fn PkmnStrToASCII(asciiStr: *mut u8, pkmnStr: *mut u8) {
+fn PkmnStrToASCII(asciiStr: crate::global::Loan<'_, u8>, pkmnStr: crate::global::Loan<'_, u8>) {
     let mut i: i32 = 0;
     while *pkmnStr.at(i) != EOS {
         *asciiStr.at(i) = sWireless_RSEtoASCIITable[*pkmnStr.at(i)];
@@ -470,7 +426,7 @@ unsafe fn PkmnStrToASCII(asciiStr: *mut u8, pkmnStr: *mut u8) {
     }
     *asciiStr.at(i) = 0;
 }
-unsafe fn ASCIIToPkmnStr(pkmnStr: *mut u8, asciiStr: *mut u8) {
+fn ASCIIToPkmnStr(pkmnStr: crate::global::Loan<'_, u8>, asciiStr: crate::global::Loan<'_, u8>) {
     let mut i: i32 = 0;
     while *asciiStr.at(i) != 0 {
         *pkmnStr.at(i) = sWireless_ASCIItoRSETable[*asciiStr.at(i)];
@@ -478,14 +434,14 @@ unsafe fn ASCIIToPkmnStr(pkmnStr: *mut u8, asciiStr: *mut u8) {
     }
     *pkmnStr.at(i) = EOS;
 }
-unsafe fn GetConnectedChildStrength(maxFlags: u8) -> u8 {
+fn GetConnectedChildStrength(maxFlags: u8) -> u8 {
     let mut flagCount: u8 = 0;
-    let mut flags: u32 = (*crate::gl!(gRfuLinkStatus)).connSlotFlag as u32;
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_PARENT {
+    let mut flags: u32 = crate::gl!((gRfuLinkStatus.r()).connSlotFlag) as u32;
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT {
         for i in 0..4u8 {
             if flags & 1 != 0 {
                 if maxFlags as i32 == flagCount as i32 + 1 {
-                    return (*crate::gl!(gRfuLinkStatus)).strength[i];
+                    return crate::gl!((gRfuLinkStatus.r()).strength[i]);
                     break;
                 }
                 flagCount += 1;
@@ -495,151 +451,159 @@ unsafe fn GetConnectedChildStrength(maxFlags: u8) -> u8 {
     } else {
         for i in 0..4u8 {
             if flags & 1 != 0 {
-                return (*crate::gl!(gRfuLinkStatus)).strength[i];
+                return crate::gl!((gRfuLinkStatus.r()).strength[i]);
             }
             flags >>= 1;
         }
     }
     0
 }
-pub unsafe fn InitHostRfuGameData(
-    data: *mut RfuGameData,
+pub fn InitHostRfuGameData(
+    data: &crate::global::Global<RfuGameData>,
     activity: u8,
     startedActivity: u32,
     mut partnerInfo: i32,
 ) {
     let mut i: i32 = 0;
     while i < 2 {
-        (*data).compatibility.playerTrainerId[i] = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[i];
+        crate::gl!(
+            data.compatibility.playerTrainerId[i] =
+                crate::gl!((crate::save_blocks::save2()).playerTrainerId[i])
+        );
         i += 1;
     }
     for i in 0..(RFU_CHILD_MAX as i32) {
-        (*data).partnerInfo[i] = partnerInfo as u8;
+        crate::gl!(data.partnerInfo[i] = partnerInfo as u8);
         partnerInfo >>= 8;
     }
-    (*data).set_playerGender((*crate::gl!(gSaveBlock2Ptr)).playerGender);
-    (*data).set_activity(activity);
-    (*data).set_startedActivity(startedActivity as u8);
-    (*data).compatibility.set_language(GAME_LANGUAGE as u16);
-    (*data).compatibility.set_version(GAME_VERSION as u16);
-    (*data).compatibility.set_hasNews(FALSE as u16);
-    (*data).compatibility.set_hasCard(FALSE as u16);
-    (*data).compatibility.set_unknown(FALSE as u16);
-    (*data)
-        .compatibility
-        .set_canLinkNationally(FlagGet(FLAG_IS_CHAMPION) as u16);
-    (*data)
-        .compatibility
-        .set_hasNationalDex(IsNationalPokedexEnabled() as u16);
-    (*data)
-        .compatibility
-        .set_gameClear(FlagGet(FLAG_SYS_GAME_CLEAR) as u16);
+    crate::gl!(data.set_playerGender(crate::gl!((crate::save_blocks::save2()).playerGender)));
+    crate::gl!(data.set_activity(activity));
+    crate::gl!(data.set_startedActivity(startedActivity as u8));
+    crate::gl!(data.compatibility.set_language(GAME_LANGUAGE as u16));
+    crate::gl!(data.compatibility.set_version(GAME_VERSION as u16));
+    crate::gl!(data.compatibility.set_hasNews(FALSE as u16));
+    crate::gl!(data.compatibility.set_hasCard(FALSE as u16));
+    crate::gl!(data.compatibility.set_unknown(FALSE as u16));
+    crate::gl!(
+        data.compatibility
+            .set_canLinkNationally(FlagGet(FLAG_IS_CHAMPION) as u16)
+    );
+    crate::gl!(
+        data.compatibility
+            .set_hasNationalDex(IsNationalPokedexEnabled() as u16)
+    );
+    crate::gl!(
+        data.compatibility
+            .set_gameClear(FlagGet(FLAG_SYS_GAME_CLEAR) as u16)
+    );
 }
-pub unsafe fn Rfu_GetCompatiblePlayerData(
-    gameData: *mut RfuGameData,
-    username: *mut u8,
+pub fn Rfu_GetCompatiblePlayerData(
+    gameData: crate::global::Loan<'_, RfuGameData>,
+    username: crate::global::Loan<'_, u8>,
     idx: u8,
 ) -> u8 {
     let mut retVal: u8 = 0;
     if crate::gl!(lman.parent_child) == MODE_PARENT {
         retVal = TRUE;
-        if IsRfuSerialNumberValid((*crate::gl!(gRfuLinkStatus)).partner[idx].serialNo as u32) != 0
-            && shr_i32((*crate::gl!(gRfuLinkStatus)).getNameFlag as i32, idx as u32) & 1 != 0
+        if IsRfuSerialNumberValid(crate::gl!((gRfuLinkStatus.r()).partner[idx].serialNo) as u32)
+            != 0
+            && shr_i32(
+                crate::gl!((gRfuLinkStatus.r()).getNameFlag) as i32,
+                idx as u32,
+            ) & 1
+                != 0
         {
-            memcpy(
-                gameData as *mut u8,
-                (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                    .gname
-                    .as_mut_ptr(),
+            crate::c::copy(
+                gameData.cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].gname[0]))
+                    .cast::<u8>(),
                 RFU_GAME_NAME_LENGTH,
             );
-            memcpy(
-                username,
-                (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                    .uname
-                    .as_mut_ptr(),
+            crate::c::copy(
+                username.cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].uname[0]))
+                    .cast::<u8>(),
                 RFU_USER_NAME_LENGTH,
             );
         } else {
-            memset(gameData as *mut u8, 0, RFU_GAME_NAME_LENGTH);
-            memset(username, 0, RFU_USER_NAME_LENGTH);
+            crate::c::fill(gameData.cast::<u8>(), 0, RFU_GAME_NAME_LENGTH);
+            crate::c::fill(username.cast::<u8>(), 0, RFU_USER_NAME_LENGTH);
         }
     } else {
         retVal = FALSE;
-        if IsRfuSerialNumberValid((*crate::gl!(gRfuLinkStatus)).partner[idx].serialNo as u32) != 0 {
-            memcpy(
-                gameData as *mut u8,
-                (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                    .gname
-                    .as_mut_ptr(),
+        if IsRfuSerialNumberValid(crate::gl!((gRfuLinkStatus.r()).partner[idx].serialNo) as u32)
+            != 0
+        {
+            crate::c::copy(
+                gameData.cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].gname[0]))
+                    .cast::<u8>(),
                 RFU_GAME_NAME_LENGTH,
             );
-            memcpy(
-                username,
-                (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                    .uname
-                    .as_mut_ptr(),
+            crate::c::copy(
+                username.cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].uname[0]))
+                    .cast::<u8>(),
                 RFU_USER_NAME_LENGTH,
             );
         } else {
-            memset(gameData as *mut u8, 0, RFU_GAME_NAME_LENGTH);
-            memset(username, 0, RFU_USER_NAME_LENGTH);
+            crate::c::fill(gameData.cast::<u8>(), 0, RFU_GAME_NAME_LENGTH);
+            crate::c::fill(username.cast::<u8>(), 0, RFU_USER_NAME_LENGTH);
         }
     }
     retVal
 }
-pub unsafe fn Rfu_GetWonderDistributorPlayerData(
-    gameData: *mut RfuGameData,
-    username: *mut u8,
+pub fn Rfu_GetWonderDistributorPlayerData(
+    gameData: crate::global::Loan<'_, RfuGameData>,
+    username: crate::global::Loan<'_, u8>,
     idx: u8,
 ) -> u8 {
     let mut retVal: u8 = FALSE;
-    if (*crate::gl!(gRfuLinkStatus)).partner[idx].serialNo == RFU_SERIAL_WONDER_DISTRIBUTOR {
-        memcpy(
-            gameData as *mut u8,
-            (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                .gname
-                .as_mut_ptr(),
+    if crate::gl!((gRfuLinkStatus.r()).partner[idx].serialNo) == RFU_SERIAL_WONDER_DISTRIBUTOR {
+        crate::c::copy(
+            gameData.cast::<u8>(),
+            crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].gname[0]))
+                .cast::<u8>(),
             RFU_GAME_NAME_LENGTH,
         );
-        memcpy(
-            username,
-            (*crate::gl!(gRfuLinkStatus)).partner[idx]
-                .uname
-                .as_mut_ptr(),
+        crate::c::copy(
+            username.cast::<u8>(),
+            crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[idx].uname[0]))
+                .cast::<u8>(),
             RFU_USER_NAME_LENGTH,
         );
         retVal = TRUE;
     } else {
-        memset(gameData as *mut u8, 0, RFU_GAME_NAME_LENGTH);
-        memset(username, 0, RFU_USER_NAME_LENGTH);
+        crate::c::fill(gameData.cast::<u8>(), 0, RFU_GAME_NAME_LENGTH);
+        crate::c::fill(username.cast::<u8>(), 0, RFU_USER_NAME_LENGTH);
     }
     retVal
 }
-pub unsafe fn CopyHostRfuGameDataAndUsername(gameData: *mut RfuGameData, username: *mut u8) {
-    memcpy(
-        gameData as *mut u8,
-        &raw mut (*(crate::gl!(&raw @at crate::link_rfu_2::gHostRfuGameData;).cast_const())
-            .cast::<RfuGameData>()
-            .cast_mut()) as *mut u8,
+pub fn CopyHostRfuGameDataAndUsername(
+    gameData: crate::global::Loan<'_, RfuGameData>,
+    username: crate::global::Loan<'_, u8>,
+) {
+    crate::c::copy(
+        gameData.cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(&@at crate::link_rfu_2::gHostRfuGameData;)).cast::<u8>(),
         RFU_GAME_NAME_LENGTH,
     );
-    memcpy(
-        username,
-        (*gHostRfuUsername.as_ptr()).as_mut_ptr(),
+    crate::c::copy(
+        username.cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(&gHostRfuUsername[0])).cast::<u8>(),
         RFU_USER_NAME_LENGTH,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateWirelessStatusIndicatorSprite(mut x: u8, mut y: u8) {
+pub fn CreateWirelessStatusIndicatorSprite(mut x: u8, mut y: u8) {
     let mut sprId: u8 = 0;
     if x == 0 && y == 0 {
         x = 231;
         y = 8;
     }
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_PARENT {
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT {
         sprId = CreateSprite(
-            (&raw const *sWirelessStatusIndicatorSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sWirelessStatusIndicatorSpriteTemplate),
             x as i16,
             y as i16,
             0,
@@ -653,11 +617,11 @@ pub unsafe fn CreateWirelessStatusIndicatorSprite(mut x: u8, mut y: u8) {
             let gl_i1 = sTileStart;
             crate::gl!(gSprites[sprId].data[gl_i1] = gl_v)
         };
-        (*gSprites.as_ptr())[sprId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[sprId].set_invisible(TRUE as u16));
         gWirelessStatusIndicatorSpriteId.set(sprId);
     } else {
         gWirelessStatusIndicatorSpriteId.set(CreateSprite(
-            (&raw const *sWirelessStatusIndicatorSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sWirelessStatusIndicatorSpriteTemplate),
             x as i16,
             y as i16,
             0,
@@ -673,10 +637,10 @@ pub unsafe fn CreateWirelessStatusIndicatorSprite(mut x: u8, mut y: u8) {
             let gl_i5 = sTileStart;
             crate::gl!(gSprites[gl_i4].data[gl_i5] = gl_v)
         };
-        (*gSprites.as_ptr())[gWirelessStatusIndicatorSpriteId.get()].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[gWirelessStatusIndicatorSpriteId.get()].set_invisible(TRUE as u16));
     }
 }
-pub unsafe fn DestroyWirelessStatusIndicatorSprite() {
+pub fn DestroyWirelessStatusIndicatorSprite() {
     if ({
         let gl_i6 = gWirelessStatusIndicatorSpriteId.get();
         let gl_i7 = sValidator;
@@ -690,46 +654,65 @@ pub unsafe fn DestroyWirelessStatusIndicatorSprite() {
         };
         DestroySprite({
             let gl_i10 = gWirelessStatusIndicatorSpriteId.get();
-            crate::gl!(&raw gSprites[gl_i10])
+            crate::gl!(&gSprites[gl_i10])
         });
         crate::gl!(
-            gMain.oamBuffer[125] = *(&raw const crate::sprite::gDummyOamData).cast::<OamData>()
+            gMain.oamBuffer[125] = *crate::global::Rom::of(&crate::sprite::gDummyOamData)
+                .link()
+                .cast::<OamData>()
         );
         CpuSet(
-            (&raw const (*(&raw const crate::sprite::gDummyOamData).cast::<OamData>())).cast_mut()
-                as *mut c_void,
-            (OAM as i32 as usize as *mut OamData).at(125) as *mut c_void,
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                    ((&raw const (*crate::c::view::<OamData, _>(&crate::sprite::gDummyOamData)))
+                        .cast_mut() as *mut c_void)
+                        .cast(),
+                )
+                }
+            },
+            {
+                crate::global::Link::<u8>::video(
+                    ((OAM as i32 as usize as *mut OamData).at(125)) as usize,
+                )
+                .cast()
+            },
             4,
         );
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LoadWirelessStatusIndicatorSpriteGfx() {
+pub fn LoadWirelessStatusIndicatorSpriteGfx() {
     if GetSpriteTileStartByTag(sWirelessStatusIndicatorSpriteSheet.tag) == 0xFFFF {
-        LoadCompressedSpriteSheet((&raw const *sWirelessStatusIndicatorSpriteSheet).cast_mut());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&*sWirelessStatusIndicatorSpriteSheet)
+                .link()
+                .r(),
+        );
     }
-    LoadSpritePalette((&raw const *sWirelessStatusIndicatorSpritePalette).cast_mut());
+    LoadSpritePalette(crate::global::Rom::of(&*sWirelessStatusIndicatorSpritePalette).link());
     gWirelessStatusIndicatorSpriteId.set(SPRITE_NONE);
 }
-unsafe fn GetParentSignalStrength() -> u8 {
-    let mut flags: u8 = (*crate::gl!(gRfuLinkStatus)).connSlotFlag;
+fn GetParentSignalStrength() -> u8 {
+    let mut flags: u8 = crate::gl!((gRfuLinkStatus.r()).connSlotFlag);
     for i in 0..RFU_CHILD_MAX {
         if flags as i32 & 1 != 0 {
-            return (*crate::gl!(gRfuLinkStatus)).strength[i];
+            return crate::gl!((gRfuLinkStatus.r()).strength[i]);
         }
         flags >>= 1;
     }
     0
 }
-unsafe fn SetWirelessStatusIndicatorAnim(sprite: *mut Sprite, animNum: i32) {
-    if (*sprite).data[sCurrAnimNum] as i32 != animNum {
-        (*sprite).data[sCurrAnimNum] = animNum as i16;
-        (*sprite).data[sFrameDelay] = 0;
-        (*sprite).data[sFrameIdx] = 0;
+fn SetWirelessStatusIndicatorAnim(sprite: &crate::global::Global<Sprite>, animNum: i32) {
+    if crate::gl!(sprite.data[sCurrAnimNum]) as i32 != animNum {
+        crate::gl!(sprite.data[sCurrAnimNum] = animNum as i16);
+        crate::gl!(sprite.data[sFrameDelay] = 0);
+        crate::gl!(sprite.data[sFrameIdx] = 0);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UpdateWirelessStatusIndicatorSprite() {
+pub fn UpdateWirelessStatusIndicatorSprite() {
     if gWirelessStatusIndicatorSpriteId.get() != SPRITE_NONE
         && ({
             let gl_i11 = gWirelessStatusIndicatorSpriteId.get();
@@ -737,13 +720,13 @@ pub unsafe fn UpdateWirelessStatusIndicatorSprite() {
             crate::gl!(gSprites[gl_i11].data[gl_i12])
         }) == STATUS_INDICATOR_ACTIVE
     {
-        let sprite: *mut Sprite = {
+        let sprite: &crate::global::Global<Sprite> = {
             let gl_i13 = gWirelessStatusIndicatorSpriteId.get();
-            crate::gl!(&raw gSprites[gl_i13])
+            crate::gl!(&gSprites[gl_i13])
         };
         let mut signalStrength: u8 = RFU_LINK_ICON_LEVEL4_MAX;
         let mut i: u8 = 0;
-        if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_PARENT {
+        if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT {
             i = 0;
             while (i as i32) < GetLinkPlayerCount() as i32 - 1 {
                 if signalStrength >= GetConnectedChildStrength(i + 1) {
@@ -755,52 +738,79 @@ pub unsafe fn UpdateWirelessStatusIndicatorSprite() {
             signalStrength = GetParentSignalStrength();
         }
         if IsRfuRecoveringFromLinkLoss() == TRUE {
-            (*sprite).data[sNextAnimNum] = WIRELESS_STATUS_ANIM_ERROR;
+            crate::gl!(sprite.data[sNextAnimNum] = WIRELESS_STATUS_ANIM_ERROR);
         } else if signalStrength <= RFU_LINK_ICON_LEVEL1_MAX {
-            (*sprite).data[sNextAnimNum] = WIRELESS_STATUS_ANIM_SEARCHING;
+            crate::gl!(sprite.data[sNextAnimNum] = WIRELESS_STATUS_ANIM_SEARCHING);
         } else if (RFU_LINK_ICON_LEVEL2_MIN..=RFU_LINK_ICON_LEVEL2_MAX).contains(&signalStrength) {
-            (*sprite).data[sNextAnimNum] = WIRELESS_STATUS_ANIM_1_BAR;
+            crate::gl!(sprite.data[sNextAnimNum] = WIRELESS_STATUS_ANIM_1_BAR);
         } else if (RFU_LINK_ICON_LEVEL3_MIN..=RFU_LINK_ICON_LEVEL3_MAX).contains(&signalStrength) {
-            (*sprite).data[sNextAnimNum] = WIRELESS_STATUS_ANIM_2_BARS;
+            crate::gl!(sprite.data[sNextAnimNum] = WIRELESS_STATUS_ANIM_2_BARS);
         } else if signalStrength >= RFU_LINK_ICON_LEVEL4_MIN {
-            (*sprite).data[sNextAnimNum] = WIRELESS_STATUS_ANIM_3_BARS;
+            crate::gl!(sprite.data[sNextAnimNum] = WIRELESS_STATUS_ANIM_3_BARS);
         }
-        if (*sprite).data[sNextAnimNum] != (*sprite).data[sSavedAnimNum] {
-            SetWirelessStatusIndicatorAnim(sprite, (*sprite).data[sNextAnimNum] as i32);
-            (*sprite).data[sSavedAnimNum] = (*sprite).data[sNextAnimNum];
+        if crate::gl!(sprite.data[sNextAnimNum]) != crate::gl!(sprite.data[sSavedAnimNum]) {
+            SetWirelessStatusIndicatorAnim(sprite, crate::gl!(sprite.data[sNextAnimNum]) as i32);
+            crate::gl!(sprite.data[sSavedAnimNum] = crate::gl!(sprite.data[sNextAnimNum]));
         }
-        if (*(*(*sprite).anims.at((*sprite).data[sCurrAnimNum])).at((*sprite).data[sFrameIdx]))
-            .frame
-            .duration()
-            < (*sprite).data[sFrameDelay] as u32
+        if unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            crate::gl!(sprite.anims)
+                .at(crate::gl!(sprite.data[sCurrAnimNum]))
+                .get()
+                .at(crate::gl!(sprite.data[sFrameIdx]))
+                .get()
+                .frame
+                .duration()
+        } < crate::gl!(sprite.data[sFrameDelay]) as u32
         {
-            (*sprite).data[sFrameIdx] += 1;
-            (*sprite).data[sFrameDelay] = 0;
-            if (*(*(*sprite).anims.at((*sprite).data[sCurrAnimNum])).at((*sprite).data[sFrameIdx]))
-                .r#type
-                == -2
+            crate::gl!(sprite.data[sFrameIdx] += 1);
+            crate::gl!(sprite.data[sFrameDelay] = 0);
+            if unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                crate::gl!(sprite.anims)
+                    .at(crate::gl!(sprite.data[sCurrAnimNum]))
+                    .get()
+                    .at(crate::gl!(sprite.data[sFrameIdx]))
+                    .get()
+                    .r#type
+            } == -2
             {
-                (*sprite).data[sFrameIdx] = 0;
+                crate::gl!(sprite.data[sFrameIdx] = 0);
             }
         } else {
-            (*sprite).data[sFrameDelay] += 1;
+            crate::gl!(sprite.data[sFrameDelay] += 1);
         }
         crate::gl!(gMain.oamBuffer[125] = *sWirelessStatusIndicatorOamData);
-        (*gMain.as_ptr()).oamBuffer[125]
-            .set_x((*sprite).x as u32 + (*sprite).centerToCornerVecX as u32);
-        (*gMain.as_ptr()).oamBuffer[125]
-            .set_y((*sprite).y as u32 + (*sprite).centerToCornerVecY as u32);
-        (*gMain.as_ptr()).oamBuffer[125].set_paletteNum((*sprite).oam.paletteNum());
-        (*gMain.as_ptr()).oamBuffer[125].set_tileNum(
-            (*sprite).data[sTileStart] as u16
-                + (*(*(*sprite).anims.at((*sprite).data[sCurrAnimNum]))
-                    .at((*sprite).data[sFrameIdx]))
-                .frame
-                .imageValue() as u16,
+        crate::gl!(
+            gMain.oamBuffer[125]
+                .set_x(crate::gl!(sprite.x) as u32 + crate::gl!(sprite.centerToCornerVecX) as u32)
         );
+        crate::gl!(
+            gMain.oamBuffer[125]
+                .set_y(crate::gl!(sprite.y) as u32 + crate::gl!(sprite.centerToCornerVecY) as u32)
+        );
+        crate::gl!(gMain.oamBuffer[125].set_paletteNum(crate::gl!(sprite.oam.paletteNum())));
+        crate::gl!(gMain.oamBuffer[125].set_tileNum(
+            crate::gl!(sprite.data[sTileStart]) as u16
+                + unsafe {
+                    /* SAFETY: the game is the only user, as in C. */
+                    crate::gl!(sprite.anims)
+                        .at(crate::gl!(sprite.data[sCurrAnimNum]))
+                        .get()
+                        .at(crate::gl!(sprite.data[sFrameIdx]))
+                        .get()
+                        .frame
+                        .imageValue()
+                } as u16,
+        ));
         CpuSet(
-            crate::gl!(&raw gMain.oamBuffer[125]) as *mut c_void,
-            (OAM as i32 as usize as *mut OamData).at(125) as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&gMain.oamBuffer[125])).cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    ((OAM as i32 as usize as *mut OamData).at(125)) as usize,
+                )
+                .cast()
+            },
             4,
         );
         if RfuGetStatus() == RFU_STATUS_FATAL_ERROR {
@@ -808,11 +818,18 @@ pub unsafe fn UpdateWirelessStatusIndicatorSprite() {
         }
     }
 }
-unsafe fn CopyTrainerRecord(dest: *mut TrainerNameRecord, trainerId: u32, name: *mut u8) {
-    (*dest).trainerId = trainerId;
-    StringCopy((*dest).trainerName.as_mut_ptr(), name);
+fn CopyTrainerRecord(
+    dest: &crate::global::Global<TrainerNameRecord>,
+    trainerId: u32,
+    name: crate::global::Loan<'_, u8>,
+) {
+    crate::gl!(dest.trainerId = trainerId);
+    StringCopy(
+        crate::global::Loan::to(crate::gl!(&dest.trainerName[0])),
+        name,
+    );
 }
-unsafe fn NameIsNotEmpty(name: *mut u8) -> u32 {
+fn NameIsNotEmpty(name: crate::global::Loan<'_, u8>) -> u32 {
     for i in 0..8i32 {
         if *name.at(i) != 0 {
             return TRUE as u32;
@@ -820,21 +837,21 @@ unsafe fn NameIsNotEmpty(name: *mut u8) -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn SaveLinkTrainerNames() {
+pub fn SaveLinkTrainerNames() {
     if gWirelessCommType.get() != 0 {
         let mut connectedTrainerRecordIndices: CArray<i32, 5> = zeroed();
-        let newRecords: *mut TrainerNameRecord = AllocZeroed(240) as *mut TrainerNameRecord;
+        let newRecords: crate::global::Loan<'_, TrainerNameRecord> = AllocZeroed(240).cast();
         let mut i: i32 = 0;
         while i < GetLinkPlayerCount() as i32 {
             connectedTrainerRecordIndices[i] = -1;
             for j in 0..20i32 {
                 if crate::gl!(gLinkPlayers[i].trainerId) as u16 as u32
-                    == (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[j].trainerId
+                    == crate::gl!((crate::save_blocks::save1()).trainerNameRecords[j].trainerId)
                     && StringCompare(
-                        (*gLinkPlayers.as_ptr())[i].name.as_mut_ptr(),
-                        (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[j]
-                            .trainerName
-                            .as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gLinkPlayers[i].name[0])),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::save_blocks::save1()).trainerNameRecords[j].trainerName[0]
+                        )),
                     ) == 0
                 {
                     connectedTrainerRecordIndices[i] = j;
@@ -849,16 +866,18 @@ pub unsafe fn SaveLinkTrainerNames() {
                 && crate::gl!(gLinkPlayers[i].language) != LANGUAGE_JAPANESE as u16
             {
                 CopyTrainerRecord(
-                    newRecords.at(nextSpace),
+                    (newRecords.at(nextSpace)).r(),
                     crate::gl!(gLinkPlayers[i].trainerId) as u16 as u32,
-                    (*gLinkPlayers.as_ptr())[i].name.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gLinkPlayers[i].name[0])),
                 );
                 if connectedTrainerRecordIndices[i] >= 0 {
-                    memset(
-                        (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords
-                            [connectedTrainerRecordIndices[i]]
-                            .trainerName
-                            .as_mut_ptr(),
+                    crate::c::fill(
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::save_blocks::save1()).trainerNameRecords
+                                [connectedTrainerRecordIndices[i]]
+                                .trainerName[0]
+                        ))
+                        .cast::<u8>(),
                         0,
                         8,
                     );
@@ -868,18 +887,16 @@ pub unsafe fn SaveLinkTrainerNames() {
             i += 1;
         }
         for i in 0..20i32 {
-            if NameIsNotEmpty(
-                (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i]
-                    .trainerName
-                    .as_mut_ptr(),
-            ) != 0
+            if NameIsNotEmpty(crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).trainerNameRecords[i].trainerName[0]
+            ))) != 0
             {
                 CopyTrainerRecord(
-                    newRecords.at(nextSpace),
-                    (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i].trainerId,
-                    (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i]
-                        .trainerName
-                        .as_mut_ptr(),
+                    (newRecords.at(nextSpace)).r(),
+                    crate::gl!((crate::save_blocks::save1()).trainerNameRecords[i].trainerId),
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::save_blocks::save1()).trainerNameRecords[i].trainerName[0]
+                    )),
                 );
                 if ({
                     nextSpace += 1;
@@ -890,33 +907,33 @@ pub unsafe fn SaveLinkTrainerNames() {
                 }
             }
         }
-        memcpy(
-            (*crate::gl!(gSaveBlock1Ptr))
-                .trainerNameRecords
-                .as_mut_ptr() as *mut u8,
-            newRecords as *mut u8,
+        crate::c::copy(
+            crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).trainerNameRecords[0]
+            ))
+            .cast::<u8>(),
+            newRecords.cast::<u8>(),
             240,
         );
-        Free(newRecords as *mut c_void);
+        Free(newRecords.cast());
     }
 }
-pub unsafe fn PlayerHasMetTrainerBefore(id: u16, name: *mut u8) -> u32 {
+pub fn PlayerHasMetTrainerBefore(id: u16, name: crate::global::Loan<'_, u8>) -> u32 {
     for i in 0..20i32 {
         if StringCompare(
-            (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i]
-                .trainerName
-                .as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).trainerNameRecords[i].trainerName[0]
+            )),
             name,
         ) == 0
-            && (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i].trainerId == id as u32
+            && crate::gl!((crate::save_blocks::save1()).trainerNameRecords[i].trainerId)
+                == id as u32
         {
             return TRUE as u32;
         }
-        if NameIsNotEmpty(
-            (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i]
-                .trainerName
-                .as_mut_ptr(),
-        ) == 0
+        if NameIsNotEmpty(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).trainerNameRecords[i].trainerName[0]
+        ))) == 0
         {
             return FALSE as u32;
         }
@@ -924,18 +941,19 @@ pub unsafe fn PlayerHasMetTrainerBefore(id: u16, name: *mut u8) -> u32 {
     FALSE as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn WipeTrainerNameRecords() {
+pub fn WipeTrainerNameRecords() {
     for i in 0..20i32 {
-        (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i].trainerId = 0;
+        crate::gl!((crate::save_blocks::save1()).trainerNameRecords[i].trainerId = 0);
         {
             {
                 let mut tmp: u16 = 0;
-                volatile_write(&raw mut tmp, 0);
+                crate::store!(tmp, 0);
                 CpuSet(
-                    &raw mut tmp as *mut c_void,
-                    (*crate::gl!(gSaveBlock1Ptr)).trainerNameRecords[i]
-                        .trainerName
-                        .as_mut_ptr() as *mut c_void,
+                    crate::global::Loan::of(&mut tmp).cast(),
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::save_blocks::save1()).trainerNameRecords[i].trainerName[0]
+                    ))
+                    .cast(),
                     0x1000004,
                 );
             }

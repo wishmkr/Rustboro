@@ -15,6 +15,9 @@ pub struct PokemonStorage {
     pub boxWallpapers: CArray<u8, 14>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonStorage {}
+
 unsafe impl Sync for PokemonStorage {}
 
 #[cfg(target_arch = "arm")]

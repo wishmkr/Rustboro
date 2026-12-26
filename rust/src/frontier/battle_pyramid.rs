@@ -17,6 +17,7 @@
     unused_variables
 )]
 
+use crate::agb_main::DoSoftReset;
 use crate::battle_main::{gBattleOutcome, gBattleTypeFlags};
 use crate::battle_pyramid_bag::InitBattlePyramidBagCursorPosition;
 use crate::battle_setup::{gTrainerBattleOpponent_A, gTrainerBattleOpponent_B};
@@ -24,6 +25,8 @@ use crate::battle_tower::{
     FrontierSpeechToString, GetBattleFacilityTrainerGfxId, GetRandomScaledFrontierTrainerId,
     SetFacilityPtrsGetLevel, gFacilityTrainers,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -40,7 +43,6 @@ use crate::field_screen_effect::WriteBattlePyramidViewScanlineEffectBuffer;
 use crate::fieldmap::{SaveMapView, gBackupMapLayout, gMapHeader};
 use crate::item::{AddBagItem, AddPyramidBagItem, CopyItemName};
 use crate::load_save::LoadPlayerParty;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::overworld::Overworld_GetMapHeaderByGroupAndId;
 use crate::palette::gPaletteFade;
 use crate::palette::gPlttBufferUnfaded;
@@ -64,19 +66,17 @@ use crate::util::gBitTable;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 // Data tables (translate with cdata.py): sLevel50WildMons_Round1 sLevel50WildMons_Round2 sLevel50WildMons_Round3 sLevel50WildMons_Round4 sLevel50WildMons_Round5 sLevel50WildMons_Round6 sLevel50WildMons_Round7 sLevel50WildMons_Round8 sLevel50WildMons_Round9 sLevel50WildMons_Round10 sLevel50WildMons_Round11 sLevel50WildMons_Round12 sLevel50WildMons_Round13 sLevel50WildMons_Round14 sLevel50WildMons_Round15 sLevel50WildMons_Round16 sLevel50WildMons_Round17 sLevel50WildMons_Round18 sLevel50WildMons_Round19 sLevel50WildMons_Round20 sLevel50WildMonPointers sOpenLevelWildMons_Round1 sOpenLevelWildMons_Round2 sOpenLevelWildMons_Round3 sOpenLevelWildMons_Round4 sOpenLevelWildMons_Round5 sOpenLevelWildMons_Round6 sOpenLevelWildMons_Round7 sOpenLevelWildMons_Round8 sOpenLevelWildMons_Round9 sOpenLevelWildMons_Round10 sOpenLevelWildMons_Round11 sOpenLevelWildMons_Round12 sOpenLevelWildMons_Round13 sOpenLevelWildMons_Round14 sOpenLevelWildMons_Round15 sOpenLevelWildMons_Round16 sOpenLevelWildMons_Round17 sOpenLevelWildMons_Round18 sOpenLevelWildMons_Round19 sOpenLevelWildMons_Round20 sOpenLevelWildMonPointers sPyramidFloorTemplates sPyramidFloorTemplateOptions sFloorTemplateOffsets sPickupItemsLvl50 sPickupItemsLvlOpen sPickupItemSlots sPickupItemOffsets sTrainerClassEncounterMusic sTrainerTextGroups sExitDirectionHintTexts1 sRemainingItemsHintTexts1 sRemainingTrainersHintTexts1 sExitDirectionHintTexts2 sRemainingItemsHintTexts2 sRemainingTrainersHintTexts2 sExitDirectionHintTexts3 sRemainingItemsHintTexts3 sRemainingTrainersHintTexts3 sExitDirectionHintTexts4 sRemainingItemsHintTexts4 sRemainingTrainersHintTexts4 sExitDirectionHintTexts5 sRemainingItemsHintTexts5 sRemainingTrainersHintTexts5 sExitDirectionHintTexts6 sRemainingItemsHintTexts6 sRemainingTrainersHintTexts6 sPostBattleHintTexts1 sPostBattleHintTexts2 sPostBattleHintTexts3 sPostBattleHintTexts4 sPostBattleHintTexts5 sPostBattleHintTexts6 sPostBattleTexts sHintTextTypes sBattlePyramidFunctions sShortStreakRewardItems sLongStreakRewardItems sBorderedSquareIds sPickupPercentages
@@ -90,6 +90,9 @@ pub struct PyramidWildMon {
     pub abilityNum: u8,
     pub moves: CArray<u16, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidWildMon {}
 
 unsafe impl Sync for PyramidWildMon {}
 
@@ -105,6 +108,9 @@ pub struct PyramidFloorTemplate {
     pub layoutOffsets: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidFloorTemplate {}
+
 unsafe impl Sync for PyramidFloorTemplate {}
 
 /// `struct PyramidTrainerEncounterMusic`
@@ -114,6 +120,9 @@ pub struct PyramidTrainerEncounterMusic {
     pub trainerClass: u8,
     pub trainerEncounterMusic: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidTrainerEncounterMusic {}
 
 unsafe impl Sync for PyramidTrainerEncounterMusic {}
 
@@ -140,7 +149,7 @@ const _: () = {
 
 const NUM_LAYOUT_OFFSETS: i32 = 8;
 
-static sBattlePyramidFunctions: Table<CArray<Option<unsafe fn()>, 18>> =
+static sBattlePyramidFunctions: Table<CArray<Option<fn()>, 18>> =
     Table((&raw const crate::data::battle_pyramid::sBattlePyramidFunctions).cast());
 static sBorderedSquareIds: Table<CArray<CArray<u8, 4>, 16>> =
     Table((&raw const crate::data::battle_pyramid::sBorderedSquareIds).cast());
@@ -148,11 +157,11 @@ static sFloorTemplateOffsets: Table<CArray<u8, 7>> =
     Table((&raw const crate::data::battle_pyramid::sFloorTemplateOffsets).cast());
 static sHintTextTypes: Table<CArray<u8, 8>> =
     Table((&raw const crate::data::battle_pyramid::sHintTextTypes).cast());
-static sLevel50WildMonPointers: Table<CArray<*mut PyramidWildMon, 20>> =
+static sLevel50WildMonPointers: Table<CArray<crate::global::Link<PyramidWildMon>, 20>> =
     Table((&raw const crate::data::battle_pyramid::sLevel50WildMonPointers).cast());
 static sLongStreakRewardItems: Table<CArray<u16, 9>> =
     Table((&raw const crate::data::battle_pyramid::sLongStreakRewardItems).cast());
-static sOpenLevelWildMonPointers: Table<CArray<*mut PyramidWildMon, 20>> =
+static sOpenLevelWildMonPointers: Table<CArray<crate::global::Link<PyramidWildMon>, 20>> =
     Table((&raw const crate::data::battle_pyramid::sOpenLevelWildMonPointers).cast());
 static sPickupItemOffsets: Table<CArray<u8, 7>> =
     Table((&raw const crate::data::battle_pyramid::sPickupItemOffsets).cast());
@@ -164,7 +173,7 @@ static sPickupItemsLvlOpen: Table<CArray<CArray<u16, 10>, 20>> =
     Table((&raw const crate::data::battle_pyramid::sPickupItemsLvlOpen).cast());
 static sPickupPercentages: Table<CArray<u8, 10>> =
     Table((&raw const crate::data::battle_pyramid::sPickupPercentages).cast());
-static sPostBattleTexts: Table<CArray<*mut *mut *mut u8, 6>> =
+static sPostBattleTexts: Table<CArray<*mut crate::global::Link<crate::global::Link<u8>>, 6>> =
     Table((&raw const crate::data::battle_pyramid::sPostBattleTexts).cast());
 static sPyramidFloorTemplateOptions: Table<CArray<CArray<u8, 2>, 34>> =
     Table((&raw const crate::data::battle_pyramid::sPyramidFloorTemplateOptions).cast());
@@ -179,183 +188,212 @@ static sTrainerTextGroups: Table<CArray<CArray<u8, 2>, 50>> =
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `DoSoftReset` with this module's view of its types.
-#[inline]
-fn DoSoftReset() {
-    unsafe {
-        crate::agb_main::DoSoftReset();
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CallBattlePyramidFunction() {
-    sBattlePyramidFunctions[*(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()]
-    .unwrap_unchecked()();
+pub fn CallBattlePyramidFunction() {
+    sBattlePyramidFunctions[crate::ffi::gSpecialVar_0x8004.get()]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn InitPyramidChallenge() {
+pub(crate) fn InitPyramidChallenge() {
     let mut isCurrent: u32 = 0;
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum = 0;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(FALSE);
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    crate::gl!((crate::save_blocks::save2()).frontier.challengeStatus = 0);
+    crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum = 0);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(FALSE)
+    );
     if lvlMode != FRONTIER_LVL_50 as u32 {
-        isCurrent =
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags & STREAK_PYRAMID_OPEN;
+        isCurrent = crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags)
+            & STREAK_PYRAMID_OPEN;
     } else {
-        isCurrent = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags & STREAK_PYRAMID_50;
+        isCurrent = crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags)
+            & STREAK_PYRAMID_50;
     }
     if isCurrent == 0 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] = 0;
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode] = 0);
         InitPyramidBagItems(lvlMode as u8);
     }
     InitBattlePyramidBagCursorPosition();
     gTrainerBattleOpponent_A.set(0);
     gBattleOutcome.set(0);
 }
-pub(crate) unsafe fn GetBattlePyramidData() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    match *(&raw const crate::ffi::gSpecialVar_0x8005)
-        .cast::<u16>()
-        .cast_mut()
-    {
+pub(crate) fn GetBattlePyramidData() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    match crate::ffi::gSpecialVar_0x8005.get() {
         PYRAMID_DATA_PRIZE => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize;
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidPrize
+            ));
         }
         PYRAMID_DATA_WIN_STREAK => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode];
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode]
+            ));
         }
         PYRAMID_DATA_WIN_STREAK_ACTIVE => {
             if lvlMode != FRONTIER_LVL_50 as u32 {
-                gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags
-                    as u16
-                    & STREAK_PYRAMID_OPEN as u16;
+                gSpecialVar_Result.set(
+                    crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                        & STREAK_PYRAMID_OPEN as u16,
+                );
             } else {
-                gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags
-                    as u16
-                    & STREAK_PYRAMID_50 as u16;
+                gSpecialVar_Result.set(
+                    crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                        & STREAK_PYRAMID_50 as u16,
+                );
             }
         }
         PYRAMID_DATA_WIN_STREAK_50 => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[0];
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidWinStreaks[0]
+            ));
         }
         PYRAMID_DATA_WIN_STREAK_OPEN => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[1];
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidWinStreaks[1]
+            ));
         }
         PYRAMID_DATA_WIN_STREAK_ACTIVE_50 => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags as u16
-                & STREAK_PYRAMID_50 as u16;
+            gSpecialVar_Result.set(
+                crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                    & STREAK_PYRAMID_50 as u16,
+            );
         }
         PYRAMID_DATA_WIN_STREAK_ACTIVE_OPEN => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags as u16
-                & STREAK_PYRAMID_OPEN as u16;
+            gSpecialVar_Result.set(
+                crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                    & STREAK_PYRAMID_OPEN as u16,
+            );
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SetBattlePyramidData() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    match *(&raw const crate::ffi::gSpecialVar_0x8005)
-        .cast::<u16>()
-        .cast_mut()
-    {
+pub(crate) fn SetBattlePyramidData() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    match crate::ffi::gSpecialVar_0x8005.get() {
         PYRAMID_DATA_PRIZE => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize =
-                *(&raw const crate::ffi::gSpecialVar_0x8006)
-                    .cast::<u16>()
-                    .cast_mut();
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidPrize =
+                    crate::ffi::gSpecialVar_0x8006.get()
+            );
         }
         PYRAMID_DATA_WIN_STREAK => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] =
-                *(&raw const crate::ffi::gSpecialVar_0x8006)
-                    .cast::<u16>()
-                    .cast_mut();
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode] =
+                    crate::ffi::gSpecialVar_0x8006.get()
+            );
         }
         PYRAMID_DATA_WIN_STREAK_ACTIVE => {
             if lvlMode != FRONTIER_LVL_50 as u32 {
-                if gSpecialVar_0x8006 != 0 {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags |=
-                        STREAK_PYRAMID_OPEN;
+                if gSpecialVar_0x8006.get() != 0 {
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags |=
+                            STREAK_PYRAMID_OPEN
+                    );
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags &= 0xffffdfff;
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags &= 0xffffdfff
+                    );
                 }
             } else {
-                if gSpecialVar_0x8006 != 0 {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags |=
-                        STREAK_PYRAMID_50;
+                if gSpecialVar_0x8006.get() != 0 {
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags |=
+                            STREAK_PYRAMID_50
+                    );
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags &= 0xffffefff;
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags &= 0xffffefff
+                    );
                 }
             }
         }
         PYRAMID_DATA_TRAINER_FLAGS => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidTrainerFlags = gSpecialVar_0x8006 as u8;
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidTrainerFlags =
+                    gSpecialVar_0x8006.get() as u8
+            );
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SavePyramidChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = gSpecialVar_0x8005 as u8;
+pub(crate) fn SavePyramidChallenge() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.challengeStatus = gSpecialVar_0x8005.get() as u8
+    );
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(TRUE);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(TRUE)
+    );
     SaveMapView();
     TrySavingData(SAVE_LINK);
 }
-pub(crate) unsafe fn SetBattlePyramidPrize() {
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks
-        [(*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode()]
-        > 41
+pub(crate) fn SetBattlePyramidPrize() {
+    if crate::gl!(
+        (crate::save_blocks::save2()).frontier.pyramidWinStreaks
+            [crate::gl!((crate::save_blocks::save2()).frontier.lvlMode())]
+    ) > 41
     {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize = sLongStreakRewardItems[Random() % 9];
-    } else {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize = sShortStreakRewardItems[Random() % 6];
-    }
-}
-pub(crate) unsafe fn GiveBattlePyramidPrize() {
-    if AddBagItem((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize, 1) == 1 {
-        CopyItemName(
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize,
-            gStringVar1.as_mut_ptr(),
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.pyramidPrize =
+                sLongStreakRewardItems[Random() % 9]
         );
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidPrize = 0;
-        gSpecialVar_Result = TRUE as u16;
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.pyramidPrize =
+                sShortStreakRewardItems[Random() % 6]
+        );
     }
 }
-pub(crate) unsafe fn SeedPyramidFloor() {
+pub(crate) fn GiveBattlePyramidPrize() {
+    if AddBagItem(
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidPrize),
+        1,
+    ) == 1
+    {
+        CopyItemName(
+            crate::gl!((crate::save_blocks::save2()).frontier.pyramidPrize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidPrize = 0);
+        gSpecialVar_Result.set(TRUE as u16);
+    } else {
+        gSpecialVar_Result.set(FALSE as u16);
+    }
+}
+pub(crate) fn SeedPyramidFloor() {
     for i in 0..4i32 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[i] = Random();
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[i] = Random());
     }
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidTrainerFlags = 0;
+    crate::gl!((crate::save_blocks::save2()).frontier.pyramidTrainerFlags = 0);
 }
-pub(crate) unsafe fn SetPickupItem() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    let floor: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as u32;
+pub(crate) fn SetPickupItem() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    let floor: u32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) as u32;
     let mut round: u32 =
-        ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] as i32 / 7 % 20) as u32;
+        (crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode]) as i32 / 7
+            % 20) as u32;
     if round >= TOTAL_PYRAMID_ROUNDS as u32 {
         round = 19;
     }
     let id: u8 = GetPyramidFloorTemplateId();
     let itemIndex: i32 =
-        gSpecialVar_LastTalked as i32 - sPyramidFloorTemplates[id].numTrainers as i32 - 1;
-    let mut rand: i32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[itemIndex / 2] as i32;
+        gSpecialVar_LastTalked.get() as i32 - sPyramidFloorTemplates[id].numTrainers as i32 - 1;
+    let mut rand: i32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[itemIndex / 2]) as i32;
     SeedRng2(rand as u16);
     for i in 0..(itemIndex + 1) {
         rand = Random2() as i32 % 100;
@@ -368,19 +406,19 @@ pub(crate) unsafe fn SetPickupItem() {
         i += 1;
     }
     if lvlMode != FRONTIER_LVL_50 as u32 {
-        gSpecialVar_0x8000 = sPickupItemsLvlOpen[round][sPickupItemSlots[i][1]];
+        gSpecialVar_0x8000.set(sPickupItemsLvlOpen[round][sPickupItemSlots[i][1]]);
     } else {
-        gSpecialVar_0x8000 = sPickupItemsLvl50[round][sPickupItemSlots[i][1]];
+        gSpecialVar_0x8000.set(sPickupItemsLvl50[round][sPickupItemSlots[i][1]]);
     }
-    gSpecialVar_0x8001 = 1;
+    gSpecialVar_0x8001.set(1);
 }
-pub(crate) unsafe fn HidePyramidItem() {
-    let events: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub(crate) fn HidePyramidItem() {
+    let events: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).objectEventTemplates[0]
+    ));
     let mut i: i32 = 0;
     loop {
-        if (*events.at(i)).localId as u16 == gSpecialVar_LastTalked {
+        if (*events.at(i)).localId as u16 == gSpecialVar_LastTalked.get() {
             (*events.at(i)).x = 32767;
             (*events.at(i)).y = 32767;
             break;
@@ -391,28 +429,24 @@ pub(crate) unsafe fn HidePyramidItem() {
         }
     }
 }
-pub(crate) unsafe fn SetPyramidFacilityTrainers() {
-    crate::gl!(
-        gFacilityTrainers = (*(&raw const crate::data::battle_tower::gBattleFrontierTrainers)
-            .cast::<CArray<BattleFrontierTrainer, 0>>())
-        .as_ptr()
-        .cast_mut()
-    );
+pub(crate) fn SetPyramidFacilityTrainers() {
+    gFacilityTrainers.follow(crate::global::Link::<BattleFrontierTrainer>::table(
+        &crate::data::battle_tower::gBattleFrontierTrainers,
+    ));
 }
-pub(crate) unsafe fn ShowPostBattleHintText() {
+pub(crate) fn ShowPostBattleHintText() {
     let mut id: u8 = 0;
     let mut textGroup: i32 = 0;
     let mut textIndex: i32 = 0;
-    let events: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+    let events: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).objectEventTemplates[0]
+    ));
     let trainerId: u16 = LocalIdToPyramidTrainerId({
         let gl_s0 = crate::gl!(gSelectedObjectEvent);
         crate::gl!(gObjectEvents[gl_s0].localId)
     });
     for i in 0..50i32 {
-        if sTrainerTextGroups[i][0] == (*(*gFacilityTrainers.as_ptr()).at(trainerId)).facilityClass
-        {
+        if sTrainerTextGroups[i][0] == (*gFacilityTrainers.link().at(trainerId)).facilityClass {
             textGroup = sTrainerTextGroups[i][1] as i32;
             break;
         }
@@ -426,9 +460,11 @@ pub(crate) unsafe fn ShowPostBattleHintText() {
     while i == 0 {
         match hintType {
             0 => {
-                textIndex =
-                    GetPostBattleDirectionHintTextIndex(&raw mut hintType, 8, HINT_EXIT_DIRECTION)
-                        as i32;
+                textIndex = GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    8,
+                    HINT_EXIT_DIRECTION,
+                ) as i32;
                 i = 1;
             }
             1 => {
@@ -449,7 +485,8 @@ pub(crate) unsafe fn ShowPostBattleHintText() {
                 textIndex = sPyramidFloorTemplates[id].numTrainers as i32;
                 for i in 0..MAX_PYRAMID_TRAINERS {
                     if gBitTable[i]
-                        & (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidTrainerFlags as u32
+                        & crate::gl!((crate::save_blocks::save2()).frontier.pyramidTrainerFlags)
+                            as u32
                         != 0
                     {
                         textIndex -= 1;
@@ -458,80 +495,103 @@ pub(crate) unsafe fn ShowPostBattleHintText() {
                 i = 1;
             }
             HINT_EXIT_SHORT_REMAINING_TRAINERS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 8, HINT_REMAINING_TRAINERS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    8,
+                    HINT_REMAINING_TRAINERS,
+                );
             }
             HINT_EXIT_SHORT_REMAINING_ITEMS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 8, HINT_REMAINING_ITEMS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    8,
+                    HINT_REMAINING_ITEMS,
+                );
             }
             HINT_EXIT_MEDIUM_REMAINING_TRAINERS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 16, HINT_REMAINING_TRAINERS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    16,
+                    HINT_REMAINING_TRAINERS,
+                );
             }
             HINT_EXIT_MEDIUM_REMAINING_ITEMS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 16, HINT_REMAINING_ITEMS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    16,
+                    HINT_REMAINING_ITEMS,
+                );
             }
             HINT_EXIT_FAR_REMAINING_TRAINERS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 24, HINT_REMAINING_TRAINERS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    24,
+                    HINT_REMAINING_TRAINERS,
+                );
             }
             HINT_EXIT_FAR_REMAINING_ITEMS => {
-                GetPostBattleDirectionHintTextIndex(&raw mut hintType, 24, HINT_REMAINING_ITEMS);
+                GetPostBattleDirectionHintTextIndex(
+                    crate::global::Loan::of(&mut hintType),
+                    24,
+                    HINT_REMAINING_ITEMS,
+                );
             }
             _ => {}
         }
     }
-    ShowFieldMessage(*(*sPostBattleTexts[textGroup].at(hintType)).at(textIndex));
+    ShowFieldMessage(unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*(*sPostBattleTexts[textGroup].at(hintType)).at(textIndex)).rom()
+    });
 }
-pub(crate) unsafe fn UpdatePyramidWinStreak() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] < 999 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] += 1;
+pub(crate) fn UpdatePyramidWinStreak() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    if crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode]) < 999 {
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode] += 1);
     }
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode]
-        > (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRecordStreaks[lvlMode]
+    if crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode])
+        > crate::gl!((crate::save_blocks::save2()).frontier.pyramidRecordStreaks[lvlMode])
     {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRecordStreaks[lvlMode] =
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode];
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.pyramidRecordStreaks[lvlMode] =
+                crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode])
+        );
     }
 }
-pub(crate) unsafe fn GetCurrentBattlePyramidLocation() {
-    gSpecialVar_Result = CurrentBattlePyramidLocation() as u16;
+pub(crate) fn GetCurrentBattlePyramidLocation() {
+    gSpecialVar_Result.set(CurrentBattlePyramidLocation() as u16);
 }
-pub(crate) unsafe fn UpdatePyramidLightRadius() {
-    match *(&raw const crate::ffi::gSpecialVar_0x8006)
-        .cast::<u16>()
-        .cast_mut()
-    {
+pub(crate) fn UpdatePyramidLightRadius() {
+    match crate::ffi::gSpecialVar_0x8006.get() {
         PYRAMID_LIGHT_SET_RADIUS => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius = gSpecialVar_0x8005 as u8;
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidLightRadius =
+                    gSpecialVar_0x8005.get() as u8
+            );
         }
-        PYRAMID_LIGHT_INCR_RADIUS => match *(&raw const crate::ffi::gSpecialVar_Result)
-            .cast::<u16>()
-            .cast_mut()
-        {
+        PYRAMID_LIGHT_INCR_RADIUS => match crate::ffi::gSpecialVar_Result.get() {
             0 => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
-                    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius >= 120 {
-                        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius = 120;
+                if crate::gl!(gPaletteFade.active()) == 0 {
+                    if crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius) >= 120
+                    {
+                        crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius = 120);
                     } else {
-                        PlaySE(
-                            *(&raw const crate::ffi::gSpecialVar_0x8007)
-                                .cast::<u16>()
-                                .cast_mut(),
-                        );
+                        PlaySE(crate::ffi::gSpecialVar_0x8007.get());
                     }
-                    gSpecialVar_Result += 1;
+                    gSpecialVar_Result.set(gSpecialVar_Result.get() + (1));
                 }
             }
             1 => {
-                if gSpecialVar_0x8005 != 0 {
-                    gSpecialVar_0x8005 -= 1;
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius += 1;
-                    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius > 120 {
-                        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius = 120;
-                        gSpecialVar_Result += 1;
+                if gSpecialVar_0x8005.get() != 0 {
+                    gSpecialVar_0x8005.set(gSpecialVar_0x8005.get() - (1));
+                    crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius += 1);
+                    if crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius) > 120 {
+                        crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius = 120);
+                        gSpecialVar_Result.set(gSpecialVar_Result.get() + (1));
                     }
                     WriteBattlePyramidViewScanlineEffectBuffer();
                 } else {
-                    gSpecialVar_Result = 2;
+                    gSpecialVar_Result.set(2);
                 }
             }
             _ => {}
@@ -539,7 +599,7 @@ pub(crate) unsafe fn UpdatePyramidLightRadius() {
         _ => {}
     }
 }
-pub(crate) unsafe fn ClearPyramidPartyHeldItems() {
+pub(crate) fn ClearPyramidPartyHeldItems() {
     let mut j: i32 = 0;
     let mut item: u16 = 0;
     for i in 0..PARTY_SIZE {
@@ -551,76 +611,82 @@ pub(crate) unsafe fn ClearPyramidPartyHeldItems() {
                 if 4 >= 2 { 4 } else { 2 }
             })
         {
-            if (*crate::gl!(gSaveBlock2Ptr)).frontier.selectedPartyMons[j] != 0
-                && (*crate::gl!(gSaveBlock2Ptr)).frontier.selectedPartyMons[j] as i32 - 1 == i
+            if crate::gl!((crate::save_blocks::save2()).frontier.selectedPartyMons[j]) != 0
+                && crate::gl!((crate::save_blocks::save2()).frontier.selectedPartyMons[j]) as i32
+                    - 1
+                    == i
             {
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[i]),
+                    crate::gl!(&gPlayerParty[i]),
                     MON_DATA_HELD_ITEM,
-                    &raw mut item as *mut c_void,
+                    crate::global::Loan::of(&mut item).cast(),
                 );
             }
             j += 1;
         }
     }
 }
-pub(crate) unsafe fn SetPyramidFloorPalette() {
+pub(crate) fn SetPyramidFloorPalette() {
     CreateTask(Some(Task_SetPyramidFloorPalette), 0);
 }
-pub(crate) unsafe fn Task_SetPyramidFloorPalette(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() != 0 {
+pub(crate) fn Task_SetPyramidFloorPalette(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) != 0 {
         CpuSet(
-            (*(&raw const crate::data::graphics::gBattlePyramidFloor_Pal)
-                .cast::<CArray<CArray<u16, 16>, 0>>())
-                [(*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum]
-                .as_ptr()
-                .cast_mut() as *mut c_void,
-            crate::gl!(&raw gPlttBufferUnfaded[96]) as *mut c_void,
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u16, 16>, 0>, _>(
+                    &crate::data::graphics::gBattlePyramidFloor_Pal,
+                ))[crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum)],
+            )
+            .cast(),
+            crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[96])).cast(),
             16,
         );
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn BattlePyramidStartMenu() {
+pub(crate) fn BattlePyramidStartMenu() {
     ShowBattlePyramidStartMenu();
 }
-pub(crate) unsafe fn RestorePyramidPlayerParty() {
+pub(crate) fn RestorePyramidPlayerParty() {
     let mut l: i32 = 0;
     let mut i: i32 = 0;
     while i < FRONTIER_PARTY_SIZE {
         let partyIndex: i32 =
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.selectedPartyMons[i] as i32 - 1;
+            crate::gl!((crate::save_blocks::save2()).frontier.selectedPartyMons[i]) as i32 - 1;
         for j in 0..FRONTIER_PARTY_SIZE {
             if GetMonData3(
-                &raw mut (*crate::gl!(gSaveBlock1Ptr)).playerParty[partyIndex],
+                crate::gl!(&(crate::save_blocks::save1()).playerParty[partyIndex]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) == GetMonData3(
-                crate::gl!(&raw gPlayerParty[j]),
+                crate::gl!(&gPlayerParty[j]),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) {
                 for k in 0..MAX_MON_MOVES {
                     l = 0;
                     while l < MAX_MON_MOVES {
                         if GetMonData3(
-                            &raw mut (*crate::gl!(gSaveBlock1Ptr)).playerParty[partyIndex],
+                            crate::gl!(&(crate::save_blocks::save1()).playerParty[partyIndex]),
                             MON_DATA_MOVE1 + l,
-                            null_mut(),
+                            crate::global::Link::NULL,
                         ) == GetMonData3(
-                            crate::gl!(&raw gPlayerParty[j]),
+                            crate::gl!(&gPlayerParty[j]),
                             MON_DATA_MOVE1 + k,
-                            null_mut(),
+                            crate::global::Link::NULL,
                         ) {
                             break;
                         }
                         l += 1;
                     }
                     if l == MAX_MON_MOVES {
-                        SetMonMoveSlot(crate::gl!(&raw gPlayerParty[j]), MOVE_SKETCH, k as u8);
+                        SetMonMoveSlot(crate::gl!(&gPlayerParty[j]), MOVE_SKETCH, k as u8);
                     }
                 }
-                (*crate::gl!(gSaveBlock1Ptr)).playerParty[partyIndex] = crate::gl!(gPlayerParty[j]);
+                crate::gl!(
+                    (crate::save_blocks::save1()).playerParty[partyIndex] =
+                        crate::gl!(gPlayerParty[j])
+                );
                 crate::gl!(gSelectedOrderFromParty[j] = partyIndex as u8 + 1);
                 break;
             }
@@ -628,18 +694,20 @@ pub(crate) unsafe fn RestorePyramidPlayerParty() {
         i += 1;
     }
     for i in 0..FRONTIER_PARTY_SIZE {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.selectedPartyMons[i] =
-            crate::gl!(gSelectedOrderFromParty[i]) as u16;
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.selectedPartyMons[i] =
+                crate::gl!(gSelectedOrderFromParty[i]) as u16
+        );
     }
 }
-unsafe fn GetPostBattleDirectionHintTextIndex(
-    hintType: *mut i32,
+fn GetPostBattleDirectionHintTextIndex(
+    mut hintType: crate::global::Loan<'_, i32>,
     minDistanceForExitHint: u8,
     defaultHintType: u8,
 ) -> u8 {
     let mut x: i32 = 0;
     let mut textIndex: u8 = 0;
-    let mut map: *mut u16 = crate::gl!(gBackupMapLayout.map);
+    let mut map: crate::global::Loan<'_, u16> = crate::gl!(gBackupMapLayout.map);
     map = map.at(crate::gl!(gBackupMapLayout.width) * MAP_OFFSET + MAP_OFFSET);
     let mut y: i32 = 0;
     while y < 32 {
@@ -712,33 +780,38 @@ unsafe fn GetPostBattleDirectionHintTextIndex(
     }
     textIndex
 }
-pub unsafe fn LocalIdToPyramidTrainerId(localId: u8) -> u16 {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[localId as i32 - 1]
+pub fn LocalIdToPyramidTrainerId(localId: u8) -> u16 {
+    crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[localId as i32 - 1])
 }
-pub unsafe fn GetBattlePyramidTrainerFlag(eventId: u8) -> u8 {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidTrainerFlags
-        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+pub fn GetBattlePyramidTrainerFlag(eventId: u8) -> u8 {
+    crate::gl!((crate::save_blocks::save2()).frontier.pyramidTrainerFlags)
+        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
             [crate::gl!(gObjectEvents[eventId].localId) as i32 - 1] as u8
 }
-pub unsafe fn MarkApproachingPyramidTrainersAsBattled() {
+pub fn MarkApproachingPyramidTrainersAsBattled() {
     MarkPyramidTrainerAsBattled(gTrainerBattleOpponent_A.get());
     if gBattleTypeFlags.get() & BATTLE_TYPE_TWO_OPPONENTS != 0 {
         crate::gl!(gSelectedObjectEvent = GetChosenApproachingTrainerObjectEventId(1));
         MarkPyramidTrainerAsBattled(gTrainerBattleOpponent_B.get());
     }
 }
-unsafe fn MarkPyramidTrainerAsBattled(trainerId: u16) {
+fn MarkPyramidTrainerAsBattled(trainerId: u16) {
     for i in 0..MAX_PYRAMID_TRAINERS {
-        if (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[i] == trainerId {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidTrainerFlags |= gBitTable[i] as u8;
+        if crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[i]) == trainerId {
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.pyramidTrainerFlags |= gBitTable[i] as u8
+            );
         }
     }
     ({
         let gl_s0 = crate::gl!(gSelectedObjectEvent);
         crate::gl!(gObjectEvents[gl_s0].movementType = MOVEMENT_TYPE_WANDER_AROUND)
     });
-    (*crate::gl!(gSaveBlock1Ptr)).objectEventTemplates[gSpecialVar_LastTalked as i32 - 1]
-        .movementType = MOVEMENT_TYPE_WANDER_AROUND;
+    crate::gl!(
+        (crate::save_blocks::save1()).objectEventTemplates
+            [gSpecialVar_LastTalked.get() as i32 - 1]
+            .movementType = MOVEMENT_TYPE_WANDER_AROUND
+    );
     ({
         let gl_s0 = crate::gl!(gSelectedObjectEvent);
         let gl_s1 = crate::gl!(gSelectedObjectEvent);
@@ -754,13 +827,14 @@ unsafe fn MarkPyramidTrainerAsBattled(trainerId: u16) {
         )
     });
 }
-pub unsafe fn GenerateBattlePyramidWildMon() {
+pub fn GenerateBattlePyramidWildMon() {
     let mut name: CArray<u8, 11> = zeroed();
     let mut i: i32 = 0;
-    let mut wildMons: *mut PyramidWildMon = null_mut();
-    let mut lvl: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
+    let mut wildMons: crate::global::Loan<'_, PyramidWildMon> = crate::global::Link::NULL;
+    let mut lvl: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
     let mut round: u16 =
-        ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvl] as i32 / 7 % 20) as u16;
+        (crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvl]) as i32 / 7 % 20)
+            as u16;
     if round >= TOTAL_PYRAMID_ROUNDS {
         round = 19;
     }
@@ -770,20 +844,24 @@ pub unsafe fn GenerateBattlePyramidWildMon() {
         wildMons = sLevel50WildMonPointers[round];
     }
     let mut id: u32 = GetMonData3(
-        crate::gl!(&raw gEnemyParty[0]),
+        crate::gl!(&gEnemyParty[0]),
         MON_DATA_SPECIES,
-        null_mut(),
+        crate::global::Link::NULL,
     ) - 1;
-    SetMonData(
-        crate::gl!(&raw gEnemyParty[0]),
-        MON_DATA_SPECIES,
-        &raw mut (*wildMons.at(id)).species as *mut c_void,
+    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_SPECIES, {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new((&raw mut (*wildMons.at(id)).species as *mut c_void).cast())
+        }
+    });
+    GetSpeciesName(
+        crate::global::Loan::items(&mut name),
+        (*wildMons.at(id)).species,
     );
-    GetSpeciesName(name.as_mut_ptr(), (*wildMons.at(id)).species);
     SetMonData(
-        crate::gl!(&raw gEnemyParty[0]),
+        crate::gl!(&gEnemyParty[0]),
         MON_DATA_NICKNAME,
-        &raw mut name as *mut c_void,
+        crate::global::Loan::of(&mut name).cast(),
     );
     if lvl != FRONTIER_LVL_50 as u32 {
         lvl = SetFacilityPtrsGetLevel() as u32;
@@ -792,46 +870,54 @@ pub unsafe fn GenerateBattlePyramidWildMon() {
     } else {
         lvl = (*wildMons.at(id)).lvl as u32 - 5 + (Random() as i32 % 11) as u32;
     }
-    SetMonData(
-        crate::gl!(&raw gEnemyParty[0]),
-        MON_DATA_EXP,
-        (&raw const (*(&raw const crate::data::pokemon::gExperienceTables)
-            .cast::<CArray<CArray<u32, 101>, 0>>())
-            [(*(&raw const crate::data::pokemon::gSpeciesInfo).cast::<CArray<SpeciesInfo, 0>>())
-                [(*wildMons.at(id)).species]
-                .growthRate][lvl])
-            .cast_mut() as *mut c_void,
-    );
+    SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_EXP, {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                ((&raw const (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                    &crate::data::pokemon::gExperienceTables,
+                ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[(*wildMons.at(id)).species]
+                    .growthRate][lvl])
+                    .cast_mut() as *mut c_void)
+                    .cast(),
+            )
+        }
+    });
     match (*wildMons.at(id)).abilityNum {
         0 | 1 => {
-            SetMonData(
-                crate::gl!(&raw gEnemyParty[0]),
-                MON_DATA_ABILITY_NUM,
-                &raw mut (*wildMons.at(id)).abilityNum as *mut c_void,
-            );
+            SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_ABILITY_NUM, {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        (&raw mut (*wildMons.at(id)).abilityNum as *mut c_void).cast(),
+                    )
+                }
+            });
         }
         _ => {
-            if (*(&raw const crate::data::pokemon::gSpeciesInfo).cast::<CArray<SpeciesInfo, 0>>())
+            if (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
                 [(*wildMons.at(id)).species]
                 .abilities[1]
                 != 0
             {
                 i = (GetMonData3(
-                    crate::gl!(&raw gEnemyParty[0]),
+                    crate::gl!(&gEnemyParty[0]),
                     MON_DATA_PERSONALITY,
-                    null_mut(),
+                    crate::global::Link::NULL,
                 ) % 2) as i32;
                 SetMonData(
-                    crate::gl!(&raw gEnemyParty[0]),
+                    crate::gl!(&gEnemyParty[0]),
                     MON_DATA_ABILITY_NUM,
-                    &raw mut i as *mut c_void,
+                    crate::global::Loan::of(&mut i).cast(),
                 );
             } else {
                 i = 0;
                 SetMonData(
-                    crate::gl!(&raw gEnemyParty[0]),
+                    crate::gl!(&gEnemyParty[0]),
                     MON_DATA_ABILITY_NUM,
-                    &raw mut i as *mut c_void,
+                    crate::global::Loan::of(&mut i).cast(),
                 );
             }
         }
@@ -839,35 +925,36 @@ pub unsafe fn GenerateBattlePyramidWildMon() {
     i = 0;
     while i < MAX_MON_MOVES {
         SetMonMoveSlot(
-            crate::gl!(&raw gEnemyParty[0]),
+            crate::gl!(&gEnemyParty[0]),
             (*wildMons.at(id)).moves[i],
             i as u8,
         );
         i += 1;
     }
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks
-        [(*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode()]
-        >= 140
+    if crate::gl!(
+        (crate::save_blocks::save2()).frontier.pyramidWinStreaks
+            [crate::gl!((crate::save_blocks::save2()).frontier.lvlMode())]
+    ) >= 140
     {
         id = (Random() as i32 % 17) as u32 + 15;
         i = 0;
         while i < NUM_STATS {
             SetMonData(
-                crate::gl!(&raw gEnemyParty[0]),
+                crate::gl!(&gEnemyParty[0]),
                 MON_DATA_HP_IV + i,
-                &raw mut id as *mut c_void,
+                crate::global::Loan::of(&mut id).cast(),
             );
             i += 1;
         }
     }
-    CalculateMonStats(crate::gl!(&raw gEnemyParty[0]));
+    CalculateMonStats(crate::gl!(&gEnemyParty[0]));
 }
-pub unsafe fn GetPyramidRunMultiplier() -> u8 {
+pub fn GetPyramidRunMultiplier() -> u8 {
     let id: u8 = GetPyramidFloorTemplateId();
     sPyramidFloorTemplates[id].runMultiplier
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CurrentBattlePyramidLocation() -> u8 {
+pub fn CurrentBattlePyramidLocation() -> u8 {
     if crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR {
         return PYRAMID_LOCATION_FLOOR;
     } else if crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP {
@@ -885,72 +972,66 @@ pub fn InBattlePyramid_() -> u8 {
         || crate::gl!(gMapHeader.mapLayoutId) == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP)
         as u8
 }
-pub unsafe fn PausePyramidChallenge() {
+pub fn PausePyramidChallenge() {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         RestorePyramidPlayerParty();
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = CHALLENGE_STATUS_PAUSED;
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.challengeStatus = CHALLENGE_STATUS_PAUSED
+        );
         VarSet(VAR_TEMP_PLAYING_PYRAMID_MUSIC, 0);
         LoadPlayerParty();
     }
 }
-pub unsafe fn SoftResetInBattlePyramid() {
+pub fn SoftResetInBattlePyramid() {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         DoSoftReset();
     }
 }
-pub unsafe fn CopyPyramidTrainerSpeechBefore(trainerId: u16) {
-    FrontierSpeechToString(
-        (*(*gFacilityTrainers.as_ptr()).at(trainerId))
-            .speechBefore
-            .as_mut_ptr(),
-    );
+pub fn CopyPyramidTrainerSpeechBefore(trainerId: u16) {
+    FrontierSpeechToString(crate::global::Loan::to(crate::gl!(
+        &(gFacilityTrainers.link().at(trainerId).r()).speechBefore[0]
+    )));
 }
-pub unsafe fn CopyPyramidTrainerWinSpeech(trainerId: u16) {
-    FrontierSpeechToString(
-        (*(*gFacilityTrainers.as_ptr()).at(trainerId))
-            .speechWin
-            .as_mut_ptr(),
-    );
+pub fn CopyPyramidTrainerWinSpeech(trainerId: u16) {
+    FrontierSpeechToString(crate::global::Loan::to(crate::gl!(
+        &(gFacilityTrainers.link().at(trainerId).r()).speechWin[0]
+    )));
 }
-pub unsafe fn CopyPyramidTrainerLoseSpeech(trainerId: u16) {
-    FrontierSpeechToString(
-        (*(*gFacilityTrainers.as_ptr()).at(trainerId))
-            .speechLose
-            .as_mut_ptr(),
-    );
+pub fn CopyPyramidTrainerLoseSpeech(trainerId: u16) {
+    FrontierSpeechToString(crate::global::Loan::to(crate::gl!(
+        &(gFacilityTrainers.link().at(trainerId).r()).speechLose[0]
+    )));
 }
-pub unsafe fn GetTrainerEncounterMusicIdInBattlePyramid(trainerId: u16) -> u8 {
+pub fn GetTrainerEncounterMusicIdInBattlePyramid(trainerId: u16) -> u8 {
     for i in 0..54i32 {
         if sTrainerClassEncounterMusic[i].trainerClass
-            == (*(&raw const crate::data::pokemon::gFacilityClassToTrainerClass)
-                .cast::<CArray<u8, 0>>())
-                [(*(*gFacilityTrainers.as_ptr()).at(trainerId)).facilityClass]
+            == (*crate::c::view::<CArray<u8, 0>, _>(
+                &crate::data::pokemon::gFacilityClassToTrainerClass,
+            ))[(*gFacilityTrainers.link().at(trainerId)).facilityClass]
         {
             return sTrainerClassEncounterMusic[i].trainerEncounterMusic;
         }
     }
     TRAINER_ENCOUNTER_MUSIC_MALE
 }
-unsafe fn BattlePyramidRetireChallenge() {
-    ScriptContext_SetupScript(
-        (*crate::asmdata::BattlePyramid_Retire.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+fn BattlePyramidRetireChallenge() {
+    ScriptContext_SetupScript(crate::label!(BattlePyramid_Retire));
 }
-unsafe fn GetUniqueTrainerId(objectEventId: u8) -> u16 {
+fn GetUniqueTrainerId(objectEventId: u8) -> u16 {
     let mut i: i32 = 0;
     let mut trainerId: u16 = 0;
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
     let challengeNum: u32 =
-        ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] as i32 / 7) as u32;
-    let floor: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as u32;
+        (crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode]) as i32 / 7)
+            as u32;
+    let floor: u32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) as u32;
     if floor == FRONTIER_STAGES_PER_CHALLENGE as u32 {
         loop {
             trainerId = GetRandomScaledFrontierTrainerId(challengeNum as u8 + 1, floor as u8);
             i = 0;
             while i < objectEventId as i32 {
-                if (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[i] == trainerId {
+                if crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[i]) == trainerId {
                     break;
                 }
                 i += 1;
@@ -964,7 +1045,7 @@ unsafe fn GetUniqueTrainerId(objectEventId: u8) -> u16 {
             trainerId = GetRandomScaledFrontierTrainerId(challengeNum as u8, floor as u8);
             i = 0;
             while i < objectEventId as i32 {
-                if (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[i] == trainerId {
+                if crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[i]) == trainerId {
                     break;
                 }
                 i += 1;
@@ -976,46 +1057,59 @@ unsafe fn GetUniqueTrainerId(objectEventId: u8) -> u16 {
     }
     trainerId
 }
-pub unsafe fn GenerateBattlePyramidFloorLayout(backupMapData: *mut u16, setPlayerPosition: u8) {
+pub fn GenerateBattlePyramidFloorLayout(
+    backupMapData: crate::global::Link<u16>,
+    setPlayerPosition: u8,
+) {
     let mut y: i32 = 0;
     let mut x: i32 = 0;
     let mut entranceSquareId: u8 = 0;
     let mut exitSquareId: u8 = 0;
-    let floorLayoutOffsets: *mut u8 = AllocZeroed(NUM_PYRAMID_FLOOR_SQUARES) as *mut u8;
+    let floorLayoutOffsets: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::alloc_zeroed(NUM_PYRAMID_FLOOR_SQUARES);
     GetPyramidFloorLayoutOffsets(floorLayoutOffsets);
-    GetPyramidEntranceAndExitSquareIds(&raw mut entranceSquareId, &raw mut exitSquareId);
+    GetPyramidEntranceAndExitSquareIds(
+        crate::global::Loan::of(&mut entranceSquareId),
+        crate::global::Loan::of(&mut exitSquareId),
+    );
     for i in 0..(NUM_PYRAMID_FLOOR_SQUARES as i32) {
-        let mut map: *mut u16 = null_mut();
-        let mapLayout: *mut MapLayout = (*crate::asmdata::gMapLayouts
-            .cast::<CArray<*mut MapLayout, 0>>())
-            [*floorLayoutOffsets.at(i) as i32 + LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR as i32];
-        let mut layoutMap: *mut u16 = (*mapLayout).map;
+        let mut map: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+        let mapLayout: &crate::global::Global<MapLayout> = (*crate::label!(gMapLayouts)
+            .cast::<CArray<crate::global::Link<MapLayout>, 0>>())
+            [*floorLayoutOffsets.at(i) as i32 + LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR as i32]
+            .r();
+        let mut layoutMap: crate::global::Loan<'_, u16> = crate::gl!(mapLayout.map);
         crate::gl!(gBackupMapLayout.map = backupMapData);
         crate::gl!(
-            gBackupMapLayout.width = (*mapLayout).width * PYRAMID_FLOOR_SQUARES_WIDE + MAP_OFFSET_W
+            gBackupMapLayout.width =
+                crate::gl!(mapLayout.width) * PYRAMID_FLOOR_SQUARES_WIDE + MAP_OFFSET_W
         );
         crate::gl!(
             gBackupMapLayout.height =
-                (*mapLayout).height * PYRAMID_FLOOR_SQUARES_HIGH + MAP_OFFSET_H
+                crate::gl!(mapLayout.height) * PYRAMID_FLOOR_SQUARES_HIGH + MAP_OFFSET_H
         );
         map = crate::gl!(gBackupMapLayout.map);
         map = map.at(crate::gl!(gBackupMapLayout.width)
-            * (MAP_OFFSET + i / 4 * (*mapLayout).height)
+            * (MAP_OFFSET + i / 4 * crate::gl!(mapLayout.height))
             + MAP_OFFSET
-            + i % 4 * (*mapLayout).width);
+            + i % 4 * crate::gl!(mapLayout.width));
         y = 0;
-        while y < (*mapLayout).height {
+        while y < crate::gl!(mapLayout.height) {
             x = 0;
-            while x < (*mapLayout).width {
+            while x < crate::gl!(mapLayout.width) {
                 if *layoutMap.at(x) as i32 & MAPGRID_METATILE_ID_MASK != METATILE_BattlePyramid_Exit
                 {
                     *map.at(x) = *layoutMap.at(x);
                 } else if i != exitSquareId as i32 {
                     if i == entranceSquareId as i32 && setPlayerPosition == FALSE {
-                        (*crate::gl!(gSaveBlock1Ptr)).pos.x =
-                            (*mapLayout).width as i16 * (i % 4) as i16 + x as i16;
-                        (*crate::gl!(gSaveBlock1Ptr)).pos.y =
-                            (*mapLayout).height as i16 * (i / 4) as i16 + y as i16;
+                        crate::gl!(
+                            (crate::save_blocks::save1()).pos.x =
+                                crate::gl!(mapLayout.width) as i16 * (i % 4) as i16 + x as i16
+                        );
+                        crate::gl!(
+                            (crate::save_blocks::save1()).pos.y =
+                                crate::gl!(mapLayout.height) as i16 * (i / 4) as i16 + y as i16
+                        );
                     }
                     *map.at(x) = *layoutMap.at(x) & 64512 | METATILE_BattlePyramid_Floor;
                 } else {
@@ -1023,31 +1117,35 @@ pub unsafe fn GenerateBattlePyramidFloorLayout(backupMapData: *mut u16, setPlaye
                 }
                 x += 1;
             }
-            map = map.at(MAP_OFFSET_W + (*mapLayout).width * PYRAMID_FLOOR_SQUARES_WIDE);
-            layoutMap = layoutMap.at((*mapLayout).width);
+            map = map.at(MAP_OFFSET_W + crate::gl!(mapLayout.width) * PYRAMID_FLOOR_SQUARES_WIDE);
+            layoutMap = layoutMap.at(crate::gl!(mapLayout.width));
             y += 1;
         }
     }
     RunOnLoadMapScript();
-    Free(floorLayoutOffsets as *mut c_void);
+    Free(floorLayoutOffsets.cast());
 }
-pub unsafe fn LoadBattlePyramidObjectEventTemplates() {
+pub fn LoadBattlePyramidObjectEventTemplates() {
     let mut entranceSquareId: u8 = 0;
     let mut exitSquareId: u8 = 0;
     for i in 0..MAX_PYRAMID_TRAINERS {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[i] = 0xFFFF;
+        crate::gl!((crate::save_blocks::save2()).frontier.trainerIds[i] = 0xFFFF);
     }
     let id: u8 = GetPyramidFloorTemplateId();
-    GetPyramidEntranceAndExitSquareIds(&raw mut entranceSquareId, &raw mut exitSquareId);
+    GetPyramidEntranceAndExitSquareIds(
+        crate::global::Loan::of(&mut entranceSquareId),
+        crate::global::Loan::of(&mut exitSquareId),
+    );
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*crate::gl!(gSaveBlock1Ptr))
-                    .objectEventTemplates
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).objectEventTemplates[0]
+                ))
+                .cast(),
                 0x5000180,
             );
         }
@@ -1087,45 +1185,48 @@ pub unsafe fn LoadBattlePyramidObjectEventTemplates() {
         }
     }
 }
-pub unsafe fn LoadBattlePyramidFloorObjectEventScripts() {
-    let events: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub fn LoadBattlePyramidFloorObjectEventScripts() {
+    let events: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).objectEventTemplates[0]
+    ));
     for i in 0..OBJECT_EVENT_TEMPLATES_COUNT {
         if (*events.at(i)).graphicsId != OBJ_EVENT_GFX_ITEM_BALL {
-            (*events.at(i)).script = (*crate::asmdata::BattlePyramid_TrainerBattle
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            (*events.at(i)).script = crate::label!(BattlePyramid_TrainerBattle).link();
         } else {
-            (*events.at(i)).script = (*crate::asmdata::BattlePyramid_FindItemBall
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            (*events.at(i)).script = crate::label!(BattlePyramid_FindItemBall).link();
         }
     }
 }
-unsafe fn GetPyramidEntranceAndExitSquareIds(entranceSquareId: *mut u8, exitSquareId: *mut u8) {
+fn GetPyramidEntranceAndExitSquareIds(
+    mut entranceSquareId: crate::global::Loan<'_, u8>,
+    mut exitSquareId: crate::global::Loan<'_, u8>,
+) {
     *entranceSquareId =
-        ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as i32 % 16) as u8;
-    *exitSquareId = ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[0] as i32 % 16) as u8;
+        (crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3]) as i32 % 16) as u8;
+    *exitSquareId =
+        (crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[0]) as i32 % 16) as u8;
     if *entranceSquareId == *exitSquareId {
-        *entranceSquareId =
-            (((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as i32 + 1) % 16) as u8;
-        *exitSquareId = (((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[0] as i32
+        *entranceSquareId = ((crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3])
+            as i32
+            + 1)
+            % 16) as u8;
+        *exitSquareId = ((crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[0])
+            as i32
             + NUM_PYRAMID_FLOOR_SQUARES as i32
             - 1)
             % 16) as u8;
     }
 }
-unsafe fn SetPyramidObjectPositionsUniformly(objType: u8) {
+fn SetPyramidObjectPositionsUniformly(objType: u8) {
     let mut numObjects: i32 = 0;
     let mut objectStartIndex: i32 = 0;
     let mut bits: u32 = 0;
     let id: u8 = GetPyramidFloorTemplateId();
-    let floorLayoutOffsets: *mut u8 = AllocZeroed(NUM_PYRAMID_FLOOR_SQUARES) as *mut u8;
+    let floorLayoutOffsets: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::alloc_zeroed(NUM_PYRAMID_FLOOR_SQUARES);
     GetPyramidFloorLayoutOffsets(floorLayoutOffsets);
-    let mut squareId: i32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[2] as i32 % 16;
+    let mut squareId: i32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[2]) as i32 % 16;
     if objType == OBJ_TRAINERS {
         numObjects = sPyramidFloorTemplates[id].numTrainers as i32;
         objectStartIndex = 0;
@@ -1138,14 +1239,16 @@ unsafe fn SetPyramidObjectPositionsUniformly(objType: u8) {
             loop {
                 if bits & 1 != 0 {
                     if gBitTable[squareId]
-                        & (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as u32
+                        & crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3])
+                            as u32
                         == 0
                     {
                         bits |= 2;
                     }
                 } else {
                     if gBitTable[squareId]
-                        & (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as u32
+                        & crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3])
+                            as u32
                         != 0
                     {
                         bits |= 2;
@@ -1158,7 +1261,9 @@ unsafe fn SetPyramidObjectPositionsUniformly(objType: u8) {
                 {
                     squareId = 0;
                 }
-                if squareId == (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[2] as i32 % 16
+                if squareId
+                    == crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[2]) as i32
+                        % 16
                 {
                     if bits & 1 != 0 {
                         bits |= 6;
@@ -1183,16 +1288,17 @@ unsafe fn SetPyramidObjectPositionsUniformly(objType: u8) {
         }
         bits &= 1;
     }
-    Free(floorLayoutOffsets as *mut c_void);
+    Free(floorLayoutOffsets.cast());
 }
-unsafe fn SetPyramidObjectPositionsInAndNearSquare(objType: u8, squareId: u8) -> u8 {
+fn SetPyramidObjectPositionsInAndNearSquare(objType: u8, squareId: u8) -> u8 {
     let mut objectStartIndex: i32 = 0;
     let mut borderedIndex: i32 = 0;
     let mut r7: i32 = 0;
     let mut numPlacedObjects: i32 = 0;
     let mut numObjects: i32 = 0;
     let id: u8 = GetPyramidFloorTemplateId();
-    let floorLayoutOffsets: *mut u8 = AllocZeroed(NUM_PYRAMID_FLOOR_SQUARES) as *mut u8;
+    let floorLayoutOffsets: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::alloc_zeroed(NUM_PYRAMID_FLOOR_SQUARES);
     GetPyramidFloorLayoutOffsets(floorLayoutOffsets);
     if objType == OBJ_TRAINERS {
         numObjects = sPyramidFloorTemplates[id].numTrainers as i32;
@@ -1256,14 +1362,15 @@ unsafe fn SetPyramidObjectPositionsInAndNearSquare(objType: u8, squareId: u8) ->
     }
     (numObjects / 2 > numPlacedObjects) as u8
 }
-unsafe fn SetPyramidObjectPositionsNearSquare(objType: u8, squareId: u8) -> u8 {
+fn SetPyramidObjectPositionsNearSquare(objType: u8, squareId: u8) -> u8 {
     let mut objectStartIndex: i32 = 0;
     let mut borderOffset: i32 = 0;
     let mut numPlacedObjects: i32 = 0;
     let mut r8: i32 = 0;
     let mut numObjects: i32 = 0;
     let id: u8 = GetPyramidFloorTemplateId();
-    let floorLayoutOffsets: *mut u8 = AllocZeroed(NUM_PYRAMID_FLOOR_SQUARES) as *mut u8;
+    let floorLayoutOffsets: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::alloc_zeroed(NUM_PYRAMID_FLOOR_SQUARES);
     GetPyramidFloorLayoutOffsets(floorLayoutOffsets);
     if objType == OBJ_TRAINERS {
         numObjects = sPyramidFloorTemplates[id].numTrainers as i32;
@@ -1311,15 +1418,15 @@ unsafe fn SetPyramidObjectPositionsNearSquare(objType: u8, squareId: u8) -> u8 {
     }
     (numObjects / 2 > numPlacedObjects) as u8
 }
-unsafe fn TrySetPyramidObjectEventPositionInSquare(
+fn TrySetPyramidObjectEventPositionInSquare(
     objType: u8,
-    floorLayoutOffsets: *mut u8,
+    floorLayoutOffsets: crate::global::Loan<'_, u8>,
     squareId: u8,
     objectEventId: u8,
 ) -> u8 {
     let mut x: i32 = 0;
     let mut y: i32 = 0;
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[0] as i32 & 1 != 0 {
+    if crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[0]) as i32 & 1 != 0 {
         y = 7;
         while y > -1 {
             x = 7;
@@ -1358,34 +1465,52 @@ unsafe fn TrySetPyramidObjectEventPositionInSquare(
     }
     TRUE
 }
-unsafe fn TrySetPyramidObjectEventPositionAtCoords(
+fn TrySetPyramidObjectEventPositionAtCoords(
     objType: u8,
     x: u8,
     y: u8,
-    floorLayoutOffsets: *mut u8,
+    floorLayoutOffsets: crate::global::Loan<'_, u8>,
     squareId: u8,
     objectEventId: u8,
 ) -> u8 {
     let mut j: i32 = 0;
-    let floorEvents: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
-    let mapHeader: *mut MapHeader =
-        Overworld_GetMapHeaderByGroupAndId(25, *floorLayoutOffsets.at(squareId) as u16 + 44);
+    let floorEvents: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(
+        crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[0]),
+    );
+    let mapHeader: &crate::global::Global<MapHeader> =
+        (Overworld_GetMapHeaderByGroupAndId(25, *floorLayoutOffsets.at(squareId) as u16 + 44)).r();
     let mut i: i32 = 0;
-    while i < (*(*mapHeader).events).objectEventCount as i32 {
+    while i < crate::gl!((crate::gl!(mapHeader.events).r()).objectEventCount) as i32 {
         'l1: {
-            if (*(*(*mapHeader).events).objectEvents.at(i)).x != x as i16
-                || (*(*(*mapHeader).events).objectEvents.at(i)).y != y as i16
+            if crate::gl!(
+                (crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents)
+                    .at(i)
+                    .r())
+                .x
+            ) != x as i16
+                || crate::gl!(
+                    (crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents)
+                        .at(i)
+                        .r())
+                    .y
+                ) != y as i16
             {
                 break 'l1;
             }
             if (objType != OBJ_TRAINERS
-                || (*(*(*mapHeader).events).objectEvents.at(i)).graphicsId
-                    == OBJ_EVENT_GFX_ITEM_BALL)
+                || crate::gl!(
+                    (crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents)
+                        .at(i)
+                        .r())
+                    .graphicsId
+                ) == OBJ_EVENT_GFX_ITEM_BALL)
                 && (objType != OBJ_ITEMS
-                    || (*(*(*mapHeader).events).objectEvents.at(i)).graphicsId
-                        != OBJ_EVENT_GFX_ITEM_BALL)
+                    || crate::gl!(
+                        (crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents)
+                            .at(i)
+                            .r())
+                        .graphicsId
+                    ) != OBJ_EVENT_GFX_ITEM_BALL)
             {
                 break 'l1;
             }
@@ -1399,7 +1524,8 @@ unsafe fn TrySetPyramidObjectEventPositionAtCoords(
                 j += 1;
             }
             if j == objectEventId as i32 {
-                *floorEvents.at(objectEventId) = *(*(*mapHeader).events).objectEvents.at(i);
+                *floorEvents.at(objectEventId) =
+                    *crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents).at(i);
                 (*floorEvents.at(objectEventId)).x += (squareId as i32 % 4) as i16 * 8;
                 (*floorEvents.at(objectEventId)).y += (squareId as i32 / 4) as i16 * 8;
                 (*floorEvents.at(objectEventId)).localId = objectEventId + 1;
@@ -1407,7 +1533,9 @@ unsafe fn TrySetPyramidObjectEventPositionAtCoords(
                     i = GetUniqueTrainerId(objectEventId) as i32;
                     (*floorEvents.at(objectEventId)).graphicsId =
                         GetBattleFacilityTrainerGfxId(i as u16);
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds[objectEventId] = i as u16;
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.trainerIds[objectEventId] = i as u16
+                    );
                 }
                 return FALSE;
             }
@@ -1416,24 +1544,27 @@ unsafe fn TrySetPyramidObjectEventPositionAtCoords(
     }
     TRUE
 }
-unsafe fn GetPyramidFloorLayoutOffsets(layoutOffsets: *mut u8) {
-    let mut rand: i32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[0] as i32
-        | ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[1] as i32) << 16;
+fn GetPyramidFloorLayoutOffsets(layoutOffsets: crate::global::Loan<'_, u8>) {
+    let mut rand: i32 = crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[0]) as i32
+        | (crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[1]) as i32) << 16;
     let id: u8 = GetPyramidFloorTemplateId();
     for i in 0..(NUM_PYRAMID_FLOOR_SQUARES as i32) {
         *layoutOffsets.at(i) =
             sPyramidFloorTemplates[id].layoutOffsets[if 0 != 0 { rand % 8 } else { rand & 7 }];
         rand >>= 3;
         if i == 7 {
-            rand = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[2] as i32
-                | ((*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as i32) << 16;
+            rand = crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[2]) as i32
+                | (crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3]) as i32)
+                    << 16;
             rand >>= 8;
         }
     }
 }
-unsafe fn GetPyramidFloorTemplateId() -> u8 {
-    let rand: i32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidRandoms[3] as i32 % 100;
-    let floor: i32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as i32;
+fn GetPyramidFloorTemplateId() -> u8 {
+    let rand: i32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidRandoms[3]) as i32 % 100;
+    let floor: i32 =
+        crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) as i32;
     for i in (sFloorTemplateOffsets[floor] as i32)..34 {
         if rand < sPyramidFloorTemplateOptions[i][0] as i32 {
             return sPyramidFloorTemplateOptions[i][1];
@@ -1441,10 +1572,10 @@ unsafe fn GetPyramidFloorTemplateId() -> u8 {
     }
     0
 }
-pub unsafe fn GetNumBattlePyramidObjectEvents() -> u8 {
-    let events: *mut ObjectEventTemplate = (*crate::gl!(gSaveBlock1Ptr))
-        .objectEventTemplates
-        .as_mut_ptr();
+pub fn GetNumBattlePyramidObjectEvents() -> u8 {
+    let events: crate::global::Loan<'_, ObjectEventTemplate> = crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).objectEventTemplates[0]
+    ));
     let mut i: u8 = 0;
     while i < OBJECT_EVENTS_COUNT {
         if (*events.at(i)).localId == LOCALID_NONE {
@@ -1454,18 +1585,23 @@ pub unsafe fn GetNumBattlePyramidObjectEvents() -> u8 {
     }
     i
 }
-unsafe fn InitPyramidBagItems(lvlMode: u8) {
+fn InitPyramidBagItems(lvlMode: u8) {
     for i in 0..(PYRAMID_BAG_ITEMS_COUNT as i32) {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidBag.itemId[lvlMode][i] = ITEM_NONE;
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidBag.quantity[lvlMode][i] = ITEM_NONE as u8;
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.pyramidBag.itemId[lvlMode][i] = ITEM_NONE
+        );
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.pyramidBag.quantity[lvlMode][i] =
+                ITEM_NONE as u8
+        );
     }
     AddPyramidBagItem(ITEM_HYPER_POTION, 1);
     AddPyramidBagItem(ITEM_ETHER, 1);
 }
-pub unsafe fn GetBattlePyramidPickupItemId() -> u16 {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
+pub fn GetBattlePyramidPickupItemId() -> u16 {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
     let mut round: i32 =
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidWinStreaks[lvlMode] as i32 / 7;
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidWinStreaks[lvlMode]) as i32 / 7;
     if round >= TOTAL_PYRAMID_ROUNDS as i32 {
         round = 19;
     }

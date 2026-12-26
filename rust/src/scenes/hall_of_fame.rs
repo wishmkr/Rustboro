@@ -17,12 +17,16 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect_Palette0, HideBg,
     ResetBgsAndClearDma3BusyFlags, ShowBg, UnsetBgTilemapBuffer,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 use crate::confetti_util::{
@@ -39,7 +43,6 @@ use crate::fldeff_misc::{
 };
 use crate::gpu_regs::SetGpuReg;
 use crate::hof_pc::ReturnFromHallOfFamePC;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::{gMPlayInfo_BGM, m4aMPlayVolumeControl};
 use crate::menu::{
     AddTextPrinterParameterized2, AddTextPrinterParameterized3, ClearDialogWindowAndFrame,
@@ -65,6 +68,10 @@ use crate::sound::{
     FadeOutBGM, IsCryPlayingOrClearCrySongs, PlayBGM, PlayCry_Normal, PlaySE,
     StopCryAndClearCrySongs,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, FreeSpritePaletteByTag,
@@ -83,118 +90,94 @@ use crate::trainer_pokemon_sprites::{
 };
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `ConfettiUtil_AddNew` with this module's view of its types.
 #[inline]
-fn ConfettiUtil_AddNew(a0: *mut OamData, a1: u16, a2: u16, a3: i16, a4: i16, a5: u8, a6: u8) -> u8 {
-    unsafe { crate::confetti_util::ConfettiUtil_AddNew(a0 as _, a1, a2, a3, a4, a5, a6) }
+fn ConfettiUtil_AddNew(
+    a0: crate::global::Loan<'_, OamData>,
+    a1: u16,
+    a2: u16,
+    a3: i16,
+    a4: i16,
+    a5: u8,
+    a6: u8,
+) -> u8 {
+    crate::confetti_util::ConfettiUtil_AddNew(a0.rom().cast(), a1, a2, a3, a4, a5, a6)
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sSineIdx: usize = 0;
@@ -222,6 +205,9 @@ pub struct HallofFameTeam {
     pub mon: CArray<HallofFameMon, 6>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HallofFameTeam {}
+
 unsafe impl Sync for HallofFameTeam {}
 
 /// `struct HofGfx`
@@ -234,6 +220,9 @@ pub struct HofGfx {
     pub tilemap2: CArray<u8, 4096>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HofGfx {}
+
 unsafe impl Sync for HofGfx {}
 
 /// `struct HallofFameMon`
@@ -245,6 +234,9 @@ pub struct HallofFameMon {
     bits_8: u16,
     pub nickname: CArray<u8, 10>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HallofFameMon {}
 
 impl HallofFameMon {
     #[inline(always)]
@@ -264,6 +256,9 @@ impl HallofFameMon {
         self.bits_8 = (self.bits_8 & !(0x7f << 9)) | ((v & 0x7f) << 9);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for HallofFameMon {}
 
 unsafe impl Sync for HallofFameMon {}
 
@@ -291,7 +286,7 @@ const CONFETTI_TASK_ID: u8 = 7;
 const HALL_OF_FAME_MAX_TEAMS: u16 = 50;
 const TAG_CONFETTI: u16 = 1001;
 
-static sAnims_Confetti: Table<CArray<*mut AnimCmd, 17>> =
+static sAnims_Confetti: Table<CArray<crate::global::Rom<AnimCmd>, 17>> =
     Table((&raw const crate::data::hall_of_fame::sAnims_Confetti).cast());
 static sDummyFameMon: Table<HallofFameMon> =
     Table((&raw const crate::data::hall_of_fame::sDummyFameMon).cast());
@@ -323,60 +318,49 @@ static sSpriteTemplate_HofConfetti: Table<SpriteTemplate> =
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sHofFadePalettes: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sHofMonPtr: crate::global::Global<*mut HallofFameTeam> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sHofMonPtr: crate::global::Slot<HallofFameTeam> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sHofGfxPtr: crate::global::Global<*mut HofGfx> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sHofGfxPtr: crate::global::Slot<HofGfx> = crate::global::Slot::new();
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `ConfettiUtil_SetCallback` with this module's view of its types.
 #[inline]
-fn ConfettiUtil_SetCallback(a0: u8, a1: Option<unsafe fn(*mut ConfettiUtil)>) -> u8 {
+fn ConfettiUtil_SetCallback(a0: u8, a1: Option<fn(crate::global::Ref<ConfettiUtil>)>) -> u8 {
     unsafe { crate::confetti_util::ConfettiUtil_SetCallback(a0, core::mem::transmute(a1)) }
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 
-pub(crate) unsafe fn VBlankCB_HallOfFame() {
+pub(crate) fn VBlankCB_HallOfFame() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_HallOfFame() {
+pub(crate) fn CB2_HallOfFame() {
     RunTasks();
     RunTextPrinters();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-unsafe fn InitHallOfFameScreen() -> u8 {
+fn InitHallOfFameScreen() -> u8 {
     match crate::gl!(gMain.state) {
         0 => {
             SetVBlankCallback(None);
             ClearVramOamPltt_LoadHofPal();
-            crate::gl!(sHofGfxPtr = AllocZeroed(8212) as *mut HofGfx);
+            sHofGfxPtr.alloc_zeroed(8212);
             crate::gl!(gMain.state = 1);
         }
         1 => {
@@ -388,7 +372,7 @@ unsafe fn InitHallOfFameScreen() -> u8 {
             SetGpuReg(REG_OFFSET_BLDALPHA, 1808);
             SetGpuReg(REG_OFFSET_BLDY, 0);
             InitHofBgs();
-            (*crate::gl!(sHofGfxPtr)).state = 0;
+            crate::gl!((sHofGfxPtr.r()).state = 0);
             crate::gl!(gMain.state += 1);
         }
         3 => {
@@ -400,7 +384,7 @@ unsafe fn InitHallOfFameScreen() -> u8 {
         }
         4 => {
             UpdatePaletteFade();
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 SetMainCallback2(Some(CB2_HallOfFame));
                 PlayBGM(MUS_HALL_OF_FAME);
                 return FALSE;
@@ -411,51 +395,59 @@ unsafe fn InitHallOfFameScreen() -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_DoHallOfFameScreen() {
+pub fn CB2_DoHallOfFameScreen() {
     if InitHallOfFameScreen() == 0 {
         let taskId: u8 = CreateTask(Some(Task_Hof_InitMonData), 0);
         task_set(taskId, tDontSaveData, FALSE as i16);
-        crate::gl!(sHofMonPtr = AllocZeroed(120) as *mut HallofFameTeam);
+        sHofMonPtr.alloc_zeroed(120);
     }
 }
-pub unsafe fn CB2_DoHallOfFameScreenDontSaveData() {
+pub fn CB2_DoHallOfFameScreenDontSaveData() {
     if InitHallOfFameScreen() == 0 {
         let taskId: u8 = CreateTask(Some(Task_Hof_InitMonData), 0);
         task_set(taskId, tDontSaveData, TRUE as i16);
-        crate::gl!(sHofMonPtr = AllocZeroed(120) as *mut HallofFameTeam);
+        sHofMonPtr.alloc_zeroed(120);
     }
 }
-pub(crate) unsafe fn Task_Hof_InitMonData(taskId: u8) {
+pub(crate) fn Task_Hof_InitMonData(taskId: u8) {
     task_set(taskId, tMonNumber, 0);
     let mut i: u16 = 0;
     while i < PARTY_SIZE as u16 {
         let mut nickname: CArray<u8, 11> = zeroed();
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) != 0 {
-            (*crate::gl!(sHofMonPtr)).mon[i]
-                .set_species(
-                    GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16,
-                );
-            (*crate::gl!(sHofMonPtr)).mon[i].tid =
-                GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_OT_ID);
-            (*crate::gl!(sHofMonPtr)).mon[i].personality =
-                GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_PERSONALITY);
-            (*crate::gl!(sHofMonPtr)).mon[i]
-                .set_lvl(GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_LEVEL) as u16);
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) != 0 {
+            crate::gl!(
+                (sHofMonPtr.r()).mon[i]
+                    .set_species(
+                        GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16,
+                    )
+            );
+            crate::gl!(
+                (sHofMonPtr.r()).mon[i].tid =
+                    GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_OT_ID)
+            );
+            crate::gl!(
+                (sHofMonPtr.r()).mon[i].personality =
+                    GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_PERSONALITY)
+            );
+            crate::gl!(
+                (sHofMonPtr.r()).mon[i]
+                    .set_lvl(GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_LEVEL) as u16)
+            );
             GetMonData3(
-                crate::gl!(&raw gPlayerParty[i]),
+                crate::gl!(&gPlayerParty[i]),
                 MON_DATA_NICKNAME,
-                nickname.as_mut_ptr(),
+                crate::global::Loan::items(&mut nickname),
             );
             for j in 0..(POKEMON_NAME_LENGTH as u16) {
-                (*crate::gl!(sHofMonPtr)).mon[i].nickname[j] = nickname[j];
+                crate::gl!((sHofMonPtr.r()).mon[i].nickname[j] = nickname[j]);
             }
             task_set(taskId, tMonNumber, task_get(taskId, tMonNumber) + 1);
         } else {
-            (*crate::gl!(sHofMonPtr)).mon[i].set_species(SPECIES_NONE);
-            (*crate::gl!(sHofMonPtr)).mon[i].tid = 0;
-            (*crate::gl!(sHofMonPtr)).mon[i].personality = 0;
-            (*crate::gl!(sHofMonPtr)).mon[i].set_lvl(0);
-            (*crate::gl!(sHofMonPtr)).mon[i].nickname[0] = EOS;
+            crate::gl!((sHofMonPtr.r()).mon[i].set_species(SPECIES_NONE));
+            crate::gl!((sHofMonPtr.r()).mon[i].tid = 0);
+            crate::gl!((sHofMonPtr.r()).mon[i].personality = 0);
+            crate::gl!((sHofMonPtr.r()).mon[i].set_lvl(0));
+            crate::gl!((sHofMonPtr.r()).mon[i].nickname[0] = EOS);
         }
         i += 1;
     }
@@ -471,28 +463,21 @@ pub(crate) unsafe fn Task_Hof_InitMonData(taskId: u8) {
         task_set_func(taskId, Some(Task_Hof_InitTeamSaveData));
     }
 }
-pub(crate) unsafe fn Task_Hof_InitTeamSaveData(taskId: u8) {
-    let mut lastSavedTeam: *mut HallofFameTeam =
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut HallofFameTeam;
+pub(crate) fn Task_Hof_InitTeamSaveData(taskId: u8) {
+    let mut lastSavedTeam: crate::global::Loan<'_, HallofFameTeam> =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
     if gHasHallOfFameRecords.get() == 0 {
-        memset(
-            (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut())
-            .as_mut_ptr(),
+        crate::c::fill(
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0]))
+                .cast::<u8>(),
             0,
             8192,
         );
     } else {
         if LoadGameSave(SAVE_HALL_OF_FAME) != SAVE_STATUS_OK {
-            memset(
-                (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())
-                .as_mut_ptr(),
+            crate::c::fill(
+                crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0]))
+                    .cast::<u8>(),
                 0,
                 8192,
             );
@@ -507,16 +492,10 @@ pub(crate) unsafe fn Task_Hof_InitTeamSaveData(taskId: u8) {
         lastSavedTeam = lastSavedTeam.at(1);
     }
     if i >= HALL_OF_FAME_MAX_TEAMS {
-        let mut afterTeam: *mut HallofFameTeam =
-            (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut())
-            .as_mut_ptr() as *mut HallofFameTeam;
-        let mut beforeTeam: *mut HallofFameTeam =
-            (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut())
-            .as_mut_ptr() as *mut HallofFameTeam;
+        let mut afterTeam: crate::global::Loan<'_, HallofFameTeam> =
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
+        let mut beforeTeam: crate::global::Loan<'_, HallofFameTeam> =
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
         afterTeam = afterTeam.at(1);
         i = 0;
         while i < 49 {
@@ -527,14 +506,12 @@ pub(crate) unsafe fn Task_Hof_InitTeamSaveData(taskId: u8) {
         }
         lastSavedTeam = lastSavedTeam.at(-1);
     }
-    *lastSavedTeam = *crate::gl!(sHofMonPtr);
+    *lastSavedTeam = *sHofMonPtr.link();
     DrawDialogueFrame(0, 0);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        (*crate::asmdata::gText_SavingDontTurnOffPower.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::label!(gText_SavingDontTurnOffPower).link(),
         0,
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -544,19 +521,19 @@ pub(crate) unsafe fn Task_Hof_InitTeamSaveData(taskId: u8) {
     CopyWindowToVram(0, COPYWIN_FULL);
     task_set_func(taskId, Some(Task_Hof_TrySaveData));
 }
-pub(crate) unsafe fn Task_Hof_TrySaveData(taskId: u8) {
+pub(crate) fn Task_Hof_TrySaveData(taskId: u8) {
     crate::gl!(gGameContinueCallback = Some(CB2_DoHallOfFameScreenDontSaveData));
     if TrySavingData(SAVE_HALL_OF_FAME) == SAVE_STATUS_ERROR && gDamagedSaveSectors.get() != 0 {
         UnsetBgTilemapBuffer(1);
         UnsetBgTilemapBuffer(3);
         FreeAllWindowBuffers();
-        if !(*sHofGfxPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofGfxPtr) as *mut c_void);
-            crate::gl!(sHofGfxPtr = null_mut());
+        if !sHofGfxPtr.link().is_null() {
+            Free(sHofGfxPtr.link().cast());
+            sHofGfxPtr.clear();
         }
-        if !(*sHofMonPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofMonPtr) as *mut c_void);
-            crate::gl!(sHofMonPtr = null_mut());
+        if !sHofMonPtr.link().is_null() {
+            Free(sHofMonPtr.link().cast());
+            sHofMonPtr.clear();
         }
         DestroyTask(taskId);
     } else {
@@ -575,13 +552,14 @@ pub(crate) fn Task_Hof_WaitToDisplayMon(taskId: u8) {
 pub(crate) fn Task_Hof_SetMonDisplayTask(taskId: u8) {
     task_set_func(taskId, Some(Task_Hof_DisplayMon));
 }
-pub(crate) unsafe fn Task_Hof_DisplayMon(taskId: u8) {
+pub(crate) fn Task_Hof_DisplayMon(taskId: u8) {
     let mut startX: i16 = 0;
     let mut startY: i16 = 0;
     let mut destX: i16 = 0;
     let mut destY: i16 = 0;
     let currMonId: u16 = task_get(taskId, 1) as u16;
-    let currMon: *mut HallofFameMon = &raw mut (*crate::gl!(sHofMonPtr)).mon[currMonId];
+    let currMon: &crate::global::Global<HallofFameMon> =
+        crate::gl!(&(sHofMonPtr.r()).mon[currMonId]);
     if task_get(taskId, 2) > 3 {
         startX = sHallOfFame_MonFullTeamPositions[currMonId][0];
         startY = sHallOfFame_MonFullTeamPositions[currMonId][1];
@@ -593,13 +571,13 @@ pub(crate) unsafe fn Task_Hof_DisplayMon(taskId: u8) {
         destX = sHallOfFame_MonHalfTeamPositions[currMonId][2];
         destY = sHallOfFame_MonHalfTeamPositions[currMonId][3];
     }
-    if (*currMon).species() == SPECIES_EGG as u16 {
+    if crate::gl!(currMon.species()) == SPECIES_EGG as u16 {
         destY += 10;
     }
     let spriteId: u8 = CreateMonPicSprite_Affine(
-        (*currMon).species(),
-        (*currMon).tid,
-        (*currMon).personality,
+        crate::gl!(currMon.species()),
+        crate::gl!(currMon.tid),
+        crate::gl!(currMon.personality),
         MON_PIC_AFFINE_FRONT,
         startX,
         startY,
@@ -610,7 +588,7 @@ pub(crate) unsafe fn Task_Hof_DisplayMon(taskId: u8) {
     crate::gl!(gSprites[spriteId].data[2] = destY);
     crate::gl!(gSprites[spriteId].data[0] = 0);
     {
-        let gl_v = (*currMon).species() as i16;
+        let gl_v = crate::gl!(currMon.species()) as i16;
         let gl_i0 = tSpecies;
         crate::gl!(gSprites[spriteId].data[gl_i0] = gl_v)
     };
@@ -619,32 +597,37 @@ pub(crate) unsafe fn Task_Hof_DisplayMon(taskId: u8) {
     ClearDialogWindowAndFrame(0, TRUE);
     task_set_func(taskId, Some(Task_Hof_PrintMonInfoAfterAnimating));
 }
-pub(crate) unsafe fn Task_Hof_PrintMonInfoAfterAnimating(taskId: u8) {
+pub(crate) fn Task_Hof_PrintMonInfoAfterAnimating(taskId: u8) {
     let currMonId: u16 = task_get(taskId, tDisplayedMonId) as u16;
-    let currMon: *mut HallofFameMon = &raw mut (*crate::gl!(sHofMonPtr)).mon[currMonId];
-    let monSprite: *mut Sprite = {
+    let currMon: &crate::global::Global<HallofFameMon> =
+        crate::gl!(&(sHofMonPtr.r()).mon[currMonId]);
+    let monSprite: &crate::global::Global<Sprite> = {
         let gl_i1 = task_get(taskId, currMonId as i32 + 5);
-        crate::gl!(&raw gSprites[gl_i1])
+        crate::gl!(&gSprites[gl_i1])
     };
-    if (*monSprite).callback == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite)) {
-        (*monSprite).oam.set_affineMode(ST_OAM_AFFINE_OFF);
+    if crate::gl!(monSprite.callback) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+    {
+        crate::gl!(monSprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
         HallOfFame_PrintMonInfo(currMon, 0, 14);
         task_set(taskId, tFrameCount, 120);
         task_set_func(taskId, Some(Task_Hof_TryDisplayAnotherMon));
     }
 }
-pub(crate) unsafe fn Task_Hof_TryDisplayAnotherMon(taskId: u8) {
+pub(crate) fn Task_Hof_TryDisplayAnotherMon(taskId: u8) {
     let currPokeID: u16 = task_get(taskId, tDisplayedMonId) as u16;
-    let currMon: *mut HallofFameMon = &raw mut (*crate::gl!(sHofMonPtr)).mon[currPokeID];
+    let currMon: crate::global::Loan<'_, HallofFameMon> =
+        crate::global::Loan::to(crate::gl!(&(sHofMonPtr.r()).mon[currPokeID]));
     if task_get(taskId, tFrameCount) != 0 {
         task_set(taskId, tFrameCount, task_get(taskId, tFrameCount) - 1);
     } else {
         {
             let rhs = shl_i32(
                 0x10000,
-                (*gSprites.as_ptr())[task_get(taskId, currPokeID as i32 + 5)]
-                    .oam
-                    .paletteNum() as u32,
+                crate::gl!(
+                    gSprites[task_get(taskId, currPokeID as i32 + 5)]
+                        .oam
+                        .paletteNum()
+                ) as u32,
             ) as u32;
             sHofFadePalettes.set(sHofFadePalettes.get() | rhs)
         };
@@ -655,22 +638,22 @@ pub(crate) unsafe fn Task_Hof_TryDisplayAnotherMon(taskId: u8) {
                 task_get(taskId, tDisplayedMonId) + 1,
             );
             BeginNormalPaletteFade(sHofFadePalettes.get(), 0, 12, 12, 25520);
-            (*gSprites.as_ptr())[task_get(taskId, currPokeID as i32 + 5)]
-                .oam
-                .set_priority(1);
+            crate::gl!(
+                gSprites[task_get(taskId, currPokeID as i32 + 5)]
+                    .oam
+                    .set_priority(1)
+            );
             task_set_func(taskId, Some(Task_Hof_DisplayMon));
         } else {
             task_set_func(taskId, Some(Task_Hof_PaletteFadeAndPrintWelcomeText));
         }
     }
 }
-pub(crate) unsafe fn Task_Hof_PaletteFadeAndPrintWelcomeText(taskId: u8) {
+pub(crate) fn Task_Hof_PaletteFadeAndPrintWelcomeText(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_OBJECTS, 0, 0, 0, 0);
     for i in 0..(PARTY_SIZE as u16) {
         if task_get(taskId, i as i32 + 5) != SPRITE_NONE as i16 {
-            (*gSprites.as_ptr())[task_get(taskId, i as i32 + 5)]
-                .oam
-                .set_priority(0);
+            crate::gl!(gSprites[task_get(taskId, i as i32 + 5)].oam.set_priority(0));
         }
     }
     HallOfFame_PrintWelcomeText(0, 15);
@@ -678,7 +661,7 @@ pub(crate) unsafe fn Task_Hof_PaletteFadeAndPrintWelcomeText(taskId: u8) {
     task_set(taskId, tFrameCount, 400);
     task_set_func(taskId, Some(Task_Hof_DoConfetti));
 }
-pub(crate) unsafe fn Task_Hof_DoConfetti(taskId: u8) {
+pub(crate) fn Task_Hof_DoConfetti(taskId: u8) {
     if task_get(taskId, tFrameCount) != 0 {
         task_set(taskId, tFrameCount, task_get(taskId, tFrameCount) - 1);
         if task_get(taskId, tFrameCount) as i32 & 3 == 0 && task_get(taskId, tFrameCount) > 110 {
@@ -687,9 +670,7 @@ pub(crate) unsafe fn Task_Hof_DoConfetti(taskId: u8) {
     } else {
         for i in 0..(PARTY_SIZE as u16) {
             if task_get(taskId, i as i32 + 5) != SPRITE_NONE as i16 {
-                (*gSprites.as_ptr())[task_get(taskId, i as i32 + 5)]
-                    .oam
-                    .set_priority(1);
+                crate::gl!(gSprites[task_get(taskId, i as i32 + 5)].oam.set_priority(1));
             }
         }
         BeginNormalPaletteFade(sHofFadePalettes.get(), 0, 12, 12, 25520);
@@ -699,7 +680,7 @@ pub(crate) unsafe fn Task_Hof_DoConfetti(taskId: u8) {
         task_set_func(taskId, Some(Task_Hof_WaitToDisplayPlayer));
     }
 }
-pub(crate) unsafe fn Task_Hof_WaitToDisplayPlayer(taskId: u8) {
+pub(crate) fn Task_Hof_WaitToDisplayPlayer(taskId: u8) {
     if task_get(taskId, tFrameCount) >= 16 {
         task_set_func(taskId, Some(Task_Hof_DisplayPlayer));
     } else {
@@ -710,7 +691,7 @@ pub(crate) unsafe fn Task_Hof_WaitToDisplayPlayer(taskId: u8) {
         );
     }
 }
-pub(crate) unsafe fn Task_Hof_DisplayPlayer(taskId: u8) {
+pub(crate) fn Task_Hof_DisplayPlayer(taskId: u8) {
     SetGpuReg(REG_OFFSET_DISPCNT, 4160);
     ShowBg(0);
     ShowBg(1);
@@ -719,7 +700,10 @@ pub(crate) unsafe fn Task_Hof_DisplayPlayer(taskId: u8) {
         taskId,
         tPlayerSpriteID,
         CreateTrainerPicSprite(
-            PlayerGenderToFrontTrainerPicId_Debug((*crate::gl!(gSaveBlock2Ptr)).playerGender, TRUE),
+            PlayerGenderToFrontTrainerPicId_Debug(
+                crate::gl!((crate::save_blocks::save2()).playerGender),
+                TRUE,
+            ),
             TRUE,
             120,
             72,
@@ -727,18 +711,18 @@ pub(crate) unsafe fn Task_Hof_DisplayPlayer(taskId: u8) {
             TAG_NONE,
         ) as i16,
     );
-    AddWindow((&raw const *sHof_WindowTemplate).cast_mut());
+    AddWindow(&*sHof_WindowTemplate);
     LoadWindowGfx(
         1,
-        (*crate::gl!(gSaveBlock2Ptr)).optionsWindowFrameType() as u8,
+        crate::gl!((crate::save_blocks::save2()).optionsWindowFrameType()) as u8,
         0x21D,
         208,
     );
-    LoadPalette(GetTextWindowPalette(1) as *mut c_void, 224, 32);
+    LoadPalette((GetTextWindowPalette(1)).cast(), 224, 32);
     task_set(taskId, tFrameCount, 120);
     task_set_func(taskId, Some(Task_Hof_WaitAndPrintPlayerInfo));
 }
-pub(crate) unsafe fn Task_Hof_WaitAndPrintPlayerInfo(taskId: u8) {
+pub(crate) fn Task_Hof_WaitAndPrintPlayerInfo(taskId: u8) {
     if task_get(taskId, tFrameCount) != 0 {
         task_set(taskId, tFrameCount, task_get(taskId, tFrameCount) - 1);
     } else if ({
@@ -757,9 +741,7 @@ pub(crate) unsafe fn Task_Hof_WaitAndPrintPlayerInfo(taskId: u8) {
         AddTextPrinterParameterized2(
             0,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_LeagueChamp).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_LeagueChamp),
             0,
             None,
             TEXT_COLOR_DARK_GRAY,
@@ -770,27 +752,27 @@ pub(crate) unsafe fn Task_Hof_WaitAndPrintPlayerInfo(taskId: u8) {
         task_set_func(taskId, Some(Task_Hof_ExitOnKeyPressed));
     }
 }
-pub(crate) unsafe fn Task_Hof_ExitOnKeyPressed(taskId: u8) {
+pub(crate) fn Task_Hof_ExitOnKeyPressed(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         FadeOutBGM(4);
         task_set_func(taskId, Some(Task_Hof_HandlePaletteOnExit));
     }
 }
-pub(crate) unsafe fn Task_Hof_HandlePaletteOnExit(taskId: u8) {
+pub(crate) fn Task_Hof_HandlePaletteOnExit(taskId: u8) {
     CpuSet(
-        (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void,
-        (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
         512,
     );
     BeginNormalPaletteFade(PALETTES_ALL, 8, 0, 0x10, 0);
     task_set_func(taskId, Some(Task_Hof_HandleExit));
 }
-pub(crate) unsafe fn Task_Hof_HandleExit(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_Hof_HandleExit(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         for i in 0..PARTY_SIZE {
             let spriteId: u8 = task_get(taskId, i + 5) as u8;
             if spriteId != SPRITE_NONE {
-                FreeOamMatrix((*gSprites.as_ptr())[spriteId].oam.matrixNum() as u8);
+                FreeOamMatrix(crate::gl!(gSprites[spriteId].oam.matrixNum()) as u8);
                 FreeAndDestroyMonPicSprite(spriteId as u16);
             }
         }
@@ -803,22 +785,22 @@ pub(crate) unsafe fn Task_Hof_HandleExit(taskId: u8) {
         UnsetBgTilemapBuffer(3);
         ResetBgsAndClearDma3BusyFlags(0);
         DestroyTask(taskId);
-        if !(*sHofGfxPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofGfxPtr) as *mut c_void);
-            crate::gl!(sHofGfxPtr = null_mut());
+        if !sHofGfxPtr.link().is_null() {
+            Free(sHofGfxPtr.link().cast());
+            sHofGfxPtr.clear();
         }
-        if !(*sHofMonPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofMonPtr) as *mut c_void);
-            crate::gl!(sHofMonPtr = null_mut());
+        if !sHofMonPtr.link().is_null() {
+            Free(sHofMonPtr.link().cast());
+            sHofMonPtr.clear();
         }
         StartCredits();
     }
 }
-unsafe fn StartCredits() {
+fn StartCredits() {
     SetMainCallback2(Some(CB2_StartCreditsSequence));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_DoHallOfFamePC() {
+pub fn CB2_DoHallOfFamePC() {
     match crate::gl!(gMain.state) {
         1 => {
             LoadHofGfx();
@@ -833,12 +815,11 @@ pub unsafe fn CB2_DoHallOfFamePC() {
         }
         3 => {
             if LoadHofBgs() == 0 {
-                let fameTeam: *mut HallofFameTeam =
-                    (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                        .cast::<CArray<u8, 16384>>()
-                        .cast_mut())
-                    .as_mut_ptr() as *mut HallofFameTeam;
-                (*fameTeam).mon[0] = *sDummyFameMon;
+                let fameTeam: &crate::global::Global<HallofFameTeam> = crate::global::Loan::to(
+                    crate::gl!(&(crate::global::decompression_buffer())[0]),
+                )
+                .seen();
+                crate::gl!(fameTeam.mon[0] = *sDummyFameMon);
                 ComputerScreenOpenEffect(0, 0, 0);
                 SetVBlankCallback(Some(VBlankCB_HallOfFame));
                 crate::gl!(gMain.state += 1);
@@ -861,31 +842,28 @@ pub unsafe fn CB2_DoHallOfFamePC() {
             for i in 0..(PARTY_SIZE as u8) {
                 task_set(taskId, i as i32 + 5, SPRITE_NONE as i16);
             }
-            crate::gl!(sHofMonPtr = AllocZeroed(8192) as *mut HallofFameTeam);
+            sHofMonPtr.alloc_zeroed(8192);
             SetMainCallback2(Some(CB2_HallOfFame));
         }
         _ => {
             SetVBlankCallback(None);
             ClearVramOamPltt_LoadHofPal();
-            crate::gl!(sHofGfxPtr = AllocZeroed(8212) as *mut HofGfx);
+            sHofGfxPtr.alloc_zeroed(8212);
             crate::gl!(gMain.state = 1);
         }
     }
 }
-pub(crate) unsafe fn Task_HofPC_CopySaveData(taskId: u8) {
+pub(crate) fn Task_HofPC_CopySaveData(taskId: u8) {
     HofPCTopBar_AddWindow(0, 30, 0, 12, 0x226);
     if LoadGameSave(SAVE_HALL_OF_FAME) != SAVE_STATUS_OK {
         task_set_func(taskId, Some(Task_HofPC_PrintDataIsCorrupted));
     } else {
         CpuSet(
-            (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut())
-            .as_mut_ptr() as *mut c_void,
-            crate::gl!(sHofMonPtr) as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
+            sHofMonPtr.link().cast(),
             SECTOR_SIZE,
         );
-        let mut savedTeams: *mut HallofFameTeam = crate::gl!(sHofMonPtr);
+        let mut savedTeams: crate::global::Loan<'_, HallofFameTeam> = sHofMonPtr.link();
         let mut i: u16 = 0;
         while i < HALL_OF_FAME_MAX_TEAMS {
             if (*savedTeams).mon[0].species() == 0 {
@@ -907,14 +885,15 @@ pub(crate) unsafe fn Task_HofPC_CopySaveData(taskId: u8) {
         task_set_func(taskId, Some(Task_HofPC_DrawSpritesPrintText));
     }
 }
-pub(crate) unsafe fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
-    let mut savedTeams: *mut HallofFameTeam = crate::gl!(sHofMonPtr);
+pub(crate) fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
+    let mut savedTeams: crate::global::Loan<'_, HallofFameTeam> = sHofMonPtr.link();
     let mut i: u16 = 0;
     while (i as i32) < task_get(taskId, tCurrTeamNo) as i32 {
         savedTeams = savedTeams.at(1);
         i += 1;
     }
-    let mut currMon: *mut HallofFameMon = &raw mut (*savedTeams).mon[0];
+    let mut currMon: crate::global::Loan<'_, HallofFameMon> =
+        crate::global::Loan::to(crate::gl!(&(savedTeams.r()).mon[0]));
     sHofFadePalettes.set(0);
     task_set(taskId, tCurrMonId, 0);
     task_set(taskId, tMonNo, 0);
@@ -926,7 +905,7 @@ pub(crate) unsafe fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
         i += 1;
         currMon = currMon.at(1);
     }
-    currMon = &raw mut (*savedTeams).mon[0];
+    currMon = crate::global::Loan::to(crate::gl!(&(savedTeams.r()).mon[0]));
     i = 0;
     while i < PARTY_SIZE as u16 {
         if (*currMon).species() != 0 {
@@ -952,7 +931,7 @@ pub(crate) unsafe fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
                 i as u8,
                 TAG_NONE,
             );
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(1);
+            crate::gl!(gSprites[spriteId].oam.set_priority(1));
             task_set(taskId, i as i32 + 5, spriteId as i16);
         } else {
             task_set(taskId, i as i32 + 5, SPRITE_NONE as i16);
@@ -962,33 +941,27 @@ pub(crate) unsafe fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
     }
     BlendPalettes(PALETTES_OBJECTS, 0xC, 25520);
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         task_get(taskId, tCurrPageNo) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         3,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_HOFNumber).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_HOFNumber),
     );
     if task_get(taskId, tCurrTeamNo) <= 0 {
         HofPCTopBar_PrintPair(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_PickCancel).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_PickCancel),
             0,
             0,
             TRUE,
         );
     } else {
         HofPCTopBar_PrintPair(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_PickNextCancel).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_PickNextCancel),
             0,
             0,
             TRUE,
@@ -996,8 +969,8 @@ pub(crate) unsafe fn Task_HofPC_DrawSpritesPrintText(taskId: u8) {
     }
     task_set_func(taskId, Some(Task_HofPC_PrintMonInfo));
 }
-pub(crate) unsafe fn Task_HofPC_PrintMonInfo(taskId: u8) {
-    let mut savedTeams: *mut HallofFameTeam = crate::gl!(sHofMonPtr);
+pub(crate) fn Task_HofPC_PrintMonInfo(taskId: u8) {
+    let mut savedTeams: crate::global::Loan<'_, HallofFameTeam> = sHofMonPtr.link();
     let mut i: u16 = 0;
     while (i as i32) < task_get(taskId, tCurrTeamNo) as i32 {
         savedTeams = savedTeams.at(1);
@@ -1006,29 +979,30 @@ pub(crate) unsafe fn Task_HofPC_PrintMonInfo(taskId: u8) {
     for i in 0..(PARTY_SIZE as u16) {
         let spriteId: u16 = task_get(taskId, i as i32 + 5) as u16;
         if spriteId != SPRITE_NONE as u16 {
-            (*gSprites.as_ptr())[spriteId].oam.set_priority(1);
+            crate::gl!(gSprites[spriteId].oam.set_priority(1));
         }
     }
     let currMonID: u16 =
-        (*gTasks.as_ptr())[taskId].data[task_get(taskId, tCurrMonId) as i32 + 5] as u16;
-    (*gSprites.as_ptr())[currMonID].oam.set_priority(0);
+        crate::gl!(gTasks[taskId].data[task_get(taskId, tCurrMonId) as i32 + 5]) as u16;
+    crate::gl!(gSprites[currMonID].oam.set_priority(0));
     sHofFadePalettes.set(
         shl_i32(
             0x10000,
-            (*gSprites.as_ptr())[currMonID].oam.paletteNum() as u32,
+            crate::gl!(gSprites[currMonID].oam.paletteNum()) as u32,
         ) as u32
             ^ PALETTES_OBJECTS,
     );
     BlendPalettesUnfaded(sHofFadePalettes.get(), 0xC, 25520);
-    let currMon: *mut HallofFameMon = &raw mut (*savedTeams).mon[task_get(taskId, tCurrMonId)];
-    if (*currMon).species() != SPECIES_EGG as u16 {
+    let currMon: &crate::global::Global<HallofFameMon> =
+        crate::gl!(&(savedTeams.r()).mon[task_get(taskId, tCurrMonId)]);
+    if crate::gl!(currMon.species()) != SPECIES_EGG as u16 {
         StopCryAndClearCrySongs();
-        PlayCry_Normal((*currMon).species(), 0);
+        PlayCry_Normal(crate::gl!(currMon.species()), 0);
     }
     HallOfFame_PrintMonInfo(currMon, 0, 14);
     task_set_func(taskId, Some(Task_HofPC_HandleInput));
 }
-pub(crate) unsafe fn Task_HofPC_HandleInput(taskId: u8) {
+pub(crate) fn Task_HofPC_HandleInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if task_get(taskId, tCurrTeamNo) != 0 {
             task_set(taskId, tCurrTeamNo, task_get(taskId, tCurrTeamNo) - 1);
@@ -1046,14 +1020,14 @@ pub(crate) unsafe fn Task_HofPC_HandleInput(taskId: u8) {
         } else {
             if IsCryPlayingOrClearCrySongs() != 0 {
                 StopCryAndClearCrySongs();
-                m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+                m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
             }
             task_set_func(taskId, Some(Task_HofPC_HandlePaletteOnExit));
         }
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         if IsCryPlayingOrClearCrySongs() != 0 {
             StopCryAndClearCrySongs();
-            m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+            m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
         }
         task_set_func(taskId, Some(Task_HofPC_HandlePaletteOnExit));
     } else if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 && task_get(taskId, tCurrMonId) != 0 {
@@ -1066,22 +1040,19 @@ pub(crate) unsafe fn Task_HofPC_HandleInput(taskId: u8) {
         task_set_func(taskId, Some(Task_HofPC_PrintMonInfo));
     }
 }
-pub(crate) unsafe fn Task_HofPC_HandlePaletteOnExit(taskId: u8) {
+pub(crate) fn Task_HofPC_HandlePaletteOnExit(taskId: u8) {
     CpuSet(
-        (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void,
-        (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
         512,
     );
-    let fameTeam: *mut HallofFameTeam =
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut HallofFameTeam;
-    (*fameTeam).mon[0] = *sDummyFameMon;
+    let fameTeam: &crate::global::Global<HallofFameTeam> =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).seen();
+    crate::gl!(fameTeam.mon[0] = *sDummyFameMon);
     ComputerScreenCloseEffect(0, 0, 0);
     task_set_func(taskId, Some(Task_HofPC_HandleExit));
 }
-pub(crate) unsafe fn Task_HofPC_HandleExit(taskId: u8) {
+pub(crate) fn Task_HofPC_HandleExit(taskId: u8) {
     if IsComputerScreenCloseEffectActive() == 0 {
         for i in 0..(PARTY_SIZE as u8) {
             let spriteId: u16 = task_get(taskId, i as i32 + 5) as u16;
@@ -1099,22 +1070,20 @@ pub(crate) unsafe fn Task_HofPC_HandleExit(taskId: u8) {
         UnsetBgTilemapBuffer(3);
         ResetBgsAndClearDma3BusyFlags(0);
         DestroyTask(taskId);
-        if !(*sHofGfxPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofGfxPtr) as *mut c_void);
-            crate::gl!(sHofGfxPtr = null_mut());
+        if !sHofGfxPtr.link().is_null() {
+            Free(sHofGfxPtr.link().cast());
+            sHofGfxPtr.clear();
         }
-        if !(*sHofMonPtr.as_ptr()).is_null() {
-            Free(crate::gl!(sHofMonPtr) as *mut c_void);
-            crate::gl!(sHofMonPtr = null_mut());
+        if !sHofMonPtr.link().is_null() {
+            Free(sHofMonPtr.link().cast());
+            sHofMonPtr.clear();
         }
         ReturnFromHallOfFamePC();
     }
 }
-pub(crate) unsafe fn Task_HofPC_PrintDataIsCorrupted(taskId: u8) {
+pub(crate) fn Task_HofPC_PrintDataIsCorrupted(taskId: u8) {
     HofPCTopBar_Print(
-        (*(&raw const crate::data::strings::gText_AButtonExit).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_AButtonExit),
         8,
         TRUE,
     );
@@ -1122,9 +1091,7 @@ pub(crate) unsafe fn Task_HofPC_PrintDataIsCorrupted(taskId: u8) {
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_HOFCorrupted).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_HOFCorrupted),
         0,
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -1139,7 +1106,7 @@ pub(crate) fn Task_HofPC_ExitOnButtonPress(taskId: u8) {
         task_set_func(taskId, Some(Task_HofPC_HandlePaletteOnExit));
     }
 }
-unsafe fn HallOfFame_PrintWelcomeText(unusedPossiblyWindowId: u8, unused2: u8) {
+fn HallOfFame_PrintWelcomeText(unusedPossiblyWindowId: u8, unused2: u8) {
     FillWindowPixelBuffer(0, 0);
     PutWindowTilemap(0);
     AddTextPrinterParameterized3(
@@ -1147,35 +1114,29 @@ unsafe fn HallOfFame_PrintWelcomeText(unusedPossiblyWindowId: u8, unused2: u8) {
         FONT_NORMAL,
         GetStringCenterAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_WelcomeToHOF).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_WelcomeToHOF),
             0xD0,
         ) as u8,
         1,
-        sMonInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMonInfoTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_WelcomeToHOF).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_WelcomeToHOF),
     );
     CopyWindowToVram(0, COPYWIN_FULL);
 }
-unsafe fn HallOfFame_PrintMonInfo(currMon: *mut HallofFameMon, unused1: u8, unused2: u8) {
+fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: u8, unused2: u8) {
     let mut text: CArray<u8, 32> = zeroed();
-    let mut stringPtr: *mut u8 = null_mut();
+    let mut stringPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut dexNumber: i32 = 0;
     let mut width: i32 = 0;
     FillWindowPixelBuffer(0, 0);
     PutWindowTilemap(0);
-    if (*currMon).species() != SPECIES_EGG as u16 {
+    if crate::gl!(currMon.species()) != SPECIES_EGG as u16 {
         stringPtr = StringCopy(
-            text.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Number).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::items(&mut text),
+            crate::global::Link::table(&crate::data::strings::gText_Number),
         );
-        dexNumber = SpeciesToPokedexNum((*currMon).species()) as i32;
+        dexNumber = SpeciesToPokedexNum(crate::gl!(currMon.species())) as i32;
         if dexNumber != 0xFFFF {
             *stringPtr = (dexNumber / 100) as u8 + CHAR_0;
             stringPtr = stringPtr.at(1);
@@ -1207,50 +1168,82 @@ unsafe fn HallOfFame_PrintMonInfo(currMon: *mut HallofFameMon, unused1: u8, unus
             FONT_NORMAL,
             0x10,
             1,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
     }
-    memcpy(
-        text.as_mut_ptr(),
-        (*currMon).nickname.as_mut_ptr(),
+    crate::c::copy(
+        &mut text,
+        crate::global::Loan::to(crate::gl!(&currMon.nickname[0])).cast::<u8>(),
         POKEMON_NAME_LENGTH,
     );
     text[10] = EOS;
-    if (*currMon).species() == SPECIES_EGG as u16 {
-        width = GetStringCenterAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 0xD0);
+    if crate::gl!(currMon.species()) == SPECIES_EGG as u16 {
+        width = GetStringCenterAlignXOffset(
+            FONT_NORMAL as i32,
+            unsafe {
+                /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            0xD0,
+        );
         AddTextPrinterParameterized3(
             0,
             FONT_NORMAL,
             width as u8,
             1,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         CopyWindowToVram(0, COPYWIN_FULL);
     } else {
-        width = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 0x80);
+        width = GetStringRightAlignXOffset(
+            FONT_NORMAL as i32,
+            unsafe {
+                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            0x80,
+        );
         AddTextPrinterParameterized3(
             0,
             FONT_NORMAL,
             width as u8,
             1,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         text[0] = CHAR_SLASH;
         stringPtr = StringCopy(
-            text.as_mut_ptr().at(1),
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[(*currMon).species()]
-            .as_ptr()
-            .cast_mut(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr().at(1))
+            },
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[crate::gl!(currMon.species())],
+            ),
         );
-        if (*currMon).species() != SPECIES_NIDORAN_M && (*currMon).species() != SPECIES_NIDORAN_F {
-            match GetGenderFromSpeciesAndPersonality((*currMon).species(), (*currMon).personality) {
+        if crate::gl!(currMon.species()) != SPECIES_NIDORAN_M
+            && crate::gl!(currMon.species()) != SPECIES_NIDORAN_F
+        {
+            match GetGenderFromSpeciesAndPersonality(
+                crate::gl!(currMon.species()),
+                crate::gl!(currMon.personality),
+            ) {
                 MON_MALE => {
                     *stringPtr = CHAR_MALE;
                     stringPtr = stringPtr.at(1);
@@ -1268,19 +1261,23 @@ unsafe fn HallOfFame_PrintMonInfo(currMon: *mut HallofFameMon, unused1: u8, unus
             FONT_NORMAL,
             0x80,
             1,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         stringPtr = StringCopy(
-            text.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Level).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            crate::global::Link::table(&crate::data::strings::gText_Level),
         );
         ConvertIntToDecimalStringN(
             stringPtr,
-            (*currMon).lvl() as i32,
+            crate::gl!(currMon.lvl()) as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
@@ -1289,19 +1286,23 @@ unsafe fn HallOfFame_PrintMonInfo(currMon: *mut HallofFameMon, unused1: u8, unus
             FONT_NORMAL,
             0x24,
             0x11,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         stringPtr = StringCopy(
-            text.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_IDNumber).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            crate::global::Link::table(&crate::data::strings::gText_IDNumber),
         );
         ConvertIntToDecimalStringN(
             stringPtr,
-            (*currMon).tid as u16 as i32,
+            crate::gl!(currMon.tid) as u16 as i32,
             STR_CONV_MODE_LEADING_ZEROS,
             5,
         );
@@ -1310,14 +1311,17 @@ unsafe fn HallOfFame_PrintMonInfo(currMon: *mut HallofFameMon, unused1: u8, unus
             FONT_NORMAL,
             0x68,
             0x11,
-            sMonInfoTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
         CopyWindowToVram(0, COPYWIN_FULL);
     }
 }
-unsafe fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
+fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
     let mut text: CArray<u8, 20> = zeroed();
     FillWindowPixelBuffer(1, 17);
     PutWindowTilemap(1);
@@ -1327,15 +1331,13 @@ unsafe fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
         FONT_NORMAL,
         0,
         1,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        (*(&raw const crate::data::strings::gText_Name).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Name),
     );
     let mut width: u32 = GetStringRightAlignXOffset(
         FONT_NORMAL as i32,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
         0x70,
     ) as u32;
     AddTextPrinterParameterized3(
@@ -1343,22 +1345,20 @@ unsafe fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
         FONT_NORMAL,
         width as u8,
         1,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
     );
-    let trainerId: u16 = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u16
-        | ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u16) << 8;
+    let trainerId: u16 = crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u16
+        | (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u16) << 8;
     AddTextPrinterParameterized3(
         1,
         FONT_NORMAL,
         0,
         0x11,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         0,
-        (*(&raw const crate::data::strings::gText_IDNumber).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_IDNumber),
     );
     text[0] = (trainerId as i32 % 100000 / 10000) as u8 + CHAR_0;
     text[1] = (trainerId as i32 % 10000 / 1000) as u8 + CHAR_0;
@@ -1366,30 +1366,36 @@ unsafe fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
     text[3] = (trainerId as i32 % 100 / 10) as u8 + CHAR_0;
     text[4] = (trainerId as i32 % 10) as u8 + CHAR_0;
     text[5] = EOS;
-    width = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 0x70) as u32;
+    width = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::Loan::items(&mut text),
+        0x70,
+    ) as u32;
     AddTextPrinterParameterized3(
         1,
         FONT_NORMAL,
         width as u8,
         0x11,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        text.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
     );
     AddTextPrinterParameterized3(
         1,
         FONT_NORMAL,
         0,
         0x21,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        (*(&raw const crate::data::strings::gText_Time).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Time),
     );
-    text[0] = ((*crate::gl!(gSaveBlock2Ptr)).playTimeHours as i32 / 100) as u8 + CHAR_0;
-    text[1] = ((*crate::gl!(gSaveBlock2Ptr)).playTimeHours as i32 % 100 / 10) as u8 + CHAR_0;
-    text[2] = ((*crate::gl!(gSaveBlock2Ptr)).playTimeHours as i32 % 10) as u8 + CHAR_0;
+    text[0] = (crate::gl!((crate::save_blocks::save2()).playTimeHours) as i32 / 100) as u8 + CHAR_0;
+    text[1] =
+        (crate::gl!((crate::save_blocks::save2()).playTimeHours) as i32 % 100 / 10) as u8 + CHAR_0;
+    text[2] = (crate::gl!((crate::save_blocks::save2()).playTimeHours) as i32 % 10) as u8 + CHAR_0;
     if text[0] == CHAR_0 {
         text[0] = 0x00;
     }
@@ -1397,54 +1403,69 @@ unsafe fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
         text[8] = CHAR_SPACE;
     }
     text[3] = CHAR_COLON;
-    text[4] = ((*crate::gl!(gSaveBlock2Ptr)).playTimeMinutes as i32 % 100 / 10) as u8 + CHAR_0;
-    text[5] = ((*crate::gl!(gSaveBlock2Ptr)).playTimeMinutes as i32 % 10) as u8 + CHAR_0;
+    text[4] = (crate::gl!((crate::save_blocks::save2()).playTimeMinutes) as i32 % 100 / 10) as u8
+        + CHAR_0;
+    text[5] =
+        (crate::gl!((crate::save_blocks::save2()).playTimeMinutes) as i32 % 10) as u8 + CHAR_0;
     text[6] = EOS;
-    width = GetStringRightAlignXOffset(FONT_NORMAL as i32, text.as_mut_ptr(), 0x70) as u32;
+    width = GetStringRightAlignXOffset(
+        FONT_NORMAL as i32,
+        unsafe {
+            /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
+        0x70,
+    ) as u32;
     AddTextPrinterParameterized3(
         1,
         FONT_NORMAL,
         width as u8,
         0x21,
-        sPlayerInfoTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        text.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
     );
     CopyWindowToVram(1, COPYWIN_FULL);
 }
-unsafe fn ClearVramOamPltt_LoadHofPal() {
+fn ClearVramOamPltt_LoadHofPal() {
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -1456,18 +1477,20 @@ unsafe fn ClearVramOamPltt_LoadHofPal() {
     }
     {
         {
-            let mut _dest: *mut u32 = OAM as i32 as usize as *mut c_void as *mut u32;
+            let mut _dest: crate::global::Loan<'_, u32> =
+                crate::global::Link::<u32>::video((OAM as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = OAM_SIZE;
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -1477,18 +1500,20 @@ unsafe fn ClearVramOamPltt_LoadHofPal() {
     }
     {
         {
-            let mut _dest: *mut u16 = PLTT as i32 as usize as *mut c_void as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video((PLTT as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -1497,9 +1522,13 @@ unsafe fn ClearVramOamPltt_LoadHofPal() {
         }
     }
     ResetPaletteFade();
-    LoadPalette(sHallOfFame_Pal.as_ptr().cast_mut() as *mut c_void, 0, 32);
+    LoadPalette(
+        crate::global::Rom::of(&*sHallOfFame_Pal).link().cast(),
+        0,
+        32,
+    );
 }
-unsafe fn LoadHofGfx() {
+fn LoadHofGfx() {
     ScanlineEffect_Stop();
     ResetTasks();
     ResetSpriteData();
@@ -1507,19 +1536,23 @@ unsafe fn LoadHofGfx() {
     ResetAllPicSprites();
     FreeAllSpritePalettes();
     gReservedSpritePaletteCount.set(8);
-    LoadCompressedSpriteSheet(sSpriteSheet_Confetti.as_ptr().cast_mut());
-    LoadCompressedSpritePalette(sSpritePalette_Confetti.as_ptr().cast_mut());
+    LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Confetti).link().r());
+    LoadCompressedSpritePalette(
+        crate::global::Rom::first(&sSpritePalette_Confetti)
+            .link()
+            .r(),
+    );
 }
-unsafe fn InitHofBgs() {
+fn InitHofBgs() {
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sHof_BgTemplates.as_ptr().cast_mut(), 3);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sHof_BgTemplates), 3);
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sHofGfxPtr)).tilemap1.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sHofGfxPtr.r()).tilemap1[0])).cast(),
     );
     SetBgTilemapBuffer(
         3,
-        (*crate::gl!(sHofGfxPtr)).tilemap2.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sHofGfxPtr.r()).tilemap2[0])).cast(),
     );
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
@@ -1528,12 +1561,12 @@ unsafe fn InitHofBgs() {
     ChangeBgX(3, 0, BG_COORD_SET);
     ChangeBgY(3, 0, BG_COORD_SET);
 }
-unsafe fn LoadHofBgs() -> u8 {
-    match (*crate::gl!(sHofGfxPtr)).state {
+fn LoadHofBgs() -> u8 {
+    match crate::gl!((sHofGfxPtr.r()).state) {
         0 => {
             DecompressAndCopyTileDataToVram(
                 1,
-                sHallOfFame_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sHallOfFame_Gfx).link().cast(),
                 0,
                 0,
                 0,
@@ -1561,80 +1594,83 @@ unsafe fn LoadHofBgs() -> u8 {
             ShowBg(0);
             ShowBg(1);
             ShowBg(3);
-            (*crate::gl!(sHofGfxPtr)).state = 0;
+            crate::gl!((sHofGfxPtr.r()).state = 0);
             return FALSE;
         }
         _ => {}
     }
-    (*crate::gl!(sHofGfxPtr)).state += 1;
+    crate::gl!((sHofGfxPtr.r()).state += 1);
     TRUE
 }
-pub(crate) unsafe fn SpriteCB_GetOnScreenAndAnimate(sprite: *mut Sprite) {
-    if (*sprite).x != (*sprite).data[tDestinationX] || (*sprite).y != (*sprite).data[tDestinationY]
+pub(crate) fn SpriteCB_GetOnScreenAndAnimate(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) != crate::gl!(sprite.data[tDestinationX])
+        || crate::gl!(sprite.y) != crate::gl!(sprite.data[tDestinationY])
     {
-        if (*sprite).x < (*sprite).data[tDestinationX] {
-            (*sprite).x += 15;
+        if crate::gl!(sprite.x) < crate::gl!(sprite.data[tDestinationX]) {
+            crate::gl!(sprite.x += 15);
         }
-        if (*sprite).x > (*sprite).data[tDestinationX] {
-            (*sprite).x -= 15;
+        if crate::gl!(sprite.x) > crate::gl!(sprite.data[tDestinationX]) {
+            crate::gl!(sprite.x -= 15);
         }
-        if (*sprite).y < (*sprite).data[tDestinationY] {
-            (*sprite).y += 10;
+        if crate::gl!(sprite.y) < crate::gl!(sprite.data[tDestinationY]) {
+            crate::gl!(sprite.y += 10);
         }
-        if (*sprite).y > (*sprite).data[tDestinationY] {
-            (*sprite).y -= 10;
+        if crate::gl!(sprite.y) > crate::gl!(sprite.data[tDestinationY]) {
+            crate::gl!(sprite.y -= 10);
         }
     } else {
-        let species: i16 = (*sprite).data[tSpecies];
+        let species: i16 = crate::gl!(sprite.data[tSpecies]);
         if species == SPECIES_EGG as i16 {
-            DoMonFrontSpriteAnimation(sprite, species as u16, TRUE, 3);
+            DoMonFrontSpriteAnimation(crate::global::Loan::to(sprite), species as u16, TRUE, 3);
         } else {
-            DoMonFrontSpriteAnimation(sprite, species as u16, FALSE, 3);
+            DoMonFrontSpriteAnimation(crate::global::Loan::to(sprite), species as u16, FALSE, 3);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_HofConfetti(sprite: *mut Sprite) {
-    if (*sprite).y2 > 120 {
+pub(crate) fn SpriteCB_HofConfetti(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y2) > 120 {
         DestroySprite(sprite);
     } else {
-        (*sprite).y2 += 1;
-        (*sprite).y2 += (*sprite).data[sExtraY];
-        let sineIdx: u8 = (*sprite).data[sSineIdx] as u8;
+        crate::gl!(sprite.y2 += 1);
+        crate::gl!(sprite.y2 += crate::gl!(sprite.data[sExtraY]));
+        let sineIdx: u8 = crate::gl!(sprite.data[sSineIdx]) as u8;
         let rand: u16 = (Random() as i32 % 4) as u16 + 8;
-        (*sprite).x2 = (rand as i32
-            * (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[sineIdx] as i32
-            / 256) as i16;
-        (*sprite).data[sSineIdx] += 4;
+        crate::gl!(
+            sprite.x2 = (rand as i32
+                * (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[sineIdx] as i32
+                / 256) as i16
+        );
+        crate::gl!(sprite.data[sSineIdx] += 4);
     }
 }
-unsafe fn CreateHofConfettiSprite() -> u8 {
+fn CreateHofConfettiSprite() -> u8 {
     let posX: i16 = (Random() as i32 % 240) as i16;
     let posY: i16 = -((Random() as i32 % 8) as i16);
     let spriteID: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_HofConfetti).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_HofConfetti),
         posX,
         posY,
         0,
     );
-    let sprite: *mut Sprite = crate::gl!(&raw gSprites[spriteID]);
+    let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteID]);
     StartSpriteAnim(sprite, (Random() % 17) as u8);
     if Random() as i32 & 3 != 0 {
-        (*sprite).data[sExtraY] = 0;
+        crate::gl!(sprite.data[sExtraY] = 0);
     } else {
-        (*sprite).data[sExtraY] = 1;
+        crate::gl!(sprite.data[sExtraY] = 1);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoDomeConfetti() {
-    gSpecialVar_0x8004 = 180;
+pub fn DoDomeConfetti() {
+    gSpecialVar_0x8004.set(180);
     let taskId: u8 = CreateTask(Some(Task_DoDomeConfetti), 0);
     if taskId != TASK_NONE {
-        task_set(taskId, tTimer, gSpecialVar_0x8004 as i16);
-        gSpecialVar_0x8005 = taskId as u16;
+        task_set(taskId, tTimer, gSpecialVar_0x8004.get() as i16);
+        gSpecialVar_0x8005.set(taskId as u16);
     }
 }
-unsafe fn StopDomeConfetti() {
+fn StopDomeConfetti() {
     let mut taskId: u8 = 0;
     if ({
         taskId = FindTaskIdByFunc(Some(Task_DoDomeConfetti));
@@ -1647,45 +1683,52 @@ unsafe fn StopDomeConfetti() {
     FreeSpriteTilesByTag(TAG_CONFETTI);
     FreeSpritePaletteByTag(TAG_CONFETTI);
 }
-pub(crate) unsafe fn UpdateDomeConfetti(util: *mut ConfettiUtil) {
-    if (*util).yDelta > 110 {
+pub(crate) fn UpdateDomeConfetti(util: &crate::global::Global<ConfettiUtil>) {
+    if crate::gl!(util.yDelta) > 110 {
         task_set(
-            (*util).data[7],
+            crate::gl!(util.data[7]),
             tConfettiCount,
-            task_get((*util).data[7], tConfettiCount) - 1,
+            task_get(crate::gl!(util.data[7]), tConfettiCount) - 1,
         );
-        ConfettiUtil_Remove((*util).id);
+        ConfettiUtil_Remove(crate::gl!(util.id));
     } else {
-        (*util).yDelta += 1;
-        (*util).yDelta += (*util).data[1];
-        let sineIdx: u8 = (*util).data[0] as u8;
+        crate::gl!(util.yDelta += 1);
+        crate::gl!(util.yDelta += crate::gl!(util.data[1]));
+        let sineIdx: u8 = crate::gl!(util.data[0]) as u8;
         let mut rand: i32 = Random() as i32;
         rand &= 3;
         rand += 8;
-        (*util).xDelta = (rand
-            * (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[sineIdx] as i32
-            / 256) as i16;
-        (*util).data[0] += 4;
+        crate::gl!(
+            util.xDelta = (rand
+                * (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[sineIdx] as i32
+                / 256) as i16
+        );
+        crate::gl!(util.data[0] += 4);
     }
 }
-pub(crate) unsafe fn Task_DoDomeConfetti(taskId: u8) {
+pub(crate) fn Task_DoDomeConfetti(taskId: u8) {
     let mut id: u32 = 0;
-    let data: *mut u16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut u16;
+    let mut data: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     match *data {
         0 => {
             if ConfettiUtil_Init(64) == 0 {
                 DestroyTask(taskId);
-                gSpecialVar_0x8004 = 0;
-                gSpecialVar_0x8005 = 0xFFFF;
+                gSpecialVar_0x8004.set(0);
+                gSpecialVar_0x8005.set(0xFFFF);
             }
-            LoadCompressedSpriteSheet(sSpriteSheet_Confetti.as_ptr().cast_mut());
-            LoadCompressedSpritePalette(sSpritePalette_Confetti.as_ptr().cast_mut());
+            LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Confetti).link().r());
+            LoadCompressedSpritePalette(
+                crate::global::Rom::first(&sSpritePalette_Confetti)
+                    .link()
+                    .r(),
+            );
             *data += 1;
         }
         1 => {
             if *data.at(1) != 0 && *data.at(1) as i32 % 3 == 0 {
                 id = ConfettiUtil_AddNew(
-                    (&raw const *sOamData_Confetti).cast_mut(),
+                    crate::global::Rom::of(&*sOamData_Confetti).link(),
                     TAG_CONFETTI,
                     TAG_CONFETTI,
                     (Random() as i32 % 240) as i16,
@@ -1711,8 +1754,8 @@ pub(crate) unsafe fn Task_DoDomeConfetti(taskId: u8) {
         }
         255 => {
             StopDomeConfetti();
-            gSpecialVar_0x8004 = 0;
-            gSpecialVar_0x8005 = 0xFFFF;
+            gSpecialVar_0x8004.set(0);
+            gSpecialVar_0x8005.set(0xFFFF);
         }
         _ => {}
     }

@@ -16,8 +16,11 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::battle_main::gBattleTypeFlags;
 use crate::battle_setup::gTrainerBattleOpponent_A;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -49,7 +52,7 @@ use crate::list_menu::{
     ListMenuGetScrollAndRow, ListMenuInit, RemoveScrollIndicatorArrowPair,
     gMultiuseListMenuTemplate,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
+use crate::load_save::gSaveBlock1Ptr;
 use crate::map_name_popup::HideMapNamePopUpWindow;
 use crate::menu::{
     ClearDialogWindowAndFrame, ClearStdWindowAndFrame, DisplayItemMessageOnField,
@@ -81,34 +84,28 @@ use crate::task::{task_get, task_set, task_set_func};
 use crate::tv::TryPutSecretBaseSecretsOnAir;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{ClearWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetMaxWidthInMenuTable` with this module's view of its types.
 #[inline]
-fn GetMaxWidthInMenuTable(a0: *mut MenuAction, a1: i32) -> i32 {
-    unsafe { crate::international_string_util::GetMaxWidthInMenuTable(a0 as _, a1) }
+fn GetMaxWidthInMenuTable(a0: crate::global::Loan<'_, MenuAction>, a1: i32) -> i32 {
+    crate::international_string_util::GetMaxWidthInMenuTable(a0.rom().cast(), a1)
 }
 // Data tables (translate with cdata.py): sSecretBaseEntranceMetatiles sSecretBaseEntrancePositions sRegistryMenuActions sDeleteRegistryYesNoFuncs sSecretBaseOwnerGfxIds sRegistryWindowTemplates sRegistryListMenuTemplate
 
@@ -120,16 +117,22 @@ pub struct SecretBaseRegistryMenu {
     pub names: CArray<CArray<u8, 32>, 11>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SecretBaseRegistryMenu {}
+
 unsafe impl Sync for SecretBaseRegistryMenu {}
 
 /// `struct SecretBaseRecordMixer`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SecretBaseRecordMixer {
-    pub secretBases: *mut SecretBase,
+    pub secretBases: crate::global::Link<SecretBase>,
     pub version: u32,
     pub language: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SecretBaseRecordMixer {}
 
 unsafe impl Sync for SecretBaseRecordMixer {}
 
@@ -140,6 +143,9 @@ pub struct SecretBaseEntranceMetatiles {
     pub closedMetatileId: u16,
     pub openMetatileId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SecretBaseEntranceMetatiles {}
 
 unsafe impl Sync for SecretBaseEntranceMetatiles {}
 
@@ -187,36 +193,24 @@ pub(crate) static sCurSecretBaseId: crate::global::Global<u8> = crate::global::G
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sInFriendSecretBase: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sRegistryMenu: crate::global::Global<*mut SecretBaseRegistryMenu> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sRegistryMenu: crate::global::Slot<SecretBaseRegistryMenu> =
+    crate::global::Slot::new();
 
-/// `AllocZeroed` with this module's view of its types.
-#[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 
-unsafe fn ClearSecretBase(secretBase: *mut SecretBase) {
+fn ClearSecretBase(mut secretBase: crate::global::Loan<'_, SecretBase>) {
     {
         let mut tmp: u32 = 0;
-        volatile_write(&raw mut tmp, 0);
+        crate::store!(tmp, 0);
         CpuFastSet(
-            &raw mut tmp as *mut c_void,
-            secretBase as *mut c_void,
+            crate::global::Loan::of(&mut tmp).cast(),
+            secretBase.cast(),
             0x1000028,
         );
     }
@@ -225,36 +219,43 @@ unsafe fn ClearSecretBase(secretBase: *mut SecretBase) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearSecretBases() {
+pub fn ClearSecretBases() {
     for i in 0..(SECRET_BASES_COUNT as u16) {
-        ClearSecretBase(&raw mut (*crate::gl!(gSaveBlock1Ptr)).secretBases[i]);
+        ClearSecretBase(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[i]
+        )));
     }
 }
-unsafe fn SetCurSecretBaseId() {
-    sCurSecretBaseId.set(gSpecialVar_0x8004 as u8);
+fn SetCurSecretBaseId() {
+    sCurSecretBaseId.set(gSpecialVar_0x8004.get() as u8);
 }
-pub unsafe fn TrySetCurSecretBaseIndex() {
-    gSpecialVar_Result = FALSE as u16;
+pub fn TrySetCurSecretBaseIndex() {
+    gSpecialVar_Result.set(FALSE as u16);
     for i in 0..(SECRET_BASES_COUNT as u16) {
-        if sCurSecretBaseId.get() == (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].secretBaseId {
-            gSpecialVar_Result = TRUE as u16;
+        if sCurSecretBaseId.get()
+            == crate::gl!((crate::save_blocks::save1()).secretBases[i].secretBaseId)
+        {
+            gSpecialVar_Result.set(TRUE as u16);
             VarSet(VAR_CURRENT_SECRET_BASE, i);
             break;
         }
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckPlayerHasSecretBase() {
-    if (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId != 0 {
-        gSpecialVar_Result = TRUE as u16;
+pub fn CheckPlayerHasSecretBase() {
+    if crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId) != 0 {
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
-unsafe fn GetSecretBaseTypeInFrontOfPlayer_() -> u8 {
+fn GetSecretBaseTypeInFrontOfPlayer_() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let behavior: i16 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as i16 & 0xFFF;
     if behavior == MB_SECRET_BASE_SPOT_RED_CAVE as i16
         || behavior == MB_SECRET_BASE_SPOT_RED_CAVE_OPEN as i16
@@ -291,19 +292,22 @@ unsafe fn GetSecretBaseTypeInFrontOfPlayer_() -> u8 {
     0
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetSecretBaseTypeInFrontOfPlayer() {
-    gSpecialVar_0x8007 = GetSecretBaseTypeInFrontOfPlayer_() as u16;
+pub fn GetSecretBaseTypeInFrontOfPlayer() {
+    gSpecialVar_0x8007.set(GetSecretBaseTypeInFrontOfPlayer_() as u16);
 }
-unsafe fn FindMetatileIdMapCoords(x: *mut i16, y: *mut i16, metatileId: u16) {
+fn FindMetatileIdMapCoords(
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+    metatileId: u16,
+) {
     let mut i: i16 = 0;
-    let mapLayout: *mut MapLayout = crate::gl!(gMapHeader.mapLayout);
+    let mapLayout: &crate::global::Global<MapLayout> = crate::gl!(gMapHeader.mapLayout).r();
     let mut j: i16 = 0;
-    while (j as i32) < (*mapLayout).height {
+    while (j as i32) < crate::gl!(mapLayout.height) {
         i = 0;
-        while (i as i32) < (*mapLayout).width {
-            if *(*mapLayout)
-                .map
-                .at(j as i32 * (*mapLayout).width + i as i32) as i32
+        while (i as i32) < crate::gl!(mapLayout.width) {
+            if *crate::gl!(mapLayout.map).at(j as i32 * crate::gl!(mapLayout.width) + i as i32)
+                as i32
                 & MAPGRID_METATILE_ID_MASK
                 == metatileId as i32
             {
@@ -316,10 +320,13 @@ unsafe fn FindMetatileIdMapCoords(x: *mut i16, y: *mut i16, metatileId: u16) {
         j += 1;
     }
 }
-pub unsafe fn ToggleSecretBaseEntranceMetatile() {
+pub fn ToggleSecretBaseEntranceMetatile() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let metatileId: i16 = MapGridGetMetatileIdAt(x as i32, y as i32) as i16;
     for i in 0..7u16 {
         if sSecretBaseEntranceMetatiles[i].closedMetatileId as i32 == metatileId as i32 {
@@ -344,7 +351,7 @@ pub unsafe fn ToggleSecretBaseEntranceMetatile() {
         }
     }
 }
-unsafe fn GetNameLength(secretBaseOwnerName: *mut u8) -> u8 {
+fn GetNameLength(secretBaseOwnerName: crate::global::Loan<'_, u8>) -> u8 {
     for i in 0..(PLAYER_NAME_LENGTH as u8) {
         if *secretBaseOwnerName.at(i) == EOS {
             return i;
@@ -353,38 +360,50 @@ unsafe fn GetNameLength(secretBaseOwnerName: *mut u8) -> u8 {
     PLAYER_NAME_LENGTH as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetPlayerSecretBase() {
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId = sCurSecretBaseId.get();
+pub fn SetPlayerSecretBase() {
+    crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId = sCurSecretBaseId.get());
     for i in 0..(TRAINER_ID_LENGTH as u16) {
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].trainerId[i] =
-            (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[i];
+        crate::gl!(
+            (crate::save_blocks::save1()).secretBases[0].trainerId[i] =
+                crate::gl!((crate::save_blocks::save2()).playerTrainerId[i])
+        );
     }
     VarSet(VAR_CURRENT_SECRET_BASE, 0);
     StringCopyN(
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[0]
-            .trainerName
-            .as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
-        GetNameLength((*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr()),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[0].trainerName[0]
+        )),
+        crate::global::View::of_cell(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
+        GetNameLength(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save2()).playerName[0]
+        ))),
     );
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[0]
-        .set_gender((*crate::gl!(gSaveBlock2Ptr)).playerGender);
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].language = GAME_LANGUAGE;
+    crate::gl!(
+        (crate::save_blocks::save1()).secretBases[0]
+            .set_gender(crate::gl!((crate::save_blocks::save2()).playerGender))
+    );
+    crate::gl!((crate::save_blocks::save1()).secretBases[0].language = GAME_LANGUAGE);
     VarSet(
         VAR_SECRET_BASE_MAP,
         crate::gl!(gMapHeader.regionMapSectionId) as u16,
     );
 }
-pub unsafe fn SetOccupiedSecretBaseEntranceMetatiles(events: *mut MapEvents) {
+pub fn SetOccupiedSecretBaseEntranceMetatiles(events: &crate::global::Global<MapEvents>) {
     let mut bgId: u16 = 0;
-    while bgId < (*events).bgEventCount as u16 {
-        if (*(*events).bgEvents.at(bgId)).kind == BG_EVENT_SECRET_BASE {
+    while bgId < crate::gl!(events.bgEventCount) as u16 {
+        if crate::gl!((crate::gl!(events.bgEvents).at(bgId).r()).kind) == BG_EVENT_SECRET_BASE {
             for j in 0..(SECRET_BASES_COUNT as u16) {
-                if (*crate::gl!(gSaveBlock1Ptr)).secretBases[j].secretBaseId as u32
-                    == (*(*events).bgEvents.at(bgId)).bgUnion.secretBaseId
+                if crate::gl!((crate::save_blocks::save1()).secretBases[j].secretBaseId) as u32
+                    == crate::gl!(
+                        (crate::gl!(events.bgEvents).at(bgId).r())
+                            .bgUnion
+                            .secretBaseId
+                    )
                 {
-                    let x: i16 = (*(*events).bgEvents.at(bgId)).x as i16 + MAP_OFFSET as i16;
-                    let y: i16 = (*(*events).bgEvents.at(bgId)).y as i16 + MAP_OFFSET as i16;
+                    let x: i16 = crate::gl!((crate::gl!(events.bgEvents).at(bgId).r()).x) as i16
+                        + MAP_OFFSET as i16;
+                    let y: i16 = crate::gl!((crate::gl!(events.bgEvents).at(bgId).r()).y) as i16
+                        + MAP_OFFSET as i16;
                     let tile_id: i16 = MapGridGetMetatileIdAt(x as i32, y as i32) as i16;
                     for i in 0..7u16 {
                         if sSecretBaseEntranceMetatiles[i].closedMetatileId as i32 == tile_id as i32
@@ -404,7 +423,7 @@ pub unsafe fn SetOccupiedSecretBaseEntranceMetatiles(events: *mut MapEvents) {
         bgId += 1;
     }
 }
-unsafe fn SetSecretBaseWarpDestination() {
+fn SetSecretBaseWarpDestination() {
     let secretBaseGroup: i8 = (sCurSecretBaseId.get() as i32 / 10) as i8 * 4;
     SetWarpDestinationToMapWarp(
         25,
@@ -412,20 +431,21 @@ unsafe fn SetSecretBaseWarpDestination() {
         sSecretBaseEntrancePositions[secretBaseGroup as i32 + 1] as i8,
     );
 }
-pub(crate) unsafe fn Task_EnterSecretBase(taskId: u8) {
+pub(crate) fn Task_EnterSecretBase(taskId: u8) {
     let mut secretBaseIdx: u16 = 0;
     match task_get(taskId, 0) {
         0 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set(taskId, 0, 1);
             }
         }
         1 => {
             secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
-            (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].numTimesEntered =
-                (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-                    .numTimesEntered
-                    .saturating_add(1);
+            crate::gl!(
+                (crate::save_blocks::save1()).secretBases[secretBaseIdx].numTimesEntered =
+                    crate::gl!((gSaveBlock1Ptr.r()).secretBases[secretBaseIdx].numTimesEntered)
+                        .saturating_add(1)
+            );
             SetSecretBaseWarpDestination();
             WarpIntoMap();
             crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptHandleMusic));
@@ -436,25 +456,25 @@ pub(crate) unsafe fn Task_EnterSecretBase(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn EnterSecretBase() {
+pub fn EnterSecretBase() {
     CreateTask(Some(Task_EnterSecretBase), 0);
     FadeScreen(FADE_TO_BLACK, 0);
     SetDynamicWarp(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
     );
 }
-pub unsafe fn SecretBaseMapPopupEnabled() -> u8 {
+pub fn SecretBaseMapPopupEnabled() -> u8 {
     if crate::gl!(gMapHeader.mapType) == MAP_TYPE_SECRET_BASE && VarGet(VAR_INIT_SECRET_BASE) == 0 {
         return FALSE;
     }
     TRUE
 }
-pub(crate) unsafe fn EnterNewlyCreatedSecretBase_WaitFadeIn(taskId: u8) {
+pub(crate) fn EnterNewlyCreatedSecretBase_WaitFadeIn(taskId: u8) {
     ObjectEventTurn(
-        &raw mut (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)],
+        crate::gl!(&gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)]),
         DIR_NORTH,
     );
     if IsWeatherNotFadingIn() == TRUE {
@@ -462,12 +482,16 @@ pub(crate) unsafe fn EnterNewlyCreatedSecretBase_WaitFadeIn(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn EnterNewlyCreatedSecretBase_StartFadeIn() {
+pub(crate) fn EnterNewlyCreatedSecretBase_StartFadeIn() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     LockPlayerFieldControls();
     HideMapNamePopUpWindow();
-    FindMetatileIdMapCoords(&raw mut x, &raw mut y, METATILE_SecretBase_PC);
+    FindMetatileIdMapCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+        METATILE_SecretBase_PC,
+    );
     x += MAP_OFFSET as i16;
     y += MAP_OFFSET as i16;
     MapGridSetMetatileIdAt(x as i32, y as i32, 3616);
@@ -475,12 +499,12 @@ pub(crate) unsafe fn EnterNewlyCreatedSecretBase_StartFadeIn() {
     FadeInFromBlack();
     CreateTask(Some(EnterNewlyCreatedSecretBase_WaitFadeIn), 0);
 }
-pub(crate) unsafe fn Task_EnterNewlyCreatedSecretBase(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_EnterNewlyCreatedSecretBase(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         let secretBaseGroup: i8 = (sCurSecretBaseId.get() as i32 / 10) as i8 * 4;
         SetWarpDestination(
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+            crate::gl!((crate::save_blocks::save1()).location.mapNum),
             WARP_ID_NONE,
             sSecretBaseEntrancePositions[secretBaseGroup as i32 + 2] as i8,
             sSecretBaseEntrancePositions[secretBaseGroup as i32 + 3] as i8,
@@ -492,14 +516,14 @@ pub(crate) unsafe fn Task_EnterNewlyCreatedSecretBase(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn EnterNewlyCreatedSecretBase() {
+pub fn EnterNewlyCreatedSecretBase() {
     CreateTask(Some(Task_EnterNewlyCreatedSecretBase), 0);
     FadeScreen(FADE_TO_BLACK, 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CurMapIsSecretBase() -> u8 {
-    if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 25
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8 <= 23
+pub fn CurMapIsSecretBase() -> u8 {
+    if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 25
+        && crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8 <= 23
     {
         return TRUE;
     } else {
@@ -510,26 +534,27 @@ pub unsafe fn CurMapIsSecretBase() -> u8 {
         0
     }
 }
-pub unsafe fn InitSecretBaseAppearance(hidePC: u8) {
+pub fn InitSecretBaseAppearance(hidePC: u8) {
     let mut secretBaseIdx: u16 = 0;
     let mut x: u16 = 0;
     let mut y: u16 = 0;
-    let mut decorations: *mut u8 = null_mut();
-    let mut decorPos: *mut u8 = null_mut();
+    let mut decorations: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut decorPos: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if CurMapIsSecretBase() != 0 {
         secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
-        decorations = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .decorations
-            .as_mut_ptr();
-        decorPos = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .decorationPositions
-            .as_mut_ptr();
+        decorations = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].decorations[0]
+        ));
+        decorPos = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].decorationPositions[0]
+        ));
         x = 0;
         while x < DECOR_MAX_SECRET_BASE as u16 {
             if *decorations.at(x) > 0
                 && *decorations.at(x) <= NUM_DECORATIONS
-                && (*(&raw const crate::data::decoration::gDecorations)
-                    .cast::<CArray<Decoration, 0>>())[*decorations.at(x)]
+                && (*crate::c::view::<CArray<Decoration, 0>, _>(
+                    &crate::data::decoration::gDecorations,
+                ))[*decorations.at(x)]
                 .permission
                     != DECORPERM_SPRITE
             {
@@ -543,15 +568,15 @@ pub unsafe fn InitSecretBaseAppearance(hidePC: u8) {
         }
         if secretBaseIdx != 0 {
             FindMetatileIdMapCoords(
-                &raw mut x as *mut i16,
-                &raw mut y as *mut i16,
+                crate::global::Loan::of(&mut x).cast(),
+                crate::global::Loan::of(&mut y).cast(),
                 METATILE_SecretBase_PC,
             );
             MapGridSetMetatileIdAt(x as i32 + MAP_OFFSET, y as i32 + MAP_OFFSET, 3617);
         } else if hidePC == 1 && VarGet(VAR_SECRET_BASE_INITIALIZED) == 1 {
             FindMetatileIdMapCoords(
-                &raw mut x as *mut i16,
-                &raw mut y as *mut i16,
+                crate::global::Loan::of(&mut x).cast(),
+                crate::global::Loan::of(&mut y).cast(),
                 METATILE_SecretBase_PC,
             );
             MapGridSetMetatileIdAt(x as i32 + MAP_OFFSET, y as i32 + MAP_OFFSET, 3594);
@@ -559,30 +584,30 @@ pub unsafe fn InitSecretBaseAppearance(hidePC: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitSecretBaseDecorationSprites() {
-    let mut decorations: *mut u8 = null_mut();
-    let mut decorationPositions: *mut u8 = null_mut();
+pub fn InitSecretBaseDecorationSprites() {
+    let mut decorations: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut decorationPositions: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut metatileBehavior: u8 = 0;
     let mut category: u8 = 0;
     let mut permission: u8 = 0;
     let mut numDecorations: u8 = 0;
     let mut objectEventId: u8 = 0;
     if CurMapIsSecretBase() == 0 {
-        decorations = (*crate::gl!(gSaveBlock1Ptr))
-            .playerRoomDecorations
-            .as_mut_ptr();
-        decorationPositions = (*crate::gl!(gSaveBlock1Ptr))
-            .playerRoomDecorationPositions
-            .as_mut_ptr();
+        decorations = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).playerRoomDecorations[0]
+        ));
+        decorationPositions = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).playerRoomDecorationPositions[0]
+        ));
         numDecorations = DECOR_MAX_PLAYERS_HOUSE;
     } else {
         let secretBaseIdx: u16 = VarGet(VAR_CURRENT_SECRET_BASE);
-        decorations = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .decorations
-            .as_mut_ptr();
-        decorationPositions = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .decorationPositions
-            .as_mut_ptr();
+        decorations = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].decorations[0]
+        ));
+        decorationPositions = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].decorationPositions[0]
+        ));
         numDecorations = DECOR_MAX_SECRET_BASE;
     }
     for i in 0..numDecorations {
@@ -590,112 +615,128 @@ pub unsafe fn InitSecretBaseDecorationSprites() {
             if *decorations.at(i) == DECOR_NONE {
                 break 'l1;
             }
-            permission = (*(&raw const crate::data::decoration::gDecorations)
-                .cast::<CArray<Decoration, 0>>())[*decorations.at(i)]
+            permission = (*crate::c::view::<CArray<Decoration, 0>, _>(
+                &crate::data::decoration::gDecorations,
+            ))[*decorations.at(i)]
             .permission;
-            category = (*(&raw const crate::data::decoration::gDecorations)
-                .cast::<CArray<Decoration, 0>>())[*decorations.at(i)]
+            category = (*crate::c::view::<CArray<Decoration, 0>, _>(
+                &crate::data::decoration::gDecorations,
+            ))[*decorations.at(i)]
             .category;
             if permission == DECORPERM_SPRITE {
                 objectEventId = 0;
-                while objectEventId < (*crate::gl!(gMapHeader.events)).objectEventCount {
-                    if (*(*crate::gl!(gMapHeader.events))
-                        .objectEvents
-                        .at(objectEventId))
-                    .flagId as i32
-                        == FLAG_DECORATION_1 as i32 + gSpecialVar_0x8004 as i32
+                while objectEventId
+                    < crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount)
+                {
+                    if crate::gl!(
+                        (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents)
+                            .at(objectEventId)
+                            .r())
+                        .flagId
+                    ) as i32
+                        == FLAG_DECORATION_1 as i32 + gSpecialVar_0x8004.get() as i32
                     {
                         break;
                     }
                     objectEventId += 1;
                 }
-                if objectEventId == (*crate::gl!(gMapHeader.events)).objectEventCount {
+                if objectEventId == crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount)
+                {
                     break 'l1;
                 }
-                gSpecialVar_0x8006 = (*decorationPositions.at(i) >> 4) as u16;
-                gSpecialVar_0x8007 = *decorationPositions.at(i) as u16 & 0xF;
+                gSpecialVar_0x8006.set((*decorationPositions.at(i) >> 4) as u16);
+                gSpecialVar_0x8007.set(*decorationPositions.at(i) as u16 & 0xF);
                 metatileBehavior = MapGridGetMetatileBehaviorAt(
-                    gSpecialVar_0x8006 as i32 + MAP_OFFSET,
-                    gSpecialVar_0x8007 as i32 + MAP_OFFSET,
+                    gSpecialVar_0x8006.get() as i32 + MAP_OFFSET,
+                    gSpecialVar_0x8007.get() as i32 + MAP_OFFSET,
                 ) as u8;
                 if MetatileBehavior_HoldsSmallDecoration(metatileBehavior) == TRUE
                     || MetatileBehavior_HoldsLargeDecoration(metatileBehavior) == TRUE
                 {
-                    gSpecialVar_Result = VAR_OBJ_GFX_ID_0
-                        + ((*(*crate::gl!(gMapHeader.events))
-                            .objectEvents
-                            .at(objectEventId))
-                        .graphicsId as u16
-                            - OBJ_EVENT_GFX_VAR_0);
+                    gSpecialVar_Result.set(
+                        VAR_OBJ_GFX_ID_0
+                            + (crate::gl!(
+                                (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents)
+                                    .at(objectEventId)
+                                    .r())
+                                .graphicsId
+                            ) as u16
+                                - OBJ_EVENT_GFX_VAR_0),
+                    );
                     VarSet(
-                        *(&raw const crate::ffi::gSpecialVar_Result)
-                            .cast::<u16>()
-                            .cast_mut(),
-                        *(*(&raw const crate::data::decoration::gDecorations)
-                            .cast::<CArray<Decoration, 0>>())[*decorations.at(i)]
+                        crate::ffi::gSpecialVar_Result.get(),
+                        *(*crate::c::view::<CArray<Decoration, 0>, _>(
+                            &crate::data::decoration::gDecorations,
+                        ))[*decorations.at(i)]
                         .tiles,
                     );
-                    gSpecialVar_Result = (*(*crate::gl!(gMapHeader.events))
-                        .objectEvents
-                        .at(objectEventId))
-                    .localId as u16;
-                    FlagClear(FLAG_DECORATION_1 + gSpecialVar_0x8004);
+                    gSpecialVar_Result.set(crate::gl!(
+                        (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents)
+                            .at(objectEventId)
+                            .r())
+                        .localId
+                    ) as u16);
+                    FlagClear(FLAG_DECORATION_1 + gSpecialVar_0x8004.get());
                     TrySpawnObjectEvent(
-                        gSpecialVar_Result as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                        gSpecialVar_Result.get() as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                     );
                     TryMoveObjectEventToMapCoords(
-                        gSpecialVar_Result as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
-                        gSpecialVar_0x8006 as i16,
-                        gSpecialVar_0x8007 as i16,
+                        gSpecialVar_Result.get() as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
+                        gSpecialVar_0x8006.get() as i16,
+                        gSpecialVar_0x8007.get() as i16,
                     );
                     TryOverrideObjectEventTemplateCoords(
-                        gSpecialVar_Result as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                        gSpecialVar_Result.get() as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                     );
                     if CurMapIsSecretBase() == TRUE && VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
                         if category == DECORCAT_DOLL {
                             OverrideSecretBaseDecorationSpriteScript(
-                                gSpecialVar_Result as u8,
-                                (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                                (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                                gSpecialVar_Result.get() as u8,
+                                crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                                crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                                 DECORCAT_DOLL,
                             );
                         } else if category == DECORCAT_CUSHION {
                             OverrideSecretBaseDecorationSpriteScript(
-                                gSpecialVar_Result as u8,
-                                (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                                (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                                gSpecialVar_Result.get() as u8,
+                                crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                                crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                                 DECORCAT_CUSHION,
                             );
                         }
                     }
-                    gSpecialVar_0x8004 += 1;
+                    gSpecialVar_0x8004.set(gSpecialVar_0x8004.get() + (1));
                 }
             }
         }
     }
 }
-pub unsafe fn HideSecretBaseDecorationSprites() {
+pub fn HideSecretBaseDecorationSprites() {
     let mut flag: u16 = 0;
     let mut objectEventId: u8 = 0;
-    while objectEventId < (*crate::gl!(gMapHeader.events)).objectEventCount {
-        flag = (*(*crate::gl!(gMapHeader.events))
-            .objectEvents
-            .at(objectEventId))
-        .flagId;
+    while objectEventId < crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount) {
+        flag = crate::gl!(
+            (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents)
+                .at(objectEventId)
+                .r())
+            .flagId
+        );
         if (FLAG_DECORATION_1..=FLAG_DECORATION_14).contains(&flag) {
             RemoveObjectEventByLocalIdAndMap(
-                (*(*crate::gl!(gMapHeader.events))
-                    .objectEvents
-                    .at(objectEventId))
-                .localId,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                crate::gl!(
+                    (crate::gl!((crate::gl!(gMapHeader.events).r()).objectEvents)
+                        .at(objectEventId)
+                        .r())
+                    .localId
+                ),
+                crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
             );
             FlagSet(flag);
         }
@@ -703,49 +744,55 @@ pub unsafe fn HideSecretBaseDecorationSprites() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetSecretBaseOwnerGfxId() {
+pub fn SetSecretBaseOwnerGfxId() {
     VarSet(
         VAR_OBJ_GFX_ID_F,
         sSecretBaseOwnerGfxIds[GetSecretBaseOwnerType(VarGet(VAR_CURRENT_SECRET_BASE) as u8)]
             as u16,
     );
 }
-pub unsafe fn SetCurSecretBaseIdFromPosition(position: *mut MapPosition, events: *mut MapEvents) {
-    for i in 0..((*events).bgEventCount as i16) {
-        if (*(*events).bgEvents.at(i)).kind == BG_EVENT_SECRET_BASE
-            && (*position).x as i32 == (*(*events).bgEvents.at(i)).x as i32 + MAP_OFFSET
-            && (*position).y as i32 == (*(*events).bgEvents.at(i)).y as i32 + MAP_OFFSET
+pub fn SetCurSecretBaseIdFromPosition(
+    position: &crate::global::Global<MapPosition>,
+    events: &crate::global::Global<MapEvents>,
+) {
+    for i in 0..(crate::gl!(events.bgEventCount) as i16) {
+        if crate::gl!((crate::gl!(events.bgEvents).at(i).r()).kind) == BG_EVENT_SECRET_BASE
+            && crate::gl!(position.x) as i32
+                == crate::gl!((crate::gl!(events.bgEvents).at(i).r()).x) as i32 + MAP_OFFSET
+            && crate::gl!(position.y) as i32
+                == crate::gl!((crate::gl!(events.bgEvents).at(i).r()).y) as i32 + MAP_OFFSET
         {
-            sCurSecretBaseId.set((*(*events).bgEvents.at(i)).bgUnion.secretBaseId as u8);
+            sCurSecretBaseId.set(crate::gl!(
+                (crate::gl!(events.bgEvents).at(i).r()).bgUnion.secretBaseId
+            ) as u8);
             break;
         }
     }
 }
-pub unsafe fn WarpIntoSecretBase(position: *mut MapPosition, events: *mut MapEvents) {
+pub fn WarpIntoSecretBase(
+    position: &crate::global::Global<MapPosition>,
+    events: &crate::global::Global<MapEvents>,
+) {
     SetCurSecretBaseIdFromPosition(position, events);
     TrySetCurSecretBaseIndex();
-    ScriptContext_SetupScript(
-        (*crate::asmdata::SecretBase_EventScript_Enter.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(SecretBase_EventScript_Enter));
 }
-pub unsafe fn TrySetCurSecretBase() -> u8 {
+pub fn TrySetCurSecretBase() -> u8 {
     SetCurSecretBaseId();
     TrySetCurSecretBaseIndex();
-    if gSpecialVar_Result == TRUE as u16 {
+    if gSpecialVar_Result.get() == TRUE as u16 {
         return FALSE;
     }
     TRUE
 }
-pub(crate) unsafe fn Task_WarpOutOfSecretBase(taskId: u8) {
+pub(crate) fn Task_WarpOutOfSecretBase(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             LockPlayerFieldControls();
             task_set(taskId, 0, 1);
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set(taskId, 0, 2);
             }
         }
@@ -760,63 +807,65 @@ pub(crate) unsafe fn Task_WarpOutOfSecretBase(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn WarpOutOfSecretBase() {
+fn WarpOutOfSecretBase() {
     CreateTask(Some(Task_WarpOutOfSecretBase), 0);
     FadeScreen(FADE_TO_BLACK, 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsCurSecretBaseOwnedByAnotherPlayer() {
-    if (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId != sCurSecretBaseId.get() {
-        gSpecialVar_Result = TRUE as u16;
+pub fn IsCurSecretBaseOwnedByAnotherPlayer() {
+    if crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId)
+        != sCurSecretBaseId.get()
+    {
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
-unsafe fn GetSecretBaseName(dest: *mut u8, secretBaseIdx: u8) -> *mut u8 {
+fn GetSecretBaseName(dest: crate::global::Link<u8>, secretBaseIdx: u8) -> crate::global::Link<u8> {
     *StringCopyN(
         dest,
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .trainerName
-            .as_mut_ptr(),
-        GetNameLength(
-            (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-                .trainerName
-                .as_mut_ptr(),
-        ),
+        crate::global::View::of_cell(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].trainerName[0]
+        )),
+        GetNameLength(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].trainerName[0]
+        ))),
     ) = EOS;
     ConvertInternationalString(
         dest,
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].language,
+        crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].language),
     );
     StringAppend(
         dest,
-        (*(&raw const crate::data::strings::gText_ApostropheSBase).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_ApostropheSBase),
     )
 }
-pub unsafe fn GetSecretBaseMapName(dest: *mut u8) -> *mut u8 {
+pub fn GetSecretBaseMapName(dest: crate::global::Link<u8>) -> crate::global::Link<u8> {
     GetSecretBaseName(dest, VarGet(VAR_CURRENT_SECRET_BASE) as u8)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CopyCurSecretBaseOwnerName_StrVar1() {
+pub fn CopyCurSecretBaseOwnerName_StrVar1() {
     let secretBaseIdx: u8 = VarGet(VAR_CURRENT_SECRET_BASE) as u8;
-    let name: *mut u8 = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-        .trainerName
-        .as_mut_ptr();
-    *StringCopyN(gStringVar1.as_mut_ptr(), name, GetNameLength(name)) = EOS;
+    let name: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).secretBases[secretBaseIdx].trainerName[0]
+    ));
+    *StringCopyN(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        name.rom(),
+        GetNameLength(name),
+    ) = EOS;
     ConvertInternationalString(
-        gStringVar1.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].language,
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].language),
     );
 }
-unsafe fn IsSecretBaseRegistered(secretBaseIdx: u8) -> u8 {
-    if (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].registryStatus() != 0 {
+fn IsSecretBaseRegistered(secretBaseIdx: u8) -> u8 {
+    if crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].registryStatus()) != 0 {
         return TRUE;
     }
     FALSE
 }
-unsafe fn GetAverageEVs(pokemon: *mut Pokemon) -> u8 {
+fn GetAverageEVs(pokemon: &crate::global::Global<Pokemon>) -> u8 {
     let mut evTotal: u16 = GetMonData2(pokemon, MON_DATA_HP_EV) as u16;
     evTotal += GetMonData2(pokemon, MON_DATA_ATK_EV) as u16;
     evTotal += GetMonData2(pokemon, MON_DATA_DEF_EV) as u16;
@@ -825,78 +874,89 @@ unsafe fn GetAverageEVs(pokemon: *mut Pokemon) -> u8 {
     evTotal += GetMonData2(pokemon, MON_DATA_SPDEF_EV) as u16;
     (evTotal as i32 / 6) as u8
 }
-pub unsafe fn SetPlayerSecretBaseParty() {
+pub fn SetPlayerSecretBaseParty() {
     let mut moveIndex: u16 = 0;
-    let mut party: *mut SecretBaseParty = null_mut();
+    let mut party: &crate::global::Global<SecretBaseParty> = crate::global::nothing();
     let mut partyId: u16 = 0;
-    party = &raw mut (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].party;
-    if (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId != 0 {
+    party = crate::gl!(&(crate::save_blocks::save1()).secretBases[0].party);
+    if crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId) != 0 {
         for i in 0..(PARTY_SIZE as u16) {
             moveIndex = 0;
             while moveIndex < MAX_MON_MOVES as u16 {
-                (*party).moves[i as i32 * MAX_MON_MOVES + moveIndex as i32] = MOVE_NONE;
+                crate::gl!(party.moves[i as i32 * MAX_MON_MOVES + moveIndex as i32] = MOVE_NONE);
                 moveIndex += 1;
             }
-            (*party).species[i] = SPECIES_NONE;
-            (*party).heldItems[i] = ITEM_NONE;
-            (*party).levels[i] = 0;
-            (*party).personality[i] = 0;
-            (*party).EVs[i] = 0;
-            if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES)
-                != SPECIES_NONE as u32
-                && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0
+            crate::gl!(party.species[i] = SPECIES_NONE);
+            crate::gl!(party.heldItems[i] = ITEM_NONE);
+            crate::gl!(party.levels[i] = 0);
+            crate::gl!(party.personality[i] = 0);
+            crate::gl!(party.EVs[i] = 0);
+            if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) != SPECIES_NONE as u32
+                && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0
             {
                 for moveIndex in 0..(MAX_MON_MOVES as u16) {
-                    (*party).moves[partyId as i32 * MAX_MON_MOVES + moveIndex as i32] = GetMonData2(
-                        crate::gl!(&raw gPlayerParty[i]),
-                        MON_DATA_MOVE1 + moveIndex as i32,
-                    )
-                        as u16;
+                    crate::gl!(
+                        party.moves[partyId as i32 * MAX_MON_MOVES + moveIndex as i32] = GetMonData2(
+                            crate::gl!(&gPlayerParty[i]),
+                            MON_DATA_MOVE1 + moveIndex as i32,
+                        )
+                            as u16
+                    );
                 }
-                (*party).species[partyId] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES) as u16;
-                (*party).heldItems[partyId] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HELD_ITEM) as u16;
-                (*party).levels[partyId] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_LEVEL) as u8;
-                (*party).personality[partyId] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_PERSONALITY);
-                (*party).EVs[partyId] = GetAverageEVs(crate::gl!(&raw gPlayerParty[i]));
+                crate::gl!(
+                    party.species[partyId] =
+                        GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES) as u16
+                );
+                crate::gl!(
+                    party.heldItems[partyId] =
+                        GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_HELD_ITEM) as u16
+                );
+                crate::gl!(
+                    party.levels[partyId] =
+                        GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_LEVEL) as u8
+                );
+                crate::gl!(
+                    party.personality[partyId] =
+                        GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_PERSONALITY)
+                );
+                crate::gl!(party.EVs[partyId] = GetAverageEVs(crate::gl!(&gPlayerParty[i])));
                 partyId += 1;
             }
         }
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearAndLeaveSecretBase() {
-    let temp: u16 = (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived;
-    ClearSecretBase(&raw mut (*crate::gl!(gSaveBlock1Ptr)).secretBases[0]);
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived = temp;
+pub fn ClearAndLeaveSecretBase() {
+    let temp: u16 = crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived);
+    ClearSecretBase(crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).secretBases[0]
+    )));
+    crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived = temp);
     WarpOutOfSecretBase();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn MoveOutOfSecretBase() {
+pub fn MoveOutOfSecretBase() {
     IncrementGameStat(GAME_STAT_MOVED_SECRET_BASE);
     ClearAndLeaveSecretBase();
 }
-unsafe fn ClosePlayerSecretBaseEntrance() {
+fn ClosePlayerSecretBaseEntrance() {
     let mut metatileId: i16 = 0;
-    let events: *mut MapEvents = crate::gl!(gMapHeader.events);
+    let events: &crate::global::Global<MapEvents> = crate::gl!(gMapHeader.events).r();
     let mut i: u16 = 0;
-    while i < (*events).bgEventCount as u16 {
-        if (*(*events).bgEvents.at(i)).kind == BG_EVENT_SECRET_BASE
-            && (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId as u32
-                == (*(*events).bgEvents.at(i)).bgUnion.secretBaseId
+    while i < crate::gl!(events.bgEventCount) as u16 {
+        if crate::gl!((crate::gl!(events.bgEvents).at(i).r()).kind) == BG_EVENT_SECRET_BASE
+            && crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId) as u32
+                == crate::gl!((crate::gl!(events.bgEvents).at(i).r()).bgUnion.secretBaseId)
         {
             metatileId = MapGridGetMetatileIdAt(
-                (*(*events).bgEvents.at(i)).x as i32 + MAP_OFFSET,
-                (*(*events).bgEvents.at(i)).y as i32 + MAP_OFFSET,
+                crate::gl!((crate::gl!(events.bgEvents).at(i).r()).x) as i32 + MAP_OFFSET,
+                crate::gl!((crate::gl!(events.bgEvents).at(i).r()).y) as i32 + MAP_OFFSET,
             ) as i16;
             for j in 0..7u16 {
                 if sSecretBaseEntranceMetatiles[j].openMetatileId as i32 == metatileId as i32 {
                     MapGridSetMetatileIdAt(
-                        (*(*events).bgEvents.at(i)).x as i32 + MAP_OFFSET,
-                        (*(*events).bgEvents.at(i)).y as i32 + MAP_OFFSET,
+                        crate::gl!((crate::gl!(events.bgEvents).at(i).r()).x) as i32 + MAP_OFFSET,
+                        crate::gl!((crate::gl!(events.bgEvents).at(i).r()).y) as i32 + MAP_OFFSET,
                         sSecretBaseEntranceMetatiles[j].closedMetatileId | MAPGRID_IMPASSABLE,
                     );
                     break;
@@ -909,14 +969,16 @@ unsafe fn ClosePlayerSecretBaseEntrance() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn MoveOutOfSecretBaseFromOutside() {
+pub fn MoveOutOfSecretBaseFromOutside() {
     ClosePlayerSecretBaseEntrance();
     IncrementGameStat(GAME_STAT_MOVED_SECRET_BASE);
-    let temp: u16 = (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived;
-    ClearSecretBase(&raw mut (*crate::gl!(gSaveBlock1Ptr)).secretBases[0]);
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived = temp;
+    let temp: u16 = crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived);
+    ClearSecretBase(crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).secretBases[0]
+    )));
+    crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived = temp);
 }
-unsafe fn GetNumRegisteredSecretBases() -> u8 {
+fn GetNumRegisteredSecretBases() -> u8 {
     let mut count: u8 = 0;
     for i in 1..(SECRET_BASES_COUNT as i16) {
         if IsSecretBaseRegistered(i as u8) == TRUE {
@@ -926,72 +988,80 @@ unsafe fn GetNumRegisteredSecretBases() -> u8 {
     count
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetCurSecretBaseRegistrationValidity() {
+pub fn GetCurSecretBaseRegistrationValidity() {
     if IsSecretBaseRegistered(VarGet(VAR_CURRENT_SECRET_BASE) as u8) == TRUE {
-        gSpecialVar_Result = 1;
+        gSpecialVar_Result.set(1);
     } else if GetNumRegisteredSecretBases() >= 10 {
-        gSpecialVar_Result = 2;
+        gSpecialVar_Result.set(2);
     } else {
-        gSpecialVar_Result = 0;
+        gSpecialVar_Result.set(0);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ToggleCurSecretBaseRegistry() {
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].set_registryStatus(
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].registryStatus()
-            ^ 1,
+pub fn ToggleCurSecretBaseRegistry() {
+    crate::gl!(
+        (gSaveBlock1Ptr.r()).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].set_registryStatus(
+            crate::gl!(
+                (crate::save_blocks::save1()).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)]
+                    .registryStatus()
+            ) ^ 1,
+        )
     );
     FlagSet(FLAG_SECRET_BASE_REGISTRY_ENABLED);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowSecretBaseDecorationMenu() {
+pub fn ShowSecretBaseDecorationMenu() {
     CreateTask(Some(DoSecretBaseDecorationMenu), 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowSecretBaseRegistryMenu() {
+pub fn ShowSecretBaseRegistryMenu() {
     CreateTask(Some(Task_ShowSecretBaseRegistryMenu), 0);
 }
-pub(crate) unsafe fn Task_ShowSecretBaseRegistryMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ShowSecretBaseRegistryMenu(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     LockPlayerFieldControls();
     *data = GetNumRegisteredSecretBases() as i16;
     if *data != 0 {
         *data.at(1) = 0;
         *data.at(2) = 0;
         ClearDialogWindowAndFrame(0, 0);
-        crate::gl!(sRegistryMenu = AllocZeroed(440) as *mut SecretBaseRegistryMenu);
-        *data.at(6) = AddWindow((&raw const sRegistryWindowTemplates[0]).cast_mut()) as i16;
+        sRegistryMenu.alloc_zeroed(440);
+        *data.at(6) = AddWindow(&sRegistryWindowTemplates[0]) as i16;
         BuildRegistryMenuItems(taskId);
         FinalizeRegistryMenu(taskId);
         task_set_func(taskId, Some(HandleRegistryMenuInput));
     } else {
         DisplayItemMessageOnField(
             taskId,
-            (*(&raw const crate::data::strings::gText_NoRegistry).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_NoRegistry),
             Some(GoToSecretBasePCRegisterMenu),
         );
     }
 }
-unsafe fn BuildRegistryMenuItems(taskId: u8) {
-    let mut data: *mut i16 = null_mut();
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn BuildRegistryMenuItems(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let mut count: u8 = 0;
     for i in 1..SECRET_BASES_COUNT {
         if IsSecretBaseRegistered(i) != 0 {
-            GetSecretBaseName((*crate::gl!(sRegistryMenu)).names[count].as_mut_ptr(), i);
-            (*crate::gl!(sRegistryMenu)).items[count].name =
-                (*crate::gl!(sRegistryMenu)).names[count].as_mut_ptr();
-            (*crate::gl!(sRegistryMenu)).items[count].id = i as i32;
+            GetSecretBaseName(
+                crate::global::Loan::to(crate::gl!(&(sRegistryMenu.r()).names[count][0])),
+                i,
+            );
+            crate::gl!(
+                (sRegistryMenu.r()).items[count].name =
+                    crate::global::Loan::to(crate::gl!(&(sRegistryMenu.r()).names[count][0]))
+            );
+            crate::gl!((sRegistryMenu.r()).items[count].id = i as i32);
             count += 1;
         }
     }
-    (*crate::gl!(sRegistryMenu)).items[count].name =
-        (*(&raw const crate::data::strings::gText_Cancel).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-    (*crate::gl!(sRegistryMenu)).items[count].id = LIST_CANCEL;
+    crate::gl!(
+        (sRegistryMenu.r()).items[count].name =
+            crate::global::Link::table(&crate::data::strings::gText_Cancel)
+    );
+    crate::gl!((sRegistryMenu.r()).items[count].id = LIST_CANCEL);
     *data = count as i16 + 1;
     if *data < 8 {
         *data.at(3) = *data;
@@ -1001,27 +1071,36 @@ unsafe fn BuildRegistryMenuItems(taskId: u8) {
     crate::gl!(gMultiuseListMenuTemplate = *sRegistryListMenuTemplate);
     crate::gl!(gMultiuseListMenuTemplate.windowId = *data.at(6) as u8);
     crate::gl!(gMultiuseListMenuTemplate.totalItems = *data as u16);
-    crate::gl!(gMultiuseListMenuTemplate.items = (*crate::gl!(sRegistryMenu)).items.as_mut_ptr());
+    crate::gl!(
+        gMultiuseListMenuTemplate.items =
+            crate::global::Loan::to(crate::gl!(&(sRegistryMenu.r()).items[0]))
+    );
     crate::gl!(gMultiuseListMenuTemplate.maxShowed = *data.at(3) as u16);
 }
-pub(crate) unsafe fn RegistryMenu_OnCursorMove(unused: i32, flag: u8, menu: *mut ListMenu) {
+pub(crate) fn RegistryMenu_OnCursorMove(
+    unused: i32,
+    flag: u8,
+    menu: &crate::global::Global<ListMenu>,
+) {
     if flag != TRUE {
         PlaySE(SE_SELECT);
     }
 }
-unsafe fn FinalizeRegistryMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn FinalizeRegistryMenu(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     SetStandardWindowBorderStyle(*data.at(6) as u8, FALSE);
     *data.at(5) = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         *data.at(2) as u16,
         *data.at(1) as u16,
     ) as i16;
     AddRegistryMenuScrollArrows(taskId);
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn AddRegistryMenuScrollArrows(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn AddRegistryMenuScrollArrows(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(8) = AddScrollIndicatorArrowPairParameterized(
         SCROLL_ARROW_UP,
         188,
@@ -1030,28 +1109,29 @@ unsafe fn AddRegistryMenuScrollArrows(taskId: u8) {
         *data as i32 - *data.at(3) as i32,
         TAG_SCROLL_ARROW,
         TAG_SCROLL_ARROW,
-        data.at(2) as *mut u16,
+        data.at(2).cast(),
     ) as i16;
 }
-pub(crate) unsafe fn HandleRegistryMenuInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn HandleRegistryMenuInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let input: i32 = ListMenu_ProcessInput(*data.at(5) as u8);
-    ListMenuGetScrollAndRow(
-        *data.at(5) as u8,
-        data.at(2) as *mut u16,
-        data.at(1) as *mut u16,
-    );
+    ListMenuGetScrollAndRow(*data.at(5) as u8, data.at(2).cast(), data.at(1).cast());
     match input {
         LIST_NOTHING_CHOSEN => {}
         LIST_CANCEL => {
             PlaySE(SE_SELECT);
-            DestroyListMenuTask(*data.at(5) as u8, null_mut(), null_mut());
+            DestroyListMenuTask(
+                *data.at(5) as u8,
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
+            );
             RemoveScrollIndicatorArrowPair(*data.at(8) as u8);
             ClearStdWindowAndFrame(*data.at(6) as u8, FALSE);
             ClearWindowTilemap(*data.at(6) as u8);
             RemoveWindow(*data.at(6) as u8);
             ScheduleBgCopyTilemapToVram(0);
-            Free(crate::gl!(sRegistryMenu) as *mut c_void);
+            Free(sRegistryMenu.link().cast());
             GoToSecretBasePCRegisterMenu(taskId);
         }
         _ => {
@@ -1061,23 +1141,25 @@ pub(crate) unsafe fn HandleRegistryMenuInput(taskId: u8) {
         }
     }
 }
-unsafe fn ShowRegistryMenuActions(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn ShowRegistryMenuActions(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     RemoveScrollIndicatorArrowPair(*data.at(8) as u8);
     let mut template: WindowTemplate = sRegistryWindowTemplates[1];
-    template.width = GetMaxWidthInMenuTable(sRegistryMenuActions.as_ptr().cast_mut(), 2) as u8;
-    *data.at(7) = AddWindow(&raw mut template) as i16;
+    template.width =
+        GetMaxWidthInMenuTable(crate::global::Link::first(&sRegistryMenuActions), 2) as u8;
+    *data.at(7) = AddWindow(&template) as i16;
     SetStandardWindowBorderStyle(*data.at(7) as u8, FALSE);
     PrintMenuTable(
         *data.at(7) as u8,
         2,
-        sRegistryMenuActions.as_ptr().cast_mut(),
+        crate::global::Link::first(&sRegistryMenuActions),
     );
     InitMenuInUpperLeftCornerNormal(*data.at(7) as u8, 2, 0);
     ScheduleBgCopyTilemapToVram(0);
     task_set_func(taskId, Some(HandleRegistryMenuActionsInput));
 }
-pub(crate) unsafe fn HandleRegistryMenuActionsInput(taskId: u8) {
+pub(crate) fn HandleRegistryMenuActionsInput(taskId: u8) {
     let input: i8 = Menu_ProcessInputNoWrap();
     match input {
         MENU_B_PRESSED => {
@@ -1087,77 +1169,84 @@ pub(crate) unsafe fn HandleRegistryMenuActionsInput(taskId: u8) {
         MENU_NOTHING_CHOSEN => {}
         _ => {
             PlaySE(SE_SELECT);
-            sRegistryMenuActions[input].func.void_u8.unwrap_unchecked()(taskId);
+            (unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                sRegistryMenuActions[input]
+                    .func
+                    .void_u8
+                    .unwrap_or_else(|| crate::c::missing())
+            })(taskId);
         }
     }
 }
-pub(crate) unsafe fn ShowRegistryMenuDeleteConfirmation(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn ShowRegistryMenuDeleteConfirmation(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ClearStdWindowAndFrame(*data.at(6) as u8, FALSE);
     ClearStdWindowAndFrame(*data.at(7) as u8, FALSE);
     ClearWindowTilemap(*data.at(6) as u8);
     ClearWindowTilemap(*data.at(7) as u8);
     RemoveWindow(*data.at(7) as u8);
     ScheduleBgCopyTilemapToVram(0);
-    GetSecretBaseName(gStringVar1.as_mut_ptr(), *data.at(4) as u8);
+    GetSecretBaseName(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        *data.at(4) as u8,
+    );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_OkayToDeleteFromRegistry)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_OkayToDeleteFromRegistry),
     );
     DisplayItemMessageOnField(
         taskId,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         Some(ShowRegistryMenuDeleteYesNo),
     );
 }
-pub(crate) unsafe fn ShowRegistryMenuDeleteYesNo(taskId: u8) {
+pub(crate) fn ShowRegistryMenuDeleteYesNo(taskId: u8) {
     DisplayYesNoMenuDefaultYes();
-    DoYesNoFuncWithChoice(taskId, (&raw const *sDeleteRegistryYesNoFuncs).cast_mut());
-}
-pub unsafe fn DeleteRegistry_Yes_Callback(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    ClearDialogWindowAndFrame(0, 0);
-    DestroyListMenuTask(
-        *data.at(5) as u8,
-        data.at(2) as *mut u16,
-        data.at(1) as *mut u16,
+    DoYesNoFuncWithChoice(
+        taskId,
+        crate::global::Rom::of(&*sDeleteRegistryYesNoFuncs)
+            .link()
+            .r(),
     );
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[*data.at(4)].set_registryStatus(UNREGISTERED);
+}
+pub fn DeleteRegistry_Yes_Callback(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    ClearDialogWindowAndFrame(0, 0);
+    DestroyListMenuTask(*data.at(5) as u8, data.at(2).cast(), data.at(1).cast());
+    crate::gl!(
+        (crate::save_blocks::save1()).secretBases[*data.at(4)].set_registryStatus(UNREGISTERED)
+    );
     BuildRegistryMenuItems(taskId);
     SetCursorWithinListBounds(
-        data.at(2) as *mut u16,
-        data.at(1) as *mut u16,
+        data.at(2).cast(),
+        data.at(1).cast(),
         *data.at(3) as u8,
         *data as u8,
     );
     FinalizeRegistryMenu(taskId);
     task_set_func(taskId, Some(HandleRegistryMenuInput));
 }
-pub(crate) unsafe fn DeleteRegistry_Yes(taskId: u8) {
+pub(crate) fn DeleteRegistry_Yes(taskId: u8) {
     DisplayItemMessageOnField(
         taskId,
-        (*(&raw const crate::data::strings::gText_RegisteredDataDeleted).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_RegisteredDataDeleted),
         Some(DeleteRegistry_Yes_Callback),
     );
 }
-pub(crate) unsafe fn DeleteRegistry_No(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn DeleteRegistry_No(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ClearDialogWindowAndFrame(0, 0);
-    DestroyListMenuTask(
-        *data.at(5) as u8,
-        data.at(2) as *mut u16,
-        data.at(1) as *mut u16,
-    );
+    DestroyListMenuTask(*data.at(5) as u8, data.at(2).cast(), data.at(1).cast());
     FinalizeRegistryMenu(taskId);
     task_set_func(taskId, Some(HandleRegistryMenuInput));
 }
-pub(crate) unsafe fn ReturnToMainRegistryMenu(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn ReturnToMainRegistryMenu(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     AddRegistryMenuScrollArrows(taskId);
     ClearStdWindowAndFrame(*data.at(7) as u8, FALSE);
     ClearWindowTilemap(*data.at(7) as u8);
@@ -1165,105 +1254,81 @@ pub(crate) unsafe fn ReturnToMainRegistryMenu(taskId: u8) {
     ScheduleBgCopyTilemapToVram(0);
     task_set_func(taskId, Some(HandleRegistryMenuInput));
 }
-pub(crate) unsafe fn GoToSecretBasePCRegisterMenu(taskId: u8) {
+pub(crate) fn GoToSecretBasePCRegisterMenu(taskId: u8) {
     if VarGet(VAR_CURRENT_SECRET_BASE) == 0 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::SecretBase_EventScript_PCCancel.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(SecretBase_EventScript_PCCancel));
     } else {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::SecretBase_EventScript_ShowRegisterMenu.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(SecretBase_EventScript_ShowRegisterMenu));
     }
     DestroyTask(taskId);
 }
-unsafe fn GetSecretBaseOwnerType(secretBaseIdx: u8) -> u8 {
-    ((*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].trainerId[0] as i32 % 5) as u8
-        + (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].gender() * 5
+fn GetSecretBaseOwnerType(secretBaseIdx: u8) -> u8 {
+    (crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].trainerId[0]) as i32 % 5)
+        as u8
+        + crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].gender()) * 5
 }
-pub unsafe fn GetSecretBaseTrainerLoseText() -> *mut u8 {
+pub fn GetSecretBaseTrainerLoseText() -> crate::global::Link<u8> {
     let ownerType: u8 = GetSecretBaseOwnerType(VarGet(VAR_CURRENT_SECRET_BASE) as u8);
     if ownerType == 0 {
-        return (*crate::asmdata::SecretBase_Text_Trainer0Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer0Defeated).link();
     } else if ownerType == 1 {
-        return (*crate::asmdata::SecretBase_Text_Trainer1Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer1Defeated).link();
     } else if ownerType == 2 {
-        return (*crate::asmdata::SecretBase_Text_Trainer2Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer2Defeated).link();
     } else if ownerType == 3 {
-        return (*crate::asmdata::SecretBase_Text_Trainer3Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer3Defeated).link();
     } else if ownerType == 4 {
-        return (*crate::asmdata::SecretBase_Text_Trainer4Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer4Defeated).link();
     } else if ownerType == 5 {
-        return (*crate::asmdata::SecretBase_Text_Trainer5Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer5Defeated).link();
     } else if ownerType == 6 {
-        return (*crate::asmdata::SecretBase_Text_Trainer6Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer6Defeated).link();
     } else if ownerType == 7 {
-        return (*crate::asmdata::SecretBase_Text_Trainer7Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer7Defeated).link();
     } else if ownerType == 8 {
-        return (*crate::asmdata::SecretBase_Text_Trainer8Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer8Defeated).link();
     } else {
-        return (*crate::asmdata::SecretBase_Text_Trainer9Defeated.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SecretBase_Text_Trainer9Defeated).link();
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PrepSecretBaseBattleFlags() {
+pub fn PrepSecretBaseBattleFlags() {
     TryGainNewFanFromCounter(FANCOUNTER_BATTLED_AT_BASE);
     gTrainerBattleOpponent_A.set(TRAINER_SECRET_BASE);
     gBattleTypeFlags.set(0x8000008);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetBattledOwnerFromResult() {
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)]
-        .set_battledOwnerToday(gSpecialVar_Result as u8);
+pub fn SetBattledOwnerFromResult() {
+    crate::gl!(
+        (crate::save_blocks::save1()).secretBases[VarGet(VAR_CURRENT_SECRET_BASE)]
+            .set_battledOwnerToday(gSpecialVar_Result.get() as u8)
+    );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetSecretBaseOwnerAndState() {
+pub fn GetSecretBaseOwnerAndState() {
     let secretBaseIdx: u16 = VarGet(VAR_CURRENT_SECRET_BASE);
     if FlagGet(2338) == 0 {
         for i in 0..SECRET_BASES_COUNT {
-            (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].set_battledOwnerToday(FALSE);
+            crate::gl!((crate::save_blocks::save1()).secretBases[i].set_battledOwnerToday(FALSE));
         }
         FlagSet(2338);
     }
-    gSpecialVar_0x8004 = GetSecretBaseOwnerType(secretBaseIdx as u8) as u16;
-    gSpecialVar_Result =
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].battledOwnerToday() as u16;
+    gSpecialVar_0x8004.set(GetSecretBaseOwnerType(secretBaseIdx as u8) as u16);
+    gSpecialVar_Result.set(crate::gl!(
+        (crate::save_blocks::save1()).secretBases[secretBaseIdx].battledOwnerToday()
+    ) as u16);
 }
-pub unsafe fn SecretBasePerStepCallback(taskId: u8) {
+pub fn SecretBasePerStepCallback(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut behavior: u8 = 0;
     let mut tileId: u16 = 0;
-    let mut data: *mut i16 = null_mut();
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data.at(1) {
         0 => {
             if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
@@ -1275,7 +1340,10 @@ pub unsafe fn SecretBasePerStepCallback(taskId: u8) {
             *data.at(1) = 1;
         }
         1 => {
-            PlayerGetDestCoords(&raw mut x, &raw mut y);
+            PlayerGetDestCoords(
+                crate::global::Loan::of(&mut x),
+                crate::global::Loan::of(&mut y),
+            );
             if x == *data.at(2) && y == *data.at(3) {
                 return;
             }
@@ -1422,23 +1490,25 @@ pub unsafe fn SecretBasePerStepCallback(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn SaveSecretBase(
+fn SaveSecretBase(
     secretBaseIdx: u8,
-    secretBase: *mut SecretBase,
+    secretBase: &crate::global::Global<SecretBase>,
     version: u32,
     language: u32,
 ) {
     let mut stringLength: i32 = 0;
-    let mut name: *mut u8 = null_mut();
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx] = *secretBase;
-    (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].set_registryStatus(NEW);
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx] = secretBase.get());
+    crate::gl!((crate::save_blocks::save1()).secretBases[secretBaseIdx].set_registryStatus(NEW));
     if version == VERSION_SAPPHIRE as u32 || version == VERSION_RUBY as u32 {
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].language = GAME_LANGUAGE;
+        crate::gl!(
+            (crate::save_blocks::save1()).secretBases[secretBaseIdx].language = GAME_LANGUAGE
+        );
     }
     if version == VERSION_EMERALD as u32 && language == LANGUAGE_JAPANESE as u32 {
-        name = (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx]
-            .trainerName
-            .as_mut_ptr();
+        name = crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).secretBases[secretBaseIdx].trainerName[0]
+        ));
         stringLength = 0;
         while stringLength < PLAYER_NAME_LENGTH {
             if *name.at(stringLength) == EOS {
@@ -1447,38 +1517,43 @@ unsafe fn SaveSecretBase(
             stringLength += 1;
         }
         if stringLength > 5 {
-            (*crate::gl!(gSaveBlock1Ptr)).secretBases[secretBaseIdx].language = GAME_LANGUAGE;
+            crate::gl!(
+                (crate::save_blocks::save1()).secretBases[secretBaseIdx].language = GAME_LANGUAGE
+            );
         }
     }
 }
-unsafe fn SecretBasesHaveSameTrainerId(
-    secretBase1: *mut SecretBase,
-    secretBase2: *mut SecretBase,
+fn SecretBasesHaveSameTrainerId(
+    secretBase1: &crate::global::Global<SecretBase>,
+    secretBase2: &crate::global::Global<SecretBase>,
 ) -> u8 {
     for i in 0..TRAINER_ID_LENGTH {
-        if (*secretBase1).trainerId[i] != (*secretBase2).trainerId[i] {
+        if crate::gl!(secretBase1.trainerId[i]) != crate::gl!(secretBase2.trainerId[i]) {
             return FALSE;
         }
     }
     TRUE
 }
-unsafe fn SecretBasesHaveSameTrainerName(sbr1: *mut SecretBase, sbr2: *mut SecretBase) -> u8 {
+fn SecretBasesHaveSameTrainerName(
+    sbr1: &crate::global::Global<SecretBase>,
+    sbr2: &crate::global::Global<SecretBase>,
+) -> u8 {
     let mut i: u8 = 0;
     while i < PLAYER_NAME_LENGTH as u8
-        && ((*sbr1).trainerName[i] != EOS || (*sbr2).trainerName[i] != EOS)
+        && (crate::gl!(sbr1.trainerName[i]) != EOS || crate::gl!(sbr2.trainerName[i]) != EOS)
     {
-        if (*sbr1).trainerName[i] != (*sbr2).trainerName[i] {
+        if crate::gl!(sbr1.trainerName[i]) != crate::gl!(sbr2.trainerName[i]) {
             return FALSE;
         }
         i += 1;
     }
     TRUE
 }
-unsafe fn SecretBasesBelongToSamePlayer(
-    secretBase1: *mut SecretBase,
-    secretBase2: *mut SecretBase,
+fn SecretBasesBelongToSamePlayer(
+    secretBase1: &crate::global::Global<SecretBase>,
+    secretBase2: &crate::global::Global<SecretBase>,
 ) -> u8 {
-    if (*secretBase1).gender() == (*secretBase2).gender()
+    if crate::gl!(secretBase1.gender()) == crate::gl!(secretBase2.gender())
         && SecretBasesHaveSameTrainerId(secretBase1, secretBase2) != 0
         && SecretBasesHaveSameTrainerName(secretBase1, secretBase2) != 0
     {
@@ -1486,44 +1561,48 @@ unsafe fn SecretBasesBelongToSamePlayer(
     }
     FALSE
 }
-unsafe fn GetSecretBaseIndexFromId(secretBaseId: u8) -> i16 {
+fn GetSecretBaseIndexFromId(secretBaseId: u8) -> i16 {
     for i in 0..(SECRET_BASES_COUNT as i16) {
-        if (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].secretBaseId == secretBaseId {
+        if crate::gl!((crate::save_blocks::save1()).secretBases[i].secretBaseId) == secretBaseId {
             return i;
         }
     }
     -1
 }
-unsafe fn FindAvailableSecretBaseIndex() -> u8 {
+fn FindAvailableSecretBaseIndex() -> u8 {
     for i in 1..(SECRET_BASES_COUNT as i16) {
-        if (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].secretBaseId == 0 {
+        if crate::gl!((crate::save_blocks::save1()).secretBases[i].secretBaseId) == 0 {
             return i as u8;
         }
     }
     0
 }
-unsafe fn FindUnregisteredSecretBaseIndex() -> u8 {
+fn FindUnregisteredSecretBaseIndex() -> u8 {
     for i in 1..(SECRET_BASES_COUNT as i16) {
-        if (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].registryStatus() == UNREGISTERED
-            && (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].toRegister() == FALSE
+        if crate::gl!((crate::save_blocks::save1()).secretBases[i].registryStatus()) == UNREGISTERED
+            && crate::gl!((crate::save_blocks::save1()).secretBases[i].toRegister()) == FALSE
         {
             return i as u8;
         }
     }
     0
 }
-unsafe fn TrySaveFriendsSecretBase(secretBase: *mut SecretBase, version: u32, language: u32) -> u8 {
-    if (*secretBase).secretBaseId == 0 {
+fn TrySaveFriendsSecretBase(
+    secretBase: &crate::global::Global<SecretBase>,
+    version: u32,
+    language: u32,
+) -> u8 {
+    if crate::gl!(secretBase.secretBaseId) == 0 {
         return 0;
     }
-    let mut index: i16 = GetSecretBaseIndexFromId((*secretBase).secretBaseId);
+    let mut index: i16 = GetSecretBaseIndexFromId(crate::gl!(secretBase.secretBaseId));
     if index != 0 {
         if index != -1 {
-            if (*crate::gl!(gSaveBlock1Ptr)).secretBases[index].toRegister() == TRUE {
+            if crate::gl!((crate::save_blocks::save1()).secretBases[index].toRegister()) == TRUE {
                 return 0;
             }
-            if (*crate::gl!(gSaveBlock1Ptr)).secretBases[index].registryStatus() != NEW
-                || (*secretBase).toRegister() == TRUE
+            if crate::gl!((crate::save_blocks::save1()).secretBases[index].registryStatus()) != NEW
+                || crate::gl!(secretBase.toRegister()) == TRUE
             {
                 SaveSecretBase(index as u8, secretBase, version, language);
                 return index as u8;
@@ -1543,9 +1622,10 @@ unsafe fn TrySaveFriendsSecretBase(secretBase: *mut SecretBase, version: u32, la
     }
     0
 }
-unsafe fn SortSecretBasesByRegistryStatus() {
-    let mut secretBases: *mut SecretBase = null_mut();
-    secretBases = (*crate::gl!(gSaveBlock1Ptr)).secretBases.as_mut_ptr();
+fn SortSecretBasesByRegistryStatus() {
+    let mut secretBases: crate::global::Loan<'_, SecretBase> = crate::global::Link::NULL;
+    secretBases =
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).secretBases[0]));
     for i in 1..19u8 {
         for j in (i + 1)..SECRET_BASES_COUNT {
             if (*secretBases.at(i)).registryStatus() == UNREGISTERED
@@ -1560,59 +1640,72 @@ unsafe fn SortSecretBasesByRegistryStatus() {
         }
     }
 }
-unsafe fn TrySaveFriendsSecretBases(mixer: *mut SecretBaseRecordMixer, registryStatus: u8) {
+fn TrySaveFriendsSecretBases(
+    mixer: &crate::global::Global<SecretBaseRecordMixer>,
+    registryStatus: u8,
+) {
     for i in 1..(SECRET_BASES_COUNT as u16) {
-        if (*(*mixer).secretBases.at(i)).registryStatus() == registryStatus {
+        if (*crate::gl!(mixer.secretBases).at(i)).registryStatus() == registryStatus {
             TrySaveFriendsSecretBase(
-                (*mixer).secretBases.at(i),
-                (*mixer).version,
-                (*mixer).language,
+                crate::gl!(mixer.secretBases).at(i).r(),
+                crate::gl!(mixer.version),
+                crate::gl!(mixer.language),
             );
         }
     }
 }
-unsafe fn SecretBaseBelongsToPlayer(secretBase: *mut SecretBase) -> u8 {
-    if (*secretBase).secretBaseId == 0 {
+fn SecretBaseBelongsToPlayer(secretBase: &crate::global::Global<SecretBase>) -> u8 {
+    if crate::gl!(secretBase.secretBaseId) == 0 {
         return FALSE;
     }
-    if (*secretBase).secretBaseId != 0
-        && (*secretBase).gender() != (*crate::gl!(gSaveBlock2Ptr)).playerGender
+    if crate::gl!(secretBase.secretBaseId) != 0
+        && crate::gl!(secretBase.gender()) != crate::gl!((crate::save_blocks::save2()).playerGender)
     {
         return FALSE;
     }
     for i in 0..TRAINER_ID_LENGTH {
-        if (*secretBase).trainerId[i] != (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[i] {
+        if crate::gl!(secretBase.trainerId[i])
+            != crate::gl!((crate::save_blocks::save2()).playerTrainerId[i])
+        {
             return FALSE;
         }
     }
     let mut i: u8 = 0;
     while i < PLAYER_NAME_LENGTH as u8
-        && ((*secretBase).trainerName[i] != EOS
-            || (*crate::gl!(gSaveBlock2Ptr)).playerName[i] != EOS)
+        && (crate::gl!(secretBase.trainerName[i]) != EOS
+            || crate::gl!((crate::save_blocks::save2()).playerName[i]) != EOS)
     {
-        if (*secretBase).trainerName[i] != (*crate::gl!(gSaveBlock2Ptr)).playerName[i] {
+        if crate::gl!(secretBase.trainerName[i])
+            != crate::gl!((crate::save_blocks::save2()).playerName[i])
+        {
             return FALSE;
         }
         i += 1;
     }
     TRUE
 }
-unsafe fn DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(
-    basesA: *mut SecretBase,
-    basesB: *mut SecretBase,
-    basesC: *mut SecretBase,
+fn DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(
+    basesA: crate::global::Loan<'_, SecretBase>,
+    basesB: crate::global::Loan<'_, SecretBase>,
+    basesC: crate::global::Loan<'_, SecretBase>,
 ) {
     let mut sbFlags: u8 = 0;
     for i in 0..SECRET_BASES_COUNT {
-        if sbFlags as i32 & DELETED_BASE_A == 0 && SecretBaseBelongsToPlayer(basesA.at(i)) == TRUE {
+        if sbFlags as i32 & DELETED_BASE_A == 0
+            && SecretBaseBelongsToPlayer((basesA.at(i)).r()) == TRUE
+        {
             ClearSecretBase(basesA.at(i));
             sbFlags |= DELETED_BASE_A as u8;
         }
-        if sbFlags as i32 & DELETED_BASE_B == 0 && SecretBaseBelongsToPlayer(basesB.at(i)) == TRUE {
+        if sbFlags as i32 & DELETED_BASE_B == 0
+            && SecretBaseBelongsToPlayer((basesB.at(i)).r()) == TRUE
+        {
             ClearSecretBase(basesB.at(i));
             sbFlags |= DELETED_BASE_B as u8;
         }
-        if sbFlags as i32 & DELETED_BASE_C == 0 && SecretBaseBelongsToPlayer(basesC.at(i)) == TRUE {
+        if sbFlags as i32 & DELETED_BASE_C == 0
+            && SecretBaseBelongsToPlayer((basesC.at(i)).r()) == TRUE
+        {
             ClearSecretBase(basesC.at(i));
             sbFlags |= DELETED_BASE_C as u8;
         }
@@ -1621,45 +1714,47 @@ unsafe fn DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(
         }
     }
 }
-unsafe fn ClearDuplicateOwnedSecretBase(
-    secretBase: *mut SecretBase,
-    secretBases: *mut SecretBase,
+fn ClearDuplicateOwnedSecretBase(
+    secretBase: &crate::global::Global<SecretBase>,
+    secretBases: crate::global::Loan<'_, SecretBase>,
     idx: u8,
 ) -> u8 {
     for i in 0..SECRET_BASES_COUNT {
         if (*secretBases.at(i)).secretBaseId != 0
-            && SecretBasesBelongToSamePlayer(secretBase, secretBases.at(i)) == TRUE
+            && SecretBasesBelongToSamePlayer(secretBase, (secretBases.at(i)).r()) == TRUE
         {
             if idx == 0 {
                 ClearSecretBase(secretBases.at(i));
                 return FALSE;
             }
-            if (*secretBase).numSecretBasesReceived > (*secretBases.at(i)).numSecretBasesReceived {
+            if crate::gl!(secretBase.numSecretBasesReceived)
+                > (*secretBases.at(i)).numSecretBasesReceived
+            {
                 ClearSecretBase(secretBases.at(i));
                 return FALSE;
             }
-            (*secretBases.at(i)).set_toRegister((*secretBase).toRegister());
-            ClearSecretBase(secretBase);
+            (*secretBases.at(i)).set_toRegister(crate::gl!(secretBase.toRegister()));
+            ClearSecretBase(crate::global::Loan::to(secretBase));
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn ClearDuplicateOwnedSecretBases(
-    playersBases: *mut SecretBase,
-    friendsBasesA: *mut SecretBase,
-    friendsBasesB: *mut SecretBase,
-    friendsBasesC: *mut SecretBase,
+fn ClearDuplicateOwnedSecretBases(
+    playersBases: crate::global::Loan<'_, SecretBase>,
+    friendsBasesA: crate::global::Loan<'_, SecretBase>,
+    friendsBasesB: crate::global::Loan<'_, SecretBase>,
+    friendsBasesC: crate::global::Loan<'_, SecretBase>,
 ) {
     for i in 1..SECRET_BASES_COUNT {
         if (*playersBases.at(i)).secretBaseId != 0 {
             if (*playersBases.at(i)).registryStatus() == REGISTERED {
                 (*playersBases.at(i)).set_toRegister(TRUE);
             }
-            if ClearDuplicateOwnedSecretBase(playersBases.at(i), friendsBasesA, i) == 0
-                && ClearDuplicateOwnedSecretBase(playersBases.at(i), friendsBasesB, i) == 0
+            if ClearDuplicateOwnedSecretBase((playersBases.at(i)).r(), friendsBasesA, i) == 0
+                && ClearDuplicateOwnedSecretBase((playersBases.at(i)).r(), friendsBasesB, i) == 0
             {
-                ClearDuplicateOwnedSecretBase(playersBases.at(i), friendsBasesC, i);
+                ClearDuplicateOwnedSecretBase((playersBases.at(i)).r(), friendsBasesC, i);
             }
         }
     }
@@ -1667,8 +1762,8 @@ unsafe fn ClearDuplicateOwnedSecretBases(
     while i < SECRET_BASES_COUNT {
         if (*friendsBasesA.at(i)).secretBaseId != 0 {
             (*friendsBasesA.at(i)).set_battledOwnerToday(0);
-            if ClearDuplicateOwnedSecretBase(friendsBasesA.at(i), friendsBasesB, i) == 0 {
-                ClearDuplicateOwnedSecretBase(friendsBasesA.at(i), friendsBasesC, i);
+            if ClearDuplicateOwnedSecretBase((friendsBasesA.at(i)).r(), friendsBasesB, i) == 0 {
+                ClearDuplicateOwnedSecretBase((friendsBasesA.at(i)).r(), friendsBasesC, i);
             }
         }
         i += 1;
@@ -1676,89 +1771,97 @@ unsafe fn ClearDuplicateOwnedSecretBases(
     for i in 0..SECRET_BASES_COUNT {
         if (*friendsBasesB.at(i)).secretBaseId != 0 {
             (*friendsBasesB.at(i)).set_battledOwnerToday(0);
-            ClearDuplicateOwnedSecretBase(friendsBasesB.at(i), friendsBasesC, i);
+            ClearDuplicateOwnedSecretBase((friendsBasesB.at(i)).r(), friendsBasesC, i);
         }
         if (*friendsBasesC.at(i)).secretBaseId != 0 {
             (*friendsBasesC.at(i)).set_battledOwnerToday(0);
         }
     }
 }
-unsafe fn TrySaveRegisteredDuplicate(base: *mut SecretBase, version: u32, language: u32) {
-    if (*base).toRegister() == TRUE {
+fn TrySaveRegisteredDuplicate(
+    base: &crate::global::Global<SecretBase>,
+    version: u32,
+    language: u32,
+) {
+    if crate::gl!(base.toRegister()) == TRUE {
         TrySaveFriendsSecretBase(base, version, language);
-        ClearSecretBase(base);
+        ClearSecretBase(crate::global::Loan::to(base));
     }
 }
-unsafe fn TrySaveRegisteredDuplicates(mixers: *mut SecretBaseRecordMixer) {
+fn TrySaveRegisteredDuplicates(mixers: crate::global::Loan<'_, SecretBaseRecordMixer>) {
     for i in 0..(SECRET_BASES_COUNT as u16) {
         TrySaveRegisteredDuplicate(
-            (*mixers).secretBases.at(i),
+            ((*mixers).secretBases.at(i)).r(),
             (*mixers).version,
             (*mixers).language,
         );
         TrySaveRegisteredDuplicate(
-            (*mixers.at(1)).secretBases.at(i),
+            ((*mixers.at(1)).secretBases.at(i)).r(),
             (*mixers.at(1)).version,
             (*mixers.at(1)).language,
         );
         TrySaveRegisteredDuplicate(
-            (*mixers.at(2)).secretBases.at(i),
+            ((*mixers.at(2)).secretBases.at(i)).r(),
             (*mixers.at(2)).version,
             (*mixers.at(2)).language,
         );
     }
 }
-unsafe fn SaveRecordMixBases(mixers: *mut SecretBaseRecordMixer) {
+fn SaveRecordMixBases(mixers: crate::global::Loan<'_, SecretBaseRecordMixer>) {
     DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(
         (*mixers).secretBases,
         (*mixers.at(1)).secretBases,
         (*mixers.at(2)).secretBases,
     );
     ClearDuplicateOwnedSecretBases(
-        (*crate::gl!(gSaveBlock1Ptr)).secretBases.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).secretBases[0])),
         (*mixers).secretBases,
         (*mixers.at(1)).secretBases,
         (*mixers.at(2)).secretBases,
     );
     TrySaveRegisteredDuplicates(mixers);
-    TrySaveFriendsSecretBase((*mixers).secretBases, (*mixers).version, (*mixers).language);
     TrySaveFriendsSecretBase(
-        (*mixers.at(1)).secretBases,
+        ((*mixers).secretBases).r(),
+        (*mixers).version,
+        (*mixers).language,
+    );
+    TrySaveFriendsSecretBase(
+        ((*mixers.at(1)).secretBases).r(),
         (*mixers.at(1)).version,
         (*mixers.at(1)).language,
     );
     TrySaveFriendsSecretBase(
-        (*mixers.at(2)).secretBases,
+        ((*mixers.at(2)).secretBases).r(),
         (*mixers.at(2)).version,
         (*mixers.at(2)).language,
     );
-    TrySaveFriendsSecretBases(mixers, REGISTERED);
-    TrySaveFriendsSecretBases(mixers.at(1), REGISTERED);
-    TrySaveFriendsSecretBases(mixers.at(2), REGISTERED);
-    TrySaveFriendsSecretBases(mixers, UNREGISTERED);
-    TrySaveFriendsSecretBases(mixers.at(1), UNREGISTERED);
-    TrySaveFriendsSecretBases(mixers.at(2), UNREGISTERED);
+    TrySaveFriendsSecretBases(mixers.r(), REGISTERED);
+    TrySaveFriendsSecretBases((mixers.at(1)).r(), REGISTERED);
+    TrySaveFriendsSecretBases((mixers.at(2)).r(), REGISTERED);
+    TrySaveFriendsSecretBases(mixers.r(), UNREGISTERED);
+    TrySaveFriendsSecretBases((mixers.at(1)).r(), UNREGISTERED);
+    TrySaveFriendsSecretBases((mixers.at(2)).r(), UNREGISTERED);
 }
-pub unsafe fn ReceiveSecretBasesData(secretBases: *mut c_void, recordSize: u32, linkIdx: u8) {
+pub fn ReceiveSecretBasesData(secretBases: crate::global::Link<u8>, recordSize: u32, linkIdx: u8) {
     let mut mixers: CArray<SecretBaseRecordMixer, 3> = zeroed();
     let mut i: u16 = 0;
     if FlagGet(FLAG_RECEIVED_SECRET_POWER) != 0 {
         match GetLinkPlayerCount() {
             2 => {
                 memset(
-                    (secretBases as *mut u8).at(2 * recordSize) as *mut c_void as *mut u8,
+                    secretBases.cast::<u8>().at(2 * recordSize).cast(),
                     0,
                     recordSize,
                 );
                 memset(
-                    (secretBases as *mut u8).at(3 * recordSize) as *mut c_void as *mut u8,
+                    secretBases.cast::<u8>().at(3 * recordSize).cast(),
                     0,
                     recordSize,
                 );
             }
             3 => {
                 memset(
-                    (secretBases as *mut u8).at(3 * recordSize) as *mut c_void as *mut u8,
+                    secretBases.cast::<u8>().at(3 * recordSize).cast(),
                     0,
                     recordSize,
                 );
@@ -1767,86 +1870,79 @@ pub unsafe fn ReceiveSecretBasesData(secretBases: *mut c_void, recordSize: u32, 
         }
         match linkIdx {
             0 => {
-                mixers[0].secretBases =
-                    (secretBases as *mut u8).at(recordSize) as *mut c_void as *mut SecretBase;
+                mixers[0].secretBases = secretBases.cast::<u8>().at(recordSize).cast();
                 mixers[0].version = crate::gl!(gLinkPlayers[1].version) as u32 & 0xFF;
                 mixers[0].language = crate::gl!(gLinkPlayers[1].language) as u32;
-                mixers[1].secretBases =
-                    (secretBases as *mut u8).at(2 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[1].secretBases = secretBases.cast::<u8>().at(2 * recordSize).cast();
                 mixers[1].version = crate::gl!(gLinkPlayers[2].version) as u32 & 0xFF;
                 mixers[1].language = crate::gl!(gLinkPlayers[2].language) as u32;
-                mixers[2].secretBases =
-                    (secretBases as *mut u8).at(3 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[2].secretBases = secretBases.cast::<u8>().at(3 * recordSize).cast();
                 mixers[2].version = crate::gl!(gLinkPlayers[3].version) as u32 & 0xFF;
                 mixers[2].language = crate::gl!(gLinkPlayers[3].language) as u32;
             }
             1 => {
-                mixers[0].secretBases =
-                    (secretBases as *mut u8).at(2 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[0].secretBases = secretBases.cast::<u8>().at(2 * recordSize).cast();
                 mixers[0].version = crate::gl!(gLinkPlayers[2].version) as u32 & 0xFF;
                 mixers[0].language = crate::gl!(gLinkPlayers[2].language) as u32;
-                mixers[1].secretBases =
-                    (secretBases as *mut u8).at(3 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[1].secretBases = secretBases.cast::<u8>().at(3 * recordSize).cast();
                 mixers[1].version = crate::gl!(gLinkPlayers[3].version) as u32 & 0xFF;
                 mixers[1].language = crate::gl!(gLinkPlayers[3].language) as u32;
-                mixers[2].secretBases =
-                    (secretBases as *mut u8).at(0 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[2].secretBases = secretBases.cast::<u8>().at(0 * recordSize).cast();
                 mixers[2].version = crate::gl!(gLinkPlayers[0].version) as u32 & 0xFF;
                 mixers[2].language = crate::gl!(gLinkPlayers[0].language) as u32;
             }
             2 => {
-                mixers[0].secretBases =
-                    (secretBases as *mut u8).at(3 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[0].secretBases = secretBases.cast::<u8>().at(3 * recordSize).cast();
                 mixers[0].version = crate::gl!(gLinkPlayers[3].version) as u32 & 0xFF;
                 mixers[0].language = crate::gl!(gLinkPlayers[3].language) as u32;
-                mixers[1].secretBases =
-                    (secretBases as *mut u8).at(0 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[1].secretBases = secretBases.cast::<u8>().at(0 * recordSize).cast();
                 mixers[1].version = crate::gl!(gLinkPlayers[0].version) as u32 & 0xFF;
                 mixers[1].language = crate::gl!(gLinkPlayers[0].language) as u32;
-                mixers[2].secretBases =
-                    (secretBases as *mut u8).at(recordSize) as *mut c_void as *mut SecretBase;
+                mixers[2].secretBases = secretBases.cast::<u8>().at(recordSize).cast();
                 mixers[2].version = crate::gl!(gLinkPlayers[1].version) as u32 & 0xFF;
                 mixers[2].language = crate::gl!(gLinkPlayers[1].language) as u32;
             }
             3 => {
-                mixers[0].secretBases =
-                    (secretBases as *mut u8).at(0 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[0].secretBases = secretBases.cast::<u8>().at(0 * recordSize).cast();
                 mixers[0].version = crate::gl!(gLinkPlayers[0].version) as u32 & 0xFF;
                 mixers[0].language = crate::gl!(gLinkPlayers[0].language) as u32;
-                mixers[1].secretBases =
-                    (secretBases as *mut u8).at(recordSize) as *mut c_void as *mut SecretBase;
+                mixers[1].secretBases = secretBases.cast::<u8>().at(recordSize).cast();
                 mixers[1].version = crate::gl!(gLinkPlayers[1].version) as u32 & 0xFF;
                 mixers[1].language = crate::gl!(gLinkPlayers[1].language) as u32;
-                mixers[2].secretBases =
-                    (secretBases as *mut u8).at(2 * recordSize) as *mut c_void as *mut SecretBase;
+                mixers[2].secretBases = secretBases.cast::<u8>().at(2 * recordSize).cast();
                 mixers[2].version = crate::gl!(gLinkPlayers[2].version) as u32 & 0xFF;
                 mixers[2].language = crate::gl!(gLinkPlayers[2].language) as u32;
             }
             _ => {}
         }
-        SaveRecordMixBases(mixers.as_mut_ptr());
+        SaveRecordMixBases(crate::global::Loan::items(&mut mixers));
         i = 1;
         while i < SECRET_BASES_COUNT as u16 {
-            if (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].toRegister() == TRUE {
-                (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].set_registryStatus(REGISTERED);
-                (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].set_toRegister(FALSE);
+            if crate::gl!((crate::save_blocks::save1()).secretBases[i].toRegister()) == TRUE {
+                crate::gl!(
+                    (crate::save_blocks::save1()).secretBases[i].set_registryStatus(REGISTERED)
+                );
+                crate::gl!((crate::save_blocks::save1()).secretBases[i].set_toRegister(FALSE));
             }
             i += 1;
         }
         SortSecretBasesByRegistryStatus();
         for i in 1..(SECRET_BASES_COUNT as u16) {
-            if (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].registryStatus() == NEW {
-                (*crate::gl!(gSaveBlock1Ptr)).secretBases[i].set_registryStatus(UNREGISTERED);
+            if crate::gl!((crate::save_blocks::save1()).secretBases[i].registryStatus()) == NEW {
+                crate::gl!(
+                    (crate::save_blocks::save1()).secretBases[i].set_registryStatus(UNREGISTERED)
+                );
             }
         }
-        if (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].secretBaseId != 0
-            && (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived != 0xFFFF
+        if crate::gl!((crate::save_blocks::save1()).secretBases[0].secretBaseId) != 0
+            && crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived)
+                != 0xFFFF
         {
-            (*crate::gl!(gSaveBlock1Ptr)).secretBases[0].numSecretBasesReceived += 1;
+            crate::gl!((crate::save_blocks::save1()).secretBases[0].numSecretBasesReceived += 1);
         }
     }
 }
-pub unsafe fn ClearJapaneseSecretBases(bases: *mut SecretBase) {
+pub fn ClearJapaneseSecretBases(bases: crate::global::Loan<'_, SecretBase>) {
     for i in 0..(SECRET_BASES_COUNT as u32) {
         if (*bases.at(i)).language == LANGUAGE_JAPANESE {
             ClearSecretBase(bases.at(i));
@@ -1854,7 +1950,7 @@ pub unsafe fn ClearJapaneseSecretBases(bases: *mut SecretBase) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitSecretBaseVars() {
+pub fn InitSecretBaseVars() {
     VarSet(VAR_SECRET_BASE_STEP_COUNTER, 0);
     VarSet(VAR_SECRET_BASE_LAST_ITEM_USED, 0);
     VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, 0);
@@ -1866,7 +1962,7 @@ pub unsafe fn InitSecretBaseVars() {
     }
     sInFriendSecretBase.set(FALSE);
 }
-pub unsafe fn CheckLeftFriendsSecretBase() {
+pub fn CheckLeftFriendsSecretBase() {
     if VarGet(VAR_SECRET_BASE_IS_NOT_LOCAL) != 0
         && sInFriendSecretBase.get() == TRUE
         && CurMapIsSecretBase() == 0
@@ -1882,7 +1978,7 @@ pub unsafe fn CheckLeftFriendsSecretBase() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsDollDecor() {
+pub fn CheckInteractedWithFriendsDollDecor() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_HIGH_TV_FLAGS,
@@ -1891,7 +1987,7 @@ pub unsafe fn CheckInteractedWithFriendsDollDecor() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsCushionDecor() {
+pub fn CheckInteractedWithFriendsCushionDecor() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
@@ -1900,7 +1996,7 @@ pub unsafe fn CheckInteractedWithFriendsCushionDecor() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DeclinedSecretBaseBattle() {
+pub fn DeclinedSecretBaseBattle() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
@@ -1917,7 +2013,7 @@ pub unsafe fn DeclinedSecretBaseBattle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn WonSecretBaseBattle() {
+pub fn WonSecretBaseBattle() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
@@ -1934,7 +2030,7 @@ pub unsafe fn WonSecretBaseBattle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LostSecretBaseBattle() {
+pub fn LostSecretBaseBattle() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
@@ -1951,7 +2047,7 @@ pub unsafe fn LostSecretBaseBattle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DrewSecretBaseBattle() {
+pub fn DrewSecretBaseBattle() {
     if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
         VarSet(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
@@ -1968,10 +2064,13 @@ pub unsafe fn DrewSecretBaseBattle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsPosterDecor() {
+pub fn CheckInteractedWithFriendsPosterDecor() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         METATILE_SecretBase_PikaPoster_Left
         | METATILE_SecretBase_PikaPoster_Right
@@ -1999,10 +2098,13 @@ pub unsafe fn CheckInteractedWithFriendsPosterDecor() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsFurnitureBottom() {
+pub fn CheckInteractedWithFriendsFurnitureBottom() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         METATILE_SecretBase_GlassOrnament_Base1 | METATILE_SecretBase_GlassOrnament_Base2 => {
             if VarGet(VAR_CURRENT_SECRET_BASE) != 0 {
@@ -2097,10 +2199,13 @@ pub unsafe fn CheckInteractedWithFriendsFurnitureBottom() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsFurnitureMiddle() {
+pub fn CheckInteractedWithFriendsFurnitureMiddle() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         METATILE_SecretBase_HeavyDesk_TopMid
         | METATILE_SecretBase_RaggedDesk_TopMid
@@ -2124,10 +2229,13 @@ pub unsafe fn CheckInteractedWithFriendsFurnitureMiddle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsFurnitureTop() {
+pub fn CheckInteractedWithFriendsFurnitureTop() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         METATILE_SecretBase_HeavyDesk_TopLeft
         | METATILE_SecretBase_HeavyDesk_TopRight
@@ -2180,10 +2288,13 @@ pub unsafe fn CheckInteractedWithFriendsFurnitureTop() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CheckInteractedWithFriendsSandOrnament() {
+pub fn CheckInteractedWithFriendsSandOrnament() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match MapGridGetMetatileIdAt(x as i32, y as i32) {
         653 | METATILE_SecretBase_SandOrnament_Base2 if VarGet(VAR_CURRENT_SECRET_BASE) != 0 => {
             VarSet(

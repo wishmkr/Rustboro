@@ -3,86 +3,38 @@
 
 use crate::agb_main::main;
 use crate::consts::*;
-use crate::malloc::{InitHeap, gHeap};
+use crate::gpu_regs::ClearGpuRegBits;
+use crate::load_save::SetSaveBlocksPointers;
+use crate::m4a::SetPokemonCryStereo;
+use crate::new_game::ResetMenuAndMonGlobals;
+use crate::new_game::Sav2_ClearSetDefault;
+use crate::overworld::CB2_ContinueSavedGame;
+use crate::save::GetSaveBlocksPointersBaseOffset;
+use crate::save::LoadGameSave;
+use crate::save::Save_ResetSaveCounters;
 use crate::save::gSaveFileStatus;
 use crate::save_blocks::save_block2;
 
-const REG_IME: *mut u16 = 0x0400_0208 as *mut u16;
+const REG_IME: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0208 as usize);
 const RESET_EWRAM: u32 = 1 << 0;
 const DISPCNT_FORCED_BLANK: u16 = 1 << 7;
 const SAVE_NORMAL: u8 = 0;
 
 /// `RegisterRamReset` with this module's view of its types.
 #[inline]
-unsafe fn RegisterRamReset(a0: u32) {
-    unsafe {
-        crate::syscall::RegisterRamReset(a0);
-    }
-}
-/// `ClearGpuRegBits` with this module's view of its types.
-#[inline]
-unsafe fn ClearGpuRegBits(a0: u8, a1: u16) {
-    unsafe {
-        crate::gpu_regs::ClearGpuRegBits(a0, a1);
-    }
-}
-/// `GetSaveBlocksPointersBaseOffset` with this module's view of its types.
-#[inline]
-unsafe fn GetSaveBlocksPointersBaseOffset() -> u16 {
-    unsafe { crate::save::GetSaveBlocksPointersBaseOffset() }
-}
-/// `SetSaveBlocksPointers` with this module's view of its types.
-#[inline]
-unsafe fn SetSaveBlocksPointers(a0: u16) {
-    unsafe {
-        crate::load_save::SetSaveBlocksPointers(a0);
-    }
-}
-/// `ResetMenuAndMonGlobals` with this module's view of its types.
-#[inline]
-unsafe fn ResetMenuAndMonGlobals() {
-    unsafe {
-        crate::new_game::ResetMenuAndMonGlobals();
-    }
-}
-/// `Save_ResetSaveCounters` with this module's view of its types.
-#[inline]
-unsafe fn Save_ResetSaveCounters() {
+fn RegisterRamReset(a0: u32) {
     {
-        crate::save::Save_ResetSaveCounters();
-    }
-}
-/// `LoadGameSave` with this module's view of its types.
-#[inline]
-unsafe fn LoadGameSave(a0: u8) -> u8 {
-    unsafe { crate::save::LoadGameSave(a0) }
-}
-/// `Sav2_ClearSetDefault` with this module's view of its types.
-#[inline]
-unsafe fn Sav2_ClearSetDefault() {
-    unsafe {
-        crate::new_game::Sav2_ClearSetDefault();
-    }
-}
-/// `SetPokemonCryStereo` with this module's view of its types.
-#[inline]
-unsafe fn SetPokemonCryStereo(a0: u32) {
-    unsafe {
-        crate::m4a::SetPokemonCryStereo(a0);
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::syscall::RegisterRamReset(a0)
+        };
     }
 }
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: unsafe fn()) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `CB2_ContinueSavedGame` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ContinueSavedGame() {
-    unsafe {
-        crate::overworld::CB2_ContinueSavedGame();
+fn SetMainCallback2(a0: fn()) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 
@@ -107,7 +59,7 @@ pub fn reload_save() {
             Sav2_ClearSetDefault();
         }
         SetPokemonCryStereo(save_block2().optionsSound().into());
-        InitHeap((crate::gl!(&raw gHeap)).cast::<u8>(), HEAP_SIZE);
+        crate::malloc::InitHeap();
         SetMainCallback2(CB2_ContinueSavedGame);
     }
 }

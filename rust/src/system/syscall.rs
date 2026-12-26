@@ -184,3 +184,24 @@ mod host {
         loop {}
     }
 }
+
+/// The BIOS's square root, rounded down.
+#[inline(always)]
+pub fn sqrt(n: u32) -> u16 {
+    // SAFETY: works on its argument only.
+    unsafe { Sqrt(n) }
+}
+
+/// The BIOS's division; by zero it never returns, as in C.
+#[inline(always)]
+pub fn div(num: i32, denom: i32) -> i32 {
+    // SAFETY: works on its arguments only.
+    unsafe { Div(num, denom) }
+}
+
+/// Restarts the game.
+#[inline(always)]
+pub fn soft_reset(flags: u32) -> ! {
+    // SAFETY: nothing that ran before goes on after it.
+    unsafe { SoftReset(flags) }
+}

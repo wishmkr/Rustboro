@@ -14,9 +14,12 @@ pub struct DigitObjUtilTemplate {
     pub xDelta: u8,
     pub x: i16,
     pub y: i16,
-    pub spriteSheet: *mut SpriteSheet,
-    pub spritePal: *mut SpritePalette,
+    pub spriteSheet: crate::global::Link<SpriteSheet>,
+    pub spritePal: crate::global::Link<SpritePalette>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DigitObjUtilTemplate {}
 
 impl DigitObjUtilTemplate {
     #[inline(always)]
@@ -52,6 +55,9 @@ impl DigitObjUtilTemplate {
         self.bits_0 = (self.bits_0 & !(0x3 << 6)) | ((v as u8 & 0x3) << 6);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for DigitObjUtilTemplate {}
 
 unsafe impl Sync for DigitObjUtilTemplate {}
 

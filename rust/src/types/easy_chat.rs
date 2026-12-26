@@ -13,12 +13,15 @@ pub struct EasyChatScreenTemplate {
     pub numColumns: u8,
     pub numRows: u8,
     bits_3: u8,
-    pub titleText: *mut u8,
-    pub instructionsText1: *mut u8,
-    pub instructionsText2: *mut u8,
-    pub confirmText1: *mut u8,
-    pub confirmText2: *mut u8,
+    pub titleText: crate::global::Link<u8>,
+    pub instructionsText1: crate::global::Link<u8>,
+    pub instructionsText2: crate::global::Link<u8>,
+    pub confirmText1: crate::global::Link<u8>,
+    pub confirmText2: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatScreenTemplate {}
 
 impl EasyChatScreenTemplate {
     #[inline(always)]
@@ -38,6 +41,9 @@ impl EasyChatScreenTemplate {
         self.bits_3 = (self.bits_3 & !(0x1 << 7)) | ((v as u8 & 0x1) << 7);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for EasyChatScreenTemplate {}
 
 unsafe impl Sync for EasyChatScreenTemplate {}
 
@@ -66,10 +72,13 @@ pub struct EasyChatScreen {
     pub displayedPersonType: u8,
     pub unused: u8,
     pub quizTitle: CArray<u8, 32>,
-    pub titleText: *mut u8,
-    pub savedPhrase: *mut u16,
+    pub titleText: crate::global::Link<u8>,
+    pub savedPhrase: crate::global::Link<u16>,
     pub currentPhrase: CArray<u16, 9>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatScreen {}
 
 unsafe impl Sync for EasyChatScreen {}
 
@@ -90,19 +99,22 @@ pub struct EasyChatScreenControl {
     pub scrollOffset: u16,
     pub scrollDest: i32,
     pub scrollSpeed: i32,
-    pub mainCursorSprite: *mut Sprite,
-    pub rectangleCursorSpriteRight: *mut Sprite,
-    pub rectangleCursorSpriteLeft: *mut Sprite,
-    pub wordSelectCursorSprite: *mut Sprite,
-    pub buttonWindowSprite: *mut Sprite,
-    pub modeWindowSprite: *mut Sprite,
-    pub scrollIndicatorUpSprite: *mut Sprite,
-    pub scrollIndicatorDownSprite: *mut Sprite,
-    pub startButtonSprite: *mut Sprite,
-    pub selectButtonSprite: *mut Sprite,
+    pub mainCursorSprite: crate::global::Link<Sprite>,
+    pub rectangleCursorSpriteRight: crate::global::Link<Sprite>,
+    pub rectangleCursorSpriteLeft: crate::global::Link<Sprite>,
+    pub wordSelectCursorSprite: crate::global::Link<Sprite>,
+    pub buttonWindowSprite: crate::global::Link<Sprite>,
+    pub modeWindowSprite: crate::global::Link<Sprite>,
+    pub scrollIndicatorUpSprite: crate::global::Link<Sprite>,
+    pub scrollIndicatorDownSprite: crate::global::Link<Sprite>,
+    pub startButtonSprite: crate::global::Link<Sprite>,
+    pub selectButtonSprite: crate::global::Link<Sprite>,
     pub bg1TilemapBuffer: CArray<u16, 1024>,
     pub bg3TilemapBuffer: CArray<u16, 1024>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatScreenControl {}
 
 unsafe impl Sync for EasyChatScreenControl {}
 
@@ -115,6 +127,9 @@ pub struct EasyChatPhraseFrameDimensions {
     pub height: u8,
     pub footerId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatPhraseFrameDimensions {}
 
 impl EasyChatPhraseFrameDimensions {
     #[inline(always)]
@@ -135,16 +150,22 @@ impl EasyChatPhraseFrameDimensions {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for EasyChatPhraseFrameDimensions {}
+
 unsafe impl Sync for EasyChatPhraseFrameDimensions {}
 
 /// `struct EasyChatWordInfo`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct EasyChatWordInfo {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub alphabeticalOrder: i32,
     pub enabled: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatWordInfo {}
 
 unsafe impl Sync for EasyChatWordInfo {}
 
@@ -152,11 +173,28 @@ unsafe impl Sync for EasyChatWordInfo {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union EasyChatGroupWordData {
-    pub valueList: *mut u16,
-    pub words: *mut EasyChatWordInfo,
+    pub valueList: crate::global::Link<u16>,
+    pub words: crate::global::Link<EasyChatWordInfo>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatGroupWordData {}
+
 unsafe impl Sync for EasyChatGroupWordData {}
+
+#[allow(non_snake_case, dead_code)]
+impl EasyChatGroupWordData {
+    #[inline(always)]
+    pub fn valueList(&self) -> crate::global::Link<u16> {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { self.valueList }
+    }
+    #[inline(always)]
+    pub fn words(&self) -> crate::global::Link<EasyChatWordInfo> {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { self.words }
+    }
+}
 
 /// `struct EasyChatGroup`
 #[repr(C)]
@@ -166,6 +204,9 @@ pub struct EasyChatGroup {
     pub numWords: u16,
     pub numEnabledWords: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatGroup {}
 
 unsafe impl Sync for EasyChatGroup {}
 
@@ -182,15 +223,21 @@ pub struct EasyChatScreenWordData {
     pub numSelectedGroupWords: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatScreenWordData {}
+
 unsafe impl Sync for EasyChatScreenWordData {}
 
 /// `struct EasyChatWordsByLetter`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct EasyChatWordsByLetter {
-    pub words: *mut u16,
+    pub words: crate::global::Link<u16>,
     pub numWords: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EasyChatWordsByLetter {}
 
 unsafe impl Sync for EasyChatWordsByLetter {}
 

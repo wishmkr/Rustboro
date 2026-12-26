@@ -13,6 +13,9 @@ pub struct Coords8 {
     pub y: i8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Coords8 {}
+
 unsafe impl Sync for Coords8 {}
 
 /// `struct UCoords8`
@@ -22,6 +25,9 @@ pub struct UCoords8 {
     pub x: u8,
     pub y: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UCoords8 {}
 
 unsafe impl Sync for UCoords8 {}
 
@@ -33,6 +39,9 @@ pub struct Coords16 {
     pub y: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Coords16 {}
+
 unsafe impl Sync for Coords16 {}
 
 /// `struct UCoords16`
@@ -42,6 +51,9 @@ pub struct UCoords16 {
     pub x: u16,
     pub y: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UCoords16 {}
 
 unsafe impl Sync for UCoords16 {}
 
@@ -53,6 +65,9 @@ pub struct Coords32 {
     pub y: i32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Coords32 {}
+
 unsafe impl Sync for Coords32 {}
 
 /// `struct UCoords32`
@@ -62,6 +77,9 @@ pub struct UCoords32 {
     pub x: u32,
     pub y: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UCoords32 {}
 
 unsafe impl Sync for UCoords32 {}
 
@@ -74,6 +92,9 @@ pub struct Time {
     pub minutes: i8,
     pub seconds: i8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Time {}
 
 unsafe impl Sync for Time {}
 
@@ -92,6 +113,9 @@ pub struct Pokedex {
     pub seen: CArray<u8, 52>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokedex {}
+
 unsafe impl Sync for Pokedex {}
 
 /// `struct PokemonJumpRecords`
@@ -105,6 +129,9 @@ pub struct PokemonJumpRecords {
     pub unused2: u32,
     pub bestJumpScore: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonJumpRecords {}
 
 unsafe impl Sync for PokemonJumpRecords {}
 
@@ -125,6 +152,9 @@ pub struct BerryPickingResults {
     pub field_F: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BerryPickingResults {}
+
 unsafe impl Sync for BerryPickingResults {}
 
 /// `struct PyramidBag`
@@ -134,6 +164,9 @@ pub struct PyramidBag {
     pub itemId: CArray<CArray<u16, 10>, 2>,
     pub quantity: CArray<CArray<u8, 10>, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidBag {}
 
 unsafe impl Sync for PyramidBag {}
 
@@ -146,6 +179,9 @@ pub struct BerryCrush {
     pub unk: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BerryCrush {}
+
 unsafe impl Sync for BerryCrush {}
 
 /// `struct ApprenticeMon`
@@ -156,6 +192,9 @@ pub struct ApprenticeMon {
     pub moves: CArray<u16, 4>,
     pub item: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ApprenticeMon {}
 
 unsafe impl Sync for ApprenticeMon {}
 
@@ -173,6 +212,9 @@ pub struct Apprentice {
     pub language: u8,
     pub checksum: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Apprentice {}
 
 impl Apprentice {
     #[inline(always)]
@@ -192,6 +234,9 @@ impl Apprentice {
         self.bits_0 = (self.bits_0 & !(0x3 << 5)) | ((v as u8 & 0x3) << 5);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Apprentice {}
 
 unsafe impl Sync for Apprentice {}
 
@@ -216,6 +261,9 @@ pub struct BattleTowerPokemon {
     pub nickname: CArray<u8, 11>,
     pub friendship: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTowerPokemon {}
 
 impl BattleTowerPokemon {
     #[inline(always)]
@@ -284,6 +332,9 @@ impl BattleTowerPokemon {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleTowerPokemon {}
+
 unsafe impl Sync for BattleTowerPokemon {}
 
 /// `struct EmeraldBattleTowerRecord`
@@ -303,6 +354,9 @@ pub struct EmeraldBattleTowerRecord {
     pub checksum: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EmeraldBattleTowerRecord {}
+
 unsafe impl Sync for EmeraldBattleTowerRecord {}
 
 /// `struct BattleTowerInterview`
@@ -315,6 +369,9 @@ pub struct BattleTowerInterview {
     pub opponentMonNickname: CArray<u8, 11>,
     pub opponentLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTowerInterview {}
 
 unsafe impl Sync for BattleTowerInterview {}
 
@@ -334,6 +391,9 @@ pub struct BattleTowerEReaderTrainer {
     pub checksum: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTowerEReaderTrainer {}
+
 unsafe impl Sync for BattleTowerEReaderTrainer {}
 
 /// `struct DomeMonData`
@@ -344,6 +404,9 @@ pub struct DomeMonData {
     pub evs: CArray<u8, 6>,
     pub nature: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DomeMonData {}
 
 unsafe impl Sync for DomeMonData {}
 
@@ -357,6 +420,9 @@ pub struct RentalMon {
     pub abilityNum: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RentalMon {}
+
 unsafe impl Sync for RentalMon {}
 
 /// `struct BattleDomeTrainer`
@@ -365,6 +431,9 @@ unsafe impl Sync for RentalMon {}
 pub struct BattleDomeTrainer {
     bits_0: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleDomeTrainer {}
 
 impl BattleDomeTrainer {
     #[inline(always)]
@@ -400,6 +469,9 @@ impl BattleDomeTrainer {
         self.bits_0 = (self.bits_0 & !(0x7 << 13)) | ((v as u16 & 0x7) << 13);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleDomeTrainer {}
 
 unsafe impl Sync for BattleDomeTrainer {}
 
@@ -473,6 +545,9 @@ pub struct BattleFrontier {
     pub unused_EFB: u8,
     pub domePlayerPartyData: CArray<DomeMonData, 3>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleFrontier {}
 
 impl BattleFrontier {
     #[inline(always)]
@@ -605,6 +680,9 @@ impl BattleFrontier {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleFrontier {}
+
 unsafe impl Sync for BattleFrontier {}
 
 /// `struct ApprenticeQuestion`
@@ -614,6 +692,9 @@ pub struct ApprenticeQuestion {
     bits_0: u8,
     pub data: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ApprenticeQuestion {}
 
 impl ApprenticeQuestion {
     #[inline(always)]
@@ -650,6 +731,9 @@ impl ApprenticeQuestion {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ApprenticeQuestion {}
+
 unsafe impl Sync for ApprenticeQuestion {}
 
 /// `struct PlayersApprentice`
@@ -663,6 +747,9 @@ pub struct PlayersApprentice {
     pub speciesIds: CArray<u8, 3>,
     pub questions: CArray<ApprenticeQuestion, 9>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PlayersApprentice {}
 
 impl PlayersApprentice {
     #[inline(always)]
@@ -707,6 +794,9 @@ impl PlayersApprentice {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PlayersApprentice {}
+
 unsafe impl Sync for PlayersApprentice {}
 
 /// `struct RankingHall1P`
@@ -718,6 +808,9 @@ pub struct RankingHall1P {
     pub name: CArray<u8, 8>,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RankingHall1P {}
 
 unsafe impl Sync for RankingHall1P {}
 
@@ -732,6 +825,9 @@ pub struct RankingHall2P {
     pub name2: CArray<u8, 8>,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RankingHall2P {}
 
 unsafe impl Sync for RankingHall2P {}
 
@@ -766,6 +862,9 @@ pub struct SaveBlock2 {
     pub contestLinkResults: CArray<CArray<u16, 4>, 5>,
     pub frontier: BattleFrontier,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveBlock2 {}
 
 impl SaveBlock2 {
     #[inline(always)]
@@ -818,6 +917,9 @@ impl SaveBlock2 {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for SaveBlock2 {}
+
 unsafe impl Sync for SaveBlock2 {}
 
 /// `struct SecretBaseParty`
@@ -831,6 +933,9 @@ pub struct SecretBaseParty {
     pub levels: CArray<u8, 6>,
     pub EVs: CArray<u8, 6>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SecretBaseParty {}
 
 unsafe impl Sync for SecretBaseParty {}
 
@@ -850,6 +955,9 @@ pub struct SecretBase {
     pub decorationPositions: CArray<u8, 16>,
     pub party: SecretBaseParty,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SecretBase {}
 
 impl SecretBase {
     #[inline(always)]
@@ -886,6 +994,9 @@ impl SecretBase {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for SecretBase {}
+
 unsafe impl Sync for SecretBase {}
 
 /// `struct WarpData`
@@ -899,6 +1010,9 @@ pub struct WarpData {
     pub y: i16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WarpData {}
+
 unsafe impl Sync for WarpData {}
 
 /// `struct ItemSlot`
@@ -908,6 +1022,9 @@ pub struct ItemSlot {
     pub itemId: u16,
     pub quantity: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ItemSlot {}
 
 unsafe impl Sync for ItemSlot {}
 
@@ -923,6 +1040,9 @@ pub struct Pokeblock {
     pub sour: u8,
     pub feel: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokeblock {}
 
 unsafe impl Sync for Pokeblock {}
 
@@ -945,6 +1065,9 @@ pub struct Roamer {
     pub filler: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Roamer {}
+
 unsafe impl Sync for Roamer {}
 
 /// `struct RamScriptData`
@@ -958,6 +1081,9 @@ pub struct RamScriptData {
     pub script: CArray<u8, 995>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RamScriptData {}
+
 unsafe impl Sync for RamScriptData {}
 
 /// `struct RamScript`
@@ -967,6 +1093,9 @@ pub struct RamScript {
     pub checksum: u32,
     pub data: RamScriptData,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RamScript {}
 
 unsafe impl Sync for RamScript {}
 
@@ -978,6 +1107,9 @@ pub struct DewfordTrend {
     pub rand: u16,
     pub words: CArray<u16, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DewfordTrend {}
 
 impl DewfordTrend {
     #[inline(always)]
@@ -1006,6 +1138,9 @@ impl DewfordTrend {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for DewfordTrend {}
+
 unsafe impl Sync for DewfordTrend {}
 
 /// `struct MauvilleManCommon`
@@ -1014,6 +1149,9 @@ unsafe impl Sync for DewfordTrend {}
 pub struct MauvilleManCommon {
     pub id: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleManCommon {}
 
 unsafe impl Sync for MauvilleManCommon {}
 
@@ -1031,6 +1169,9 @@ pub struct MauvilleManBard {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleManBard {}
+
 unsafe impl Sync for MauvilleManBard {}
 
 /// `struct MauvilleManStoryteller`
@@ -1046,6 +1187,9 @@ pub struct MauvilleManStoryteller {
     pub language: CArray<u8, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleManStoryteller {}
+
 unsafe impl Sync for MauvilleManStoryteller {}
 
 /// `struct MauvilleManGiddy`
@@ -1060,6 +1204,9 @@ pub struct MauvilleManGiddy {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleManGiddy {}
+
 unsafe impl Sync for MauvilleManGiddy {}
 
 /// `struct MauvilleManHipster`
@@ -1070,6 +1217,9 @@ pub struct MauvilleManHipster {
     pub taughtWord: u8,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleManHipster {}
 
 unsafe impl Sync for MauvilleManHipster {}
 
@@ -1083,6 +1233,9 @@ pub struct MauvilleOldManTrader {
     pub alreadyTraded: u8,
     pub language: CArray<u8, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MauvilleOldManTrader {}
 
 unsafe impl Sync for MauvilleOldManTrader {}
 
@@ -1099,7 +1252,44 @@ pub union OldMan {
     pub filler: CArray<u8, 64>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for OldMan {}
+
 unsafe impl Sync for OldMan {}
+
+#[allow(non_snake_case, dead_code)]
+impl OldMan {
+    #[inline(always)]
+    pub fn common(&self) -> &MauvilleManCommon {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.common }
+    }
+    #[inline(always)]
+    pub fn bard(&self) -> &MauvilleManBard {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.bard }
+    }
+    #[inline(always)]
+    pub fn giddy(&self) -> &MauvilleManGiddy {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.giddy }
+    }
+    #[inline(always)]
+    pub fn hipster(&self) -> &MauvilleManHipster {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.hipster }
+    }
+    #[inline(always)]
+    pub fn trader(&self) -> &MauvilleOldManTrader {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.trader }
+    }
+    #[inline(always)]
+    pub fn storyteller(&self) -> &MauvilleManStoryteller {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.storyteller }
+    }
+}
 
 /// `struct LinkBattleRecord`
 #[repr(C, align(4))]
@@ -1112,6 +1302,9 @@ pub struct LinkBattleRecord {
     pub draws: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkBattleRecord {}
+
 unsafe impl Sync for LinkBattleRecord {}
 
 /// `struct LinkBattleRecords`
@@ -1121,6 +1314,9 @@ pub struct LinkBattleRecords {
     pub entries: CArray<LinkBattleRecord, 5>,
     pub languages: CArray<u8, 5>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkBattleRecords {}
 
 unsafe impl Sync for LinkBattleRecords {}
 
@@ -1134,6 +1330,9 @@ pub struct RecordMixingGiftData {
     pub filler4: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RecordMixingGiftData {}
+
 unsafe impl Sync for RecordMixingGiftData {}
 
 /// `struct RecordMixingGift`
@@ -1143,6 +1342,9 @@ pub struct RecordMixingGift {
     pub checksum: i32,
     pub data: RecordMixingGiftData,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RecordMixingGift {}
 
 unsafe impl Sync for RecordMixingGift {}
 
@@ -1159,6 +1361,9 @@ pub struct ContestWinner {
     pub contestRank: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestWinner {}
+
 unsafe impl Sync for ContestWinner {}
 
 /// `struct Mail`
@@ -1172,6 +1377,9 @@ pub struct Mail {
     pub itemId: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Mail {}
+
 unsafe impl Sync for Mail {}
 
 /// `struct DaycareMail`
@@ -1183,6 +1391,9 @@ pub struct DaycareMail {
     pub monName: CArray<u8, 11>,
     bits_55: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DaycareMail {}
 
 impl DaycareMail {
     #[inline(always)]
@@ -1203,6 +1414,9 @@ impl DaycareMail {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for DaycareMail {}
+
 unsafe impl Sync for DaycareMail {}
 
 /// `struct DaycareMon`
@@ -1214,6 +1428,9 @@ pub struct DaycareMon {
     pub steps: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DaycareMon {}
+
 unsafe impl Sync for DaycareMon {}
 
 /// `struct DayCare`
@@ -1224,6 +1441,9 @@ pub struct DayCare {
     pub offspringPersonality: u32,
     pub stepCounter: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DayCare {}
 
 unsafe impl Sync for DayCare {}
 
@@ -1245,6 +1465,9 @@ pub struct LilycoveLadyQuiz {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LilycoveLadyQuiz {}
+
 unsafe impl Sync for LilycoveLadyQuiz {}
 
 /// `struct LilycoveLadyFavor`
@@ -1262,6 +1485,9 @@ pub struct LilycoveLadyFavor {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LilycoveLadyFavor {}
+
 unsafe impl Sync for LilycoveLadyFavor {}
 
 /// `struct LilycoveLadyContest`
@@ -1278,6 +1504,9 @@ pub struct LilycoveLadyContest {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LilycoveLadyContest {}
+
 unsafe impl Sync for LilycoveLadyContest {}
 
 /// `LilycoveLady`
@@ -1291,7 +1520,34 @@ pub union LilycoveLady {
     pub filler: CArray<u8, 64>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LilycoveLady {}
+
 unsafe impl Sync for LilycoveLady {}
+
+#[allow(non_snake_case, dead_code)]
+impl LilycoveLady {
+    #[inline(always)]
+    pub fn quiz(&self) -> &LilycoveLadyQuiz {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.quiz }
+    }
+    #[inline(always)]
+    pub fn favor(&self) -> &LilycoveLadyFavor {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.favor }
+    }
+    #[inline(always)]
+    pub fn contest(&self) -> &LilycoveLadyContest {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.contest }
+    }
+    #[inline(always)]
+    pub fn id(&self) -> &u8 {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.id }
+    }
+}
 
 /// `struct WaldaPhrase`
 #[repr(C, align(4))]
@@ -1304,6 +1560,9 @@ pub struct WaldaPhrase {
     pub patternUnlocked: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WaldaPhrase {}
+
 unsafe impl Sync for WaldaPhrase {}
 
 /// `struct TrainerNameRecord`
@@ -1313,6 +1572,9 @@ pub struct TrainerNameRecord {
     pub trainerId: u32,
     pub trainerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerNameRecord {}
 
 unsafe impl Sync for TrainerNameRecord {}
 
@@ -1326,6 +1588,9 @@ pub struct TrainerHillSave {
     pub unused: u8,
     bits_10: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerHillSave {}
 
 impl TrainerHillSave {
     #[inline(always)]
@@ -1386,6 +1651,9 @@ impl TrainerHillSave {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TrainerHillSave {}
+
 unsafe impl Sync for TrainerHillSave {}
 
 /// `struct WonderNewsMetadata`
@@ -1395,6 +1663,9 @@ pub struct WonderNewsMetadata {
     bits_0: u8,
     pub berry: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WonderNewsMetadata {}
 
 impl WonderNewsMetadata {
     #[inline(always)]
@@ -1423,6 +1694,9 @@ impl WonderNewsMetadata {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for WonderNewsMetadata {}
+
 unsafe impl Sync for WonderNewsMetadata {}
 
 /// `struct WonderNews`
@@ -1435,6 +1709,9 @@ pub struct WonderNews {
     pub titleText: CArray<u8, 40>,
     pub bodyText: CArray<CArray<u8, 40>, 10>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WonderNews {}
 
 unsafe impl Sync for WonderNews {}
 
@@ -1453,6 +1730,9 @@ pub struct WonderCard {
     pub footerLine1Text: CArray<u8, 40>,
     pub footerLine2Text: CArray<u8, 40>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WonderCard {}
 
 impl WonderCard {
     #[inline(always)]
@@ -1481,6 +1761,9 @@ impl WonderCard {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for WonderCard {}
+
 unsafe impl Sync for WonderCard {}
 
 /// `struct WonderCardMetadata`
@@ -1493,6 +1776,9 @@ pub struct WonderCardMetadata {
     pub iconSpecies: u16,
     pub stampData: CArray<CArray<u16, 7>, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WonderCardMetadata {}
 
 unsafe impl Sync for WonderCardMetadata {}
 
@@ -1511,6 +1797,9 @@ pub struct MysteryGiftSave {
     pub trainerIds: CArray<CArray<u32, 5>, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftSave {}
+
 unsafe impl Sync for MysteryGiftSave {}
 
 /// `struct ExternalEventData`
@@ -1524,6 +1813,9 @@ pub struct ExternalEventData {
     bits_12: [u8; 3],
     pub unknownExternalDataFields4: CArray<u8, 5>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ExternalEventData {}
 
 impl ExternalEventData {
     #[inline(always)]
@@ -1592,6 +1884,9 @@ impl ExternalEventData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ExternalEventData {}
+
 unsafe impl Sync for ExternalEventData {}
 
 /// `struct ExternalEventFlags`
@@ -1621,6 +1916,9 @@ pub struct ExternalEventFlags {
     pub unknownFlag20: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ExternalEventFlags {}
+
 impl ExternalEventFlags {
     #[inline(always)]
     pub fn usedBoxRS(&self) -> u8 {
@@ -1639,6 +1937,9 @@ impl ExternalEventFlags {
         self.bits_0 = (self.bits_0 & !(0x3 << 1)) | ((v as u8 & 0x3) << 1);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ExternalEventFlags {}
 
 unsafe impl Sync for ExternalEventFlags {}
 
@@ -1735,6 +2036,9 @@ pub struct SaveBlock1 {
     pub waldaPhrase: WaldaPhrase,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveBlock1 {}
+
 unsafe impl Sync for SaveBlock1 {}
 
 /// `struct MapPosition`
@@ -1745,6 +2049,9 @@ pub struct MapPosition {
     pub y: i16,
     pub elevation: i8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapPosition {}
 
 unsafe impl Sync for MapPosition {}
 

@@ -28,6 +28,8 @@ use crate::battle_setup::gPartnerTrainerId;
 use crate::bg::SetBgAttribute;
 use crate::bg::{LoadBgTilemap, LoadBgTiles};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -41,31 +43,27 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
 const tEnvironment: usize = 1;
 // Data tables (translate with cdata.py): sBattleIntroSlideFuncs
 
-static sBattleIntroSlideFuncs: Table<CArray<Option<unsafe fn(u8)>, 10>> =
+static sBattleIntroSlideFuncs: Table<CArray<Option<fn(u8)>, 10>> =
     Table((&raw const crate::data::battle_intro::sBattleIntroSlideFuncs).cast());
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn HandleIntroSlide(mut environment: u8) {
+pub fn HandleIntroSlide(mut environment: u8) {
     let mut taskId: u8 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_INGAME_PARTNER != 0
         && gPartnerTrainerId.get() != TRAINER_STEVEN_PARTNER
@@ -91,7 +89,7 @@ pub unsafe fn HandleIntroSlide(mut environment: u8) {
     task_set(taskId, 5, 0);
     task_set(taskId, 6, 0);
 }
-unsafe fn BattleIntroSlideEnd(taskId: u8) {
+fn BattleIntroSlideEnd(taskId: u8) {
     DestroyTask(taskId);
     gBattle_BG1_X.set(0);
     gBattle_BG1_Y.set(0);
@@ -103,7 +101,7 @@ unsafe fn BattleIntroSlideEnd(taskId: u8) {
     SetGpuReg(REG_OFFSET_WININ, 16191);
     SetGpuReg(REG_OFFSET_WINOUT, 16191);
 }
-pub(crate) unsafe fn BattleIntroSlide1(taskId: u8) {
+pub(crate) fn BattleIntroSlide1(taskId: u8) {
     let mut i: i32 = 0;
     gBattle_BG1_X.set(gBattle_BG1_X.get() + (6));
     match task_get(taskId, tState) {
@@ -157,40 +155,41 @@ pub(crate) unsafe fn BattleIntroSlide1(taskId: u8) {
             }
             i = 0;
             while i < 80 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = task_get(taskId, 2) as u16;
                 i += 1;
             }
             while i < DISPLAY_HEIGHT as i32 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = (task_get(taskId, 2) as u16).wrapping_neg();
                 i += 1;
             }
             if task_get(taskId, 2) == 0 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .state = 3;
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         CpuSet(
-                            &raw mut tmp as *mut c_void,
-                            0x600e000_usize as *mut c_void,
+                            crate::global::Loan::of(&mut tmp).cast(),
+                            crate::global::Link::<u8>::vram(0x600e000),
                             0x5000200,
                         );
                     }
@@ -207,7 +206,7 @@ pub(crate) unsafe fn BattleIntroSlide1(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn BattleIntroSlide2(taskId: u8) {
+pub(crate) fn BattleIntroSlide2(taskId: u8) {
     let mut i: i32 = 0;
     match task_get(taskId, tEnvironment) {
         2 | 4 => {
@@ -290,40 +289,41 @@ pub(crate) unsafe fn BattleIntroSlide2(taskId: u8) {
             }
             i = 0;
             while i < 80 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = task_get(taskId, 2) as u16;
                 i += 1;
             }
             while i < DISPLAY_HEIGHT as i32 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = (task_get(taskId, 2) as u16).wrapping_neg();
                 i += 1;
             }
             if task_get(taskId, 2) == 0 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .state = 3;
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         CpuSet(
-                            &raw mut tmp as *mut c_void,
-                            0x600e000_usize as *mut c_void,
+                            crate::global::Loan::of(&mut tmp).cast(),
+                            crate::global::Link::<u8>::vram(0x600e000),
                             0x5000200,
                         );
                     }
@@ -343,7 +343,7 @@ pub(crate) unsafe fn BattleIntroSlide2(taskId: u8) {
         SetGpuReg(REG_OFFSET_BLDALPHA, task_get(taskId, 4) as u16);
     }
 }
-pub(crate) unsafe fn BattleIntroSlide3(taskId: u8) {
+pub(crate) fn BattleIntroSlide3(taskId: u8) {
     let mut i: i32 = 0;
     gBattle_BG1_X.set(gBattle_BG1_X.get() + (8));
     match task_get(taskId, tState) {
@@ -402,40 +402,41 @@ pub(crate) unsafe fn BattleIntroSlide3(taskId: u8) {
             }
             i = 0;
             while i < 80 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = task_get(taskId, 2) as u16;
                 i += 1;
             }
             while i < DISPLAY_HEIGHT as i32 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = (task_get(taskId, 2) as u16).wrapping_neg();
                 i += 1;
             }
             if task_get(taskId, 2) == 0 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .state = 3;
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         CpuSet(
-                            &raw mut tmp as *mut c_void,
-                            0x600e000_usize as *mut c_void,
+                            crate::global::Loan::of(&mut tmp).cast(),
+                            crate::global::Link::<u8>::vram(0x600e000),
                             0x5000200,
                         );
                     }
@@ -455,7 +456,7 @@ pub(crate) unsafe fn BattleIntroSlide3(taskId: u8) {
         SetGpuReg(REG_OFFSET_BLDALPHA, task_get(taskId, 4) as u16);
     }
 }
-pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
+pub(crate) fn BattleIntroSlideLink(taskId: u8) {
     let mut i: i32 = 0;
     if task_get(taskId, tState) > 1 && task_get(taskId, 4) == 0 {
         let var0: u16 = gBattle_BG1_X.get() & 0x8000;
@@ -466,10 +467,10 @@ pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        0x600e000_usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(0x600e000),
                         0x5000200,
                     );
                 }
@@ -477,10 +478,10 @@ pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        0x600f000_usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(0x600f000),
                         0x5000200,
                     );
                 }
@@ -500,16 +501,24 @@ pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
             }) == 0
             {
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V]
-                    .oam
-                    .set_objMode(ST_OAM_OBJ_WINDOW);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V]
-                    .callback = Some(SpriteCB_VsLetterInit);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                    .oam
-                    .set_objMode(ST_OAM_OBJ_WINDOW);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                    .callback = Some(SpriteCB_VsLetterInit);
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)]
+                        .oam
+                        .set_objMode(ST_OAM_OBJ_WINDOW)
+                );
+                crate::gl!(
+                    (&gSprites)[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)].callback =
+                        Some(SpriteCB_VsLetterInit)
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)]
+                        .oam
+                        .set_objMode(ST_OAM_OBJ_WINDOW)
+                );
+                crate::gl!(
+                    (&gSprites)[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)].callback =
+                        Some(SpriteCB_VsLetterInit)
+                );
                 SetGpuReg(REG_OFFSET_WININ, 63);
                 SetGpuReg(REG_OFFSET_WINOUT, 16134);
             }
@@ -532,31 +541,32 @@ pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
             }
             i = 0;
             while i < 80 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = task_get(taskId, 2) as u16;
                 i += 1;
             }
             while i < DISPLAY_HEIGHT as i32 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffectRegBuffers;),
+                )
+                .cast::<CArray<CArray<u16, 960>, 2>>())[(*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .srcBuffer][i] = (task_get(taskId, 2) as u16).wrapping_neg();
                 i += 1;
             }
             if task_get(taskId, 2) == 0 {
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
+                (*crate::global::Loan::to(
+                    crate::gl!(&@at crate::scanline_effect::gScanlineEffect;),
+                )
+                .cast::<ScanlineEffect>())
                 .state = 3;
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
                 SetBgAttribute(1, BG_ATTR_CHARBASEINDEX, 0);
@@ -571,7 +581,7 @@ pub(crate) unsafe fn BattleIntroSlideLink(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn BattleIntroSlidePartner(taskId: u8) {
+pub(crate) fn BattleIntroSlidePartner(taskId: u8) {
     match task_get(taskId, tState) {
         0 => {
             task_set(taskId, 2, 1);
@@ -636,10 +646,10 @@ pub(crate) unsafe fn BattleIntroSlidePartner(taskId: u8) {
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         CpuSet(
-                            &raw mut tmp as *mut c_void,
-                            0x600e000_usize as *mut c_void,
+                            crate::global::Loan::of(&mut tmp).cast(),
+                            crate::global::Link::<u8>::vram(0x600e000),
                             0x5000800,
                         );
                     }
@@ -649,10 +659,7 @@ pub(crate) unsafe fn BattleIntroSlidePartner(taskId: u8) {
                 SetBgAttribute(2, BG_ATTR_CHARBASEINDEX, 0);
                 SetGpuReg(REG_OFFSET_BG1CNT, 39936);
                 SetGpuReg(REG_OFFSET_BG2CNT, 24064);
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
-                .state = 3;
+                crate::gl!(@at crate::scanline_effect::gScanlineEffect;.state = 3);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
         }
@@ -662,35 +669,37 @@ pub(crate) unsafe fn BattleIntroSlidePartner(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn DrawBattlerOnBg(
+pub fn DrawBattlerOnBg(
     bgId: i32,
     x: u8,
     y: u8,
     battlerPosition: u8,
     paletteId: u8,
-    tiles: *mut u8,
-    tilemap: *mut u16,
+    tiles: crate::global::Link<u8>,
+    tilemap: crate::global::Link<u16>,
     tilesOffset: u16,
 ) {
     let battler: u8 = GetBattlerAtPosition(battlerPosition);
     let mut offset: i32 = tilesOffset as i32;
     CpuSet(
-        ((*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[battlerPosition] as *mut u8)
-            .at(BG_SCREEN_SIZE as i32 * crate::gl!(gBattleMonForms[battler]) as i32)
-            as *mut c_void,
-        tiles as *mut c_void,
+        {
+            crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[battlerPosition])
+                .at(BG_SCREEN_SIZE as i32 * crate::gl!(gBattleMonForms[battler]) as i32)
+                .cast()
+        },
+        tiles.cast(),
         1024,
     );
-    LoadBgTiles(bgId as u8, tiles as *mut c_void, 0x1000, tilesOffset);
+    LoadBgTiles(bgId as u8, tiles.rom().cast(), 0x1000, tilesOffset);
     for i in (y as i32)..(y as i32 + 8) {
         for j in (x as i32)..(x as i32 + 8) {
             *tilemap.at(i * 32 + j) = offset as u16 | (paletteId as u16) << 12;
             offset += 1;
         }
     }
-    LoadBgTilemap(bgId as u8, tilemap as *mut c_void, BG_SCREEN_SIZE as u16, 0);
+    LoadBgTilemap(bgId as u8, tilemap.rom().cast(), BG_SCREEN_SIZE as u16, 0);
 }
-unsafe fn DrawBattlerOnBgDMA(
+fn DrawBattlerOnBgDMA(
     x: u8,
     y: u8,
     battlerPosition: u8,
@@ -703,19 +712,17 @@ unsafe fn DrawBattlerOnBgDMA(
     {
         {
             {
-                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                volatile_write(
-                    dmaRegs,
-                    ((*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[battlerPosition] as *mut u8)
-                        .at(BG_SCREEN_SIZE as i32 * arg3 as i32) as *mut c_void
-                        as usize as u32,
+                let dmaRegs: crate::global::Loan<'_, u32> =
+                    crate::global::Link::<u32>::io(67109076_);
+                dmaRegs.write_volatile(
+                    (crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[battlerPosition])
+                        .at(BG_SCREEN_SIZE as i32 * arg3 as i32))
+                    .addr() as u32,
                 );
-                volatile_write(
-                    dmaRegs.at(1),
-                    (0x6000000_usize as *mut c_void as *mut u8).at(arg5) as *mut c_void as usize
-                        as u32,
-                );
-                volatile_write(dmaRegs.at(2), 0x80000400);
+                (dmaRegs.at(1))
+                    .write_volatile((0x6000000_usize as *mut c_void as *mut u8).at(arg5)
+                        as *mut c_void as usize as u32);
+                dmaRegs.at(2).write_volatile(0x80000400);
                 let _ = (dmaRegs.at(2)).read_volatile();
             }
         }
@@ -723,7 +730,7 @@ unsafe fn DrawBattlerOnBgDMA(
     let mut offset: i32 = (arg5 >> 5) as i32 - ((arg7 as i32) << 9);
     for i in (y as i32)..(y as i32 + 8) {
         for j in (x as i32)..(x as i32 + 8) {
-            *(BG_VRAM as usize as *mut u16)
+            *crate::global::Link::<u16>::video(BG_VRAM as usize)
                 .at(i * 32)
                 .at(j + ((arg6 as i32) << 10)) = offset as u16 | (paletteId as u16) << 12;
             offset += 1;

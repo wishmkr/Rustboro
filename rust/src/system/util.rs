@@ -1,7 +1,9 @@
+#![allow(dangerous_implicit_autorefs)]
+
 use crate::ffi::{
-    CpuSet, CreateSprite, DISPLAY_HEIGHT, DISPLAY_WIDTH, SPRITE_CALLBACK_OFFSET, SPRITE_FLAGS_BYTE,
-    SPRITE_INVISIBLE_BIT, SpriteCallback, SpriteCallbackDummy, SpriteTemplate, gDummyOamData,
-    gDummySpriteAffineAnimTable, gDummySpriteAnimTable, rgb, rgb_blue, rgb_green, rgb_red, sprite,
+    CpuSet, CreateSprite, DISPLAY_HEIGHT, DISPLAY_WIDTH, SpriteCallback, SpriteCallbackDummy,
+    SpriteTemplate, gDummyOamData, gDummySpriteAffineAnimTable, gDummySpriteAnimTable, rgb,
+    rgb_blue, rgb_green, rgb_red,
 };
 use crate::incbin;
 use core::ffi::c_int;
@@ -10,13 +12,16 @@ const CPU_SET_32BIT: u32 = 0x0400_0000;
 
 /// `CpuCopy32(src, dest, size)`
 #[inline]
-unsafe fn cpu_copy32(src: *const u8, dest: *mut u8, size: u32) {
-    unsafe {
-        CpuSet(
-            src.cast(),
-            dest.cast(),
-            CPU_SET_32BIT | (size / 4 & 0x1f_ffff),
-        )
+fn cpu_copy32(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            CpuSet(
+                src.as_ptr().cast(),
+                dest.ptr().cast(),
+                CPU_SET_32BIT | (size / 4 & 0x1f_ffff),
+            )
+        }
     };
 }
 
@@ -38,9 +43,16 @@ incbin!(
 
 /// `BgAffineSet` with this module's view of its types.
 #[inline]
-unsafe fn BgAffineSet(a0: *const BgAffineSrcData, a1: *mut u8, a2: i32) {
-    unsafe {
-        crate::syscall::BgAffineSet(a0 as _, a1 as _, a2);
+fn BgAffineSet(
+    a0: crate::global::View<'_, BgAffineSrcData>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::syscall::BgAffineSet(a0.as_ptr() as _, a1.ptr() as _, a2)
+        };
     }
 }
 
@@ -73,46 +85,53 @@ pub struct BgAffineSrcData {
     pub alpha: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgAffineSrcData {}
+
 #[unsafe(no_mangle)]
-pub unsafe fn CreateInvisibleSpriteWithCallback(callback: SpriteCallback) -> u8 {
-    let sprite_id = unsafe {
+pub fn CreateInvisibleSpriteWithCallback(callback: SpriteCallback) -> u8 {
+    let sprite_id = {
         CreateSprite(
-            &raw const INVISIBLE_SPRITE_TEMPLATE,
+            crate::global::Rom::of(&INVISIBLE_SPRITE_TEMPLATE).cast(),
             (DISPLAY_WIDTH + 8) as i16,
             (DISPLAY_HEIGHT + 8) as i16,
             14,
         )
     };
 
-    let slot = unsafe { sprite(sprite_id as usize) };
-    let flags = unsafe { slot.add(SPRITE_FLAGS_BYTE) };
-    unsafe { flags.write_volatile(flags.read_volatile() | SPRITE_INVISIBLE_BIT) };
-    unsafe {
-        slot.add(SPRITE_CALLBACK_OFFSET)
-            .cast::<SpriteCallback>()
-            .write(callback)
-    };
+    let sprite = crate::gl!(&@at crate::sprite::gSprites; [sprite_id]);
+    crate::gl!(sprite.set_invisible(1));
+    crate::gl!(sprite.callback = Some(callback));
 
     sprite_id
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StoreWordInTwoHalfwords(halfwords: *mut u16, word: u32) {
-    unsafe { halfwords.write(word as u16) };
-    unsafe { halfwords.add(1).write((word >> 16) as u16) };
+pub fn StoreWordInTwoHalfwords(mut halfwords: crate::global::Loan<'_, u16>, word: u32) {
+    {
+        *halfwords = word as u16
+    };
+    {
+        *halfwords.at(1) = (word >> 16) as u16
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadWordFromTwoHalfwords(halfwords: *mut u16, word: *mut u32) {
+pub fn LoadWordFromTwoHalfwords(
+    halfwords: crate::global::Loan<'_, u16>,
+    mut word: crate::global::Loan<'_, u32>,
+) {
     // The high half is read back signed, matching the original cast.
-    let low = u32::from(unsafe { halfwords.read() });
-    let high = (i32::from(unsafe { halfwords.add(1).read() } as i16) << 16) as u32;
-    unsafe { word.write(low | high) };
+    let low = u32::from(*halfwords);
+    let high = (i32::from({ *halfwords.at(1) } as i16) << 16) as u32;
+    {
+        *word = low | high
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetBgAffineStruct(
-    src: *mut BgAffineSrcData,
+pub fn SetBgAffineStruct(
+    src: &crate::global::Global<BgAffineSrcData>,
     tex_x: u32,
     tex_y: u32,
     scr_x: i16,
@@ -121,20 +140,18 @@ pub unsafe fn SetBgAffineStruct(
     sy: i16,
     alpha: u16,
 ) {
-    unsafe {
-        (&raw mut (*src).tex_x).write(tex_x);
-        (&raw mut (*src).tex_y).write(tex_y);
-        (&raw mut (*src).scr_x).write(scr_x);
-        (&raw mut (*src).scr_y).write(scr_y);
-        (&raw mut (*src).sx).write(sx);
-        (&raw mut (*src).sy).write(sy);
-        (&raw mut (*src).alpha).write(alpha);
-    }
+    crate::global::Loan::to(crate::gl!(&src.tex_x)).write(tex_x);
+    crate::global::Loan::to(crate::gl!(&src.tex_y)).write(tex_y);
+    crate::global::Loan::to(crate::gl!(&src.scr_x)).write(scr_x);
+    crate::global::Loan::to(crate::gl!(&src.scr_y)).write(scr_y);
+    crate::global::Loan::to(crate::gl!(&src.sx)).write(sx);
+    crate::global::Loan::to(crate::gl!(&src.sy)).write(sy);
+    crate::global::Loan::to(crate::gl!(&src.alpha)).write(alpha);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DoBgAffineSet(
-    dest: *mut u8,
+pub fn DoBgAffineSet(
+    dest: crate::global::Loan<'_, u8>,
     tex_x: u32,
     tex_y: u32,
     scr_x: i16,
@@ -152,17 +169,37 @@ pub unsafe fn DoBgAffineSet(
         sy: 0,
         alpha: 0,
     };
-    unsafe { SetBgAffineStruct(&raw mut src, tex_x, tex_y, scr_x, scr_y, sx, sy, alpha) };
-    unsafe { BgAffineSet(&raw const src, dest, 1) };
+    {
+        SetBgAffineStruct(
+            crate::global::lend(&mut src),
+            tex_x,
+            tex_y,
+            scr_x,
+            scr_y,
+            sx,
+            sy,
+            alpha,
+        )
+    };
+    {
+        BgAffineSet(
+            {
+                /* SAFETY: a local, which `BgAffineSet` doesn't keep. */
+                crate::global::Loan::of(&mut src).rom()
+            },
+            dest,
+            1,
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopySpriteTiles(
+pub fn CopySpriteTiles(
     shape: u8,
     size: u8,
-    tiles: *mut u8,
-    tilemap: *mut u16,
-    output: *mut u8,
+    tiles: crate::global::Loan<'_, u8>,
+    tilemap: crate::global::Loan<'_, u16>,
+    output: crate::global::Loan<'_, u8>,
 ) {
     let dimensions = SPRITE_DIMENSIONS[(shape & 3).min(2) as usize][(size & 3) as usize];
     let width = dimensions[0] as usize;
@@ -179,16 +216,18 @@ pub unsafe fn CopySpriteTiles(
     while y < height {
         let mut x = 0usize;
         while x < width {
-            let entry = unsafe { tilemap.read() };
+            let entry = { *tilemap };
             let tile = (entry & 0x3ff) as usize * 32;
 
             match entry & 0xc00 {
-                0 => unsafe { cpu_copy32(tiles.add(tile), output, 32) },
+                0 => cpu_copy32(tiles.add(tile).rom(), output, 32),
                 0x800 => {
                     // Vertical flip only: copy the eight rows backwards.
                     let mut i = 0usize;
                     while i < 8 {
-                        unsafe { cpu_copy32(tiles.add(tile + (7 - i) * 4), output.add(i * 4), 4) };
+                        {
+                            cpu_copy32(tiles.add(tile + (7 - i) * 4).rom(), output.at(i * 4), 4)
+                        };
                         i += 1;
                     }
                 }
@@ -199,7 +238,7 @@ pub unsafe fn CopySpriteTiles(
                         let mut j = 0usize;
                         while j < 4 {
                             let row = i * 4;
-                            let byte = unsafe { tiles.add(tile + row + j).read() };
+                            let byte = { *tiles.at(tile + row + j) };
                             xflip.0[row + (3 - j)] = ((byte & 0xf) << 4) | (byte >> 4);
                             j += 1;
                         }
@@ -209,28 +248,44 @@ pub unsafe fn CopySpriteTiles(
                     if entry & 0x800 != 0 {
                         let mut i = 0usize;
                         while i < 8 {
-                            unsafe {
-                                cpu_copy32(xflip.0.as_ptr().add((7 - i) * 4), output.add(i * 4), 4)
+                            {
+                                cpu_copy32(
+                                    unsafe {
+                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                        crate::global::Rom::new(xflip.0.as_ptr().add((7 - i) * 4))
+                                    },
+                                    output.at(i * 4),
+                                    4,
+                                )
                             };
                             i += 1;
                         }
                     } else {
-                        unsafe { cpu_copy32(xflip.0.as_ptr(), output, 32) };
+                        {
+                            cpu_copy32(
+                                {
+                                    /* SAFETY: a local, which `cpu_copy32` doesn't keep. */
+                                    crate::global::Loan::items(&mut xflip.0).rom()
+                                },
+                                output,
+                                32,
+                            )
+                        };
                     }
                 }
             }
 
-            tilemap = unsafe { tilemap.add(1) };
-            output = unsafe { output.add(32) };
+            tilemap = tilemap.at(1);
+            output = output.at(32);
             x += 1;
         }
-        tilemap = unsafe { tilemap.add(32 - width) };
+        tilemap = tilemap.at(32 - width);
         y += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CountTrailingZeroBits(value: u32) -> c_int {
+pub fn CountTrailingZeroBits(value: u32) -> c_int {
     let mut value = value;
     let mut i = 0i32;
     while i < 32 {
@@ -245,11 +300,11 @@ pub unsafe fn CountTrailingZeroBits(value: u32) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CalcCRC16(data: *const u8, length: i32) -> u16 {
+pub fn CalcCRC16(data: crate::global::View<'_, u8>, length: i32) -> u16 {
     let mut crc = 0x1121u16;
     let mut i = 0i32;
     while i < length {
-        crc ^= u16::from(unsafe { data.offset(i as isize).read() });
+        crc ^= u16::from(data.offset(i as isize).get());
         let mut j = 0;
         while j < 8 {
             crc = if crc & 1 != 0 {
@@ -265,12 +320,12 @@ pub unsafe fn CalcCRC16(data: *const u8, length: i32) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CalcCRC16WithTable(data: *const u8, length: u32) -> u16 {
+pub fn CalcCRC16WithTable(data: crate::global::View<'_, u8>, length: u32) -> u16 {
     let mut crc = 0x1121u16;
     let mut i = 0u32;
     while i < length {
         let byte = crc >> 8;
-        crc ^= u16::from(unsafe { data.add(i as usize).read() });
+        crc ^= u16::from(data.at(i as usize).get());
         crc = byte ^ CRC16_TABLE[(crc & 0xff) as usize];
         i += 1;
     }
@@ -278,18 +333,18 @@ pub unsafe fn CalcCRC16WithTable(data: *const u8, length: u32) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CalcByteArraySum(data: *const u8, length: u32) -> u32 {
+pub fn CalcByteArraySum(data: crate::global::View<'_, u8>, length: u32) -> u32 {
     let mut sum = 0u32;
     let mut i = 0u32;
     while i < length {
-        sum = sum.wrapping_add(u32::from(unsafe { data.add(i as usize).read() }));
+        sum = sum.wrapping_add(u32::from(data.at(i as usize).get()));
         i += 1;
     }
     sum
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlendPalette(pal_offset: u16, num_entries: u16, coeff: u8, blend_color: u16) {
+pub fn BlendPalette(pal_offset: u16, num_entries: u16, coeff: u8, blend_color: u16) {
     let target_r = rgb_red(blend_color);
     let target_g = rgb_green(blend_color);
     let target_b = rgb_blue(blend_color);
@@ -297,10 +352,9 @@ pub unsafe fn BlendPalette(pal_offset: u16, num_entries: u16, coeff: u8, blend_c
     let mut i = 0u16;
     while i < num_entries {
         let index = (i + pal_offset) as usize;
-        let color = unsafe {
-            (&raw const (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
+        let color = {
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;))
                 .cast::<[u16; crate::ffi::PLTT_BUFFER_SIZE]>()
-                .cast_mut()))
                 .cast::<u16>()
                 .add(index)
                 .read_volatile()
@@ -313,14 +367,11 @@ pub unsafe fn BlendPalette(pal_offset: u16, num_entries: u16, coeff: u8, blend_c
             g + (((target_g - g) * i32::from(coeff)) >> 4),
             b + (((target_b - b) * i32::from(coeff)) >> 4),
         );
-        unsafe {
-            (&raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-                .cast::<[u16; crate::ffi::PLTT_BUFFER_SIZE]>()
-                .cast_mut()))
-                .cast::<u16>()
-                .add(index)
-                .write_volatile(blended)
-        };
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;))
+            .cast::<[u16; crate::ffi::PLTT_BUFFER_SIZE]>()
+            .cast::<u16>()
+            .add(index)
+            .write_volatile(blended);
         i += 1;
     }
 }
@@ -369,11 +420,11 @@ mod tests {
 
     #[test]
     fn trailing_zero_count_matches_the_original_loop() {
-        assert_eq!(unsafe { CountTrailingZeroBits(1) }, 0);
-        assert_eq!(unsafe { CountTrailingZeroBits(2) }, 1);
-        assert_eq!(unsafe { CountTrailingZeroBits(0x8000_0000) }, 31);
+        assert_eq!({ CountTrailingZeroBits(1) }, 0);
+        assert_eq!({ CountTrailingZeroBits(2) }, 1);
+        assert_eq!({ CountTrailingZeroBits(0x8000_0000) }, 31);
         // The original returns 0 for a value with no set bits.
-        assert_eq!(unsafe { CountTrailingZeroBits(0) }, 0);
+        assert_eq!({ CountTrailingZeroBits(0) }, 0);
     }
 
     #[test]
@@ -389,13 +440,29 @@ mod tests {
 
     #[test]
     fn both_crc_implementations_agree() {
-        let data: [u8; 16] = [
+        let mut data: [u8; 16] = [
             0x00, 0x01, 0x02, 0x7f, 0x80, 0xff, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
             0x90, 0xa0,
         ];
         for length in 0..=data.len() {
-            let plain = unsafe { CalcCRC16(data.as_ptr(), length as i32) };
-            let tabled = unsafe { CalcCRC16WithTable(data.as_ptr(), length as u32) };
+            let plain = {
+                CalcCRC16(
+                    {
+                        /* SAFETY: a local, which `CalcCRC16` doesn't keep. */
+                        crate::global::Loan::items(&mut data).rom()
+                    },
+                    length as i32,
+                )
+            };
+            let tabled = {
+                CalcCRC16WithTable(
+                    {
+                        /* SAFETY: a local, which `CalcCRC16WithTable` doesn't keep. */
+                        crate::global::Loan::items(&mut data).rom()
+                    },
+                    length as u32,
+                )
+            };
             assert_eq!(plain, tabled, "length {length}");
         }
     }

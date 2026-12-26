@@ -18,6 +18,8 @@ use crate::agb_flash::{
     gFlashTimeoutFlag,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -26,8 +28,6 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): AgbLibFlashVersion sSetupInfos
 
@@ -35,55 +35,95 @@ static sSetupInfos: Table<CArray<*mut FlashSetupInfo, 3>> =
     Table((&raw const crate::data::agb_flash_1m::sSetupInfos).cast());
 
 #[unsafe(no_mangle)]
-pub unsafe fn IdentifyFlash() -> u16 {
-    volatile_write(
-        67109380_usize as *mut u16,
-        (67109380_usize as *mut u16).read_volatile() & 65532 | 3,
-    );
+pub fn IdentifyFlash() -> u16 {
+    crate::global::Link::<u16>::io(67109380_)
+        .write_volatile(crate::global::Link::<u16>::io(67109380_).read_volatile() & 65532 | 3);
     let flashId: u16 = ReadFlashId();
     let mut setupInfo: *mut *mut FlashSetupInfo = sSetupInfos.as_ptr().cast_mut();
     let mut result: u16 = 1;
     loop {
-        if (*(*setupInfo)).r#type.ids.separate.makerId == 0 {
+        if unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).r#type.ids.separate.makerId
+        } == 0
+        {
             break;
         }
-        if flashId == (*(*setupInfo)).r#type.ids.joined {
+        if flashId
+            == unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*(*setupInfo)).r#type.ids.joined
+            }
+        {
             result = 0;
             break;
         }
         setupInfo = setupInfo.at(1);
     }
-    crate::gl!(ProgramFlashByte = (*(*setupInfo)).programFlashByte);
-    crate::gl!(ProgramFlashSector = (*(*setupInfo)).programFlashSector);
-    crate::gl!(EraseFlashChip = (*(*setupInfo)).eraseFlashChip);
-    crate::gl!(EraseFlashSector = (*(*setupInfo)).eraseFlashSector);
-    crate::gl!(WaitForFlashWrite = (*(*setupInfo)).WaitForFlashWrite);
-    crate::gl!(gFlashMaxTime = (*(*setupInfo)).maxTime);
-    crate::gl!(gFlash = &raw mut (*(*setupInfo)).r#type);
+    crate::gl!(
+        ProgramFlashByte = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).programFlashByte
+        }
+    );
+    crate::gl!(
+        ProgramFlashSector = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).programFlashSector
+        }
+    );
+    crate::gl!(
+        EraseFlashChip = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).eraseFlashChip
+        }
+    );
+    crate::gl!(
+        EraseFlashSector = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).eraseFlashSector
+        }
+    );
+    crate::gl!(
+        WaitForFlashWrite = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).WaitForFlashWrite
+        }
+    );
+    crate::gl!(
+        gFlashMaxTime = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(*setupInfo)).maxTime.ptr()
+        }
+    );
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        gFlash.point_to(&raw mut (*(*setupInfo)).r#type)
+    };
     result
 }
-pub unsafe fn WaitForFlashWrite_Common(phase: u8, addr: *mut u8, lastData: u8) -> u16 {
+pub fn WaitForFlashWrite_Common(phase: u8, addr: *mut u8, lastData: u8) -> u16 {
     let mut result: u16 = 0;
     let mut status: u8 = 0;
     StartFlashTimer(phase);
     while ({
-        status = (*PollFlashStatus.as_ptr()).unwrap_unchecked()(addr);
+        status = PollFlashStatus.get().unwrap_or_else(|| crate::c::missing())(addr);
         status
     }) != lastData
     {
         if status as i32 & 0x20 != 0 {
-            if (*PollFlashStatus.as_ptr()).unwrap_unchecked()(addr) == lastData {
+            if PollFlashStatus.get().unwrap_or_else(|| crate::c::missing())(addr) == lastData {
                 break;
             }
-            volatile_write((0xE000000_usize as *mut u8).at(21845), 0xF0);
+            crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xF0);
             result = phase as u16 | 0xA000;
             break;
         }
         if gFlashTimeoutFlag.get() != 0 {
-            if (*PollFlashStatus.as_ptr()).unwrap_unchecked()(addr) == lastData {
+            if PollFlashStatus.get().unwrap_or_else(|| crate::c::missing())(addr) == lastData {
                 break;
             }
-            volatile_write((0xE000000_usize as *mut u8).at(21845), 0xF0);
+            crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xF0);
             result = phase as u16 | 0xC000;
             break;
         }

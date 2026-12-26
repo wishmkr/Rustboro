@@ -14,8 +14,8 @@ pub struct Berry {
     pub size: u16,
     pub maxYield: u8,
     pub minYield: u8,
-    pub description1: *mut u8,
-    pub description2: *mut u8,
+    pub description1: crate::global::Link<u8>,
+    pub description2: crate::global::Link<u8>,
     pub stageDuration: u8,
     pub spicy: u8,
     pub dry: u8,
@@ -24,6 +24,9 @@ pub struct Berry {
     pub sour: u8,
     pub smoothness: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Berry {}
 
 unsafe impl Sync for Berry {}
 
@@ -36,8 +39,8 @@ pub struct Berry2 {
     pub size: u16,
     pub maxYield: u8,
     pub minYield: u8,
-    pub description1: *mut u8,
-    pub description2: *mut u8,
+    pub description1: crate::global::Link<u8>,
+    pub description2: crate::global::Link<u8>,
     pub stageDuration: u8,
     pub spicy: u8,
     pub dry: u8,
@@ -46,6 +49,9 @@ pub struct Berry2 {
     pub sour: u8,
     pub smoothness: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Berry2 {}
 
 unsafe impl Sync for Berry2 {}
 
@@ -60,6 +66,9 @@ pub struct EnigmaBerry {
     pub checksum: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EnigmaBerry {}
+
 unsafe impl Sync for EnigmaBerry {}
 
 /// `struct BattleEnigmaBerry`
@@ -71,6 +80,9 @@ pub struct BattleEnigmaBerry {
     pub itemEffect: CArray<u8, 18>,
     pub holdEffectParam: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleEnigmaBerry {}
 
 unsafe impl Sync for BattleEnigmaBerry {}
 
@@ -84,6 +96,9 @@ pub struct BerryTree {
     pub berryYield: u8,
     bits_5: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BerryTree {}
 
 impl BerryTree {
     #[inline(always)]
@@ -143,6 +158,9 @@ impl BerryTree {
         self.bits_5 = (self.bits_5 & !(0x1 << 7)) | ((v as u8 & 0x1) << 7);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BerryTree {}
 
 unsafe impl Sync for BerryTree {}
 

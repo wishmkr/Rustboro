@@ -9,13 +9,16 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Task {
-    pub func: Option<unsafe fn(u8)>,
+    pub func: Option<fn(u8)>,
     pub isActive: u8,
     pub prev: u8,
     pub next: u8,
     pub priority: u8,
     pub data: CArray<i16, 16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Task {}
 
 unsafe impl Sync for Task {}
 

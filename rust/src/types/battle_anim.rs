@@ -9,13 +9,16 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleAnimBgData {
-    pub bgTiles: *mut u8,
-    pub bgTilemap: *mut u16,
+    pub bgTiles: crate::global::Link<u8>,
+    pub bgTilemap: crate::global::Link<u16>,
     pub paletteId: u8,
     pub bgId: u8,
     pub tilesOffset: u16,
     pub unused: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleAnimBgData {}
 
 unsafe impl Sync for BattleAnimBgData {}
 
@@ -23,10 +26,13 @@ unsafe impl Sync for BattleAnimBgData {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleAnimBackground {
-    pub image: *mut u32,
-    pub palette: *mut u32,
-    pub tilemap: *mut u32,
+    pub image: crate::global::Link<u32>,
+    pub palette: crate::global::Link<u32>,
+    pub tilemap: crate::global::Link<u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleAnimBackground {}
 
 unsafe impl Sync for BattleAnimBackground {}
 

@@ -24,13 +24,15 @@ use crate::bg::{
     IsDma3ManagerBusyWithBgCopy,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::dma3_manager::CheckForSpaceForDma3Request;
+use crate::dma3_manager::RequestDma3Fill;
 use crate::event_data::{FlagGet, IsNationalPokedexEnabled};
 use crate::fieldmap::gMapHeader;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu_helpers::{
     DisplayMessageAndContinueTask, GetLRKeysPressed, GetLRKeysPressedAndHeld,
 };
@@ -42,6 +44,7 @@ use crate::sound::PlaySE;
 use crate::string_util::gStringVar4;
 use crate::task::{DestroyTask, GetWordTaskArg, SetWordTaskArg};
 use crate::task::{task_get, task_set};
+use crate::text::AddTextPrinter;
 use crate::text::{
     DeactivateAllTextPrinters, GetFontAttribute, GetMenuCursorDimensionByFont, IsTextPrinterActive,
     RunTextPrinters,
@@ -49,6 +52,8 @@ use crate::text::{
 use crate::text_window::{LoadMessageBoxGfx, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FillWindowPixelRect,
     FreeAllWindowBuffers, GetWindowAttribute, PutWindowTilemap, RemoveWindow,
@@ -56,19 +61,12 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `BlitBitmapRectToWindow` with this module's view of its types.
 #[inline]
 fn BlitBitmapRectToWindow(
     a0: u8,
-    a1: *mut u8,
+    a1: crate::global::Loan<'_, u8>,
     a2: u16,
     a3: u16,
     a4: u16,
@@ -78,75 +76,70 @@ fn BlitBitmapRectToWindow(
     a8: u16,
     a9: u16,
 ) {
-    unsafe {
-        crate::window::BlitBitmapRectToWindow(a0, a1 as _, a2, a3, a4, a5, a6, a7, a8, a9);
-    }
+    crate::window::BlitBitmapRectToWindow(a0, a1.rom().cast(), a2, a3, a4, a5, a6, a7, a8, a9);
 }
 /// `BlitBitmapToWindow` with this module's view of its types.
 #[inline]
-fn BlitBitmapToWindow(a0: u8, a1: *mut u8, a2: u16, a3: u16, a4: u16, a5: u16) {
-    unsafe {
-        crate::window::BlitBitmapToWindow(a0, a1 as _, a2, a3, a4, a5);
-    }
+fn BlitBitmapToWindow(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16, a4: u16, a5: u16) {
+    crate::window::BlitBitmapToWindow(a0, a1.rom().cast(), a2, a3, a4, a5);
 }
 /// `CallWindowFunction` with this module's view of its types.
 #[inline]
-fn CallWindowFunction(a0: u8, a1: Option<unsafe fn(u8, u8, u8, u8, u8, u8)>) {
-    unsafe {
-        crate::window::CallWindowFunction(a0, core::mem::transmute(a1));
-    }
+fn CallWindowFunction(a0: u8, a1: Option<fn(u8, u8, u8, u8, u8, u8)>) {
+    crate::window::CallWindowFunction(a0, a1.unwrap_or_else(|| crate::c::missing()));
 }
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `LoadBgTilemap` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTilemap(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTilemap(a0, a1 as _, a2, a3) }
+fn LoadBgTilemap(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTilemap(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadBgTiles` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTiles(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTiles(a0, a1 as _, a2, a3) }
-}
-/// `RequestDma3Fill` with this module's view of its types.
-#[inline]
-unsafe fn RequestDma3Fill(a0: i32, a1: *mut c_void, a2: u16, a3: u8) -> i16 {
-    unsafe { crate::dma3_manager::RequestDma3Fill(a0, a1 as _, a2, a3) }
+fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTiles(a0, a1.rom().cast(), a2, a3)
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // Data tables (translate with cdata.py): gStandardMenuPalette sTextSpeedFrameDelays sStandardTextBox_WindowTemplates sYesNo_WindowTemplates sHofPC_TopBar_Pal sTextColors sMenuInfoIcons
 
@@ -168,6 +161,9 @@ pub struct Menu {
     pub APressMuted: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Menu {}
+
 unsafe impl Sync for Menu {}
 
 /// `struct MenuInfoIcon`
@@ -178,6 +174,9 @@ pub struct MenuInfoIcon {
     pub height: u8,
     pub offset: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MenuInfoIcon {}
 
 unsafe impl Sync for MenuInfoIcon {}
 
@@ -229,8 +228,7 @@ pub(crate) static sStartMenuWindowId: crate::global::Global<u8> = crate::global:
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMapNamePopupWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sMenu: crate::global::Global<Menu> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub(crate) static sMenu: crate::global::Global<Menu> = crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTileNum: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -243,95 +241,74 @@ pub(crate) static sHofPCTopBarWindowId: crate::global::Global<u8> = crate::globa
 pub(crate) static sFiller: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sScheduledBgCopiesToVram: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTempTileDataBufferIdx: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTempTileDataBuffer: crate::global::Global<CArray<*mut c_void, 32>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
-/// `AddTextPrinter` with this module's view of its types.
-#[inline]
-fn AddTextPrinter(
-    a0: *mut TextPrinterTemplate,
-    a1: u8,
-    a2: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
-) -> u16 {
-    unsafe { crate::text::AddTextPrinter(a0 as _, a1, core::mem::transmute(a2)) }
-}
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `GetBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn GetBgTilemapBuffer(a0: u8) -> *mut c_void {
-    unsafe { crate::bg::GetBgTilemapBuffer(a0) as *mut c_void }
+fn GetBgTilemapBuffer(a0: u8) -> crate::global::Link<u8> {
+    crate::bg::GetBgTilemapBuffer(a0).cast()
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
 pub fn InitStandardTextBoxWindows() {
-    InitWindows(sStandardTextBox_WindowTemplates.as_ptr().cast_mut());
+    InitWindows(crate::global::Rom::of(&sStandardTextBox_WindowTemplates[0]));
     sStartMenuWindowId.set(WINDOW_NONE);
     sMapNamePopupWindowId.set(WINDOW_NONE);
 }
-pub unsafe fn FreeAllOverworldWindowBuffers() {
+pub fn FreeAllOverworldWindowBuffers() {
     FreeAllWindowBuffers();
 }
-pub unsafe fn InitTextBoxGfxAndPrinters() {
+pub fn InitTextBoxGfxAndPrinters() {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     DeactivateAllTextPrinters();
     LoadMessageBoxAndBorderGfx();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn RunTextPrintersAndIsPrinter0Active() -> u16 {
+pub fn RunTextPrintersAndIsPrinter0Active() -> u16 {
     RunTextPrinters();
     IsTextPrinterActive(0)
 }
-pub unsafe fn AddTextPrinterParameterized2(
+pub fn AddTextPrinterParameterized2(
     windowId: u8,
     fontId: u8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
     speed: u8,
-    callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
     fgColor: u8,
     bgColor: u8,
     shadowColor: u8,
 ) -> u16 {
     let mut printer: TextPrinterTemplate = zeroed();
-    printer.currentChar = str;
+    printer.currentChar = str.rom();
     printer.windowId = windowId;
     printer.fontId = fontId;
     printer.x = 0;
@@ -344,23 +321,19 @@ pub unsafe fn AddTextPrinterParameterized2(
     printer.set_fgColor(fgColor);
     printer.set_bgColor(bgColor);
     printer.set_shadowColor(shadowColor);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_useAlternateDownArrow(0);
-    AddTextPrinter(&raw mut printer, speed, callback)
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_useAlternateDownArrow(0);
+    AddTextPrinter(&printer, speed, callback)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AddTextPrinterForMessage(allowSkippingDelayWithButtonPress: u8) {
-    let callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)> = None;
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
+pub fn AddTextPrinterForMessage(allowSkippingDelayWithButtonPress: u8) {
+    let callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)> = None;
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         GetPlayerTextSpeedDelay(),
         callback,
         TEXT_COLOR_DARK_GRAY,
@@ -368,15 +341,13 @@ pub unsafe fn AddTextPrinterForMessage(allowSkippingDelayWithButtonPress: u8) {
         TEXT_COLOR_LIGHT_GRAY,
     );
 }
-pub unsafe fn AddTextPrinterForMessage_2(allowSkippingDelayWithButtonPress: u8) {
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
+pub fn AddTextPrinterForMessage_2(allowSkippingDelayWithButtonPress: u8) {
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         GetPlayerTextSpeedDelay(),
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -384,18 +355,13 @@ pub unsafe fn AddTextPrinterForMessage_2(allowSkippingDelayWithButtonPress: u8) 
         TEXT_COLOR_LIGHT_GRAY,
     );
 }
-pub unsafe fn AddTextPrinterWithCustomSpeedForMessage(
-    allowSkippingDelayWithButtonPress: u8,
-    speed: u8,
-) {
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
+pub fn AddTextPrinterWithCustomSpeedForMessage(allowSkippingDelayWithButtonPress: u8, speed: u8) {
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(allowSkippingDelayWithButtonPress);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         speed,
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -404,12 +370,12 @@ pub unsafe fn AddTextPrinterWithCustomSpeedForMessage(
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LoadMessageBoxAndBorderGfx() {
+pub fn LoadMessageBoxAndBorderGfx() {
     LoadMessageBoxGfx(0, DLG_WINDOW_BASE_TILE_NUM, 240);
     LoadUserWindowBorderGfx(0, STD_WINDOW_BASE_TILE_NUM, 224);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DrawDialogueFrame(windowId: u8, copyToVram: u8) {
+pub fn DrawDialogueFrame(windowId: u8, copyToVram: u8) {
     CallWindowFunction(windowId, Some(WindowFunc_DrawDialogueFrame));
     FillWindowPixelBuffer(windowId, 17);
     PutWindowTilemap(windowId);
@@ -417,7 +383,7 @@ pub unsafe fn DrawDialogueFrame(windowId: u8, copyToVram: u8) {
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub unsafe fn DrawStdWindowFrame(windowId: u8, copyToVram: u8) {
+pub fn DrawStdWindowFrame(windowId: u8, copyToVram: u8) {
     CallWindowFunction(windowId, Some(WindowFunc_DrawStandardFrame));
     FillWindowPixelBuffer(windowId, 17);
     PutWindowTilemap(windowId);
@@ -426,7 +392,7 @@ pub unsafe fn DrawStdWindowFrame(windowId: u8, copyToVram: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearDialogWindowAndFrame(windowId: u8, copyToVram: u8) {
+pub fn ClearDialogWindowAndFrame(windowId: u8, copyToVram: u8) {
     CallWindowFunction(windowId, Some(WindowFunc_ClearDialogWindowAndFrame));
     FillWindowPixelBuffer(windowId, 17);
     ClearWindowTilemap(windowId);
@@ -435,7 +401,7 @@ pub unsafe fn ClearDialogWindowAndFrame(windowId: u8, copyToVram: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearStdWindowAndFrame(windowId: u8, copyToVram: u8) {
+pub fn ClearStdWindowAndFrame(windowId: u8, copyToVram: u8) {
     CallWindowFunction(windowId, Some(WindowFunc_ClearStdWindowAndFrame));
     FillWindowPixelBuffer(windowId, 17);
     ClearWindowTilemap(windowId);
@@ -443,7 +409,7 @@ pub unsafe fn ClearStdWindowAndFrame(windowId: u8, copyToVram: u8) {
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub(crate) unsafe fn WindowFunc_DrawStandardFrame(
+pub(crate) fn WindowFunc_DrawStandardFrame(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -526,7 +492,7 @@ pub(crate) unsafe fn WindowFunc_DrawStandardFrame(
         STD_WINDOW_PALETTE_NUM,
     );
 }
-pub(crate) unsafe fn WindowFunc_DrawDialogueFrame(
+pub(crate) fn WindowFunc_DrawDialogueFrame(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -652,7 +618,7 @@ pub(crate) unsafe fn WindowFunc_DrawDialogueFrame(
         DLG_WINDOW_PALETTE_NUM,
     );
 }
-pub(crate) unsafe fn WindowFunc_ClearStdWindowAndFrame(
+pub(crate) fn WindowFunc_ClearStdWindowAndFrame(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -670,7 +636,7 @@ pub(crate) unsafe fn WindowFunc_ClearStdWindowAndFrame(
         STD_WINDOW_PALETTE_NUM,
     );
 }
-pub(crate) unsafe fn WindowFunc_ClearDialogWindowAndFrame(
+pub(crate) fn WindowFunc_ClearDialogWindowAndFrame(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -688,7 +654,7 @@ pub(crate) unsafe fn WindowFunc_ClearDialogWindowAndFrame(
         STD_WINDOW_PALETTE_NUM,
     );
 }
-pub unsafe fn SetStandardWindowBorderStyle(windowId: u8, copyToVram: u8) {
+pub fn SetStandardWindowBorderStyle(windowId: u8, copyToVram: u8) {
     DrawStdFrameWithCustomTileAndPalette(
         windowId,
         copyToVram,
@@ -696,7 +662,7 @@ pub unsafe fn SetStandardWindowBorderStyle(windowId: u8, copyToVram: u8) {
         STD_WINDOW_PALETTE_NUM,
     );
 }
-pub unsafe fn LoadMessageBoxAndFrameGfx(windowId: u8, copyToVram: u8) {
+pub fn LoadMessageBoxAndFrameGfx(windowId: u8, copyToVram: u8) {
     LoadMessageBoxGfx(windowId, DLG_WINDOW_BASE_TILE_NUM, 240);
     DrawDialogFrameWithCustomTileAndPalette(
         windowId,
@@ -706,23 +672,23 @@ pub unsafe fn LoadMessageBoxAndFrameGfx(windowId: u8, copyToVram: u8) {
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Menu_LoadStdPal() {
+pub fn Menu_LoadStdPal() {
     LoadPalette(
-        gStandardMenuPalette.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Link::first(&*gStandardMenuPalette).cast(),
         224,
         20,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Menu_LoadStdPalAt(offset: u16) {
+pub fn Menu_LoadStdPalAt(offset: u16) {
     LoadPalette(
-        gStandardMenuPalette.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Link::first(&*gStandardMenuPalette).cast(),
         offset,
         20,
     );
 }
-fn Menu_GetStdPal() -> *mut u16 {
-    gStandardMenuPalette.as_ptr().cast_mut()
+fn Menu_GetStdPal() -> crate::global::Link<u16> {
+    crate::global::Link::first(&gStandardMenuPalette)
 }
 fn Menu_GetStdPalColor(mut colorNum: u8) -> u16 {
     if colorNum > 15 {
@@ -730,10 +696,10 @@ fn Menu_GetStdPalColor(mut colorNum: u8) -> u16 {
     }
     gStandardMenuPalette[colorNum]
 }
-pub unsafe fn DisplayItemMessageOnField(
+pub fn DisplayItemMessageOnField(
     taskId: u8,
-    string: *mut u8,
-    callback: Option<unsafe fn(u8)>,
+    string: crate::global::Loan<'_, u8>,
+    callback: Option<fn(u8)>,
 ) {
     LoadMessageBoxAndBorderGfx();
     DisplayMessageAndContinueTask(
@@ -744,56 +710,61 @@ pub unsafe fn DisplayItemMessageOnField(
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         string,
-        core::mem::transmute::<Option<unsafe fn(u8)>, *mut c_void>(callback),
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
+                )
+            }
+        },
     );
     CopyWindowToVram(0, COPYWIN_FULL);
 }
-pub unsafe fn DisplayYesNoMenuDefaultYes() {
+pub fn DisplayYesNoMenuDefaultYes() {
     CreateYesNoMenu(
-        (&raw const *sYesNo_WindowTemplates).cast_mut(),
+        crate::global::Rom::of(&*sYesNo_WindowTemplates).link().r(),
         STD_WINDOW_BASE_TILE_NUM,
         STD_WINDOW_PALETTE_NUM,
         0,
     );
 }
-pub unsafe fn DisplayYesNoMenuWithDefault(initialCursorPos: u8) {
+pub fn DisplayYesNoMenuWithDefault(initialCursorPos: u8) {
     CreateYesNoMenu(
-        (&raw const *sYesNo_WindowTemplates).cast_mut(),
+        crate::global::Rom::of(&*sYesNo_WindowTemplates).link().r(),
         STD_WINDOW_BASE_TILE_NUM,
         STD_WINDOW_PALETTE_NUM,
         initialCursorPos,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetPlayerTextSpeed() -> u32 {
-    if (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .forceMidTextSpeed()
+pub fn GetPlayerTextSpeed() -> u32 {
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .forceMidTextSpeed()
         != 0
     {
         return OPTIONS_TEXT_SPEED_MID as u32;
     }
-    (*crate::gl!(gSaveBlock2Ptr)).optionsTextSpeed() as u32
+    crate::gl!((crate::save_blocks::save2()).optionsTextSpeed()) as u32
 }
-pub unsafe fn GetPlayerTextSpeedDelay() -> u8 {
-    if (*crate::gl!(gSaveBlock2Ptr)).optionsTextSpeed() > OPTIONS_TEXT_SPEED_FAST {
-        (*crate::gl!(gSaveBlock2Ptr)).set_optionsTextSpeed(OPTIONS_TEXT_SPEED_MID);
+pub fn GetPlayerTextSpeedDelay() -> u8 {
+    if crate::gl!((crate::save_blocks::save2()).optionsTextSpeed()) > OPTIONS_TEXT_SPEED_FAST {
+        crate::gl!((crate::save_blocks::save2()).set_optionsTextSpeed(OPTIONS_TEXT_SPEED_MID));
     }
     let speed: u32 = GetPlayerTextSpeed();
     sTextSpeedFrameDelays[speed]
 }
-pub unsafe fn AddStartMenuWindow(numActions: u8) -> u8 {
+pub fn AddStartMenuWindow(numActions: u8) -> u8 {
     if sStartMenuWindowId.get() == WINDOW_NONE {
         sStartMenuWindowId
             .set(AddWindowParameterized(0, 22, 1, 7, numActions * 2 + 2, 15, 0x139) as u8);
     }
     sStartMenuWindowId.get()
 }
-pub unsafe fn GetStartMenuWindowId() -> u8 {
+pub fn GetStartMenuWindowId() -> u8 {
     sStartMenuWindowId.get()
 }
-pub unsafe fn RemoveStartMenuWindow() {
+pub fn RemoveStartMenuWindow() {
     if sStartMenuWindowId.get() != WINDOW_NONE {
         RemoveWindow(sStartMenuWindowId.get());
         sStartMenuWindowId.set(WINDOW_NONE);
@@ -806,7 +777,7 @@ fn GetStandardFrameBaseTileNum() -> u16 {
     STD_WINDOW_BASE_TILE_NUM
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AddMapNamePopUpWindow() -> u8 {
+pub fn AddMapNamePopUpWindow() -> u8 {
     if sMapNamePopupWindowId.get() == WINDOW_NONE {
         sMapNamePopupWindowId.set(AddWindowParameterized(0, 1, 1, 10, 3, 14, 0x107) as u8);
     }
@@ -817,24 +788,22 @@ pub fn GetMapNamePopUpWindowId() -> u8 {
     sMapNamePopupWindowId.get()
 }
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveMapNamePopUpWindow() {
+pub fn RemoveMapNamePopUpWindow() {
     if sMapNamePopupWindowId.get() != WINDOW_NONE {
         RemoveWindow(sMapNamePopupWindowId.get());
         sMapNamePopupWindowId.set(WINDOW_NONE);
     }
 }
-pub unsafe fn AddTextPrinterWithCallbackForMessage(
+pub fn AddTextPrinterWithCallbackForMessage(
     canSpeedUp: u8,
-    callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) {
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(canSpeedUp);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(canSpeedUp);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         GetPlayerTextSpeedDelay(),
         callback,
         TEXT_COLOR_DARK_GRAY,
@@ -842,13 +811,13 @@ pub unsafe fn AddTextPrinterWithCallbackForMessage(
         TEXT_COLOR_LIGHT_GRAY,
     );
 }
-pub unsafe fn EraseFieldMessageBox(copyToVram: u8) {
+pub fn EraseFieldMessageBox(copyToVram: u8) {
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 32, 17);
     if copyToVram == TRUE {
         CopyBgTilemapBufferToVram(0);
     }
 }
-pub unsafe fn DrawDialogFrameWithCustomTileAndPalette(
+pub fn DrawDialogFrameWithCustomTileAndPalette(
     windowId: u8,
     copyToVram: u8,
     tileNum: u16,
@@ -866,7 +835,7 @@ pub unsafe fn DrawDialogFrameWithCustomTileAndPalette(
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-unsafe fn DrawDialogFrameWithCustomTile(windowId: u8, copyToVram: u8, tileNum: u16) {
+fn DrawDialogFrameWithCustomTile(windowId: u8, copyToVram: u8, tileNum: u16) {
     sTileNum.set(tileNum);
     sPaletteNum.set(GetWindowAttribute(windowId, WINDOW_PALETTE_NUM) as u8);
     CallWindowFunction(
@@ -879,7 +848,7 @@ unsafe fn DrawDialogFrameWithCustomTile(windowId: u8, copyToVram: u8, tileNum: u
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub(crate) unsafe fn WindowFunc_DrawDialogFrameWithCustomTileAndPalette(
+pub(crate) fn WindowFunc_DrawDialogFrameWithCustomTileAndPalette(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -1005,7 +974,7 @@ pub(crate) unsafe fn WindowFunc_DrawDialogFrameWithCustomTileAndPalette(
         sPaletteNum.get(),
     );
 }
-pub unsafe fn ClearDialogWindowAndFrameToTransparent(windowId: u8, copyToVram: u8) {
+pub fn ClearDialogWindowAndFrameToTransparent(windowId: u8, copyToVram: u8) {
     CallWindowFunction(
         windowId,
         Some(WindowFunc_ClearDialogWindowAndFrameNullPalette),
@@ -1016,7 +985,7 @@ pub unsafe fn ClearDialogWindowAndFrameToTransparent(windowId: u8, copyToVram: u
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub(crate) unsafe fn WindowFunc_ClearDialogWindowAndFrameNullPalette(
+pub(crate) fn WindowFunc_ClearDialogWindowAndFrameNullPalette(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -1035,7 +1004,7 @@ pub(crate) unsafe fn WindowFunc_ClearDialogWindowAndFrameNullPalette(
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DrawStdFrameWithCustomTileAndPalette(
+pub fn DrawStdFrameWithCustomTileAndPalette(
     windowId: u8,
     copyToVram: u8,
     baseTileNum: u16,
@@ -1053,7 +1022,7 @@ pub unsafe fn DrawStdFrameWithCustomTileAndPalette(
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub unsafe fn DrawStdFrameWithCustomTile(windowId: u8, copyToVram: u8, baseTileNum: u16) {
+pub fn DrawStdFrameWithCustomTile(windowId: u8, copyToVram: u8, baseTileNum: u16) {
     sTileNum.set(baseTileNum);
     sPaletteNum.set(GetWindowAttribute(windowId, WINDOW_PALETTE_NUM) as u8);
     CallWindowFunction(
@@ -1066,7 +1035,7 @@ pub unsafe fn DrawStdFrameWithCustomTile(windowId: u8, copyToVram: u8, baseTileN
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub(crate) unsafe fn WindowFunc_DrawStdFrameWithCustomTileAndPalette(
+pub(crate) fn WindowFunc_DrawStdFrameWithCustomTileAndPalette(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -1148,7 +1117,7 @@ pub(crate) unsafe fn WindowFunc_DrawStdFrameWithCustomTileAndPalette(
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearStdWindowAndFrameToTransparent(windowId: u8, copyToVram: u8) {
+pub fn ClearStdWindowAndFrameToTransparent(windowId: u8, copyToVram: u8) {
     CallWindowFunction(
         windowId,
         Some(WindowFunc_ClearStdWindowAndFrameToTransparent),
@@ -1159,7 +1128,7 @@ pub unsafe fn ClearStdWindowAndFrameToTransparent(windowId: u8, copyToVram: u8) 
         CopyWindowToVram(windowId, COPYWIN_FULL);
     }
 }
-pub(crate) unsafe fn WindowFunc_ClearStdWindowAndFrameToTransparent(
+pub(crate) fn WindowFunc_ClearStdWindowAndFrameToTransparent(
     bg: u8,
     tilemapLeft: u8,
     tilemapTop: u8,
@@ -1177,15 +1146,9 @@ pub(crate) unsafe fn WindowFunc_ClearStdWindowAndFrameToTransparent(
         0,
     );
 }
-pub unsafe fn HofPCTopBar_AddWindow(
-    bg: u8,
-    xPos: u8,
-    yPos: u8,
-    mut palette: u8,
-    baseTile: u16,
-) -> u8 {
+pub fn HofPCTopBar_AddWindow(bg: u8, xPos: u8, yPos: u8, mut palette: u8, baseTile: u16) -> u8 {
     let mut window: WindowTemplate = zeroed();
-    memset(&raw mut window as *mut u8, 0, 8);
+    crate::c::fill(&mut window, 0, 8);
     if bg > 3 {
         window.bg = 0;
     } else {
@@ -1197,20 +1160,20 @@ pub unsafe fn HofPCTopBar_AddWindow(
     window.width = xPos;
     window.paletteNum = palette;
     window.baseBlock = baseTile;
-    sHofPCTopBarWindowId.set(AddWindow(&raw mut window) as u8);
+    sHofPCTopBarWindowId.set(AddWindow(&window) as u8);
     if palette > 15 {
         palette = 240;
     } else {
         palette *= 16;
     }
     LoadPalette(
-        sHofPC_TopBar_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sHofPC_TopBar_Pal).link().cast(),
         palette as u16,
         32,
     );
     sHofPCTopBarWindowId.get()
 }
-pub unsafe fn HofPCTopBar_Print(string: *mut u8, left: u8, copyToVram: u8) {
+pub fn HofPCTopBar_Print(string: crate::global::Link<u8>, left: u8, copyToVram: u8) {
     let mut width: u16 = 0;
     if sHofPCTopBarWindowId.get() != WINDOW_NONE {
         PutWindowTilemap(sHofPCTopBarWindowId.get());
@@ -1223,7 +1186,7 @@ pub unsafe fn HofPCTopBar_Print(string: *mut u8, left: u8, copyToVram: u8) {
                 - left
                 - width as u8,
             1,
-            sTextColors.as_ptr().cast_mut(),
+            crate::global::Link::first(&sTextColors),
             0,
             string,
         );
@@ -1232,9 +1195,9 @@ pub unsafe fn HofPCTopBar_Print(string: *mut u8, left: u8, copyToVram: u8) {
         }
     }
 }
-pub unsafe fn HofPCTopBar_PrintPair(
-    string: *mut u8,
-    string2: *mut u8,
+pub fn HofPCTopBar_PrintPair(
+    string: crate::global::Link<u8>,
+    string2: crate::global::Link<u8>,
     noBg: u8,
     left: u8,
     copyToVram: u8,
@@ -1262,7 +1225,7 @@ pub unsafe fn HofPCTopBar_PrintPair(
                     - left
                     - width as u8,
                 1,
-                color.as_mut_ptr(),
+                crate::global::Loan::items(&mut color),
                 0,
                 string2,
             );
@@ -1274,7 +1237,7 @@ pub unsafe fn HofPCTopBar_PrintPair(
             1,
             0,
             0,
-            color.as_mut_ptr(),
+            crate::global::Loan::items(&mut color),
             0,
             string,
         );
@@ -1283,18 +1246,18 @@ pub unsafe fn HofPCTopBar_PrintPair(
         }
     }
 }
-unsafe fn HofPCTopBar_CopyToVram() {
+fn HofPCTopBar_CopyToVram() {
     if sHofPCTopBarWindowId.get() != WINDOW_NONE {
         CopyWindowToVram(sHofPCTopBarWindowId.get(), COPYWIN_FULL);
     }
 }
-unsafe fn HofPCTopBar_Clear() {
+fn HofPCTopBar_Clear() {
     if sHofPCTopBarWindowId.get() != WINDOW_NONE {
         FillWindowPixelBuffer(sHofPCTopBarWindowId.get(), 255);
         CopyWindowToVram(sHofPCTopBarWindowId.get(), COPYWIN_FULL);
     }
 }
-pub unsafe fn HofPCTopBar_RemoveWindow() {
+pub fn HofPCTopBar_RemoveWindow() {
     if sHofPCTopBarWindowId.get() != WINDOW_NONE {
         FillWindowPixelBuffer(sHofPCTopBarWindowId.get(), 0);
         ClearWindowTilemap(sHofPCTopBarWindowId.get());
@@ -1303,7 +1266,7 @@ pub unsafe fn HofPCTopBar_RemoveWindow() {
         sHofPCTopBarWindowId.set(WINDOW_NONE);
     }
 }
-pub(crate) unsafe fn InitMenu(
+pub(crate) fn InitMenu(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1330,7 +1293,7 @@ pub(crate) unsafe fn InitMenu(
     Menu_MoveCursor(0);
     crate::gl!(sMenu.cursorPos) as u8
 }
-pub unsafe fn InitMenuNormal(
+pub fn InitMenuNormal(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1350,7 +1313,7 @@ pub unsafe fn InitMenuNormal(
         FALSE,
     )
 }
-unsafe fn InitMenuDefaultCursorHeight(
+fn InitMenuDefaultCursorHeight(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1369,7 +1332,7 @@ unsafe fn InitMenuDefaultCursorHeight(
         initialCursorPos,
     )
 }
-pub unsafe fn RedrawMenuCursor(oldPos: u8, newPos: u8) {
+pub fn RedrawMenuCursor(oldPos: u8, newPos: u8) {
     let width: u8 = GetMenuCursorDimensionByFont(crate::gl!(sMenu.fontId), 0);
     let height: u8 = GetMenuCursorDimensionByFont(crate::gl!(sMenu.fontId), 1);
     FillWindowPixelRect(
@@ -1383,16 +1346,14 @@ pub unsafe fn RedrawMenuCursor(oldPos: u8, newPos: u8) {
     AddTextPrinterParameterized(
         crate::gl!(sMenu.windowId),
         crate::gl!(sMenu.fontId),
-        (*(&raw const crate::data::strings::gText_SelectorArrow3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SelectorArrow3),
         crate::gl!(sMenu.left),
         crate::gl!(sMenu.optionHeight) * newPos + crate::gl!(sMenu.top),
         0,
         None,
     );
 }
-pub unsafe fn Menu_MoveCursor(cursorDelta: i8) -> u8 {
+pub fn Menu_MoveCursor(cursorDelta: i8) -> u8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     let newPos: i32 = crate::gl!(sMenu.cursorPos) as i32 + cursorDelta as i32;
     if newPos < crate::gl!(sMenu.minCursorPos) as i32 {
@@ -1405,7 +1366,7 @@ pub unsafe fn Menu_MoveCursor(cursorDelta: i8) -> u8 {
     RedrawMenuCursor(oldPos, crate::gl!(sMenu.cursorPos) as u8);
     crate::gl!(sMenu.cursorPos) as u8
 }
-pub unsafe fn Menu_MoveCursorNoWrapAround(cursorDelta: i8) -> u8 {
+pub fn Menu_MoveCursorNoWrapAround(cursorDelta: i8) -> u8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     let newPos: i32 = crate::gl!(sMenu.cursorPos) as i32 + cursorDelta as i32;
     if newPos < crate::gl!(sMenu.minCursorPos) as i32 {
@@ -1418,11 +1379,11 @@ pub unsafe fn Menu_MoveCursorNoWrapAround(cursorDelta: i8) -> u8 {
     RedrawMenuCursor(oldPos, crate::gl!(sMenu.cursorPos) as u8);
     crate::gl!(sMenu.cursorPos) as u8
 }
-pub unsafe fn Menu_GetCursorPos() -> u8 {
+pub fn Menu_GetCursorPos() -> u8 {
     crate::gl!(sMenu.cursorPos) as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Menu_ProcessInput() -> i8 {
+pub fn Menu_ProcessInput() -> i8 {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if crate::gl!(sMenu.APressMuted) == 0 {
             PlaySE(SE_SELECT);
@@ -1441,7 +1402,7 @@ pub unsafe fn Menu_ProcessInput() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn Menu_ProcessInputNoWrap() -> i8 {
+pub fn Menu_ProcessInputNoWrap() -> i8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if crate::gl!(sMenu.APressMuted) == 0 {
@@ -1463,7 +1424,7 @@ pub unsafe fn Menu_ProcessInputNoWrap() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn ProcessMenuInput_other() -> i8 {
+pub fn ProcessMenuInput_other() -> i8 {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if crate::gl!(sMenu.APressMuted) == 0 {
             PlaySE(SE_SELECT);
@@ -1482,7 +1443,7 @@ pub unsafe fn ProcessMenuInput_other() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn Menu_ProcessInputNoWrapAround_other() -> i8 {
+pub fn Menu_ProcessInputNoWrapAround_other() -> i8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if crate::gl!(sMenu.APressMuted) == 0 {
@@ -1504,14 +1465,14 @@ pub unsafe fn Menu_ProcessInputNoWrapAround_other() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn PrintMenuActionTextsAtPos(
+pub fn PrintMenuActionTextsAtPos(
     windowId: u8,
     fontId: u8,
     left: u8,
     top: u8,
     lineHeight: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
+    menuActions: crate::global::Loan<'_, MenuAction>,
 ) {
     for i in 0..itemCount {
         AddTextPrinterParameterized(
@@ -1526,14 +1487,14 @@ pub unsafe fn PrintMenuActionTextsAtPos(
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionTextsWithSpacing(
+fn PrintMenuActionTextsWithSpacing(
     windowId: u8,
     fontId: u8,
     left: u8,
     top: u8,
     lineHeight: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
+    menuActions: crate::global::Loan<'_, MenuAction>,
     letterSpacing: u8,
     lineSpacing: u8,
 ) {
@@ -1552,12 +1513,12 @@ unsafe fn PrintMenuActionTextsWithSpacing(
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionTextsAtTop(
+fn PrintMenuActionTextsAtTop(
     windowId: u8,
     fontId: u8,
     lineHeight: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
+    menuActions: &crate::global::Global<MenuAction>,
 ) {
     PrintMenuActionTextsAtPos(
         windowId,
@@ -1566,10 +1527,10 @@ unsafe fn PrintMenuActionTextsAtTop(
         1,
         lineHeight,
         itemCount,
-        menuActions,
+        crate::global::Loan::to(menuActions),
     );
 }
-pub unsafe fn PrintMenuActionTexts(
+pub fn PrintMenuActionTexts(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1577,8 +1538,8 @@ pub unsafe fn PrintMenuActionTexts(
     letterSpacing: u8,
     lineHeight: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: crate::global::Loan<'_, MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.windowId = windowId;
@@ -1592,20 +1553,20 @@ pub unsafe fn PrintMenuActionTexts(
     printer.x = left;
     printer.currentX = left;
     for i in 0..itemCount {
-        printer.currentChar = (*menuActions.at(*actionIds.at(i))).text;
+        printer.currentChar = ((*menuActions.at(*actionIds.at(i))).text).rom();
         printer.y = lineHeight * i + top;
         printer.currentY = printer.y;
-        AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+        AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionTextsAtTopById(
+fn PrintMenuActionTextsAtTopById(
     windowId: u8,
     fontId: u8,
     lineHeight: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: &crate::global::Global<MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     PrintMenuActionTexts(
         windowId,
@@ -1615,13 +1576,13 @@ unsafe fn PrintMenuActionTextsAtTopById(
         GetFontAttribute(fontId, FONTATTR_LETTER_SPACING),
         lineHeight,
         itemCount,
-        menuActions,
+        crate::global::Loan::to(menuActions),
         actionIds,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWindowTemplateFields(
-    template: *mut WindowTemplate,
+pub fn SetWindowTemplateFields(
+    template: &crate::global::Global<WindowTemplate>,
     bg: u8,
     left: u8,
     top: u8,
@@ -1630,15 +1591,15 @@ pub unsafe fn SetWindowTemplateFields(
     paletteNum: u8,
     baseBlock: u16,
 ) {
-    (*template).bg = bg;
-    (*template).tilemapLeft = left;
-    (*template).tilemapTop = top;
-    (*template).width = width;
-    (*template).height = height;
-    (*template).paletteNum = paletteNum;
-    (*template).baseBlock = baseBlock;
+    crate::gl!(template.bg = bg);
+    crate::gl!(template.tilemapLeft = left);
+    crate::gl!(template.tilemapTop = top);
+    crate::gl!(template.width = width);
+    crate::gl!(template.height = height);
+    crate::gl!(template.paletteNum = paletteNum);
+    crate::gl!(template.baseBlock = baseBlock);
 }
-pub unsafe fn CreateWindowTemplate(
+pub fn CreateWindowTemplate(
     bg: u8,
     left: u8,
     top: u8,
@@ -1649,7 +1610,7 @@ pub unsafe fn CreateWindowTemplate(
 ) -> WindowTemplate {
     let mut template: WindowTemplate = zeroed();
     SetWindowTemplateFields(
-        &raw mut template,
+        crate::global::lend(&mut template),
         bg,
         left,
         top,
@@ -1660,7 +1621,7 @@ pub unsafe fn CreateWindowTemplate(
     );
     template
 }
-pub unsafe fn AddWindowParameterized(
+pub fn AddWindowParameterized(
     bg: u8,
     left: u8,
     top: u8,
@@ -1671,7 +1632,7 @@ pub unsafe fn AddWindowParameterized(
 ) -> u16 {
     let mut template: WindowTemplate = zeroed();
     SetWindowTemplateFields(
-        &raw mut template,
+        crate::global::lend(&mut template),
         bg,
         left,
         top,
@@ -1680,10 +1641,10 @@ pub unsafe fn AddWindowParameterized(
         paletteNum,
         baseBlock,
     );
-    AddWindow(&raw mut template)
+    AddWindow(&template)
 }
-unsafe fn CreateYesNoMenuAtPos(
-    window: *mut WindowTemplate,
+fn CreateYesNoMenuAtPos(
+    window: &crate::global::Global<WindowTemplate>,
     fontId: u8,
     left: u8,
     top: u8,
@@ -1692,11 +1653,11 @@ unsafe fn CreateYesNoMenuAtPos(
     initialCursorPos: u8,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
-    sYesNoWindowId.set(AddWindow(window) as u8);
+    sYesNoWindowId.set(AddWindow(&window.get()) as u8);
     DrawStdFrameWithCustomTileAndPalette(sYesNoWindowId.get(), TRUE, baseTileNum, paletteNum);
-    printer.currentChar = (*(&raw const crate::data::strings::gText_YesNo).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    printer.currentChar = crate::global::Rom::first(
+        &(*crate::c::view::<CArray<u8, 0>, _>(&crate::data::strings::gText_YesNo)),
+    );
     printer.windowId = sYesNoWindowId.get();
     printer.fontId = fontId;
     printer.x = GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + left;
@@ -1709,7 +1670,7 @@ unsafe fn CreateYesNoMenuAtPos(
     printer.set_unk(GetFontAttribute(fontId, FONTATTR_UNKNOWN));
     printer.letterSpacing = GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
     printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
-    AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+    AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
     InitMenuNormal(
         sYesNoWindowId.get(),
         fontId,
@@ -1720,8 +1681,8 @@ unsafe fn CreateYesNoMenuAtPos(
         initialCursorPos,
     );
 }
-unsafe fn CreateYesNoMenuInTopLeft(
-    window: *mut WindowTemplate,
+fn CreateYesNoMenuInTopLeft(
+    window: &crate::global::Global<WindowTemplate>,
     fontId: u8,
     baseTileNum: u16,
     paletteNum: u8,
@@ -1729,18 +1690,18 @@ unsafe fn CreateYesNoMenuInTopLeft(
     CreateYesNoMenuAtPos(window, fontId, 0, 1, baseTileNum, paletteNum, 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Menu_ProcessInputNoWrapClearOnChoose() -> i8 {
+pub fn Menu_ProcessInputNoWrapClearOnChoose() -> i8 {
     let result: i8 = Menu_ProcessInputNoWrap();
     if result != MENU_NOTHING_CHOSEN {
         EraseYesNoWindow();
     }
     result
 }
-pub unsafe fn EraseYesNoWindow() {
+pub fn EraseYesNoWindow() {
     ClearStdWindowAndFrameToTransparent(sYesNoWindowId.get(), TRUE);
     RemoveWindow(sYesNoWindowId.get());
 }
-unsafe fn PrintMenuActionGridText(
+fn PrintMenuActionGridText(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1749,7 +1710,7 @@ unsafe fn PrintMenuActionGridText(
     height: u8,
     columns: u8,
     rows: u8,
-    menuActions: *mut MenuAction,
+    menuActions: crate::global::Loan<'_, MenuAction>,
 ) {
     for i in 0..rows {
         for j in 0..columns {
@@ -1766,14 +1727,14 @@ unsafe fn PrintMenuActionGridText(
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionGridTextAtTop(
+fn PrintMenuActionGridTextAtTop(
     windowId: u8,
     fontId: u8,
     width: u8,
     height: u8,
     columns: u8,
     rows: u8,
-    menuActions: *mut MenuAction,
+    menuActions: &crate::global::Global<MenuAction>,
 ) {
     PrintMenuActionGridText(
         windowId,
@@ -1784,10 +1745,10 @@ unsafe fn PrintMenuActionGridTextAtTop(
         height,
         columns,
         rows,
-        menuActions,
+        crate::global::Loan::to(menuActions),
     );
 }
-pub unsafe fn PrintMenuActionGrid(
+pub fn PrintMenuActionGrid(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1795,8 +1756,8 @@ pub unsafe fn PrintMenuActionGrid(
     optionWidth: u8,
     horizontalCount: u8,
     verticalCount: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: crate::global::Loan<'_, MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.windowId = windowId;
@@ -1809,26 +1770,28 @@ pub unsafe fn PrintMenuActionGrid(
     printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
     for i in 0..verticalCount {
         for j in 0..horizontalCount {
-            printer.currentChar =
-                (*menuActions.at(*actionIds.at(horizontalCount as i32 * i as i32 + j as i32))).text;
+            printer.currentChar = ((*menuActions
+                .at(*actionIds.at(horizontalCount as i32 * i as i32 + j as i32)))
+            .text)
+                .rom();
             printer.x = optionWidth * j + left;
             printer.y = GetFontAttribute(fontId, FONTATTR_MAX_LETTER_HEIGHT) * i + top;
             printer.currentX = printer.x;
             printer.currentY = printer.y;
-            AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+            AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
         }
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionGrid_TopLeft(
+fn PrintMenuActionGrid_TopLeft(
     windowId: u8,
     fontId: u8,
     optionWidth: u8,
     unused: u8,
     horizontalCount: u8,
     verticalCount: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: &crate::global::Global<MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     PrintMenuActionGrid(
         windowId,
@@ -1838,11 +1801,11 @@ unsafe fn PrintMenuActionGrid_TopLeft(
         optionWidth,
         horizontalCount,
         verticalCount,
-        menuActions,
+        crate::global::Loan::to(menuActions),
         actionIds,
     );
 }
-unsafe fn InitMenuGrid(
+fn InitMenuGrid(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1873,7 +1836,7 @@ unsafe fn InitMenuGrid(
     ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_NONE);
     crate::gl!(sMenu.cursorPos) as u8
 }
-unsafe fn InitMenuGridDefaultCursorHeight(
+fn InitMenuGridDefaultCursorHeight(
     windowId: u8,
     fontId: u8,
     left: u8,
@@ -1898,7 +1861,7 @@ unsafe fn InitMenuGridDefaultCursorHeight(
         cursorPos,
     )
 }
-unsafe fn MoveMenuGridCursor(oldCursorPos: u8, newCursorPos: u8) {
+fn MoveMenuGridCursor(oldCursorPos: u8, newCursorPos: u8) {
     let cursorWidth: u8 = GetMenuCursorDimensionByFont(crate::gl!(sMenu.fontId), 0);
     let cursorHeight: u8 = GetMenuCursorDimensionByFont(crate::gl!(sMenu.fontId), 1);
     let mut xPos: u8 = rem_i32(oldCursorPos as i32, crate::gl!(sMenu.columns) as i32) as u8
@@ -1924,16 +1887,14 @@ unsafe fn MoveMenuGridCursor(oldCursorPos: u8, newCursorPos: u8) {
     AddTextPrinterParameterized(
         crate::gl!(sMenu.windowId),
         crate::gl!(sMenu.fontId),
-        (*(&raw const crate::data::strings::gText_SelectorArrow3).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SelectorArrow3),
         xPos,
         yPos,
         0,
         None,
     );
 }
-pub unsafe fn ChangeMenuGridCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
+pub fn ChangeMenuGridCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if deltaX != 0 {
         if (rem_i32(
@@ -1997,7 +1958,7 @@ pub unsafe fn ChangeMenuGridCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
         0
     }
 }
-pub unsafe fn ChangeGridMenuCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
+pub fn ChangeGridMenuCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if deltaX != 0
         && rem_i32(
@@ -2039,7 +2000,7 @@ pub unsafe fn ChangeGridMenuCursorPosition(deltaX: i8, deltaY: i8) -> u8 {
         0
     }
 }
-unsafe fn Menu_ProcessGridInput_NoSoundLimit() -> i8 {
+fn Menu_ProcessGridInput_NoSoundLimit() -> i8 {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         return crate::gl!(sMenu.cursorPos);
@@ -2068,7 +2029,7 @@ unsafe fn Menu_ProcessGridInput_NoSoundLimit() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn Menu_ProcessGridInput() -> i8 {
+pub fn Menu_ProcessGridInput() -> i8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
@@ -2102,7 +2063,7 @@ pub unsafe fn Menu_ProcessGridInput() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-unsafe fn Menu_ProcessGridInputRepeat_NoSoundLimit() -> i8 {
+fn Menu_ProcessGridInputRepeat_NoSoundLimit() -> i8 {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         return crate::gl!(sMenu.cursorPos);
@@ -2131,7 +2092,7 @@ unsafe fn Menu_ProcessGridInputRepeat_NoSoundLimit() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-unsafe fn Menu_ProcessGridInputRepeat() -> i8 {
+fn Menu_ProcessGridInputRepeat() -> i8 {
     let oldPos: u8 = crate::gl!(sMenu.cursorPos) as u8;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
@@ -2165,7 +2126,7 @@ unsafe fn Menu_ProcessGridInputRepeat() -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-pub unsafe fn InitMenuInUpperLeftCorner(
+pub fn InitMenuInUpperLeftCorner(
     windowId: u8,
     itemCount: u8,
     initialCursorPos: u8,
@@ -2188,14 +2149,14 @@ pub unsafe fn InitMenuInUpperLeftCorner(
     Menu_MoveCursor(0)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitMenuInUpperLeftCornerNormal(
-    windowId: u8,
-    itemCount: u8,
-    initialCursorPos: u8,
-) -> u8 {
+pub fn InitMenuInUpperLeftCornerNormal(windowId: u8, itemCount: u8, initialCursorPos: u8) -> u8 {
     InitMenuInUpperLeftCorner(windowId, itemCount, initialCursorPos, FALSE)
 }
-pub unsafe fn PrintMenuTable(windowId: u8, itemCount: u8, menuActions: *mut MenuAction) {
+pub fn PrintMenuTable(
+    windowId: u8,
+    itemCount: u8,
+    menuActions: crate::global::Loan<'_, MenuAction>,
+) {
     for i in 0..(itemCount as u32) {
         AddTextPrinterParameterized(
             windowId,
@@ -2209,11 +2170,11 @@ pub unsafe fn PrintMenuTable(windowId: u8, itemCount: u8, menuActions: *mut Menu
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-pub unsafe fn PrintMenuActionTextsInUpperLeftCorner(
+pub fn PrintMenuActionTextsInUpperLeftCorner(
     windowId: u8,
     itemCount: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: crate::global::Loan<'_, MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.windowId = windowId;
@@ -2227,26 +2188,26 @@ pub unsafe fn PrintMenuActionTextsInUpperLeftCorner(
     printer.x = 8;
     printer.currentX = 8;
     for i in 0..itemCount {
-        printer.currentChar = (*menuActions.at(*actionIds.at(i))).text;
+        printer.currentChar = ((*menuActions.at(*actionIds.at(i))).text).rom();
         printer.y = i * 16 + 1;
         printer.currentY = i * 16 + 1;
-        AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+        AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateYesNoMenu(
-    window: *mut WindowTemplate,
+pub fn CreateYesNoMenu(
+    window: &crate::global::Global<WindowTemplate>,
     baseTileNum: u16,
     paletteNum: u8,
     initialCursorPos: u8,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
-    sYesNoWindowId.set(AddWindow(window) as u8);
+    sYesNoWindowId.set(AddWindow(&window.get()) as u8);
     DrawStdFrameWithCustomTileAndPalette(sYesNoWindowId.get(), TRUE, baseTileNum, paletteNum);
-    printer.currentChar = (*(&raw const crate::data::strings::gText_YesNo).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+    printer.currentChar = crate::global::Rom::first(
+        &(*crate::c::view::<CArray<u8, 0>, _>(&crate::data::strings::gText_YesNo)),
+    );
     printer.windowId = sYesNoWindowId.get();
     printer.fontId = FONT_NORMAL;
     printer.x = 8;
@@ -2259,15 +2220,15 @@ pub unsafe fn CreateYesNoMenu(
     printer.set_unk(GetFontAttribute(FONT_NORMAL, FONTATTR_UNKNOWN));
     printer.letterSpacing = 0;
     printer.lineSpacing = 0;
-    AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+    AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
     InitMenuInUpperLeftCornerNormal(sYesNoWindowId.get(), 2, initialCursorPos);
 }
-pub unsafe fn PrintMenuGridTable(
+pub fn PrintMenuGridTable(
     windowId: u8,
     optionWidth: u8,
     columns: u8,
     rows: u8,
-    menuActions: *mut MenuAction,
+    menuActions: crate::global::Loan<'_, MenuAction>,
 ) {
     for i in 0..(rows as u32) {
         for j in 0..(columns as u32) {
@@ -2284,13 +2245,13 @@ pub unsafe fn PrintMenuGridTable(
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintMenuActionGridTextNoSpacing(
+fn PrintMenuActionGridTextNoSpacing(
     windowId: u8,
     optionWidth: u8,
     columns: u8,
     rows: u8,
-    menuActions: *mut MenuAction,
-    actionIds: *mut u8,
+    menuActions: crate::global::Loan<'_, MenuAction>,
+    actionIds: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.windowId = windowId;
@@ -2304,17 +2265,17 @@ unsafe fn PrintMenuActionGridTextNoSpacing(
     for i in 0..rows {
         for j in 0..columns {
             printer.currentChar =
-                (*menuActions.at(*actionIds.at(columns as i32 * i as i32 + j as i32))).text;
+                ((*menuActions.at(*actionIds.at(columns as i32 * i as i32 + j as i32))).text).rom();
             printer.x = optionWidth * j + 8;
             printer.y = 16 * i + 1;
             printer.currentX = printer.x;
             printer.currentY = printer.y;
-            AddTextPrinter(&raw mut printer, TEXT_SKIP_DRAW, None);
+            AddTextPrinter(&printer, TEXT_SKIP_DRAW, None);
         }
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-pub unsafe fn InitMenuActionGrid(
+pub fn InitMenuActionGrid(
     windowId: u8,
     optionWidth: u8,
     columns: u8,
@@ -2341,15 +2302,19 @@ pub unsafe fn InitMenuActionGrid(
     crate::gl!(sMenu.cursorPos) as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearScheduledBgCopiesToVram() {
-    memset((*sScheduledBgCopiesToVram.as_ptr()).as_mut_ptr(), 0, 4);
+pub fn ClearScheduledBgCopiesToVram() {
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&sScheduledBgCopiesToVram[0])).cast::<u8>(),
+        0,
+        4,
+    );
 }
 #[unsafe(no_mangle)]
 pub fn ScheduleBgCopyTilemapToVram(bgId: u8) {
     crate::gl!(sScheduledBgCopiesToVram[bgId] = TRUE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoScheduledBgTilemapCopiesToVram() {
+pub fn DoScheduledBgTilemapCopiesToVram() {
     if crate::gl!(sScheduledBgCopiesToVram[0]) == TRUE {
         CopyBgTilemapBufferToVram(0);
         crate::gl!(sScheduledBgCopiesToVram[0] = 0);
@@ -2375,13 +2340,15 @@ pub fn ResetTempTileDataBuffers() {
     sTempTileDataBufferIdx.set(0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FreeTempTileDataBuffersIfPossible() -> u8 {
+pub fn FreeTempTileDataBuffersIfPossible() -> u8 {
     let mut i: i32 = 0;
     if IsDma3ManagerBusyWithBgCopy() == 0 {
         if sTempTileDataBufferIdx.get() != 0 {
             i = 0;
             while i < sTempTileDataBufferIdx.get() as i32 {
-                Free(crate::gl!(sTempTileDataBuffer[i]));
+                Free(unsafe {
+                    crate::global::Link::new(crate::gl!(sTempTileDataBuffer[i]).cast())
+                });
                 crate::gl!(sTempTileDataBuffer[i] = null_mut());
                 i += 1;
             }
@@ -2397,16 +2364,17 @@ pub unsafe fn FreeTempTileDataBuffersIfPossible() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DecompressAndCopyTileDataToVram(
+pub fn DecompressAndCopyTileDataToVram(
     bgId: u8,
-    src: *mut c_void,
+    src: crate::global::Loan<'_, u8>,
     mut size: u32,
     offset: u16,
     mode: u8,
-) -> *mut c_void {
+) -> crate::global::Link<u8> {
     let mut sizeOut: u32 = 0;
     if sTempTileDataBufferIdx.get() < 32 {
-        let ptr: *mut c_void = malloc_and_decompress(src, &raw mut sizeOut);
+        let ptr: crate::global::Loan<'_, u8> =
+            malloc_and_decompress(src, crate::global::Loan::of(&mut sizeOut));
         if size == 0 {
             size = sizeOut;
         }
@@ -2419,22 +2387,23 @@ pub unsafe fn DecompressAndCopyTileDataToVram(
                     sTempTileDataBufferIdx.set(sTempTileDataBufferIdx.get() + 1);
                     t1
                 };
-                crate::gl!(sTempTileDataBuffer[gl_i0] = gl_v)
+                crate::gl!(sTempTileDataBuffer[gl_i0] = gl_v.ptr().cast())
             };
         }
         return ptr;
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn DecompressAndLoadBgGfxUsingHeap(
+pub fn DecompressAndLoadBgGfxUsingHeap(
     bgId: u8,
-    src: *mut c_void,
+    src: crate::global::Loan<'_, u8>,
     mut size: u32,
     offset: u16,
     mode: u8,
 ) {
     let mut sizeOut: u32 = 0;
-    let ptr: *mut c_void = malloc_and_decompress(src, &raw mut sizeOut);
+    let ptr: crate::global::Loan<'_, u8> =
+        malloc_and_decompress(src, crate::global::Loan::of(&mut sizeOut));
     if size == 0 {
         size = sizeOut;
     }
@@ -2445,41 +2414,46 @@ pub unsafe fn DecompressAndLoadBgGfxUsingHeap(
             0,
             copy_decompressed_tile_data_to_vram(bgId, ptr, size as u16, offset, mode) as i16,
         );
-        SetWordTaskArg(taskId, 1, ptr as usize as u32);
+        SetWordTaskArg(taskId, 1, ptr.addr() as u32);
     }
 }
-pub unsafe fn task_free_buf_after_copying_tile_data_to_vram(taskId: u8) {
+pub fn task_free_buf_after_copying_tile_data_to_vram(taskId: u8) {
     if CheckForSpaceForDma3Request(task_get(taskId, 0)) == 0 {
-        Free(GetWordTaskArg(taskId, 1) as usize as *mut c_void);
+        Free(unsafe {
+            crate::global::Link::new((GetWordTaskArg(taskId, 1) as usize as *mut c_void).cast())
+        });
         DestroyTask(taskId);
     }
 }
-pub unsafe fn malloc_and_decompress(src: *mut c_void, size: *mut u32) -> *mut c_void {
-    let sizeAsBytes: *mut u8 = size as *mut u8;
-    let srcAsBytes: *mut u8 = src as *mut u8;
+pub fn malloc_and_decompress(
+    src: crate::global::Loan<'_, u8>,
+    size: crate::global::Loan<'_, u32>,
+) -> crate::global::Link<u8> {
+    let mut sizeAsBytes: crate::global::Loan<'_, u8> = size.cast();
+    let srcAsBytes: crate::global::Loan<'_, u8> = src;
     *sizeAsBytes = *srcAsBytes.at(1);
     *sizeAsBytes.at(1) = *srcAsBytes.at(2);
     *sizeAsBytes.at(2) = *srcAsBytes.at(3);
     *sizeAsBytes.at(3) = 0;
-    let ptr: *mut c_void = Alloc(*size);
+    let ptr: crate::global::Loan<'_, u8> = Alloc(*size);
     if !ptr.is_null() {
-        LZ77UnCompWram(src as *mut u32, ptr);
+        LZ77UnCompWram(src.cast(), ptr.cast());
     }
     ptr
 }
-pub unsafe fn copy_decompressed_tile_data_to_vram(
+pub fn copy_decompressed_tile_data_to_vram(
     bgId: u8,
-    src: *mut c_void,
+    src: crate::global::Link<u8>,
     size: u16,
     offset: u16,
     mode: u8,
 ) -> u16 {
     match mode {
         0 => {
-            return LoadBgTiles(bgId, src, size, offset);
+            return LoadBgTiles(bgId, src.cast(), size, offset);
         }
         1 => {
-            return LoadBgTilemap(bgId, src, size, offset);
+            return LoadBgTilemap(bgId, src.cast(), size, offset);
         }
         _ => {
             return 65535;
@@ -2490,9 +2464,9 @@ pub unsafe fn copy_decompressed_tile_data_to_vram(
         0
     }
 }
-pub unsafe fn SetBgTilemapPalette(bgId: u8, left: u8, top: u8, width: u8, height: u8, palette: u8) {
+pub fn SetBgTilemapPalette(bgId: u8, left: u8, top: u8, width: u8, height: u8, palette: u8) {
     let mut j: u8 = 0;
-    let ptr: *mut u16 = GetBgTilemapBuffer(bgId) as *mut u16;
+    let ptr: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(bgId).cast();
     let mut i: u8 = top;
     while (i as i32) < top as i32 + height as i32 {
         j = left;
@@ -2504,15 +2478,15 @@ pub unsafe fn SetBgTilemapPalette(bgId: u8, left: u8, top: u8, width: u8, height
         i += 1;
     }
 }
-pub unsafe fn CopyToBufferFromBgTilemap(
+pub fn CopyToBufferFromBgTilemap(
     bgId: u8,
-    dest: *mut u16,
+    dest: crate::global::Loan<'_, u16>,
     left: u8,
     top: u8,
     width: u8,
     height: u8,
 ) {
-    let src: *mut u16 = GetBgTilemapBuffer(bgId) as *mut u16;
+    let src: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(bgId).cast();
     for i in 0..height {
         for j in 0..width {
             *dest.at(i as i32 * width as i32 + j as i32) =
@@ -2521,8 +2495,8 @@ pub unsafe fn CopyToBufferFromBgTilemap(
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AddValToTilemapBuffer(
-    ptr: *mut c_void,
+pub fn AddValToTilemapBuffer(
+    ptr: crate::global::Loan<'_, u8>,
     delta: i32,
     width: i32,
     height: i32,
@@ -2530,18 +2504,18 @@ pub unsafe fn AddValToTilemapBuffer(
 ) {
     let area: i32 = width * height;
     if isAffine == TRUE as u32 {
-        let as8BPP: *mut u8 = ptr as *mut u8;
+        let as8BPP: crate::global::Loan<'_, u8> = ptr;
         for i in 0..area {
             *as8BPP.at(i) += delta as u8;
         }
     } else {
-        let as4BPP: *mut u16 = ptr as *mut u16;
+        let as4BPP: crate::global::Loan<'_, u16> = ptr.cast();
         for i in 0..area {
             *as4BPP.at(i) = *as4BPP.at(i) & 0xFC00 | (*as4BPP.at(i) + delta as u16) & 0x3FF;
         }
     }
 }
-pub unsafe fn ResetBgPositions() {
+pub fn ResetBgPositions() {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
     ChangeBgX(2, 0, BG_COORD_SET);
@@ -2551,33 +2525,41 @@ pub unsafe fn ResetBgPositions() {
     ChangeBgY(2, 0, BG_COORD_SET);
     ChangeBgY(3, 0, BG_COORD_SET);
 }
-pub unsafe fn BgDmaFill(bg: u32, value: u8, offset: i32, size: i32) {
+pub fn BgDmaFill(bg: u32, value: u8, offset: i32, size: i32) {
     let temp: i32 = if GetBgAttribute(bg as u8, BG_ATTR_PALETTEMODE) == 0 {
         32
     } else {
         64
     };
-    let addr: *mut c_void = (GetBgAttribute(bg as u8, BG_ATTR_CHARBASEINDEX) as i32 * 0x4000
-        + (GetBgAttribute(bg as u8, BG_ATTR_BASETILE) as i32 + offset) * temp)
-        as usize as *mut c_void;
+    let addr: crate::global::Loan<'_, u8> = {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(
+                ((GetBgAttribute(bg as u8, BG_ATTR_CHARBASEINDEX) as i32 * 0x4000
+                    + (GetBgAttribute(bg as u8, BG_ATTR_BASETILE) as i32 + offset) * temp)
+                    as usize as *mut c_void)
+                    .cast(),
+            )
+        }
+    };
     RequestDma3Fill(
         (value as i32) << 24 | (value as i32) << 16 | (value as i32) << 8 | value as i32,
-        (addr as *mut u8).at(0x6000000) as *mut c_void,
+        addr.cast::<u8>().at(0x6000000).cast(),
         size as u16 * temp as u16,
         1,
     );
 }
-pub unsafe fn AddTextPrinterParameterized3(
+pub fn AddTextPrinterParameterized3(
     windowId: u8,
     fontId: u8,
     left: u8,
     top: u8,
-    color: *mut u8,
+    color: crate::global::Loan<'_, u8>,
     speed: i8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
-    printer.currentChar = str;
+    printer.currentChar = str.rom();
     printer.windowId = windowId;
     printer.fontId = fontId;
     printer.x = left;
@@ -2590,22 +2572,22 @@ pub unsafe fn AddTextPrinterParameterized3(
     printer.set_fgColor(*color.at(1));
     printer.set_bgColor(*color);
     printer.set_shadowColor(*color.at(2));
-    AddTextPrinter(&raw mut printer, speed as u8, None);
+    AddTextPrinter(&printer, speed as u8, None);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn AddTextPrinterParameterized4(
+pub fn AddTextPrinterParameterized4(
     windowId: u8,
     fontId: u8,
     left: u8,
     top: u8,
     letterSpacing: u8,
     lineSpacing: u8,
-    color: *mut u8,
+    color: crate::global::Loan<'_, u8>,
     speed: i8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
-    printer.currentChar = str;
+    printer.currentChar = str.rom();
     printer.windowId = windowId;
     printer.fontId = fontId;
     printer.x = left;
@@ -2618,21 +2600,21 @@ pub unsafe fn AddTextPrinterParameterized4(
     printer.set_fgColor(*color.at(1));
     printer.set_bgColor(*color);
     printer.set_shadowColor(*color.at(2));
-    AddTextPrinter(&raw mut printer, speed as u8, None);
+    AddTextPrinter(&printer, speed as u8, None);
 }
-pub unsafe fn AddTextPrinterParameterized5(
+pub fn AddTextPrinterParameterized5(
     windowId: u8,
     fontId: u8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
     left: u8,
     top: u8,
     speed: u8,
-    callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
     letterSpacing: u8,
     lineSpacing: u8,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
-    printer.currentChar = str;
+    printer.currentChar = str.rom();
     printer.windowId = windowId;
     printer.fontId = fontId;
     printer.x = left;
@@ -2645,27 +2627,27 @@ pub unsafe fn AddTextPrinterParameterized5(
     printer.set_fgColor(GetFontAttribute(fontId, FONTATTR_COLOR_FOREGROUND));
     printer.set_bgColor(GetFontAttribute(fontId, FONTATTR_COLOR_BACKGROUND));
     printer.set_shadowColor(GetFontAttribute(fontId, FONTATTR_COLOR_SHADOW));
-    AddTextPrinter(&raw mut printer, speed, callback);
+    AddTextPrinter(&printer, speed, callback);
 }
-pub unsafe fn PrintPlayerNameOnWindow(windowId: u8, src: *mut u8, x: u16, y: u16) {
+pub fn PrintPlayerNameOnWindow(windowId: u8, src: crate::global::Loan<'_, u8>, x: u16, y: u16) {
     let mut count: i32 = 0;
-    while (*crate::gl!(gSaveBlock2Ptr)).playerName[count] != EOS {
+    while crate::gl!((crate::save_blocks::save2()).playerName[count]) != EOS {
         count += 1;
     }
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), src);
+    StringExpandPlaceholders(crate::global::Loan::to(crate::gl!(&gStringVar4[0])), src);
     AddTextPrinterParameterized(
         windowId,
         1,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         x as u8,
         y as u8,
         TEXT_SKIP_DRAW,
         None,
     );
 }
-unsafe fn UnusedBlitBitmapRect(
-    src: *mut Bitmap,
-    dst: *mut Bitmap,
+fn UnusedBlitBitmapRect(
+    src: &crate::global::Global<Bitmap>,
+    dst: &crate::global::Global<Bitmap>,
     srcX: u16,
     srcY: u16,
     dstX: u16,
@@ -2677,44 +2659,49 @@ unsafe fn UnusedBlitBitmapRect(
     let mut loopDstX: i32 = 0;
     let mut xEnd: i32 = 0;
     let mut yEnd: i32 = 0;
-    let mut pixelsSrc: *mut u8 = null_mut();
-    let mut pixelsDst: *mut u8 = null_mut();
+    let mut pixelsSrc: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut pixelsDst: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut toOrr: u16 = 0;
-    if ((*dst).width() - dstX as u32) < width as u32 {
-        xEnd = (*dst).width() as i32 - dstX as i32 + srcX as i32;
+    if (crate::gl!(dst.width()) - dstX as u32) < width as u32 {
+        xEnd = crate::gl!(dst.width()) as i32 - dstX as i32 + srcX as i32;
     } else {
         xEnd = width as i32 + srcX as i32;
     }
-    if ((*dst).height() - dstY as u32) < height as u32 {
-        yEnd = srcY as i32 + (*dst).height() as i32 - dstY as i32;
+    if (crate::gl!(dst.height()) - dstY as u32) < height as u32 {
+        yEnd = srcY as i32 + crate::gl!(dst.height()) as i32 - dstY as i32;
     } else {
         yEnd = srcY as i32 + height as i32;
     }
-    let multiplierSrcY: i32 = (((*src).width() + (*src).width() % 8) >> 3) as i32;
-    let multiplierDstY: i32 = (((*dst).width() + (*dst).width() % 8) >> 3) as i32;
+    let multiplierSrcY: i32 = ((crate::gl!(src.width()) + crate::gl!(src.width()) % 8) >> 3) as i32;
+    let multiplierDstY: i32 = ((crate::gl!(dst.width()) + crate::gl!(dst.width()) % 8) >> 3) as i32;
     let mut loopSrcY: i32 = srcY as i32;
     let mut loopDstY: i32 = dstY as i32;
     while loopSrcY < yEnd {
         loopSrcX = srcX as i32;
         loopDstX = dstX as i32;
         while loopSrcX < xEnd {
-            pixelsSrc = (*src)
-                .pixels
+            pixelsSrc = crate::gl!(src.pixels)
                 .at(loopSrcX >> 1 & 3)
                 .at(loopSrcX >> 3 << 5)
                 .at(((loopSrcY >> 3) * multiplierSrcY) << 5)
                 .at((loopSrcY as u32) << 29 >> 27);
-            pixelsDst = (((((*dst).pixels as *mut c_void as *mut u8).at(loopDstX >> 1 & 3)
-                as *mut c_void as *mut u8)
-                .at(loopDstX >> 3 << 5) as *mut c_void as *mut u8)
-                .at(((loopDstY >> 3) * multiplierDstY) << 5) as *mut c_void
-                as *mut u8)
-                .at((loopDstY as u32) << 29 >> 27) as *mut c_void
-                as *mut u8;
-            if pixelsDst as usize as u32 & 1 != 0 {
+            pixelsDst = crate::gl!(dst.pixels)
+                .cast::<u8>()
+                .at(loopDstX >> 1 & 3)
+                .cast::<u8>()
+                .at(loopDstX >> 3 << 5)
+                .cast::<u8>()
+                .at(((loopDstY >> 3) * multiplierDstY) << 5)
+                .cast::<u8>()
+                .at((loopDstY as u32) << 29 >> 27)
+                .cast::<u8>();
+            if pixelsDst.ptr() as usize as u32 & 1 != 0 {
                 pixelsDst = pixelsDst.at(-1);
                 if loopDstX & 1 != 0 {
-                    toOrr = (pixelsDst as *mut u16).read_volatile();
+                    toOrr = unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        (pixelsDst.ptr() as *mut u16).read_volatile()
+                    };
                     toOrr &= 0x0fff;
                     if loopSrcX & 1 != 0 {
                         toOrr |= (*pixelsSrc as u16 & 0xf0) << 8;
@@ -2722,7 +2709,10 @@ unsafe fn UnusedBlitBitmapRect(
                         toOrr |= (*pixelsSrc as u16 & 0x0f) << 12;
                     }
                 } else {
-                    toOrr = (pixelsDst as *mut u16).read_volatile();
+                    toOrr = unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        (pixelsDst.ptr() as *mut u16).read_volatile()
+                    };
                     toOrr &= 0xf0ff;
                     if loopSrcX & 1 != 0 {
                         toOrr |= (*pixelsSrc as u16 & 0xf0) << 4;
@@ -2732,7 +2722,10 @@ unsafe fn UnusedBlitBitmapRect(
                 }
             } else {
                 if loopDstX & 1 != 0 {
-                    toOrr = (pixelsDst as *mut u16).read_volatile();
+                    toOrr = unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        (pixelsDst.ptr() as *mut u16).read_volatile()
+                    };
                     toOrr &= 0xff0f;
                     if loopSrcX & 1 != 0 {
                         toOrr |= *pixelsSrc as u16 & 0xf0;
@@ -2740,7 +2733,10 @@ unsafe fn UnusedBlitBitmapRect(
                         toOrr |= (*pixelsSrc as u16 & 0x0f) << 4;
                     }
                 } else {
-                    toOrr = (pixelsDst as *mut u16).read_volatile();
+                    toOrr = unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        (pixelsDst.ptr() as *mut u16).read_volatile()
+                    };
                     toOrr &= 0xfff0;
                     if loopSrcX & 1 != 0 {
                         toOrr |= ((*pixelsSrc as i32 & 0xf0) >> 4) as u16;
@@ -2749,7 +2745,10 @@ unsafe fn UnusedBlitBitmapRect(
                     }
                 }
             }
-            volatile_write(pixelsDst as *mut u16, toOrr);
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                volatile_write(pixelsDst.ptr() as *mut u16, toOrr)
+            };
             loopSrcX += 1;
             loopDstX += 1;
         }
@@ -2757,14 +2756,14 @@ unsafe fn UnusedBlitBitmapRect(
         loopDstY += 1;
     }
 }
-unsafe fn LoadMonIconPalAtOffset(palOffset: u8, speciesId: u16) {
+fn LoadMonIconPalAtOffset(palOffset: u8, speciesId: u16) {
     LoadPalette(
-        GetValidMonIconPalettePtr(speciesId) as *mut c_void,
+        (GetValidMonIconPalettePtr(speciesId)).cast(),
         palOffset as u16,
         32,
     );
 }
-unsafe fn DrawMonIconAtPos(windowId: u8, speciesId: u16, personality: u32, x: u16, y: u16) {
+fn DrawMonIconAtPos(windowId: u8, speciesId: u16, personality: u32, x: u16, y: u16) {
     BlitBitmapToWindow(
         windowId,
         GetMonIconPtr(speciesId, personality, 1),
@@ -2774,36 +2773,29 @@ unsafe fn DrawMonIconAtPos(windowId: u8, speciesId: u16, personality: u32, x: u1
         32,
     );
 }
-pub unsafe fn ListMenuLoadStdPalAt(palOffset: u8, palId: u8) {
-    let mut palette: *mut u16 = null_mut();
+pub fn ListMenuLoadStdPalAt(palOffset: u8, palId: u8) {
+    let mut palette: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     match palId {
         1 => {
-            palette = (*(&raw const crate::data::graphics::gMenuInfoElements2_Pal)
-                .cast::<CArray<u16, 16>>())
-            .as_ptr()
-            .cast_mut();
+            palette = crate::global::Link::table(&crate::data::graphics::gMenuInfoElements2_Pal);
         }
         2 => {
-            palette = (*(&raw const crate::data::graphics::gMenuInfoElements3_Pal)
-                .cast::<CArray<u16, 16>>())
-            .as_ptr()
-            .cast_mut();
+            palette = crate::global::Link::table(&crate::data::graphics::gMenuInfoElements3_Pal);
         }
         _ => {
-            palette = (*(&raw const crate::data::graphics::gMenuInfoElements1_Pal)
-                .cast::<CArray<u16, 16>>())
-            .as_ptr()
-            .cast_mut();
+            palette = crate::global::Link::table(&crate::data::graphics::gMenuInfoElements1_Pal);
         }
     }
-    LoadPalette(palette as *mut c_void, palOffset as u16, 32);
+    LoadPalette(palette.cast(), palOffset as u16, 32);
 }
-pub unsafe fn BlitMenuInfoIcon(windowId: u8, iconId: u8, x: u16, y: u16) {
+pub fn BlitMenuInfoIcon(windowId: u8, iconId: u8, x: u16, y: u16) {
     BlitBitmapRectToWindow(
         windowId,
-        (&raw const (*(&raw const crate::data::graphics::gMenuInfoElements_Gfx)
-            .cast::<CArray<u8, 0>>())[sMenuInfoIcons[iconId].offset as i32 * 32])
-            .cast_mut(),
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<u8, 0>, _>(&crate::data::graphics::gMenuInfoElements_Gfx))
+                [sMenuInfoIcons[iconId].offset as i32 * 32],
+        )
+        .link(),
         0,
         0,
         128,
@@ -2814,10 +2806,10 @@ pub unsafe fn BlitMenuInfoIcon(windowId: u8, iconId: u8, x: u16, y: u16) {
         sMenuInfoIcons[iconId].height as u16,
     );
 }
-pub unsafe fn BufferSaveMenuText(textId: u8, dest: *mut u8, color: u8) {
+pub fn BufferSaveMenuText(textId: u8, dest: crate::global::Link<u8>, color: u8) {
     let mut flagCount: i32 = 0;
-    let mut endOfString: *mut u8 = null_mut();
-    let mut string: *mut u8 = dest;
+    let mut endOfString: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut string: crate::global::Loan<'_, u8> = dest;
     *({
         let t1 = string;
         string = string.at(1);
@@ -2852,7 +2844,7 @@ pub unsafe fn BufferSaveMenuText(textId: u8, dest: *mut u8, color: u8) {
         SAVE_MENU_NAME => {
             StringCopy(
                 string,
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
         }
         SAVE_MENU_CAUGHT => {
@@ -2876,7 +2868,7 @@ pub unsafe fn BufferSaveMenuText(textId: u8, dest: *mut u8, color: u8) {
         SAVE_MENU_PLAY_TIME => {
             string = ConvertIntToDecimalStringN(
                 string,
-                (*crate::gl!(gSaveBlock2Ptr)).playTimeHours as i32,
+                crate::gl!((crate::save_blocks::save2()).playTimeHours) as i32,
                 STR_CONV_MODE_LEFT_ALIGN,
                 3,
             );
@@ -2887,7 +2879,7 @@ pub unsafe fn BufferSaveMenuText(textId: u8, dest: *mut u8, color: u8) {
             }) = CHAR_COLON;
             ConvertIntToDecimalStringN(
                 string,
-                (*crate::gl!(gSaveBlock2Ptr)).playTimeMinutes as i32,
+                crate::gl!((crate::save_blocks::save2()).playTimeMinutes) as i32,
                 STR_CONV_MODE_LEADING_ZEROS,
                 2,
             );

@@ -21,6 +21,8 @@ use crate::battle_setup::{
     ResetTrainerOpponentIds, SetUpTwoTrainersBattle,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -43,10 +45,11 @@ use crate::field_effect::{
 use crate::field_player_avatar::{
     CancelPlayerForcedMovement, PlayerGetDestCoords, gObjectEvents, gPlayerAvatar,
 };
-use crate::load_save::gSaveBlock1Ptr;
 use crate::pokemon::GetMonsStateToDoubles_2;
 use crate::scrcmd::SetMovingNpcId;
 use crate::script::ScriptContext_Enable;
+use crate::sprite::CreateSpriteAtEnd;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::task::{DestroyTask, SwitchTaskToFollowupFunc};
 use crate::task::{gTasks, task_data_ptr, task_set};
@@ -57,41 +60,37 @@ use crate::util::{LoadWordFromTwoHalfwords, StoreWordInTwoHalfwords};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSpriteAtEnd` with this module's view of its types.
-#[inline]
-fn CreateSpriteAtEnd(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSpriteAtEnd(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `ScriptMovement_StartObjectMovementScript` with this module's view of its types.
 #[inline]
-unsafe fn ScriptMovement_StartObjectMovementScript(a0: u8, a1: u8, a2: u8, a3: *mut u8) -> u8 {
-    unsafe { crate::script_movement::ScriptMovement_StartObjectMovementScript(a0, a1, a2, a3 as _) }
+fn ScriptMovement_StartObjectMovementScript(
+    a0: u8,
+    a1: u8,
+    a2: u8,
+    a3: crate::global::Link<u8>,
+) -> u8 {
+    {
+        crate::script_movement::ScriptMovement_StartObjectMovementScript(
+            a0,
+            a1,
+            a2,
+            a3.rom().cast(),
+        )
+    }
 }
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 // The C's names for task and sprite data slots.
 const sLocalId: usize = 0;
@@ -113,17 +112,17 @@ const TRSEE_REVEAL_BURIED: i16 = 8;
 const TRSEE_REVEAL_DISGUISE: i16 = 6;
 
 static sDirectionalApproachDistanceFuncs: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, i16, i16, i16) -> u8>, 4>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, i16, i16, i16) -> u8>, 4>,
 > = Table((&raw const crate::data::trainer_see::sDirectionalApproachDistanceFuncs).cast());
 static sSpriteTemplate_ExclamationQuestionMark: Table<SpriteTemplate> =
     Table((&raw const crate::data::trainer_see::sSpriteTemplate_ExclamationQuestionMark).cast());
 static sSpriteTemplate_HeartIcon: Table<SpriteTemplate> =
     Table((&raw const crate::data::trainer_see::sSpriteTemplate_HeartIcon).cast());
 static sTrainerSeeFuncList: Table<
-    CArray<Option<unsafe fn(u8, *mut Task, *mut ObjectEvent) -> u8>, 12>,
+    CArray<Option<fn(u8, crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 12>,
 > = Table((&raw const crate::data::trainer_see::sTrainerSeeFuncList).cast());
 static sTrainerSeeFuncList2: Table<
-    CArray<Option<unsafe fn(u8, *mut Task, *mut ObjectEvent) -> u8>, 4>,
+    CArray<Option<fn(u8, crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 4>,
 > = Table((&raw const crate::data::trainer_see::sTrainerSeeFuncList2).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -131,10 +130,10 @@ pub static gWhichTrainerToFaceAfterBattle: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gPostBattleMovementScript: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gApproachingTrainers: crate::global::Global<CArray<ApproachingTrainer, 2>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gNoOfApproachingTrainers: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -143,13 +142,13 @@ pub static gTrainerApproachedPlayer: crate::global::Global<u8> = crate::global::
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gApproachingTrainerId: crate::global::Global<u8> = crate::global::Global::new(0);
 
-pub unsafe fn CheckForTrainersWantingBattle() -> u8 {
+pub fn CheckForTrainersWantingBattle() -> u8 {
     crate::gl!(gNoOfApproachingTrainers = 0);
     gApproachingTrainerId.set(0);
     let mut i: u8 = 0;
     'l2: while i < OBJECT_EVENTS_COUNT {
         'l1: {
-            if (*gObjectEvents.as_ptr())[i].active() == 0 {
+            if crate::gl!(gObjectEvents[i].active()) == 0 {
                 break 'l1;
             }
             if crate::gl!(gObjectEvents[i].trainerType) != TRAINER_TYPE_NORMAL
@@ -211,8 +210,8 @@ pub unsafe fn CheckForTrainersWantingBattle() -> u8 {
         0
     }
 }
-unsafe fn CheckTrainer(objectEventId: u8) -> u8 {
-    let mut scriptPtr: *mut u8 = null_mut();
+fn CheckTrainer(objectEventId: u8) -> u8 {
+    let mut scriptPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut numTrainers: u8 = 1;
     if InTrainerHill() == TRUE as u32 {
         scriptPtr = GetTrainerHillTrainerScript();
@@ -232,8 +231,9 @@ unsafe fn CheckTrainer(objectEventId: u8) -> u8 {
             return 0;
         }
     }
-    let approachDistance: u8 =
-        GetTrainerApproachDistance(crate::gl!(&raw gObjectEvents[objectEventId]));
+    let approachDistance: u8 = GetTrainerApproachDistance(crate::global::Loan::to(crate::gl!(
+        &gObjectEvents[objectEventId]
+    )));
     if approachDistance != 0 {
         if *scriptPtr.at(1) == TRAINER_BATTLE_DOUBLE as u8
             || *scriptPtr.at(1) == TRAINER_BATTLE_REMATCH_DOUBLE as u8
@@ -257,7 +257,7 @@ unsafe fn CheckTrainer(objectEventId: u8) -> u8 {
             crate::gl!(gApproachingTrainers[gl_s0].radius = approachDistance)
         });
         InitTrainerApproachTask(
-            crate::gl!(&raw gObjectEvents[objectEventId]),
+            crate::gl!(&gObjectEvents[objectEventId]),
             approachDistance - 1,
         );
         crate::gl!(gNoOfApproachingTrainers += 1);
@@ -265,16 +265,19 @@ unsafe fn CheckTrainer(objectEventId: u8) -> u8 {
     }
     0
 }
-unsafe fn GetTrainerApproachDistance(trainerObj: *mut ObjectEvent) -> u8 {
+fn GetTrainerApproachDistance(trainerObj: crate::global::Link<ObjectEvent>) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut approachDistance: u8 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     if (*trainerObj).trainerType == TRAINER_TYPE_NORMAL {
         approachDistance = sDirectionalApproachDistanceFuncs
             [(*trainerObj).facingDirection() as i32 - 1]
-            .unwrap_unchecked()(
-            trainerObj,
+            .unwrap_or_else(|| crate::c::missing())(
+            trainerObj.r(),
             (*trainerObj).trainerRange_berryTreeId as i16,
             x,
             y,
@@ -286,8 +289,9 @@ unsafe fn GetTrainerApproachDistance(trainerObj: *mut ObjectEvent) -> u8 {
         );
     } else {
         for i in 0..4u8 {
-            approachDistance = sDirectionalApproachDistanceFuncs[i].unwrap_unchecked()(
-                trainerObj,
+            approachDistance = sDirectionalApproachDistanceFuncs[i]
+                .unwrap_or_else(|| crate::c::missing())(
+                trainerObj.r(),
                 (*trainerObj).trainerRange_berryTreeId as i16,
                 x,
                 y,
@@ -299,17 +303,17 @@ unsafe fn GetTrainerApproachDistance(trainerObj: *mut ObjectEvent) -> u8 {
     }
     0
 }
-pub(crate) unsafe fn GetTrainerApproachDistanceSouth(
-    trainerObj: *mut ObjectEvent,
+pub(crate) fn GetTrainerApproachDistanceSouth(
+    trainerObj: &crate::global::Global<ObjectEvent>,
     range: i16,
     x: i16,
     y: i16,
 ) -> u8 {
-    if (*trainerObj).currentCoords.x == x
-        && y > (*trainerObj).currentCoords.y
-        && y as i32 <= (*trainerObj).currentCoords.y as i32 + range as i32
+    if crate::gl!(trainerObj.currentCoords.x) == x
+        && y > crate::gl!(trainerObj.currentCoords.y)
+        && y as i32 <= crate::gl!(trainerObj.currentCoords.y) as i32 + range as i32
     {
-        return y as u8 - (*trainerObj).currentCoords.y as u8;
+        return y as u8 - crate::gl!(trainerObj.currentCoords.y) as u8;
     } else {
         return 0;
     }
@@ -318,17 +322,17 @@ pub(crate) unsafe fn GetTrainerApproachDistanceSouth(
         0
     }
 }
-pub(crate) unsafe fn GetTrainerApproachDistanceNorth(
-    trainerObj: *mut ObjectEvent,
+pub(crate) fn GetTrainerApproachDistanceNorth(
+    trainerObj: &crate::global::Global<ObjectEvent>,
     range: i16,
     x: i16,
     y: i16,
 ) -> u8 {
-    if (*trainerObj).currentCoords.x == x
-        && y < (*trainerObj).currentCoords.y
-        && y as i32 >= (*trainerObj).currentCoords.y as i32 - range as i32
+    if crate::gl!(trainerObj.currentCoords.x) == x
+        && y < crate::gl!(trainerObj.currentCoords.y)
+        && y as i32 >= crate::gl!(trainerObj.currentCoords.y) as i32 - range as i32
     {
-        return (*trainerObj).currentCoords.y as u8 - y as u8;
+        return crate::gl!(trainerObj.currentCoords.y) as u8 - y as u8;
     } else {
         return 0;
     }
@@ -337,17 +341,17 @@ pub(crate) unsafe fn GetTrainerApproachDistanceNorth(
         0
     }
 }
-pub(crate) unsafe fn GetTrainerApproachDistanceWest(
-    trainerObj: *mut ObjectEvent,
+pub(crate) fn GetTrainerApproachDistanceWest(
+    trainerObj: &crate::global::Global<ObjectEvent>,
     range: i16,
     x: i16,
     y: i16,
 ) -> u8 {
-    if (*trainerObj).currentCoords.y == y
-        && x < (*trainerObj).currentCoords.x
-        && x as i32 >= (*trainerObj).currentCoords.x as i32 - range as i32
+    if crate::gl!(trainerObj.currentCoords.y) == y
+        && x < crate::gl!(trainerObj.currentCoords.x)
+        && x as i32 >= crate::gl!(trainerObj.currentCoords.x) as i32 - range as i32
     {
-        return (*trainerObj).currentCoords.x as u8 - x as u8;
+        return crate::gl!(trainerObj.currentCoords.x) as u8 - x as u8;
     } else {
         return 0;
     }
@@ -356,17 +360,17 @@ pub(crate) unsafe fn GetTrainerApproachDistanceWest(
         0
     }
 }
-pub(crate) unsafe fn GetTrainerApproachDistanceEast(
-    trainerObj: *mut ObjectEvent,
+pub(crate) fn GetTrainerApproachDistanceEast(
+    trainerObj: &crate::global::Global<ObjectEvent>,
     range: i16,
     x: i16,
     y: i16,
 ) -> u8 {
-    if (*trainerObj).currentCoords.y == y
-        && x > (*trainerObj).currentCoords.x
-        && x as i32 <= (*trainerObj).currentCoords.x as i32 + range as i32
+    if crate::gl!(trainerObj.currentCoords.y) == y
+        && x > crate::gl!(trainerObj.currentCoords.x)
+        && x as i32 <= crate::gl!(trainerObj.currentCoords.x) as i32 + range as i32
     {
-        return x as u8 - (*trainerObj).currentCoords.x as u8;
+        return x as u8 - crate::gl!(trainerObj.currentCoords.x) as u8;
     } else {
         return 0;
     }
@@ -375,8 +379,8 @@ pub(crate) unsafe fn GetTrainerApproachDistanceEast(
         0
     }
 }
-unsafe fn CheckPathBetweenTrainerAndPlayer(
-    trainerObj: *mut ObjectEvent,
+fn CheckPathBetweenTrainerAndPlayer(
+    mut trainerObj: crate::global::Loan<'_, ObjectEvent>,
     approachDistance: u8,
     direction: u8,
 ) -> u8 {
@@ -390,7 +394,11 @@ unsafe fn CheckPathBetweenTrainerAndPlayer(
     }
     x = (*trainerObj).currentCoords.x;
     y = (*trainerObj).currentCoords.y;
-    MoveCoords(direction, &raw mut x, &raw mut y);
+    MoveCoords(
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let mut i: u8 = 0;
     while (i as i32) < approachDistance as i32 - 1 {
         collision = GetCollisionFlagsAtCoords(trainerObj, x, y, direction);
@@ -398,7 +406,11 @@ unsafe fn CheckPathBetweenTrainerAndPlayer(
             return 0;
         }
         i += 1;
-        MoveCoords(direction, &raw mut x, &raw mut y);
+        MoveCoords(
+            direction,
+            crate::global::Loan::of(&mut x),
+            crate::global::Loan::of(&mut y),
+        );
     }
     rangeX = (*trainerObj).range.rangeX();
     rangeY = (*trainerObj).range.rangeY();
@@ -412,26 +424,30 @@ unsafe fn CheckPathBetweenTrainerAndPlayer(
     }
     0
 }
-unsafe fn InitTrainerApproachTask(trainerObj: *mut ObjectEvent, range: u8) {
+fn InitTrainerApproachTask(trainerObj: &crate::global::Global<ObjectEvent>, range: u8) {
     ({
         let gl_s0 = crate::gl!(gNoOfApproachingTrainers);
         crate::gl!(
             gApproachingTrainers[gl_s0].taskId = CreateTask(Some(Task_RunTrainerSeeFuncList), 0x50)
         )
     });
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[{
-        let gl_s0 = crate::gl!(gNoOfApproachingTrainers);
-        crate::gl!(gApproachingTrainers[gl_s0].taskId)
-    }];
-    (*task).data[tTrainerRange] = range as i16;
-    (*task).data[tTrainerObjectEventId] = ({
-        let gl_s0 = crate::gl!(gNoOfApproachingTrainers);
-        crate::gl!(gApproachingTrainers[gl_s0].objectEventId)
-    }) as i16;
+    let task: &crate::global::Global<Task> = crate::gl!(
+        &gTasks[{
+            let gl_s0 = crate::gl!(gNoOfApproachingTrainers);
+            crate::gl!(gApproachingTrainers[gl_s0].taskId)
+        }]
+    );
+    crate::gl!(task.data[tTrainerRange] = range as i16);
+    crate::gl!(
+        task.data[tTrainerObjectEventId] = ({
+            let gl_s0 = crate::gl!(gNoOfApproachingTrainers);
+            crate::gl!(gApproachingTrainers[gl_s0].objectEventId)
+        }) as i16
+    );
 }
-unsafe fn StartTrainerApproach(followupFunc: Option<unsafe fn(u8)>) {
+fn StartTrainerApproach(followupFunc: Option<fn(u8)>) {
     let mut taskId: u8 = 0;
-    let mut taskFunc: Option<unsafe fn(u8)> = None;
+    let mut taskFunc: Option<fn(u8)> = None;
     if gApproachingTrainerId.get() == 0 {
         taskId = crate::gl!(gApproachingTrainers[0].taskId);
     } else {
@@ -440,59 +456,64 @@ unsafe fn StartTrainerApproach(followupFunc: Option<unsafe fn(u8)>) {
     taskFunc = Some(Task_RunTrainerSeeFuncList);
     SetTaskFuncWithFollowupFunc(taskId, taskFunc, followupFunc);
     task_set(taskId, tFuncId, TRSEE_EXCLAMATION);
-    taskFunc.unwrap_unchecked()(taskId);
+    taskFunc.unwrap_or_else(|| crate::c::missing())(taskId);
 }
-pub(crate) unsafe fn Task_RunTrainerSeeFuncList(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    let trainerObj: *mut ObjectEvent = {
-        let gl_i2 = (*task).data[tTrainerObjectEventId];
-        crate::gl!(&raw gObjectEvents[gl_i2])
+pub(crate) fn Task_RunTrainerSeeFuncList(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    let trainerObj: &crate::global::Global<ObjectEvent> = {
+        let gl_i2 = crate::gl!(task.data[tTrainerObjectEventId]);
+        crate::gl!(&gObjectEvents[gl_i2])
     };
-    if (*trainerObj).active() == 0 {
+    if crate::gl!(trainerObj.active()) == 0 {
         SwitchTaskToFollowupFunc(taskId);
     } else {
-        while sTrainerSeeFuncList[(*task).data[tFuncId]].unwrap_unchecked()(
-            taskId, task, trainerObj,
-        ) != 0
+        while sTrainerSeeFuncList[crate::gl!(task.data[tFuncId])]
+            .unwrap_or_else(|| crate::c::missing())(taskId, task, trainerObj)
+            != 0
         {}
     }
 }
-pub(crate) fn TrainerSeeIdle(taskId: u8, task: *mut Task, trainerObj: *mut ObjectEvent) -> u8 {
+pub(crate) fn TrainerSeeIdle(
+    taskId: u8,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
+) -> u8 {
     FALSE
 }
-pub(crate) unsafe fn TrainerExclamationMark(
+pub(crate) fn TrainerExclamationMark(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     ObjectEventGetLocalIdAndMap(
         trainerObj,
-        crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
     );
     FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON);
-    let direction: u8 = GetFaceDirectionMovementAction((*trainerObj).facingDirection() as u32);
+    let direction: u8 =
+        GetFaceDirectionMovementAction(crate::gl!(trainerObj.facingDirection()) as u32);
     ObjectEventSetHeldMovement(trainerObj, direction);
-    (*task).data[tFuncId] += 1;
+    crate::gl!(task.data[tFuncId] += 1);
     TRUE
 }
-pub(crate) unsafe fn WaitTrainerExclamationMark(
+pub(crate) fn WaitTrainerExclamationMark(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if FieldEffectActiveListContains(FLDEFF_EXCLAMATION_MARK_ICON) != 0 {
         return FALSE;
     } else {
-        (*task).data[tFuncId] += 1;
-        if (*trainerObj).movementType == MOVEMENT_TYPE_TREE_DISGUISE
-            || (*trainerObj).movementType == MOVEMENT_TYPE_MOUNTAIN_DISGUISE
+        crate::gl!(task.data[tFuncId] += 1);
+        if crate::gl!(trainerObj.movementType) == MOVEMENT_TYPE_TREE_DISGUISE
+            || crate::gl!(trainerObj.movementType) == MOVEMENT_TYPE_MOUNTAIN_DISGUISE
         {
-            (*task).data[tFuncId] = TRSEE_REVEAL_DISGUISE;
+            crate::gl!(task.data[tFuncId] = TRSEE_REVEAL_DISGUISE);
         }
-        if (*trainerObj).movementType == MOVEMENT_TYPE_BURIED {
-            (*task).data[tFuncId] = TRSEE_REVEAL_BURIED;
+        if crate::gl!(trainerObj.movementType) == MOVEMENT_TYPE_BURIED {
+            crate::gl!(task.data[tFuncId] = TRSEE_REVEAL_BURIED);
         }
         return TRUE;
     }
@@ -501,31 +522,31 @@ pub(crate) unsafe fn WaitTrainerExclamationMark(
         0
     }
 }
-pub(crate) unsafe fn TrainerMoveToPlayer(
+pub(crate) fn TrainerMoveToPlayer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventIsMovementOverridden(trainerObj) == 0
         || ObjectEventClearHeldMovementIfFinished(trainerObj) != 0
     {
-        if (*task).data[tTrainerRange] != 0 {
+        if crate::gl!(task.data[tTrainerRange]) != 0 {
             ObjectEventSetHeldMovement(
                 trainerObj,
-                GetWalkNormalMovementAction((*trainerObj).facingDirection() as u32),
+                GetWalkNormalMovementAction(crate::gl!(trainerObj.facingDirection()) as u32),
             );
-            (*task).data[tTrainerRange] -= 1;
+            crate::gl!(task.data[tTrainerRange] -= 1);
         } else {
             ObjectEventSetHeldMovement(trainerObj, MOVEMENT_ACTION_FACE_PLAYER);
-            (*task).data[tFuncId] += 1;
+            crate::gl!(task.data[tFuncId] += 1);
         }
     }
     FALSE
 }
-pub(crate) unsafe fn PlayerFaceApproachingTrainer(
+pub(crate) fn PlayerFaceApproachingTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventIsMovementOverridden(trainerObj) != 0
         && ObjectEventClearHeldMovementIfFinished(trainerObj) == 0
@@ -534,15 +555,15 @@ pub(crate) unsafe fn PlayerFaceApproachingTrainer(
     }
     SetTrainerMovementType(
         trainerObj,
-        GetTrainerFacingDirectionMovementType((*trainerObj).facingDirection() as u8),
+        GetTrainerFacingDirectionMovementType(crate::gl!(trainerObj.facingDirection()) as u8),
     );
     TryOverrideTemplateCoordsForObjectEvent(
         trainerObj,
-        GetTrainerFacingDirectionMovementType((*trainerObj).facingDirection() as u8),
+        GetTrainerFacingDirectionMovementType(crate::gl!(trainerObj.facingDirection()) as u8),
     );
     OverrideTemplateCoordsForObjectEvent(trainerObj);
-    let playerObj: *mut ObjectEvent =
-        &raw mut (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)];
+    let playerObj: &crate::global::Global<ObjectEvent> =
+        crate::gl!(&gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)]);
     if ObjectEventIsMovementOverridden(playerObj) != 0
         && ObjectEventClearHeldMovementIfFinished(playerObj) == 0
     {
@@ -550,21 +571,21 @@ pub(crate) unsafe fn PlayerFaceApproachingTrainer(
     }
     CancelPlayerForcedMovement();
     ObjectEventSetHeldMovement(
-        &raw mut (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)],
-        GetFaceDirectionMovementAction(
-            GetOppositeDirection((*trainerObj).facingDirection() as u8) as u32
-        ),
+        crate::gl!(&gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)]),
+        GetFaceDirectionMovementAction(GetOppositeDirection(
+            crate::gl!(trainerObj.facingDirection()) as u8,
+        ) as u32),
     );
-    (*task).data[tFuncId] += 1;
+    crate::gl!(task.data[tFuncId] += 1);
     FALSE
 }
-pub(crate) unsafe fn WaitPlayerFaceApproachingTrainer(
+pub(crate) fn WaitPlayerFaceApproachingTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
-    let playerObj: *mut ObjectEvent =
-        &raw mut (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)];
+    let playerObj: &crate::global::Global<ObjectEvent> =
+        crate::gl!(&gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)]);
     if ObjectEventIsMovementOverridden(playerObj) == 0
         || ObjectEventClearHeldMovementIfFinished(playerObj) != 0
     {
@@ -572,119 +593,123 @@ pub(crate) unsafe fn WaitPlayerFaceApproachingTrainer(
     }
     FALSE
 }
-pub(crate) unsafe fn RevealDisguisedTrainer(
+pub(crate) fn RevealDisguisedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventIsMovementOverridden(trainerObj) == 0
         || ObjectEventClearHeldMovementIfFinished(trainerObj) != 0
     {
         ObjectEventSetHeldMovement(trainerObj, MOVEMENT_ACTION_REVEAL_TRAINER);
-        (*task).data[tFuncId] += 1;
+        crate::gl!(task.data[tFuncId] += 1);
     }
     FALSE
 }
-pub(crate) unsafe fn WaitRevealDisguisedTrainer(
+pub(crate) fn WaitRevealDisguisedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventClearHeldMovementIfFinished(trainerObj) != 0 {
-        (*task).data[tFuncId] = TRSEE_MOVE_TO_PLAYER;
+        crate::gl!(task.data[tFuncId] = TRSEE_MOVE_TO_PLAYER);
     }
     FALSE
 }
-pub(crate) unsafe fn RevealBuriedTrainer(
+pub(crate) fn RevealBuriedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventIsMovementOverridden(trainerObj) == 0
         || ObjectEventClearHeldMovementIfFinished(trainerObj) != 0
     {
         ObjectEventSetHeldMovement(trainerObj, MOVEMENT_ACTION_FACE_PLAYER);
-        (*task).data[tFuncId] += 1;
+        crate::gl!(task.data[tFuncId] += 1);
     }
     FALSE
 }
-pub(crate) unsafe fn PopOutOfAshBuriedTrainer(
+pub(crate) fn PopOutOfAshBuriedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if ObjectEventCheckHeldMovementStatus(trainerObj) != 0 {
-        crate::gl!(gFieldEffectArguments[0] = (*trainerObj).currentCoords.x as i32);
-        crate::gl!(gFieldEffectArguments[1] = (*trainerObj).currentCoords.y as i32);
+        crate::gl!(gFieldEffectArguments[0] = crate::gl!(trainerObj.currentCoords.x) as i32);
+        crate::gl!(gFieldEffectArguments[1] = crate::gl!(trainerObj.currentCoords.y) as i32);
         crate::gl!(
             gFieldEffectArguments[2] = ({
-                let gl_i0 = (*trainerObj).spriteId;
+                let gl_i0 = crate::gl!(trainerObj.spriteId);
                 crate::gl!(gSprites[gl_i0].subpriority)
             }) as i32
                 - 1
         );
         crate::gl!(gFieldEffectArguments[3] = 2);
-        (*task).data[tOutOfAshSpriteId] = FieldEffectStart(FLDEFF_ASH_PUFF) as i16;
-        (*task).data[tFuncId] += 1;
+        crate::gl!(task.data[tOutOfAshSpriteId] = FieldEffectStart(FLDEFF_ASH_PUFF) as i16);
+        crate::gl!(task.data[tFuncId] += 1);
     }
     FALSE
 }
-pub(crate) unsafe fn JumpInPlaceBuriedTrainer(
+pub(crate) fn JumpInPlaceBuriedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
-    let mut sprite: *mut Sprite = null_mut();
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
     if ({
-        let gl_i1 = (*task).data[tOutOfAshSpriteId];
+        let gl_i1 = crate::gl!(task.data[tOutOfAshSpriteId]);
         crate::gl!(gSprites[gl_i1].animCmdIndex)
     }) == 2
     {
-        (*trainerObj).set_fixedPriority(0);
-        (*trainerObj).set_triggerGroundEffectsOnMove(TRUE as u32);
+        crate::gl!(trainerObj.set_fixedPriority(0));
+        crate::gl!(trainerObj.set_triggerGroundEffectsOnMove(TRUE as u32));
         sprite = {
-            let gl_i2 = (*trainerObj).spriteId;
-            crate::gl!(&raw gSprites[gl_i2])
+            let gl_i2 = crate::gl!(trainerObj.spriteId);
+            crate::gl!(&gSprites[gl_i2])
         };
-        (*sprite).oam.set_priority(2);
+        crate::gl!(sprite.oam.set_priority(2));
         ObjectEventClearHeldMovementIfFinished(trainerObj);
         ObjectEventSetHeldMovement(
             trainerObj,
-            GetJumpInPlaceMovementAction((*trainerObj).facingDirection() as u32),
+            GetJumpInPlaceMovementAction(crate::gl!(trainerObj.facingDirection()) as u32),
         );
-        (*task).data[tFuncId] += 1;
+        crate::gl!(task.data[tFuncId] += 1);
     }
     FALSE
 }
-pub(crate) unsafe fn WaitRevealBuriedTrainer(
+pub(crate) fn WaitRevealBuriedTrainer(
     taskId: u8,
-    task: *mut Task,
-    trainerObj: *mut ObjectEvent,
+    task: &crate::global::Global<Task>,
+    trainerObj: &crate::global::Global<ObjectEvent>,
 ) -> u8 {
     if FieldEffectActiveListContains(FLDEFF_ASH_PUFF) == 0 {
-        (*task).data[tFuncId] = TRSEE_MOVE_TO_PLAYER;
+        crate::gl!(task.data[tFuncId] = TRSEE_MOVE_TO_PLAYER);
     }
     FALSE
 }
-pub(crate) unsafe fn Task_SetBuriedTrainerMovement(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    let mut objEvent: *mut ObjectEvent = null_mut();
+pub(crate) fn Task_SetBuriedTrainerMovement(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    let mut objEvent: crate::global::Loan<'_, ObjectEvent> = crate::global::Link::NULL;
     LoadWordFromTwoHalfwords(
-        &raw mut (*task).data[tObjEvent] as *mut u16,
-        &raw mut objEvent as *mut u32,
+        crate::global::Loan::to(crate::gl!(&task.data[tObjEvent])).cast(),
+        crate::global::Loan::of(&mut objEvent).cast(),
     );
-    if (*task).data[7] == 0 {
-        ObjectEventClearHeldMovement(objEvent);
-        (*task).data[7] += 1;
+    if crate::gl!(task.data[7]) == 0 {
+        ObjectEventClearHeldMovement(objEvent.r());
+        crate::gl!(task.data[7] += 1);
     }
-    sTrainerSeeFuncList2[(*task).data[tFuncId]].unwrap_unchecked()(taskId, task, objEvent);
-    if (*task).data[tFuncId] == 3 && FieldEffectActiveListContains(FLDEFF_ASH_PUFF) == 0 {
+    sTrainerSeeFuncList2[crate::gl!(task.data[tFuncId])].unwrap_or_else(|| crate::c::missing())(
+        taskId,
+        task,
+        objEvent.r(),
+    );
+    if crate::gl!(task.data[tFuncId]) == 3 && FieldEffectActiveListContains(FLDEFF_ASH_PUFF) == 0 {
         SetTrainerMovementType(
-            objEvent,
+            objEvent.r(),
             GetTrainerFacingDirectionMovementType((*objEvent).facingDirection() as u8),
         );
         TryOverrideTemplateCoordsForObjectEvent(
-            objEvent,
+            objEvent.r(),
             GetTrainerFacingDirectionMovementType((*objEvent).facingDirection() as u8),
         );
         DestroyTask(taskId);
@@ -692,63 +717,64 @@ pub(crate) unsafe fn Task_SetBuriedTrainerMovement(taskId: u8) {
         (*objEvent).set_heldMovementFinished(0);
     }
 }
-pub unsafe fn SetBuriedTrainerMovement(objEvent: *mut ObjectEvent) {
+pub fn SetBuriedTrainerMovement(objEvent: crate::global::Loan<'_, ObjectEvent>) {
     StoreWordInTwoHalfwords(
         task_data_ptr(
             CreateTask(Some(Task_SetBuriedTrainerMovement), 0),
             tObjEvent,
-        ) as *mut u16,
-        objEvent as usize as u32,
+        )
+        .cast(),
+        objEvent.ptr() as usize as u32,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoTrainerApproach() {
+pub fn DoTrainerApproach() {
     StartTrainerApproach(Some(Task_EndTrainerApproach));
 }
-pub(crate) unsafe fn Task_EndTrainerApproach(taskId: u8) {
+pub(crate) fn Task_EndTrainerApproach(taskId: u8) {
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryPrepareSecondApproachingTrainer() {
+pub fn TryPrepareSecondApproachingTrainer() {
     if crate::gl!(gNoOfApproachingTrainers) == 2 {
         if gApproachingTrainerId.get() == 0 {
             gApproachingTrainerId.set(gApproachingTrainerId.get() + (1));
-            gSpecialVar_Result = TRUE as u16;
+            gSpecialVar_Result.set(TRUE as u16);
             UnfreezeObjectEvents();
             FreezeObjectEventsExceptOne(crate::gl!(gApproachingTrainers[1].objectEventId));
         } else {
             gApproachingTrainerId.set(0);
-            gSpecialVar_Result = FALSE as u16;
+            gSpecialVar_Result.set(FALSE as u16);
         }
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_ExclamationMarkIcon() -> u8 {
+pub fn FldEff_ExclamationMarkIcon() -> u8 {
     let spriteId: u8 = CreateSpriteAtEnd(
-        (&raw const *sSpriteTemplate_ExclamationQuestionMark).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ExclamationQuestionMark),
         0,
         0,
         0x53,
     );
     if spriteId != MAX_SPRITES {
-        SetIconSpriteData(crate::gl!(&raw gSprites[spriteId]), 0, 0);
+        SetIconSpriteData(crate::gl!(&gSprites[spriteId]), 0, 0);
     }
     0
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_QuestionMarkIcon() -> u8 {
+pub fn FldEff_QuestionMarkIcon() -> u8 {
     let spriteId: u8 = CreateSpriteAtEnd(
-        (&raw const *sSpriteTemplate_ExclamationQuestionMark).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ExclamationQuestionMark),
         0,
         0,
         0x52,
     );
     if spriteId != MAX_SPRITES {
         SetIconSpriteData(
-            crate::gl!(&raw gSprites[spriteId]),
+            crate::gl!(&gSprites[spriteId]),
             FLDEFF_QUESTION_MARK_ICON as u16,
             1,
         );
@@ -756,55 +782,55 @@ pub unsafe fn FldEff_QuestionMarkIcon() -> u8 {
     0
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FldEff_HeartIcon() -> u8 {
+pub fn FldEff_HeartIcon() -> u8 {
     let spriteId: u8 = CreateSpriteAtEnd(
-        (&raw const *sSpriteTemplate_HeartIcon).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_HeartIcon),
         0,
         0,
         0x52,
     );
     if spriteId != MAX_SPRITES {
-        let sprite: *mut Sprite = crate::gl!(&raw gSprites[spriteId]);
+        let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
         SetIconSpriteData(sprite, FLDEFF_HEART_ICON as u16, 0);
-        (*sprite).oam.set_paletteNum(2);
+        crate::gl!(sprite.oam.set_paletteNum(2));
     }
     0
 }
-unsafe fn SetIconSpriteData(sprite: *mut Sprite, fldEffId: u16, spriteAnimNum: u8) {
-    (*sprite).oam.set_priority(1);
-    (*sprite).set_coordOffsetEnabled(1);
-    (*sprite).data[sLocalId] = crate::gl!(gFieldEffectArguments[0]) as i16;
-    (*sprite).data[sMapNum] = crate::gl!(gFieldEffectArguments[1]) as i16;
-    (*sprite).data[sMapGroup] = crate::gl!(gFieldEffectArguments[2]) as i16;
-    (*sprite).data[sYVelocity] = -5;
-    (*sprite).data[sFldEffId] = fldEffId as i16;
+fn SetIconSpriteData(sprite: &crate::global::Global<Sprite>, fldEffId: u16, spriteAnimNum: u8) {
+    crate::gl!(sprite.oam.set_priority(1));
+    crate::gl!(sprite.set_coordOffsetEnabled(1));
+    crate::gl!(sprite.data[sLocalId] = crate::gl!(gFieldEffectArguments[0]) as i16);
+    crate::gl!(sprite.data[sMapNum] = crate::gl!(gFieldEffectArguments[1]) as i16);
+    crate::gl!(sprite.data[sMapGroup] = crate::gl!(gFieldEffectArguments[2]) as i16);
+    crate::gl!(sprite.data[sYVelocity] = -5);
+    crate::gl!(sprite.data[sFldEffId] = fldEffId as i16);
     StartSpriteAnim(sprite, spriteAnimNum);
 }
-pub(crate) unsafe fn SpriteCB_TrainerIcons(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_TrainerIcons(sprite: &crate::global::Global<Sprite>) {
     let mut objEventId: u8 = 0;
     if TryGetObjectEventIdByLocalIdAndMap(
-        (*sprite).data[sLocalId] as u8,
-        (*sprite).data[sMapNum] as u8,
-        (*sprite).data[sMapGroup] as u8,
-        &raw mut objEventId,
+        crate::gl!(sprite.data[sLocalId]) as u8,
+        crate::gl!(sprite.data[sMapNum]) as u8,
+        crate::gl!(sprite.data[sMapGroup]) as u8,
+        crate::global::Loan::of(&mut objEventId),
     ) != 0
-        || (*sprite).animEnded() != 0
+        || crate::gl!(sprite.animEnded()) != 0
     {
-        FieldEffectStop(sprite, (*sprite).data[sFldEffId] as u8);
+        FieldEffectStop(sprite, crate::gl!(sprite.data[sFldEffId]) as u8);
     } else {
-        let objEventSprite: *mut Sprite = {
+        let objEventSprite: &crate::global::Global<Sprite> = {
             let gl_i3 = crate::gl!(gObjectEvents[objEventId].spriteId);
-            crate::gl!(&raw gSprites[gl_i3])
+            crate::gl!(&gSprites[gl_i3])
         };
-        (*sprite).data[sYOffset] += (*sprite).data[sYVelocity];
-        (*sprite).x = (*objEventSprite).x;
-        (*sprite).y = (*objEventSprite).y - 16;
-        (*sprite).x2 = (*objEventSprite).x2;
-        (*sprite).y2 = (*objEventSprite).y2 + (*sprite).data[sYOffset];
-        if (*sprite).data[sYOffset] != 0 {
-            (*sprite).data[sYVelocity] += 1;
+        crate::gl!(sprite.data[sYOffset] += crate::gl!(sprite.data[sYVelocity]));
+        crate::gl!(sprite.x = crate::gl!(objEventSprite.x));
+        crate::gl!(sprite.y = crate::gl!(objEventSprite.y) - 16);
+        crate::gl!(sprite.x2 = crate::gl!(objEventSprite.x2));
+        crate::gl!(sprite.y2 = crate::gl!(objEventSprite.y2) + crate::gl!(sprite.data[sYOffset]));
+        if crate::gl!(sprite.data[sYOffset]) != 0 {
+            crate::gl!(sprite.data[sYVelocity] += 1);
         } else {
-            (*sprite).data[sYVelocity] = 0;
+            crate::gl!(sprite.data[sYVelocity] = 0);
         }
     }
 }
@@ -834,37 +860,39 @@ pub fn GetChosenApproachingTrainerObjectEventId(arrayId: u8) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PlayerFaceTrainerAfterBattle() {
-    let mut objEvent: *mut ObjectEvent = null_mut();
+pub fn PlayerFaceTrainerAfterBattle() {
+    let mut objEvent: &crate::global::Global<ObjectEvent> = crate::global::nothing();
     if gTrainerApproachedPlayer.get() == TRUE {
-        objEvent = &raw mut (*gObjectEvents.as_ptr())[{
-            let gl_i3 = gWhichTrainerToFaceAfterBattle.get();
-            crate::gl!(gApproachingTrainers[gl_i3].objectEventId)
-        }];
+        objEvent = crate::gl!(
+            &gObjectEvents[{
+                let gl_i3 = gWhichTrainerToFaceAfterBattle.get();
+                crate::gl!(gApproachingTrainers[gl_i3].objectEventId)
+            }]
+        );
         crate::gl!(
             gPostBattleMovementScript[0] = GetFaceDirectionMovementAction(GetOppositeDirection(
-                (*objEvent).facingDirection() as u8,
+                crate::gl!(objEvent.facingDirection()) as u8,
             ) as u32)
         );
         crate::gl!(gPostBattleMovementScript[1] = MOVEMENT_ACTION_STEP_END);
         ScriptMovement_StartObjectMovementScript(
             LOCALID_PLAYER,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
-            (*gPostBattleMovementScript.as_ptr()).as_mut_ptr(),
+            crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
+            crate::global::Loan::to(crate::gl!(&gPostBattleMovementScript[0])),
         );
     } else {
-        objEvent = &raw mut (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)];
+        objEvent = crate::gl!(&gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)]);
         crate::gl!(
             gPostBattleMovementScript[0] =
-                GetFaceDirectionMovementAction((*objEvent).facingDirection() as u32)
+                GetFaceDirectionMovementAction(crate::gl!(objEvent.facingDirection()) as u32)
         );
         crate::gl!(gPostBattleMovementScript[1] = MOVEMENT_ACTION_STEP_END);
         ScriptMovement_StartObjectMovementScript(
             LOCALID_PLAYER,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-            (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
-            (*gPostBattleMovementScript.as_ptr()).as_mut_ptr(),
+            crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+            crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
+            crate::global::Loan::to(crate::gl!(&gPostBattleMovementScript[0])),
         );
     }
     SetMovingNpcId(LOCALID_PLAYER as u16);

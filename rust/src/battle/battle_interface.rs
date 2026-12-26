@@ -26,6 +26,8 @@ use crate::battle_main::{
     gBattlerPartyIndexes, gBattlerPositions, gDisplayedStringBattle, gHealthboxSpriteIds,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -39,118 +41,91 @@ use crate::pokemon::{
 };
 use crate::safari_zone::gNumSafariBalls;
 use crate::sound::{PlaySE1WithPanning, PlaySE2WithPanning, PlaySE12WithPanning};
+use crate::sprite::CreateSprite;
+use crate::sprite::CreateSpriteAtEnd;
+use crate::sprite::DestroySprite;
+use crate::sprite::DestroySpriteAndFreeResources;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::string_util::StringGet_Nickname;
 use crate::task::{DestroyTask, TaskDummy};
 use crate::task::{task_get, task_set, task_set_func};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{FillWindowPixelBuffer, GetWindowAttribute, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `CreateSpriteAtEnd` with this module's view of its types.
-#[inline]
-fn CreateSpriteAtEnd(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSpriteAtEnd(a0 as _, a1, a2, a3) }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `DestroySpriteAndFreeResources` with this module's view of its types.
-#[inline]
-unsafe fn DestroySpriteAndFreeResources(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySpriteAndFreeResources(a0 as _);
-    }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `LoadCompressedSpriteSheetUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpriteSheetUsingHeap(a0: *mut CompressedSpriteSheet) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheetUsingHeap(a0 as _) }
+fn LoadCompressedSpriteSheetUsingHeap(a0: &crate::global::Global<CompressedSpriteSheet>) -> u8 {
+    crate::decompress::LoadCompressedSpriteSheetUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `RenderTextHandleBold` with this module's view of its types.
 #[inline]
-fn RenderTextHandleBold(a0: *mut u8, a1: u8, a2: *mut u8) -> u8 {
-    unsafe { crate::text::RenderTextHandleBold(a0 as _, a1, a2 as _) }
+fn RenderTextHandleBold(a0: crate::global::Link<u8>, a1: u8, a2: crate::global::Link<u8>) -> u8 {
+    crate::text::RenderTextHandleBold(a0.cast(), a1, a2.rom().cast())
 }
 /// `SetSubspriteTables` with this module's view of its types.
 #[inline]
-unsafe fn SetSubspriteTables(a0: *mut Sprite, a1: *mut SubspriteTable) {
-    unsafe {
-        crate::sprite::SetSubspriteTables(a0 as _, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
+fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<SubspriteTable>) {
+    {
+        crate::sprite::SetSubspriteTables(a0, a1.rom());
     }
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCompare` with this module's view of its types.
 #[inline]
-unsafe fn StringCompare(a0: *mut u8, a1: *mut u8) -> i32 {
-    unsafe { crate::string_util::StringCompare(a0 as _, a1 as _) }
+fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>) -> i32 {
+    crate::string_util::StringCompare(a0.rom().cast(), a1.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const tBattler: usize = 0;
@@ -176,6 +151,9 @@ pub struct TestingBar {
     pub unk10: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TestingBar {}
+
 impl TestingBar {
     #[inline(always)]
     pub fn unkC_0(&self) -> u32 {
@@ -186,6 +164,9 @@ impl TestingBar {
         self.bits_12 = (self.bits_12 & !0x1f) | (v as u8 & 0x1f);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TestingBar {}
 
 unsafe impl Sync for TestingBar {}
 
@@ -278,16 +259,14 @@ static sStatusSummaryBar_SubspriteTable_Exit: Table<CArray<SubspriteTable, 1>> =
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-unsafe fn DummiedOutFunction(unused1: i16, unused2: i16, unused3: i32) -> i32 {
+fn DummiedOutFunction(unused1: i16, unused2: i16, unused3: i32) -> i32 {
     9
 }
-unsafe fn Debug_DrawNumber(mut number: i16, dest: *mut u16, unk: u8) {
+fn Debug_DrawNumber(mut number: i16, dest: crate::global::Loan<'_, u16>, unk: u8) {
     let mut j: i8 = 0;
     let mut buff: CArray<u8, 4> = zeroed();
     for i in 0..4i8 {
@@ -342,55 +321,59 @@ unsafe fn Debug_DrawNumber(mut number: i16, dest: *mut u16, unk: u8) {
         }
     }
 }
-unsafe fn Debug_DrawNumberPair(number1: i16, number2: i16, dest: *mut u16) {
+fn Debug_DrawNumberPair(number1: i16, number2: i16, dest: crate::global::Loan<'_, u16>) {
     *dest.at(4) = 0x1E;
     Debug_DrawNumber(number2, dest, FALSE);
     Debug_DrawNumber(number1, dest.at(5), TRUE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateBattlerHealthboxSprites(battler: u8) -> u8 {
+pub fn CreateBattlerHealthboxSprites(battler: u8) -> u8 {
     let mut data6: i16 = 0;
     let mut healthboxLeftSpriteId: u8 = 0;
     let mut healthboxRightSpriteId: u8 = 0;
     if IsDoubleBattle() == 0 {
         if GetBattlerSide(battler) == B_SIDE_PLAYER {
             healthboxLeftSpriteId = CreateSprite(
-                (&raw const sHealthboxPlayerSpriteTemplates[0]).cast_mut(),
+                crate::global::Rom::of(&sHealthboxPlayerSpriteTemplates[0]),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
             healthboxRightSpriteId = CreateSpriteAtEnd(
-                (&raw const sHealthboxPlayerSpriteTemplates[0]).cast_mut(),
+                crate::global::Rom::of(&sHealthboxPlayerSpriteTemplates[0]),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
-            (*gSprites.as_ptr())[healthboxLeftSpriteId]
-                .oam
-                .set_shape(ST_OAM_SQUARE);
-            (*gSprites.as_ptr())[healthboxRightSpriteId]
-                .oam
-                .set_shape(ST_OAM_SQUARE);
-            (*gSprites.as_ptr())[healthboxRightSpriteId]
-                .oam
-                .set_tileNum((*gSprites.as_ptr())[healthboxRightSpriteId].oam.tileNum() + 64);
+            crate::gl!(gSprites[healthboxLeftSpriteId].oam.set_shape(ST_OAM_SQUARE));
+            crate::gl!(
+                gSprites[healthboxRightSpriteId]
+                    .oam
+                    .set_shape(ST_OAM_SQUARE)
+            );
+            crate::gl!(
+                gSprites[healthboxRightSpriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[healthboxRightSpriteId].oam.tileNum()) + 64)
+            );
         } else {
             healthboxLeftSpriteId = CreateSprite(
-                (&raw const sHealthboxOpponentSpriteTemplates[0]).cast_mut(),
+                crate::global::Rom::of(&sHealthboxOpponentSpriteTemplates[0]),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
             healthboxRightSpriteId = CreateSpriteAtEnd(
-                (&raw const sHealthboxOpponentSpriteTemplates[0]).cast_mut(),
+                crate::global::Rom::of(&sHealthboxOpponentSpriteTemplates[0]),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
-            (*gSprites.as_ptr())[healthboxRightSpriteId]
-                .oam
-                .set_tileNum((*gSprites.as_ptr())[healthboxRightSpriteId].oam.tileNum() + 32);
+            crate::gl!(
+                gSprites[healthboxRightSpriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[healthboxRightSpriteId].oam.tileNum()) + 32)
+            );
             data6 = 2;
         }
         crate::gl!(gSprites[healthboxLeftSpriteId].oam.affineParam = healthboxRightSpriteId as u16);
@@ -399,17 +382,17 @@ pub unsafe fn CreateBattlerHealthboxSprites(battler: u8) -> u8 {
     } else {
         if GetBattlerSide(battler) == B_SIDE_PLAYER {
             healthboxLeftSpriteId = CreateSprite(
-                (&raw const sHealthboxPlayerSpriteTemplates
-                    [GetBattlerPosition(battler) as i32 / 2])
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &sHealthboxPlayerSpriteTemplates[GetBattlerPosition(battler) as i32 / 2],
+                ),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
             healthboxRightSpriteId = CreateSpriteAtEnd(
-                (&raw const sHealthboxPlayerSpriteTemplates
-                    [GetBattlerPosition(battler) as i32 / 2])
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &sHealthboxPlayerSpriteTemplates[GetBattlerPosition(battler) as i32 / 2],
+                ),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
@@ -418,24 +401,26 @@ pub unsafe fn CreateBattlerHealthboxSprites(battler: u8) -> u8 {
                 gSprites[healthboxLeftSpriteId].oam.affineParam = healthboxRightSpriteId as u16
             );
             crate::gl!(gSprites[healthboxRightSpriteId].data[5] = healthboxLeftSpriteId as i16);
-            (*gSprites.as_ptr())[healthboxRightSpriteId]
-                .oam
-                .set_tileNum((*gSprites.as_ptr())[healthboxRightSpriteId].oam.tileNum() + 32);
+            crate::gl!(
+                gSprites[healthboxRightSpriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[healthboxRightSpriteId].oam.tileNum()) + 32)
+            );
             crate::gl!(gSprites[healthboxRightSpriteId].callback = Some(SpriteCB_HealthBoxOther));
             data6 = 1;
         } else {
             healthboxLeftSpriteId = CreateSprite(
-                (&raw const sHealthboxOpponentSpriteTemplates
-                    [GetBattlerPosition(battler) as i32 / 2])
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &sHealthboxOpponentSpriteTemplates[GetBattlerPosition(battler) as i32 / 2],
+                ),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
             );
             healthboxRightSpriteId = CreateSpriteAtEnd(
-                (&raw const sHealthboxOpponentSpriteTemplates
-                    [GetBattlerPosition(battler) as i32 / 2])
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &sHealthboxOpponentSpriteTemplates[GetBattlerPosition(battler) as i32 / 2],
+                ),
                 DISPLAY_WIDTH as i16,
                 DISPLAY_HEIGHT as i16,
                 1,
@@ -444,63 +429,71 @@ pub unsafe fn CreateBattlerHealthboxSprites(battler: u8) -> u8 {
                 gSprites[healthboxLeftSpriteId].oam.affineParam = healthboxRightSpriteId as u16
             );
             crate::gl!(gSprites[healthboxRightSpriteId].data[5] = healthboxLeftSpriteId as i16);
-            (*gSprites.as_ptr())[healthboxRightSpriteId]
-                .oam
-                .set_tileNum((*gSprites.as_ptr())[healthboxRightSpriteId].oam.tileNum() + 32);
+            crate::gl!(
+                gSprites[healthboxRightSpriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[healthboxRightSpriteId].oam.tileNum()) + 32)
+            );
             crate::gl!(gSprites[healthboxRightSpriteId].callback = Some(SpriteCB_HealthBoxOther));
             data6 = 2;
         }
     }
     let healthbarSpriteId: u8 = CreateSpriteAtEnd(
-        (&raw const sHealthbarSpriteTemplates[crate::gl!(gBattlerPositions[battler])]).cast_mut(),
+        crate::global::Rom::of(&sHealthbarSpriteTemplates[crate::gl!(gBattlerPositions[battler])]),
         140,
         60,
         0,
     );
-    let healthBarSpritePtr: *mut Sprite = crate::gl!(&raw gSprites[healthbarSpriteId]);
+    let healthBarSpritePtr: &crate::global::Global<Sprite> =
+        crate::gl!(&gSprites[healthbarSpriteId]);
     SetSubspriteTables(
         healthBarSpritePtr,
-        (&raw const sHealthBar_SubspriteTables[GetBattlerSide(battler)]).cast_mut(),
+        crate::global::Rom::of(&sHealthBar_SubspriteTables[GetBattlerSide(battler)]).link(),
     );
-    (*healthBarSpritePtr).set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY);
-    (*healthBarSpritePtr).oam.set_priority(1);
+    crate::gl!(healthBarSpritePtr.set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY));
+    crate::gl!(healthBarSpritePtr.oam.set_priority(1));
     CpuSet(
-        GetHealthboxElementGfxPtr(HEALTHBOX_GFX_1) as *mut c_void,
-        (OBJ_VRAM0 + (*healthBarSpritePtr).oam.tileNum() as i32 * 32) as usize as *mut c_void,
+        (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_1)).cast(),
+        crate::global::Link::<u8>::video(
+            (OBJ_VRAM0 + crate::gl!(healthBarSpritePtr.oam.tileNum()) as i32 * 32) as usize,
+        )
+        .cast(),
         0x4000010,
     );
     crate::gl!(gSprites[healthboxLeftSpriteId].data[5] = healthbarSpriteId as i16);
     crate::gl!(gSprites[healthboxLeftSpriteId].data[6] = battler as i16);
-    (*gSprites.as_ptr())[healthboxLeftSpriteId].set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[healthboxRightSpriteId].set_invisible(TRUE as u16);
-    (*healthBarSpritePtr).data[5] = healthboxLeftSpriteId as i16;
-    (*healthBarSpritePtr).data[6] = data6;
-    (*healthBarSpritePtr).set_invisible(TRUE as u16);
+    crate::gl!(gSprites[healthboxLeftSpriteId].set_invisible(TRUE as u16));
+    crate::gl!(gSprites[healthboxRightSpriteId].set_invisible(TRUE as u16));
+    crate::gl!(healthBarSpritePtr.data[5] = healthboxLeftSpriteId as i16);
+    crate::gl!(healthBarSpritePtr.data[6] = data6);
+    crate::gl!(healthBarSpritePtr.set_invisible(TRUE as u16));
     healthboxLeftSpriteId
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateSafariPlayerHealthboxSprites() -> u8 {
+pub fn CreateSafariPlayerHealthboxSprites() -> u8 {
     let healthboxLeftSpriteId: u8 = CreateSprite(
-        (&raw const *sHealthboxSafariSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sHealthboxSafariSpriteTemplate),
         DISPLAY_WIDTH as i16,
         DISPLAY_HEIGHT as i16,
         1,
     );
     let healthboxRightSpriteId: u8 = CreateSpriteAtEnd(
-        (&raw const *sHealthboxSafariSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sHealthboxSafariSpriteTemplate),
         DISPLAY_WIDTH as i16,
         DISPLAY_HEIGHT as i16,
         1,
     );
-    (*gSprites.as_ptr())[healthboxLeftSpriteId]
-        .oam
-        .set_shape(ST_OAM_SQUARE);
-    (*gSprites.as_ptr())[healthboxRightSpriteId]
-        .oam
-        .set_shape(ST_OAM_SQUARE);
-    (*gSprites.as_ptr())[healthboxRightSpriteId]
-        .oam
-        .set_tileNum((*gSprites.as_ptr())[healthboxRightSpriteId].oam.tileNum() + 64);
+    crate::gl!(gSprites[healthboxLeftSpriteId].oam.set_shape(ST_OAM_SQUARE));
+    crate::gl!(
+        gSprites[healthboxRightSpriteId]
+            .oam
+            .set_shape(ST_OAM_SQUARE)
+    );
+    crate::gl!(
+        gSprites[healthboxRightSpriteId]
+            .oam
+            .set_tileNum(crate::gl!(gSprites[healthboxRightSpriteId].oam.tileNum()) + 64)
+    );
     crate::gl!(gSprites[healthboxLeftSpriteId].oam.affineParam = healthboxRightSpriteId as u16);
     {
         let gl_i0 = hOther_HealthBoxSpriteId;
@@ -509,115 +502,154 @@ pub unsafe fn CreateSafariPlayerHealthboxSprites() -> u8 {
     crate::gl!(gSprites[healthboxRightSpriteId].callback = Some(SpriteCB_HealthBoxOther));
     healthboxLeftSpriteId
 }
-unsafe fn GetHealthboxElementGfxPtr(elementId: u8) -> *mut u8 {
-    (*(&raw const crate::data::graphics::gHealthboxElementsGfxTable)
-        .cast::<CArray<CArray<u8, 32>, 0>>())[elementId]
-        .as_ptr()
-        .cast_mut()
+fn GetHealthboxElementGfxPtr(elementId: u8) -> crate::global::Link<u8> {
+    crate::global::Link::first(
+        &(*crate::c::view::<CArray<CArray<u8, 32>, 0>, _>(
+            &crate::data::graphics::gHealthboxElementsGfxTable,
+        ))[elementId],
+    )
 }
-pub(crate) unsafe fn SpriteCB_HealthBar(sprite: *mut Sprite) {
-    let healthboxSpriteId: u8 = (*sprite).data[hBar_HealthBoxSpriteId] as u8;
-    match (*sprite).data[hBar_Data6] {
+pub(crate) fn SpriteCB_HealthBar(sprite: &crate::global::Global<Sprite>) {
+    let healthboxSpriteId: u8 = crate::gl!(sprite.data[hBar_HealthBoxSpriteId]) as u8;
+    match crate::gl!(sprite.data[hBar_Data6]) {
         0 => {
-            (*sprite).x = crate::gl!(gSprites[healthboxSpriteId].x) + 16;
-            (*sprite).y = crate::gl!(gSprites[healthboxSpriteId].y);
+            crate::gl!(sprite.x = crate::gl!(gSprites[healthboxSpriteId].x) + 16);
+            crate::gl!(sprite.y = crate::gl!(gSprites[healthboxSpriteId].y));
         }
         1 => {
-            (*sprite).x = crate::gl!(gSprites[healthboxSpriteId].x) + 16;
-            (*sprite).y = crate::gl!(gSprites[healthboxSpriteId].y);
+            crate::gl!(sprite.x = crate::gl!(gSprites[healthboxSpriteId].x) + 16);
+            crate::gl!(sprite.y = crate::gl!(gSprites[healthboxSpriteId].y));
         }
         _ => {
-            (*sprite).x = crate::gl!(gSprites[healthboxSpriteId].x) + 8;
-            (*sprite).y = crate::gl!(gSprites[healthboxSpriteId].y);
+            crate::gl!(sprite.x = crate::gl!(gSprites[healthboxSpriteId].x) + 8);
+            crate::gl!(sprite.y = crate::gl!(gSprites[healthboxSpriteId].y));
         }
     }
-    (*sprite).x2 = crate::gl!(gSprites[healthboxSpriteId].x2);
-    (*sprite).y2 = crate::gl!(gSprites[healthboxSpriteId].y2);
+    crate::gl!(sprite.x2 = crate::gl!(gSprites[healthboxSpriteId].x2));
+    crate::gl!(sprite.y2 = crate::gl!(gSprites[healthboxSpriteId].y2));
 }
-pub(crate) unsafe fn SpriteCB_HealthBoxOther(sprite: *mut Sprite) {
-    let healthboxMainSpriteId: u8 = (*sprite).data[hOther_HealthBoxSpriteId] as u8;
-    (*sprite).x = crate::gl!(gSprites[healthboxMainSpriteId].x) + 64;
-    (*sprite).y = crate::gl!(gSprites[healthboxMainSpriteId].y);
-    (*sprite).x2 = crate::gl!(gSprites[healthboxMainSpriteId].x2);
-    (*sprite).y2 = crate::gl!(gSprites[healthboxMainSpriteId].y2);
+pub(crate) fn SpriteCB_HealthBoxOther(sprite: &crate::global::Global<Sprite>) {
+    let healthboxMainSpriteId: u8 = crate::gl!(sprite.data[hOther_HealthBoxSpriteId]) as u8;
+    crate::gl!(sprite.x = crate::gl!(gSprites[healthboxMainSpriteId].x) + 64);
+    crate::gl!(sprite.y = crate::gl!(gSprites[healthboxMainSpriteId].y));
+    crate::gl!(sprite.x2 = crate::gl!(gSprites[healthboxMainSpriteId].x2));
+    crate::gl!(sprite.y2 = crate::gl!(gSprites[healthboxMainSpriteId].y2));
 }
-pub unsafe fn SetBattleBarStruct(
+pub fn SetBattleBarStruct(
     battler: u8,
     healthboxSpriteId: u8,
     maxVal: i32,
     oldVal: i32,
     receivedValue: i32,
 ) {
-    (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).healthboxSpriteId =
-        healthboxSpriteId;
-    (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue = maxVal;
-    (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue = oldVal;
-    (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue = receivedValue;
-    (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue = -32768;
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+            .at(battler)
+            .r())
+        .healthboxSpriteId = healthboxSpriteId
+    );
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+            .at(battler)
+            .r())
+        .maxValue = maxVal
+    );
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+            .at(battler)
+            .r())
+        .oldValue = oldVal
+    );
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+            .at(battler)
+            .r())
+        .receivedValue = receivedValue
+    );
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+            .at(battler)
+            .r())
+        .currValue = -32768
+    );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetHealthboxSpriteInvisible(healthboxSpriteId: u8) {
-    (*gSprites.as_ptr())[healthboxSpriteId].set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[{
-        let gl_i1 = hMain_HealthBarSpriteId;
-        crate::gl!(gSprites[healthboxSpriteId].data[gl_i1])
-    }]
-    .set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)]
-        .set_invisible(TRUE as u16);
+pub fn SetHealthboxSpriteInvisible(healthboxSpriteId: u8) {
+    crate::gl!(gSprites[healthboxSpriteId].set_invisible(TRUE as u16));
+    crate::gl!(
+        gSprites[{
+            let gl_i1 = hMain_HealthBarSpriteId;
+            crate::gl!(gSprites[healthboxSpriteId].data[gl_i1])
+        }]
+        .set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)]
+            .set_invisible(TRUE as u16)
+    );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetHealthboxSpriteVisible(healthboxSpriteId: u8) {
-    (*gSprites.as_ptr())[healthboxSpriteId].set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[{
-        let gl_i2 = hMain_HealthBarSpriteId;
-        crate::gl!(gSprites[healthboxSpriteId].data[gl_i2])
-    }]
-    .set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)]
-        .set_invisible(FALSE as u16);
+pub fn SetHealthboxSpriteVisible(healthboxSpriteId: u8) {
+    crate::gl!(gSprites[healthboxSpriteId].set_invisible(FALSE as u16));
+    crate::gl!(
+        gSprites[{
+            let gl_i2 = hMain_HealthBarSpriteId;
+            crate::gl!(gSprites[healthboxSpriteId].data[gl_i2])
+        }]
+        .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        gSprites[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)]
+            .set_invisible(FALSE as u16)
+    );
 }
 fn UpdateSpritePos(spriteId: u8, x: i16, y: i16) {
     crate::gl!(gSprites[spriteId].x = x);
     crate::gl!(gSprites[spriteId].y = y);
 }
-pub unsafe fn DestoryHealthboxSprite(healthboxSpriteId: u8) {
-    DestroySprite(
-        &raw mut (*gSprites.as_ptr())[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)],
-    );
-    DestroySprite(
-        &raw mut (*gSprites.as_ptr())[{
+pub fn DestoryHealthboxSprite(healthboxSpriteId: u8) {
+    DestroySprite(crate::gl!(
+        &gSprites[crate::gl!(gSprites[healthboxSpriteId].oam.affineParam)]
+    ));
+    DestroySprite(crate::gl!(
+        &gSprites[{
             let gl_i3 = hMain_HealthBarSpriteId;
             crate::gl!(gSprites[healthboxSpriteId].data[gl_i3])
-        }],
-    );
-    DestroySprite(crate::gl!(&raw gSprites[healthboxSpriteId]));
+        }]
+    ));
+    DestroySprite(crate::gl!(&gSprites[healthboxSpriteId]));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DummyBattleInterfaceFunc(healthboxSpriteId: u8, isDoubleBattleBattlerOnly: u8) {}
-pub unsafe fn UpdateOamPriorityInAllHealthboxes(priority: u8) {
+pub fn DummyBattleInterfaceFunc(healthboxSpriteId: u8, isDoubleBattleBattlerOnly: u8) {}
+pub fn UpdateOamPriorityInAllHealthboxes(priority: u8) {
     let mut i: i32 = 0;
     while i < gBattlersCount.get() as i32 {
         let healthboxLeftSpriteId: u8 = crate::gl!(gHealthboxSpriteIds[i]);
-        let healthboxRightSpriteId: u8 = (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])]
-            .oam
-            .affineParam as u8;
-        let healthbarSpriteId: u8 = (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])].data
-            [hMain_HealthBarSpriteId] as u8;
-        (*gSprites.as_ptr())[healthboxLeftSpriteId]
-            .oam
-            .set_priority(priority as u16);
-        (*gSprites.as_ptr())[healthboxRightSpriteId]
-            .oam
-            .set_priority(priority as u16);
-        (*gSprites.as_ptr())[healthbarSpriteId]
-            .oam
-            .set_priority(priority as u16);
+        let healthboxRightSpriteId: u8 =
+            crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[i])].oam.affineParam) as u8;
+        let healthbarSpriteId: u8 =
+            crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[i])].data[hMain_HealthBarSpriteId])
+                as u8;
+        crate::gl!(
+            gSprites[healthboxLeftSpriteId]
+                .oam
+                .set_priority(priority as u16)
+        );
+        crate::gl!(
+            gSprites[healthboxRightSpriteId]
+                .oam
+                .set_priority(priority as u16)
+        );
+        crate::gl!(
+            gSprites[healthbarSpriteId]
+                .oam
+                .set_priority(priority as u16)
+        );
         i += 1;
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitBattlerHealthboxCoords(battler: u8) {
+pub fn InitBattlerHealthboxCoords(battler: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     if IsDoubleBattle() == 0 {
@@ -651,22 +683,31 @@ pub unsafe fn InitBattlerHealthboxCoords(battler: u8) {
     }
     UpdateSpritePos(crate::gl!(gHealthboxSpriteIds[battler]), x, y);
 }
-unsafe fn UpdateLvlInHealthbox(healthboxSpriteId: u8, lvl: u8) {
+fn UpdateLvlInHealthbox(healthboxSpriteId: u8, lvl: u8) {
     let mut windowId: u32 = 0;
     let mut text: CArray<u8, 16> = zeroed();
     text[0] = CHAR_EXTRA_SYMBOL;
     text[1] = CHAR_LV_2;
-    let mut objVram: *mut u8 = ConvertIntToDecimalStringN(
-        text.as_mut_ptr().at(2),
+    let mut objVram: crate::global::Loan<'_, u8> = ConvertIntToDecimalStringN(
+        crate::global::Loan::items(&mut text).at(2),
         lvl as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
-    let xPos: u32 =
-        5 * (3 - (objVram as usize).wrapping_sub(text.as_mut_ptr().at(2) as usize) as i32 as u32);
-    let windowTileData: *mut u8 =
-        AddTextPrinterAndCreateWindowOnHealthbox(text.as_mut_ptr(), xPos, 3, 2, &raw mut windowId);
-    let spriteTileNum: u32 = (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32 * 32;
+    let xPos: u32 = 5
+        * (3 - (objVram.ptr() as usize).wrapping_sub(text.as_mut_ptr().at(2) as usize) as i32
+            as u32);
+    let windowTileData: crate::global::Loan<'_, u8> = AddTextPrinterAndCreateWindowOnHealthbox(
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
+        xPos,
+        3,
+        2,
+        crate::global::Loan::of(&mut windowId),
+    );
+    let spriteTileNum: u32 = crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as u32 * 32;
     if GetBattlerSide(
         ({
             let gl_i4 = hMain_Battler;
@@ -674,50 +715,53 @@ unsafe fn UpdateLvlInHealthbox(healthboxSpriteId: u8, lvl: u8) {
         }) as u8,
     ) == B_SIDE_PLAYER
     {
-        objVram = OBJ_VRAM0 as usize as *mut c_void as *mut u8;
+        objVram = crate::global::Link::<u8>::video((OBJ_VRAM0 as usize as *mut c_void) as usize);
         if IsDoubleBattle() == 0 {
             objVram = objVram.at(spriteTileNum + 0x820);
         } else {
             objVram = objVram.at(spriteTileNum + 0x420);
         }
     } else {
-        objVram = OBJ_VRAM0 as usize as *mut c_void as *mut u8;
+        objVram = crate::global::Link::<u8>::video((OBJ_VRAM0 as usize as *mut c_void) as usize);
         objVram = objVram.at(spriteTileNum + 0x400);
     }
-    TextIntoHealthboxObject(objVram as *mut c_void, windowTileData, 3);
+    TextIntoHealthboxObject(objVram.cast(), windowTileData, 3);
     RemoveWindowOnHealthbox(windowId);
 }
-pub unsafe fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCurrent: u8) {
+pub fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCurrent: u8) {
     let mut windowId: u32 = 0;
     let mut spriteTileNum: u32 = 0;
-    let mut windowTileData: *mut u8 = null_mut();
+    let mut windowTileData: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut text: CArray<u8, 32> = zeroed();
-    let mut objVram: *mut c_void = null_mut();
+    let mut objVram: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if GetBattlerSide(crate::gl!(gSprites[healthboxSpriteId].data[6]) as u8) == B_SIDE_PLAYER
         && IsDoubleBattle() == 0
     {
-        spriteTileNum = (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32 * 32;
+        spriteTileNum = crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as u32 * 32;
         if maxOrCurrent != HP_CURRENT {
             ConvertIntToDecimalStringN(
-                text.as_mut_ptr(),
+                crate::global::Loan::items(&mut text),
                 value as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
             );
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                text.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
                 0,
                 5,
                 2,
-                &raw mut windowId,
+                crate::global::Loan::of(&mut windowId),
             );
-            objVram = OBJ_VRAM0 as usize as *mut c_void;
-            objVram = (objVram as *mut u8).at(spriteTileNum + 0xB40) as *mut c_void;
+            objVram = crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast();
+            objVram = objVram.cast::<u8>().at(spriteTileNum + 0xB40).cast();
             HpTextIntoHealthboxObject(objVram, windowTileData, 2);
             RemoveWindowOnHealthbox(windowId);
         } else {
             ConvertIntToDecimalStringN(
-                text.as_mut_ptr(),
+                crate::global::Loan::items(&mut text),
                 value as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
@@ -725,26 +769,25 @@ pub unsafe fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCu
             text[3] = CHAR_SLASH;
             text[4] = EOS;
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                text.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
                 4,
                 5,
                 2,
-                &raw mut windowId,
+                crate::global::Loan::of(&mut windowId),
             );
-            objVram = OBJ_VRAM0 as usize as *mut c_void;
-            objVram = (objVram as *mut u8).at(spriteTileNum + 0x3E0) as *mut c_void;
+            objVram = crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast();
+            objVram = objVram.cast::<u8>().at(spriteTileNum + 0x3E0).cast();
             HpTextIntoHealthboxObject(objVram, windowTileData, 1);
-            objVram = OBJ_VRAM0 as usize as *mut c_void;
-            objVram = (objVram as *mut u8).at(spriteTileNum + 0xB00) as *mut c_void;
+            objVram = crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast();
+            objVram = objVram.cast::<u8>().at(spriteTileNum + 0xB00).cast();
             HpTextIntoHealthboxObject(objVram, windowTileData.at(32), 2);
             RemoveWindowOnHealthbox(windowId);
         }
     } else {
-        memcpy(
-            text.as_mut_ptr(),
-            sEmptyWhiteText_GrayHighlight.as_ptr().cast_mut(),
-            20,
-        );
+        crate::c::copy(&mut text, &sEmptyWhiteText_GrayHighlight, 20);
         let battler: u8 = crate::gl!(gSprites[healthboxSpriteId].data[6]) as u8;
         if IsDoubleBattle() == 1 || GetBattlerSide(battler) == 1 {
             UpdateHpTextInHealthboxInDoubles(healthboxSpriteId, value, maxOrCurrent);
@@ -766,85 +809,113 @@ pub unsafe fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCu
                 }
             }
             ConvertIntToDecimalStringN(
-                text.as_mut_ptr().at(6),
+                crate::global::Loan::items(&mut text).at(6),
                 value as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
             );
             RenderTextHandleBold(
-                (*crate::gl!(gMonSpritesGfxPtr)).barFontGfx,
+                crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
                 FONT_BOLD,
-                text.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
             );
             for i in 0..3u8 {
                 CpuSet(
-                    (*crate::gl!(gMonSpritesGfxPtr))
-                        .barFontGfx
-                        .at(i as i32 * 64 + 32) as *mut c_void,
-                    (0x6010000
-                        + 32 * ((*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32
-                            + var
-                            + i as u32)) as usize as *mut c_void,
+                    crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
+                        .at(i as i32 * 64 + 32)
+                        .cast(),
+                    {
+                        crate::global::Link::<u8>::video(
+                            (0x6010000
+                                + 32 * (crate::gl!(gSprites[healthboxSpriteId].oam.tileNum())
+                                    as u32
+                                    + var
+                                    + i as u32)) as usize,
+                        )
+                        .cast()
+                    },
                     0x4000008,
                 );
             }
         }
     }
 }
-unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, maxOrCurrent: u8) {
+fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, maxOrCurrent: u8) {
     let mut windowId: u32 = 0;
     let mut spriteTileNum: u32 = 0;
-    let mut windowTileData: *mut u8 = null_mut();
+    let mut windowTileData: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut text: CArray<u8, 32> = zeroed();
-    let mut objVram: *mut c_void = null_mut();
+    let mut objVram: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if GetBattlerSide(crate::gl!(gSprites[healthboxSpriteId].data[6]) as u8) == B_SIDE_PLAYER {
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .battlerData
-            .at(crate::gl!(gSprites[healthboxSpriteId].data[6])))
-        .hpNumbersNoBars()
-            != 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(crate::gl!(gSprites[healthboxSpriteId].data[6]))
+                .r())
+            .hpNumbersNoBars()
+        ) != 0
         {
-            spriteTileNum = (*gSprites.as_ptr())[crate::gl!(gSprites[healthboxSpriteId].data[5])]
-                .oam
-                .tileNum() as u32
+            spriteTileNum = crate::gl!(
+                gSprites[crate::gl!(gSprites[healthboxSpriteId].data[5])]
+                    .oam
+                    .tileNum()
+            ) as u32
                 * 32;
-            objVram =
-                (OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void;
+            objVram = {
+                crate::global::Link::<u8>::video(
+                    ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+                )
+                .cast()
+            };
             if maxOrCurrent != HP_CURRENT {
                 ConvertIntToDecimalStringN(
-                    text.as_mut_ptr(),
+                    crate::global::Loan::items(&mut text),
                     value as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     3,
                 );
                 windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     0,
                     5,
                     0,
-                    &raw mut windowId,
+                    crate::global::Loan::of(&mut windowId),
                 );
                 HpTextIntoHealthboxObject(
-                    ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void
-                        as *mut u8)
-                        .at(192) as *mut c_void,
+                    {
+                        crate::global::Link::<u8>::video(
+                            (((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum)
+                                as *mut c_void as *mut u8)
+                                .at(192)) as usize,
+                        )
+                        .cast()
+                    },
                     windowTileData,
                     2,
                 );
                 RemoveWindowOnHealthbox(windowId);
                 CpuSet(
-                    GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END) as *mut c_void,
-                    (100730496_usize as *mut c_void as *mut u8).at((*gSprites.as_ptr())
-                        [healthboxSpriteId]
-                        .oam
-                        .tileNum()
-                        as i32
-                        * 32) as *mut c_void,
+                    (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END)).cast(),
+                    {
+                        crate::global::Link::<u8>::video(
+                            ((100730496_usize as *mut c_void as *mut u8).at(crate::gl!(
+                                gSprites[healthboxSpriteId].oam.tileNum()
+                            )
+                                as i32
+                                * 32)) as usize,
+                        )
+                        .cast()
+                    },
                     0x4000008,
                 );
             } else {
                 ConvertIntToDecimalStringN(
-                    text.as_mut_ptr(),
+                    crate::global::Loan::items(&mut text),
                     value as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     3,
@@ -852,15 +923,24 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
                 text[3] = CHAR_SLASH;
                 text[4] = EOS;
                 windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     4,
                     5,
                     0,
-                    &raw mut windowId,
+                    crate::global::Loan::of(&mut windowId),
                 );
                 FillHealthboxObject(objVram, 0, 3);
                 HpTextIntoHealthboxObject(
-                    (100728928_usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+                    {
+                        crate::global::Link::<u8>::video(
+                            ((100728928_usize as *mut c_void as *mut u8).at(spriteTileNum))
+                                as usize,
+                        )
+                        .cast()
+                    },
                     windowTileData,
                     3,
                 );
@@ -868,20 +948,22 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
             }
         }
     } else {
-        memcpy(
-            text.as_mut_ptr(),
-            sEmptyWhiteText_TransparentHighlight.as_ptr().cast_mut(),
-            20,
-        );
+        crate::c::copy(&mut text, &sEmptyWhiteText_TransparentHighlight, 20);
         let battler: u8 = crate::gl!(gSprites[healthboxSpriteId].data[6]) as u8;
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(battler)).hpNumbersNoBars() != 0 {
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(battler)
+                .r())
+            .hpNumbersNoBars()
+        ) != 0
+        {
             let mut var: u8 = 4;
             if maxOrCurrent == HP_CURRENT {
                 var = 0;
             }
             let r7: u8 = crate::gl!(gSprites[healthboxSpriteId].data[5]) as u8;
-            let txtPtr: *mut u8 = ConvertIntToDecimalStringN(
-                text.as_mut_ptr().at(6),
+            let txtPtr: crate::global::Loan<'_, u8> = ConvertIntToDecimalStringN(
+                crate::global::Loan::items(&mut text).at(6),
                 value as i32,
                 STR_CONV_MODE_RIGHT_ALIGN,
                 3,
@@ -889,38 +971,49 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
             if maxOrCurrent == 0 {
                 StringCopy(
                     txtPtr,
-                    (*(&raw const crate::data::strings::gText_Slash).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Link::table(&crate::data::strings::gText_Slash),
                 );
             }
             RenderTextHandleBold(
-                (*crate::gl!(gMonSpritesGfxPtr)).barFontGfx,
+                crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
                 FONT_BOLD,
-                text.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                },
             );
             let mut i: u8 = var;
             while (i as i32) < var as i32 + 3 {
                 if i < 3 {
                     CpuSet(
-                        (*crate::gl!(gMonSpritesGfxPtr))
-                            .barFontGfx
+                        crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
                             .at((i as i32 - var as i32) * 64 + 32)
-                            as *mut c_void,
-                        (0x6010000
-                            + 32 * (1 + (*gSprites.as_ptr())[r7].oam.tileNum() as i32 + i as i32))
-                            as usize as *mut c_void,
+                            .cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (0x6010000
+                                    + 32 * (1
+                                        + crate::gl!(gSprites[r7].oam.tileNum()) as i32
+                                        + i as i32)) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 } else {
                     CpuSet(
-                        (*crate::gl!(gMonSpritesGfxPtr))
-                            .barFontGfx
+                        crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
                             .at((i as i32 - var as i32) * 64 + 32)
-                            as *mut c_void,
-                        (100728864
-                            + 32 * (i as i32 + (*gSprites.as_ptr())[r7].oam.tileNum() as i32))
-                            as usize as *mut c_void,
+                            .cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (100728864
+                                    + 32 * (i as i32
+                                        + crate::gl!(gSprites[r7].oam.tileNum()) as i32))
+                                    as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 }
@@ -928,19 +1021,31 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
             }
             if maxOrCurrent == HP_CURRENT {
                 CpuSet(
-                    (*crate::gl!(gMonSpritesGfxPtr)).barFontGfx.at(224) as *mut c_void,
-                    (0x6010000 + ((*gSprites.as_ptr())[r7].oam.tileNum() as i32 + 4) * 32) as usize
-                        as *mut c_void,
+                    crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
+                        .at(224)
+                        .cast(),
+                    {
+                        crate::global::Link::<u8>::video(
+                            (0x6010000 + (crate::gl!(gSprites[r7].oam.tileNum()) as i32 + 4) * 32)
+                                as usize,
+                        )
+                        .cast()
+                    },
                     0x4000008,
                 );
                 {
                     {
                         let mut tmp: u32 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         CpuSet(
-                            &raw mut tmp as *mut c_void,
-                            (OBJ_VRAM0 + (*gSprites.as_ptr())[r7].oam.tileNum() as i32 * 32)
-                                as usize as *mut c_void,
+                            crate::global::Loan::of(&mut tmp).cast(),
+                            {
+                                crate::global::Link::<u8>::video(
+                                    (OBJ_VRAM0 + crate::gl!(gSprites[r7].oam.tileNum()) as i32 * 32)
+                                        as usize,
+                                )
+                                .cast()
+                            },
                             0x5000008,
                         );
                     }
@@ -948,14 +1053,18 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
             } else {
                 if GetBattlerSide(battler) == B_SIDE_PLAYER {
                     CpuSet(
-                        GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END) as *mut c_void,
-                        (0x6010000_usize as *mut c_void as *mut u8).at(((*gSprites.as_ptr())
-                            [healthboxSpriteId]
-                            .oam
-                            .tileNum()
-                            as i32
-                            + 52)
-                            * 32) as *mut c_void,
+                        (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END)).cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                ((0x6010000_usize as *mut c_void as *mut u8).at((crate::gl!(
+                                    gSprites[healthboxSpriteId].oam.tileNum()
+                                )
+                                    as i32
+                                    + 52)
+                                    * 32)) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 }
@@ -963,16 +1072,12 @@ unsafe fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, ma
         }
     }
 }
-unsafe fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: *mut Pokemon) {
+fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>) {
     let mut text: CArray<u8, 20> = zeroed();
     let mut spriteTileNum: i32 = 0;
-    let mut barFontGfx: *mut u8 = null_mut();
-    memcpy(
-        text.as_mut_ptr(),
-        sEmptyWhiteText_GrayHighlight.as_ptr().cast_mut(),
-        20,
-    );
-    barFontGfx = (*crate::gl!(gMonSpritesGfxPtr)).barFontGfx.at(0x520
+    let mut barFontGfx: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    crate::c::copy(&mut text, &sEmptyWhiteText_GrayHighlight, 20);
+    barFontGfx = crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx).at(0x520
         + GetBattlerPosition(
             ({
                 let gl_i5 = hMain_Battler;
@@ -983,11 +1088,13 @@ unsafe fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: *mut Pokemon) {
     let var: u8 = 5;
     let nature: u8 = GetNature(mon);
     StringCopy(
-        &raw mut text[6],
-        (*(&raw const crate::data::pokemon_summary_screen::gNatureNamePointers)
-            .cast::<CArray<*mut u8, 0>>())[nature],
+        crate::global::Loan::items(&mut text).at(6),
+        crate::pokemon_summary_screen::gNatureNamePointers[nature],
     );
-    RenderTextHandleBold(barFontGfx, FONT_BOLD, text.as_mut_ptr());
+    RenderTextHandleBold(barFontGfx, FONT_BOLD, unsafe {
+        /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
+        crate::global::Link::new(text.as_mut_ptr())
+    });
     let mut j: i32 = 6;
     let mut i: u8 = 0;
     while i < var {
@@ -1000,8 +1107,8 @@ unsafe fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: *mut Pokemon) {
             elementId = 43;
         }
         CpuSet(
-            GetHealthboxElementGfxPtr(elementId) as *mut c_void,
-            barFontGfx.at(i as i32 * 64) as *mut c_void,
+            (GetHealthboxElementGfxPtr(elementId)).cast(),
+            (barFontGfx.at(i as i32 * 64)).cast(),
             0x4000008,
         );
         i += 1;
@@ -1009,20 +1116,30 @@ unsafe fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: *mut Pokemon) {
     }
     for j in 1..(var as i32 + 1) {
         spriteTileNum =
-            ((*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as i32 + j % 8 + j / 8 * 64)
+            (crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as i32 + j % 8 + j / 8 * 64)
                 * 32;
         CpuSet(
-            barFontGfx as *mut c_void,
-            (OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+            barFontGfx.cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+                )
+                .cast()
+            },
             0x4000008,
         );
         barFontGfx = barFontGfx.at(32);
         spriteTileNum =
-            (8 + (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as i32 + j % 8 + j / 8 * 64)
+            (8 + crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as i32 + j % 8 + j / 8 * 64)
                 * 32;
         CpuSet(
-            barFontGfx as *mut c_void,
-            (OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+            barFontGfx.cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    ((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+                )
+                .cast()
+            },
             0x4000008,
         );
         barFontGfx = barFontGfx.at(32);
@@ -1032,69 +1149,103 @@ unsafe fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: *mut Pokemon) {
         crate::gl!(gSprites[healthboxSpriteId].data[gl_i6])
     }) as u8;
     ConvertIntToDecimalStringN(
-        &raw mut text[6],
-        (*crate::gl!(gBattleStruct)).safariCatchFactor as i32,
+        unsafe {
+            /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+            crate::global::Link::new(&raw mut text[6])
+        },
+        crate::gl!((gBattleStruct.r()).safariCatchFactor) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     ConvertIntToDecimalStringN(
-        &raw mut text[9],
-        (*crate::gl!(gBattleStruct)).safariEscapeFactor as i32,
+        unsafe {
+            /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
+            crate::global::Link::new(&raw mut text[9])
+        },
+        crate::gl!((gBattleStruct.r()).safariEscapeFactor) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     text[5] = CHAR_SPACE;
     text[8] = CHAR_SLASH;
     RenderTextHandleBold(
-        (*crate::gl!(gMonSpritesGfxPtr)).barFontGfx,
+        crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
         FONT_BOLD,
-        text.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
     );
     j = healthBarSpriteId as i32;
     for j in 0..5i32 {
         if j <= 1 {
             CpuSet(
-                (*crate::gl!(gMonSpritesGfxPtr))
-                    .barFontGfx
-                    .at(0x40 * j + 0x20) as *mut c_void,
-                (0x6010000_usize as *mut c_void as *mut u8).at(((*gSprites.as_ptr())
-                    [healthBarSpriteId]
-                    .oam
-                    .tileNum()
-                    as i32
-                    + 2
-                    + j)
-                    * 32) as *mut c_void,
+                crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
+                    .at(0x40 * j + 0x20)
+                    .cast(),
+                {
+                    crate::global::Link::<u8>::video(
+                        ((0x6010000_usize as *mut c_void as *mut u8).at((crate::gl!(
+                            gSprites[healthBarSpriteId].oam.tileNum()
+                        )
+                            as i32
+                            + 2
+                            + j)
+                            * 32)) as usize,
+                    )
+                    .cast()
+                },
                 0x4000008,
             );
         } else {
             CpuSet(
-                (*crate::gl!(gMonSpritesGfxPtr))
-                    .barFontGfx
-                    .at(0x40 * j + 0x20) as *mut c_void,
-                (100729024_usize as *mut c_void as *mut u8)
-                    .at((j + (*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32) * 32)
-                    as *mut c_void,
+                crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx)
+                    .at(0x40 * j + 0x20)
+                    .cast(),
+                {
+                    crate::global::Link::<u8>::video(
+                        ((100729024_usize as *mut c_void as *mut u8).at((j + crate::gl!(
+                            gSprites[healthBarSpriteId].oam.tileNum()
+                        )
+                            as i32)
+                            * 32)) as usize,
+                    )
+                    .cast()
+                },
                 0x4000008,
             );
         }
     }
 }
-pub unsafe fn SwapHpBarsWithHpText() {
+pub fn SwapHpBarsWithHpText() {
     let mut healthBarSpriteId: u8 = 0;
     let mut i: i32 = 0;
     while i < gBattlersCount.get() as i32 {
         'l1: {
-            if (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])].callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+            if crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[i])].callback)
+                == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
                 && GetBattlerSide(i as u8) != B_SIDE_OPPONENT
                 && (IsDoubleBattle() != 0 || GetBattlerSide(i as u8) != B_SIDE_PLAYER)
             {
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(i)).set_hpNumbersNoBars(
-                    (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(i)).hpNumbersNoBars() ^ 1,
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                        .at(i)
+                        .r())
+                    .set_hpNumbersNoBars(
+                        crate::gl!(
+                            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                                .at(i)
+                                .r())
+                            .hpNumbersNoBars()
+                        ) ^ 1,
+                    )
                 );
-                let noBars: u8 = (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(i))
-                    .hpNumbersNoBars() as u8;
+                let noBars: u8 = crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                        .at(i)
+                        .r())
+                    .hpNumbersNoBars()
+                ) as u8;
                 if GetBattlerSide(i as u8) == B_SIDE_PLAYER {
                     if IsDoubleBattle() == 0 {
                         break 'l1;
@@ -1103,20 +1254,28 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         break 'l1;
                     }
                     if noBars == TRUE {
-                        healthBarSpriteId = (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])]
-                            .data[hMain_HealthBarSpriteId]
-                            as u8;
+                        healthBarSpriteId = crate::gl!(
+                            gSprites[crate::gl!(gHealthboxSpriteIds[i])].data
+                                [hMain_HealthBarSpriteId]
+                        ) as u8;
                         {
                             {
                                 let mut tmp: u32 = 0;
-                                volatile_write(&raw mut tmp, 0);
+                                crate::store!(tmp, 0);
                                 CpuSet(
-                                    &raw mut tmp as *mut c_void,
-                                    (OBJ_VRAM0
-                                        + (*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum()
-                                            as i32
-                                            * 32) as usize
-                                        as *mut c_void,
+                                    crate::global::Loan::of(&mut tmp).cast(),
+                                    {
+                                        crate::global::Link::<u8>::video(
+                                            (OBJ_VRAM0
+                                                + crate::gl!(
+                                                    gSprites[healthBarSpriteId].oam.tileNum()
+                                                )
+                                                    as i32
+                                                    * 32)
+                                                as usize,
+                                        )
+                                        .cast()
+                                    },
                                     0x5000040,
                                 );
                             }
@@ -1124,8 +1283,7 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         UpdateHpTextInHealthboxInDoubles(
                             crate::gl!(gHealthboxSpriteIds[i]),
                             GetMonData2(
-                                &raw mut (*gPlayerParty.as_ptr())
-                                    [crate::gl!(gBattlerPartyIndexes[i])],
+                                crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[i])]),
                                 MON_DATA_HP,
                             ) as i16,
                             HP_CURRENT,
@@ -1133,8 +1291,7 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         UpdateHpTextInHealthboxInDoubles(
                             crate::gl!(gHealthboxSpriteIds[i]),
                             GetMonData2(
-                                &raw mut (*gPlayerParty.as_ptr())
-                                    [crate::gl!(gBattlerPartyIndexes[i])],
+                                crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[i])]),
                                 MON_DATA_MAX_HP,
                             ) as i16,
                             HP_MAX,
@@ -1143,16 +1300,23 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         UpdateStatusIconInHealthbox(crate::gl!(gHealthboxSpriteIds[i]));
                         UpdateHealthboxAttribute(
                             crate::gl!(gHealthboxSpriteIds[i]),
-                            &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[i])],
+                            crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[i])]),
                             HEALTHBOX_HEALTH_BAR,
                         );
                         CpuSet(
-                            GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END_BAR) as *mut c_void,
-                            (100730496
-                                + (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])]
-                                    .oam
-                                    .tileNum() as i32
-                                    * 32) as usize as *mut c_void,
+                            (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_FRAME_END_BAR)).cast(),
+                            {
+                                crate::global::Link::<u8>::video(
+                                    (100730496
+                                        + crate::gl!(
+                                            gSprites[crate::gl!(gHealthboxSpriteIds[i])]
+                                                .oam
+                                                .tileNum()
+                                        ) as i32
+                                            * 32) as usize,
+                                )
+                                .cast()
+                            },
                             0x4000008,
                         );
                     }
@@ -1161,25 +1325,31 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         if gBattleTypeFlags.get() & BATTLE_TYPE_SAFARI != 0 {
                             PrintSafariMonInfo(
                                 crate::gl!(gHealthboxSpriteIds[i]),
-                                &raw mut (*gEnemyParty.as_ptr())
-                                    [crate::gl!(gBattlerPartyIndexes[i])],
+                                crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[i])]),
                             );
                         } else {
-                            healthBarSpriteId =
-                                (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])].data
-                                    [hMain_HealthBarSpriteId] as u8;
+                            healthBarSpriteId = crate::gl!(
+                                gSprites[crate::gl!(gHealthboxSpriteIds[i])].data
+                                    [hMain_HealthBarSpriteId]
+                            ) as u8;
                             {
                                 {
                                     let mut tmp: u32 = 0;
-                                    volatile_write(&raw mut tmp, 0);
+                                    crate::store!(tmp, 0);
                                     CpuSet(
-                                        &raw mut tmp as *mut c_void,
-                                        (OBJ_VRAM0
-                                            + (*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum()
-                                                as i32
-                                                * 32)
-                                            as usize
-                                            as *mut c_void,
+                                        crate::global::Loan::of(&mut tmp).cast(),
+                                        {
+                                            crate::global::Link::<u8>::video(
+                                                (OBJ_VRAM0
+                                                    + crate::gl!(
+                                                        gSprites[healthBarSpriteId].oam.tileNum()
+                                                    )
+                                                        as i32
+                                                        * 32)
+                                                    as usize,
+                                            )
+                                            .cast()
+                                        },
                                         0x5000040,
                                     );
                                 }
@@ -1187,8 +1357,7 @@ pub unsafe fn SwapHpBarsWithHpText() {
                             UpdateHpTextInHealthboxInDoubles(
                                 crate::gl!(gHealthboxSpriteIds[i]),
                                 GetMonData2(
-                                    &raw mut (*gEnemyParty.as_ptr())
-                                        [crate::gl!(gBattlerPartyIndexes[i])],
+                                    crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[i])]),
                                     MON_DATA_HP,
                                 ) as i16,
                                 HP_CURRENT,
@@ -1196,8 +1365,7 @@ pub unsafe fn SwapHpBarsWithHpText() {
                             UpdateHpTextInHealthboxInDoubles(
                                 crate::gl!(gHealthboxSpriteIds[i]),
                                 GetMonData2(
-                                    &raw mut (*gEnemyParty.as_ptr())
-                                        [crate::gl!(gBattlerPartyIndexes[i])],
+                                    crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[i])]),
                                     MON_DATA_MAX_HP,
                                 ) as i16,
                                 HP_MAX,
@@ -1207,28 +1375,27 @@ pub unsafe fn SwapHpBarsWithHpText() {
                         UpdateStatusIconInHealthbox(crate::gl!(gHealthboxSpriteIds[i]));
                         UpdateHealthboxAttribute(
                             crate::gl!(gHealthboxSpriteIds[i]),
-                            &raw mut (*gEnemyParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[i])],
+                            crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[i])]),
                             HEALTHBOX_HEALTH_BAR,
                         );
                         if gBattleTypeFlags.get() & BATTLE_TYPE_SAFARI != 0 {
                             UpdateHealthboxAttribute(
                                 crate::gl!(gHealthboxSpriteIds[i]),
-                                &raw mut (*gEnemyParty.as_ptr())
-                                    [crate::gl!(gBattlerPartyIndexes[i])],
+                                crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[i])]),
                                 HEALTHBOX_NICK,
                             );
                         }
                     }
                 }
-                (*gSprites.as_ptr())[crate::gl!(gHealthboxSpriteIds[i])].data[hMain_Data7] ^= 1;
+                crate::gl!(gSprites[crate::gl!(gHealthboxSpriteIds[i])].data[hMain_Data7] ^= 1);
             }
         }
         i += 1;
     }
 }
-pub unsafe fn CreatePartyStatusSummarySprites(
+pub fn CreatePartyStatusSummarySprites(
     battler: u8,
-    partyInfo: *mut HpAndStatus,
+    partyInfo: crate::global::Loan<'_, HpAndStatus>,
     skipPlayer: u8,
     isBattleStart: u8,
 ) -> u8 {
@@ -1265,34 +1432,36 @@ pub unsafe fn CreatePartyStatusSummarySprites(
         bar_pos2_X = -100;
         bar_data0 = 5;
     }
-    LoadCompressedSpriteSheetUsingHeap((&raw const *sStatusSummaryBarSpriteSheet).cast_mut());
-    LoadSpriteSheet((&raw const *sStatusSummaryBallsSpriteSheet).cast_mut());
-    LoadSpritePalette((&raw const *sStatusSummaryBarSpritePal).cast_mut());
-    LoadSpritePalette((&raw const *sStatusSummaryBallsSpritePal).cast_mut());
+    LoadCompressedSpriteSheetUsingHeap(
+        crate::global::Rom::of(&*sStatusSummaryBarSpriteSheet)
+            .link()
+            .r(),
+    );
+    LoadSpriteSheet(crate::global::Rom::of(&*sStatusSummaryBallsSpriteSheet).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sStatusSummaryBarSpritePal).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sStatusSummaryBallsSpritePal).link());
     let summaryBarSpriteId: u8 = CreateSprite(
-        (&raw const sStatusSummaryBarSpriteTemplates[isOpponent]).cast_mut(),
+        crate::global::Rom::of(&sStatusSummaryBarSpriteTemplates[isOpponent]),
         bar_X,
         bar_Y,
         10,
     );
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[summaryBarSpriteId]),
-        sStatusSummaryBar_SubspriteTable_Enter.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[summaryBarSpriteId]),
+        crate::global::Link::first(&sStatusSummaryBar_SubspriteTable_Enter),
     );
     crate::gl!(gSprites[summaryBarSpriteId].x2 = bar_pos2_X);
     crate::gl!(gSprites[summaryBarSpriteId].data[0] = bar_data0);
     if isOpponent != 0 {
         crate::gl!(gSprites[summaryBarSpriteId].x -= 96);
-        (*gSprites.as_ptr())[summaryBarSpriteId]
-            .oam
-            .set_matrixNum(ST_OAM_HFLIP);
+        crate::gl!(gSprites[summaryBarSpriteId].oam.set_matrixNum(ST_OAM_HFLIP));
     } else {
         crate::gl!(gSprites[summaryBarSpriteId].x += 96);
     }
     let mut i: i32 = 0;
     while i < PARTY_SIZE {
         ballIconSpritesIds[i] = CreateSpriteAtEnd(
-            (&raw const sStatusSummaryBallsSpriteTemplates[isOpponent]).cast_mut(),
+            crate::global::Rom::of(&sStatusSummaryBallsSpriteTemplates[isOpponent]),
             bar_X,
             bar_Y - 4,
             9,
@@ -1354,21 +1523,21 @@ pub unsafe fn CreatePartyStatusSummarySprites(
         if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0 {
             for i in 0..PARTY_SIZE {
                 if (*partyInfo.at(i)).hp == HP_EMPTY_SLOT {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[i]]
-                        .oam
-                        .set_tileNum((*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 1);
+                    crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 1
+                    ));
                     {
                         let gl_i18 = ballIconSpritesIds[i];
                         crate::gl!(gSprites[gl_i18].data[7] = 1)
                     };
                 } else if (*partyInfo.at(i)).hp == 0 {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[i]]
-                        .oam
-                        .set_tileNum((*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 3);
+                    crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 3
+                    ));
                 } else if (*partyInfo.at(i)).status != 0 {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[i]]
-                        .oam
-                        .set_tileNum((*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 2);
+                    crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 2
+                    ));
                 }
             }
         } else {
@@ -1377,11 +1546,9 @@ pub unsafe fn CreatePartyStatusSummarySprites(
             for j in 0..PARTY_SIZE {
                 'l3: {
                     if (*partyInfo.at(j)).hp == HP_EMPTY_SLOT {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[var]]
-                            .oam
-                            .set_tileNum(
-                                (*gSprites.as_ptr())[ballIconSpritesIds[var]].oam.tileNum() + 1,
-                            );
+                        crate::gl!(gSprites[ballIconSpritesIds[var]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[var]].oam.tileNum()) + 1,
+                        ));
                         {
                             let gl_i19 = ballIconSpritesIds[var];
                             crate::gl!(gSprites[gl_i19].data[7] = 1)
@@ -1389,21 +1556,21 @@ pub unsafe fn CreatePartyStatusSummarySprites(
                         var -= 1;
                         break 'l3;
                     } else if (*partyInfo.at(j)).hp == 0 {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 3,
-                        );
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 3,
+                        ));
                     } else if gBattleTypeFlags.get() & BATTLE_TYPE_ARENA != 0
-                        && (*crate::gl!(gBattleStruct)).arenaLostPlayerMons as u32
-                            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[j]
+                        && crate::gl!((gBattleStruct.r()).arenaLostPlayerMons) as u32
+                            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[j]
                             != 0
                     {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 3,
-                        );
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 3,
+                        ));
                     } else if (*partyInfo.at(j)).status != 0 {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 2,
-                        );
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 2,
+                        ));
                     }
                     i += 1;
                 }
@@ -1414,27 +1581,21 @@ pub unsafe fn CreatePartyStatusSummarySprites(
             var = 5;
             for i in 0..PARTY_SIZE {
                 if (*partyInfo.at(i)).hp == HP_EMPTY_SLOT {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[var]]
-                        .oam
-                        .set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[var]].oam.tileNum() + 1,
-                        );
+                    crate::gl!(gSprites[ballIconSpritesIds[var]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[var]].oam.tileNum()) + 1,
+                    ));
                     {
                         let gl_i20 = ballIconSpritesIds[var];
                         crate::gl!(gSprites[gl_i20].data[7] = 1)
                     };
                 } else if (*partyInfo.at(i)).hp == 0 {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[var]]
-                        .oam
-                        .set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[var]].oam.tileNum() + 3,
-                        );
+                    crate::gl!(gSprites[ballIconSpritesIds[var]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[var]].oam.tileNum()) + 3,
+                    ));
                 } else if (*partyInfo.at(i)).status != 0 {
-                    (*gSprites.as_ptr())[ballIconSpritesIds[var]]
-                        .oam
-                        .set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[var]].oam.tileNum() + 2,
-                        );
+                    crate::gl!(gSprites[ballIconSpritesIds[var]].oam.set_tileNum(
+                        crate::gl!(gSprites[ballIconSpritesIds[var]].oam.tileNum()) + 2,
+                    ));
                 }
                 var -= 1;
             }
@@ -1444,9 +1605,9 @@ pub unsafe fn CreatePartyStatusSummarySprites(
             for j in 0..PARTY_SIZE {
                 'l6: {
                     if (*partyInfo.at(j)).hp == HP_EMPTY_SLOT {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.set_tileNum(
-                            (*gSprites.as_ptr())[ballIconSpritesIds[i]].oam.tileNum() + 1,
-                        );
+                        crate::gl!(gSprites[ballIconSpritesIds[i]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[i]].oam.tileNum()) + 1,
+                        ));
                         {
                             let gl_i21 = ballIconSpritesIds[i];
                             crate::gl!(gSprites[gl_i21].data[7] = 1)
@@ -1454,36 +1615,21 @@ pub unsafe fn CreatePartyStatusSummarySprites(
                         i += 1;
                         break 'l6;
                     } else if (*partyInfo.at(j)).hp == 0 {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                            .oam
-                            .set_tileNum(
-                                (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                                    .oam
-                                    .tileNum()
-                                    + 3,
-                            );
+                        crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.tileNum()) + 3,
+                        ));
                     } else if gBattleTypeFlags.get() & BATTLE_TYPE_ARENA != 0
-                        && (*crate::gl!(gBattleStruct)).arenaLostOpponentMons as u32
-                            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[j]
+                        && crate::gl!((gBattleStruct.r()).arenaLostOpponentMons) as u32
+                            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[j]
                             != 0
                     {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                            .oam
-                            .set_tileNum(
-                                (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                                    .oam
-                                    .tileNum()
-                                    + 3,
-                            );
+                        crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.tileNum()) + 3,
+                        ));
                     } else if (*partyInfo.at(j)).status != 0 {
-                        (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                            .oam
-                            .set_tileNum(
-                                (*gSprites.as_ptr())[ballIconSpritesIds[5 - var]]
-                                    .oam
-                                    .tileNum()
-                                    + 2,
-                            );
+                        crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.set_tileNum(
+                            crate::gl!(gSprites[ballIconSpritesIds[5 - var]].oam.tileNum()) + 2,
+                        ));
                     }
                     var += 1;
                 }
@@ -1498,14 +1644,18 @@ pub unsafe fn CreatePartyStatusSummarySprites(
     }
     task_set(taskId, tIsBattleStart, isBattleStart as i16);
     if isBattleStart != 0 {
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).set_field_9_x1C(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).field_9_x1C() + 1,
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).set_field_9_x1C(
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).field_9_x1C()
+                ) + 1,
+            )
         );
     }
     PlaySE12WithPanning(SE_BALL_TRAY_ENTER, 0);
     taskId
 }
-pub unsafe fn Task_HidePartyStatusSummary(taskId: u8) {
+pub fn Task_HidePartyStatusSummary(taskId: u8) {
     let mut ballIconSpriteIds: CArray<u8, 6> = zeroed();
     let isBattleStart: u8 = task_get(taskId, tIsBattleStart) as u8;
     let summaryBarSpriteId: u8 = task_get(taskId, 1) as u8;
@@ -1518,14 +1668,18 @@ pub unsafe fn Task_HidePartyStatusSummary(taskId: u8) {
     task_set(taskId, tBlend, 16);
     let mut i: i32 = 0;
     while i < PARTY_SIZE {
-        (*gSprites.as_ptr())[ballIconSpriteIds[i]]
-            .oam
-            .set_objMode(ST_OAM_OBJ_BLEND);
+        crate::gl!(
+            gSprites[ballIconSpriteIds[i]]
+                .oam
+                .set_objMode(ST_OAM_OBJ_BLEND)
+        );
         i += 1;
     }
-    (*gSprites.as_ptr())[summaryBarSpriteId]
-        .oam
-        .set_objMode(ST_OAM_OBJ_BLEND);
+    crate::gl!(
+        gSprites[summaryBarSpriteId]
+            .oam
+            .set_objMode(ST_OAM_OBJ_BLEND)
+    );
     if isBattleStart != 0 {
         for i in 0..PARTY_SIZE {
             if GetBattlerSide(battler) != B_SIDE_PLAYER {
@@ -1568,15 +1722,15 @@ pub unsafe fn Task_HidePartyStatusSummary(taskId: u8) {
         crate::gl!(gSprites[summaryBarSpriteId].data[1] = 0);
         crate::gl!(gSprites[summaryBarSpriteId].callback = Some(SpriteCB_StatusSummaryBar_Exit));
         SetSubspriteTables(
-            crate::gl!(&raw gSprites[summaryBarSpriteId]),
-            sStatusSummaryBar_SubspriteTable_Exit.as_ptr().cast_mut(),
+            crate::gl!(&gSprites[summaryBarSpriteId]),
+            crate::global::Link::first(&sStatusSummaryBar_SubspriteTable_Exit),
         );
         task_set_func(taskId, Some(Task_HidePartyStatusSummary_BattleStart_1));
     } else {
         task_set_func(taskId, Some(Task_HidePartyStatusSummary_DuringBattle));
     }
 }
-pub(crate) unsafe fn Task_HidePartyStatusSummary_BattleStart_1(taskId: u8) {
+pub(crate) fn Task_HidePartyStatusSummary_BattleStart_1(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 11);
         task_set(taskId, 11, task_get(taskId, 11) + 1);
@@ -1600,7 +1754,7 @@ pub(crate) unsafe fn Task_HidePartyStatusSummary_BattleStart_1(taskId: u8) {
         task_set_func(taskId, Some(Task_HidePartyStatusSummary_BattleStart_2));
     }
 }
-pub(crate) unsafe fn Task_HidePartyStatusSummary_BattleStart_2(taskId: u8) {
+pub(crate) fn Task_HidePartyStatusSummary_BattleStart_2(taskId: u8) {
     let mut ballIconSpriteIds: CArray<u8, 6> = zeroed();
     let mut i: i32 = 0;
     let battler: u8 = task_get(taskId, tBattler) as u8;
@@ -1615,44 +1769,52 @@ pub(crate) unsafe fn Task_HidePartyStatusSummary_BattleStart_2(taskId: u8) {
             ballIconSpriteIds[i] = task_get(taskId, 3 + i) as u8;
             i += 1;
         }
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).set_field_9_x1C(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).field_9_x1C() - 1,
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).set_field_9_x1C(
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).field_9_x1C()
+                ) - 1,
+            )
         );
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).field_9_x1C() == 0 {
-            DestroySpriteAndFreeResources(crate::gl!(&raw gSprites[summaryBarSpriteId]));
+        if crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).field_9_x1C())
+            == 0
+        {
+            DestroySpriteAndFreeResources(crate::gl!(&gSprites[summaryBarSpriteId]));
             DestroySpriteAndFreeResources({
                 let gl_i30 = ballIconSpriteIds[0];
-                crate::gl!(&raw gSprites[gl_i30])
+                crate::gl!(&gSprites[gl_i30])
             });
         } else {
-            FreeSpriteOamMatrix(crate::gl!(&raw gSprites[summaryBarSpriteId]));
-            DestroySprite(crate::gl!(&raw gSprites[summaryBarSpriteId]));
+            FreeSpriteOamMatrix(crate::gl!(&gSprites[summaryBarSpriteId]));
+            DestroySprite(crate::gl!(&gSprites[summaryBarSpriteId]));
             FreeSpriteOamMatrix({
                 let gl_i31 = ballIconSpriteIds[0];
-                crate::gl!(&raw gSprites[gl_i31])
+                crate::gl!(&gSprites[gl_i31])
             });
             DestroySprite({
                 let gl_i32 = ballIconSpriteIds[0];
-                crate::gl!(&raw gSprites[gl_i32])
+                crate::gl!(&gSprites[gl_i32])
             });
         }
         for i in 1..PARTY_SIZE {
             DestroySprite({
                 let gl_i33 = ballIconSpriteIds[i];
-                crate::gl!(&raw gSprites[gl_i33])
+                crate::gl!(&gSprites[gl_i33])
             });
         }
     } else if task_get(taskId, tBlend) == -3 {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(battler))
-        .set_partyStatusSummaryShown(0);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(battler)
+                .r())
+            .set_partyStatusSummaryShown(0)
+        );
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
         SetGpuReg(REG_OFFSET_BLDALPHA, 0);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_HidePartyStatusSummary_DuringBattle(taskId: u8) {
+pub(crate) fn Task_HidePartyStatusSummary_DuringBattle(taskId: u8) {
     let mut ballIconSpriteIds: CArray<u8, 6> = zeroed();
     let mut i: i32 = 0;
     let battler: u8 = task_get(taskId, tBattler) as u8;
@@ -1672,126 +1834,138 @@ pub(crate) unsafe fn Task_HidePartyStatusSummary_DuringBattle(taskId: u8) {
             ballIconSpriteIds[i] = task_get(taskId, 3 + i) as u8;
             i += 1;
         }
-        DestroySpriteAndFreeResources(crate::gl!(&raw gSprites[summaryBarSpriteId]));
+        DestroySpriteAndFreeResources(crate::gl!(&gSprites[summaryBarSpriteId]));
         DestroySpriteAndFreeResources({
             let gl_i34 = ballIconSpriteIds[0];
-            crate::gl!(&raw gSprites[gl_i34])
+            crate::gl!(&gSprites[gl_i34])
         });
         for i in 1..PARTY_SIZE {
             DestroySprite({
                 let gl_i35 = ballIconSpriteIds[i];
-                crate::gl!(&raw gSprites[gl_i35])
+                crate::gl!(&gSprites[gl_i35])
             });
         }
     } else if task_get(taskId, tBlend) == -3 {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(battler))
-        .set_partyStatusSummaryShown(0);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(battler)
+                .r())
+            .set_partyStatusSummaryShown(0)
+        );
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
         SetGpuReg(REG_OFFSET_BLDALPHA, 0);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn SpriteCB_StatusSummaryBar_Enter(sprite: *mut Sprite) {
-    if (*sprite).x2 != 0 {
-        (*sprite).x2 += (*sprite).data[0];
+pub(crate) fn SpriteCB_StatusSummaryBar_Enter(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x2) != 0 {
+        crate::gl!(sprite.x2 += crate::gl!(sprite.data[0]));
     }
 }
-pub(crate) unsafe fn SpriteCB_StatusSummaryBar_Exit(sprite: *mut Sprite) {
-    (*sprite).data[1] += 32;
-    if (*sprite).data[0] > 0 {
-        (*sprite).x2 += (*sprite).data[1] >> 4;
+pub(crate) fn SpriteCB_StatusSummaryBar_Exit(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[1] += 32);
+    if crate::gl!(sprite.data[0]) > 0 {
+        crate::gl!(sprite.x2 += crate::gl!(sprite.data[1]) >> 4);
     } else {
-        (*sprite).x2 -= (*sprite).data[1] >> 4;
+        crate::gl!(sprite.x2 -= crate::gl!(sprite.data[1]) >> 4);
     }
-    (*sprite).data[1] &= 0xF;
+    crate::gl!(sprite.data[1] &= 0xF);
 }
-pub(crate) unsafe fn SpriteCB_StatusSummaryBalls_Enter(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_StatusSummaryBalls_Enter(sprite: &crate::global::Global<Sprite>) {
     let mut pan: i8 = 0;
-    if (*sprite).data[1] > 0 {
-        (*sprite).data[1] -= 1;
+    if crate::gl!(sprite.data[1]) > 0 {
+        crate::gl!(sprite.data[1] -= 1);
         return;
     }
-    let var1: u8 = (*sprite).data[2] as u8;
-    let mut var2: u16 = (*sprite).data[3] as u16;
+    let var1: u8 = crate::gl!(sprite.data[2]) as u8;
+    let mut var2: u16 = crate::gl!(sprite.data[3]) as u16;
     var2 += 56;
-    (*sprite).data[3] = var2 as i16 & -16;
+    crate::gl!(sprite.data[3] = var2 as i16 & -16);
     if var1 != 0 {
-        (*sprite).x2 += (var2 >> 4) as i16;
-        if (*sprite).x2 > 0 {
-            (*sprite).x2 = 0;
+        crate::gl!(sprite.x2 += (var2 >> 4) as i16);
+        if crate::gl!(sprite.x2) > 0 {
+            crate::gl!(sprite.x2 = 0);
         }
     } else {
-        (*sprite).x2 -= (var2 >> 4) as i16;
-        if (*sprite).x2 < 0 {
-            (*sprite).x2 = 0;
+        crate::gl!(sprite.x2 -= (var2 >> 4) as i16);
+        if crate::gl!(sprite.x2) < 0 {
+            crate::gl!(sprite.x2 = 0);
         }
     }
-    if (*sprite).x2 == 0 {
+    if crate::gl!(sprite.x2) == 0 {
         pan = SOUND_PAN_TARGET;
         if var1 != 0 {
             pan = SOUND_PAN_ATTACKER;
         }
-        if (*sprite).data[7] != 0 {
+        if crate::gl!(sprite.data[7]) != 0 {
             PlaySE2WithPanning(SE_BALL_TRAY_EXIT, pan);
         } else {
             PlaySE1WithPanning(SE_BALL_TRAY_BALL, pan);
         }
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_StatusSummaryBalls_Exit(sprite: *mut Sprite) {
-    if (*sprite).data[1] > 0 {
-        (*sprite).data[1] -= 1;
+pub(crate) fn SpriteCB_StatusSummaryBalls_Exit(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[1]) > 0 {
+        crate::gl!(sprite.data[1] -= 1);
         return;
     }
-    let var1: u8 = (*sprite).data[2] as u8;
-    let mut var2: u16 = (*sprite).data[3] as u16;
+    let var1: u8 = crate::gl!(sprite.data[2]) as u8;
+    let mut var2: u16 = crate::gl!(sprite.data[3]) as u16;
     var2 += 56;
-    (*sprite).data[3] = var2 as i16 & -16;
+    crate::gl!(sprite.data[3] = var2 as i16 & -16);
     if var1 != 0 {
-        (*sprite).x2 += (var2 >> 4) as i16;
+        crate::gl!(sprite.x2 += (var2 >> 4) as i16);
     } else {
-        (*sprite).x2 -= (var2 >> 4) as i16;
+        crate::gl!(sprite.x2 -= (var2 >> 4) as i16);
     }
-    if (*sprite).x2 as i32 + (*sprite).x as i32 > 248
-        || ((*sprite).x2 as i32 + (*sprite).x as i32) < -8
+    if crate::gl!(sprite.x2) as i32 + crate::gl!(sprite.x) as i32 > 248
+        || (crate::gl!(sprite.x2) as i32 + crate::gl!(sprite.x) as i32) < -8
     {
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_StatusSummaryBalls_OnSwitchout(sprite: *mut Sprite) {
-    let barSpriteId: u8 = (*sprite).data[0] as u8;
-    (*sprite).x2 = crate::gl!(gSprites[barSpriteId].x2);
-    (*sprite).y2 = crate::gl!(gSprites[barSpriteId].y2);
+pub(crate) fn SpriteCB_StatusSummaryBalls_OnSwitchout(sprite: &crate::global::Global<Sprite>) {
+    let barSpriteId: u8 = crate::gl!(sprite.data[0]) as u8;
+    crate::gl!(sprite.x2 = crate::gl!(gSprites[barSpriteId].x2));
+    crate::gl!(sprite.y2 = crate::gl!(gSprites[barSpriteId].y2));
 }
-unsafe fn UpdateNickInHealthbox(healthboxSpriteId: u8, mon: *mut Pokemon) {
+fn UpdateNickInHealthbox(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>) {
     let mut nickname: CArray<u8, 11> = zeroed();
     let mut windowId: u32 = 0;
-    let mut windowTileData: *mut u8 = null_mut();
+    let mut windowTileData: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     StringCopy(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_HealthboxNickname).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        crate::global::Link::table(&crate::data::strings::gText_HealthboxNickname),
     );
-    GetMonData3(mon, MON_DATA_NICKNAME, nickname.as_mut_ptr());
-    StringGet_Nickname(nickname.as_mut_ptr());
-    let mut ptr: *mut c_void = StringAppend(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        nickname.as_mut_ptr(),
-    ) as *mut c_void;
+    GetMonData3(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::items(&mut nickname),
+    );
+    StringGet_Nickname(crate::global::Loan::items(&mut nickname));
+    let mut ptr: crate::global::Loan<'_, u8> = (StringAppend(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        unsafe {
+            /* SAFETY: a local, which `StringAppend` doesn't keep. */
+            crate::global::Link::new(nickname.as_mut_ptr())
+        },
+    ))
+    .cast();
     let mut gender: u8 = GetMonGender(mon);
     let species: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
     if (species == SPECIES_NIDORAN_F || species == SPECIES_NIDORAN_M)
         && StringCompare(
-            nickname.as_mut_ptr(),
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            unsafe {
+                /* SAFETY: a local, which `StringCompare` doesn't keep. */
+                crate::global::Link::new(nickname.as_mut_ptr())
+            },
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
         ) == 0
     {
         gender = 100;
@@ -1799,77 +1973,68 @@ unsafe fn UpdateNickInHealthbox(healthboxSpriteId: u8, mon: *mut Pokemon) {
     match gender {
         MON_MALE => {
             StringCopy(
-                ptr as *mut u8,
-                (*(&raw const crate::data::strings::gText_HealthboxGender_Male)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                ptr,
+                crate::global::Link::table(&crate::data::strings::gText_HealthboxGender_Male),
             );
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 0,
                 3,
                 2,
-                &raw mut windowId,
+                crate::global::Loan::of(&mut windowId),
             );
         }
         MON_FEMALE => {
             StringCopy(
-                ptr as *mut u8,
-                (*(&raw const crate::data::strings::gText_HealthboxGender_Female)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                ptr,
+                crate::global::Link::table(&crate::data::strings::gText_HealthboxGender_Female),
             );
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 0,
                 3,
                 2,
-                &raw mut windowId,
+                crate::global::Loan::of(&mut windowId),
             );
         }
         _ => {
             StringCopy(
-                ptr as *mut u8,
-                (*(&raw const crate::data::strings::gText_HealthboxGender_None)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                ptr,
+                crate::global::Link::table(&crate::data::strings::gText_HealthboxGender_None),
             );
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 0,
                 3,
                 2,
-                &raw mut windowId,
+                crate::global::Loan::of(&mut windowId),
             );
         }
     }
-    let spriteTileNum: u32 = (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32 * 32;
+    let spriteTileNum: u32 = crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as u32 * 32;
     if GetBattlerSide(crate::gl!(gSprites[healthboxSpriteId].data[6]) as u8) == B_SIDE_PLAYER {
         TextIntoHealthboxObject(
-            (0x6010040 + spriteTileNum) as usize as *mut c_void,
+            crate::global::Link::<u8>::video((0x6010040 + spriteTileNum) as usize).cast(),
             windowTileData,
             6,
         );
-        ptr = OBJ_VRAM0 as usize as *mut c_void;
+        ptr = crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast();
         if IsDoubleBattle() == 0 {
-            ptr = (ptr as *mut u8).at(spriteTileNum + 0x800) as *mut c_void;
+            ptr = ptr.cast::<u8>().at(spriteTileNum + 0x800).cast();
         } else {
-            ptr = (ptr as *mut u8).at(spriteTileNum + 0x400) as *mut c_void;
+            ptr = ptr.cast::<u8>().at(spriteTileNum + 0x400).cast();
         }
         TextIntoHealthboxObject(ptr, windowTileData.at(192), 1);
     } else {
         TextIntoHealthboxObject(
-            (0x6010020 + spriteTileNum) as usize as *mut c_void,
+            crate::global::Link::<u8>::video((0x6010020 + spriteTileNum) as usize).cast(),
             windowTileData,
             7,
         );
     }
     RemoveWindowOnHealthbox(windowId);
 }
-unsafe fn TryAddPokeballIconToHealthbox(healthboxSpriteId: u8, noStatus: u8) {
+fn TryAddPokeballIconToHealthbox(healthboxSpriteId: u8, noStatus: u8) {
     if gBattleTypeFlags.get() & BATTLE_TYPE_WALLY_TUTORIAL != 0 {
         return;
     }
@@ -1885,7 +2050,7 @@ unsafe fn TryAddPokeballIconToHealthbox(healthboxSpriteId: u8, noStatus: u8) {
     }
     if GetSetPokedexFlag(
         SpeciesToNationalPokedexNum(GetMonData2(
-            &raw mut (*gEnemyParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+            crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[battler])]),
             MON_DATA_SPECIES,
         ) as u16),
         FLAG_GET_CAUGHT,
@@ -1899,30 +2064,42 @@ unsafe fn TryAddPokeballIconToHealthbox(healthboxSpriteId: u8, noStatus: u8) {
     }) as u8;
     if noStatus != 0 {
         CpuSet(
-            GetHealthboxElementGfxPtr(HEALTHBOX_GFX_STATUS_BALL_CAUGHT) as *mut c_void,
-            (OBJ_VRAM0 + ((*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32 + 8) * 32)
-                as usize as *mut c_void,
+            (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_STATUS_BALL_CAUGHT)).cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    (OBJ_VRAM0
+                        + (crate::gl!(gSprites[healthBarSpriteId].oam.tileNum()) as i32 + 8) * 32)
+                        as usize,
+                )
+                .cast()
+            },
             0x4000008,
         );
     } else {
         {
             {
                 let mut tmp: u32 = 0;
-                volatile_write(&raw mut tmp, 0);
+                crate::store!(tmp, 0);
                 CpuSet(
-                    &raw mut tmp as *mut c_void,
-                    (OBJ_VRAM0
-                        + ((*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32 + 8) * 32)
-                        as usize as *mut c_void,
+                    crate::global::Loan::of(&mut tmp).cast(),
+                    {
+                        crate::global::Link::<u8>::video(
+                            (OBJ_VRAM0
+                                + (crate::gl!(gSprites[healthBarSpriteId].oam.tileNum()) as i32
+                                    + 8)
+                                    * 32) as usize,
+                        )
+                        .cast()
+                    },
                     0x5000008,
                 );
             }
         }
     }
 }
-unsafe fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
+fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
     let mut status: u32 = 0;
-    let mut statusGfxPtr: *mut u8 = null_mut();
+    let mut statusGfxPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut tileNumAdder: i16 = 0;
     let mut statusPalId: u8 = 0;
     let battler: u8 = ({
@@ -1935,7 +2112,7 @@ unsafe fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
     }) as u8;
     if GetBattlerSide(battler) == B_SIDE_PLAYER {
         status = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+            crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
             MON_DATA_STATUS,
         );
         if IsDoubleBattle() == 0 {
@@ -1945,7 +2122,7 @@ unsafe fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
         }
     } else {
         status = GetMonData2(
-            &raw mut (*gEnemyParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+            crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[battler])]),
             MON_DATA_STATUS,
         );
         tileNumAdder = 0x11;
@@ -1984,27 +2161,44 @@ unsafe fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
         statusGfxPtr = GetHealthboxElementGfxPtr(HEALTHBOX_GFX_39);
         for i in 0..3i32 {
             CpuSet(
-                statusGfxPtr as *mut c_void,
-                (OBJ_VRAM0
-                    + ((*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as i32
-                        + tileNumAdder as i32
-                        + i)
-                        * 32) as usize as *mut c_void,
+                statusGfxPtr.cast(),
+                {
+                    crate::global::Link::<u8>::video(
+                        (OBJ_VRAM0
+                            + (crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as i32
+                                + tileNumAdder as i32
+                                + i)
+                                * 32) as usize,
+                    )
+                    .cast()
+                },
                 0x4000008,
             );
         }
-        if (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(battler)).hpNumbersNoBars() == 0 {
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(battler)
+                .r())
+            .hpNumbersNoBars()
+        ) == 0
+        {
             CpuSet(
-                GetHealthboxElementGfxPtr(HEALTHBOX_GFX_1) as *mut c_void,
-                (OBJ_VRAM0 + (*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32 * 32)
-                    as usize as *mut c_void,
+                (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_1)).cast(),
+                {
+                    crate::global::Link::<u8>::video(
+                        (OBJ_VRAM0
+                            + crate::gl!(gSprites[healthBarSpriteId].oam.tileNum()) as i32 * 32)
+                            as usize,
+                    )
+                    .cast()
+                },
                 0x4000010,
             );
         }
         TryAddPokeballIconToHealthbox(healthboxSpriteId, TRUE);
         return;
     }
-    let mut pltAdder: u32 = (*gSprites.as_ptr())[healthboxSpriteId].oam.paletteNum() as u32 * 16;
+    let mut pltAdder: u32 = crate::gl!(gSprites[healthboxSpriteId].oam.paletteNum()) as u32 * 16;
     pltAdder += battler as u32 + 12;
     FillPalette(
         sStatusIconColors[statusPalId],
@@ -2012,32 +2206,60 @@ unsafe fn UpdateStatusIconInHealthbox(healthboxSpriteId: u8) {
         2,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[OBJ_PLTT_OFFSET as u32 + pltAdder] as *mut c_void,
-        (OBJ_PLTT as usize as *mut u16).at(pltAdder) as *mut c_void,
+        crate::global::Loan::to(
+            crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[OBJ_PLTT_OFFSET as u32 + pltAdder]),
+        )
+        .cast(),
+        {
+            crate::global::Link::<u8>::video(
+                ((OBJ_PLTT as usize as *mut u16).at(pltAdder)) as usize,
+            )
+            .cast()
+        },
         1,
     );
     CpuSet(
-        statusGfxPtr as *mut c_void,
-        (OBJ_VRAM0
-            + ((*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as i32 + tileNumAdder as i32)
-                * 32) as usize as *mut c_void,
+        statusGfxPtr.cast(),
+        {
+            crate::global::Link::<u8>::video(
+                (OBJ_VRAM0
+                    + (crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as i32
+                        + tileNumAdder as i32)
+                        * 32) as usize,
+            )
+            .cast()
+        },
         0x4000018,
     );
     if (IsDoubleBattle() == 1 || GetBattlerSide(battler) == 1)
-        && (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(battler)).hpNumbersNoBars() == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(battler)
+                .r())
+            .hpNumbersNoBars()
+        ) == 0
     {
         CpuSet(
-            GetHealthboxElementGfxPtr(HEALTHBOX_GFX_0) as *mut c_void,
-            (OBJ_VRAM0 + (*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32 * 32) as usize
-                as *mut c_void,
+            (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_0)).cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    (OBJ_VRAM0 + crate::gl!(gSprites[healthBarSpriteId].oam.tileNum()) as i32 * 32)
+                        as usize,
+                )
+                .cast()
+            },
             0x4000008,
         );
         CpuSet(
-            GetHealthboxElementGfxPtr(HEALTHBOX_GFX_65) as *mut c_void,
-            (OBJ_VRAM0 + ((*gSprites.as_ptr())[healthBarSpriteId].oam.tileNum() as i32 + 1) * 32)
-                as usize as *mut c_void,
+            (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_65)).cast(),
+            {
+                crate::global::Link::<u8>::video(
+                    (OBJ_VRAM0
+                        + (crate::gl!(gSprites[healthBarSpriteId].oam.tileNum()) as i32 + 1) * 32)
+                        as usize,
+                )
+                .cast()
+            },
             0x4000008,
         );
     }
@@ -2105,38 +2327,44 @@ fn GetStatusIconForBattlerId(statusElementId: u8, battler: u8) -> u8 {
     }
     ret
 }
-unsafe fn UpdateSafariBallsTextOnHealthbox(healthboxSpriteId: u8) {
+fn UpdateSafariBallsTextOnHealthbox(healthboxSpriteId: u8) {
     let mut windowId: u32 = 0;
-    let windowTileData: *mut u8 = AddTextPrinterAndCreateWindowOnHealthbox(
-        (*(&raw const crate::data::battle_message::gText_SafariBalls).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+    let windowTileData: crate::global::Loan<'_, u8> = AddTextPrinterAndCreateWindowOnHealthbox(
+        crate::global::Link::table(&crate::data::battle_message::gText_SafariBalls),
         0,
         3,
         2,
-        &raw mut windowId,
+        crate::global::Loan::of(&mut windowId),
     );
-    let spriteTileNum: u32 = (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32 * 32;
+    let spriteTileNum: u32 = crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as u32 * 32;
     TextIntoHealthboxObject(
-        (100728896_usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+        {
+            crate::global::Link::<u8>::video(
+                ((100728896_usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+            )
+            .cast()
+        },
         windowTileData,
         6,
     );
     TextIntoHealthboxObject(
-        (0x6010800_usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+        {
+            crate::global::Link::<u8>::video(
+                ((0x6010800_usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+            )
+            .cast()
+        },
         windowTileData.at(192),
         2,
     );
     RemoveWindowOnHealthbox(windowId);
 }
-unsafe fn UpdateLeftNoOfBallsTextOnHealthbox(healthboxSpriteId: u8) {
+fn UpdateLeftNoOfBallsTextOnHealthbox(healthboxSpriteId: u8) {
     let mut text: CArray<u8, 16> = zeroed();
     let mut windowId: u32 = 0;
-    let txtPtr: *mut u8 = StringCopy(
-        text.as_mut_ptr(),
-        (*(&raw const crate::data::battle_message::gText_SafariBallLeft).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+    let txtPtr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::items(&mut text),
+        crate::global::Link::table(&crate::data::battle_message::gText_SafariBallLeft),
     );
     ConvertIntToDecimalStringN(
         txtPtr,
@@ -2144,28 +2372,52 @@ unsafe fn UpdateLeftNoOfBallsTextOnHealthbox(healthboxSpriteId: u8) {
         STR_CONV_MODE_LEFT_ALIGN,
         2,
     );
-    let windowTileData: *mut u8 = AddTextPrinterAndCreateWindowOnHealthbox(
-        text.as_mut_ptr(),
-        GetStringRightAlignXOffset(FONT_SMALL as i32, text.as_mut_ptr(), 0x2F) as u32,
+    let windowTileData: crate::global::Loan<'_, u8> = AddTextPrinterAndCreateWindowOnHealthbox(
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
+        GetStringRightAlignXOffset(
+            FONT_SMALL as i32,
+            unsafe {
+                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
+            0x2F,
+        ) as u32,
         3,
         2,
-        &raw mut windowId,
+        crate::global::Loan::of(&mut windowId),
     );
-    let spriteTileNum: u32 = (*gSprites.as_ptr())[healthboxSpriteId].oam.tileNum() as u32 * 32;
+    let spriteTileNum: u32 = crate::gl!(gSprites[healthboxSpriteId].oam.tileNum()) as u32 * 32;
     SafariTextIntoHealthboxObject(
-        (100729536_usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+        {
+            crate::global::Link::<u8>::video(
+                ((100729536_usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+            )
+            .cast()
+        },
         windowTileData,
         2,
     );
     SafariTextIntoHealthboxObject(
-        (0x6010a00_usize as *mut c_void as *mut u8).at(spriteTileNum) as *mut c_void,
+        {
+            crate::global::Link::<u8>::video(
+                ((0x6010a00_usize as *mut c_void as *mut u8).at(spriteTileNum)) as usize,
+            )
+            .cast()
+        },
         windowTileData.at(64),
         4,
     );
     RemoveWindowOnHealthbox(windowId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UpdateHealthboxAttribute(healthboxSpriteId: u8, mon: *mut Pokemon, elementId: u8) {
+pub fn UpdateHealthboxAttribute(
+    healthboxSpriteId: u8,
+    mon: crate::global::Ref<Pokemon>,
+    elementId: u8,
+) {
     let mut maxHp: i32 = 0;
     let mut currHp: i32 = 0;
     let battler: u8 = ({
@@ -2212,17 +2464,17 @@ pub unsafe fn UpdateHealthboxAttribute(healthboxSpriteId: u8, mon: *mut Pokemon,
             let species: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
             let level: u8 = GetMonData2(mon, MON_DATA_LEVEL) as u8;
             let exp: u32 = GetMonData2(mon, MON_DATA_EXP);
-            let currLevelExp: u32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-                .cast::<CArray<CArray<u32, 101>, 0>>())
-                [(*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
-                    .growthRate][level];
+            let currLevelExp: u32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                &crate::data::pokemon::gExperienceTables,
+            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [species]
+                .growthRate][level];
             let currExpBarValue: i32 = exp as i32 - currLevelExp as i32;
-            let maxExpBarValue: i32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-                .cast::<CArray<CArray<u32, 101>, 0>>())
-                [(*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
-                    .growthRate][level as i32 + 1] as i32
+            let maxExpBarValue: i32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                &crate::data::pokemon::gExperienceTables,
+            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [species]
+                .growthRate][level as i32 + 1] as i32
                 - currLevelExp as i32;
             SetBattleBarStruct(
                 battler,
@@ -2264,64 +2516,143 @@ pub unsafe fn UpdateHealthboxAttribute(healthboxSpriteId: u8, mon: *mut Pokemon,
         }
     }
 }
-pub unsafe fn MoveBattleBar(battler: u8, healthboxSpriteId: u8, whichBar: u8, unused: u8) -> i32 {
+pub fn MoveBattleBar(battler: u8, healthboxSpriteId: u8, whichBar: u8, unused: u8) -> i32 {
     let mut currentBarValue: i32 = 0;
     if whichBar == HEALTH_BAR {
         currentBarValue = CalcNewBarValue(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
-            &raw mut (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue,
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .maxValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .oldValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .receivedValue
+            ),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .currValue
+            )),
             6,
             1,
         );
     } else {
         let mut expFraction: u16 = GetScaledExpFraction(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue,
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .oldValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .receivedValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .maxValue
+            ),
             8,
         ) as u16;
         if expFraction == 0 {
             expFraction = 1;
         }
         expFraction = (if div_i32(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .receivedValue
+            ),
             expFraction as i32,
         ) < 0
         {
             -div_i32(
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .receivedValue
+                ),
                 expFraction as i32,
             )
         } else {
             div_i32(
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .receivedValue
+                ),
                 expFraction as i32,
             )
         }) as u16;
         currentBarValue = CalcNewBarValue(
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue,
-            (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
-            &raw mut (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue,
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .maxValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .oldValue
+            ),
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .receivedValue
+            ),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                    .at(battler)
+                    .r())
+                .currValue
+            )),
             8,
             expFraction,
         );
     }
     if whichBar == EXP_BAR
         || whichBar == HEALTH_BAR
-            && (*(*crate::gl!(gBattleSpritesDataPtr)).battlerData.at(battler)).hpNumbersNoBars()
-                == 0
+            && crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                    .at(battler)
+                    .r())
+                .hpNumbersNoBars()
+            ) == 0
     {
         MoveBattleBarGraphically(battler, whichBar);
     }
     if currentBarValue == -1 {
-        (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue = 0;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                .at(battler)
+                .r())
+            .currValue = 0
+        );
     }
     currentBarValue
 }
-unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
+fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
     let mut array: CArray<u8, 8> = zeroed();
     let mut filledPixelsCount: u8 = 0;
     let mut level: u8 = 0;
@@ -2329,11 +2660,31 @@ unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
     match whichBar {
         HEALTH_BAR => {
             filledPixelsCount = CalcBarFilledPixels(
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue,
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue,
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
-                &raw mut (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue,
-                array.as_mut_ptr(),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .maxValue
+                ),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .oldValue
+                ),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .receivedValue
+                ),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .currValue
+                )),
+                crate::global::Loan::items(&mut array),
                 6,
             );
             if filledPixelsCount > 24 {
@@ -2344,31 +2695,44 @@ unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
                 barElementId = HEALTHBOX_GFX_HP_BAR_RED;
             }
             for i in 0..6u8 {
-                let healthbarSpriteId: u8 =
-                    (*gSprites.as_ptr())[(*(*crate::gl!(gBattleSpritesDataPtr))
-                        .battleBars
-                        .at(battler))
-                    .healthboxSpriteId]
-                        .data[hMain_HealthBarSpriteId] as u8;
+                let healthbarSpriteId: u8 = crate::gl!(
+                    gSprites[crate::gl!(
+                        (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                            .at(battler)
+                            .r())
+                        .healthboxSpriteId
+                    )]
+                    .data[hMain_HealthBarSpriteId]
+                ) as u8;
                 if i < 2 {
                     CpuSet(
-                        GetHealthboxElementGfxPtr(barElementId).at(array[i] as i32 * 32)
-                            as *mut c_void,
-                        (0x6010000
-                            + ((*gSprites.as_ptr())[healthbarSpriteId].oam.tileNum() as i32
-                                + 2
-                                + i as i32)
-                                * 32) as usize as *mut c_void,
+                        (GetHealthboxElementGfxPtr(barElementId).at(array[i] as i32 * 32)).cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (0x6010000
+                                    + (crate::gl!(gSprites[healthbarSpriteId].oam.tileNum())
+                                        as i32
+                                        + 2
+                                        + i as i32)
+                                        * 32) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 } else {
                     CpuSet(
-                        GetHealthboxElementGfxPtr(barElementId).at(array[i] as i32 * 32)
-                            as *mut c_void,
-                        (100728896
-                            + (i as i32
-                                + (*gSprites.as_ptr())[healthbarSpriteId].oam.tileNum() as i32)
-                                * 32) as usize as *mut c_void,
+                        (GetHealthboxElementGfxPtr(barElementId).at(array[i] as i32 * 32)).cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (100728896
+                                    + (i as i32
+                                        + crate::gl!(gSprites[healthbarSpriteId].oam.tileNum())
+                                            as i32)
+                                        * 32) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 }
@@ -2376,15 +2740,35 @@ unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
         }
         EXP_BAR => {
             CalcBarFilledPixels(
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).maxValue,
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).oldValue,
-                (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).receivedValue,
-                &raw mut (*(*crate::gl!(gBattleSpritesDataPtr)).battleBars.at(battler)).currValue,
-                array.as_mut_ptr(),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .maxValue
+                ),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .oldValue
+                ),
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .receivedValue
+                ),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                        .at(battler)
+                        .r())
+                    .currValue
+                )),
+                crate::global::Loan::items(&mut array),
                 8,
             );
             level = GetMonData2(
-                &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+                crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
                 MON_DATA_LEVEL,
             ) as u8;
             if level == MAX_LEVEL as u8 {
@@ -2395,33 +2779,53 @@ unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
             for i in 0..8u8 {
                 if i < 4 {
                     CpuSet(
-                        GetHealthboxElementGfxPtr(HEALTHBOX_GFX_12).at(array[i] as i32 * 32)
-                            as *mut c_void,
-                        (0x6010000
-                            + ((*gSprites.as_ptr())[(*(*crate::gl!(gBattleSpritesDataPtr))
-                                .battleBars
-                                .at(battler))
-                            .healthboxSpriteId]
-                                .oam
-                                .tileNum() as i32
-                                + 0x24
-                                + i as i32)
-                                * 32) as usize as *mut c_void,
+                        (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_12).at(array[i] as i32 * 32))
+                            .cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (0x6010000
+                                    + (crate::gl!(
+                                        gSprites[crate::gl!(
+                                            (crate::gl!((gBattleSpritesDataPtr.r()).battleBars)
+                                                .at(battler)
+                                                .r())
+                                            .healthboxSpriteId
+                                        )]
+                                        .oam
+                                        .tileNum()
+                                    ) as i32
+                                        + 0x24
+                                        + i as i32)
+                                        * 32) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 } else {
                     CpuSet(
-                        GetHealthboxElementGfxPtr(HEALTHBOX_GFX_12).at(array[i] as i32 * 32)
-                            as *mut c_void,
-                        (100731776
-                            + (i as i32
-                                + (*gSprites.as_ptr())[(*(*crate::gl!(gBattleSpritesDataPtr))
-                                    .battleBars
-                                    .at(battler))
-                                .healthboxSpriteId]
-                                    .oam
-                                    .tileNum() as i32)
-                                * 32) as usize as *mut c_void,
+                        (GetHealthboxElementGfxPtr(HEALTHBOX_GFX_12).at(array[i] as i32 * 32))
+                            .cast(),
+                        {
+                            crate::global::Link::<u8>::video(
+                                (100731776
+                                    + (i as i32
+                                        + crate::gl!(
+                                            gSprites[crate::gl!(
+                                                (crate::gl!(
+                                                    (gBattleSpritesDataPtr.r()).battleBars
+                                                )
+                                                .at(battler)
+                                                .r())
+                                                .healthboxSpriteId
+                                            )]
+                                            .oam
+                                            .tileNum()
+                                        ) as i32)
+                                        * 32) as usize,
+                            )
+                            .cast()
+                        },
                         0x4000008,
                     );
                 }
@@ -2430,11 +2834,11 @@ unsafe fn MoveBattleBarGraphically(battler: u8, whichBar: u8) {
         _ => {}
     }
 }
-unsafe fn CalcNewBarValue(
+fn CalcNewBarValue(
     maxValue: i32,
     oldValue: i32,
     receivedValue: i32,
-    currValue: *mut i32,
+    mut currValue: crate::global::Loan<'_, i32>,
     mut scale: u8,
     toAdd: u16,
 ) -> i32 {
@@ -2499,12 +2903,12 @@ unsafe fn CalcNewBarValue(
     }
     ret
 }
-unsafe fn CalcBarFilledPixels(
+fn CalcBarFilledPixels(
     maxValue: i32,
     oldValue: i32,
     receivedValue: i32,
-    currValue: *mut i32,
-    pixelsArray: *mut u8,
+    currValue: crate::global::Loan<'_, i32>,
+    mut pixelsArray: crate::global::Loan<'_, u8>,
     scale: u8,
 ) -> u8 {
     let mut pixels: u8 = 0;
@@ -2542,50 +2946,50 @@ unsafe fn CalcBarFilledPixels(
     }
     filledPixels
 }
-unsafe fn Debug_TestHealthBar(
-    barInfo: *mut TestingBar,
-    currValue: *mut i32,
-    dest: *mut u16,
+fn Debug_TestHealthBar(
+    barInfo: &crate::global::Global<TestingBar>,
+    currValue: crate::global::Loan<'_, i32>,
+    dest: crate::global::Loan<'_, u16>,
     unused: i32,
 ) -> i16 {
     let mut var: i16 = 0;
     let ret: i16 = CalcNewBarValue(
-        (*barInfo).maxValue,
-        (*barInfo).oldValue,
-        (*barInfo).receivedValue,
+        crate::gl!(barInfo.maxValue),
+        crate::gl!(barInfo.oldValue),
+        crate::gl!(barInfo.receivedValue),
         currValue,
         6,
         1,
     ) as i16;
     Debug_TestHealthBar_Helper(barInfo, currValue, dest);
-    if (*barInfo).maxValue < B_HEALTHBAR_PIXELS {
+    if crate::gl!(barInfo.maxValue) < B_HEALTHBAR_PIXELS {
         var = (*currValue >> 8) as i16;
     } else {
         var = *currValue as i16;
     }
-    DummiedOutFunction((*barInfo).maxValue as i16, var, unused);
+    DummiedOutFunction(crate::gl!(barInfo.maxValue) as i16, var, unused);
     ret
 }
-unsafe fn Debug_TestHealthBar_Helper(
-    barInfo: *mut TestingBar,
-    currValue: *mut i32,
-    dest: *mut u16,
+fn Debug_TestHealthBar_Helper(
+    barInfo: &crate::global::Global<TestingBar>,
+    currValue: crate::global::Loan<'_, i32>,
+    dest: crate::global::Loan<'_, u16>,
 ) {
     let mut pixels: CArray<u8, 6> = zeroed();
     let mut src: CArray<u16, 6> = zeroed();
     CalcBarFilledPixels(
-        (*barInfo).maxValue,
-        (*barInfo).oldValue,
-        (*barInfo).receivedValue,
+        crate::gl!(barInfo.maxValue),
+        crate::gl!(barInfo.oldValue),
+        crate::gl!(barInfo.receivedValue),
         currValue,
-        pixels.as_mut_ptr(),
+        crate::global::Loan::items(&mut pixels),
         6,
     );
     for i in 0..6u8 {
-        src[i] =
-            (((*barInfo).unkC_0() as u16) << 12) | ((*barInfo).unk10 as u16 + pixels[i] as u16);
+        src[i] = ((crate::gl!(barInfo.unkC_0()) as u16) << 12)
+            | (crate::gl!(barInfo.unk10) as u16 + pixels[i] as u16);
     }
-    CpuSet(src.as_mut_ptr() as *mut c_void, dest as *mut c_void, 6);
+    CpuSet(crate::global::Loan::items(&mut src).cast(), dest.cast(), 6);
 }
 fn GetScaledExpFraction(oldValue: i32, receivedValue: i32, maxValue: i32, mut scale: u8) -> u8 {
     scale *= 8;
@@ -2625,16 +3029,16 @@ pub fn GetHPBarLevel(hp: i16, maxhp: i16) -> u8 {
     }
     result
 }
-unsafe fn AddTextPrinterAndCreateWindowOnHealthbox(
-    str: *mut u8,
+fn AddTextPrinterAndCreateWindowOnHealthbox(
+    str: crate::global::Link<u8>,
     x: u32,
     y: u32,
     bgColor: u32,
-    windowId: *mut u32,
-) -> *mut u8 {
+    mut windowId: crate::global::Loan<'_, u32>,
+) -> crate::global::Link<u8> {
     let mut color: CArray<u8, 3> = zeroed();
-    let mut winTemplate: WindowTemplate = *sHealthboxWindowTemplate;
-    let winId: u16 = AddWindow(&raw mut winTemplate);
+    let winTemplate: WindowTemplate = *sHealthboxWindowTemplate;
+    let winId: u16 = AddWindow(&winTemplate);
     FillWindowPixelBuffer(winId as u8, bgColor as u8 | (bgColor as u8) << 4);
     color[0] = bgColor as u8;
     color[1] = 1;
@@ -2646,61 +3050,78 @@ unsafe fn AddTextPrinterAndCreateWindowOnHealthbox(
         y as u8,
         0,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         str,
     );
     *windowId = winId as u32;
-    GetWindowAttribute(winId as u8, WINDOW_TILE_DATA) as usize as *mut u8
+    unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            GetWindowAttribute(winId as u8, WINDOW_TILE_DATA) as usize as *mut u8
+        )
+    }
 }
-unsafe fn RemoveWindowOnHealthbox(windowId: u32) {
+fn RemoveWindowOnHealthbox(windowId: u32) {
     RemoveWindow(windowId as u8);
 }
-unsafe fn FillHealthboxObject(dest: *mut c_void, valMult: u32, numTiles: u32) {
+fn FillHealthboxObject(dest: crate::global::Loan<'_, u8>, valMult: u32, numTiles: u32) {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0x11111111 * valMult);
+            crate::store!(tmp, 0x11111111 * valMult);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                dest,
+                crate::global::Loan::of(&mut tmp).cast(),
+                dest.cast(),
                 0x5000000 | (numTiles * 32 / 4) & 0x1FFFFF,
             );
         }
     }
 }
-fn HpTextIntoHealthboxObject(dest: *mut c_void, windowTileData: *mut u8, windowWidth: u32) {
+fn HpTextIntoHealthboxObject(
+    dest: crate::global::Loan<'_, u8>,
+    windowTileData: crate::global::Loan<'_, u8>,
+    windowWidth: u32,
+) {
     CpuSet(
-        windowTileData.at(256) as *mut c_void,
-        dest,
+        (windowTileData.at(256)).cast(),
+        dest.cast(),
         0x04000000 | (windowWidth * 32 / 4) & 0x1FFFFF,
     );
 }
-fn TextIntoHealthboxObject(mut dest: *mut c_void, mut windowTileData: *mut u8, windowWidth: i32) {
+fn TextIntoHealthboxObject(
+    mut dest: crate::global::Loan<'_, u8>,
+    mut windowTileData: crate::global::Loan<'_, u8>,
+    windowWidth: i32,
+) {
     CpuSet(
-        windowTileData.at(256) as *mut c_void,
-        (dest as *mut u8).at(256) as *mut c_void,
+        (windowTileData.at(256)).cast(),
+        dest.cast::<u8>().at(256).cast(),
         0x04000000 | (windowWidth * 32 / 4) as u32 & 0x1FFFFF,
     );
     for i in 0..windowWidth {
         CpuSet(
-            windowTileData.at(20) as *mut c_void,
-            (dest as *mut u8).at(20) as *mut c_void,
+            (windowTileData.at(20)).cast(),
+            dest.cast::<u8>().at(20).cast(),
             0x4000003,
         );
-        dest = (dest as *mut u8).at(32) as *mut c_void;
+        dest = dest.cast::<u8>().at(32).cast();
         windowTileData = windowTileData.at(32);
     }
 }
-fn SafariTextIntoHealthboxObject(dest: *mut c_void, windowTileData: *mut u8, windowWidth: u32) {
+fn SafariTextIntoHealthboxObject(
+    dest: crate::global::Loan<'_, u8>,
+    windowTileData: crate::global::Loan<'_, u8>,
+    windowWidth: u32,
+) {
     CpuSet(
-        windowTileData as *mut c_void,
-        dest,
+        windowTileData.cast(),
+        dest.cast(),
         0x04000000 | (windowWidth * 32 / 4) & 0x1FFFFF,
     );
     CpuSet(
-        windowTileData.at(256) as *mut c_void,
-        (dest as *mut u8).at(256) as *mut c_void,
+        (windowTileData.at(256)).cast(),
+        dest.cast::<u8>().at(256).cast(),
         0x04000000 | (windowWidth * 32 / 4) & 0x1FFFFF,
     );
 }

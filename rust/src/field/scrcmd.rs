@@ -21,6 +21,8 @@ use crate::battle_setup::{
 };
 use crate::berry::PlantBerryTree;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 use crate::clock::DoTimeBasedEvents;
 use crate::coins::{
@@ -135,74 +137,71 @@ use crate::trainer_see::GetCurrentApproachingTrainerObjectEventId;
 use crate::tv::{CountDigits, IsPokeNewsActive};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `ScriptCall` with this module's view of its types.
 #[inline]
-unsafe fn ScriptCall(a0: *mut ScriptContext, a1: *mut u8) {
-    unsafe {
-        crate::script::ScriptCall(a0 as _, a1 as _);
+fn ScriptCall(a0: crate::global::Ref<ScriptContext>, a1: crate::global::Link<u8>) {
+    {
+        crate::script::ScriptCall(crate::global::Loan::to(a0).cast(), a1.rom().cast());
     }
 }
 /// `ScriptJump` with this module's view of its types.
 #[inline]
-unsafe fn ScriptJump(a0: *mut ScriptContext, a1: *mut u8) {
-    unsafe {
-        crate::script::ScriptJump(a0 as _, a1 as _);
+fn ScriptJump(a0: crate::global::Ref<ScriptContext>, a1: crate::global::Link<u8>) {
+    {
+        crate::script::ScriptJump(crate::global::Loan::to(a0).cast(), a1.rom().cast());
     }
 }
 /// `ScriptReadHalfword` with this module's view of its types.
 #[inline]
-unsafe fn ScriptReadHalfword(a0: *mut ScriptContext) -> u16 {
-    unsafe { crate::script::ScriptReadHalfword(a0 as _) }
+fn ScriptReadHalfword(a0: crate::global::Ref<ScriptContext>) -> u16 {
+    crate::script::ScriptReadHalfword(crate::global::Loan::to(a0).cast())
 }
 /// `ScriptReadWord` with this module's view of its types.
 #[inline]
-unsafe fn ScriptReadWord(a0: *mut ScriptContext) -> u32 {
-    unsafe { crate::script::ScriptReadWord(a0 as _) }
+fn ScriptReadWord(a0: crate::global::Ref<ScriptContext>) -> u32 {
+    crate::script::ScriptReadWord(crate::global::Loan::to(a0).cast())
+}
+/// The command's next operand, the address of what it works on.
+#[inline]
+fn ScriptReadLink<T: crate::c::AnyBits>(
+    ctx: crate::global::Ref<ScriptContext>,
+) -> crate::global::Link<T> {
+    // SAFETY: as for `Script`: where a command expects an address, the
+    // game's scripts have one of a script, a text or a variable.
+    unsafe { crate::global::Link::new(ScriptReadWord(ctx) as usize as *mut T) }
 }
 /// `ScriptReturn` with this module's view of its types.
 #[inline]
-fn ScriptReturn(a0: *mut ScriptContext) {
-    unsafe {
-        crate::script::ScriptReturn(a0 as _);
-    }
+fn ScriptReturn(a0: crate::global::Ref<ScriptContext>) {
+    crate::script::ScriptReturn(crate::global::Loan::to(a0).cast());
 }
 /// `SetupNativeScript` with this module's view of its types.
 #[inline]
-fn SetupNativeScript(a0: *mut ScriptContext, a1: Option<unsafe fn() -> u8>) {
-    unsafe {
-        crate::script::SetupNativeScript(a0 as _, a1);
-    }
+fn SetupNativeScript(a0: crate::global::Loan<'_, ScriptContext>, a1: Option<fn() -> u8>) {
+    crate::script::SetupNativeScript(a0.cast(), a1);
 }
 /// `StopScript` with this module's view of its types.
 #[inline]
-fn StopScript(a0: *mut ScriptContext) {
-    unsafe {
-        crate::script::StopScript(a0 as _);
-    }
+fn StopScript(a0: crate::global::Link<ScriptContext>) {
+    crate::script::StopScript(a0.cast());
 }
 // Data tables (translate with cdata.py): gNullScriptPtr sScriptConditionTable sScriptStringVars
 
 static sScriptConditionTable: Table<CArray<CArray<u8, 3>, 6>> =
     Table((&raw const crate::data::scrcmd::sScriptConditionTable).cast());
-static sScriptStringVars: Table<CArray<*mut u8, 3>> =
+static sScriptStringVars: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::scrcmd::sScriptStringVars).cast());
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gRamScriptRetAddr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub static gRamScriptRetAddr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sAddressOffset: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -222,384 +221,389 @@ use crate::ffi::{
     gSpecialVar_0x8000, gSpecialVar_0x8001, gSpecialVar_0x8002, gSpecialVar_0x8004,
     gSpecialVar_Result,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::script_menu::ScriptMenu_HidePokemonPic;
 use crate::string_util::gStringVar4;
+
+/// `gStdStrings`: texts, whose addresses the data file keeps as plain pointers.
+pub(crate) static gStdStrings: crate::c::Table<crate::c::CArray<crate::global::Link<u8>, 30>> =
+    crate::c::Table((&raw const crate::data::script_menu::gStdStrings).cast());
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
 #[unsafe(no_mangle)]
-pub fn ScrCmd_nop(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_nop(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_nop1(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_nop1(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_end(ctx: *mut ScriptContext) -> u8 {
-    StopScript(ctx);
+pub fn ScrCmd_end(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    StopScript(crate::global::Loan::to(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gotonative(ctx: *mut ScriptContext) -> u8 {
-    let addr: Option<unsafe fn() -> u8> =
-        core::mem::transmute::<usize, Option<unsafe fn() -> u8>>(ScriptReadWord(ctx) as usize);
-    SetupNativeScript(ctx, addr);
+pub fn ScrCmd_gotonative(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let addr: Option<fn() -> u8> = unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<usize, Option<fn() -> u8>>(ScriptReadWord(ctx) as usize)
+    };
+    SetupNativeScript(crate::global::Loan::to(ctx), addr);
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_special(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_special(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u16 = ScriptReadHalfword(ctx);
-    (*crate::asmdata::gSpecials.cast::<CArray<Option<unsafe fn() -> u16>, 0>>())[index]
-        .unwrap_unchecked()();
+    (*crate::label!(gSpecials).cast::<CArray<Option<fn() -> u16>, 0>>())[index]
+        .unwrap_or_else(|| crate::c::missing())();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_specialvar(ctx: *mut ScriptContext) -> u8 {
-    let var: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
-    *var = (*crate::asmdata::gSpecials.cast::<CArray<Option<unsafe fn() -> u16>, 0>>())
+pub fn ScrCmd_specialvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut var: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
+    *var = (*crate::label!(gSpecials).cast::<CArray<Option<fn() -> u16>, 0>>())
         [ScriptReadHalfword(ctx)]
-    .unwrap_unchecked()();
+    .unwrap_or_else(|| crate::c::missing())();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_callnative(ctx: *mut ScriptContext) -> u8 {
-    let func: Option<unsafe fn()> =
-        core::mem::transmute::<usize, Option<unsafe fn()>>(ScriptReadWord(ctx) as usize);
-    func.unwrap_unchecked()();
+pub fn ScrCmd_callnative(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let func: Option<fn()> = unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<usize, Option<fn()>>(ScriptReadWord(ctx) as usize)
+    };
+    func.unwrap_or_else(|| crate::c::missing())();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_waitstate(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_waitstate(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_goto(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_goto(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     ScriptJump(ctx, ptr);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_return(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_return(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     ScriptReturn(ctx);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_call(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_call(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     ScriptCall(ctx, ptr);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_goto_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_goto_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
+    let ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptJump(ctx, ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_call_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_call_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
+    let ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptCall(ctx, ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setvaddress(ctx: *mut ScriptContext) -> u8 {
-    let addr1: u32 = (*ctx).scriptPtr as usize as u32 - 1;
+pub fn ScrCmd_setvaddress(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let addr1: u32 = crate::gl!(ctx.scriptPtr).ptr() as usize as u32 - 1;
     let addr2: u32 = ScriptReadWord(ctx);
     sAddressOffset.set(addr2 - addr1);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vgoto(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vgoto(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let addr: u32 = ScriptReadWord(ctx);
-    ScriptJump(ctx, (addr - sAddressOffset.get()) as usize as *mut u8);
+    ScriptJump(ctx, unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
+    });
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vcall(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vcall(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let addr: u32 = ScriptReadWord(ctx);
-    ScriptCall(ctx, (addr - sAddressOffset.get()) as usize as *mut u8);
+    ScriptCall(ctx, unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
+    });
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vgoto_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vgoto_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: *mut u8 = (ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8;
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
+    let ptr: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
+    };
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptJump(ctx, ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vcall_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vcall_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: *mut u8 = (ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8;
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
+    let ptr: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
+    };
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptCall(ctx, ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gotostd(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_gotostd(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let ptr: *mut *mut u8 = &raw mut (*crate::asmdata::gStdScripts
-        .cast::<CArray<*mut u8, 0>>()
-        .cast_mut())[index];
-    if ptr
-        < (*crate::asmdata::gStdScripts_End
-            .cast::<CArray<*mut u8, 0>>()
-            .cast_mut())
-        .as_mut_ptr()
-    {
+    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::<crate::global::Link<u8>>::new(
+            crate::asmdata::gStdScripts.cast_mut().cast(),
+        )
+        .at(index)
+    };
+    if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
         ScriptJump(ctx, *ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_callstd(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_callstd(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let ptr: *mut *mut u8 = &raw mut (*crate::asmdata::gStdScripts
-        .cast::<CArray<*mut u8, 0>>()
-        .cast_mut())[index];
-    if ptr
-        < (*crate::asmdata::gStdScripts_End
-            .cast::<CArray<*mut u8, 0>>()
-            .cast_mut())
-        .as_mut_ptr()
-    {
+    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::<crate::global::Link<u8>>::new(
+            crate::asmdata::gStdScripts.cast_mut().cast(),
+        )
+        .at(index)
+    };
+    if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
         ScriptCall(ctx, *ptr);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gotostd_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_gotostd_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
     let index: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
-        let ptr: *mut *mut u8 = &raw mut (*crate::asmdata::gStdScripts
-            .cast::<CArray<*mut u8, 0>>()
-            .cast_mut())[index];
-        if ptr
-            < (*crate::asmdata::gStdScripts_End
-                .cast::<CArray<*mut u8, 0>>()
-                .cast_mut())
-            .as_mut_ptr()
-        {
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
+        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::<crate::global::Link<u8>>::new(
+                crate::asmdata::gStdScripts.cast_mut().cast(),
+            )
+            .at(index)
+        };
+        if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
             ScriptJump(ctx, *ptr);
         }
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_callstd_if(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_callstd_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let condition: i32 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
     let index: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    if sScriptConditionTable[condition][(*ctx).comparisonResult] == 1 {
-        let ptr: *mut *mut u8 = &raw mut (*crate::asmdata::gStdScripts
-            .cast::<CArray<*mut u8, 0>>()
-            .cast_mut())[index];
-        if ptr
-            < (*crate::asmdata::gStdScripts_End
-                .cast::<CArray<*mut u8, 0>>()
-                .cast_mut())
-            .as_mut_ptr()
-        {
+    if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
+        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::<crate::global::Link<u8>>::new(
+                crate::asmdata::gStdScripts.cast_mut().cast(),
+            )
+            .at(index)
+        };
+        if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
             ScriptCall(ctx, *ptr);
         }
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_returnram(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_returnram(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     ScriptJump(ctx, crate::gl!(gRamScriptRetAddr));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_endram(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_endram(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     ClearRamScript();
-    StopScript(ctx);
+    StopScript(crate::global::Loan::to(ctx));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmysteryeventstatus(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmysteryeventstatus(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let status: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     SetMysteryEventScriptStatus(status as u32);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_loadword(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_loadword(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    (*ctx).data[index] = ScriptReadWord(ctx);
+    crate::gl!(ctx.data[index] = ScriptReadWord(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_loadbytefromptr(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_loadbytefromptr(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    (*ctx).data[index] = *(ScriptReadWord(ctx) as usize as *mut u8) as u32;
+    crate::gl!(ctx.data[index] = *ScriptReadLink::<u8>(ctx) as u32);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setptr(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setptr(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let value: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    *(ScriptReadWord(ctx) as usize as *mut u8) = value;
+    *ScriptReadLink::<u8>(ctx) = value;
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_loadbyte(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_loadbyte(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    (*ctx).data[index] = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t4
-    }) as u32;
+    crate::gl!(
+        ctx.data[index] = *({
+            let t4 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t4
+        }) as u32
+    );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setptrbyte(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setptrbyte(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    *(ScriptReadWord(ctx) as usize as *mut u8) = (*ctx).data[index] as u8;
+    *ScriptReadLink::<u8>(ctx) = crate::gl!(ctx.data[index]) as u8;
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_copylocal(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_copylocal(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let destIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let srcIndex: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    (*ctx).data[destIndex] = (*ctx).data[srcIndex];
+    crate::gl!(ctx.data[destIndex] = crate::gl!(ctx.data[srcIndex]));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_copybyte(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
-    *ptr = *(ScriptReadWord(ctx) as usize as *mut u8);
+pub fn ScrCmd_copybyte(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
+    *ptr = *ScriptReadLink::<u8>(ctx);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setvar(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_setvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr = ScriptReadHalfword(ctx);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_copyvar(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_copyvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr = *GetVarPointer(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setorcopyvar(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_setorcopyvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr = VarGet(ScriptReadHalfword(ctx));
     FALSE
 }
-pub unsafe fn Compare(a: u16, b: u16) -> u8 {
+pub fn Compare(a: u16, b: u16) -> u8 {
     if a < b {
         return 0;
     }
@@ -609,211 +613,221 @@ pub unsafe fn Compare(a: u16, b: u16) -> u8 {
     2
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_local_to_local(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = (*ctx).data[*({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t2
-    })] as u8;
-    let value2: u8 = (*ctx).data[*({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t4
-    })] as u8;
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+pub fn ScrCmd_compare_local_to_local(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    let value1: u8 = crate::gl!(
+        ctx.data[*({
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t2
+        })]
+    ) as u8;
+    let value2: u8 = crate::gl!(
+        ctx.data[*({
+            let t4 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t4
+        })]
+    ) as u8;
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_local_to_value(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = (*ctx).data[*({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t2
-    })] as u8;
+pub fn ScrCmd_compare_local_to_value(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    let value1: u8 = crate::gl!(
+        ctx.data[*({
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t2
+        })]
+    ) as u8;
     let value2: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_local_to_ptr(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = (*ctx).data[*({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t2
-    })] as u8;
-    let value2: u8 = *(ScriptReadWord(ctx) as usize as *mut u8);
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+pub fn ScrCmd_compare_local_to_ptr(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let value1: u8 = crate::gl!(
+        ctx.data[*({
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t2
+        })]
+    ) as u8;
+    let value2: u8 = *ScriptReadLink::<u8>(ctx);
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_ptr_to_local(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = *(ScriptReadWord(ctx) as usize as *mut u8);
-    let value2: u8 = (*ctx).data[*({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
-        t2
-    })] as u8;
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+pub fn ScrCmd_compare_ptr_to_local(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let value1: u8 = *ScriptReadLink::<u8>(ctx);
+    let value2: u8 = crate::gl!(
+        ctx.data[*({
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
+            t2
+        })]
+    ) as u8;
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_ptr_to_value(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = *(ScriptReadWord(ctx) as usize as *mut u8);
+pub fn ScrCmd_compare_ptr_to_value(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let value1: u8 = *ScriptReadLink::<u8>(ctx);
     let value2: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_ptr_to_ptr(ctx: *mut ScriptContext) -> u8 {
-    let value1: u8 = *(ScriptReadWord(ctx) as usize as *mut u8);
-    let value2: u8 = *(ScriptReadWord(ctx) as usize as *mut u8);
-    (*ctx).comparisonResult = Compare(value1 as u16, value2 as u16);
+pub fn ScrCmd_compare_ptr_to_ptr(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let value1: u8 = *ScriptReadLink::<u8>(ctx);
+    let value2: u8 = *ScriptReadLink::<u8>(ctx);
+    crate::gl!(ctx.comparisonResult = Compare(value1 as u16, value2 as u16));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_var_to_value(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_compare_var_to_value(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let value1: u16 = *GetVarPointer(ScriptReadHalfword(ctx));
     let value2: u16 = ScriptReadHalfword(ctx);
-    (*ctx).comparisonResult = Compare(value1, value2);
+    crate::gl!(ctx.comparisonResult = Compare(value1, value2));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_compare_var_to_var(ctx: *mut ScriptContext) -> u8 {
-    let ptr1: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
-    let ptr2: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
-    (*ctx).comparisonResult = Compare(*ptr1, *ptr2);
+pub fn ScrCmd_compare_var_to_var(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr1: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
+    let ptr2: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
+    crate::gl!(ctx.comparisonResult = Compare(*ptr1, *ptr2));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addvar(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_addvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr += ScriptReadHalfword(ctx);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_subvar(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_subvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr -= VarGet(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_random(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_random(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let max: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = rem_i32(Random() as i32, max as i32) as u16;
+    gSpecialVar_Result.set(rem_i32(Random() as i32, max as i32) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_additem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_additem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = AddBagItem(itemId, quantity as u8 as u16) as u16;
+    gSpecialVar_Result.set(AddBagItem(itemId, quantity as u8 as u16) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removeitem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removeitem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = RemoveBagItem(itemId, quantity as u8 as u16) as u16;
+    gSpecialVar_Result.set(RemoveBagItem(itemId, quantity as u8 as u16) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkitemspace(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkitemspace(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = CheckBagHasSpace(itemId, quantity as u8 as u16) as u16;
+    gSpecialVar_Result.set(CheckBagHasSpace(itemId, quantity as u8 as u16) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkitem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkitem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = CheckBagHasItem(itemId, quantity as u8 as u16) as u16;
+    gSpecialVar_Result.set(CheckBagHasItem(itemId, quantity as u8 as u16) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkitemtype(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkitemtype(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = GetPocketByItemId(itemId) as u16;
+    gSpecialVar_Result.set(GetPocketByItemId(itemId) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addpcitem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addpcitem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = AddPCItem(itemId, quantity) as u16;
+    gSpecialVar_Result.set(AddPCItem(itemId, quantity) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkpcitem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkpcitem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
     let quantity: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = CheckPCHasItem(itemId, quantity) as u16;
+    gSpecialVar_Result.set(CheckPCHasItem(itemId, quantity) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_adddecoration(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_adddecoration(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let decorId: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = DecorationAdd(decorId as u8) as u16;
+    gSpecialVar_Result.set(DecorationAdd(decorId as u8) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removedecoration(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removedecoration(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let decorId: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = DecorationRemove(decorId as u8) as u16;
+    gSpecialVar_Result.set(DecorationRemove(decorId as u8) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkdecorspace(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkdecorspace(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let decorId: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = DecorationCheckSpace(decorId as u8) as u16;
+    gSpecialVar_Result.set(DecorationCheckSpace(decorId as u8) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkdecor(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkdecor(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let decorId: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
-    gSpecialVar_Result = CheckHasDecoration(decorId as u8) as u16;
+    gSpecialVar_Result.set(CheckHasDecoration(decorId as u8) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setflag(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     FlagSet(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_clearflag(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_clearflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     FlagClear(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkflag(ctx: *mut ScriptContext) -> u8 {
-    (*ctx).comparisonResult = FlagGet(ScriptReadHalfword(ctx));
+pub fn ScrCmd_checkflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    crate::gl!(ctx.comparisonResult = FlagGet(ScriptReadHalfword(ctx)));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_incrementgamestat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_incrementgamestat(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     IncrementGameStat(
         *({
-            let t2 = (*ctx).scriptPtr;
-            (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
             t2
         }),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_animateflash(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_animateflash(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     AnimateFlash(
         *({
-            let t2 = (*ctx).scriptPtr;
-            (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
             t2
         }),
     );
@@ -821,12 +835,12 @@ pub unsafe fn ScrCmd_animateflash(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setflashlevel(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setflashlevel(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     SetFlashLevel(VarGet(ScriptReadHalfword(ctx)) as i32);
     FALSE
 }
-pub(crate) unsafe fn IsPaletteNotActive() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn IsPaletteNotActive() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         return TRUE;
     } else {
         return FALSE;
@@ -837,60 +851,60 @@ pub(crate) unsafe fn IsPaletteNotActive() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadescreen(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadescreen(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FadeScreen(
         *({
-            let t2 = (*ctx).scriptPtr;
-            (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
             t2
         }),
         0,
     );
-    SetupNativeScript(ctx, Some(IsPaletteNotActive));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsPaletteNotActive));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadescreenspeed(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadescreenspeed(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let mode: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let speed: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     FadeScreen(mode, speed as i8);
-    SetupNativeScript(ctx, Some(IsPaletteNotActive));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsPaletteNotActive));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadescreenswapbuffers(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadescreenswapbuffers(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let mode: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     match mode {
         FADE_FROM_BLACK | FADE_FROM_WHITE => {
             CpuSet(
-                (*gPaletteDecompressionBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
-                (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gPaletteDecompressionBuffer[0])).cast(),
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
                 0x4000100,
             );
             FadeScreen(mode, 0);
         }
         _ => {
             CpuSet(
-                (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
-                (*gPaletteDecompressionBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
+                crate::global::Loan::to(crate::gl!(&gPaletteDecompressionBuffer[0])).cast(),
                 0x4000100,
             );
             FadeScreen(mode, 0);
         }
     }
-    SetupNativeScript(ctx, Some(IsPaletteNotActive));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsPaletteNotActive));
     TRUE
 }
 pub(crate) fn RunPauseTimer() -> u8 {
@@ -909,79 +923,79 @@ pub(crate) fn RunPauseTimer() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_delay(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_delay(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     sPauseCounter.set(ScriptReadHalfword(ctx));
-    SetupNativeScript(ctx, Some(RunPauseTimer));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(RunPauseTimer));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_initclock(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_initclock(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let hour: u8 = VarGet(ScriptReadHalfword(ctx)) as u8;
     let minute: u8 = VarGet(ScriptReadHalfword(ctx)) as u8;
     RtcInitLocalTimeOffset(hour as i32, minute as i32);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_dotimebasedevents(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_dotimebasedevents(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     DoTimeBasedEvents();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gettime(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_gettime(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     RtcCalcLocalTime();
-    gSpecialVar_0x8000 = crate::gl!(gLocalTime.hours) as u16;
-    gSpecialVar_0x8001 = crate::gl!(gLocalTime.minutes) as u16;
-    gSpecialVar_0x8002 = crate::gl!(gLocalTime.seconds) as u16;
+    gSpecialVar_0x8000.set(crate::gl!(gLocalTime.hours) as u16);
+    gSpecialVar_0x8001.set(crate::gl!(gLocalTime.minutes) as u16);
+    gSpecialVar_0x8002.set(crate::gl!(gLocalTime.seconds) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setweather(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setweather(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let weather: u16 = VarGet(ScriptReadHalfword(ctx));
     SetSavedWeather(weather as u32);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_resetweather(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_resetweather(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     SetSavedWeatherFromCurrMapHeader();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_doweather(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_doweather(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     DoCurrentWeather();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setstepcallback(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setstepcallback(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     ActivatePerStepCallback(
         *({
-            let t2 = (*ctx).scriptPtr;
-            (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+            let t2 = crate::gl!(ctx.scriptPtr);
+            crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
             t2
         }),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmaplayoutindex(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmaplayoutindex(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let value: u16 = VarGet(ScriptReadHalfword(ctx));
     SetCurrentMapLayout(value);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -992,20 +1006,20 @@ pub unsafe fn ScrCmd_warp(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpsilent(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpsilent(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1016,20 +1030,20 @@ pub unsafe fn ScrCmd_warpsilent(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpdoor(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpdoor(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1040,20 +1054,23 @@ pub unsafe fn ScrCmd_warpdoor(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warphole(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warphole(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let mut x: u16 = 0;
     let mut y: u16 = 0;
-    PlayerGetDestCoords(&raw mut x as *mut i16, &raw mut y as *mut i16);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x).cast(),
+        crate::global::Loan::of(&mut y).cast(),
+    );
     if mapGroup == 255 && mapNum == 255 {
         SetWarpDestinationToFixedHoleWarp(
             x as i16 - MAP_OFFSET as i16,
@@ -1073,20 +1090,20 @@ pub unsafe fn ScrCmd_warphole(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpteleport(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpteleport(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1097,20 +1114,20 @@ pub unsafe fn ScrCmd_warpteleport(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpmossdeepgym(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpmossdeepgym(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1121,20 +1138,20 @@ pub unsafe fn ScrCmd_warpmossdeepgym(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setwarp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setwarp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1143,20 +1160,20 @@ pub unsafe fn ScrCmd_setwarp(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setdynamicwarp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setdynamicwarp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1172,20 +1189,20 @@ pub unsafe fn ScrCmd_setdynamicwarp(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setdivewarp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setdivewarp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1194,20 +1211,20 @@ pub unsafe fn ScrCmd_setdivewarp(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setholewarp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setholewarp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1216,20 +1233,20 @@ pub unsafe fn ScrCmd_setholewarp(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setescapewarp(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setescapewarp(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1238,24 +1255,24 @@ pub unsafe fn ScrCmd_setescapewarp(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_getplayerxy(ctx: *mut ScriptContext) -> u8 {
-    let pX: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
-    let pY: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
-    *pX = (*crate::gl!(gSaveBlock1Ptr)).pos.x as u16;
-    *pY = (*crate::gl!(gSaveBlock1Ptr)).pos.y as u16;
+pub fn ScrCmd_getplayerxy(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut pX: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
+    let mut pY: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
+    *pX = crate::gl!((crate::save_blocks::save1()).pos.x) as u16;
+    *pY = crate::gl!((crate::save_blocks::save1()).pos.y) as u16;
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_getpartysize(ctx: *mut ScriptContext) -> u8 {
-    gSpecialVar_Result = CalculatePlayerPartyCount() as u16;
+pub fn ScrCmd_getpartysize(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    gSpecialVar_Result.set(CalculatePlayerPartyCount() as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_playse(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_playse(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     PlaySE(ScriptReadHalfword(ctx));
     FALSE
 }
-pub(crate) unsafe fn WaitForSoundEffectFinish() -> u8 {
+pub(crate) fn WaitForSoundEffectFinish() -> u8 {
     if IsSEPlaying() == 0 {
         return TRUE;
     } else {
@@ -1267,29 +1284,29 @@ pub(crate) unsafe fn WaitForSoundEffectFinish() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitse(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(WaitForSoundEffectFinish));
+pub fn ScrCmd_waitse(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForSoundEffectFinish));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_playfanfare(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_playfanfare(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     PlayFanfare(ScriptReadHalfword(ctx));
     FALSE
 }
-pub(crate) unsafe fn WaitForFanfareFinish() -> u8 {
+pub(crate) fn WaitForFanfareFinish() -> u8 {
     IsFanfareTaskInactive()
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitfanfare(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(WaitForFanfareFinish));
+pub fn ScrCmd_waitfanfare(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForFanfareFinish));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_playbgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_playbgm(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let songId: u16 = ScriptReadHalfword(ctx);
     let save: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if save == TRUE {
@@ -1299,25 +1316,25 @@ pub unsafe fn ScrCmd_playbgm(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_savebgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_savebgm(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     Overworld_SetSavedMusic(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadedefaultbgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadedefaultbgm(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     Overworld_ChangeMusicToDefault();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadenewbgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadenewbgm(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     Overworld_ChangeMusicTo(ScriptReadHalfword(ctx));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadeoutbgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadeoutbgm(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let speed: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if speed != 0 {
@@ -1325,14 +1342,14 @@ pub unsafe fn ScrCmd_fadeoutbgm(ctx: *mut ScriptContext) -> u8 {
     } else {
         FadeOutBGMTemporarily(4);
     }
-    SetupNativeScript(ctx, Some(IsBGMPausedOrStopped));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsBGMPausedOrStopped));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_fadeinbgm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_fadeinbgm(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let speed: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if speed != 0 {
@@ -1343,42 +1360,37 @@ pub unsafe fn ScrCmd_fadeinbgm(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_applymovement(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_applymovement(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
-    let movementScript: *mut c_void = ScriptReadWord(ctx) as usize as *mut c_void;
+    let movementScript: crate::global::Loan<'_, u8> = { ScriptReadLink(ctx) };
     ScriptMovement_StartObjectMovementScript(
         localId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
-        movementScript as *mut u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
+        movementScript.rom(),
     );
     sMovingNpcId.set(localId);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_applymovementat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_applymovementat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
-    let movementScript: *mut c_void = ScriptReadWord(ctx) as usize as *mut c_void;
+    let movementScript: crate::global::Loan<'_, u8> = { ScriptReadLink(ctx) };
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    ScriptMovement_StartObjectMovementScript(
-        localId as u8,
-        mapNum,
-        mapGroup,
-        movementScript as *mut u8,
-    );
+    ScriptMovement_StartObjectMovementScript(localId as u8, mapNum, mapGroup, movementScript.rom());
     sMovingNpcId.set(localId);
     FALSE
 }
-pub(crate) unsafe fn WaitForMovementFinish() -> u8 {
+pub(crate) fn WaitForMovementFinish() -> u8 {
     ScriptMovement_IsObjectMovementFinished(
         sMovingNpcId.get() as u8,
         sMovingNpcMapNum.get() as u8,
@@ -1386,105 +1398,105 @@ pub(crate) unsafe fn WaitForMovementFinish() -> u8 {
     )
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_waitmovement(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_waitmovement(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     if localId != LOCALID_NONE as u16 {
         sMovingNpcId.set(localId);
     }
-    sMovingNpcMapGroup.set((*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16);
-    sMovingNpcMapNum.set((*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16);
-    SetupNativeScript(ctx, Some(WaitForMovementFinish));
+    sMovingNpcMapGroup.set(crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16);
+    sMovingNpcMapNum.set(crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16);
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForMovementFinish));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_waitmovementat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_waitmovementat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     if localId != LOCALID_NONE as u16 {
         sMovingNpcId.set(localId);
     }
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     sMovingNpcMapGroup.set(mapGroup as u16);
     sMovingNpcMapNum.set(mapNum as u16);
-    SetupNativeScript(ctx, Some(WaitForMovementFinish));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForMovementFinish));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removeobject(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removeobject(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     RemoveObjectEventByLocalIdAndMap(
         localId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removeobjectat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removeobjectat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let objectId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     RemoveObjectEventByLocalIdAndMap(objectId as u8, mapNum, mapGroup);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addobject(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addobject(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let objectId: u16 = VarGet(ScriptReadHalfword(ctx));
     TrySpawnObjectEvent(
         objectId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addobjectat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addobjectat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let objectId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     TrySpawnObjectEvent(objectId as u8, mapNum, mapGroup);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setobjectxy(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setobjectxy(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
     let y: u16 = VarGet(ScriptReadHalfword(ctx));
     TryMoveObjectEventToMapCoords(
         localId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
         x as i16,
         y as i16,
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setobjectxyperm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setobjectxyperm(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
     let y: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -1492,91 +1504,91 @@ pub unsafe fn ScrCmd_setobjectxyperm(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_copyobjectxytoperm(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_copyobjectxytoperm(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     TryOverrideObjectEventTemplateCoords(
         localId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showobjectat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showobjectat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     SetObjectInvisibility(localId as u8, mapNum, mapGroup, FALSE);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_hideobjectat(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_hideobjectat(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     SetObjectInvisibility(localId as u8, mapNum, mapGroup, TRUE);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setobjectsubpriority(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setobjectsubpriority(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let priority: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     SetObjectSubpriority(localId as u8, mapNum, mapGroup, priority + 83);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_resetobjectsubpriority(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_resetobjectsubpriority(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     ResetObjectSubpriority(localId as u8, mapNum, mapGroup);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_faceplayer(ctx: *mut ScriptContext) -> u8 {
-    if (*gObjectEvents.as_ptr())[crate::gl!(gSelectedObjectEvent)].active() != 0 {
+pub fn ScrCmd_faceplayer(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    if crate::gl!(gObjectEvents[crate::gl!(gSelectedObjectEvent)].active()) != 0 {
         ObjectEventFaceOppositeDirection(
             {
                 let gl_s0 = crate::gl!(gSelectedObjectEvent);
-                crate::gl!(&raw gObjectEvents[gl_s0])
+                crate::gl!(&gObjectEvents[gl_s0])
             },
             GetPlayerFacingDirection(),
         );
@@ -1584,54 +1596,54 @@ pub unsafe fn ScrCmd_faceplayer(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_turnobject(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_turnobject(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let direction: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     ObjectEventTurnByLocalIdAndMap(
         localId as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
         direction,
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setobjectmovementtype(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setobjectmovementtype(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let localId: u16 = VarGet(ScriptReadHalfword(ctx));
     let movementType: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     SetObjEventTemplateMovementType(localId as u8, movementType);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_createvobject(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_createvobject(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let graphicsId: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let virtualObjId: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
     let y: u32 = VarGet(ScriptReadHalfword(ctx)) as u32;
     let elevation: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let direction: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     CreateVirtualObject(
@@ -1645,27 +1657,27 @@ pub unsafe fn ScrCmd_createvobject(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_turnvobject(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_turnvobject(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let virtualObjId: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let direction: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     TurnVirtualObject(virtualObjId, direction);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_lockall(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_lockall(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     if IsOverworldLinkActive() != 0 {
         return FALSE;
     } else {
         FreezeObjects_WaitForPlayer();
-        SetupNativeScript(ctx, Some(IsFreezePlayerFinished));
+        SetupNativeScript(crate::global::Loan::to(ctx), Some(IsFreezePlayerFinished));
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -1674,16 +1686,19 @@ pub unsafe fn ScrCmd_lockall(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_lock(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_lock(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     if IsOverworldLinkActive() != 0 {
         return FALSE;
     } else {
-        if (*gObjectEvents.as_ptr())[crate::gl!(gSelectedObjectEvent)].active() != 0 {
+        if crate::gl!(gObjectEvents[crate::gl!(gSelectedObjectEvent)].active()) != 0 {
             FreezeObjects_WaitForPlayerAndSelected();
-            SetupNativeScript(ctx, Some(IsFreezeSelectedObjectAndPlayerFinished));
+            SetupNativeScript(
+                crate::global::Loan::to(ctx),
+                Some(IsFreezeSelectedObjectAndPlayerFinished),
+            );
         } else {
             FreezeObjects_WaitForPlayer();
-            SetupNativeScript(ctx, Some(IsFreezePlayerFinished));
+            SetupNativeScript(crate::global::Loan::to(ctx), Some(IsFreezePlayerFinished));
         }
         return TRUE;
     }
@@ -1693,69 +1708,77 @@ pub unsafe fn ScrCmd_lock(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_releaseall(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_releaseall(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     HideFieldMessageBox();
     let playerObjectId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-    ObjectEventClearHeldMovementIfFinished(crate::gl!(&raw gObjectEvents[playerObjectId]));
+    ObjectEventClearHeldMovementIfFinished(crate::gl!(&gObjectEvents[playerObjectId]));
     ScriptMovement_UnfreezeObjectEvents();
     UnfreezeObjectEvents();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_release(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_release(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     HideFieldMessageBox();
-    if (*gObjectEvents.as_ptr())[crate::gl!(gSelectedObjectEvent)].active() != 0 {
+    if crate::gl!(gObjectEvents[crate::gl!(gSelectedObjectEvent)].active()) != 0 {
         ObjectEventClearHeldMovementIfFinished({
             let gl_s0 = crate::gl!(gSelectedObjectEvent);
-            crate::gl!(&raw gObjectEvents[gl_s0])
+            crate::gl!(&gObjectEvents[gl_s0])
         });
     }
     let playerObjectId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-    ObjectEventClearHeldMovementIfFinished(crate::gl!(&raw gObjectEvents[playerObjectId]));
+    ObjectEventClearHeldMovementIfFinished(crate::gl!(&gObjectEvents[playerObjectId]));
     ScriptMovement_UnfreezeObjectEvents();
     UnfreezeObjectEvents();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_message(ctx: *mut ScriptContext) -> u8 {
-    let mut msg: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_message(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = (*ctx).data[0] as usize as *mut u8;
+        msg = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
+        };
     }
-    ShowFieldMessage(msg);
+    ShowFieldMessage(msg.rom());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_pokenavcall(ctx: *mut ScriptContext) -> u8 {
-    let mut msg: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_pokenavcall(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = (*ctx).data[0] as usize as *mut u8;
+        msg = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
+        };
     }
-    ShowPokenavFieldMessage(msg);
+    ShowPokenavFieldMessage(msg.rom());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_messageautoscroll(ctx: *mut ScriptContext) -> u8 {
-    let mut msg: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_messageautoscroll(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = (*ctx).data[0] as usize as *mut u8;
+        msg = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
+        };
     }
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_autoScroll(TRUE);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_forceMidTextSpeed(TRUE);
-    ShowFieldAutoScrollMessage(msg);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_autoScroll(TRUE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_forceMidTextSpeed(TRUE);
+    ShowFieldAutoScrollMessage(msg.rom());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_messageinstant(ctx: *mut ScriptContext) -> u8 {
-    let mut msg: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
+pub fn ScrCmd_messageinstant(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = (*ctx).data[0] as usize as *mut u8;
+        msg = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
+        };
     }
     LoadMessageBoxAndBorderGfx();
     DrawDialogueFrame(0, TRUE);
@@ -1763,12 +1786,12 @@ pub unsafe fn ScrCmd_messageinstant(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitmessage(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(IsFieldMessageBoxHidden));
+pub fn ScrCmd_waitmessage(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsFieldMessageBoxHidden));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_closemessage(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_closemessage(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     HideFieldMessageBox();
     FALSE
 }
@@ -1782,20 +1805,20 @@ pub(crate) fn WaitForAorBPress() -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitbuttonpress(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(WaitForAorBPress));
+pub fn ScrCmd_waitbuttonpress(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForAorBPress));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_yesnobox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_yesnobox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     if ScriptMenu_YesNo(left, top) == TRUE {
@@ -1810,25 +1833,25 @@ pub unsafe fn ScrCmd_yesnobox(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_multichoice(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_multichoice(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let multichoiceId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let ignoreBPress: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     if ScriptMenu_Multichoice(left, top, multichoiceId, ignoreBPress) == TRUE {
@@ -1843,30 +1866,30 @@ pub unsafe fn ScrCmd_multichoice(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_multichoicedefault(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_multichoicedefault(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let multichoiceId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let defaultChoice: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     let ignoreBPress: u8 = *({
-        let t10 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t10 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t10
     });
     if ScriptMenu_MultichoiceWithDefault(left, top, multichoiceId, ignoreBPress, defaultChoice)
@@ -1883,34 +1906,34 @@ pub unsafe fn ScrCmd_multichoicedefault(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_drawbox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_drawbox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_multichoicegrid(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_multichoicegrid(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let multichoiceId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let numColumns: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     let ignoreBPress: u8 = *({
-        let t10 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t10 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t10
     });
     if ScriptMenu_MultichoiceGrid(left, top, multichoiceId, ignoreBPress, numColumns) == TRUE {
@@ -1925,83 +1948,83 @@ pub unsafe fn ScrCmd_multichoicegrid(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_erasebox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_erasebox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let right: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let bottom: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_drawboxtext(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_drawboxtext(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let left: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let top: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let multichoiceId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let ignoreBPress: u8 = *({
-        let t8 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t8 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t8
     });
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showmonpic(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showmonpic(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let species: u16 = VarGet(ScriptReadHalfword(ctx));
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     ScriptMenu_ShowPokemonPic(species, x, y);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_hidemonpic(ctx: *mut ScriptContext) -> u8 {
-    let func: Option<unsafe fn() -> u8> = ScriptMenu_HidePokemonPic();
+pub fn ScrCmd_hidemonpic(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    let func: Option<fn() -> u8> = ScriptMenu_HidePokemonPic();
     if func.is_none() {
         return FALSE;
     }
-    SetupNativeScript(ctx, func);
+    SetupNativeScript(crate::global::Loan::to(ctx), func);
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showcontestpainting(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showcontestpainting(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let contestWinnerId: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if contestWinnerId != CONTEST_WINNER_ARTIST {
@@ -2012,21 +2035,30 @@ pub unsafe fn ScrCmd_showcontestpainting(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_braillemessage(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), ptr.at(6));
-    let mut width: u8 = (GetStringWidth(FONT_BRAILLE, gStringVar4.as_mut_ptr(), -1) / 8) as u8;
+pub fn ScrCmd_braillemessage(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        (ptr.at(6)).rom(),
+    );
+    let mut width: u8 = (GetStringWidth(
+        FONT_BRAILLE,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        -1,
+    ) / 8) as u8;
     if width > 28 {
         width = 28;
     }
     let mut i: i32 = 0;
     let mut height: u8 = 4;
-    while gStringVar4[i] != EOS {
-        if gStringVar4[{
-            let t1 = i;
-            i += 1;
-            t1
-        }] == CHAR_NEWLINE
+    while crate::gl!(gStringVar4[i]) != EOS {
+        if crate::gl!(
+            gStringVar4[{
+                let t1 = i;
+                i += 1;
+                t1
+            }]
+        ) == CHAR_NEWLINE
         {
             height += 3;
         }
@@ -2044,9 +2076,9 @@ pub unsafe fn ScrCmd_braillemessage(ctx: *mut ScriptContext) -> u8 {
     yText += 2;
     xText = (xWindow - xText - 1) * 8 + 3;
     yText = (yText - yWindow - 1) * 8;
-    let mut winTemplate: WindowTemplate =
+    let winTemplate: WindowTemplate =
         CreateWindowTemplate(0, xWindow, yWindow + 1, width, height, 0xF, 0x1);
-    sBrailleWindowId.set(AddWindow(&raw mut winTemplate) as u8);
+    sBrailleWindowId.set(AddWindow(&winTemplate) as u8);
     LoadUserWindowBorderGfx(sBrailleWindowId.get(), 0x214, 224);
     DrawStdWindowFrame(sBrailleWindowId.get(), FALSE);
     PutWindowTilemap(sBrailleWindowId.get());
@@ -2054,7 +2086,7 @@ pub unsafe fn ScrCmd_braillemessage(ctx: *mut ScriptContext) -> u8 {
     AddTextPrinterParameterized(
         sBrailleWindowId.get(),
         FONT_BRAILLE,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         xText,
         yText,
         TEXT_SKIP_DRAW,
@@ -2064,66 +2096,71 @@ pub unsafe fn ScrCmd_braillemessage(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_closebraillemessage(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_closebraillemessage(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     CloseBrailleWindow();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vmessage(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vmessage(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let msg: u32 = ScriptReadWord(ctx);
-    ShowFieldMessage((msg - sAddressOffset.get()) as usize as *mut u8);
+    ShowFieldMessage(unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        crate::global::Rom::new((msg - sAddressOffset.get()) as usize as *mut u8)
+    });
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferspeciesname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferspeciesname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let species: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [species]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species],
+        ),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferleadmonspeciesname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferleadmonspeciesname(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let dest: *mut u8 = sScriptStringVars[stringVarIndex];
+    let dest: crate::global::Loan<'_, u8> = sScriptStringVars[stringVarIndex];
     let partyIndex: u8 = GetLeadMonIndex();
     let species: u32 = GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_SPECIES,
-        null_mut(),
+        crate::global::Link::NULL,
     );
     StringCopy(
         dest,
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [species]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species],
+        ),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferpartymonnick(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferpartymonnick(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let partyIndex: u16 = VarGet(ScriptReadHalfword(ctx));
     GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_NICKNAME,
         sScriptStringVars[stringVarIndex],
     );
@@ -2131,10 +2168,10 @@ pub unsafe fn ScrCmd_bufferpartymonnick(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferitemname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferitemname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2142,10 +2179,10 @@ pub unsafe fn ScrCmd_bufferitemname(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferitemnameplural(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferitemnameplural(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let itemId: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2154,45 +2191,47 @@ pub unsafe fn ScrCmd_bufferitemnameplural(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferdecorationname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferdecorationname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let decorId: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        (*(&raw const crate::data::decoration::gDecorations).cast::<CArray<Decoration, 0>>())
-            [decorId]
-            .name
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<Decoration, 0>, _>(&crate::data::decoration::gDecorations))
+                [decorId]
+                .name,
+        )
+        .rom(),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_buffermovename(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_buffermovename(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let r#move: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<CArray<u8, 13>, 355>>())
-            [r#move]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                &crate::data::data_tables::gMoveNames,
+            ))[r#move],
+        ),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_buffernumberstring(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_buffernumberstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let num: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2206,24 +2245,24 @@ pub unsafe fn ScrCmd_buffernumberstring(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferstdstring(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferstdstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let index: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        (*(&raw const crate::data::script_menu::gStdStrings).cast::<CArray<*mut u8, 0>>())[index],
+        crate::scrcmd::gStdStrings[index].rom(),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_buffercontestname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_buffercontestname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let category: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2231,85 +2270,94 @@ pub unsafe fn ScrCmd_buffercontestname(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferstring(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let text: *mut u8 = ScriptReadWord(ctx) as usize as *mut u8;
-    StringCopy(sScriptStringVars[stringVarIndex], text);
+    let text: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
+    StringCopy(sScriptStringVars[stringVarIndex], text.rom());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vbuffermessage(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u8 = (ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8;
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), ptr);
+pub fn ScrCmd_vbuffermessage(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
+    };
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        ptr.rom(),
+    );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_vbufferstring(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_vbufferstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let addr: u32 = ScriptReadWord(ctx);
-    let src: *mut u8 = (addr - sAddressOffset.get()) as usize as *mut u8;
-    let dest: *mut u8 = sScriptStringVars[stringVarIndex];
-    StringCopy(dest, src);
+    let src: crate::global::Loan<'_, u8> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
+    };
+    let dest: crate::global::Loan<'_, u8> = sScriptStringVars[stringVarIndex];
+    StringCopy(dest, src.rom());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_bufferboxname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_bufferboxname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let boxId: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        GetBoxNamePtr(boxId as u8),
+        GetBoxNamePtr(boxId as u8).rom(),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_givemon(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_givemon(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let species: u16 = VarGet(ScriptReadHalfword(ctx));
     let level: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let item: u16 = VarGet(ScriptReadHalfword(ctx));
     let unkParam1: u32 = ScriptReadWord(ctx);
     let unkParam2: u32 = ScriptReadWord(ctx);
     let unkParam3: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
-    gSpecialVar_Result =
-        ScriptGiveMon(species, level, item, unkParam1, unkParam2, unkParam3) as u16;
+    gSpecialVar_Result
+        .set(ScriptGiveMon(species, level, item, unkParam1, unkParam2, unkParam3) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_giveegg(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_giveegg(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let species: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = ScriptGiveEgg(species) as u16;
+    gSpecialVar_Result.set(ScriptGiveEgg(species) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmonmove(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmonmove(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let partyIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let slot: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let r#move: u16 = ScriptReadHalfword(ctx);
@@ -2317,88 +2365,98 @@ pub unsafe fn ScrCmd_setmonmove(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkpartymove(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkpartymove(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let r#move: u16 = ScriptReadHalfword(ctx);
-    gSpecialVar_Result = PARTY_SIZE as u16;
+    gSpecialVar_Result.set(PARTY_SIZE as u16);
     for i in 0..(PARTY_SIZE as u8) {
         let species: u16 = GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16;
         if species == 0 {
             break;
         }
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_IS_EGG) == 0
-            && MonKnowsMove(crate::gl!(&raw gPlayerParty[i]), r#move) == TRUE
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_IS_EGG) == 0
+            && MonKnowsMove(crate::gl!(&gPlayerParty[i]), r#move) == TRUE
         {
-            gSpecialVar_Result = i as u16;
-            gSpecialVar_0x8004 = species;
+            gSpecialVar_Result.set(i as u16);
+            gSpecialVar_0x8004.set(species);
             break;
         }
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addmoney(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addmoney(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let amount: u32 = ScriptReadWord(ctx);
     let ignore: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if ignore == 0 {
-        AddMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money, amount);
+        AddMoney(
+            crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
+            amount,
+        );
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removemoney(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removemoney(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let amount: u32 = ScriptReadWord(ctx);
     let ignore: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if ignore == 0 {
-        RemoveMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money, amount);
+        RemoveMoney(
+            crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
+            amount,
+        );
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkmoney(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkmoney(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let amount: u32 = ScriptReadWord(ctx);
     let ignore: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if ignore == 0 {
-        gSpecialVar_Result =
-            IsEnoughMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money, amount) as u16;
+        gSpecialVar_Result.set(IsEnoughMoney(
+            crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
+            amount,
+        ) as u16);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showmoneybox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showmoneybox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let ignore: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     if ignore == 0 {
         DrawMoneyBox(
-            GetMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money) as i32,
+            GetMoney(crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).money
+            ))) as i32,
             x,
             y,
         );
@@ -2406,121 +2464,123 @@ pub unsafe fn ScrCmd_showmoneybox(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_hidemoneybox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_hidemoneybox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     HideMoneyBox();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_updatemoneybox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_updatemoneybox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let ignore: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     if ignore == 0 {
-        ChangeAmountInMoneyBox(GetMoney(&raw mut (*crate::gl!(gSaveBlock1Ptr)).money) as i32);
+        ChangeAmountInMoneyBox(GetMoney(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).money
+        ))) as i32);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showcoinsbox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showcoinsbox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     ShowCoinsWindow(GetCoins() as u32, x, y);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_hidecoinsbox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_hidecoinsbox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     HideCoinsWindow();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_updatecoinsbox(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_updatecoinsbox(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let x: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let y: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     PrintCoinsString(GetCoins() as u32);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_trainerbattle(ctx: *mut ScriptContext) -> u8 {
-    (*ctx).scriptPtr = BattleSetup_ConfigureTrainerBattle((*ctx).scriptPtr);
+pub fn ScrCmd_trainerbattle(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    crate::gl!(ctx.scriptPtr = BattleSetup_ConfigureTrainerBattle(crate::gl!(ctx.scriptPtr)));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_dotrainerbattle(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_dotrainerbattle(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     BattleSetup_StartTrainerBattle();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gotopostbattlescript(ctx: *mut ScriptContext) -> u8 {
-    (*ctx).scriptPtr = BattleSetup_GetScriptAddrAfterBattle();
+pub fn ScrCmd_gotopostbattlescript(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    crate::gl!(ctx.scriptPtr = BattleSetup_GetScriptAddrAfterBattle());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_gotobeatenscript(ctx: *mut ScriptContext) -> u8 {
-    (*ctx).scriptPtr = BattleSetup_GetTrainerPostBattleScript();
+pub fn ScrCmd_gotobeatenscript(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    crate::gl!(ctx.scriptPtr = BattleSetup_GetTrainerPostBattleScript());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checktrainerflag(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checktrainerflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u16 = VarGet(ScriptReadHalfword(ctx));
-    (*ctx).comparisonResult = HasTrainerBeenFought(index);
+    crate::gl!(ctx.comparisonResult = HasTrainerBeenFought(index));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_settrainerflag(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_settrainerflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u16 = VarGet(ScriptReadHalfword(ctx));
     SetTrainerFlag(index);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_cleartrainerflag(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_cleartrainerflag(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let index: u16 = VarGet(ScriptReadHalfword(ctx));
     ClearTrainerFlag(index);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setwildbattle(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setwildbattle(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let species: u16 = ScriptReadHalfword(ctx);
     let level: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let item: u16 = ScriptReadHalfword(ctx);
@@ -2528,54 +2588,54 @@ pub unsafe fn ScrCmd_setwildbattle(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_dowildbattle(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_dowildbattle(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     BattleSetup_StartScriptedWildBattle();
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_pokemart(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut c_void = ScriptReadWord(ctx) as usize as *mut c_void;
-    CreatePokemartMenu(ptr as *mut u16);
+pub fn ScrCmd_pokemart(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = { ScriptReadLink(ctx) };
+    CreatePokemartMenu(ptr.cast());
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_pokemartdecoration(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut c_void = ScriptReadWord(ctx) as usize as *mut c_void;
-    CreateDecorationShop1Menu(ptr as *mut u16);
+pub fn ScrCmd_pokemartdecoration(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = { ScriptReadLink(ctx) };
+    CreateDecorationShop1Menu(ptr.cast());
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_pokemartdecoration2(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut c_void = ScriptReadWord(ctx) as usize as *mut c_void;
-    CreateDecorationShop2Menu(ptr as *mut u16);
+pub fn ScrCmd_pokemartdecoration2(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let ptr: crate::global::Loan<'_, u8> = { ScriptReadLink(ctx) };
+    CreateDecorationShop2Menu(ptr.cast());
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_playslotmachine(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_playslotmachine(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let machineId: u8 = VarGet(ScriptReadHalfword(ctx)) as u8;
     PlaySlotMachine(machineId, Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setberrytree(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setberrytree(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     let treeId: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let berry: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let growthStage: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     if berry == 0 {
@@ -2586,53 +2646,53 @@ pub unsafe fn ScrCmd_setberrytree(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_getpokenewsactive(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_getpokenewsactive(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let newsKind: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = IsPokeNewsActive(newsKind as u8) as u16;
+    gSpecialVar_Result.set(IsPokeNewsActive(newsKind as u8) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_choosecontestmon(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_choosecontestmon(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     ChooseContestMon();
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_startcontest(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_startcontest(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     StartContest();
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_showcontestresults(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showcontestresults(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     ShowContestResults();
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_contestlinktransfer(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_contestlinktransfer(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     ContestLinkTransfer(gSpecialVar_ContestCategory.get() as u8);
     ScriptContext_Stop();
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_dofieldeffect(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_dofieldeffect(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let effectId: u16 = VarGet(ScriptReadHalfword(ctx));
     sFieldEffectScriptId.set(effectId);
     FieldEffectStart(sFieldEffectScriptId.get() as u8);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setfieldeffectargument(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setfieldeffectargument(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let argNum: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     crate::gl!(gFieldEffectArguments[argNum] = VarGet(ScriptReadHalfword(ctx)) as i16 as i32);
     FALSE
 }
-pub(crate) unsafe fn WaitForFieldEffectFinish() -> u8 {
+pub(crate) fn WaitForFieldEffectFinish() -> u8 {
     if FieldEffectActiveListContains(sFieldEffectScriptId.get() as u8) == 0 {
         return TRUE;
     } else {
@@ -2644,36 +2704,36 @@ pub(crate) unsafe fn WaitForFieldEffectFinish() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_waitfieldeffect(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_waitfieldeffect(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     sFieldEffectScriptId.set(VarGet(ScriptReadHalfword(ctx)));
-    SetupNativeScript(ctx, Some(WaitForFieldEffectFinish));
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(WaitForFieldEffectFinish));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setrespawn(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setrespawn(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let healLocationId: u16 = VarGet(ScriptReadHalfword(ctx));
     SetLastHealLocationWarp(healLocationId as u8);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkplayergender(ctx: *mut ScriptContext) -> u8 {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16;
+pub fn ScrCmd_checkplayergender(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    gSpecialVar_Result.set(crate::gl!((crate::save_blocks::save2()).playerGender) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_playmoncry(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_playmoncry(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let species: u16 = VarGet(ScriptReadHalfword(ctx));
     let mode: u16 = VarGet(ScriptReadHalfword(ctx));
     PlayCry_Script(species, mode as u8);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitmoncry(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(IsCryFinished));
+pub fn ScrCmd_waitmoncry(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsCryFinished));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmetatile(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmetatile(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut x: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut y: u16 = VarGet(ScriptReadHalfword(ctx));
     let metatileId: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2688,7 +2748,7 @@ pub unsafe fn ScrCmd_setmetatile(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_opendoor(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_opendoor(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut x: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut y: u16 = VarGet(ScriptReadHalfword(ctx));
     x += MAP_OFFSET as u16;
@@ -2698,7 +2758,7 @@ pub unsafe fn ScrCmd_opendoor(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_closedoor(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_closedoor(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut x: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut y: u16 = VarGet(ScriptReadHalfword(ctx));
     x += MAP_OFFSET as u16;
@@ -2706,7 +2766,7 @@ pub unsafe fn ScrCmd_closedoor(ctx: *mut ScriptContext) -> u8 {
     FieldAnimateDoorClose(x as u32, y as u32);
     FALSE
 }
-pub(crate) unsafe fn IsDoorAnimationStopped() -> u8 {
+pub(crate) fn IsDoorAnimationStopped() -> u8 {
     if FieldIsDoorAnimationRunning() == 0 {
         return TRUE;
     } else {
@@ -2718,12 +2778,12 @@ pub(crate) unsafe fn IsDoorAnimationStopped() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_waitdooranim(ctx: *mut ScriptContext) -> u8 {
-    SetupNativeScript(ctx, Some(IsDoorAnimationStopped));
+pub fn ScrCmd_waitdooranim(ctx: &crate::global::Global<ScriptContext>) -> u8 {
+    SetupNativeScript(crate::global::Loan::to(ctx), Some(IsDoorAnimationStopped));
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setdooropen(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setdooropen(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut x: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut y: u16 = VarGet(ScriptReadHalfword(ctx));
     x += MAP_OFFSET as u16;
@@ -2732,7 +2792,7 @@ pub unsafe fn ScrCmd_setdooropen(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setdoorclosed(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setdoorclosed(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut x: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut y: u16 = VarGet(ScriptReadHalfword(ctx));
     x += MAP_OFFSET as u16;
@@ -2741,10 +2801,10 @@ pub unsafe fn ScrCmd_setdoorclosed(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addelevmenuitem(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addelevmenuitem(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let v3: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let v5: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2753,70 +2813,73 @@ pub unsafe fn ScrCmd_addelevmenuitem(ctx: *mut ScriptContext) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_showelevmenu(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_showelevmenu(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkcoins(ctx: *mut ScriptContext) -> u8 {
-    let ptr: *mut u16 = GetVarPointer(ScriptReadHalfword(ctx));
+pub fn ScrCmd_checkcoins(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(ScriptReadHalfword(ctx));
     *ptr = GetCoins();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_addcoins(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_addcoins(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let coins: u16 = VarGet(ScriptReadHalfword(ctx));
     if AddCoins(coins) == TRUE {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     } else {
-        gSpecialVar_Result = TRUE as u16;
+        gSpecialVar_Result.set(TRUE as u16);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_removecoins(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_removecoins(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let coins: u16 = VarGet(ScriptReadHalfword(ctx));
     if RemoveCoins(coins) == TRUE {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     } else {
-        gSpecialVar_Result = TRUE as u16;
+        gSpecialVar_Result.set(TRUE as u16);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_moverotatingtileobjects(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_moverotatingtileobjects(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let puzzleNumber: u16 = VarGet(ScriptReadHalfword(ctx));
     sMovingNpcId.set(MoveRotatingTileObjects(puzzleNumber as u8));
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_turnrotatingtileobjects(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_turnrotatingtileobjects(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     TurnRotatingTileObjects();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_initrotatingtilepuzzle(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_initrotatingtilepuzzle(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let isTrickHouse: u16 = VarGet(ScriptReadHalfword(ctx));
     InitRotatingTilePuzzle(isTrickHouse as u8);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_freerotatingtilepuzzle(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_freerotatingtilepuzzle(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     FreeRotatingTilePuzzle();
     FALSE
 }
 #[unsafe(no_mangle)]
-pub fn ScrCmd_selectapproachingtrainer(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_selectapproachingtrainer(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     crate::gl!(gSelectedObjectEvent = GetCurrentApproachingTrainerObjectEventId());
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_lockfortrainer(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_lockfortrainer(ctx: &crate::global::Global<ScriptContext>) -> u8 {
     if IsOverworldLinkActive() != 0 {
         return FALSE;
     } else {
-        if (*gObjectEvents.as_ptr())[crate::gl!(gSelectedObjectEvent)].active() != 0 {
+        if crate::gl!(gObjectEvents[crate::gl!(gSelectedObjectEvent)].active()) != 0 {
             FreezeForApproachingTrainers();
-            SetupNativeScript(ctx, Some(IsFreezeObjectAndPlayerFinished));
+            SetupNativeScript(
+                crate::global::Loan::to(ctx),
+                Some(IsFreezeObjectAndPlayerFinished),
+            );
         }
         return TRUE;
     }
@@ -2826,50 +2889,50 @@ pub unsafe fn ScrCmd_lockfortrainer(ctx: *mut ScriptContext) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmodernfatefulencounter(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmodernfatefulencounter(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut isModernFatefulEncounter: u8 = TRUE;
     let partyIndex: u16 = VarGet(ScriptReadHalfword(ctx));
     SetMonData(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_MODERN_FATEFUL_ENCOUNTER,
-        &raw mut isModernFatefulEncounter as *mut c_void,
+        crate::global::Loan::of(&mut isModernFatefulEncounter).cast(),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_checkmodernfatefulencounter(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_checkmodernfatefulencounter(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let partyIndex: u16 = VarGet(ScriptReadHalfword(ctx));
-    gSpecialVar_Result = GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+    gSpecialVar_Result.set(GetMonData3(
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_MODERN_FATEFUL_ENCOUNTER,
-        null_mut(),
-    ) as u16;
+        crate::global::Link::NULL,
+    ) as u16);
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_trywondercardscript(ctx: *mut ScriptContext) -> u8 {
-    let script: *mut u8 = GetSavedRamScriptIfValid();
+pub fn ScrCmd_trywondercardscript(ctx: crate::global::Ref<ScriptContext>) -> u8 {
+    let script: crate::global::Loan<'_, u8> = GetSavedRamScriptIfValid();
     if !script.is_null() {
-        crate::gl!(gRamScriptRetAddr = (*ctx).scriptPtr);
+        crate::gl!(gRamScriptRetAddr = crate::gl!(ctx.scriptPtr));
         ScriptJump(ctx, script);
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpspinenter(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpspinenter(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));
@@ -2881,51 +2944,51 @@ pub unsafe fn ScrCmd_warpspinenter(ctx: *mut ScriptContext) -> u8 {
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_setmonmetlocation(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_setmonmetlocation(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let partyIndex: u16 = VarGet(ScriptReadHalfword(ctx));
     let mut location: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     if partyIndex < PARTY_SIZE as u16 {
         SetMonData(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
+            crate::gl!(&gPlayerParty[partyIndex]),
             MON_DATA_MET_LOCATION,
-            &raw mut location as *mut c_void,
+            crate::global::Loan::of(&mut location).cast(),
         );
     }
     FALSE
 }
-unsafe fn CloseBrailleWindow() {
+fn CloseBrailleWindow() {
     ClearStdWindowAndFrame(sBrailleWindowId.get(), TRUE);
     RemoveWindow(sBrailleWindowId.get());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_buffertrainerclassname(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_buffertrainerclassname(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let trainerClassId: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        GetTrainerClassNameFromId(trainerClassId),
+        (GetTrainerClassNameFromId(trainerClassId)).rom(),
     );
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_buffertrainername(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_buffertrainername(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let stringVarIndex: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let trainerClassId: u16 = VarGet(ScriptReadHalfword(ctx));
     StringCopy(
         sScriptStringVars[stringVarIndex],
-        GetTrainerNameFromId(trainerClassId),
+        (GetTrainerNameFromId(trainerClassId)).rom(),
     );
     FALSE
 }
@@ -2933,20 +2996,20 @@ pub fn SetMovingNpcId(npcId: u16) {
     sMovingNpcId.set(npcId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScrCmd_warpwhitefade(ctx: *mut ScriptContext) -> u8 {
+pub fn ScrCmd_warpwhitefade(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mapGroup: u8 = *({
-        let t2 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t2 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
     let mapNum: u8 = *({
-        let t4 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t4 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t4
     });
     let warpId: u8 = *({
-        let t6 = (*ctx).scriptPtr;
-        (*ctx).scriptPtr = (*ctx).scriptPtr.at(1);
+        let t6 = crate::gl!(ctx.scriptPtr);
+        crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t6
     });
     let x: u16 = VarGet(ScriptReadHalfword(ctx));

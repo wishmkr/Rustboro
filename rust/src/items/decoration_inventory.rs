@@ -7,6 +7,7 @@
 //! list.
 
 use crate::c::CArray;
+use crate::decoration::InitDecorationContextItems;
 use crate::save_blocks::save_block1;
 use crate::types::{Decoration, DecorationInventory};
 
@@ -17,15 +18,7 @@ pub const DECOR_NONE: u8 = 0;
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gDecorationInventories: crate::global::Global<
     CArray<DecorationInventory, DECORCAT_COUNT>,
-> = crate::global::Global::new(unsafe { core::mem::zeroed() });
-
-/// `InitDecorationContextItems` with this module's view of its types.
-#[inline]
-unsafe fn InitDecorationContextItems() {
-    unsafe {
-        crate::decoration::InitDecorationContextItems();
-    }
-}
+> = crate::global::Global::new(crate::c::zeroed());
 
 /// The category of decoration `decor`.
 fn category_of(decor: u8) -> u8 {
@@ -39,14 +32,20 @@ fn category_of(decor: u8) -> u8 {
 
 /// Category `category`'s list.
 ///
-/// # Safety
+/// Relies on:
 /// The inventories must be set up ([`set_decoration_inventories_pointers`])
 /// and the list not in use elsewhere while the result lives.
-unsafe fn inventory<'a>(category: u8) -> &'a mut [u8] {
-    unsafe {
-        let inventories = &*(crate::gl!(&raw gDecorationInventories).cast_const());
+fn inventory<'a>(category: u8) -> &'a mut [u8] {
+    {
+        let inventories = unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            &*(crate::gl!(&raw gDecorationInventories).cast_const())
+        };
         let inv = inventories[category];
-        core::slice::from_raw_parts_mut(inv.items, usize::from(inv.size))
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::slice::from_raw_parts_mut(inv.items.ptr(), usize::from(inv.size))
+        }
     }
 }
 
@@ -55,35 +54,38 @@ pub fn set_decoration_inventories_pointers() {
     // SAFETY: the save blocks are set up at boot; the inventories are only
     // pointed at them here.
     unsafe {
-        let save = save_block1();
-        let lists: [(*mut u8, usize); DECORCAT_COUNT] = [
+        let mut save = save_block1();
+        let lists: [(crate::global::Link<u8>, usize); DECORCAT_COUNT] = [
             (
-                save.decorationDesks.as_mut_ptr(),
+                crate::global::Link::new(save.decorationDesks.as_mut_ptr()),
                 save.decorationDesks.len(),
             ),
             (
-                save.decorationChairs.as_mut_ptr(),
+                crate::global::Link::new(save.decorationChairs.as_mut_ptr()),
                 save.decorationChairs.len(),
             ),
             (
-                save.decorationPlants.as_mut_ptr(),
+                crate::global::Link::new(save.decorationPlants.as_mut_ptr()),
                 save.decorationPlants.len(),
             ),
             (
-                save.decorationOrnaments.as_mut_ptr(),
+                crate::global::Link::new(save.decorationOrnaments.as_mut_ptr()),
                 save.decorationOrnaments.len(),
             ),
-            (save.decorationMats.as_mut_ptr(), save.decorationMats.len()),
             (
-                save.decorationPosters.as_mut_ptr(),
+                crate::global::Link::new(save.decorationMats.as_mut_ptr()),
+                save.decorationMats.len(),
+            ),
+            (
+                crate::global::Link::new(save.decorationPosters.as_mut_ptr()),
                 save.decorationPosters.len(),
             ),
             (
-                save.decorationDolls.as_mut_ptr(),
+                crate::global::Link::new(save.decorationDolls.as_mut_ptr()),
                 save.decorationDolls.len(),
             ),
             (
-                save.decorationCushions.as_mut_ptr(),
+                crate::global::Link::new(save.decorationCushions.as_mut_ptr()),
                 save.decorationCushions.len(),
             ),
         ];
@@ -101,21 +103,21 @@ pub fn set_decoration_inventories_pointers() {
 pub fn clear_decoration_inventories() {
     for category in 0..DECORCAT_COUNT as u8 {
         // SAFETY: set up with the save; the borrow ends here.
-        unsafe { inventory(category) }.fill(DECOR_NONE);
+        { inventory(category) }.fill(DECOR_NONE);
     }
 }
 
 /// The first empty slot of a category.
 pub fn first_empty_decor_slot(category: u8) -> Option<usize> {
     // SAFETY: as in clear_decoration_inventories.
-    unsafe { inventory(category) }
+    { inventory(category) }
         .iter()
         .position(|&d| d == DECOR_NONE)
 }
 
 pub fn has_decoration(decor: u8) -> bool {
     // SAFETY: as in clear_decoration_inventories.
-    unsafe { inventory(category_of(decor)) }
+    { inventory(category_of(decor)) }
         .iter()
         .any(|&d| d == decor)
 }
@@ -130,7 +132,7 @@ pub fn add_decoration(decor: u8) -> bool {
         return false;
     };
     // SAFETY: as in clear_decoration_inventories.
-    if let Some(item) = unsafe { inventory(category) }.get_mut(slot) {
+    if let Some(item) = { inventory(category) }.get_mut(slot) {
         *item = decor;
     }
     true
@@ -148,7 +150,7 @@ pub fn remove_decoration(decor: u8) -> bool {
     }
     let category = category_of(decor);
     // SAFETY: as in clear_decoration_inventories.
-    let list = unsafe { inventory(category) };
+    let list = { inventory(category) };
     let Some(item) = list.iter_mut().find(|d| **d == decor) else {
         return false;
     };
@@ -160,7 +162,7 @@ pub fn remove_decoration(decor: u8) -> bool {
 /// Sorts a category by id with the empty slots last (C's exact swap order).
 pub fn condense_decorations_in_category(category: u8) {
     // SAFETY: as in clear_decoration_inventories.
-    let list = unsafe { inventory(category) };
+    let list = { inventory(category) };
     let n = list.len();
     for i in 0..n {
         for j in i + 1..n {
@@ -175,7 +177,7 @@ pub fn condense_decorations_in_category(category: u8) {
 
 pub fn owned_in_category(category: u8) -> u8 {
     // SAFETY: as in clear_decoration_inventories.
-    unsafe { inventory(category) }
+    { inventory(category) }
         .iter()
         .filter(|&&d| d != DECOR_NONE)
         .count() as u8

@@ -1,6 +1,6 @@
-# PokeRustboro
+# Rustboro
 
-**Pokémon Emerald, rewritten in Rust.** PokeRustboro is the [pret/pokeemerald](https://github.com/pret/pokeemerald)
+**Pokémon Emerald, rewritten in Rust.** Rustboro is the [pret/pokeemerald](https://github.com/pret/pokeemerald)
 decompilation with its entire game code ported from C to `no_std` Rust. It builds a real, playable Game Boy Advance
 ROM that runs on emulators.
 
@@ -10,12 +10,14 @@ ROM that runs on emulators.
   scripts, maps and songs are Rust data, and only 0.3% of the code still speaks C's calling convention.
   `rust-c-style/` keeps the port as it was at v0.3.0, structured exactly like the C. Both build the same game. See
   [The two versions](#the-two-versions).
+- **Almost no `unsafe fn`.** In `rust/`, 59 of about 19,700 functions are `unsafe`; the unsafe operations that
+  remain sit in blocks around the operation itself.
 - **It plays the same game.** Both versions are checked against the C build by comparing screens, memory, sound
   engine state and save files.
 - **Assets are untouched.** Graphics, maps, music, text and event scripts stay in pret's formats and are built by
   pret's tools.
 
-> PokeRustboro is an unofficial fan project. It is not affiliated with Nintendo, Game Freak or The Pokémon Company.
+> Rustboro is an unofficial fan project. It is not affiliated with Nintendo, Game Freak or The Pokémon Company.
 > No ROM is distributed here: you build it yourself from this repository.
 
 ---
@@ -53,8 +55,9 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 | C compiled into the ROM | none | none |
 | Items using C's calling convention (`extern "C"`) | **0.3%**: the start-up code, the BIOS calls and the interrupt handlers | nearly all |
 | Event scripts, maps, songs | Rust statics, checked byte for byte against the assembled data | linked from the assembled `data/` objects |
-| Functions in safe Rust | 2,626 of 20,707 (13%) | a few hand-written modules |
-| Unit tests (`cargo test`) | 184 | 189 |
+| `unsafe` functions | 59 of about 19,700 | nearly all |
+| `unsafe` blocks | 1,541 | not counted |
+| Unit tests (`cargo test`) | 182 | 189 |
 | Build | `make modern` | `make c-style` |
 | Output | `pokeemerald_modern.gba` | `pokeemerald_c_style.gba` |
 
@@ -79,6 +82,7 @@ with automated, behaviour-preserving tools, every step checked against the C bui
 - Loops are `for` loops, variables are declared where they are first set, task and sprite data slots carry the
   names the C gave them (`data[tState]`), single-value globals are safe `Global<T>` cells, tasks are reached
   through safe accessors.
+- Globals are `Global<T>` cells read and written through `gl!`; pointers are typed (`Link`, `Rom`, `View`, `Loan`).
 - About 35 small modules (money, coins, the bag, Pokémon data, tasks, the clock, flags and vars...) are written
   as idiomatic, safe Rust, with a thin bridge for the rest of the engine.
 
@@ -114,12 +118,12 @@ void ClearTVShowData(void)
 `rust/src/field/tv.rs` (Rust rules):
 
 ```rust
-pub unsafe fn ClearTVShowData() {
+pub fn ClearTVShowData() {
     for i in 0..25u8 {
-        (*gSaveBlock1Ptr).tvShows[i].commonInit.kind = 0;
-        (*gSaveBlock1Ptr).tvShows[i].commonInit.active = 0;
+        crate::gl!((crate::save_blocks::save1()).tvShows[i].commonInit.kind = 0);
+        crate::gl!((crate::save_blocks::save1()).tvShows[i].commonInit.active = 0);
         for j in 0..34u8 {
-            (*gSaveBlock1Ptr).tvShows[i].commonInit.data[j] = 0;
+            crate::gl!((crate::save_blocks::save1()).tvShows[i].commonInit.data[j] = 0);
         }
     }
     ClearPokeNews();
@@ -156,8 +160,7 @@ match task_get(taskId, tState) {
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
         task_set(taskId, tState, task_get(taskId, tState) + 1);
     }
-    1 if gPaletteFade.active() == 0 => {
-        mon = &raw mut gPlayerParty[task_get(taskId, tPartyId)];
+    1 if crate::gl!(gPaletteFade.active()) == 0 => {
         // ...
 ```
 
@@ -197,8 +200,8 @@ source "$HOME/.cargo/env"
 rustup component add rust-src
 
 # 4. build
-git clone https://github.com/wishmkr/pokerustboro
-cd pokerustboro
+git clone https://github.com/wishmkr/emerust rustboro
+cd rustboro
 make tools
 make modern -j4     # the main port (Rust rules) -> pokeemerald_modern.gba
 make c-style -j4    # optional: the C-style port  -> pokeemerald_c_style.gba
@@ -262,7 +265,7 @@ wsl --install -d Ubuntu
 
 Restart, open *Ubuntu* from the Start menu and continue there.
 
-- Keep the repository **inside the Linux file system** (for example `~/pokerustboro`), not under `/mnt/c/`:
+- Keep the repository **inside the Linux file system** (for example `~/rustboro`), not under `/mnt/c/`:
   building on the Windows drive is many times slower.
 - pret's [INSTALL.md](INSTALL.md) has more detail on WSL1, msys2 and Cygwin if you need them.
 </details>
@@ -344,8 +347,8 @@ rustup component list --installed | grep rust-src
 ### 4. Get the source
 
 ```sh
-git clone https://github.com/wishmkr/pokerustboro
-cd pokerustboro
+git clone https://github.com/wishmkr/emerust rustboro
+cd rustboro
 ```
 
 The repository includes the game's assets (graphics, music, maps) in pret's source formats; you don't need a
@@ -417,8 +420,9 @@ Behaviour as a whole is checked by running each Rust ROM and the C ROM side by s
 - during the port, IO registers, palettes, VRAM and OAM through the intro, and the sound engine's state over
   thousands of frames.
 
-Both versions pass all of them. Battles, contests, link play and the Battle Frontier are not covered by the
-automated tests yet.
+Wild battles in the main port were also checked by playing random input on an older, known-good build and the
+current one. Trainer and double battles, contests, link play and the Battle Frontier are not covered by the tests
+yet.
 
 ---
 
@@ -471,10 +475,10 @@ In the **main port**:
 
 - Functions have the Rust calling convention and modules import each other with `use`. Where a module saw
   another's data through a different type (a byte view of a struct, say), the view is explicit at the use.
-- Most functions are still `unsafe`: the engine works on shared global state and raw pointers like the original.
-  Single-value globals are `Global<T>` cells read and written safely (`sTimer.get()`, `sTimer.set(x)`); the
-  task scheduler has safe accessors (`task_get`, `task_set`); 2,626 functions are safe Rust, checked by the
-  compiler.
+- Globals are `Global<T>` cells (`sTimer.get()`, `sTimer.set(x)`, `gl!(gSprites[i].x2 += 1)`); the task scheduler
+  has safe accessors (`task_get`, `task_set`).
+- A function without `unsafe` is not a promise that every access is checked: arrays index like C, and some helpers
+  trust the pointers and script data the game gives them.
 
 In the **C-style port**, functions are `unsafe extern "C"` with the C signatures, and modules declare what they
 use from each other in `extern "C"` blocks, as C headers do.
@@ -558,9 +562,9 @@ that the emulator's save type is automatic or *Flash 128K*.
 
 ## Roadmap
 
-- **Less `unsafe`.** Give the large globals (sprites, battle state, save blocks) safe accessors like the task
-  scheduler's, then rewrite the core modules (battle calculations, party, bag, saving) as safe Rust.
-- **Wider tests.** Battles, contests and link play compared against the C build automatically.
+- **Less `unsafe`.** Reduce the remaining `unsafe` blocks, and check bounds where the game does not rely on reading
+  past an array.
+- **Wider tests.** Trainer battles, contests and link play compared against the C build automatically.
 - **Readable data tables.** The constant tables in `data/` are still byte arrays generated from the C; they will
   become typed tables (`BattleMove { power: 40, ... }`).
 - **A Rust build.** Replace pret's C/C++ asset tools and the assembler-based data build with Rust, so the ROM

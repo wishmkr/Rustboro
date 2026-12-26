@@ -22,6 +22,8 @@
 use crate::battle_pyramid::{CurrentBattlePyramidLocation, GetNumBattlePyramidObjectEvents};
 use crate::berry::{GetBerryTypeByBerryTreeId, GetStageByBerryTreeId};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -44,7 +46,6 @@ use crate::fieldmap::{
     CanCameraMoveInDirection, GetMapBorderIdAt, MapGridGetCollisionAt, MapGridGetElevationAt,
     MapGridGetMetatileBehaviorAt, gCamera, gMapHeader,
 };
-use crate::load_save::gSaveBlock1Ptr;
 use crate::mauville_old_man::GetCurrentMauvilleOldMan;
 use crate::metatile_behavior::{
     MetatileBehavior_HasRipples, MetatileBehavior_IsDeepSand, MetatileBehavior_IsFootprints,
@@ -59,6 +60,17 @@ use crate::overworld::{
 };
 use crate::palette::LoadPalette;
 use crate::random::Random;
+use crate::sprite::CalcCenterToCornerVec;
+use crate::sprite::ChangeSpriteAffineAnimIfDifferent;
+use crate::sprite::CreateSprite;
+use crate::sprite::CreateSpriteAtEnd;
+use crate::sprite::DestroySprite;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SeekSpriteAnim;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAffineAnimIfDifferent;
+use crate::sprite::StartSpriteAnim;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     FreeAllSpritePalettes, FreeOamMatrix, IndexOfSpritePaletteTag, gReservedSpritePaletteCount,
@@ -74,104 +86,29 @@ use crate::util::{LoadWordFromTwoHalfwords, StoreWordInTwoHalfwords};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CalcCenterToCornerVec` with this module's view of its types.
-#[inline]
-unsafe fn CalcCenterToCornerVec(a0: *mut Sprite, a1: u8, a2: u8, a3: u8) {
-    unsafe {
-        crate::sprite::CalcCenterToCornerVec(a0 as _, a1, a2, a3);
-    }
-}
-/// `ChangeSpriteAffineAnimIfDifferent` with this module's view of its types.
-#[inline]
-fn ChangeSpriteAffineAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::ChangeSpriteAffineAnimIfDifferent(a0 as _, a1);
-    }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `CreateSpriteAtEnd` with this module's view of its types.
-#[inline]
-fn CreateSpriteAtEnd(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSpriteAtEnd(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
-    }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
-}
-/// `SeekSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn SeekSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::SeekSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `SetSubspriteTables` with this module's view of its types.
 #[inline]
-unsafe fn SetSubspriteTables(a0: *mut Sprite, a1: *mut SubspriteTable) {
-    unsafe {
-        crate::sprite::SetSubspriteTables(a0 as _, a1 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAffineAnimIfDifferent` with this module's view of its types.
-#[inline]
-fn StartSpriteAffineAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnimIfDifferent(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
+fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<SubspriteTable>) {
+    {
+        crate::sprite::SetSubspriteTables(a0, a1.rom());
     }
 }
 // The C's names for task and sprite data slots.
@@ -258,26 +195,37 @@ static gAcroWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> = Table(
     (&raw const crate::data::event_object_movement::gAcroWheelieMoveDirectionMovementActions)
         .cast(),
 );
-static gBerryTreeObjectEventGraphicsIdTablePointers: Table<CArray<*mut u8, 46>> = Table(
+pub(crate) static gBerryTreeObjectEventGraphicsIdTablePointers: Table<
+    CArray<crate::global::Link<u8>, 46>,
+> = Table(
     (&raw const crate::data::event_object_movement::gBerryTreeObjectEventGraphicsIdTablePointers)
         .cast(),
 );
-static gBerryTreePaletteSlotTablePointers: Table<CArray<*mut u8, 43>> = Table(
-    (&raw const crate::data::event_object_movement::gBerryTreePaletteSlotTablePointers).cast(),
-);
-static gBerryTreePicTablePointers: Table<CArray<*mut SpriteFrameImage, 43>> =
-    Table((&raw const crate::data::event_object_movement::gBerryTreePicTablePointers).cast());
+pub(crate) static gBerryTreePaletteSlotTablePointers: Table<CArray<crate::global::Link<u8>, 43>> =
+    Table(
+        (&raw const crate::data::event_object_movement::gBerryTreePaletteSlotTablePointers).cast(),
+    );
+pub(crate) static gBerryTreePicTablePointers: Table<
+    CArray<crate::global::Link<SpriteFrameImage>, 43>,
+> = Table((&raw const crate::data::event_object_movement::gBerryTreePicTablePointers).cast());
 static gClockwiseDirections: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::event_object_movement::gClockwiseDirections).cast());
 static gCopyPlayerMovementFuncs: Table<
     CArray<
-        Option<unsafe fn(*mut ObjectEvent, *mut Sprite, u8, Option<unsafe fn(u8) -> u8>) -> u8>,
+        Option<
+            fn(
+                crate::global::Ref<ObjectEvent>,
+                crate::global::Ref<Sprite>,
+                u8,
+                Option<fn(u8) -> u8>,
+            ) -> u8,
+        >,
         11,
     >,
 > = Table((&raw const crate::data::event_object_movement::gCopyPlayerMovementFuncs).cast());
 static gCounterclockwiseDirections: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::event_object_movement::gCounterclockwiseDirections).cast());
-static gDirectionBlockedMetatileFuncs: Table<CArray<Option<unsafe fn(u8) -> u8>, 4>> =
+static gDirectionBlockedMetatileFuncs: Table<CArray<Option<fn(u8) -> u8>, 4>> =
     Table((&raw const crate::data::event_object_movement::gDirectionBlockedMetatileFuncs).cast());
 static gDownAndLeftDirections: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::event_object_movement::gDownAndLeftDirections).cast());
@@ -301,10 +249,12 @@ static gDownUpRightLeftDirections: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::event_object_movement::gDownUpRightLeftDirections).cast());
 static gFaceDirectionMovementActions: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::event_object_movement::gFaceDirectionMovementActions).cast());
-static gFieldEffectObjectTemplatePointers: Table<CArray<*mut SpriteTemplate, 37>> = Table(
+pub(crate) static gFieldEffectObjectTemplatePointers: Table<
+    CArray<crate::global::Link<SpriteTemplate>, 37>,
+> = Table(
     (&raw const crate::data::event_object_movement::gFieldEffectObjectTemplatePointers).cast(),
 );
-static gGetVectorDirectionFuncs: Table<CArray<Option<unsafe fn(i16, i16, i16, i16) -> u8>, 11>> =
+static gGetVectorDirectionFuncs: Table<CArray<Option<fn(i16, i16, i16, i16) -> u8>, 11>> =
     Table((&raw const crate::data::event_object_movement::gGetVectorDirectionFuncs).cast());
 static gInitialMovementTypeFacingDirections: Table<CArray<u8, 81>> = Table(
     (&raw const crate::data::event_object_movement::gInitialMovementTypeFacingDirections).cast(),
@@ -334,277 +284,278 @@ static gLeftUpDownRightDirections: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::event_object_movement::gLeftUpDownRightDirections).cast());
 static gLeftUpRightDownDirections: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::event_object_movement::gLeftUpRightDownDirections).cast());
-static gMauvilleOldManGraphicsInfoPointers: Table<CArray<*mut ObjectEventGraphicsInfo, 7>> = Table(
+pub(crate) static gMauvilleOldManGraphicsInfoPointers: Table<
+    CArray<crate::global::Link<ObjectEventGraphicsInfo>, 7>,
+> = Table(
     (&raw const crate::data::event_object_movement::gMauvilleOldManGraphicsInfoPointers).cast(),
 );
 static gMovementActionFuncs: Table<
-    CArray<*mut Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 158>,
+    CArray<*mut Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 158>,
 > = Table((&raw const crate::data::event_object_movement::gMovementActionFuncs).cast());
 static gMovementTypeFuncs_BerryTreeGrowth: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_BerryTreeGrowth).cast(),
 );
 static gMovementTypeFuncs_Buried: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 1>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 1>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_Buried).cast());
 static gMovementTypeFuncs_CopyPlayer: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayer).cast());
 static gMovementTypeFuncs_CopyPlayerInGrass: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayerInGrass).cast(),
 );
 static gMovementTypeFuncs_FaceDirection: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDirection).cast());
 static gMovementTypeFuncs_FaceDownAndLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndLeft).cast(),
 );
 static gMovementTypeFuncs_FaceDownAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndRight).cast(),
 );
 static gMovementTypeFuncs_FaceDownAndUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndUp).cast());
 static gMovementTypeFuncs_FaceDownLeftAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownLeftAndRight).cast(),
 );
 static gMovementTypeFuncs_FaceDownUpAndLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndLeft).cast(),
 );
 static gMovementTypeFuncs_FaceDownUpAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndRight).cast(),
 );
 static gMovementTypeFuncs_FaceLeftAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceLeftAndRight).cast(),
 );
 static gMovementTypeFuncs_FaceUpAndLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndLeft).cast());
 static gMovementTypeFuncs_FaceUpAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndRight).cast(),
 );
 static gMovementTypeFuncs_FaceUpLeftAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpLeftAndRight).cast(),
 );
 static gMovementTypeFuncs_Invisible: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_Invisible).cast());
 static gMovementTypeFuncs_JogInPlace: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 2>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_JogInPlace).cast());
 static gMovementTypeFuncs_LookAround: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_LookAround).cast());
 static gMovementTypeFuncs_RotateClockwise: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 4>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_RotateClockwise).cast(),
 );
 static gMovementTypeFuncs_RotateCounterclockwise: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 4>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_RotateCounterclockwise)
         .cast(),
 );
 static gMovementTypeFuncs_RunInPlace: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 2>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_RunInPlace).cast());
 static gMovementTypeFuncs_WalkBackAndForth: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 4>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkBackAndForth).cast(),
 );
 static gMovementTypeFuncs_WalkInPlace: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 2>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkInPlace).cast());
 static gMovementTypeFuncs_WalkSequenceDownLeftRightUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftRightUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceDownLeftUpRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftUpRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceDownRightLeftUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightLeftUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceDownRightUpLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightUpLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceDownUpLeftRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpLeftRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceDownUpRightLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpRightLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftDownRightUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownRightUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftDownUpRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownUpRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftRightDownUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightDownUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftRightUpDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightUpDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftUpDownRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpDownRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceLeftUpRightDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpRightDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightDownLeftUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownLeftUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightDownUpLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownUpLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightLeftDownUp: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftDownUp)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightLeftUpDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftUpDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightUpDownLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpDownLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceRightUpLeftDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpLeftDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpDownLeftRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownLeftRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpDownRightLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownRightLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpLeftDownRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftDownRight)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpLeftRightDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftRightDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpRightDownLeft: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightDownLeft)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSequenceUpRightLeftDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightLeftDown)
         .cast(),
 );
 static gMovementTypeFuncs_WalkSlowlyInPlace: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 2>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSlowlyInPlace).cast(),
 );
 static gMovementTypeFuncs_WanderAround: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 7>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
 > = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderAround).cast());
 static gMovementTypeFuncs_WanderLeftAndRight: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 7>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderLeftAndRight).cast(),
 );
 static gMovementTypeFuncs_WanderUpAndDown: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>, 7>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
 > = Table(
     (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderUpAndDown).cast(),
 );
-static gObjectEventGraphicsInfoPointers: Table<CArray<*mut ObjectEventGraphicsInfo, 239>> =
-    Table((&raw const crate::data::event_object_movement::gObjectEventGraphicsInfoPointers).cast());
-static gOppositeDirectionBlockedMetatileFuncs: Table<CArray<Option<unsafe fn(u8) -> u8>, 4>> =
-    Table(
-        (&raw const crate::data::event_object_movement::gOppositeDirectionBlockedMetatileFuncs)
-            .cast(),
-    );
+pub(crate) static gObjectEventGraphicsInfoPointers: Table<
+    CArray<crate::global::Link<ObjectEventGraphicsInfo>, 239>,
+> = Table((&raw const crate::data::event_object_movement::gObjectEventGraphicsInfoPointers).cast());
+static gOppositeDirectionBlockedMetatileFuncs: Table<CArray<Option<fn(u8) -> u8>, 4>> = Table(
+    (&raw const crate::data::event_object_movement::gOppositeDirectionBlockedMetatileFuncs).cast(),
+);
 static gPlayerRunMovementActions: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::event_object_movement::gPlayerRunMovementActions).cast());
 static gReflectionEffectPaletteMap: Table<CArray<u8, 16>> =
@@ -670,9 +621,9 @@ static gWalkSlowMovementActions: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::event_object_movement::gWalkSlowMovementActions).cast());
 static jumpLandingFlags_2: Table<CArray<u32, 6>> =
     Table((&raw const crate::data::event_object_movement::jumpLandingFlags_2).cast());
-static ledgeBehaviorFuncs_1: Table<CArray<Option<unsafe fn(u8) -> u8>, 4>> =
+static ledgeBehaviorFuncs_1: Table<CArray<Option<fn(u8) -> u8>, 4>> =
     Table((&raw const crate::data::event_object_movement::ledgeBehaviorFuncs_1).cast());
-static metatileFuncs_3: Table<CArray<Option<unsafe fn(u8) -> u8>, 6>> =
+static metatileFuncs_3: Table<CArray<Option<fn(u8) -> u8>, 6>> =
     Table((&raw const crate::data::event_object_movement::metatileFuncs_3).cast());
 static sAcroEndWheelieDirectionAnimNums: Table<CArray<u8, 9>> =
     Table((&raw const crate::data::event_object_movement::sAcroEndWheelieDirectionAnimNums).cast());
@@ -686,11 +637,11 @@ static sAcroWheelieDirectionAnimNums: Table<CArray<u8, 9>> =
 static sAcroWheeliePedalDirectionAnimNums: Table<CArray<u8, 9>> = Table(
     (&raw const crate::data::event_object_movement::sAcroWheeliePedalDirectionAnimNums).cast(),
 );
-static sCameraObjectFuncs: Table<CArray<Option<unsafe fn(*mut Sprite)>, 3>> =
+static sCameraObjectFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 3>> =
     Table((&raw const crate::data::event_object_movement::sCameraObjectFuncs).cast());
 static sCameraSpriteTemplate: Table<SpriteTemplate> =
     Table((&raw const crate::data::event_object_movement::sCameraSpriteTemplate).cast());
-static sDirectionAnimFuncsBySpeed: Table<CArray<Option<unsafe fn(u8) -> u8>, 5>> =
+static sDirectionAnimFuncsBySpeed: Table<CArray<Option<fn(u8) -> u8>, 5>> =
     Table((&raw const crate::data::event_object_movement::sDirectionAnimFuncsBySpeed).cast());
 static sDirectionToVectors: Table<CArray<Coords16, 9>> =
     Table((&raw const crate::data::event_object_movement::sDirectionToVectors).cast());
@@ -712,10 +663,11 @@ static sFishingDirectionAnimNums: Table<CArray<u8, 9>> =
     Table((&raw const crate::data::event_object_movement::sFishingDirectionAnimNums).cast());
 static sFishingNoCatchDirectionAnimNums: Table<CArray<u8, 9>> =
     Table((&raw const crate::data::event_object_movement::sFishingNoCatchDirectionAnimNums).cast());
-static sGroundEffectFuncs: Table<CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite)>, 20>> =
-    Table((&raw const crate::data::event_object_movement::sGroundEffectFuncs).cast());
+static sGroundEffectFuncs: Table<
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>)>, 20>,
+> = Table((&raw const crate::data::event_object_movement::sGroundEffectFuncs).cast());
 static sGroundEffectTracksFuncs: Table<
-    CArray<Option<unsafe fn(*mut ObjectEvent, *mut Sprite, u8)>, 3>,
+    CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>, u8)>, 3>,
 > = Table((&raw const crate::data::event_object_movement::sGroundEffectTracksFuncs).cast());
 static sJumpDisplacements: Table<CArray<i16, 3>> =
     Table((&raw const crate::data::event_object_movement::sJumpDisplacements).cast());
@@ -723,7 +675,7 @@ static sJumpInitDisplacements: Table<CArray<i16, 3>> =
     Table((&raw const crate::data::event_object_movement::sJumpInitDisplacements).cast());
 static sJumpSpecialDirectionAnimNums: Table<CArray<u8, 9>> =
     Table((&raw const crate::data::event_object_movement::sJumpSpecialDirectionAnimNums).cast());
-static sJumpYTable: Table<CArray<*mut i8, 3>> =
+static sJumpYTable: Table<CArray<crate::global::Link<i8>, 3>> =
     Table((&raw const crate::data::event_object_movement::sJumpYTable).cast());
 static sMoveDirectionAnimNums: Table<CArray<u8, 9>> =
     Table((&raw const crate::data::event_object_movement::sMoveDirectionAnimNums).cast());
@@ -737,15 +689,15 @@ static sMovementDelaysMedium: Table<CArray<i16, 4>> =
     Table((&raw const crate::data::event_object_movement::sMovementDelaysMedium).cast());
 static sMovementDelaysShort: Table<CArray<i16, 4>> =
     Table((&raw const crate::data::event_object_movement::sMovementDelaysShort).cast());
-static sMovementTypeCallbacks: Table<CArray<Option<unsafe fn(*mut Sprite)>, 81>> =
+static sMovementTypeCallbacks: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 81>> =
     Table((&raw const crate::data::event_object_movement::sMovementTypeCallbacks).cast());
 static sMovementTypeHasRange: Table<CArray<u8, 81>> =
     Table((&raw const crate::data::event_object_movement::sMovementTypeHasRange).cast());
-static sNpcStepFuncTables: Table<CArray<*mut Option<unsafe fn(*mut Sprite, u8)>, 5>> =
+static sNpcStepFuncTables: Table<CArray<*mut Option<fn(crate::global::Ref<Sprite>, u8)>, 5>> =
     Table((&raw const crate::data::event_object_movement::sNpcStepFuncTables).cast());
 static sObjectEventSpritePalettes: Table<CArray<SpritePalette, 36>> =
     Table((&raw const crate::data::event_object_movement::sObjectEventSpritePalettes).cast());
-static sObjectPaletteTagSets: Table<CArray<*mut u16, 4>> =
+static sObjectPaletteTagSets: Table<CArray<crate::global::Link<u16>, 4>> =
     Table((&raw const crate::data::event_object_movement::sObjectPaletteTagSets).cast());
 static sOppositeDirections: Table<CArray<u8, 8>> =
     Table((&raw const crate::data::event_object_movement::sOppositeDirections).cast());
@@ -771,62 +723,59 @@ pub(crate) static sCurrentReflectionType: crate::global::Global<u8> = crate::glo
 pub(crate) static sCurrentSpecialObjectPaletteTag: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sLockedAnimObjectEvents: crate::global::Global<*mut LockedAnimObjectEvents> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sLockedAnimObjectEvents: crate::global::Slot<LockedAnimObjectEvents> =
+    crate::global::Slot::new();
 
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-unsafe fn ClearObjectEvent(objectEvent: *mut ObjectEvent) {
-    *objectEvent = {
+fn ClearObjectEvent(objectEvent: &crate::global::Global<ObjectEvent>) {
+    objectEvent.set({
         let mut lit1: ObjectEvent = zeroed();
         lit1.set_active(0);
         lit1
-    };
-    (*objectEvent).localId = LOCALID_PLAYER;
-    (*objectEvent).mapNum = 255;
-    (*objectEvent).mapGroup = 255;
-    (*objectEvent).movementActionId = MOVEMENT_ACTION_NONE;
+    });
+    crate::gl!(objectEvent.localId = LOCALID_PLAYER);
+    crate::gl!(objectEvent.mapNum = 255);
+    crate::gl!(objectEvent.mapGroup = 255);
+    crate::gl!(objectEvent.movementActionId = MOVEMENT_ACTION_NONE);
 }
-unsafe fn ClearAllObjectEvents() {
+fn ClearAllObjectEvents() {
     for i in 0..OBJECT_EVENTS_COUNT {
-        ClearObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+        ClearObjectEvent(crate::gl!(&gObjectEvents[i]));
     }
 }
-pub unsafe fn ResetObjectEvents() {
+pub fn ResetObjectEvents() {
     ClearLinkPlayerObjectEvents();
     ClearAllObjectEvents();
     ClearPlayerAvatarInfo();
     CreateReflectionEffectSprites();
 }
-unsafe fn CreateReflectionEffectSprites() {
-    let mut spriteId: u8 = CreateSpriteAtEnd(gFieldEffectObjectTemplatePointers[21], 0, 0, 31);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    InitSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]));
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), 0);
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-    spriteId = CreateSpriteAtEnd(gFieldEffectObjectTemplatePointers[21], 0, 0, 31);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    InitSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]));
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), 1);
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+fn CreateReflectionEffectSprites() {
+    let mut spriteId: u8 =
+        CreateSpriteAtEnd(gFieldEffectObjectTemplatePointers[21].rom(), 0, 0, 31);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+    InitSpriteAffineAnim(crate::gl!(&gSprites[spriteId]));
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), 0);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+    spriteId = CreateSpriteAtEnd(gFieldEffectObjectTemplatePointers[21].rom(), 0, 0, 31);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+    InitSpriteAffineAnim(crate::gl!(&gSprites[spriteId]));
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), 1);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
 }
-pub unsafe fn GetFirstInactiveObjectEventId() -> u8 {
+pub fn GetFirstInactiveObjectEventId() -> u8 {
     let mut i: u8 = 0;
     while i < OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() == 0 {
+        if crate::gl!(gObjectEvents[i].active()) == 0 {
             break;
         }
         i += 1;
@@ -834,18 +783,18 @@ pub unsafe fn GetFirstInactiveObjectEventId() -> u8 {
     i
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetObjectEventIdByLocalIdAndMap(localId: u8, mapNum: u8, mapGroupId: u8) -> u8 {
+pub fn GetObjectEventIdByLocalIdAndMap(localId: u8, mapNum: u8, mapGroupId: u8) -> u8 {
     if localId < LOCALID_PLAYER {
         return GetObjectEventIdByLocalIdAndMapInternal(localId, mapNum, mapGroupId);
     }
     GetObjectEventIdByLocalId(localId)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryGetObjectEventIdByLocalIdAndMap(
+pub fn TryGetObjectEventIdByLocalIdAndMap(
     localId: u8,
     mapNum: u8,
     mapGroupId: u8,
-    objectEventId: *mut u8,
+    mut objectEventId: crate::global::Loan<'_, u8>,
 ) -> u8 {
     *objectEventId = GetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroupId);
     if *objectEventId == OBJECT_EVENTS_COUNT {
@@ -858,10 +807,10 @@ pub unsafe fn TryGetObjectEventIdByLocalIdAndMap(
         0
     }
 }
-pub unsafe fn GetObjectEventIdByXY(x: i16, y: i16) -> u8 {
+pub fn GetObjectEventIdByXY(x: i16, y: i16) -> u8 {
     let mut i: u8 = 0;
     while i < OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && crate::gl!(gObjectEvents[i].currentCoords.x) == x
             && crate::gl!(gObjectEvents[i].currentCoords.y) == y
         {
@@ -871,9 +820,9 @@ pub unsafe fn GetObjectEventIdByXY(x: i16, y: i16) -> u8 {
     }
     i
 }
-unsafe fn GetObjectEventIdByLocalIdAndMapInternal(localId: u8, mapNum: u8, mapGroupId: u8) -> u8 {
+fn GetObjectEventIdByLocalIdAndMapInternal(localId: u8, mapNum: u8, mapGroupId: u8) -> u8 {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && crate::gl!(gObjectEvents[i].localId) == localId
             && crate::gl!(gObjectEvents[i].mapNum) == mapNum
             && crate::gl!(gObjectEvents[i].mapGroup) == mapGroupId
@@ -883,9 +832,9 @@ unsafe fn GetObjectEventIdByLocalIdAndMapInternal(localId: u8, mapNum: u8, mapGr
     }
     OBJECT_EVENTS_COUNT
 }
-unsafe fn GetObjectEventIdByLocalId(localId: u8) -> u8 {
+fn GetObjectEventIdByLocalId(localId: u8) -> u8 {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && crate::gl!(gObjectEvents[i].localId) == localId
         {
             return i;
@@ -893,8 +842,8 @@ unsafe fn GetObjectEventIdByLocalId(localId: u8) -> u8 {
     }
     OBJECT_EVENTS_COUNT
 }
-unsafe fn InitObjectEventStateFromTemplate(
-    template: *mut ObjectEventTemplate,
+fn InitObjectEventStateFromTemplate(
+    template: &crate::global::Global<ObjectEventTemplate>,
     mapNum: u8,
     mapGroup: u8,
 ) -> u8 {
@@ -902,92 +851,109 @@ unsafe fn InitObjectEventStateFromTemplate(
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     if GetAvailableObjectEventId(
-        (*template).localId as u16,
+        crate::gl!(template.localId) as u16,
         mapNum,
         mapGroup,
-        &raw mut objectEventId,
+        crate::global::Loan::of(&mut objectEventId),
     ) != 0
     {
         return OBJECT_EVENTS_COUNT;
     }
-    let objectEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
+    let objectEvent: &crate::global::Global<ObjectEvent> =
+        crate::gl!(&gObjectEvents[objectEventId]);
     ClearObjectEvent(objectEvent);
-    x = (*template).x + MAP_OFFSET as i16;
-    y = (*template).y + MAP_OFFSET as i16;
-    (*objectEvent).set_active(TRUE as u32);
-    (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-    (*objectEvent).graphicsId = (*template).graphicsId;
-    (*objectEvent).movementType = (*template).movementType;
-    (*objectEvent).localId = (*template).localId;
-    (*objectEvent).mapNum = mapNum;
-    (*objectEvent).mapGroup = mapGroup;
-    (*objectEvent).initialCoords.x = x;
-    (*objectEvent).initialCoords.y = y;
-    (*objectEvent).currentCoords.x = x;
-    (*objectEvent).currentCoords.y = y;
-    (*objectEvent).previousCoords.x = x;
-    (*objectEvent).previousCoords.y = y;
-    (*objectEvent).set_currentElevation((*template).elevation);
-    (*objectEvent).set_previousElevation((*template).elevation);
-    (*objectEvent)
-        .range
-        .set_rangeX((*template).movementRangeX() as u8);
-    (*objectEvent)
-        .range
-        .set_rangeY((*template).movementRangeY() as u8);
-    (*objectEvent).trainerType = (*template).trainerType as u8;
-    (*objectEvent).mapNum = mapNum;
-    (*objectEvent).trainerRange_berryTreeId = (*template).trainerRange_berryTreeId as u8;
-    (*objectEvent).previousMovementDirection =
-        gInitialMovementTypeFacingDirections[(*template).movementType];
-    SetObjectEventDirection(objectEvent, (*objectEvent).previousMovementDirection);
+    x = crate::gl!(template.x) + MAP_OFFSET as i16;
+    y = crate::gl!(template.y) + MAP_OFFSET as i16;
+    crate::gl!(objectEvent.set_active(TRUE as u32));
+    crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+    crate::gl!(objectEvent.graphicsId = crate::gl!(template.graphicsId));
+    crate::gl!(objectEvent.movementType = crate::gl!(template.movementType));
+    crate::gl!(objectEvent.localId = crate::gl!(template.localId));
+    crate::gl!(objectEvent.mapNum = mapNum);
+    crate::gl!(objectEvent.mapGroup = mapGroup);
+    crate::gl!(objectEvent.initialCoords.x = x);
+    crate::gl!(objectEvent.initialCoords.y = y);
+    crate::gl!(objectEvent.currentCoords.x = x);
+    crate::gl!(objectEvent.currentCoords.y = y);
+    crate::gl!(objectEvent.previousCoords.x = x);
+    crate::gl!(objectEvent.previousCoords.y = y);
+    crate::gl!(objectEvent.set_currentElevation(crate::gl!(template.elevation)));
+    crate::gl!(objectEvent.set_previousElevation(crate::gl!(template.elevation)));
+    crate::gl!(
+        objectEvent
+            .range
+            .set_rangeX(crate::gl!(template.movementRangeX()) as u8)
+    );
+    crate::gl!(
+        objectEvent
+            .range
+            .set_rangeY(crate::gl!(template.movementRangeY()) as u8)
+    );
+    crate::gl!(objectEvent.trainerType = crate::gl!(template.trainerType) as u8);
+    crate::gl!(objectEvent.mapNum = mapNum);
+    crate::gl!(
+        objectEvent.trainerRange_berryTreeId = crate::gl!(template.trainerRange_berryTreeId) as u8
+    );
+    crate::gl!(
+        objectEvent.previousMovementDirection =
+            gInitialMovementTypeFacingDirections[crate::gl!(template.movementType)]
+    );
+    SetObjectEventDirection(
+        objectEvent,
+        crate::gl!(objectEvent.previousMovementDirection),
+    );
     SetObjectEventDynamicGraphicsId(objectEvent);
-    if sMovementTypeHasRange[(*objectEvent).movementType] != 0 {
-        if (*objectEvent).range.rangeX() == 0 {
-            (*objectEvent)
-                .range
-                .set_rangeX((*objectEvent).range.rangeX() + 1);
+    if sMovementTypeHasRange[crate::gl!(objectEvent.movementType)] != 0 {
+        if crate::gl!(objectEvent.range.rangeX()) == 0 {
+            crate::gl!(
+                objectEvent
+                    .range
+                    .set_rangeX(crate::gl!(objectEvent.range.rangeX()) + 1)
+            );
         }
-        if (*objectEvent).range.rangeY() == 0 {
-            (*objectEvent)
-                .range
-                .set_rangeY((*objectEvent).range.rangeY() + 1);
+        if crate::gl!(objectEvent.range.rangeY()) == 0 {
+            crate::gl!(
+                objectEvent
+                    .range
+                    .set_rangeY(crate::gl!(objectEvent.range.rangeY()) + 1)
+            );
         }
     }
     objectEventId
 }
-pub unsafe fn Unref_TryInitLocalObjectEvent(localId: u8) -> u8 {
+pub fn Unref_TryInitLocalObjectEvent(localId: u8) -> u8 {
     let mut objectEventCount: u8 = 0;
-    let mut template: *mut ObjectEventTemplate = null_mut();
-    if !(*gMapHeader.as_ptr()).events.is_null() {
+    let mut template: &crate::global::Global<ObjectEventTemplate> = crate::global::nothing();
+    if !crate::gl!(gMapHeader.events).is_null() {
         if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
             objectEventCount = GetNumBattlePyramidObjectEvents();
         } else if InTrainerHill() != 0 {
             objectEventCount = HILL_TRAINERS_PER_FLOOR;
         } else {
-            objectEventCount = (*crate::gl!(gMapHeader.events)).objectEventCount;
+            objectEventCount = crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount);
         }
         for i in 0..objectEventCount {
-            template = &raw mut (*crate::gl!(gSaveBlock1Ptr)).objectEventTemplates[i];
-            if (*template).localId == localId && FlagGet((*template).flagId) == 0 {
+            template = crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[i]);
+            if crate::gl!(template.localId) == localId && FlagGet(crate::gl!(template.flagId)) == 0
+            {
                 return InitObjectEventStateFromTemplate(
                     template,
-                    (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                    (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                    crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                    crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                 );
             }
         }
     }
     OBJECT_EVENTS_COUNT
 }
-unsafe fn GetAvailableObjectEventId(
+fn GetAvailableObjectEventId(
     localId: u16,
     mapNum: u8,
     mapGroup: u8,
-    objectEventId: *mut u8,
+    mut objectEventId: crate::global::Loan<'_, u8>,
 ) -> u8 {
     let mut i: u8 = 0;
-    while i < OBJECT_EVENTS_COUNT && (*gObjectEvents.as_ptr())[i].active() != 0 {
+    while i < OBJECT_EVENTS_COUNT && crate::gl!(gObjectEvents[i].active()) != 0 {
         if crate::gl!(gObjectEvents[i].localId) as u16 == localId
             && crate::gl!(gObjectEvents[i].mapNum) == mapNum
             && crate::gl!(gObjectEvents[i].mapGroup) == mapGroup
@@ -1001,7 +967,7 @@ unsafe fn GetAvailableObjectEventId(
     }
     *objectEventId = i;
     while i < OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && crate::gl!(gObjectEvents[i].localId) as u16 == localId
             && crate::gl!(gObjectEvents[i].mapNum) == mapNum
             && crate::gl!(gObjectEvents[i].mapGroup) == mapGroup
@@ -1012,39 +978,50 @@ unsafe fn GetAvailableObjectEventId(
     }
     FALSE
 }
-unsafe fn RemoveObjectEvent(objectEvent: *mut ObjectEvent) {
-    (*objectEvent).set_active(FALSE as u32);
+fn RemoveObjectEvent(objectEvent: &crate::global::Global<ObjectEvent>) {
+    crate::gl!(objectEvent.set_active(FALSE as u32));
     RemoveObjectEventInternal(objectEvent);
 }
-pub unsafe fn RemoveObjectEventByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) {
+pub fn RemoveObjectEventByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
         FlagSet(GetObjectEventFlagIdByObjectEventId(objectEventId));
-        RemoveObjectEvent(crate::gl!(&raw gObjectEvents[objectEventId]));
+        RemoveObjectEvent(crate::gl!(&gObjectEvents[objectEventId]));
     }
 }
-unsafe fn RemoveObjectEventInternal(objectEvent: *mut ObjectEvent) {
+fn RemoveObjectEventInternal(objectEvent: &crate::global::Global<ObjectEvent>) {
     let mut image: SpriteFrameImage = zeroed();
-    image.size = (*GetObjectEventGraphicsInfo((*objectEvent).graphicsId)).size;
+    image.size = (*GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).size;
     {
-        let gl_i0 = (*objectEvent).spriteId;
-        crate::gl!(gSprites[gl_i0].images = &raw mut image)
+        let gl_i0 = crate::gl!(objectEvent.spriteId);
+        crate::gl!(
+            gSprites[gl_i0].images = unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(&raw mut image)
+            }
+        )
     };
     DestroySprite({
-        let gl_i1 = (*objectEvent).spriteId;
-        crate::gl!(&raw gSprites[gl_i1])
+        let gl_i1 = crate::gl!(objectEvent.spriteId);
+        crate::gl!(&gSprites[gl_i1])
     });
 }
-pub unsafe fn RemoveAllObjectEventsExceptPlayer() {
+pub fn RemoveAllObjectEventsExceptPlayer() {
     for i in 0..OBJECT_EVENTS_COUNT {
         if i != crate::gl!(gPlayerAvatar.objectEventId) {
-            RemoveObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+            RemoveObjectEvent(crate::gl!(&gObjectEvents[i]));
         }
     }
 }
-unsafe fn TrySetupObjectEventSprite(
-    objectEventTemplate: *mut ObjectEventTemplate,
-    spriteTemplate: *mut SpriteTemplate,
+fn TrySetupObjectEventSprite(
+    objectEventTemplate: &crate::global::Global<ObjectEventTemplate>,
+    spriteTemplate: crate::global::Ref<SpriteTemplate>,
     mapNum: u8,
     mapGroup: u8,
     cameraX: i16,
@@ -1055,55 +1032,56 @@ unsafe fn TrySetupObjectEventSprite(
     if objectEventId == OBJECT_EVENTS_COUNT {
         return OBJECT_EVENTS_COUNT;
     }
-    let objectEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEvent).graphicsId);
-    paletteSlot = (*graphicsInfo).paletteSlot();
+    let objectEvent: &crate::global::Global<ObjectEvent> =
+        crate::gl!(&gObjectEvents[objectEventId]);
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
+    paletteSlot = crate::gl!(graphicsInfo.paletteSlot());
     if paletteSlot == PALSLOT_PLAYER {
-        LoadPlayerObjectReflectionPalette((*graphicsInfo).paletteTag, paletteSlot);
+        LoadPlayerObjectReflectionPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     } else if paletteSlot == PALSLOT_NPC_SPECIAL {
-        LoadSpecialObjectReflectionPalette((*graphicsInfo).paletteTag, paletteSlot);
+        LoadSpecialObjectReflectionPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     } else if paletteSlot >= 16 {
         paletteSlot -= 16;
-        _PatchObjectPalette((*graphicsInfo).paletteTag, paletteSlot);
+        _PatchObjectPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     }
-    if (*objectEvent).movementType == MOVEMENT_TYPE_INVISIBLE {
-        (*objectEvent).set_invisible(TRUE as u32);
+    if crate::gl!(objectEvent.movementType) == MOVEMENT_TYPE_INVISIBLE {
+        crate::gl!(objectEvent.set_invisible(TRUE as u32));
     }
-    (*spriteTemplate).paletteTag = TAG_NONE;
-    let spriteId: u8 = CreateSprite(spriteTemplate, 0, 0, 0);
+    crate::gl!(spriteTemplate.paletteTag = TAG_NONE);
+    let spriteId: u8 = CreateSprite(crate::global::View::of_cell(spriteTemplate), 0, 0, 0);
     if spriteId == MAX_SPRITES {
-        (*gObjectEvents.as_ptr())[objectEventId].set_active(FALSE as u32);
+        crate::gl!(gObjectEvents[objectEventId].set_active(FALSE as u32));
         return OBJECT_EVENTS_COUNT;
     }
-    let sprite: *mut Sprite = crate::gl!(&raw gSprites[spriteId]);
+    let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
     GetMapCoordsFromSpritePos(
-        (*objectEvent).currentCoords.x + cameraX,
-        (*objectEvent).currentCoords.y + cameraY,
-        &raw mut (*sprite).x,
-        &raw mut (*sprite).y,
+        crate::gl!(objectEvent.currentCoords.x) + cameraX,
+        crate::gl!(objectEvent.currentCoords.y) + cameraY,
+        crate::global::Loan::to(crate::gl!(&sprite.x)),
+        crate::global::Loan::to(crate::gl!(&sprite.y)),
     );
-    (*sprite).centerToCornerVecX = -(((*graphicsInfo).width >> 1) as i8);
-    (*sprite).centerToCornerVecY = -(((*graphicsInfo).height >> 1) as i8);
-    (*sprite).x += 8;
-    (*sprite).y += 16 + (*sprite).centerToCornerVecY as i16;
-    (*sprite).oam.set_paletteNum(paletteSlot as u16);
-    (*sprite).set_coordOffsetEnabled(TRUE as u16);
-    (*sprite).data[sObjEventId] = objectEventId as i16;
-    (*objectEvent).spriteId = spriteId;
-    (*objectEvent).set_inanimate((*graphicsInfo).inanimate() as u32);
-    if (*objectEvent).inanimate() == 0 {
+    crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
+    crate::gl!(sprite.centerToCornerVecY = -((crate::gl!(graphicsInfo.height) >> 1) as i8));
+    crate::gl!(sprite.x += 8);
+    crate::gl!(sprite.y += 16 + crate::gl!(sprite.centerToCornerVecY) as i16);
+    crate::gl!(sprite.oam.set_paletteNum(paletteSlot as u16));
+    crate::gl!(sprite.set_coordOffsetEnabled(TRUE as u16));
+    crate::gl!(sprite.data[sObjEventId] = objectEventId as i16);
+    crate::gl!(objectEvent.spriteId = spriteId);
+    crate::gl!(objectEvent.set_inanimate(crate::gl!(graphicsInfo.inanimate()) as u32));
+    if crate::gl!(objectEvent.inanimate()) == 0 {
         StartSpriteAnim(
             sprite,
-            GetFaceDirectionAnimNum((*objectEvent).facingDirection() as u8),
+            GetFaceDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
         );
     }
-    SetObjectSubpriorityByElevation((*objectEvent).previousElevation(), sprite, 1);
+    SetObjectSubpriorityByElevation(crate::gl!(objectEvent.previousElevation()), sprite, 1);
     UpdateObjectEventVisibility(objectEvent, sprite);
     objectEventId
 }
-unsafe fn TrySpawnObjectEventTemplate(
-    objectEventTemplate: *mut ObjectEventTemplate,
+fn TrySpawnObjectEventTemplate(
+    objectEventTemplate: crate::global::Ref<ObjectEventTemplate>,
     mapNum: u8,
     mapGroup: u8,
     cameraX: i16,
@@ -1111,19 +1089,22 @@ unsafe fn TrySpawnObjectEventTemplate(
 ) -> u8 {
     let mut spriteTemplate: SpriteTemplate = zeroed();
     let mut spriteFrameImage: SpriteFrameImage = zeroed();
-    let mut subspriteTables: *mut SubspriteTable = null_mut();
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEventTemplate).graphicsId);
+    let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEventTemplate.graphicsId))).r();
     MakeSpriteTemplateFromObjectEventTemplate(
         objectEventTemplate,
-        &raw mut spriteTemplate,
-        &raw mut subspriteTables,
+        crate::global::lend(&mut spriteTemplate),
+        crate::global::Loan::of(&mut subspriteTables),
     );
-    spriteFrameImage.size = (*graphicsInfo).size;
-    spriteTemplate.images = &raw mut spriteFrameImage;
+    spriteFrameImage.size = crate::gl!(graphicsInfo.size);
+    spriteTemplate.images = unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        crate::global::Rom::new(&raw mut spriteFrameImage)
+    };
     let objectEventId: u8 = TrySetupObjectEventSprite(
         objectEventTemplate,
-        &raw mut spriteTemplate,
+        crate::global::cell(&raw mut spriteTemplate),
         mapNum,
         mapGroup,
         cameraX,
@@ -1134,32 +1115,35 @@ unsafe fn TrySpawnObjectEventTemplate(
     }
     {
         let gl_i2 = crate::gl!(gObjectEvents[objectEventId].spriteId);
-        crate::gl!(gSprites[gl_i2].images = (*graphicsInfo).images)
+        crate::gl!(gSprites[gl_i2].images = crate::gl!(graphicsInfo.images).rom())
     };
     if !subspriteTables.is_null() {
         SetSubspriteTables(
             {
                 let gl_i3 = crate::gl!(gObjectEvents[objectEventId].spriteId);
-                crate::gl!(&raw gSprites[gl_i3])
+                crate::gl!(&gSprites[gl_i3])
             },
             subspriteTables,
         );
     }
     objectEventId
 }
-pub unsafe fn SpawnSpecialObjectEvent(objectEventTemplate: *mut ObjectEventTemplate) -> u8 {
+pub fn SpawnSpecialObjectEvent(objectEventTemplate: crate::global::Ref<ObjectEventTemplate>) -> u8 {
     let mut cameraX: i16 = 0;
     let mut cameraY: i16 = 0;
-    GetObjectEventMovingCameraOffset(&raw mut cameraX, &raw mut cameraY);
+    GetObjectEventMovingCameraOffset(
+        crate::global::Loan::of(&mut cameraX),
+        crate::global::Loan::of(&mut cameraY),
+    );
     TrySpawnObjectEventTemplate(
         objectEventTemplate,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
         cameraX,
         cameraY,
     )
 }
-pub unsafe fn SpawnSpecialObjectEventParameterized(
+pub fn SpawnSpecialObjectEventParameterized(
     graphicsId: u8,
     movementBehavior: u8,
     localId: u8,
@@ -1181,40 +1165,51 @@ pub unsafe fn SpawnSpecialObjectEventParameterized(
     objectEventTemplate.set_movementRangeY(0);
     objectEventTemplate.trainerType = TRAINER_TYPE_NONE;
     objectEventTemplate.trainerRange_berryTreeId = 0;
-    SpawnSpecialObjectEvent(&raw mut objectEventTemplate)
+    SpawnSpecialObjectEvent({
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::cell(&raw mut objectEventTemplate)
+        }
+    })
 }
-pub unsafe fn TrySpawnObjectEvent(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
+pub fn TrySpawnObjectEvent(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
     let mut cameraX: i16 = 0;
     let mut cameraY: i16 = 0;
-    let objectEventTemplate: *mut ObjectEventTemplate =
+    let objectEventTemplate: crate::global::Loan<'_, ObjectEventTemplate> =
         GetObjectEventTemplateByLocalIdAndMap(localId, mapNum, mapGroup);
     if objectEventTemplate.is_null() {
         return OBJECT_EVENTS_COUNT;
     }
-    GetObjectEventMovingCameraOffset(&raw mut cameraX, &raw mut cameraY);
-    TrySpawnObjectEventTemplate(objectEventTemplate, mapNum, mapGroup, cameraX, cameraY)
+    GetObjectEventMovingCameraOffset(
+        crate::global::Loan::of(&mut cameraX),
+        crate::global::Loan::of(&mut cameraY),
+    );
+    TrySpawnObjectEventTemplate(objectEventTemplate.r(), mapNum, mapGroup, cameraX, cameraY)
 }
-unsafe fn CopyObjectGraphicsInfoToSpriteTemplate(
+fn CopyObjectGraphicsInfoToSpriteTemplate(
     graphicsId: u16,
-    callback: Option<unsafe fn(*mut Sprite)>,
-    spriteTemplate: *mut SpriteTemplate,
-    subspriteTables: *mut *mut SubspriteTable,
+    callback: Option<fn(crate::global::Ref<Sprite>)>,
+    spriteTemplate: &crate::global::Global<SpriteTemplate>,
+    mut subspriteTables: crate::global::Loan<'_, crate::global::Link<SubspriteTable>>,
 ) {
-    let graphicsInfo: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo(graphicsId as u8);
-    (*spriteTemplate).tileTag = (*graphicsInfo).tileTag;
-    (*spriteTemplate).paletteTag = (*graphicsInfo).paletteTag;
-    (*spriteTemplate).oam = (*graphicsInfo).oam;
-    (*spriteTemplate).anims = (*graphicsInfo).anims;
-    (*spriteTemplate).images = (*graphicsInfo).images;
-    (*spriteTemplate).affineAnims = (*graphicsInfo).affineAnims;
-    (*spriteTemplate).callback = callback;
-    *subspriteTables = (*graphicsInfo).subspriteTables;
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(graphicsId as u8)).r();
+    crate::gl!(spriteTemplate.tileTag = crate::gl!(graphicsInfo.tileTag));
+    crate::gl!(spriteTemplate.paletteTag = crate::gl!(graphicsInfo.paletteTag));
+    crate::gl!(spriteTemplate.oam = crate::gl!(graphicsInfo.oam).rom());
+    crate::gl!(spriteTemplate.anims = crate::gl!(graphicsInfo.anims));
+    crate::gl!(spriteTemplate.images = crate::gl!(graphicsInfo.images).rom());
+    crate::gl!(spriteTemplate.affineAnims = crate::gl!(graphicsInfo.affineAnims));
+    crate::gl!(spriteTemplate.callback = callback);
+    *subspriteTables = crate::gl!(graphicsInfo.subspriteTables);
 }
-unsafe fn CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
+fn CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
     graphicsId: u16,
     movementType: u16,
-    spriteTemplate: *mut SpriteTemplate,
-    subspriteTables: *mut *mut SubspriteTable,
+    spriteTemplate: &crate::global::Global<SpriteTemplate>,
+    subspriteTables: crate::global::Loan<'_, crate::global::Link<SubspriteTable>>,
 ) {
     CopyObjectGraphicsInfoToSpriteTemplate(
         graphicsId,
@@ -1223,48 +1218,48 @@ unsafe fn CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
         subspriteTables,
     );
 }
-unsafe fn MakeSpriteTemplateFromObjectEventTemplate(
-    objectEventTemplate: *mut ObjectEventTemplate,
-    spriteTemplate: *mut SpriteTemplate,
-    subspriteTables: *mut *mut SubspriteTable,
+fn MakeSpriteTemplateFromObjectEventTemplate(
+    objectEventTemplate: &crate::global::Global<ObjectEventTemplate>,
+    spriteTemplate: &crate::global::Global<SpriteTemplate>,
+    subspriteTables: crate::global::Loan<'_, crate::global::Link<SubspriteTable>>,
 ) {
     CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
-        (*objectEventTemplate).graphicsId as u16,
-        (*objectEventTemplate).movementType as u16,
+        crate::gl!(objectEventTemplate.graphicsId) as u16,
+        crate::gl!(objectEventTemplate.movementType) as u16,
         spriteTemplate,
         subspriteTables,
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CreateObjectGraphicsSprite(
+pub fn CreateObjectGraphicsSprite(
     graphicsId: u16,
-    callback: Option<unsafe fn(*mut Sprite)>,
+    callback: Option<fn(crate::global::Ref<Sprite>)>,
     x: i16,
     y: i16,
     subpriority: u8,
 ) -> u8 {
-    let mut subspriteTables: *mut SubspriteTable = null_mut();
-    let mut sprite: *mut Sprite = null_mut();
-    let spriteTemplate: *mut SpriteTemplate = Alloc(24) as *mut SpriteTemplate;
+    let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
+    let spriteTemplate: crate::global::Loan<'_, SpriteTemplate> = Alloc(24).cast();
     CopyObjectGraphicsInfoToSpriteTemplate(
         graphicsId,
         callback,
-        spriteTemplate,
-        &raw mut subspriteTables,
+        spriteTemplate.r(),
+        crate::global::Loan::of(&mut subspriteTables),
     );
     if (*spriteTemplate).paletteTag != TAG_NONE {
         LoadObjectEventPalette((*spriteTemplate).paletteTag);
     }
-    let spriteId: u8 = CreateSprite(spriteTemplate, x, y, subpriority);
-    Free(spriteTemplate as *mut c_void);
+    let spriteId: u8 = CreateSprite(spriteTemplate.rom(), x, y, subpriority);
+    Free(spriteTemplate.cast());
     if spriteId != MAX_SPRITES && !subspriteTables.is_null() {
-        sprite = crate::gl!(&raw gSprites[spriteId]);
+        sprite = crate::gl!(&gSprites[spriteId]);
         SetSubspriteTables(sprite, subspriteTables);
-        (*sprite).set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY);
+        crate::gl!(sprite.set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY));
     }
     spriteId
 }
-pub unsafe fn CreateVirtualObject(
+pub fn CreateVirtualObject(
     graphicsId: u8,
     virtualObjId: u8,
     mut x: i16,
@@ -1272,51 +1267,69 @@ pub unsafe fn CreateVirtualObject(
     elevation: u8,
     direction: u8,
 ) -> u8 {
-    let mut sprite: *mut Sprite = null_mut();
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
     let mut spriteTemplate: SpriteTemplate = zeroed();
-    let mut subspriteTables: *mut SubspriteTable = null_mut();
-    let graphicsInfo: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo(graphicsId);
+    let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(graphicsId)).r();
     CopyObjectGraphicsInfoToSpriteTemplate(
         graphicsId as u16,
         Some(SpriteCB_VirtualObject),
-        &raw mut spriteTemplate,
-        &raw mut subspriteTables,
+        crate::global::lend(&mut spriteTemplate),
+        crate::global::Loan::of(&mut subspriteTables),
     );
     spriteTemplate.paletteTag = TAG_NONE;
     x += MAP_OFFSET as i16;
     y += MAP_OFFSET as i16;
-    SetSpritePosToOffsetMapCoords(&raw mut x, &raw mut y, 8, 16);
-    let spriteId: u8 = CreateSpriteAtEnd(&raw mut spriteTemplate, x, y, 0);
+    SetSpritePosToOffsetMapCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+        8,
+        16,
+    );
+    let spriteId: u8 = CreateSpriteAtEnd(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const spriteTemplate)
+        },
+        x,
+        y,
+        0,
+    );
     if spriteId != MAX_SPRITES {
-        sprite = crate::gl!(&raw gSprites[spriteId]);
-        (*sprite).centerToCornerVecX = -(((*graphicsInfo).width >> 1) as i8);
-        (*sprite).centerToCornerVecY = -(((*graphicsInfo).height >> 1) as i8);
-        (*sprite).y += (*sprite).centerToCornerVecY as i16;
-        (*sprite)
-            .oam
-            .set_paletteNum((*graphicsInfo).paletteSlot() as u16);
-        if (*sprite).oam.paletteNum() >= 16 {
-            (*sprite)
+        sprite = crate::gl!(&gSprites[spriteId]);
+        crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
+        crate::gl!(sprite.centerToCornerVecY = -((crate::gl!(graphicsInfo.height) >> 1) as i8));
+        crate::gl!(sprite.y += crate::gl!(sprite.centerToCornerVecY) as i16);
+        crate::gl!(
+            sprite
                 .oam
-                .set_paletteNum((*sprite).oam.paletteNum() - 16);
-        }
-        (*sprite).set_coordOffsetEnabled(TRUE as u16);
-        (*sprite).data[sVirtualObjId] = virtualObjId as i16;
-        (*sprite).data[sVirtualObjElev] = elevation as i16;
-        if (*graphicsInfo).paletteSlot() == PALSLOT_NPC_SPECIAL {
-            LoadSpecialObjectReflectionPalette(
-                (*graphicsInfo).paletteTag,
-                (*graphicsInfo).paletteSlot(),
+                .set_paletteNum(crate::gl!(graphicsInfo.paletteSlot()) as u16)
+        );
+        if crate::gl!(sprite.oam.paletteNum()) >= 16 {
+            crate::gl!(
+                sprite
+                    .oam
+                    .set_paletteNum(crate::gl!(sprite.oam.paletteNum()) - 16)
             );
-        } else if (*graphicsInfo).paletteSlot() >= 16 {
+        }
+        crate::gl!(sprite.set_coordOffsetEnabled(TRUE as u16));
+        crate::gl!(sprite.data[sVirtualObjId] = virtualObjId as i16);
+        crate::gl!(sprite.data[sVirtualObjElev] = elevation as i16);
+        if crate::gl!(graphicsInfo.paletteSlot()) == PALSLOT_NPC_SPECIAL {
+            LoadSpecialObjectReflectionPalette(
+                crate::gl!(graphicsInfo.paletteTag),
+                crate::gl!(graphicsInfo.paletteSlot()),
+            );
+        } else if crate::gl!(graphicsInfo.paletteSlot()) >= 16 {
             _PatchObjectPalette(
-                (*graphicsInfo).paletteTag,
-                (*graphicsInfo).paletteSlot() | 0xf0,
+                crate::gl!(graphicsInfo.paletteTag),
+                crate::gl!(graphicsInfo.paletteSlot()) | 0xf0,
             );
         }
         if !subspriteTables.is_null() {
             SetSubspriteTables(sprite, subspriteTables);
-            (*sprite).set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY);
+            crate::gl!(sprite.set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY));
         }
         InitObjectPriorityByElevation(sprite, elevation);
         SetObjectSubpriorityByElevation(elevation, sprite, 1);
@@ -1324,35 +1337,35 @@ pub unsafe fn CreateVirtualObject(
     }
     spriteId
 }
-pub unsafe fn TrySpawnObjectEvents(cameraX: i16, cameraY: i16) {
+pub fn TrySpawnObjectEvents(cameraX: i16, cameraY: i16) {
     let mut objectCount: u8 = 0;
-    if !(*gMapHeader.as_ptr()).events.is_null() {
-        let left: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.x - 2;
-        let right: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.x + MAP_OFFSET_W as i16 + 2;
-        let top: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.y;
-        let bottom: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.y + MAP_OFFSET_H as i16 + 2;
+    if !crate::gl!(gMapHeader.events).is_null() {
+        let left: i16 = crate::gl!((crate::save_blocks::save1()).pos.x) - 2;
+        let right: i16 = crate::gl!((crate::save_blocks::save1()).pos.x) + MAP_OFFSET_W as i16 + 2;
+        let top: i16 = crate::gl!((crate::save_blocks::save1()).pos.y);
+        let bottom: i16 = crate::gl!((crate::save_blocks::save1()).pos.y) + MAP_OFFSET_H as i16 + 2;
         if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
             objectCount = GetNumBattlePyramidObjectEvents();
         } else if InTrainerHill() != 0 {
             objectCount = HILL_TRAINERS_PER_FLOOR;
         } else {
-            objectCount = (*crate::gl!(gMapHeader.events)).objectEventCount;
+            objectCount = crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount);
         }
         for i in 0..objectCount {
-            let template: *mut ObjectEventTemplate =
-                &raw mut (*crate::gl!(gSaveBlock1Ptr)).objectEventTemplates[i];
-            let npcX: i16 = (*template).x + MAP_OFFSET as i16;
-            let npcY: i16 = (*template).y + MAP_OFFSET as i16;
+            let template: &crate::global::Global<ObjectEventTemplate> =
+                crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[i]);
+            let npcX: i16 = crate::gl!(template.x) + MAP_OFFSET as i16;
+            let npcY: i16 = crate::gl!(template.y) + MAP_OFFSET as i16;
             if top <= npcY
                 && bottom >= npcY
                 && left <= npcX
                 && right >= npcX
-                && FlagGet((*template).flagId) == 0
+                && FlagGet(crate::gl!(template.flagId)) == 0
             {
                 TrySpawnObjectEventTemplate(
                     template,
-                    (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                    (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                    crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                    crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
                     cameraX,
                     cameraY,
                 );
@@ -1360,7 +1373,7 @@ pub unsafe fn TrySpawnObjectEvents(cameraX: i16, cameraY: i16) {
         }
     }
 }
-pub unsafe fn RemoveObjectEventsOutsideView() {
+pub fn RemoveObjectEventsOutsideView() {
     let mut isActiveLinkPlayer: u8 = 0;
     for i in 0..OBJECT_EVENTS_COUNT {
         isActiveLinkPlayer = 0;
@@ -1372,46 +1385,46 @@ pub unsafe fn RemoveObjectEventsOutsideView() {
             }
         }
         if isActiveLinkPlayer == 0 {
-            let objectEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[i]);
-            if (*objectEvent).active() != 0 && (*objectEvent).isPlayer() == 0 {
+            let objectEvent: &crate::global::Global<ObjectEvent> = crate::gl!(&gObjectEvents[i]);
+            if crate::gl!(objectEvent.active()) != 0 && crate::gl!(objectEvent.isPlayer()) == 0 {
                 RemoveObjectEventIfOutsideView(objectEvent);
             }
         }
     }
 }
-unsafe fn RemoveObjectEventIfOutsideView(objectEvent: *mut ObjectEvent) {
-    let left: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.x - 2;
-    let right: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.x + 17;
-    let top: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.y;
-    let bottom: i16 = (*crate::gl!(gSaveBlock1Ptr)).pos.y + 16;
-    if (*objectEvent).currentCoords.x >= left
-        && (*objectEvent).currentCoords.x <= right
-        && (*objectEvent).currentCoords.y >= top
-        && (*objectEvent).currentCoords.y <= bottom
+fn RemoveObjectEventIfOutsideView(objectEvent: &crate::global::Global<ObjectEvent>) {
+    let left: i16 = crate::gl!((crate::save_blocks::save1()).pos.x) - 2;
+    let right: i16 = crate::gl!((crate::save_blocks::save1()).pos.x) + 17;
+    let top: i16 = crate::gl!((crate::save_blocks::save1()).pos.y);
+    let bottom: i16 = crate::gl!((crate::save_blocks::save1()).pos.y) + 16;
+    if crate::gl!(objectEvent.currentCoords.x) >= left
+        && crate::gl!(objectEvent.currentCoords.x) <= right
+        && crate::gl!(objectEvent.currentCoords.y) >= top
+        && crate::gl!(objectEvent.currentCoords.y) <= bottom
     {
         return;
     }
-    if (*objectEvent).initialCoords.x >= left
-        && (*objectEvent).initialCoords.x <= right
-        && (*objectEvent).initialCoords.y >= top
-        && (*objectEvent).initialCoords.y <= bottom
+    if crate::gl!(objectEvent.initialCoords.x) >= left
+        && crate::gl!(objectEvent.initialCoords.x) <= right
+        && crate::gl!(objectEvent.initialCoords.y) >= top
+        && crate::gl!(objectEvent.initialCoords.y) <= bottom
     {
         return;
     }
     RemoveObjectEvent(objectEvent);
 }
-pub unsafe fn SpawnObjectEventsOnReturnToField(x: i16, y: i16) {
+pub fn SpawnObjectEventsOnReturnToField(x: i16, y: i16) {
     ClearPlayerAvatarInfo();
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0 {
+        if crate::gl!(gObjectEvents[i].active()) != 0 {
             SpawnObjectEventOnReturnToField(i, x, y);
         }
     }
     CreateReflectionEffectSprites();
 }
-unsafe fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
+fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
     let mut paletteSlot: u8 = 0;
-    let mut sprite: *mut Sprite = null_mut();
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
     let mut spriteTemplate: SpriteTemplate = zeroed();
     let mut spriteFrameImage: SpriteFrameImage = zeroed();
     for i in 0..4u8 {
@@ -1421,82 +1434,96 @@ unsafe fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
             return;
         }
     }
-    let objectEvent: *mut ObjectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
-    let mut subspriteTables: *mut SubspriteTable = null_mut();
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEvent).graphicsId);
-    spriteFrameImage.size = (*graphicsInfo).size;
+    let objectEvent: &crate::global::Global<ObjectEvent> =
+        crate::gl!(&gObjectEvents[objectEventId]);
+    let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
+    spriteFrameImage.size = crate::gl!(graphicsInfo.size);
     CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
-        (*objectEvent).graphicsId as u16,
-        (*objectEvent).movementType as u16,
-        &raw mut spriteTemplate,
-        &raw mut subspriteTables,
+        crate::gl!(objectEvent.graphicsId) as u16,
+        crate::gl!(objectEvent.movementType) as u16,
+        crate::global::lend(&mut spriteTemplate),
+        crate::global::Loan::of(&mut subspriteTables),
     );
-    spriteTemplate.images = &raw mut spriteFrameImage;
+    spriteTemplate.images = unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        crate::global::Rom::new(&raw mut spriteFrameImage)
+    };
     spriteTemplate.paletteTag = TAG_NONE;
-    paletteSlot = (*graphicsInfo).paletteSlot();
+    paletteSlot = crate::gl!(graphicsInfo.paletteSlot());
     if paletteSlot == PALSLOT_PLAYER {
         LoadPlayerObjectReflectionPalette(
-            (*graphicsInfo).paletteTag,
-            (*graphicsInfo).paletteSlot(),
+            crate::gl!(graphicsInfo.paletteTag),
+            crate::gl!(graphicsInfo.paletteSlot()),
         );
     } else if paletteSlot == PALSLOT_NPC_SPECIAL {
         LoadSpecialObjectReflectionPalette(
-            (*graphicsInfo).paletteTag,
-            (*graphicsInfo).paletteSlot(),
+            crate::gl!(graphicsInfo.paletteTag),
+            crate::gl!(graphicsInfo.paletteSlot()),
         );
     } else if paletteSlot >= 16 {
         paletteSlot -= 16;
-        _PatchObjectPalette((*graphicsInfo).paletteTag, paletteSlot);
+        _PatchObjectPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     }
     spriteTemplate.paletteTag = TAG_NONE;
-    let i: u8 = CreateSprite(&raw mut spriteTemplate, 0, 0, 0);
+    let i: u8 = CreateSprite(
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(&raw const spriteTemplate)
+        },
+        0,
+        0,
+        0,
+    );
     if i != MAX_SPRITES {
-        sprite = crate::gl!(&raw gSprites[i]);
+        sprite = crate::gl!(&gSprites[i]);
         GetMapCoordsFromSpritePos(
-            x + (*objectEvent).currentCoords.x,
-            y + (*objectEvent).currentCoords.y,
-            &raw mut (*sprite).x,
-            &raw mut (*sprite).y,
+            x + crate::gl!(objectEvent.currentCoords.x),
+            y + crate::gl!(objectEvent.currentCoords.y),
+            crate::global::Loan::to(crate::gl!(&sprite.x)),
+            crate::global::Loan::to(crate::gl!(&sprite.y)),
         );
-        (*sprite).centerToCornerVecX = -(((*graphicsInfo).width >> 1) as i8);
-        (*sprite).centerToCornerVecY = -(((*graphicsInfo).height >> 1) as i8);
-        (*sprite).x += 8;
-        (*sprite).y += 16 + (*sprite).centerToCornerVecY as i16;
-        (*sprite).images = (*graphicsInfo).images;
-        if (*objectEvent).movementType == MOVEMENT_TYPE_PLAYER {
+        crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
+        crate::gl!(sprite.centerToCornerVecY = -((crate::gl!(graphicsInfo.height) >> 1) as i8));
+        crate::gl!(sprite.x += 8);
+        crate::gl!(sprite.y += 16 + crate::gl!(sprite.centerToCornerVecY) as i16);
+        crate::gl!(sprite.images = crate::gl!(graphicsInfo.images).rom());
+        if crate::gl!(objectEvent.movementType) == MOVEMENT_TYPE_PLAYER {
             SetPlayerAvatarObjectEventIdAndObjectId(objectEventId, i);
-            (*objectEvent).warpArrowSpriteId = CreateWarpArrowSprite();
+            crate::gl!(objectEvent.warpArrowSpriteId = CreateWarpArrowSprite());
         }
         if !subspriteTables.is_null() {
             SetSubspriteTables(sprite, subspriteTables);
         }
-        (*sprite).oam.set_paletteNum(paletteSlot as u16);
-        (*sprite).set_coordOffsetEnabled(TRUE as u16);
-        (*sprite).data[sObjEventId] = objectEventId as i16;
-        (*objectEvent).spriteId = i;
-        if (*objectEvent).inanimate() == 0 && (*objectEvent).movementType != MOVEMENT_TYPE_PLAYER {
+        crate::gl!(sprite.oam.set_paletteNum(paletteSlot as u16));
+        crate::gl!(sprite.set_coordOffsetEnabled(TRUE as u16));
+        crate::gl!(sprite.data[sObjEventId] = objectEventId as i16);
+        crate::gl!(objectEvent.spriteId = i);
+        if crate::gl!(objectEvent.inanimate()) == 0
+            && crate::gl!(objectEvent.movementType) != MOVEMENT_TYPE_PLAYER
+        {
             StartSpriteAnim(
                 sprite,
-                GetFaceDirectionAnimNum((*objectEvent).facingDirection() as u8),
+                GetFaceDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
             );
         }
         ResetObjectEventFldEffData(objectEvent);
-        SetObjectSubpriorityByElevation((*objectEvent).previousElevation(), sprite, 1);
+        SetObjectSubpriorityByElevation(crate::gl!(objectEvent.previousElevation()), sprite, 1);
     }
 }
-unsafe fn ResetObjectEventFldEffData(objectEvent: *mut ObjectEvent) {
-    (*objectEvent).set_singleMovementActive(FALSE as u32);
-    (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-    (*objectEvent).set_hasShadow(FALSE as u32);
-    (*objectEvent).set_hasReflection(FALSE as u32);
-    (*objectEvent).set_inShortGrass(FALSE as u32);
-    (*objectEvent).set_inShallowFlowingWater(FALSE as u32);
-    (*objectEvent).set_inSandPile(FALSE as u32);
-    (*objectEvent).set_inHotSprings(FALSE as u32);
+fn ResetObjectEventFldEffData(objectEvent: &crate::global::Global<ObjectEvent>) {
+    crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+    crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+    crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+    crate::gl!(objectEvent.set_hasReflection(FALSE as u32));
+    crate::gl!(objectEvent.set_inShortGrass(FALSE as u32));
+    crate::gl!(objectEvent.set_inShallowFlowingWater(FALSE as u32));
+    crate::gl!(objectEvent.set_inSandPile(FALSE as u32));
+    crate::gl!(objectEvent.set_inHotSprings(FALSE as u32));
     ObjectEventClearHeldMovement(objectEvent);
 }
-unsafe fn SetPlayerAvatarObjectEventIdAndObjectId(objectEventId: u8, spriteId: u8) {
+fn SetPlayerAvatarObjectEventIdAndObjectId(objectEventId: u8, spriteId: u8) {
     crate::gl!(gPlayerAvatar.objectEventId = objectEventId);
     crate::gl!(gPlayerAvatar.spriteId = spriteId);
     crate::gl!(
@@ -1509,101 +1536,129 @@ unsafe fn SetPlayerAvatarObjectEventIdAndObjectId(objectEventId: u8, spriteId: u
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventSetGraphicsId(objectEvent: *mut ObjectEvent, graphicsId: u8) {
+pub fn ObjectEventSetGraphicsId(objectEvent: &crate::global::Global<ObjectEvent>, graphicsId: u8) {
     let mut paletteSlot: u8 = 0;
-    let graphicsInfo: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo(graphicsId);
-    let sprite: *mut Sprite = {
-        let gl_i4 = (*objectEvent).spriteId;
-        crate::gl!(&raw gSprites[gl_i4])
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(graphicsId)).r();
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i4 = crate::gl!(objectEvent.spriteId);
+        crate::gl!(&gSprites[gl_i4])
     };
-    paletteSlot = (*graphicsInfo).paletteSlot();
+    paletteSlot = crate::gl!(graphicsInfo.paletteSlot());
     if paletteSlot == PALSLOT_PLAYER {
-        PatchObjectPalette((*graphicsInfo).paletteTag, (*graphicsInfo).paletteSlot());
+        PatchObjectPalette(
+            crate::gl!(graphicsInfo.paletteTag),
+            crate::gl!(graphicsInfo.paletteSlot()),
+        );
     } else if paletteSlot == PALSLOT_NPC_SPECIAL {
         LoadSpecialObjectReflectionPalette(
-            (*graphicsInfo).paletteTag,
-            (*graphicsInfo).paletteSlot(),
+            crate::gl!(graphicsInfo.paletteTag),
+            crate::gl!(graphicsInfo.paletteSlot()),
         );
     } else if paletteSlot >= 16 {
         paletteSlot -= 16;
-        _PatchObjectPalette((*graphicsInfo).paletteTag, paletteSlot);
+        _PatchObjectPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     }
-    (*sprite).oam.set_shape((*(*graphicsInfo).oam).shape());
-    (*sprite).oam.set_size((*(*graphicsInfo).oam).size());
-    (*sprite).images = (*graphicsInfo).images;
-    (*sprite).anims = (*graphicsInfo).anims;
-    (*sprite).subspriteTables = (*graphicsInfo).subspriteTables;
-    (*sprite).oam.set_paletteNum(paletteSlot as u16);
-    (*objectEvent).set_inanimate((*graphicsInfo).inanimate() as u32);
-    (*objectEvent).graphicsId = graphicsId;
-    SetSpritePosToMapCoords(
-        (*objectEvent).currentCoords.x,
-        (*objectEvent).currentCoords.y,
-        &raw mut (*sprite).x,
-        &raw mut (*sprite).y,
+    crate::gl!(
+        sprite
+            .oam
+            .set_shape(crate::gl!((crate::gl!(graphicsInfo.oam).r()).shape()))
     );
-    (*sprite).centerToCornerVecX = -(((*graphicsInfo).width >> 1) as i8);
-    (*sprite).centerToCornerVecY = -(((*graphicsInfo).height >> 1) as i8);
-    (*sprite).x += 8;
-    (*sprite).y += 16 + (*sprite).centerToCornerVecY as i16;
-    if (*objectEvent).trackedByCamera() != 0 {
+    crate::gl!(
+        sprite
+            .oam
+            .set_size(crate::gl!((crate::gl!(graphicsInfo.oam).r()).size()))
+    );
+    crate::gl!(sprite.images = crate::gl!(graphicsInfo.images).rom());
+    crate::gl!(sprite.anims = crate::gl!(graphicsInfo.anims));
+    crate::gl!(sprite.subspriteTables = crate::gl!(graphicsInfo.subspriteTables).rom());
+    crate::gl!(sprite.oam.set_paletteNum(paletteSlot as u16));
+    crate::gl!(objectEvent.set_inanimate(crate::gl!(graphicsInfo.inanimate()) as u32));
+    crate::gl!(objectEvent.graphicsId = graphicsId);
+    SetSpritePosToMapCoords(
+        crate::gl!(objectEvent.currentCoords.x),
+        crate::gl!(objectEvent.currentCoords.y),
+        crate::global::Loan::to(crate::gl!(&sprite.x)),
+        crate::global::Loan::to(crate::gl!(&sprite.y)),
+    );
+    crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
+    crate::gl!(sprite.centerToCornerVecY = -((crate::gl!(graphicsInfo.height) >> 1) as i8));
+    crate::gl!(sprite.x += 8);
+    crate::gl!(sprite.y += 16 + crate::gl!(sprite.centerToCornerVecY) as i16);
+    if crate::gl!(objectEvent.trackedByCamera()) != 0 {
         CameraObjectReset();
     }
 }
-pub unsafe fn ObjectEventSetGraphicsIdByLocalIdAndMap(
+pub fn ObjectEventSetGraphicsIdByLocalIdAndMap(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
     graphicsId: u8,
 ) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        ObjectEventSetGraphicsId(crate::gl!(&raw gObjectEvents[objectEventId]), graphicsId);
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        ObjectEventSetGraphicsId(crate::gl!(&gObjectEvents[objectEventId]), graphicsId);
     }
 }
-pub unsafe fn ObjectEventTurn(objectEvent: *mut ObjectEvent, direction: u8) {
+pub fn ObjectEventTurn(objectEvent: &crate::global::Global<ObjectEvent>, direction: u8) {
     SetObjectEventDirection(objectEvent, direction);
-    if (*objectEvent).inanimate() == 0 {
+    if crate::gl!(objectEvent.inanimate()) == 0 {
         StartSpriteAnim(
             {
-                let gl_i5 = (*objectEvent).spriteId;
-                crate::gl!(&raw gSprites[gl_i5])
+                let gl_i5 = crate::gl!(objectEvent.spriteId);
+                crate::gl!(&gSprites[gl_i5])
             },
-            GetFaceDirectionAnimNum((*objectEvent).facingDirection() as u8),
+            GetFaceDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
         );
         SeekSpriteAnim(
             {
-                let gl_i6 = (*objectEvent).spriteId;
-                crate::gl!(&raw gSprites[gl_i6])
+                let gl_i6 = crate::gl!(objectEvent.spriteId);
+                crate::gl!(&gSprites[gl_i6])
             },
             0,
         );
     }
 }
-pub unsafe fn ObjectEventTurnByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8, direction: u8) {
+pub fn ObjectEventTurnByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8, direction: u8) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        ObjectEventTurn(crate::gl!(&raw gObjectEvents[objectEventId]), direction);
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        ObjectEventTurn(crate::gl!(&gObjectEvents[objectEventId]), direction);
     }
 }
-pub unsafe fn PlayerObjectTurn(playerAvatar: *mut PlayerAvatar, direction: u8) {
+pub fn PlayerObjectTurn(playerAvatar: &crate::global::Global<PlayerAvatar>, direction: u8) {
     ObjectEventTurn(
         {
-            let gl_i0 = (*playerAvatar).objectEventId;
-            crate::gl!(&raw gObjectEvents[gl_i0])
+            let gl_i0 = crate::gl!(playerAvatar.objectEventId);
+            crate::gl!(&gObjectEvents[gl_i0])
         },
         direction,
     );
 }
-unsafe fn SetBerryTreeGraphics(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn SetBerryTreeGraphics(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     let mut berryId: u8 = 0;
-    (*objectEvent).set_invisible(TRUE as u32);
-    (*sprite).set_invisible(TRUE as u16);
-    let mut berryStage: u8 = GetStageByBerryTreeId((*objectEvent).trainerRange_berryTreeId);
+    crate::gl!(objectEvent.set_invisible(TRUE as u32));
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    let mut berryStage: u8 =
+        GetStageByBerryTreeId(crate::gl!(objectEvent.trainerRange_berryTreeId));
     if berryStage != BERRY_STAGE_NO_BERRY {
-        (*objectEvent).set_invisible(FALSE as u32);
-        (*sprite).set_invisible(FALSE as u16);
-        berryId = GetBerryTypeByBerryTreeId((*objectEvent).trainerRange_berryTreeId) - 1;
+        crate::gl!(objectEvent.set_invisible(FALSE as u32));
+        crate::gl!(sprite.set_invisible(FALSE as u16));
+        berryId = GetBerryTypeByBerryTreeId(crate::gl!(objectEvent.trainerRange_berryTreeId)) - 1;
         berryStage -= 1;
         if berryId > 43 {
             berryId = 0;
@@ -1612,14 +1667,18 @@ unsafe fn SetBerryTreeGraphics(objectEvent: *mut ObjectEvent, sprite: *mut Sprit
             objectEvent,
             *gBerryTreeObjectEventGraphicsIdTablePointers[berryId].at(berryStage),
         );
-        (*sprite).images = gBerryTreePicTablePointers[berryId];
-        (*sprite)
-            .oam
-            .set_paletteNum(*gBerryTreePaletteSlotTablePointers[berryId].at(berryStage) as u16);
+        crate::gl!(sprite.images = gBerryTreePicTablePointers[berryId].rom());
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(*gBerryTreePaletteSlotTablePointers[berryId].at(berryStage) as u16)
+        );
         StartSpriteAnim(sprite, berryStage);
     }
 }
-pub unsafe fn GetObjectEventGraphicsInfo(mut graphicsId: u8) -> *mut ObjectEventGraphicsInfo {
+pub fn GetObjectEventGraphicsInfo(
+    mut graphicsId: u8,
+) -> crate::global::Link<ObjectEventGraphicsInfo> {
     let mut bard: u8 = 0;
     if graphicsId >= OBJ_EVENT_GFX_VARS {
         graphicsId = VarGetObjectEventGraphicsId(graphicsId - OBJ_EVENT_GFX_VARS);
@@ -1633,61 +1692,82 @@ pub unsafe fn GetObjectEventGraphicsInfo(mut graphicsId: u8) -> *mut ObjectEvent
     }
     gObjectEventGraphicsInfoPointers[graphicsId]
 }
-unsafe fn SetObjectEventDynamicGraphicsId(objectEvent: *mut ObjectEvent) {
-    if (*objectEvent).graphicsId >= OBJ_EVENT_GFX_VARS {
-        (*objectEvent).graphicsId =
-            VarGetObjectEventGraphicsId((*objectEvent).graphicsId - OBJ_EVENT_GFX_VARS);
+fn SetObjectEventDynamicGraphicsId(objectEvent: &crate::global::Global<ObjectEvent>) {
+    if crate::gl!(objectEvent.graphicsId) >= OBJ_EVENT_GFX_VARS {
+        crate::gl!(
+            objectEvent.graphicsId = VarGetObjectEventGraphicsId(
+                crate::gl!(objectEvent.graphicsId) - OBJ_EVENT_GFX_VARS
+            )
+        );
     }
 }
-pub unsafe fn SetObjectInvisibility(localId: u8, mapNum: u8, mapGroup: u8, invisible: u8) {
+pub fn SetObjectInvisibility(localId: u8, mapNum: u8, mapGroup: u8, invisible: u8) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        (*gObjectEvents.as_ptr())[objectEventId].set_invisible(invisible as u32);
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        crate::gl!(gObjectEvents[objectEventId].set_invisible(invisible as u32));
     }
 }
-pub unsafe fn ObjectEventGetLocalIdAndMap(
-    objectEvent: *mut ObjectEvent,
-    localId: *mut c_void,
-    mapNum: *mut c_void,
-    mapGroup: *mut c_void,
+pub fn ObjectEventGetLocalIdAndMap(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    localId: crate::global::Loan<'_, u8>,
+    mapNum: crate::global::Loan<'_, u8>,
+    mapGroup: crate::global::Loan<'_, u8>,
 ) {
-    *(localId as *mut u8) = (*objectEvent).localId;
-    *(mapNum as *mut u8) = (*objectEvent).mapNum;
-    *(mapGroup as *mut u8) = (*objectEvent).mapGroup;
+    *localId.cast::<u8>() = crate::gl!(objectEvent.localId);
+    *mapNum.cast::<u8>() = crate::gl!(objectEvent.mapNum);
+    *mapGroup.cast::<u8>() = crate::gl!(objectEvent.mapGroup);
 }
-pub unsafe fn AllowObjectAtPosTriggerGroundEffects(x: i16, y: i16) {
-    let mut objectEvent: *mut ObjectEvent = null_mut();
+pub fn AllowObjectAtPosTriggerGroundEffects(x: i16, y: i16) {
+    let mut objectEvent: &crate::global::Global<ObjectEvent> = crate::global::nothing();
     let objectEventId: u8 = GetObjectEventIdByXY(x, y);
     if objectEventId != OBJECT_EVENTS_COUNT {
-        objectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
-        (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
+        objectEvent = crate::gl!(&gObjectEvents[objectEventId]);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
     }
 }
-pub unsafe fn SetObjectSubpriority(localId: u8, mapNum: u8, mapGroup: u8, subpriority: u8) {
+pub fn SetObjectSubpriority(localId: u8, mapNum: u8, mapGroup: u8, subpriority: u8) {
     let mut objectEventId: u8 = 0;
-    let mut objectEvent: *mut ObjectEvent = null_mut();
-    let mut sprite: *mut Sprite = null_mut();
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        objectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
+    let mut objectEvent: &crate::global::Global<ObjectEvent> = crate::global::nothing();
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        objectEvent = crate::gl!(&gObjectEvents[objectEventId]);
         sprite = {
-            let gl_i7 = (*objectEvent).spriteId;
-            crate::gl!(&raw gSprites[gl_i7])
+            let gl_i7 = crate::gl!(objectEvent.spriteId);
+            crate::gl!(&gSprites[gl_i7])
         };
-        (*objectEvent).set_fixedPriority(TRUE as u32);
-        (*sprite).subpriority = subpriority;
+        crate::gl!(objectEvent.set_fixedPriority(TRUE as u32));
+        crate::gl!(sprite.subpriority = subpriority);
     }
 }
-pub unsafe fn ResetObjectSubpriority(localId: u8, mapNum: u8, mapGroup: u8) {
+pub fn ResetObjectSubpriority(localId: u8, mapNum: u8, mapGroup: u8) {
     let mut objectEventId: u8 = 0;
-    let mut objectEvent: *mut ObjectEvent = null_mut();
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        objectEvent = crate::gl!(&raw gObjectEvents[objectEventId]);
-        (*objectEvent).set_fixedPriority(FALSE as u32);
-        (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
+    let mut objectEvent: &crate::global::Global<ObjectEvent> = crate::global::nothing();
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        objectEvent = crate::gl!(&gObjectEvents[objectEventId]);
+        crate::gl!(objectEvent.set_fixedPriority(FALSE as u32));
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetObjectEventSpritePosByLocalIdAndMap(
+pub fn SetObjectEventSpritePosByLocalIdAndMap(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
@@ -1695,48 +1775,62 @@ pub unsafe fn SetObjectEventSpritePosByLocalIdAndMap(
     y: i16,
 ) {
     let mut objectEventId: u8 = 0;
-    let mut sprite: *mut Sprite = null_mut();
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
         sprite = {
             let gl_i8 = crate::gl!(gObjectEvents[objectEventId].spriteId);
-            crate::gl!(&raw gSprites[gl_i8])
+            crate::gl!(&gSprites[gl_i8])
         };
-        (*sprite).x2 = x;
-        (*sprite).y2 = y;
+        crate::gl!(sprite.x2 = x);
+        crate::gl!(sprite.y2 = y);
     }
 }
-pub unsafe fn FreeAndReserveObjectSpritePalettes() {
+pub fn FreeAndReserveObjectSpritePalettes() {
     FreeAllSpritePalettes();
     gReservedSpritePaletteCount.set(OBJ_PALSLOT_COUNT);
 }
-unsafe fn LoadObjectEventPalette(paletteTag: u16) {
+fn LoadObjectEventPalette(paletteTag: u16) {
     let i: u16 = FindObjectEventPaletteIndexByTag(paletteTag) as u16;
     if i != OBJ_EVENT_PAL_TAG_NONE {
-        LoadSpritePaletteIfTagExists((&raw const sObjectEventSpritePalettes[i]).cast_mut());
+        LoadSpritePaletteIfTagExists(
+            crate::global::Rom::of(&sObjectEventSpritePalettes[i])
+                .link()
+                .r(),
+        );
     }
 }
-unsafe fn LoadObjectEventPaletteSet(paletteTags: *mut u16) {
+fn LoadObjectEventPaletteSet(paletteTags: crate::global::Loan<'_, u16>) {
     let mut i: u8 = 0;
     while *paletteTags.at(i) != OBJ_EVENT_PAL_TAG_NONE {
         LoadObjectEventPalette(*paletteTags.at(i));
         i += 1;
     }
 }
-unsafe fn LoadSpritePaletteIfTagExists(spritePalette: *mut SpritePalette) -> u8 {
-    if IndexOfSpritePaletteTag((*spritePalette).tag) != 0xFF {
+fn LoadSpritePaletteIfTagExists(spritePalette: &crate::global::Global<SpritePalette>) -> u8 {
+    if IndexOfSpritePaletteTag(crate::gl!(spritePalette.tag)) != 0xFF {
         return 0xFF;
     }
-    LoadSpritePalette(spritePalette)
+    LoadSpritePalette(crate::global::Loan::to(spritePalette))
 }
-pub unsafe fn PatchObjectPalette(paletteTag: u16, paletteSlot: u8) {
+pub fn PatchObjectPalette(paletteTag: u16, paletteSlot: u8) {
     let paletteIndex: u8 = FindObjectEventPaletteIndexByTag(paletteTag);
     LoadPalette(
-        sObjectEventSpritePalettes[paletteIndex].data as *mut c_void,
+        sObjectEventSpritePalettes[paletteIndex].data.cast(),
         0x100 + paletteSlot as u16 * 16,
         32,
     );
 }
-pub unsafe fn PatchObjectPaletteRange(mut paletteTags: *mut u16, mut minSlot: u8, maxSlot: u8) {
+pub fn PatchObjectPaletteRange(
+    mut paletteTags: crate::global::Loan<'_, u16>,
+    mut minSlot: u8,
+    maxSlot: u8,
+) {
     while minSlot < maxSlot {
         PatchObjectPalette(*paletteTags, minSlot);
         paletteTags = paletteTags.at(1);
@@ -1753,7 +1847,7 @@ fn FindObjectEventPaletteIndexByTag(tag: u16) -> u8 {
     }
     0xFF
 }
-pub unsafe fn LoadPlayerObjectReflectionPalette(tag: u16, slot: u8) {
+pub fn LoadPlayerObjectReflectionPalette(tag: u16, slot: u8) {
     PatchObjectPalette(tag, slot);
     let mut i: u8 = 0;
     while sPlayerReflectionPaletteSets[i].tag != OBJ_EVENT_PAL_TAG_NONE {
@@ -1769,7 +1863,7 @@ pub unsafe fn LoadPlayerObjectReflectionPalette(tag: u16, slot: u8) {
         i += 1;
     }
 }
-pub unsafe fn LoadSpecialObjectReflectionPalette(tag: u16, slot: u8) {
+pub fn LoadSpecialObjectReflectionPalette(tag: u16, slot: u8) {
     sCurrentSpecialObjectPaletteTag.set(tag);
     PatchObjectPalette(tag, slot);
     let mut i: u8 = 0;
@@ -1786,51 +1880,55 @@ pub unsafe fn LoadSpecialObjectReflectionPalette(tag: u16, slot: u8) {
         i += 1;
     }
 }
-unsafe fn _PatchObjectPalette(tag: u16, slot: u8) {
+fn _PatchObjectPalette(tag: u16, slot: u8) {
     PatchObjectPalette(tag, slot);
 }
-unsafe fn IncrementObjectEventCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16) {
-    (*objectEvent).previousCoords.x = (*objectEvent).currentCoords.x;
-    (*objectEvent).previousCoords.y = (*objectEvent).currentCoords.y;
-    (*objectEvent).currentCoords.x += x;
-    (*objectEvent).currentCoords.y += y;
+fn IncrementObjectEventCoords(objectEvent: &crate::global::Global<ObjectEvent>, x: i16, y: i16) {
+    crate::gl!(objectEvent.previousCoords.x = crate::gl!(objectEvent.currentCoords.x));
+    crate::gl!(objectEvent.previousCoords.y = crate::gl!(objectEvent.currentCoords.y));
+    crate::gl!(objectEvent.currentCoords.x += x);
+    crate::gl!(objectEvent.currentCoords.y += y);
 }
-pub unsafe fn ShiftObjectEventCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16) {
-    (*objectEvent).previousCoords.x = (*objectEvent).currentCoords.x;
-    (*objectEvent).previousCoords.y = (*objectEvent).currentCoords.y;
-    (*objectEvent).currentCoords.x = x;
-    (*objectEvent).currentCoords.y = y;
+pub fn ShiftObjectEventCoords(objectEvent: &crate::global::Global<ObjectEvent>, x: i16, y: i16) {
+    crate::gl!(objectEvent.previousCoords.x = crate::gl!(objectEvent.currentCoords.x));
+    crate::gl!(objectEvent.previousCoords.y = crate::gl!(objectEvent.currentCoords.y));
+    crate::gl!(objectEvent.currentCoords.x = x);
+    crate::gl!(objectEvent.currentCoords.y = y);
 }
-unsafe fn SetObjectEventCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16) {
-    (*objectEvent).previousCoords.x = x;
-    (*objectEvent).previousCoords.y = y;
-    (*objectEvent).currentCoords.x = x;
-    (*objectEvent).currentCoords.y = y;
+fn SetObjectEventCoords(objectEvent: &crate::global::Global<ObjectEvent>, x: i16, y: i16) {
+    crate::gl!(objectEvent.previousCoords.x = x);
+    crate::gl!(objectEvent.previousCoords.y = y);
+    crate::gl!(objectEvent.currentCoords.x = x);
+    crate::gl!(objectEvent.currentCoords.y = y);
 }
-pub unsafe fn MoveObjectEventToMapCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16) {
-    let sprite: *mut Sprite = {
-        let gl_i9 = (*objectEvent).spriteId;
-        crate::gl!(&raw gSprites[gl_i9])
+pub fn MoveObjectEventToMapCoords(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    x: i16,
+    y: i16,
+) {
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i9 = crate::gl!(objectEvent.spriteId);
+        crate::gl!(&gSprites[gl_i9])
     };
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEvent).graphicsId);
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
     SetObjectEventCoords(objectEvent, x, y);
     SetSpritePosToMapCoords(
-        (*objectEvent).currentCoords.x,
-        (*objectEvent).currentCoords.y,
-        &raw mut (*sprite).x,
-        &raw mut (*sprite).y,
+        crate::gl!(objectEvent.currentCoords.x),
+        crate::gl!(objectEvent.currentCoords.y),
+        crate::global::Loan::to(crate::gl!(&sprite.x)),
+        crate::global::Loan::to(crate::gl!(&sprite.y)),
     );
-    (*sprite).centerToCornerVecX = -(((*graphicsInfo).width >> 1) as i8);
-    (*sprite).centerToCornerVecY = -(((*graphicsInfo).height >> 1) as i8);
-    (*sprite).x += 8;
-    (*sprite).y += 16 + (*sprite).centerToCornerVecY as i16;
+    crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
+    crate::gl!(sprite.centerToCornerVecY = -((crate::gl!(graphicsInfo.height) >> 1) as i8));
+    crate::gl!(sprite.x += 8);
+    crate::gl!(sprite.y += 16 + crate::gl!(sprite.centerToCornerVecY) as i16);
     ResetObjectEventFldEffData(objectEvent);
-    if (*objectEvent).trackedByCamera() != 0 {
+    if crate::gl!(objectEvent.trackedByCamera()) != 0 {
         CameraObjectReset();
     }
 }
-pub unsafe fn TryMoveObjectEventToMapCoords(
+pub fn TryMoveObjectEventToMapCoords(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
@@ -1838,27 +1936,33 @@ pub unsafe fn TryMoveObjectEventToMapCoords(
     mut y: i16,
 ) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
         x += MAP_OFFSET as i16;
         y += MAP_OFFSET as i16;
-        MoveObjectEventToMapCoords(crate::gl!(&raw gObjectEvents[objectEventId]), x, y);
+        MoveObjectEventToMapCoords(crate::gl!(&gObjectEvents[objectEventId]), x, y);
     }
 }
-pub unsafe fn ShiftStillObjectEventCoords(objectEvent: *mut ObjectEvent) {
+pub fn ShiftStillObjectEventCoords(objectEvent: &crate::global::Global<ObjectEvent>) {
     ShiftObjectEventCoords(
         objectEvent,
-        (*objectEvent).currentCoords.x,
-        (*objectEvent).currentCoords.y,
+        crate::gl!(objectEvent.currentCoords.x),
+        crate::gl!(objectEvent.currentCoords.y),
     );
 }
-pub unsafe fn UpdateObjectEventCoordsForCameraUpdate() {
+pub fn UpdateObjectEventCoordsForCameraUpdate() {
     let mut dx: i16 = 0;
     let mut dy: i16 = 0;
-    if (*gCamera.as_ptr()).active() != 0 {
+    if crate::gl!(gCamera.active()) != 0 {
         dx = crate::gl!(gCamera.x) as i16;
         dy = crate::gl!(gCamera.y) as i16;
         for i in 0..OBJECT_EVENTS_COUNT {
-            if (*gObjectEvents.as_ptr())[i].active() != 0 {
+            if crate::gl!(gObjectEvents[i].active()) != 0 {
                 crate::gl!(gObjectEvents[i].initialCoords.x -= dx);
                 crate::gl!(gObjectEvents[i].initialCoords.y -= dy);
                 crate::gl!(gObjectEvents[i].currentCoords.x -= dx);
@@ -1870,130 +1974,141 @@ pub unsafe fn UpdateObjectEventCoordsForCameraUpdate() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetObjectEventIdByPosition(x: u16, y: u16, elevation: u8) -> u8 {
+pub fn GetObjectEventIdByPosition(x: u16, y: u16, elevation: u8) -> u8 {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && crate::gl!(gObjectEvents[i].currentCoords.x) as i32 == x as i32
             && crate::gl!(gObjectEvents[i].currentCoords.y) as i32 == y as i32
-            && ObjectEventDoesElevationMatch(crate::gl!(&raw gObjectEvents[i]), elevation) != 0
+            && ObjectEventDoesElevationMatch(crate::gl!(&gObjectEvents[i]), elevation) != 0
         {
             return i;
         }
     }
     OBJECT_EVENTS_COUNT
 }
-unsafe fn ObjectEventDoesElevationMatch(objectEvent: *mut ObjectEvent, elevation: u8) -> u8 {
-    if (*objectEvent).currentElevation() != ELEVATION_TRANSITION
+fn ObjectEventDoesElevationMatch(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    elevation: u8,
+) -> u8 {
+    if crate::gl!(objectEvent.currentElevation()) != ELEVATION_TRANSITION
         && elevation != ELEVATION_TRANSITION
-        && (*objectEvent).currentElevation() != elevation
+        && crate::gl!(objectEvent.currentElevation()) != elevation
     {
         return FALSE;
     }
     TRUE
 }
-pub unsafe fn UpdateObjectEventsForCameraUpdate(x: i16, y: i16) {
+pub fn UpdateObjectEventsForCameraUpdate(x: i16, y: i16) {
     UpdateObjectEventCoordsForCameraUpdate();
     TrySpawnObjectEvents(x, y);
     RemoveObjectEventsOutsideView();
 }
-pub unsafe fn AddCameraObject(followSpriteId: u8) -> u8 {
-    let spriteId: u8 = CreateSprite((&raw const *sCameraSpriteTemplate).cast_mut(), 0, 0, 4);
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+pub fn AddCameraObject(followSpriteId: u8) -> u8 {
+    let spriteId: u8 = CreateSprite(crate::global::Rom::of(&*sCameraSpriteTemplate), 0, 0, 4);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     crate::gl!(gSprites[spriteId].data[0] = followSpriteId as i16);
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_CameraObject(sprite: *mut Sprite) {
-    let mut callbacks: CArray<Option<unsafe fn(*mut Sprite)>, 3> = zeroed();
+pub(crate) fn SpriteCB_CameraObject(sprite: crate::global::Ref<Sprite>) {
+    let mut callbacks: CArray<Option<fn(crate::global::Ref<Sprite>)>, 3> = zeroed();
     memcpy(
-        callbacks.as_mut_ptr() as *mut u8,
-        sCameraObjectFuncs.as_ptr().cast_mut() as *mut u8,
+        crate::global::Loan::items(&mut callbacks).cast(),
+        crate::global::Rom::of(&*sCameraObjectFuncs).link().cast(),
         12,
     );
-    callbacks[(*sprite).data[1]].unwrap_unchecked()(sprite);
+    callbacks[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(sprite);
 }
-pub(crate) unsafe fn CameraObject_Init(sprite: *mut Sprite) {
-    (*sprite).x = {
-        let gl_i10 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i10].x)
-    };
-    (*sprite).y = {
-        let gl_i11 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i11].y)
-    };
-    (*sprite).set_invisible(TRUE as u16);
-    (*sprite).data[1] = CAMERA_STATE_MOVE;
+pub(crate) fn CameraObject_Init(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.x = {
+            let gl_i10 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i10].x)
+        }
+    );
+    crate::gl!(
+        sprite.y = {
+            let gl_i11 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i11].y)
+        }
+    );
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    crate::gl!(sprite.data[1] = CAMERA_STATE_MOVE);
     CameraObject_UpdateMove(sprite);
 }
-pub(crate) unsafe fn CameraObject_UpdateMove(sprite: *mut Sprite) {
+pub(crate) fn CameraObject_UpdateMove(sprite: &crate::global::Global<Sprite>) {
     let x: i16 = {
-        let gl_i12 = (*sprite).data[0];
+        let gl_i12 = crate::gl!(sprite.data[0]);
         crate::gl!(gSprites[gl_i12].x)
     };
     let y: i16 = {
-        let gl_i13 = (*sprite).data[0];
+        let gl_i13 = crate::gl!(sprite.data[0]);
         crate::gl!(gSprites[gl_i13].y)
     };
-    (*sprite).data[2] = x - (*sprite).x;
-    (*sprite).data[3] = y - (*sprite).y;
-    (*sprite).x = x;
-    (*sprite).y = y;
+    crate::gl!(sprite.data[2] = x - crate::gl!(sprite.x));
+    crate::gl!(sprite.data[3] = y - crate::gl!(sprite.y));
+    crate::gl!(sprite.x = x);
+    crate::gl!(sprite.y = y);
 }
-pub(crate) unsafe fn CameraObject_UpdateFrozen(sprite: *mut Sprite) {
-    (*sprite).x = {
-        let gl_i14 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i14].x)
-    };
-    (*sprite).y = {
-        let gl_i15 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i15].y)
-    };
-    (*sprite).data[2] = 0;
-    (*sprite).data[3] = 0;
+pub(crate) fn CameraObject_UpdateFrozen(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.x = {
+            let gl_i14 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i14].x)
+        }
+    );
+    crate::gl!(
+        sprite.y = {
+            let gl_i15 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i15].y)
+        }
+    );
+    crate::gl!(sprite.data[2] = 0);
+    crate::gl!(sprite.data[3] = 0);
 }
-unsafe fn FindCameraSprite() -> *mut Sprite {
+fn FindCameraSprite() -> crate::global::Link<Sprite> {
     for i in 0..MAX_SPRITES {
-        if (*gSprites.as_ptr())[i].inUse() != 0
+        if crate::gl!(gSprites[i].inUse()) != 0
             && crate::gl!(gSprites[i].callback)
-                == Some(SpriteCB_CameraObject as unsafe fn(*mut Sprite))
+                == Some(SpriteCB_CameraObject as fn(crate::global::Ref<Sprite>))
         {
-            return crate::gl!(&raw gSprites[i]);
+            return crate::global::Loan::to(crate::gl!(&gSprites[i]));
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn CameraObjectReset() {
-    let camera: *mut Sprite = FindCameraSprite();
+pub fn CameraObjectReset() {
+    let mut camera: crate::global::Loan<'_, Sprite> = FindCameraSprite();
     if !camera.is_null() {
         (*camera).data[1] = CAMERA_STATE_INIT;
-        (*camera).callback.unwrap_unchecked()(camera);
+        (*camera).callback.unwrap_or_else(|| crate::c::missing())(camera.r());
     }
 }
-pub unsafe fn CameraObjectSetFollowedSpriteId(spriteId: u8) {
-    let camera: *mut Sprite = FindCameraSprite();
+pub fn CameraObjectSetFollowedSpriteId(spriteId: u8) {
+    let mut camera: crate::global::Loan<'_, Sprite> = FindCameraSprite();
     if !camera.is_null() {
         (*camera).data[0] = spriteId as i16;
         CameraObjectReset();
     }
 }
-unsafe fn CameraObjectGetFollowedSpriteId() -> u8 {
-    let camera: *mut Sprite = FindCameraSprite();
+fn CameraObjectGetFollowedSpriteId() -> u8 {
+    let camera: crate::global::Loan<'_, Sprite> = FindCameraSprite();
     if camera.is_null() {
         return MAX_SPRITES;
     }
     (*camera).data[0] as u8
 }
-pub unsafe fn CameraObjectFreeze() {
-    let camera: *mut Sprite = FindCameraSprite();
+pub fn CameraObjectFreeze() {
+    let mut camera: crate::global::Loan<'_, Sprite> = FindCameraSprite();
     if camera.is_null() {
         return;
     }
     (*camera).data[1] = CAMERA_STATE_FROZEN;
 }
-pub unsafe fn CopySprite(sprite: *mut Sprite, x: i16, y: i16, subpriority: u8) -> u8 {
+pub fn CopySprite(sprite: &crate::global::Global<Sprite>, x: i16, y: i16, subpriority: u8) -> u8 {
     let mut i: u8 = 0;
     while i < MAX_SPRITES {
-        if (*gSprites.as_ptr())[i].inUse() == 0 {
-            crate::gl!(gSprites[i] = *sprite);
+        if crate::gl!(gSprites[i].inUse()) == 0 {
+            crate::gl!(gSprites[i] = sprite.get());
             crate::gl!(gSprites[i].x = x);
             crate::gl!(gSprites[i].y = y);
             crate::gl!(gSprites[i].subpriority = subpriority);
@@ -2003,11 +2118,16 @@ pub unsafe fn CopySprite(sprite: *mut Sprite, x: i16, y: i16, subpriority: u8) -
     }
     i
 }
-pub unsafe fn CreateCopySpriteAt(sprite: *mut Sprite, x: i16, y: i16, subpriority: u8) -> u8 {
+pub fn CreateCopySpriteAt(
+    sprite: &crate::global::Global<Sprite>,
+    x: i16,
+    y: i16,
+    subpriority: u8,
+) -> u8 {
     let mut i: i16 = 63;
     while i > -1 {
-        if (*gSprites.as_ptr())[i].inUse() == 0 {
-            crate::gl!(gSprites[i] = *sprite);
+        if crate::gl!(gSprites[i].inUse()) == 0 {
+            crate::gl!(gSprites[i] = sprite.get());
             crate::gl!(gSprites[i].x = x);
             crate::gl!(gSprites[i].y = y);
             crate::gl!(gSprites[i].subpriority = subpriority);
@@ -2017,47 +2137,55 @@ pub unsafe fn CreateCopySpriteAt(sprite: *mut Sprite, x: i16, y: i16, subpriorit
     }
     MAX_SPRITES
 }
-pub unsafe fn SetObjectEventDirection(objectEvent: *mut ObjectEvent, direction: u8) {
+pub fn SetObjectEventDirection(objectEvent: &crate::global::Global<ObjectEvent>, direction: u8) {
     let mut d2: i8 = 0;
-    (*objectEvent).previousMovementDirection = (*objectEvent).facingDirection() as u8;
-    if (*objectEvent).facingDirectionLocked() == 0 {
+    crate::gl!(
+        objectEvent.previousMovementDirection = crate::gl!(objectEvent.facingDirection()) as u8
+    );
+    if crate::gl!(objectEvent.facingDirectionLocked()) == 0 {
         d2 = direction as i8;
-        (*objectEvent).set_facingDirection(d2 as u16);
+        crate::gl!(objectEvent.set_facingDirection(d2 as u16));
     }
-    (*objectEvent).set_movementDirection(direction as u16);
+    crate::gl!(objectEvent.set_movementDirection(direction as u16));
 }
-unsafe fn GetObjectEventScriptPointerByLocalIdAndMap(
+fn GetObjectEventScriptPointerByLocalIdAndMap(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
-) -> *mut u8 {
+) -> crate::global::Link<u8> {
     (*GetObjectEventTemplateByLocalIdAndMap(localId, mapNum, mapGroup)).script
 }
-pub unsafe fn GetObjectEventScriptPointerByObjectEventId(objectEventId: u8) -> *mut u8 {
+pub fn GetObjectEventScriptPointerByObjectEventId(objectEventId: u8) -> crate::global::Link<u8> {
     GetObjectEventScriptPointerByLocalIdAndMap(
         crate::gl!(gObjectEvents[objectEventId].localId),
         crate::gl!(gObjectEvents[objectEventId].mapNum),
         crate::gl!(gObjectEvents[objectEventId].mapGroup),
     )
 }
-unsafe fn GetObjectEventFlagIdByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) -> u16 {
-    let obj: *mut ObjectEventTemplate =
+fn GetObjectEventFlagIdByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) -> u16 {
+    let obj: crate::global::Loan<'_, ObjectEventTemplate> =
         GetObjectEventTemplateByLocalIdAndMap(localId, mapNum, mapGroup);
     if obj.is_null() {
         return 0;
     }
     (*obj).flagId
 }
-unsafe fn GetObjectEventFlagIdByObjectEventId(objectEventId: u8) -> u16 {
+fn GetObjectEventFlagIdByObjectEventId(objectEventId: u8) -> u16 {
     GetObjectEventFlagIdByLocalIdAndMap(
         crate::gl!(gObjectEvents[objectEventId].localId),
         crate::gl!(gObjectEvents[objectEventId].mapNum),
         crate::gl!(gObjectEvents[objectEventId].mapGroup),
     )
 }
-unsafe fn GetObjectTrainerTypeByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
+fn GetObjectTrainerTypeByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) != 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) != 0
+    {
         return 0xFF;
     }
     crate::gl!(gObjectEvents[objectEventId].trainerType)
@@ -2065,128 +2193,147 @@ unsafe fn GetObjectTrainerTypeByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup:
 fn GetObjectTrainerTypeByObjectEventId(objectEventId: u8) -> u8 {
     crate::gl!(gObjectEvents[objectEventId].trainerType)
 }
-pub unsafe fn GetObjectEventBerryTreeIdByLocalIdAndMap(
-    localId: u8,
-    mapNum: u8,
-    mapGroup: u8,
-) -> u8 {
+pub fn GetObjectEventBerryTreeIdByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) != 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) != 0
+    {
         return 0xFF;
     }
     crate::gl!(gObjectEvents[objectEventId].trainerRange_berryTreeId)
 }
-pub unsafe fn GetObjectEventBerryTreeId(objectEventId: u8) -> u8 {
+pub fn GetObjectEventBerryTreeId(objectEventId: u8) -> u8 {
     crate::gl!(gObjectEvents[objectEventId].trainerRange_berryTreeId)
 }
-unsafe fn GetObjectEventTemplateByLocalIdAndMap(
+fn GetObjectEventTemplateByLocalIdAndMap(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
-) -> *mut ObjectEventTemplate {
-    let mut templates: *mut ObjectEventTemplate = null_mut();
-    let mut mapHeader: *mut MapHeader = null_mut();
+) -> crate::global::Link<ObjectEventTemplate> {
+    let mut templates: &crate::global::Global<ObjectEventTemplate> = crate::global::nothing();
+    let mut mapHeader: &crate::global::Global<MapHeader> = crate::global::nothing();
     let mut count: u8 = 0;
-    if (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as i32 == mapNum as i32
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as i32 == mapGroup as i32
+    if crate::gl!((crate::save_blocks::save1()).location.mapNum) as i32 == mapNum as i32
+        && crate::gl!((crate::save_blocks::save1()).location.mapGroup) as i32 == mapGroup as i32
     {
-        templates = (*crate::gl!(gSaveBlock1Ptr))
-            .objectEventTemplates
-            .as_mut_ptr();
-        count = (*crate::gl!(gMapHeader.events)).objectEventCount;
+        templates = crate::gl!(&(crate::save_blocks::save1()).objectEventTemplates[0]);
+        count = crate::gl!((crate::gl!(gMapHeader.events).r()).objectEventCount);
     } else {
-        mapHeader = Overworld_GetMapHeaderByGroupAndId(mapGroup as u16, mapNum as u16);
-        templates = (*(*mapHeader).events).objectEvents;
-        count = (*(*mapHeader).events).objectEventCount;
+        mapHeader = (Overworld_GetMapHeaderByGroupAndId(mapGroup as u16, mapNum as u16)).r();
+        templates = crate::gl!((crate::gl!(mapHeader.events).r()).objectEvents).r();
+        count = crate::gl!((crate::gl!(mapHeader.events).r()).objectEventCount);
     }
-    FindObjectEventTemplateByLocalId(localId, templates, count)
+    FindObjectEventTemplateByLocalId(localId, crate::global::Loan::to(templates), count)
 }
-unsafe fn FindObjectEventTemplateByLocalId(
+fn FindObjectEventTemplateByLocalId(
     localId: u8,
-    templates: *mut ObjectEventTemplate,
+    templates: crate::global::Link<ObjectEventTemplate>,
     count: u8,
-) -> *mut ObjectEventTemplate {
+) -> crate::global::Link<ObjectEventTemplate> {
     for i in 0..count {
         if (*templates.at(i)).localId == localId {
             return templates.at(i);
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn GetBaseTemplateForObjectEvent(
-    objectEvent: *mut ObjectEvent,
-) -> *mut ObjectEventTemplate {
-    if (*objectEvent).mapNum as i32 != (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as i32
-        || (*objectEvent).mapGroup as i32 != (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as i32
+pub fn GetBaseTemplateForObjectEvent(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+) -> crate::global::Link<ObjectEventTemplate> {
+    if crate::gl!(objectEvent.mapNum) as i32
+        != crate::gl!((crate::save_blocks::save1()).location.mapNum) as i32
+        || crate::gl!(objectEvent.mapGroup) as i32
+            != crate::gl!((crate::save_blocks::save1()).location.mapGroup) as i32
     {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     for i in 0..OBJECT_EVENT_TEMPLATES_COUNT {
-        if (*objectEvent).localId == (*crate::gl!(gSaveBlock1Ptr)).objectEventTemplates[i].localId {
-            return &raw mut (*crate::gl!(gSaveBlock1Ptr)).objectEventTemplates[i];
+        if crate::gl!(objectEvent.localId)
+            == crate::gl!((crate::save_blocks::save1()).objectEventTemplates[i].localId)
+        {
+            return crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).objectEventTemplates[i]
+            ));
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn OverrideTemplateCoordsForObjectEvent(objectEvent: *mut ObjectEvent) {
-    let objectEventTemplate: *mut ObjectEventTemplate = GetBaseTemplateForObjectEvent(objectEvent);
+pub fn OverrideTemplateCoordsForObjectEvent(objectEvent: &crate::global::Global<ObjectEvent>) {
+    let mut objectEventTemplate: crate::global::Loan<'_, ObjectEventTemplate> =
+        GetBaseTemplateForObjectEvent(objectEvent);
     if !objectEventTemplate.is_null() {
-        (*objectEventTemplate).x = (*objectEvent).currentCoords.x - MAP_OFFSET as i16;
-        (*objectEventTemplate).y = (*objectEvent).currentCoords.y - MAP_OFFSET as i16;
+        (*objectEventTemplate).x = crate::gl!(objectEvent.currentCoords.x) - MAP_OFFSET as i16;
+        (*objectEventTemplate).y = crate::gl!(objectEvent.currentCoords.y) - MAP_OFFSET as i16;
     }
 }
-unsafe fn OverrideObjectEventTemplateScript(objectEvent: *mut ObjectEvent, script: *mut u8) {
-    let objectEventTemplate: *mut ObjectEventTemplate = GetBaseTemplateForObjectEvent(objectEvent);
+fn OverrideObjectEventTemplateScript(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    script: crate::global::Link<u8>,
+) {
+    let mut objectEventTemplate: crate::global::Loan<'_, ObjectEventTemplate> =
+        GetBaseTemplateForObjectEvent(objectEvent);
     if !objectEventTemplate.is_null() {
         (*objectEventTemplate).script = script;
     }
 }
-pub unsafe fn TryOverrideTemplateCoordsForObjectEvent(
-    objectEvent: *mut ObjectEvent,
+pub fn TryOverrideTemplateCoordsForObjectEvent(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     movementType: u8,
 ) {
-    let objectEventTemplate: *mut ObjectEventTemplate = GetBaseTemplateForObjectEvent(objectEvent);
+    let mut objectEventTemplate: crate::global::Loan<'_, ObjectEventTemplate> =
+        GetBaseTemplateForObjectEvent(objectEvent);
     if !objectEventTemplate.is_null() {
         (*objectEventTemplate).movementType = movementType;
     }
 }
-pub unsafe fn TryOverrideObjectEventTemplateCoords(localId: u8, mapNum: u8, mapGroup: u8) {
+pub fn TryOverrideObjectEventTemplateCoords(localId: u8, mapNum: u8, mapGroup: u8) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
-        OverrideTemplateCoordsForObjectEvent(crate::gl!(&raw gObjectEvents[objectEventId]));
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
+        OverrideTemplateCoordsForObjectEvent(crate::gl!(&gObjectEvents[objectEventId]));
     }
 }
-pub unsafe fn OverrideSecretBaseDecorationSpriteScript(
+pub fn OverrideSecretBaseDecorationSpriteScript(
     localId: u8,
     mapNum: u8,
     mapGroup: u8,
     decorationCategory: u8,
 ) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
         match decorationCategory {
             DECORCAT_DOLL => {
                 OverrideObjectEventTemplateScript(
-                    crate::gl!(&raw gObjectEvents[objectEventId]),
-                    (*crate::asmdata::SecretBase_EventScript_DollInteract.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::gl!(&gObjectEvents[objectEventId]),
+                    crate::label!(SecretBase_EventScript_DollInteract).link(),
                 );
             }
             DECORCAT_CUSHION => {
                 OverrideObjectEventTemplateScript(
-                    crate::gl!(&raw gObjectEvents[objectEventId]),
-                    (*crate::asmdata::SecretBase_EventScript_CushionInteract
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::gl!(&gObjectEvents[objectEventId]),
+                    crate::label!(SecretBase_EventScript_CushionInteract).link(),
                 );
             }
             _ => {}
         }
     }
 }
-pub unsafe fn InitObjectEventPalettes(reflectionType: u8) {
+pub fn InitObjectEventPalettes(reflectionType: u8) {
     FreeAndReserveObjectSpritePalettes();
     sCurrentSpecialObjectPaletteTag.set(OBJ_EVENT_PAL_TAG_NONE);
     sCurrentReflectionType.set(reflectionType);
@@ -2205,7 +2352,7 @@ pub unsafe fn InitObjectEventPalettes(reflectionType: u8) {
         );
     }
 }
-pub unsafe fn GetObjectPaletteTag(palSlot: u8) -> u16 {
+pub fn GetObjectPaletteTag(palSlot: u8) -> u16 {
     if palSlot < PALSLOT_NPC_SPECIAL {
         return *sObjectPaletteTagSets[sCurrentReflectionType.get()].at(palSlot);
     }
@@ -2220,135 +2367,140 @@ pub unsafe fn GetObjectPaletteTag(palSlot: u8) -> u16 {
     }
     OBJ_EVENT_PAL_TAG_NONE
 }
-pub unsafe fn MovementType_None(sprite: *mut Sprite) {
+pub fn MovementType_None(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i1 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i1])
+            let gl_i1 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i1])
         },
         sprite,
         Some(MovementType_None_callback),
     );
 }
-pub(crate) fn MovementType_None_callback(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+pub(crate) fn MovementType_None_callback(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     0
 }
-pub unsafe fn MovementType_WanderAround(sprite: *mut Sprite) {
+pub fn MovementType_WanderAround(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i2 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i2])
+            let gl_i2 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i2])
         },
         sprite,
         Some(MovementType_WanderAround_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WanderAround_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WanderAround_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WanderAround[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WanderAround[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WanderAround_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WanderAround_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_WanderAround_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) == 0 {
         return FALSE;
     }
     SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-    (*sprite).data[sTypeFuncId] = 3;
+    crate::gl!(sprite.data[sTypeFuncId] = 3);
     TRUE
 }
-pub unsafe fn MovementType_WanderAround_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_WanderAround_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step4(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gStandardDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gStandardDirections, 4);
     let chosenDirection: u8 = directions[Random() as i32 & 3];
-    SetObjectEventDirection(objectEvent, chosenDirection);
-    (*sprite).data[sTypeFuncId] = 5;
+    SetObjectEventDirection(objectEvent.r(), chosenDirection);
+    crate::gl!(sprite.data[sTypeFuncId] = 5);
     if GetCollisionInDirection(objectEvent, chosenDirection) != 0 {
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     TRUE
 }
-pub unsafe fn MovementType_WanderAround_Step5(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step5(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkNormalMovementAction((*objectEvent).movementDirection() as u32),
+        GetWalkNormalMovementAction(crate::gl!(objectEvent.movementDirection()) as u32),
     );
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 6;
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 6);
     TRUE
 }
-pub unsafe fn MovementType_WanderAround_Step6(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderAround_Step6(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
-pub unsafe fn ObjectEventIsTrainerAndCloseToPlayer(objectEvent: *mut ObjectEvent) -> u8 {
+pub fn ObjectEventIsTrainerAndCloseToPlayer(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+) -> u8 {
     let mut playerX: i16 = 0;
     let mut playerY: i16 = 0;
     if TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH) == 0 {
         return FALSE;
     }
-    if (*objectEvent).trainerType != TRAINER_TYPE_NORMAL
-        && (*objectEvent).trainerType != TRAINER_TYPE_BURIED
+    if crate::gl!(objectEvent.trainerType) != TRAINER_TYPE_NORMAL
+        && crate::gl!(objectEvent.trainerType) != TRAINER_TYPE_BURIED
     {
         return FALSE;
     }
-    PlayerGetDestCoords(&raw mut playerX, &raw mut playerY);
-    let objX: i16 = (*objectEvent).currentCoords.x;
-    let objY: i16 = (*objectEvent).currentCoords.y;
-    let minX: i16 = objX - (*objectEvent).trainerRange_berryTreeId as i16;
-    let minY: i16 = objY - (*objectEvent).trainerRange_berryTreeId as i16;
-    let maxX: i16 = objX + (*objectEvent).trainerRange_berryTreeId as i16;
-    let maxY: i16 = objY + (*objectEvent).trainerRange_berryTreeId as i16;
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut playerX),
+        crate::global::Loan::of(&mut playerY),
+    );
+    let objX: i16 = crate::gl!(objectEvent.currentCoords.x);
+    let objY: i16 = crate::gl!(objectEvent.currentCoords.y);
+    let minX: i16 = objX - crate::gl!(objectEvent.trainerRange_berryTreeId) as i16;
+    let minY: i16 = objY - crate::gl!(objectEvent.trainerRange_berryTreeId) as i16;
+    let maxX: i16 = objX + crate::gl!(objectEvent.trainerRange_berryTreeId) as i16;
+    let maxY: i16 = objY + crate::gl!(objectEvent.trainerRange_berryTreeId) as i16;
     if minX > playerX || maxX < playerX || minY > playerY || maxY < playerY {
         return FALSE;
     }
@@ -2471,8 +2623,8 @@ pub fn GetLimitedVectorDirection_SouthWestEast(dx: i16, dy: i16, absdx: i16, abs
     }
     direction
 }
-pub unsafe fn TryGetTrainerEncounterDirection(
-    objectEvent: *mut ObjectEvent,
+pub fn TryGetTrainerEncounterDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     movementType: u8,
 ) -> u8 {
     let mut dx: i16 = 0;
@@ -2480,9 +2632,12 @@ pub unsafe fn TryGetTrainerEncounterDirection(
     if ObjectEventIsTrainerAndCloseToPlayer(objectEvent) == 0 {
         return DIR_NONE;
     }
-    PlayerGetDestCoords(&raw mut dx, &raw mut dy);
-    dx -= (*objectEvent).currentCoords.x;
-    dy -= (*objectEvent).currentCoords.y;
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut dx),
+        crate::global::Loan::of(&mut dy),
+    );
+    dx -= crate::gl!(objectEvent.currentCoords.x);
+    dy -= crate::gl!(objectEvent.currentCoords.y);
     let mut absdx: i16 = dx;
     let mut absdy: i16 = dy;
     if absdx < 0 {
@@ -2491,1359 +2646,1316 @@ pub unsafe fn TryGetTrainerEncounterDirection(
     if absdy < 0 {
         absdy = -absdy;
     }
-    gGetVectorDirectionFuncs[movementType].unwrap_unchecked()(dx, dy, absdx, absdy)
+    gGetVectorDirectionFuncs[movementType].unwrap_or_else(|| crate::c::missing())(
+        dx, dy, absdx, absdy,
+    )
 }
-pub unsafe fn MovementType_LookAround(sprite: *mut Sprite) {
+pub fn MovementType_LookAround(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i3 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i3])
+            let gl_i3 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i3])
         },
         sprite,
         Some(MovementType_LookAround_callback),
     );
 }
-pub(crate) unsafe fn MovementType_LookAround_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_LookAround_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_LookAround[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_LookAround[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(
+        objectEvent,
+        sprite,
+    )
 }
-pub unsafe fn MovementType_LookAround_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_LookAround_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_LookAround_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_LookAround_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_LookAround_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_LookAround_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_LookAround_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_LookAround_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_LookAround_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_LookAround_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gStandardDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gStandardDirections, 4);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_ANY);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 3];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown(sprite: *mut Sprite) {
+pub fn MovementType_WanderUpAndDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i4 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i4])
+            let gl_i4 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i4])
         },
         sprite,
         Some(MovementType_WanderUpAndDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WanderUpAndDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WanderUpAndDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WanderUpAndDown[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WanderUpAndDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) == 0 {
         return FALSE;
     }
     SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-    (*sprite).data[sTypeFuncId] = 3;
+    crate::gl!(sprite.data[sTypeFuncId] = 3);
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step4(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpAndDownDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gUpAndDownDirections, 2);
     let direction: u8 = directions[Random() as i32 & 1];
-    SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 5;
+    SetObjectEventDirection(objectEvent.r(), direction);
+    crate::gl!(sprite.data[sTypeFuncId] = 5);
     if GetCollisionInDirection(objectEvent, direction) != 0 {
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step5(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step5(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkNormalMovementAction((*objectEvent).movementDirection() as u32),
+        GetWalkNormalMovementAction(crate::gl!(objectEvent.movementDirection()) as u32),
     );
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 6;
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 6);
     TRUE
 }
-pub unsafe fn MovementType_WanderUpAndDown_Step6(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderUpAndDown_Step6(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
-pub unsafe fn MovementType_WanderLeftAndRight(sprite: *mut Sprite) {
+pub fn MovementType_WanderLeftAndRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i5 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i5])
+            let gl_i5 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i5])
         },
         sprite,
         Some(MovementType_WanderLeftAndRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WanderLeftAndRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WanderLeftAndRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WanderLeftAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WanderLeftAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) == 0 {
         return FALSE;
     }
     SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-    (*sprite).data[sTypeFuncId] = 3;
+    crate::gl!(sprite.data[sTypeFuncId] = 3);
     TRUE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step4(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftAndRightDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gLeftAndRightDirections, 2);
     let direction: u8 = directions[Random() as i32 & 1];
-    SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 5;
+    SetObjectEventDirection(objectEvent.r(), direction);
+    crate::gl!(sprite.data[sTypeFuncId] = 5);
     if GetCollisionInDirection(objectEvent, direction) != 0 {
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     TRUE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step5(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step5(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkNormalMovementAction((*objectEvent).movementDirection() as u32),
+        GetWalkNormalMovementAction(crate::gl!(objectEvent.movementDirection()) as u32),
     );
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 6;
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 6);
     TRUE
 }
-pub unsafe fn MovementType_WanderLeftAndRight_Step6(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WanderLeftAndRight_Step6(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDirection(sprite: *mut Sprite) {
+pub fn MovementType_FaceDirection(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i6 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i6])
+            let gl_i6 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i6])
         },
         sprite,
         Some(MovementType_FaceDirection_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDirection_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDirection_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDirection[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDirection[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDirection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDirection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDirection_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDirection_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 2;
+        crate::gl!(sprite.data[sTypeFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDirection_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDirection_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_singleMovementActive(FALSE as u32);
+    crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
     FALSE
 }
-pub unsafe fn MovementType_BerryTreeGrowth(sprite: *mut Sprite) {
-    let objectEvent: *mut ObjectEvent = {
-        let gl_i7 = (*sprite).data[sObjEventId];
-        crate::gl!(&raw gObjectEvents[gl_i7])
+pub fn MovementType_BerryTreeGrowth(sprite: crate::global::Ref<Sprite>) {
+    let objectEvent: &crate::global::Global<ObjectEvent> = {
+        let gl_i7 = crate::gl!(sprite.data[sObjEventId]);
+        crate::gl!(&gObjectEvents[gl_i7])
     };
-    if (*sprite).data[sBerryTreeFlags] as i32 & BERRY_FLAG_SET_GFX == 0 {
+    if crate::gl!(sprite.data[sBerryTreeFlags]) as i32 & BERRY_FLAG_SET_GFX == 0 {
         SetBerryTreeGraphics(objectEvent, sprite);
-        (*sprite).data[sBerryTreeFlags] |= BERRY_FLAG_SET_GFX as i16;
+        crate::gl!(sprite.data[sBerryTreeFlags] |= BERRY_FLAG_SET_GFX as i16);
     }
     UpdateObjectEventCurrentMovement(objectEvent, sprite, Some(ObjectEventCB2_BerryTree));
 }
-pub(crate) unsafe fn ObjectEventCB2_BerryTree(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn ObjectEventCB2_BerryTree(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_BerryTreeGrowth[(*sprite).data[sTypeFuncId]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_BerryTreeGrowth[crate::gl!(sprite.data[sTypeFuncId])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_BerryTreeGrowth_Normal(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_BerryTreeGrowth_Normal(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*objectEvent).set_invisible(TRUE as u32);
-    (*sprite).set_invisible(TRUE as u16);
-    let mut berryStage: u8 = GetStageByBerryTreeId((*objectEvent).trainerRange_berryTreeId);
+    crate::gl!(objectEvent.set_invisible(TRUE as u32));
+    crate::gl!(sprite.set_invisible(TRUE as u16));
+    let mut berryStage: u8 =
+        GetStageByBerryTreeId(crate::gl!(objectEvent.trainerRange_berryTreeId));
     if berryStage == BERRY_STAGE_NO_BERRY {
-        if (*sprite).data[sBerryTreeFlags] as i32 & 4 == 0 && (*sprite).animNum == 4 {
-            crate::gl!(gFieldEffectArguments[0] = (*objectEvent).currentCoords.x as i32);
-            crate::gl!(gFieldEffectArguments[1] = (*objectEvent).currentCoords.y as i32);
-            crate::gl!(gFieldEffectArguments[2] = (*sprite).subpriority as i32 - 1);
-            crate::gl!(gFieldEffectArguments[3] = (*sprite).oam.priority() as i32);
+        if crate::gl!(sprite.data[sBerryTreeFlags]) as i32 & 4 == 0
+            && crate::gl!(sprite.animNum) == 4
+        {
+            crate::gl!(gFieldEffectArguments[0] = crate::gl!(objectEvent.currentCoords.x) as i32);
+            crate::gl!(gFieldEffectArguments[1] = crate::gl!(objectEvent.currentCoords.y) as i32);
+            crate::gl!(gFieldEffectArguments[2] = crate::gl!(sprite.subpriority) as i32 - 1);
+            crate::gl!(gFieldEffectArguments[3] = crate::gl!(sprite.oam.priority()) as i32);
             FieldEffectStart(FLDEFF_BERRY_TREE_GROWTH_SPARKLE);
-            (*sprite).animNum = berryStage;
+            crate::gl!(sprite.animNum = berryStage);
         }
         return FALSE;
     }
-    (*objectEvent).set_invisible(FALSE as u32);
-    (*sprite).set_invisible(FALSE as u16);
+    crate::gl!(objectEvent.set_invisible(FALSE as u32));
+    crate::gl!(sprite.set_invisible(FALSE as u16));
     berryStage -= 1;
-    if (*sprite).animNum != berryStage {
-        (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE_START;
+    if crate::gl!(sprite.animNum) != berryStage {
+        crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE_START);
         return TRUE;
     }
     SetBerryTreeGraphics(objectEvent, sprite);
     ObjectEventSetSingleMovement(objectEvent, sprite, MOVEMENT_ACTION_START_ANIM_IN_DIRECTION);
-    (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_MOVE;
+    crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_MOVE);
     TRUE
 }
-pub unsafe fn MovementType_BerryTreeGrowth_Move(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_BerryTreeGrowth_Move(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_NORMAL;
+        crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_NORMAL);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_BerryTreeGrowth_SparkleStart(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_BerryTreeGrowth_SparkleStart(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE;
-    (*sprite).data[2] = 0;
-    (*sprite).data[sBerryTreeFlags] |= BERRY_FLAG_SPARKLING;
-    crate::gl!(gFieldEffectArguments[0] = (*objectEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objectEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*sprite).subpriority as i32 - 1);
-    crate::gl!(gFieldEffectArguments[3] = (*sprite).oam.priority() as i32);
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE);
+    crate::gl!(sprite.data[2] = 0);
+    crate::gl!(sprite.data[sBerryTreeFlags] |= BERRY_FLAG_SPARKLING);
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objectEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objectEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(sprite.subpriority) as i32 - 1);
+    crate::gl!(gFieldEffectArguments[3] = crate::gl!(sprite.oam.priority()) as i32);
     FieldEffectStart(FLDEFF_BERRY_TREE_GROWTH_SPARKLE);
     TRUE
 }
-pub unsafe fn MovementType_BerryTreeGrowth_Sparkle(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_BerryTreeGrowth_Sparkle(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).data[2] += 1;
-    (*objectEvent).set_invisible((((*sprite).data[2] as i32 & 2) >> 1) as u32);
-    (*sprite).set_animPaused(TRUE);
-    if (*sprite).data[2] > 64 {
+    crate::gl!(sprite.data[2] += 1);
+    crate::gl!(objectEvent.set_invisible(((crate::gl!(sprite.data[2]) as i32 & 2) >> 1) as u32));
+    crate::gl!(sprite.set_animPaused(TRUE));
+    if crate::gl!(sprite.data[2]) > 64 {
         SetBerryTreeGraphics(objectEvent, sprite);
-        (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE_END;
-        (*sprite).data[2] = 0;
+        crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_SPARKLE_END);
+        crate::gl!(sprite.data[2] = 0);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_BerryTreeGrowth_SparkleEnd(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_BerryTreeGrowth_SparkleEnd(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).data[2] += 1;
-    (*objectEvent).set_invisible((((*sprite).data[2] as i32 & 2) >> 1) as u32);
-    (*sprite).set_animPaused(TRUE);
-    if (*sprite).data[2] > 64 {
-        (*sprite).data[sTypeFuncId] = BERRYTREEFUNC_NORMAL;
-        (*sprite).data[sBerryTreeFlags] &= -3;
+    crate::gl!(sprite.data[2] += 1);
+    crate::gl!(objectEvent.set_invisible(((crate::gl!(sprite.data[2]) as i32 & 2) >> 1) as u32));
+    crate::gl!(sprite.set_animPaused(TRUE));
+    if crate::gl!(sprite.data[2]) > 64 {
+        crate::gl!(sprite.data[sTypeFuncId] = BERRYTREEFUNC_NORMAL);
+        crate::gl!(sprite.data[sBerryTreeFlags] &= -3);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndUp(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownAndUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i8 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i8])
+            let gl_i8 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i8])
         },
         sprite,
         Some(MovementType_FaceDownAndUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownAndUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownAndUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownAndUp[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDownAndUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownAndUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndUp_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndUp_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndUp_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndUp_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndUp_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndUp_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndUp_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpAndDownDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gUpAndDownDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_SOUTH);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceLeftAndRight(sprite: *mut Sprite) {
+pub fn MovementType_FaceLeftAndRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i9 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i9])
+            let gl_i9 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i9])
         },
         sprite,
         Some(MovementType_FaceLeftAndRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceLeftAndRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceLeftAndRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceLeftAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceLeftAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceLeftAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceLeftAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceLeftAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceLeftAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceLeftAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceLeftAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysMedium[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceLeftAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceLeftAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceLeftAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceLeftAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftAndRightDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gLeftAndRightDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_EAST_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndLeft(sprite: *mut Sprite) {
+pub fn MovementType_FaceUpAndLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i10 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i10])
+            let gl_i10 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i10])
         },
         sprite,
         Some(MovementType_FaceUpAndLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceUpAndLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceUpAndLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceUpAndLeft[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceUpAndLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceUpAndLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndLeft_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndLeft_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpAndLeft_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndLeft_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpAndLeft_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndLeft_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpAndLeftDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gUpAndLeftDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndRight(sprite: *mut Sprite) {
+pub fn MovementType_FaceUpAndRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i11 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i11])
+            let gl_i11 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i11])
         },
         sprite,
         Some(MovementType_FaceUpAndRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceUpAndRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceUpAndRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceUpAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceUpAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceUpAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpAndRightDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gUpAndRightDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_EAST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndLeft(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownAndLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i12 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i12])
+            let gl_i12 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i12])
         },
         sprite,
         Some(MovementType_FaceDownAndLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownAndLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownAndLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownAndLeft[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDownAndLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownAndLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndLeft_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndLeft_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndLeft_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndLeft_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndLeft_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndLeft_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownAndLeftDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gDownAndLeftDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_SOUTH_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndRight(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownAndRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i13 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i13])
+            let gl_i13 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i13])
         },
         sprite,
         Some(MovementType_FaceDownAndRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownAndRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownAndRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDownAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 2> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownAndRightDirections.as_ptr().cast_mut(),
-        2,
-    );
+    crate::c::copy(&mut directions, &gDownAndRightDirections, 2);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_SOUTH_EAST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 1];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownUpAndLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i14 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i14])
+            let gl_i14 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i14])
         },
         sprite,
         Some(MovementType_FaceDownUpAndLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownUpAndLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownUpAndLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownUpAndLeft[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDownUpAndLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndLeft_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndLeft_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownUpAndLeft_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndLeft_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownUpAndLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownUpAndLeftDirections, 4);
     let mut direction: u8 =
         TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_SOUTH_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 3];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndRight(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownUpAndRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i15 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i15])
+            let gl_i15 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i15])
         },
         sprite,
         Some(MovementType_FaceDownUpAndRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownUpAndRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownUpAndRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownUpAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceDownUpAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownUpAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownUpAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownUpAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownUpAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownUpAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownUpAndRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownUpAndRightDirections, 4);
     let mut direction: u8 =
         TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_SOUTH_EAST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 3];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpRightAndLeft(sprite: *mut Sprite) {
+pub fn MovementType_FaceUpRightAndLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i16 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i16])
+            let gl_i16 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i16])
         },
         sprite,
         Some(MovementType_FaceUpRightAndLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceUpRightAndLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceUpRightAndLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceUpLeftAndRight[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_FaceUpLeftAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceUpLeftAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpLeftAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpLeftAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpLeftAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceUpLeftAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpLeftAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpLeftAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpLeftAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceUpLeftAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceUpLeftAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpLeftAndRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpLeftAndRightDirections, 4);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_NORTH_EAST_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 3];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownRightAndLeft(sprite: *mut Sprite) {
+pub fn MovementType_FaceDownRightAndLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i17 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i17])
+            let gl_i17 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i17])
         },
         sprite,
         Some(MovementType_FaceDownRightAndLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_FaceDownRightAndLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_FaceDownRightAndLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_FaceDownLeftAndRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_FaceDownLeftAndRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_FaceDownLeftAndRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownLeftAndRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownLeftAndRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownLeftAndRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_FaceDownLeftAndRight_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownLeftAndRight_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, sMovementDelaysShort[Random() % 4]);
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownLeftAndRight_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownLeftAndRight_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 4;
+        crate::gl!(sprite.data[sTypeFuncId] = 4);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_FaceDownLeftAndRight_Step4(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_FaceDownLeftAndRight_Step4(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownLeftAndRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownLeftAndRightDirections, 4);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_SOUTH_EAST_WEST);
     if direction == DIR_NONE {
         direction = directions[Random() as i32 & 3];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_RotateCounterclockwise(sprite: *mut Sprite) {
+pub fn MovementType_RotateCounterclockwise(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i18 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i18])
+            let gl_i18 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i18])
         },
         sprite,
         Some(MovementType_RotateCounterclockwise_callback),
     );
 }
-pub(crate) unsafe fn MovementType_RotateCounterclockwise_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_RotateCounterclockwise_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_RotateCounterclockwise[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_RotateCounterclockwise[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_RotateCounterclockwise_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateCounterclockwise_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_RotateCounterclockwise_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateCounterclockwise_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, 48);
-        (*sprite).data[sTypeFuncId] = 2;
+        crate::gl!(sprite.data[sTypeFuncId] = 2);
     }
     FALSE
 }
-pub unsafe fn MovementType_RotateCounterclockwise_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateCounterclockwise_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_RotateCounterclockwise_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateCounterclockwise_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 5> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gCounterclockwiseDirections.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut directions, &gCounterclockwiseDirections, 5);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_ANY);
     if direction == DIR_NONE {
-        direction = directions[(*objectEvent).facingDirection()];
+        direction = directions[crate::gl!(objectEvent.facingDirection())];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 0;
+    crate::gl!(sprite.data[sTypeFuncId] = 0);
     TRUE
 }
-pub unsafe fn MovementType_RotateClockwise(sprite: *mut Sprite) {
+pub fn MovementType_RotateClockwise(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i19 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i19])
+            let gl_i19 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i19])
         },
         sprite,
         Some(MovementType_RotateClockwise_callback),
     );
 }
-pub(crate) unsafe fn MovementType_RotateClockwise_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_RotateClockwise_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_RotateClockwise[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_RotateClockwise[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_RotateClockwise_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateClockwise_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_RotateClockwise_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateClockwise_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
         SetMovementDelay(sprite, 48);
-        (*sprite).data[sTypeFuncId] = 2;
+        crate::gl!(sprite.data[sTypeFuncId] = 2);
     }
     FALSE
 }
-pub unsafe fn MovementType_RotateClockwise_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateClockwise_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if WaitForMovementDelay(sprite) != 0 || ObjectEventIsTrainerAndCloseToPlayer(objectEvent) != 0 {
-        (*sprite).data[sTypeFuncId] = 3;
+        crate::gl!(sprite.data[sTypeFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementType_RotateClockwise_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RotateClockwise_Step3(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 5> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gClockwiseDirections.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut directions, &gClockwiseDirections, 5);
     let mut direction: u8 = TryGetTrainerEncounterDirection(objectEvent, RUNFOLLOW_ANY);
     if direction == DIR_NONE {
-        direction = directions[(*objectEvent).facingDirection()];
+        direction = directions[crate::gl!(objectEvent.facingDirection())];
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 0;
+    crate::gl!(sprite.data[sTypeFuncId] = 0);
     TRUE
 }
-pub unsafe fn MovementType_WalkBackAndForth(sprite: *mut Sprite) {
+pub fn MovementType_WalkBackAndForth(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i20 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i20])
+            let gl_i20 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i20])
         },
         sprite,
         Some(MovementType_WalkBackAndForth_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkBackAndForth_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkBackAndForth_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkBackAndForth[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WalkBackAndForth[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkBackAndForth_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkBackAndForth_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WalkBackAndForth_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkBackAndForth_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    let mut direction: u8 = gInitialMovementTypeFacingDirections[(*objectEvent).movementType];
-    if (*objectEvent).directionSequenceIndex != 0 {
+    let mut direction: u8 =
+        gInitialMovementTypeFacingDirections[crate::gl!(objectEvent.movementType)];
+    if crate::gl!(objectEvent.directionSequenceIndex) != 0 {
         direction = GetOppositeDirection(direction);
     }
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_WalkBackAndForth_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkBackAndForth_Step2(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if (*objectEvent).directionSequenceIndex != 0
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
@@ -3851,7 +3963,7 @@ pub unsafe fn MovementType_WalkBackAndForth_Step2(
     {
         (*objectEvent).directionSequenceIndex = 0;
         SetObjectEventDirection(
-            objectEvent,
+            objectEvent.r(),
             GetOppositeDirection((*objectEvent).movementDirection() as u8),
         );
     }
@@ -3862,7 +3974,7 @@ pub unsafe fn MovementType_WalkBackAndForth_Step2(
     if collision == COLLISION_OUTSIDE_RANGE {
         (*objectEvent).directionSequenceIndex += 1;
         SetObjectEventDirection(
-            objectEvent,
+            objectEvent.r(),
             GetOppositeDirection((*objectEvent).movementDirection() as u8),
         );
         movementActionId = GetWalkNormalMovementAction((*objectEvent).movementDirection() as u32);
@@ -3872,33 +3984,33 @@ pub unsafe fn MovementType_WalkBackAndForth_Step2(
         movementActionId =
             GetWalkInPlaceNormalMovementAction((*objectEvent).facingDirection() as u32);
     }
-    ObjectEventSetSingleMovement(objectEvent, sprite, movementActionId);
+    ObjectEventSetSingleMovement(objectEvent.r(), sprite, movementActionId);
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 3;
+    crate::gl!(sprite.data[sTypeFuncId] = 3);
     TRUE
 }
-pub unsafe fn MovementType_WalkBackAndForth_Step3(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkBackAndForth_Step3(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
-pub unsafe fn MovementType_WalkSequence_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequence_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MoveNextDirectionInSequence(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
-    route: *mut u8,
+pub fn MoveNextDirectionInSequence(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    route: crate::global::Loan<'_, u8>,
 ) -> u8 {
     if (*objectEvent).directionSequenceIndex == 3
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
@@ -3907,7 +4019,7 @@ pub unsafe fn MoveNextDirectionInSequence(
         (*objectEvent).directionSequenceIndex = 0;
     }
     SetObjectEventDirection(
-        objectEvent,
+        objectEvent.r(),
         *route.at((*objectEvent).directionSequenceIndex),
     );
     let mut movementActionId: u8 =
@@ -3917,7 +4029,7 @@ pub unsafe fn MoveNextDirectionInSequence(
     if collision == COLLISION_OUTSIDE_RANGE {
         (*objectEvent).directionSequenceIndex += 1;
         SetObjectEventDirection(
-            objectEvent,
+            objectEvent.r(),
             *route.at((*objectEvent).directionSequenceIndex),
         );
         movementActionId = GetWalkNormalMovementAction((*objectEvent).movementDirection() as u32);
@@ -3927,976 +4039,979 @@ pub unsafe fn MoveNextDirectionInSequence(
         movementActionId =
             GetWalkInPlaceNormalMovementAction((*objectEvent).facingDirection() as u32);
     }
-    ObjectEventSetSingleMovement(objectEvent, sprite, movementActionId);
+    ObjectEventSetSingleMovement(objectEvent.r(), sprite, movementActionId);
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_WalkSequence_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequence_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
-pub unsafe fn MovementType_WalkSequenceUpRightLeftDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpRightLeftDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i21 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i21])
+            let gl_i21 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i21])
         },
         sprite,
         Some(MovementType_WalkSequenceUpRightLeftDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpRightLeftDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpRightLeftDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpRightLeftDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpRightLeftDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpRightLeftDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpRightLeftDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpRightLeftDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpRightLeftDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightLeftDownUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightLeftDownUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i22 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i22])
+            let gl_i22 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i22])
         },
         sprite,
         Some(MovementType_WalkSequenceRightLeftDownUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightLeftDownUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightLeftDownUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightLeftDownUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightLeftDownUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightLeftDownUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightLeftDownUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightLeftDownUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightLeftDownUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownUpRightLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownUpRightLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i23 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i23])
+            let gl_i23 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i23])
         },
         sprite,
         Some(MovementType_WalkSequenceDownUpRightLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownUpRightLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownUpRightLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownUpRightLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownUpRightLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownUpRightLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownUpRightLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownUpRightLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownUpRightLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftDownUpRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftDownUpRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i24 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i24])
+            let gl_i24 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i24])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftDownUpRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftDownUpRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftDownUpRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftDownUpRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftDownUpRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftDownUpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftDownUpRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftDownUpRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftDownUpRightDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceUpLeftRightDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpLeftRightDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i25 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i25])
+            let gl_i25 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i25])
         },
         sprite,
         Some(MovementType_WalkSequenceUpLeftRightDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpLeftRightDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpLeftRightDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpLeftRightDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpLeftRightDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpLeftRightDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpLeftRightDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpLeftRightDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpLeftRightDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftRightDownUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftRightDownUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i26 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i26])
+            let gl_i26 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i26])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftRightDownUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftRightDownUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftRightDownUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftRightDownUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftRightDownUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftRightDownUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftRightDownUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftRightDownUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftRightDownUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownUpLeftRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownUpLeftRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i27 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i27])
+            let gl_i27 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i27])
         },
         sprite,
         Some(MovementType_WalkSequenceDownUpLeftRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownUpLeftRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownUpLeftRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownUpLeftRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownUpLeftRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownUpLeftRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownUpLeftRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gStandardDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gStandardDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightDownUpLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightDownUpLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i28 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i28])
+            let gl_i28 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i28])
         },
         sprite,
         Some(MovementType_WalkSequenceRightDownUpLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightDownUpLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightDownUpLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightDownUpLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightDownUpLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightDownUpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightDownUpLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightDownUpLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightDownUpLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftUpDownRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftUpDownRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i29 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i29])
+            let gl_i29 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i29])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftUpDownRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftUpDownRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftUpDownRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftUpDownRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftUpDownRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftUpDownRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftUpDownRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftUpDownRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftUpDownRightDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceUpDownRightLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpDownRightLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i30 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i30])
+            let gl_i30 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i30])
         },
         sprite,
         Some(MovementType_WalkSequenceUpDownRightLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpDownRightLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpDownRightLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpDownRightLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpDownRightLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpDownRightLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpDownRightLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpDownRightLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpDownRightLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightLeftUpDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightLeftUpDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i31 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i31])
+            let gl_i31 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i31])
         },
         sprite,
         Some(MovementType_WalkSequenceRightLeftUpDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightLeftUpDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightLeftUpDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightLeftUpDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightLeftUpDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightLeftUpDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightLeftUpDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightLeftUpDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightLeftUpDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownRightLeftUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownRightLeftUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i32 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i32])
+            let gl_i32 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i32])
         },
         sprite,
         Some(MovementType_WalkSequenceDownRightLeftUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownRightLeftUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownRightLeftUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownRightLeftUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownRightLeftUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownRightLeftUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownRightLeftUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownRightLeftUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownRightLeftUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightUpDownLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightUpDownLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i33 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i33])
+            let gl_i33 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i33])
         },
         sprite,
         Some(MovementType_WalkSequenceRightUpDownLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightUpDownLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightUpDownLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightUpDownLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightUpDownLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightUpDownLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightUpDownLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightUpDownLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightUpDownLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceUpDownLeftRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpDownLeftRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i34 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i34])
+            let gl_i34 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i34])
         },
         sprite,
         Some(MovementType_WalkSequenceUpDownLeftRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpDownLeftRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpDownLeftRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpDownLeftRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpDownLeftRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpDownLeftRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpDownLeftRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpDownLeftRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpDownLeftRightDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftRightUpDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftRightUpDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i35 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i35])
+            let gl_i35 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i35])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftRightUpDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftRightUpDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftRightUpDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftRightUpDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftRightUpDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftRightUpDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftRightUpDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftRightUpDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftRightUpDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 1
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 2;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownLeftRightUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownLeftRightUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i36 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i36])
+            let gl_i36 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i36])
         },
         sprite,
         Some(MovementType_WalkSequenceDownLeftRightUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownLeftRightUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownLeftRightUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownLeftRightUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownLeftRightUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownLeftRightUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownLeftRightUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownLeftRightUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownLeftRightUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceUpLeftDownRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpLeftDownRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i37 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i37])
+            let gl_i37 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i37])
         },
         sprite,
         Some(MovementType_WalkSequenceUpLeftDownRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpLeftDownRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpLeftDownRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpLeftDownRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpLeftDownRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpLeftDownRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpLeftDownRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpLeftDownRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpLeftDownRightDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownRightUpLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownRightUpLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i38 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i38])
+            let gl_i38 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i38])
         },
         sprite,
         Some(MovementType_WalkSequenceDownRightUpLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownRightUpLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownRightUpLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownRightUpLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownRightUpLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownRightUpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownRightUpLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownRightUpLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownRightUpLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftDownRightUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftDownRightUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i39 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i39])
+            let gl_i39 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i39])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftDownRightUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftDownRightUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftDownRightUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftDownRightUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftDownRightUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftDownRightUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftDownRightUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftDownRightUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftDownRightUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightUpLeftDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightUpLeftDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i40 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i40])
+            let gl_i40 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i40])
         },
         sprite,
         Some(MovementType_WalkSequenceRightUpLeftDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightUpLeftDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightUpLeftDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightUpLeftDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightUpLeftDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightUpLeftDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightUpLeftDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightUpLeftDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightUpLeftDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceUpRightDownLeft(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceUpRightDownLeft(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i41 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i41])
+            let gl_i41 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i41])
         },
         sprite,
         Some(MovementType_WalkSequenceUpRightDownLeft_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceUpRightDownLeft_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceUpRightDownLeft_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceUpRightDownLeft[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceUpRightDownLeft[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceUpRightDownLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceUpRightDownLeft_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gUpRightDownLeftDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gUpRightDownLeftDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceDownLeftUpRight(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceDownLeftUpRight(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i42 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i42])
+            let gl_i42 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i42])
         },
         sprite,
         Some(MovementType_WalkSequenceDownLeftUpRight_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceDownLeftUpRight_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceDownLeftUpRight_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceDownLeftUpRight[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceDownLeftUpRight[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceDownLeftUpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceDownLeftUpRight_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gDownLeftUpRightDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gDownLeftUpRightDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.y == (*objectEvent).currentCoords.y
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceLeftUpRightDown(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceLeftUpRightDown(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i43 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i43])
+            let gl_i43 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i43])
         },
         sprite,
         Some(MovementType_WalkSequenceLeftUpRightDown_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceLeftUpRightDown_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceLeftUpRightDown_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceLeftUpRightDown[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceLeftUpRightDown[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceLeftUpRightDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceLeftUpRightDown_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gLeftUpRightDownDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gLeftUpRightDownDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_WalkSequenceRightDownLeftUp(sprite: *mut Sprite) {
+pub fn MovementType_WalkSequenceRightDownLeftUp(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i44 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i44])
+            let gl_i44 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i44])
         },
         sprite,
         Some(MovementType_WalkSequenceRightDownLeftUp_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSequenceRightDownLeftUp_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSequenceRightDownLeftUp_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSequenceRightDownLeftUp[(*sprite).data[1]].unwrap_unchecked()(
-        objectEvent,
-        sprite,
-    )
+    gMovementTypeFuncs_WalkSequenceRightDownLeftUp[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSequenceRightDownLeftUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSequenceRightDownLeftUp_Step1(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut directions: CArray<u8, 4> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        gRightDownLeftUpDirections.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut directions, &gRightDownLeftUpDirections, 4);
     if (*objectEvent).directionSequenceIndex == 2
         && (*objectEvent).initialCoords.x == (*objectEvent).currentCoords.x
     {
         (*objectEvent).directionSequenceIndex = 3;
     }
-    MoveNextDirectionInSequence(objectEvent, sprite, directions.as_mut_ptr())
+    MoveNextDirectionInSequence(objectEvent, sprite, {
+        /* SAFETY: a local, which `unsafe` doesn't keep. */
+        {
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            crate::global::Loan::items(&mut directions)
+        }
+    })
 }
-pub unsafe fn MovementType_CopyPlayer(sprite: *mut Sprite) {
+pub fn MovementType_CopyPlayer(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i45 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i45])
+            let gl_i45 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i45])
         },
         sprite,
         Some(MovementType_CopyPlayer_callback),
     );
 }
-pub(crate) unsafe fn MovementType_CopyPlayer_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_CopyPlayer_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_CopyPlayer[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_CopyPlayer[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(
+        objectEvent,
+        sprite,
+    )
 }
-pub unsafe fn MovementType_CopyPlayer_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_CopyPlayer_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
-    if (*objectEvent).directionSequenceIndex == 0 {
-        (*objectEvent).directionSequenceIndex = GetPlayerFacingDirection();
+    if crate::gl!(objectEvent.directionSequenceIndex) == 0 {
+        crate::gl!(objectEvent.directionSequenceIndex = GetPlayerFacingDirection());
     }
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_CopyPlayer_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_CopyPlayer_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    if (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)].movementActionId
+    if crate::gl!(gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)].movementActionId)
         == MOVEMENT_ACTION_NONE
         || crate::gl!(gPlayerAvatar.tileTransitionState) == T_TILE_CENTER
     {
         return FALSE;
     }
-    gCopyPlayerMovementFuncs[PlayerGetCopyableMovement()].unwrap_unchecked()(
+    gCopyPlayerMovementFuncs[PlayerGetCopyableMovement()].unwrap_or_else(|| crate::c::missing())(
         objectEvent,
         sprite,
         GetPlayerMovementDirection(),
         None,
     )
 }
-pub unsafe fn MovementType_CopyPlayer_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_CopyPlayer_Step2(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*objectEvent).set_singleMovementActive(FALSE as u32);
-        (*sprite).data[sTypeFuncId] = 1;
+        crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+        crate::gl!(sprite.data[sTypeFuncId] = 1);
     }
     FALSE
 }
 pub fn CopyablePlayerMovement_None(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     FALSE
 }
-pub unsafe fn CopyablePlayerMovement_FaceDirection(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_FaceDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
         GetFaceDirectionMovementAction(GetCopyDirection(
-            gInitialMovementTypeFacingDirections[(*objectEvent).movementType],
-            (*objectEvent).directionSequenceIndex as u32,
+            gInitialMovementTypeFacingDirections[crate::gl!(objectEvent.movementType)],
+            crate::gl!(objectEvent.directionSequenceIndex) as u32,
             playerDirection as u32,
         )),
     );
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_WalkNormal(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_WalkNormal(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut direction: u32 = playerDirection as u32;
-    if ObjectEventIsFarawayIslandMew(objectEvent) != 0 {
+    if ObjectEventIsFarawayIslandMew(objectEvent.r()) != 0 {
         direction = GetMewMoveDirection();
         if direction == DIR_NONE as u32 {
             direction = playerDirection as u32;
@@ -4905,14 +5020,19 @@ pub unsafe fn CopyablePlayerMovement_WalkNormal(
                 (*objectEvent).directionSequenceIndex as u32,
                 direction,
             );
-            ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
+            ObjectEventMoveDestCoords(
+                objectEvent.r(),
+                direction,
+                crate::global::Loan::of(&mut x),
+                crate::global::Loan::of(&mut y),
+            );
             ObjectEventSetSingleMovement(
-                objectEvent,
+                objectEvent.r(),
                 sprite,
                 GetFaceDirectionMovementAction(direction),
             );
             (*objectEvent).set_singleMovementActive(TRUE as u32);
-            (*sprite).data[sTypeFuncId] = 2;
+            crate::gl!(sprite.data[sTypeFuncId] = 2);
             return TRUE;
         }
     } else {
@@ -4922,29 +5042,39 @@ pub unsafe fn CopyablePlayerMovement_WalkNormal(
             direction,
         );
     }
-    ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetWalkNormalMovementAction(direction));
+    ObjectEventMoveDestCoords(
+        objectEvent.r(),
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    ObjectEventSetSingleMovement(
+        objectEvent.r(),
+        sprite,
+        GetWalkNormalMovementAction(direction),
+    );
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_WalkFast(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_WalkFast(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
@@ -4954,29 +5084,39 @@ pub unsafe fn CopyablePlayerMovement_WalkFast(
         (*objectEvent).directionSequenceIndex as u32,
         direction,
     );
-    ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetWalkFastMovementAction(direction));
+    ObjectEventMoveDestCoords(
+        objectEvent.r(),
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    ObjectEventSetSingleMovement(
+        objectEvent.r(),
+        sprite,
+        GetWalkFastMovementAction(direction),
+    );
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_WalkFaster(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_WalkFaster(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
@@ -4986,29 +5126,39 @@ pub unsafe fn CopyablePlayerMovement_WalkFaster(
         (*objectEvent).directionSequenceIndex as u32,
         direction,
     );
-    ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetWalkFasterMovementAction(direction));
+    ObjectEventMoveDestCoords(
+        objectEvent.r(),
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    ObjectEventSetSingleMovement(
+        objectEvent.r(),
+        sprite,
+        GetWalkFasterMovementAction(direction),
+    );
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_Slide(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_Slide(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
@@ -5018,46 +5168,52 @@ pub unsafe fn CopyablePlayerMovement_Slide(
         (*objectEvent).directionSequenceIndex as u32,
         direction,
     );
-    ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetSlideMovementAction(direction));
+    ObjectEventMoveDestCoords(
+        objectEvent.r(),
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    ObjectEventSetSingleMovement(objectEvent.r(), sprite, GetSlideMovementAction(direction));
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_JumpInPlace(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_JumpInPlace(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut direction: u32 = playerDirection as u32;
     direction = GetCopyDirection(
-        gInitialMovementTypeFacingDirections[(*objectEvent).movementType],
-        (*objectEvent).directionSequenceIndex as u32,
+        gInitialMovementTypeFacingDirections[crate::gl!(objectEvent.movementType)],
+        crate::gl!(objectEvent.directionSequenceIndex) as u32,
         direction,
     );
     ObjectEventSetSingleMovement(objectEvent, sprite, GetJumpInPlaceMovementAction(direction));
-    (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(objectEvent.set_singleMovementActive(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_Jump(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_Jump(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
@@ -5067,29 +5223,35 @@ pub unsafe fn CopyablePlayerMovement_Jump(
         (*objectEvent).directionSequenceIndex as u32,
         direction,
     );
-    ObjectEventMoveDestCoords(objectEvent, direction, &raw mut x, &raw mut y);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetJumpMovementAction(direction));
+    ObjectEventMoveDestCoords(
+        objectEvent.r(),
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    ObjectEventSetSingleMovement(objectEvent.r(), sprite, GetJumpMovementAction(direction));
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn CopyablePlayerMovement_Jump2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn CopyablePlayerMovement_Jump2(
+    mut objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     playerDirection: u8,
-    tileCallback: Option<unsafe fn(u8) -> u8>,
+    tileCallback: Option<fn(u8) -> u8>,
 ) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
@@ -5101,355 +5263,385 @@ pub unsafe fn CopyablePlayerMovement_Jump2(
     );
     x = (*objectEvent).currentCoords.x;
     y = (*objectEvent).currentCoords.y;
-    MoveCoordsInDirection(direction, &raw mut x, &raw mut y, 2, 2);
-    ObjectEventSetSingleMovement(objectEvent, sprite, GetJump2MovementAction(direction));
+    MoveCoordsInDirection(
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+        2,
+        2,
+    );
+    ObjectEventSetSingleMovement(objectEvent.r(), sprite, GetJump2MovementAction(direction));
     if GetCollisionAtCoords(objectEvent, x, y, direction) != 0
         || tileCallback.is_some()
-            && tileCallback.unwrap_unchecked()(
-                MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8
-            ) == 0
+            && tileCallback.unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+                x as i32, y as i32,
+            ) as u8)
+                == 0
     {
         ObjectEventSetSingleMovement(
-            objectEvent,
+            objectEvent.r(),
             sprite,
             GetFaceDirectionMovementAction(direction),
         );
     }
     (*objectEvent).set_singleMovementActive(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 2;
+    crate::gl!(sprite.data[sTypeFuncId] = 2);
     TRUE
 }
-pub unsafe fn MovementType_CopyPlayerInGrass(sprite: *mut Sprite) {
+pub fn MovementType_CopyPlayerInGrass(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i46 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i46])
+            let gl_i46 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i46])
         },
         sprite,
         Some(MovementType_CopyPlayerInGrass_callback),
     );
 }
-pub(crate) unsafe fn MovementType_CopyPlayerInGrass_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_CopyPlayerInGrass_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_CopyPlayerInGrass[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_CopyPlayerInGrass[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_CopyPlayerInGrass_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_CopyPlayerInGrass_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    if (*gObjectEvents.as_ptr())[crate::gl!(gPlayerAvatar.objectEventId)].movementActionId
+    if crate::gl!(gObjectEvents[crate::gl!(gPlayerAvatar.objectEventId)].movementActionId)
         == MOVEMENT_ACTION_NONE
         || crate::gl!(gPlayerAvatar.tileTransitionState) == T_TILE_CENTER
     {
         return FALSE;
     }
-    gCopyPlayerMovementFuncs[PlayerGetCopyableMovement()].unwrap_unchecked()(
+    gCopyPlayerMovementFuncs[PlayerGetCopyableMovement()].unwrap_or_else(|| crate::c::missing())(
         objectEvent,
         sprite,
         GetPlayerMovementDirection(),
         Some(MetatileBehavior_IsPokeGrass),
     )
 }
-pub unsafe fn MovementType_TreeDisguise(sprite: *mut Sprite) {
-    let objectEvent: *mut ObjectEvent = {
-        let gl_i47 = (*sprite).data[sObjEventId];
-        crate::gl!(&raw gObjectEvents[gl_i47])
+pub fn MovementType_TreeDisguise(sprite: crate::global::Ref<Sprite>) {
+    let objectEvent: &crate::global::Global<ObjectEvent> = {
+        let gl_i47 = crate::gl!(sprite.data[sObjEventId]);
+        crate::gl!(&gObjectEvents[gl_i47])
     };
-    if (*objectEvent).directionSequenceIndex == 0
-        || (*objectEvent).directionSequenceIndex == 1 && (*sprite).data[7] == 0
+    if crate::gl!(objectEvent.directionSequenceIndex) == 0
+        || crate::gl!(objectEvent.directionSequenceIndex) == 1 && crate::gl!(sprite.data[7]) == 0
     {
         ObjectEventGetLocalIdAndMap(
             objectEvent,
-            crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-            crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-            crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
         );
-        (*objectEvent).fieldEffectSpriteId = FieldEffectStart(FLDEFF_TREE_DISGUISE) as u8;
-        (*objectEvent).directionSequenceIndex = 1;
-        (*sprite).data[7] += 1;
+        crate::gl!(objectEvent.fieldEffectSpriteId = FieldEffectStart(FLDEFF_TREE_DISGUISE) as u8);
+        crate::gl!(objectEvent.directionSequenceIndex = 1);
+        crate::gl!(sprite.data[7] += 1);
     }
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i48 = (*sprite).data[sObjEventId];
-            crate::gl!(&raw gObjectEvents[gl_i48])
+            let gl_i48 = crate::gl!(sprite.data[sObjEventId]);
+            crate::gl!(&gObjectEvents[gl_i48])
         },
         sprite,
         Some(MovementType_Disguise_Callback),
     );
 }
-pub(crate) unsafe fn MovementType_Disguise_Callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_Disguise_Callback(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     FALSE
 }
-pub unsafe fn MovementType_MountainDisguise(sprite: *mut Sprite) {
-    let objectEvent: *mut ObjectEvent = {
-        let gl_i49 = (*sprite).data[sObjEventId];
-        crate::gl!(&raw gObjectEvents[gl_i49])
+pub fn MovementType_MountainDisguise(sprite: crate::global::Ref<Sprite>) {
+    let objectEvent: &crate::global::Global<ObjectEvent> = {
+        let gl_i49 = crate::gl!(sprite.data[sObjEventId]);
+        crate::gl!(&gObjectEvents[gl_i49])
     };
-    if (*objectEvent).directionSequenceIndex == 0
-        || (*objectEvent).directionSequenceIndex == 1 && (*sprite).data[7] == 0
+    if crate::gl!(objectEvent.directionSequenceIndex) == 0
+        || crate::gl!(objectEvent.directionSequenceIndex) == 1 && crate::gl!(sprite.data[7]) == 0
     {
         ObjectEventGetLocalIdAndMap(
             objectEvent,
-            crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-            crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-            crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+            crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
         );
-        (*objectEvent).fieldEffectSpriteId = FieldEffectStart(FLDEFF_MOUNTAIN_DISGUISE) as u8;
-        (*objectEvent).directionSequenceIndex = 1;
-        (*sprite).data[7] += 1;
+        crate::gl!(
+            objectEvent.fieldEffectSpriteId = FieldEffectStart(FLDEFF_MOUNTAIN_DISGUISE) as u8
+        );
+        crate::gl!(objectEvent.directionSequenceIndex = 1);
+        crate::gl!(sprite.data[7] += 1);
     }
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i50 = (*sprite).data[sObjEventId];
-            crate::gl!(&raw gObjectEvents[gl_i50])
+            let gl_i50 = crate::gl!(sprite.data[sObjEventId]);
+            crate::gl!(&gObjectEvents[gl_i50])
         },
         sprite,
         Some(MovementType_Disguise_Callback),
     );
 }
-pub unsafe fn MovementType_Buried(sprite: *mut Sprite) {
-    if (*sprite).data[7] == 0 {
-        (*gObjectEvents.as_ptr())[(*sprite).data[sObjEventId]].set_fixedPriority(TRUE as u32);
-        (*sprite).set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY);
-        (*sprite).oam.set_priority(3);
-        (*sprite).data[7] += 1;
+pub fn MovementType_Buried(sprite: crate::global::Ref<Sprite>) {
+    if crate::gl!(sprite.data[7]) == 0 {
+        crate::gl!(
+            gObjectEvents[crate::gl!(sprite.data[sObjEventId])].set_fixedPriority(TRUE as u32)
+        );
+        crate::gl!(sprite.set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY));
+        crate::gl!(sprite.oam.set_priority(3));
+        crate::gl!(sprite.data[7] += 1);
     }
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i51 = (*sprite).data[sObjEventId];
-            crate::gl!(&raw gObjectEvents[gl_i51])
+            let gl_i51 = crate::gl!(sprite.data[sObjEventId]);
+            crate::gl!(&gObjectEvents[gl_i51])
         },
         sprite,
         Some(MovementType_Buried_Callback),
     );
 }
-pub(crate) unsafe fn MovementType_Buried_Callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_Buried_Callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_Buried[(*sprite).data[sTypeFuncId]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_Buried[crate::gl!(sprite.data[sTypeFuncId])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_Buried_Step0(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+pub fn MovementType_Buried_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     FALSE
 }
-pub unsafe fn MovementType_MoveInPlace_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_MoveInPlace_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 0;
+        crate::gl!(sprite.data[sTypeFuncId] = 0);
     }
     FALSE
 }
-pub unsafe fn MovementType_WalkInPlace(sprite: *mut Sprite) {
+pub fn MovementType_WalkInPlace(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i52 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i52])
+            let gl_i52 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i52])
         },
         sprite,
         Some(MovementType_WalkInPlace_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkInPlace_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkInPlace_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkInPlace[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WalkInPlace[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkInPlace_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkInPlace_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkInPlaceNormalMovementAction((*objectEvent).facingDirection() as u32),
+        GetWalkInPlaceNormalMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_WalkSlowlyInPlace(sprite: *mut Sprite) {
+pub fn MovementType_WalkSlowlyInPlace(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i53 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i53])
+            let gl_i53 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i53])
         },
         sprite,
         Some(MovementType_WalkSlowlyInPlace_callback),
     );
 }
-pub(crate) unsafe fn MovementType_WalkSlowlyInPlace_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_WalkSlowlyInPlace_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_WalkSlowlyInPlace[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_WalkSlowlyInPlace[crate::gl!(sprite.data[1])]
+        .unwrap_or_else(|| crate::c::missing())(objectEvent, sprite)
 }
-pub unsafe fn MovementType_WalkSlowlyInPlace_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_WalkSlowlyInPlace_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkInPlaceSlowMovementAction((*objectEvent).facingDirection() as u32),
+        GetWalkInPlaceSlowMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_JogInPlace(sprite: *mut Sprite) {
+pub fn MovementType_JogInPlace(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i54 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i54])
+            let gl_i54 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i54])
         },
         sprite,
         Some(MovementType_JogInPlace_callback),
     );
 }
-pub(crate) unsafe fn MovementType_JogInPlace_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_JogInPlace_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_JogInPlace[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_JogInPlace[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(
+        objectEvent,
+        sprite,
+    )
 }
-pub unsafe fn MovementType_JogInPlace_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_JogInPlace_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkInPlaceFastMovementAction((*objectEvent).facingDirection() as u32),
+        GetWalkInPlaceFastMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_RunInPlace(sprite: *mut Sprite) {
+pub fn MovementType_RunInPlace(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i55 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i55])
+            let gl_i55 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i55])
         },
         sprite,
         Some(MovementType_RunInPlace_callback),
     );
 }
-pub(crate) unsafe fn MovementType_RunInPlace_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_RunInPlace_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_RunInPlace[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_RunInPlace[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(
+        objectEvent,
+        sprite,
+    )
 }
-pub unsafe fn MovementType_RunInPlace_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_RunInPlace_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetWalkInPlaceFasterMovementAction((*objectEvent).facingDirection() as u32),
+        GetWalkInPlaceFasterMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_Invisible(sprite: *mut Sprite) {
+pub fn MovementType_Invisible(sprite: crate::global::Ref<Sprite>) {
     UpdateObjectEventCurrentMovement(
         {
-            let gl_i56 = (*sprite).data[0];
-            crate::gl!(&raw gObjectEvents[gl_i56])
+            let gl_i56 = crate::gl!(sprite.data[0]);
+            crate::gl!(&gObjectEvents[gl_i56])
         },
         sprite,
         Some(MovementType_Invisible_callback),
     );
 }
-pub(crate) unsafe fn MovementType_Invisible_callback(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn MovementType_Invisible_callback(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    gMovementTypeFuncs_Invisible[(*sprite).data[1]].unwrap_unchecked()(objectEvent, sprite)
+    gMovementTypeFuncs_Invisible[crate::gl!(sprite.data[1])].unwrap_or_else(|| crate::c::missing())(
+        objectEvent,
+        sprite,
+    )
 }
-pub unsafe fn MovementType_Invisible_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_Invisible_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ClearObjectEventMovement(objectEvent, sprite);
     ObjectEventSetSingleMovement(
         objectEvent,
         sprite,
-        GetFaceDirectionMovementAction((*objectEvent).facingDirection() as u32),
+        GetFaceDirectionMovementAction(crate::gl!(objectEvent.facingDirection()) as u32),
     );
-    (*objectEvent).set_invisible(TRUE as u32);
-    (*sprite).data[sTypeFuncId] = 1;
+    crate::gl!(objectEvent.set_invisible(TRUE as u32));
+    crate::gl!(sprite.data[sTypeFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementType_Invisible_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_Invisible_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if ObjectEventExecSingleMovementAction(objectEvent, sprite) != 0 {
-        (*sprite).data[sTypeFuncId] = 2;
+        crate::gl!(sprite.data[sTypeFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementType_Invisible_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementType_Invisible_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_singleMovementActive(FALSE as u32);
+    crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
     FALSE
 }
-unsafe fn ClearObjectEventMovement(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    (*objectEvent).set_singleMovementActive(FALSE as u32);
-    (*objectEvent).set_heldMovementActive(FALSE as u32);
-    (*objectEvent).set_heldMovementFinished(FALSE as u32);
-    (*objectEvent).movementActionId = MOVEMENT_ACTION_NONE;
-    (*sprite).data[sTypeFuncId] = 0;
+fn ClearObjectEventMovement(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(objectEvent.set_singleMovementActive(FALSE as u32));
+    crate::gl!(objectEvent.set_heldMovementActive(FALSE as u32));
+    crate::gl!(objectEvent.set_heldMovementFinished(FALSE as u32));
+    crate::gl!(objectEvent.movementActionId = MOVEMENT_ACTION_NONE);
+    crate::gl!(sprite.data[sTypeFuncId] = 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetFaceDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetFaceDirectionAnimNum(direction: u8) -> u8 {
     sFaceDirectionAnimNums[direction]
 }
-pub unsafe fn GetMoveDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetMoveDirectionAnimNum(direction: u8) -> u8 {
     sMoveDirectionAnimNums[direction]
 }
-pub unsafe fn GetMoveDirectionFastAnimNum(direction: u8) -> u8 {
+pub fn GetMoveDirectionFastAnimNum(direction: u8) -> u8 {
     sMoveDirectionFastAnimNums[direction]
 }
-pub unsafe fn GetMoveDirectionFasterAnimNum(direction: u8) -> u8 {
+pub fn GetMoveDirectionFasterAnimNum(direction: u8) -> u8 {
     sMoveDirectionFasterAnimNums[direction]
 }
 pub fn GetMoveDirectionFastestAnimNum(direction: u8) -> u8 {
     sMoveDirectionFastestAnimNums[direction]
 }
-pub unsafe fn GetJumpSpecialDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetJumpSpecialDirectionAnimNum(direction: u8) -> u8 {
     sJumpSpecialDirectionAnimNums[direction]
 }
-pub unsafe fn GetAcroWheelieDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetAcroWheelieDirectionAnimNum(direction: u8) -> u8 {
     sAcroWheelieDirectionAnimNums[direction]
 }
 pub fn GetAcroUnusedDirectionAnimNum(direction: u8) -> u8 {
     sAcroUnusedDirectionAnimNums[direction]
 }
-pub unsafe fn GetAcroEndWheelieDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetAcroEndWheelieDirectionAnimNum(direction: u8) -> u8 {
     sAcroEndWheelieDirectionAnimNums[direction]
 }
-pub unsafe fn GetAcroUnusedActionDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetAcroUnusedActionDirectionAnimNum(direction: u8) -> u8 {
     sAcroUnusedActionDirectionAnimNums[direction]
 }
-pub unsafe fn GetAcroWheeliePedalDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetAcroWheeliePedalDirectionAnimNum(direction: u8) -> u8 {
     sAcroWheeliePedalDirectionAnimNums[direction]
 }
 pub fn GetFishingDirectionAnimNum(direction: u8) -> u8 {
@@ -5461,47 +5653,54 @@ pub fn GetFishingNoCatchDirectionAnimNum(direction: u8) -> u8 {
 pub fn GetFishingBiteDirectionAnimNum(direction: u8) -> u8 {
     sFishingBiteDirectionAnimNums[direction]
 }
-pub unsafe fn GetRunningDirectionAnimNum(direction: u8) -> u8 {
+pub fn GetRunningDirectionAnimNum(direction: u8) -> u8 {
     sRunningDirectionAnimNums[direction]
 }
-unsafe fn GetStepAnimTable(anims: *mut *mut AnimCmd) -> *mut StepAnimTable {
-    let mut stepTable: *mut StepAnimTable = sStepAnimTables.as_ptr().cast_mut();
+fn GetStepAnimTable(
+    anims: crate::global::View<'_, crate::global::Rom<AnimCmd>>,
+) -> crate::global::Link<StepAnimTable> {
+    let mut stepTable: crate::global::Loan<'_, StepAnimTable> =
+        crate::global::Link::first(&sStepAnimTables);
     while !(*stepTable).anims.is_null() {
         if (*stepTable).anims == anims {
             return stepTable;
         }
         stepTable = stepTable.at(1);
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn SetStepAnimHandleAlternation(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn SetStepAnimHandleAlternation(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     animNum: u8,
 ) {
-    let mut stepTable: *mut StepAnimTable = null_mut();
-    if (*objectEvent).inanimate() == 0 {
-        (*sprite).animNum = animNum;
-        stepTable = GetStepAnimTable((*sprite).anims);
+    let mut stepTable: crate::global::Loan<'_, StepAnimTable> = crate::global::Link::NULL;
+    if crate::gl!(objectEvent.inanimate()) == 0 {
+        crate::gl!(sprite.animNum = animNum);
+        stepTable = GetStepAnimTable(crate::gl!(sprite.anims));
         if !stepTable.is_null() {
-            if (*sprite).animCmdIndex == (*stepTable).animPos[0] {
-                (*sprite).animCmdIndex = (*stepTable).animPos[3];
-            } else if (*sprite).animCmdIndex == (*stepTable).animPos[1] {
-                (*sprite).animCmdIndex = (*stepTable).animPos[2];
+            if crate::gl!(sprite.animCmdIndex) == (*stepTable).animPos[0] {
+                crate::gl!(sprite.animCmdIndex = (*stepTable).animPos[3]);
+            } else if crate::gl!(sprite.animCmdIndex) == (*stepTable).animPos[1] {
+                crate::gl!(sprite.animCmdIndex = (*stepTable).animPos[2]);
             }
         }
-        SeekSpriteAnim(sprite, (*sprite).animCmdIndex);
+        SeekSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex));
     }
 }
-pub unsafe fn SetStepAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, animNum: u8) {
-    let mut stepTable: *mut StepAnimTable = null_mut();
-    if (*objectEvent).inanimate() == 0 {
+pub fn SetStepAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    animNum: u8,
+) {
+    let mut stepTable: crate::global::Loan<'_, StepAnimTable> = crate::global::Link::NULL;
+    if crate::gl!(objectEvent.inanimate()) == 0 {
         let mut animPos: u8 = 0;
-        (*sprite).animNum = animNum;
-        stepTable = GetStepAnimTable((*sprite).anims);
+        crate::gl!(sprite.animNum = animNum);
+        stepTable = GetStepAnimTable(crate::gl!(sprite.anims));
         if !stepTable.is_null() {
             animPos = (*stepTable).animPos[1];
-            if (*sprite).animCmdIndex <= (*stepTable).animPos[0] {
+            if crate::gl!(sprite.animCmdIndex) <= (*stepTable).animPos[0] {
                 animPos = (*stepTable).animPos[0];
             }
             SeekSpriteAnim(sprite, animPos);
@@ -5520,36 +5719,45 @@ pub fn GetDirectionToFace(x: i16, y: i16, targetX: i16, targetY: i16) -> u8 {
     }
     DIR_SOUTH
 }
-pub unsafe fn SetTrainerMovementType(objectEvent: *mut ObjectEvent, movementType: u8) {
-    (*objectEvent).movementType = movementType;
-    (*objectEvent).directionSequenceIndex = 0;
-    (*objectEvent).playerCopyableMovement = 0;
+pub fn SetTrainerMovementType(objectEvent: &crate::global::Global<ObjectEvent>, movementType: u8) {
+    crate::gl!(objectEvent.movementType = movementType);
+    crate::gl!(objectEvent.directionSequenceIndex = 0);
+    crate::gl!(objectEvent.playerCopyableMovement = 0);
     {
-        let gl_i16 = (*objectEvent).spriteId;
+        let gl_i16 = crate::gl!(objectEvent.spriteId);
         crate::gl!(gSprites[gl_i16].callback = sMovementTypeCallbacks[movementType])
     };
     {
-        let gl_i17 = (*objectEvent).spriteId;
+        let gl_i17 = crate::gl!(objectEvent.spriteId);
         let gl_i18 = sTypeFuncId;
         crate::gl!(gSprites[gl_i17].data[gl_i18] = 0)
     };
 }
-pub unsafe fn GetTrainerFacingDirectionMovementType(direction: u8) -> u8 {
+pub fn GetTrainerFacingDirectionMovementType(direction: u8) -> u8 {
     gTrainerFacingDirectionMovementTypes[direction]
 }
-unsafe fn GetCollisionInDirection(objectEvent: *mut ObjectEvent, direction: u8) -> u8 {
+fn GetCollisionInDirection(objectEvent: crate::global::Loan<'_, ObjectEvent>, direction: u8) -> u8 {
     let mut x: i16 = (*objectEvent).currentCoords.x;
     let mut y: i16 = (*objectEvent).currentCoords.y;
-    MoveCoords(direction, &raw mut x, &raw mut y);
+    MoveCoords(
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     GetCollisionAtCoords(objectEvent, x, y, direction as u32)
 }
-pub unsafe fn GetCollisionAtCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16, dir: u32) -> u8 {
+pub fn GetCollisionAtCoords(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    x: i16,
+    y: i16,
+    dir: u32,
+) -> u8 {
     let direction: u8 = dir as u8;
-    if IsCoordOutsideObjectEventMovementRange(objectEvent, x, y) != 0 {
+    if IsCoordOutsideObjectEventMovementRange(objectEvent.r(), x, y) != 0 {
         return COLLISION_OUTSIDE_RANGE;
     } else if MapGridGetCollisionAt(x as i32, y as i32) != 0
         || GetMapBorderIdAt(x as i32, y as i32) == CONNECTION_INVALID
-        || IsMetatileDirectionallyImpassable(objectEvent, x, y, direction) != 0
+        || IsMetatileDirectionallyImpassable(objectEvent.r(), x, y, direction) != 0
     {
         return COLLISION_IMPASSABLE;
     } else if (*objectEvent).trackedByCamera() != 0
@@ -5563,19 +5771,19 @@ pub unsafe fn GetCollisionAtCoords(objectEvent: *mut ObjectEvent, x: i16, y: i16
     }
     COLLISION_NONE
 }
-pub unsafe fn GetCollisionFlagsAtCoords(
-    objectEvent: *mut ObjectEvent,
+pub fn GetCollisionFlagsAtCoords(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
     x: i16,
     y: i16,
     direction: u8,
 ) -> u8 {
     let mut flags: u8 = 0;
-    if IsCoordOutsideObjectEventMovementRange(objectEvent, x, y) != 0 {
+    if IsCoordOutsideObjectEventMovementRange(objectEvent.r(), x, y) != 0 {
         flags |= 1;
     }
     if MapGridGetCollisionAt(x as i32, y as i32) != 0
         || GetMapBorderIdAt(x as i32, y as i32) == CONNECTION_INVALID
-        || IsMetatileDirectionallyImpassable(objectEvent, x, y, direction) != 0
+        || IsMetatileDirectionallyImpassable(objectEvent.r(), x, y, direction) != 0
         || (*objectEvent).trackedByCamera() != 0 && CanCameraMoveInDirection(direction as i32) == 0
     {
         flags |= 2;
@@ -5588,8 +5796,8 @@ pub unsafe fn GetCollisionFlagsAtCoords(
     }
     flags
 }
-unsafe fn IsCoordOutsideObjectEventMovementRange(
-    objectEvent: *mut ObjectEvent,
+fn IsCoordOutsideObjectEventMovementRange(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     x: i16,
     y: i16,
 ) -> u8 {
@@ -5597,43 +5805,54 @@ unsafe fn IsCoordOutsideObjectEventMovementRange(
     let mut right: i16 = 0;
     let mut top: i16 = 0;
     let mut bottom: i16 = 0;
-    if (*objectEvent).range.rangeX() != 0 {
-        left = (*objectEvent).initialCoords.x - (*objectEvent).range.rangeX() as i16;
-        right = (*objectEvent).initialCoords.x + (*objectEvent).range.rangeX() as i16;
+    if crate::gl!(objectEvent.range.rangeX()) != 0 {
+        left =
+            crate::gl!(objectEvent.initialCoords.x) - crate::gl!(objectEvent.range.rangeX()) as i16;
+        right =
+            crate::gl!(objectEvent.initialCoords.x) + crate::gl!(objectEvent.range.rangeX()) as i16;
         if left > x || right < x {
             return TRUE;
         }
     }
-    if (*objectEvent).range.rangeY() != 0 {
-        top = (*objectEvent).initialCoords.y - (*objectEvent).range.rangeY() as i16;
-        bottom = (*objectEvent).initialCoords.y + (*objectEvent).range.rangeY() as i16;
+    if crate::gl!(objectEvent.range.rangeY()) != 0 {
+        top =
+            crate::gl!(objectEvent.initialCoords.y) - crate::gl!(objectEvent.range.rangeY()) as i16;
+        bottom =
+            crate::gl!(objectEvent.initialCoords.y) + crate::gl!(objectEvent.range.rangeY()) as i16;
         if top > y || bottom < y {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn IsMetatileDirectionallyImpassable(
-    objectEvent: *mut ObjectEvent,
+fn IsMetatileDirectionallyImpassable(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     x: i16,
     y: i16,
     direction: u8,
 ) -> u8 {
-    if gOppositeDirectionBlockedMetatileFuncs[direction as i32 - 1].unwrap_unchecked()(
-        (*objectEvent).currentMetatileBehavior,
-    ) != 0
-        || gDirectionBlockedMetatileFuncs[direction as i32 - 1].unwrap_unchecked()(
-            MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8,
-        ) != 0
+    if gOppositeDirectionBlockedMetatileFuncs[direction as i32 - 1]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(
+        objectEvent.currentMetatileBehavior
+    )) != 0
+        || gDirectionBlockedMetatileFuncs[direction as i32 - 1]
+            .unwrap_or_else(|| crate::c::missing())(MapGridGetMetatileBehaviorAt(
+            x as i32, y as i32,
+        ) as u8)
+            != 0
     {
         return TRUE;
     }
     FALSE
 }
-unsafe fn DoesObjectCollideWithObjectAt(objectEvent: *mut ObjectEvent, x: i16, y: i16) -> u8 {
-    let mut curObject: *mut ObjectEvent = null_mut();
+fn DoesObjectCollideWithObjectAt(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    x: i16,
+    y: i16,
+) -> u8 {
+    let mut curObject: crate::global::Loan<'_, ObjectEvent> = crate::global::Link::NULL;
     for i in 0..OBJECT_EVENTS_COUNT {
-        curObject = crate::gl!(&raw gObjectEvents[i]);
+        curObject = crate::global::Loan::to(crate::gl!(&gObjectEvents[i]));
         if (*curObject).active() != 0
             && curObject != objectEvent
             && ((*curObject).currentCoords.x == x && (*curObject).currentCoords.y == y
@@ -5648,9 +5867,14 @@ unsafe fn DoesObjectCollideWithObjectAt(objectEvent: *mut ObjectEvent, x: i16, y
     }
     FALSE
 }
-pub unsafe fn IsBerryTreeSparkling(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
+pub fn IsBerryTreeSparkling(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
         && ({
             let gl_i19 = crate::gl!(gObjectEvents[objectEventId].spriteId);
             let gl_i20 = sBerryTreeFlags;
@@ -5663,9 +5887,15 @@ pub unsafe fn IsBerryTreeSparkling(localId: u8, mapNum: u8, mapGroup: u8) -> u8 
     }
     FALSE
 }
-pub unsafe fn SetBerryTreeJustPicked(localId: u8, mapNum: u8, mapGroup: u8) {
+pub fn SetBerryTreeJustPicked(localId: u8, mapNum: u8, mapGroup: u8) {
     let mut objectEventId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(localId, mapNum, mapGroup, &raw mut objectEventId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        localId,
+        mapNum,
+        mapGroup,
+        crate::global::Loan::of(&mut objectEventId),
+    ) == 0
+    {
         {
             let gl_i21 = crate::gl!(gObjectEvents[objectEventId].spriteId);
             let gl_i22 = sBerryTreeFlags;
@@ -5673,15 +5903,29 @@ pub unsafe fn SetBerryTreeJustPicked(localId: u8, mapNum: u8, mapGroup: u8) {
         };
     }
 }
-pub unsafe fn MoveCoords(direction: u8, x: *mut i16, y: *mut i16) {
+pub fn MoveCoords(
+    direction: u8,
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+) {
     *x += sDirectionToVectors[direction].x;
     *y += sDirectionToVectors[direction].y;
 }
-unsafe fn MoveCoordsInMapCoordIncrement(direction: u8, x: *mut i16, y: *mut i16) {
+fn MoveCoordsInMapCoordIncrement(
+    direction: u8,
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+) {
     *x += sDirectionToVectors[direction].x << 4;
     *y += sDirectionToVectors[direction].y << 4;
 }
-unsafe fn MoveCoordsInDirection(dir: u32, x: *mut i16, y: *mut i16, deltaX: i16, deltaY: i16) {
+fn MoveCoordsInDirection(
+    dir: u32,
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+    deltaX: i16,
+    deltaY: i16,
+) {
     let direction: u8 = dir as u8;
     let dx2: i16 = deltaX as u16 as i16;
     let dy2: i16 = deltaY as u16 as i16;
@@ -5698,13 +5942,23 @@ unsafe fn MoveCoordsInDirection(dir: u32, x: *mut i16, y: *mut i16, deltaX: i16,
         *y -= dy2;
     }
 }
-pub unsafe fn GetMapCoordsFromSpritePos(x: i16, y: i16, destX: *mut i16, destY: *mut i16) {
-    *destX = (x - (*crate::gl!(gSaveBlock1Ptr)).pos.x) << 4;
-    *destY = (y - (*crate::gl!(gSaveBlock1Ptr)).pos.y) << 4;
+pub fn GetMapCoordsFromSpritePos(
+    x: i16,
+    y: i16,
+    mut destX: crate::global::Loan<'_, i16>,
+    mut destY: crate::global::Loan<'_, i16>,
+) {
+    *destX = (x - crate::gl!((crate::save_blocks::save1()).pos.x)) << 4;
+    *destY = (y - crate::gl!((crate::save_blocks::save1()).pos.y)) << 4;
     *destX -= gTotalCameraPixelOffsetX.get() as i16;
     *destY -= gTotalCameraPixelOffsetY.get() as i16;
 }
-pub unsafe fn SetSpritePosToMapCoords(mapX: i16, mapY: i16, destX: *mut i16, destY: *mut i16) {
+pub fn SetSpritePosToMapCoords(
+    mapX: i16,
+    mapY: i16,
+    mut destX: crate::global::Loan<'_, i16>,
+    mut destY: crate::global::Loan<'_, i16>,
+) {
     let mut dx: i16 = -(gTotalCameraPixelOffsetX.get() as i16) - crate::gl!(gFieldCamera.x) as i16;
     let mut dy: i16 = -(gTotalCameraPixelOffsetY.get() as i16) - crate::gl!(gFieldCamera.y) as i16;
     if crate::gl!(gFieldCamera.x) > 0 {
@@ -5719,15 +5973,23 @@ pub unsafe fn SetSpritePosToMapCoords(mapX: i16, mapY: i16, destX: *mut i16, des
     if crate::gl!(gFieldCamera.y) < 0 {
         dy -= 16;
     }
-    *destX = ((mapX - (*crate::gl!(gSaveBlock1Ptr)).pos.x) << 4) + dx;
-    *destY = ((mapY - (*crate::gl!(gSaveBlock1Ptr)).pos.y) << 4) + dy;
+    *destX = ((mapX - crate::gl!((crate::save_blocks::save1()).pos.x)) << 4) + dx;
+    *destY = ((mapY - crate::gl!((crate::save_blocks::save1()).pos.y)) << 4) + dy;
 }
-pub unsafe fn SetSpritePosToOffsetMapCoords(x: *mut i16, y: *mut i16, dx: i16, dy: i16) {
+pub fn SetSpritePosToOffsetMapCoords(
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+    dx: i16,
+    dy: i16,
+) {
     SetSpritePosToMapCoords(*x, *y, x, y);
     *x += dx;
     *y += dy;
 }
-unsafe fn GetObjectEventMovingCameraOffset(x: *mut i16, y: *mut i16) {
+fn GetObjectEventMovingCameraOffset(
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
+) {
     *x = 0;
     *y = 0;
     if crate::gl!(gFieldCamera.x) > 0 {
@@ -5743,109 +6005,116 @@ unsafe fn GetObjectEventMovingCameraOffset(x: *mut i16, y: *mut i16) {
         *y -= 1;
     }
 }
-pub unsafe fn ObjectEventMoveDestCoords(
-    objectEvent: *mut ObjectEvent,
+pub fn ObjectEventMoveDestCoords(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     direction: u32,
-    x: *mut i16,
-    y: *mut i16,
+    mut x: crate::global::Loan<'_, i16>,
+    mut y: crate::global::Loan<'_, i16>,
 ) {
     let newDirn: u8 = direction as u8;
-    *x = (*objectEvent).currentCoords.x;
-    *y = (*objectEvent).currentCoords.y;
+    *x = crate::gl!(objectEvent.currentCoords.x);
+    *y = crate::gl!(objectEvent.currentCoords.y);
     MoveCoords(newDirn, x, y);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventIsMovementOverridden(objectEvent: *mut ObjectEvent) -> u8 {
-    if (*objectEvent).singleMovementActive() != 0 || (*objectEvent).heldMovementActive() != 0 {
-        return TRUE;
-    }
-    FALSE
-}
-#[unsafe(no_mangle)]
-pub unsafe fn ObjectEventIsHeldMovementActive(objectEvent: *mut ObjectEvent) -> u8 {
-    if (*objectEvent).heldMovementActive() != 0
-        && (*objectEvent).movementActionId != MOVEMENT_ACTION_NONE
+pub fn ObjectEventIsMovementOverridden(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    if crate::gl!(objectEvent.singleMovementActive()) != 0
+        || crate::gl!(objectEvent.heldMovementActive()) != 0
     {
         return TRUE;
     }
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventSetHeldMovement(
-    objectEvent: *mut ObjectEvent,
+pub fn ObjectEventIsHeldMovementActive(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    if crate::gl!(objectEvent.heldMovementActive()) != 0
+        && crate::gl!(objectEvent.movementActionId) != MOVEMENT_ACTION_NONE
+    {
+        return TRUE;
+    }
+    FALSE
+}
+#[unsafe(no_mangle)]
+pub fn ObjectEventSetHeldMovement(
+    objectEvent: &crate::global::Global<ObjectEvent>,
     movementActionId: u8,
 ) -> u8 {
     if ObjectEventIsMovementOverridden(objectEvent) != 0 {
         return TRUE;
     }
     UnfreezeObjectEvent(objectEvent);
-    (*objectEvent).movementActionId = movementActionId;
-    (*objectEvent).set_heldMovementActive(TRUE as u32);
-    (*objectEvent).set_heldMovementFinished(FALSE as u32);
+    crate::gl!(objectEvent.movementActionId = movementActionId);
+    crate::gl!(objectEvent.set_heldMovementActive(TRUE as u32));
+    crate::gl!(objectEvent.set_heldMovementFinished(FALSE as u32));
     {
-        let gl_i23 = (*objectEvent).spriteId;
+        let gl_i23 = crate::gl!(objectEvent.spriteId);
         let gl_i24 = sActionFuncId;
         crate::gl!(gSprites[gl_i23].data[gl_i24] = 0)
     };
     FALSE
 }
-pub unsafe fn ObjectEventForceSetHeldMovement(objectEvent: *mut ObjectEvent, movementActionId: u8) {
+pub fn ObjectEventForceSetHeldMovement(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    movementActionId: u8,
+) {
     ObjectEventClearHeldMovementIfActive(objectEvent);
     ObjectEventSetHeldMovement(objectEvent, movementActionId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventClearHeldMovementIfActive(objectEvent: *mut ObjectEvent) {
-    if (*objectEvent).heldMovementActive() != 0 {
+pub fn ObjectEventClearHeldMovementIfActive(objectEvent: &crate::global::Global<ObjectEvent>) {
+    if crate::gl!(objectEvent.heldMovementActive()) != 0 {
         ObjectEventClearHeldMovement(objectEvent);
     }
 }
-pub unsafe fn ObjectEventClearHeldMovement(objectEvent: *mut ObjectEvent) {
-    (*objectEvent).movementActionId = MOVEMENT_ACTION_NONE;
-    (*objectEvent).set_heldMovementActive(FALSE as u32);
-    (*objectEvent).set_heldMovementFinished(FALSE as u32);
+pub fn ObjectEventClearHeldMovement(objectEvent: &crate::global::Global<ObjectEvent>) {
+    crate::gl!(objectEvent.movementActionId = MOVEMENT_ACTION_NONE);
+    crate::gl!(objectEvent.set_heldMovementActive(FALSE as u32));
+    crate::gl!(objectEvent.set_heldMovementFinished(FALSE as u32));
     {
-        let gl_i25 = (*objectEvent).spriteId;
+        let gl_i25 = crate::gl!(objectEvent.spriteId);
         let gl_i26 = sTypeFuncId;
         crate::gl!(gSprites[gl_i25].data[gl_i26] = 0)
     };
     {
-        let gl_i27 = (*objectEvent).spriteId;
+        let gl_i27 = crate::gl!(objectEvent.spriteId);
         let gl_i28 = sActionFuncId;
         crate::gl!(gSprites[gl_i27].data[gl_i28] = 0)
     };
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventCheckHeldMovementStatus(objectEvent: *mut ObjectEvent) -> u8 {
-    if (*objectEvent).heldMovementActive() != 0 {
-        return (*objectEvent).heldMovementFinished() as u8;
+pub fn ObjectEventCheckHeldMovementStatus(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    if crate::gl!(objectEvent.heldMovementActive()) != 0 {
+        return crate::gl!(objectEvent.heldMovementFinished()) as u8;
     }
     16
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventClearHeldMovementIfFinished(objectEvent: *mut ObjectEvent) -> u8 {
+pub fn ObjectEventClearHeldMovementIfFinished(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+) -> u8 {
     let heldMovementStatus: u8 = ObjectEventCheckHeldMovementStatus(objectEvent);
     if heldMovementStatus != 0 && heldMovementStatus != 16 {
         ObjectEventClearHeldMovementIfActive(objectEvent);
     }
     heldMovementStatus
 }
-pub unsafe fn ObjectEventGetHeldMovementActionId(objectEvent: *mut ObjectEvent) -> u8 {
-    if (*objectEvent).heldMovementActive() != 0 {
-        return (*objectEvent).movementActionId;
+pub fn ObjectEventGetHeldMovementActionId(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    if crate::gl!(objectEvent.heldMovementActive()) != 0 {
+        return crate::gl!(objectEvent.movementActionId);
     }
     MOVEMENT_ACTION_NONE
 }
-pub unsafe fn UpdateObjectEventCurrentMovement(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
-    callback: Option<unsafe fn(*mut ObjectEvent, *mut Sprite) -> u8>,
+pub fn UpdateObjectEventCurrentMovement(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+    callback: Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>,
 ) {
     DoGroundEffects_OnSpawn(objectEvent, sprite);
     TryEnableObjectEventAnim(objectEvent, sprite);
     if ObjectEventIsHeldMovementActive(objectEvent) != 0 {
         ObjectEventExecHeldMovementAction(objectEvent, sprite);
-    } else if (*objectEvent).frozen() == 0 {
-        while callback.unwrap_unchecked()(objectEvent, sprite) != 0 {}
+    } else if crate::gl!(objectEvent.frozen()) == 0 {
+        while callback.unwrap_or_else(|| crate::c::missing())(objectEvent, sprite) != 0 {}
     }
     DoGroundEffects_OnBeginStep(objectEvent, sprite);
     DoGroundEffects_OnFinishStep(objectEvent, sprite);
@@ -5853,240 +6122,184 @@ pub unsafe fn UpdateObjectEventCurrentMovement(
     UpdateObjectEventVisibility(objectEvent, sprite);
     ObjectEventUpdateSubpriority(objectEvent, sprite);
 }
-pub unsafe fn GetFaceDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetFaceDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gFaceDirectionMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gFaceDirectionMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkSlowMovementAction(idx: u32) -> u8 {
+pub fn GetWalkSlowMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkSlowMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkSlowMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkNormalMovementAction(idx: u32) -> u8 {
+pub fn GetWalkNormalMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkNormalMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkNormalMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkFastMovementAction(idx: u32) -> u8 {
+pub fn GetWalkFastMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkFastMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkFastMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetRideWaterCurrentMovementAction(idx: u32) -> u8 {
+pub fn GetRideWaterCurrentMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gRideWaterCurrentMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gRideWaterCurrentMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkFasterMovementAction(idx: u32) -> u8 {
+pub fn GetWalkFasterMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkFasterMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkFasterMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetSlideMovementAction(idx: u32) -> u8 {
+pub fn GetSlideMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gSlideMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gSlideMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetPlayerRunMovementAction(idx: u32) -> u8 {
+pub fn GetPlayerRunMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gPlayerRunMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gPlayerRunMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetJump2MovementAction(idx: u32) -> u8 {
+pub fn GetJump2MovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gJump2MovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gJump2MovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetJumpInPlaceMovementAction(idx: u32) -> u8 {
+pub fn GetJumpInPlaceMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gJumpInPlaceMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gJumpInPlaceMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetJumpInPlaceTurnAroundMovementAction(idx: u32) -> u8 {
+pub fn GetJumpInPlaceTurnAroundMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gJumpInPlaceTurnAroundMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gJumpInPlaceTurnAroundMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetJumpMovementAction(idx: u32) -> u8 {
+pub fn GetJumpMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gJumpMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gJumpMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetJumpSpecialMovementAction(idx: u32) -> u8 {
+pub fn GetJumpSpecialMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gJumpSpecialMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gJumpSpecialMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkInPlaceSlowMovementAction(idx: u32) -> u8 {
+pub fn GetWalkInPlaceSlowMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkInPlaceSlowMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkInPlaceSlowMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkInPlaceNormalMovementAction(idx: u32) -> u8 {
+pub fn GetWalkInPlaceNormalMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkInPlaceNormalMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkInPlaceNormalMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkInPlaceFastMovementAction(idx: u32) -> u8 {
+pub fn GetWalkInPlaceFastMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkInPlaceFastMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkInPlaceFastMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
-pub unsafe fn GetWalkInPlaceFasterMovementAction(idx: u32) -> u8 {
+pub fn GetWalkInPlaceFasterMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gWalkInPlaceFasterMovementActions.as_ptr().cast_mut(),
-        5,
-    );
+    crate::c::copy(&mut animIds, &gWalkInPlaceFasterMovementActions, 5);
     if direction > 4 {
         direction = 0;
     }
     animIds[direction]
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ObjectEventFaceOppositeDirection(objectEvent: *mut ObjectEvent, direction: u8) -> u8 {
+pub fn ObjectEventFaceOppositeDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    direction: u8,
+) -> u8 {
     ObjectEventSetHeldMovement(
         objectEvent,
         GetFaceDirectionMovementAction(GetOppositeDirection(direction) as u32),
     )
 }
-pub unsafe fn GetAcroWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieFaceDirectionMovementActions.as_ptr().cast_mut(),
+    crate::c::copy(&mut animIds, &gAcroWheelieFaceDirectionMovementActions, 5);
+    if direction > 4 {
+        direction = 0;
+    }
+    animIds[direction]
+}
+pub fn GetAcroPopWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
+    let mut animIds: CArray<u8, 5> = zeroed();
+    let mut direction: u8 = idx as u8;
+    crate::c::copy(
+        &mut animIds,
+        &gAcroPopWheelieFaceDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6094,14 +6307,12 @@ pub unsafe fn GetAcroWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroPopWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroEndWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroPopWheelieFaceDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
+    crate::c::copy(
+        &mut animIds,
+        &gAcroEndWheelieFaceDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6109,14 +6320,12 @@ pub unsafe fn GetAcroPopWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroEndWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroWheelieHopFaceDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroEndWheelieFaceDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
+    crate::c::copy(
+        &mut animIds,
+        &gAcroWheelieHopFaceDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6124,14 +6333,30 @@ pub unsafe fn GetAcroEndWheelieFaceDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroWheelieHopFaceDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroWheelieHopDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieHopFaceDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
+    crate::c::copy(&mut animIds, &gAcroWheelieHopDirectionMovementActions, 5);
+    if direction > 4 {
+        direction = 0;
+    }
+    animIds[direction]
+}
+pub fn GetAcroWheelieJumpDirectionMovementAction(idx: u32) -> u8 {
+    let mut animIds: CArray<u8, 5> = zeroed();
+    let mut direction: u8 = idx as u8;
+    crate::c::copy(&mut animIds, &gAcroWheelieJumpDirectionMovementActions, 5);
+    if direction > 4 {
+        direction = 0;
+    }
+    animIds[direction]
+}
+pub fn GetAcroWheelieInPlaceDirectionMovementAction(idx: u32) -> u8 {
+    let mut animIds: CArray<u8, 5> = zeroed();
+    let mut direction: u8 = idx as u8;
+    crate::c::copy(
+        &mut animIds,
+        &gAcroWheelieInPlaceDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6139,12 +6364,12 @@ pub unsafe fn GetAcroWheelieHopFaceDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroWheelieHopDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroPopWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieHopDirectionMovementActions.as_ptr().cast_mut(),
+    crate::c::copy(
+        &mut animIds,
+        &gAcroPopWheelieMoveDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6152,12 +6377,21 @@ pub unsafe fn GetAcroWheelieHopDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroWheelieJumpDirectionMovementAction(idx: u32) -> u8 {
+pub fn GetAcroWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
     let mut animIds: CArray<u8, 5> = zeroed();
     let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieJumpDirectionMovementActions.as_ptr().cast_mut(),
+    crate::c::copy(&mut animIds, &gAcroWheelieMoveDirectionMovementActions, 5);
+    if direction > 4 {
+        direction = 0;
+    }
+    animIds[direction]
+}
+pub fn GetAcroEndWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
+    let mut animIds: CArray<u8, 5> = zeroed();
+    let mut direction: u8 = idx as u8;
+    crate::c::copy(
+        &mut animIds,
+        &gAcroEndWheelieMoveDirectionMovementActions,
         5,
     );
     if direction > 4 {
@@ -6165,71 +6399,9 @@ pub unsafe fn GetAcroWheelieJumpDirectionMovementAction(idx: u32) -> u8 {
     }
     animIds[direction]
 }
-pub unsafe fn GetAcroWheelieInPlaceDirectionMovementAction(idx: u32) -> u8 {
-    let mut animIds: CArray<u8, 5> = zeroed();
-    let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieInPlaceDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
-        5,
-    );
-    if direction > 4 {
-        direction = 0;
-    }
-    animIds[direction]
-}
-pub unsafe fn GetAcroPopWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
-    let mut animIds: CArray<u8, 5> = zeroed();
-    let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroPopWheelieMoveDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
-        5,
-    );
-    if direction > 4 {
-        direction = 0;
-    }
-    animIds[direction]
-}
-pub unsafe fn GetAcroWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
-    let mut animIds: CArray<u8, 5> = zeroed();
-    let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroWheelieMoveDirectionMovementActions.as_ptr().cast_mut(),
-        5,
-    );
-    if direction > 4 {
-        direction = 0;
-    }
-    animIds[direction]
-}
-pub unsafe fn GetAcroEndWheelieMoveDirectionMovementAction(idx: u32) -> u8 {
-    let mut animIds: CArray<u8, 5> = zeroed();
-    let mut direction: u8 = idx as u8;
-    memcpy(
-        animIds.as_mut_ptr(),
-        gAcroEndWheelieMoveDirectionMovementActions
-            .as_ptr()
-            .cast_mut(),
-        5,
-    );
-    if direction > 4 {
-        direction = 0;
-    }
-    animIds[direction]
-}
-pub unsafe fn GetOppositeDirection(direction: u8) -> u8 {
+pub fn GetOppositeDirection(direction: u8) -> u8 {
     let mut directions: CArray<u8, 8> = zeroed();
-    memcpy(
-        directions.as_mut_ptr(),
-        sOppositeDirections.as_ptr().cast_mut(),
-        8,
-    );
+    crate::c::copy(&mut directions, &sOppositeDirections, 8);
     if direction <= DIR_NONE || direction > 8 {
         return direction;
     }
@@ -6251,473 +6423,514 @@ fn GetCopyDirection(copyInitDir: u8, playerInitDir: u32, playerMoveDir: u32) -> 
     let dir: u32 = GetPlayerDirectionForCopy(_playerInitDir, playerMoveDir as u8);
     sPlayerDirectionToCopyDirection[copyInitDir as i32 - 1][dir - 1] as u32
 }
-unsafe fn ObjectEventExecHeldMovementAction(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    if (*gMovementActionFuncs[(*objectEvent).movementActionId].at((*sprite).data[sActionFuncId]))
-        .unwrap_unchecked()(objectEvent, sprite)
+fn ObjectEventExecHeldMovementAction(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
+    if unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*gMovementActionFuncs[crate::gl!(objectEvent.movementActionId)]
+            .at(crate::gl!(sprite.data[sActionFuncId])))
+        .unwrap_or_else(|| crate::c::missing())
+    }(objectEvent, sprite)
         != 0
     {
-        (*objectEvent).set_heldMovementFinished(TRUE as u32);
+        crate::gl!(objectEvent.set_heldMovementFinished(TRUE as u32));
     }
 }
-unsafe fn ObjectEventExecSingleMovementAction(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn ObjectEventExecSingleMovementAction(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    if (*gMovementActionFuncs[(*objectEvent).movementActionId].at((*sprite).data[sActionFuncId]))
-        .unwrap_unchecked()(objectEvent, sprite)
+    if unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*gMovementActionFuncs[crate::gl!(objectEvent.movementActionId)]
+            .at(crate::gl!(sprite.data[sActionFuncId])))
+        .unwrap_or_else(|| crate::c::missing())
+    }(objectEvent, sprite)
         != 0
     {
-        (*objectEvent).movementActionId = MOVEMENT_ACTION_NONE;
-        (*sprite).data[sActionFuncId] = 0;
+        crate::gl!(objectEvent.movementActionId = MOVEMENT_ACTION_NONE);
+        crate::gl!(sprite.data[sActionFuncId] = 0);
         return TRUE;
     }
     FALSE
 }
-unsafe fn ObjectEventSetSingleMovement(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn ObjectEventSetSingleMovement(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     animId: u8,
 ) {
-    (*objectEvent).movementActionId = animId;
-    (*sprite).data[sActionFuncId] = 0;
+    crate::gl!(objectEvent.movementActionId = animId);
+    crate::gl!(sprite.data[sActionFuncId] = 0);
 }
-unsafe fn FaceDirection(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, direction: u8) {
+fn FaceDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+) {
     SetObjectEventDirection(objectEvent, direction);
     ShiftStillObjectEventCoords(objectEvent);
     SetStepAnim(
         objectEvent,
         sprite,
-        GetMoveDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetMoveDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
-    (*sprite).set_animPaused(TRUE);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.set_animPaused(TRUE));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
 }
-pub unsafe fn MovementAction_FaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     FaceDirection(objectEvent, sprite, DIR_SOUTH);
     TRUE
 }
-pub unsafe fn MovementAction_FaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     FaceDirection(objectEvent, sprite, DIR_NORTH);
     TRUE
 }
-pub unsafe fn MovementAction_FaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     FaceDirection(objectEvent, sprite, DIR_WEST);
     TRUE
 }
-pub unsafe fn MovementAction_FaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     FaceDirection(objectEvent, sprite, DIR_EAST);
     TRUE
 }
-pub unsafe fn InitNpcForMovement(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn InitNpcForMovement(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     speed: u8,
 ) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    x = (*objectEvent).currentCoords.x;
-    y = (*objectEvent).currentCoords.y;
+    x = crate::gl!(objectEvent.currentCoords.x);
+    y = crate::gl!(objectEvent.currentCoords.y);
     SetObjectEventDirection(objectEvent, direction);
-    MoveCoords(direction, &raw mut x, &raw mut y);
+    MoveCoords(
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     ShiftObjectEventCoords(objectEvent, x, y);
     SetSpriteDataForNormalStep(sprite, direction, speed);
-    (*sprite).set_animPaused(FALSE);
-    if !(*sLockedAnimObjectEvents.as_ptr()).is_null()
+    crate::gl!(sprite.set_animPaused(FALSE));
+    if !sLockedAnimObjectEvents.link().is_null()
         && FindLockedObjectEventIndex(objectEvent) != OBJECT_EVENTS_COUNT
     {
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(sprite.set_animPaused(TRUE));
     }
-    (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
 }
-unsafe fn InitMovementNormal(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitMovementNormal(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     speed: u8,
 ) {
-    let mut functions: CArray<Option<unsafe fn(u8) -> u8>, 5> = zeroed();
+    let mut functions: CArray<Option<fn(u8) -> u8>, 5> = zeroed();
     memcpy(
-        functions.as_mut_ptr() as *mut u8,
-        sDirectionAnimFuncsBySpeed.as_ptr().cast_mut() as *mut u8,
+        crate::global::Loan::items(&mut functions).cast(),
+        crate::global::Rom::of(&*sDirectionAnimFuncsBySpeed)
+            .link()
+            .cast(),
         20,
     );
     InitNpcForMovement(objectEvent, sprite, direction, speed);
     SetStepAnimHandleAlternation(
         objectEvent,
         sprite,
-        functions[speed].unwrap_unchecked()((*objectEvent).facingDirection() as u8),
+        functions[speed].unwrap_or_else(|| crate::c::missing())(crate::gl!(
+            objectEvent.facingDirection()
+        ) as u8),
     );
 }
-unsafe fn StartRunningAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, direction: u8) {
+fn StartRunningAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+) {
     InitNpcForMovement(objectEvent, sprite, direction, MOVE_SPEED_FAST_1);
     SetStepAnimHandleAlternation(
         objectEvent,
         sprite,
-        GetRunningDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetRunningDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
 }
-unsafe fn UpdateMovementNormal(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn UpdateMovementNormal(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     if NpcTakeStep(sprite) != 0 {
         ShiftStillObjectEventCoords(objectEvent);
-        (*objectEvent).set_triggerGroundEffectsOnStop(TRUE as u32);
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnStop(TRUE as u32));
+        crate::gl!(sprite.set_animPaused(TRUE));
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitNpcForWalkSlow(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, direction: u8) {
+fn InitNpcForWalkSlow(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    x = (*objectEvent).currentCoords.x;
-    y = (*objectEvent).currentCoords.y;
+    x = crate::gl!(objectEvent.currentCoords.x);
+    y = crate::gl!(objectEvent.currentCoords.y);
     SetObjectEventDirection(objectEvent, direction);
-    MoveCoords(direction, &raw mut x, &raw mut y);
+    MoveCoords(
+        direction,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     ShiftObjectEventCoords(objectEvent, x, y);
     SetWalkSlowSpriteData(sprite, direction);
-    (*sprite).set_animPaused(FALSE);
-    (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.set_animPaused(FALSE));
+    crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
 }
-unsafe fn InitWalkSlow(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, direction: u8) {
+fn InitWalkSlow(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+) {
     InitNpcForWalkSlow(objectEvent, sprite, direction);
     SetStepAnimHandleAlternation(
         objectEvent,
         sprite,
-        GetMoveDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetMoveDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
 }
-unsafe fn UpdateWalkSlow(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn UpdateWalkSlow(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     if UpdateWalkSlowAnim(sprite) != 0 {
         ShiftStillObjectEventCoords(objectEvent);
-        (*objectEvent).set_triggerGroundEffectsOnStop(TRUE as u32);
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnStop(TRUE as u32));
+        crate::gl!(sprite.set_animPaused(TRUE));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalUpLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalUpLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_NORTHWEST);
     MovementAction_WalkSlowDiagonalUpLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalUpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalUpLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalUpRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalUpRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_NORTHEAST);
     MovementAction_WalkSlowDiagonalUpRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalUpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalUpRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalDownLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalDownLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_SOUTHWEST);
     MovementAction_WalkSlowDiagonalDownLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalDownLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalDownLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalDownRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalDownRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_SOUTHEAST);
     MovementAction_WalkSlowDiagonalDownRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowDiagonalDownRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDiagonalDownRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_SOUTH);
     MovementAction_WalkSlowDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowDown_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_NORTH);
     MovementAction_WalkSlowUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowUp_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_WEST);
     MovementAction_WalkSlowLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowLeft_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkSlowRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_EAST);
     MovementAction_WalkSlowRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkSlowRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkSlowRight_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalUpLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalUpLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTHWEST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalDiagonalUpLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalUpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalUpLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalUpRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalUpRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTHEAST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalDiagonalUpRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalUpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalUpRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalDownLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalDownLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTHWEST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalDiagonalDownLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalDownLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalDownLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalDownRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalDownRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTHEAST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalDiagonalDownRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalDiagonalDownRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDiagonalDownRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTH, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTH, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkNormalRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_NORMAL);
     MovementAction_WalkNormalRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkNormalRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkNormalRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitJump(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitJump(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     distance: u8,
     r#type: u8,
 ) {
     let mut displacements: CArray<i16, 3> = zeroed();
-    memcpy(
-        displacements.as_mut_ptr() as *mut u8,
-        sJumpInitDisplacements.as_ptr().cast_mut() as *mut u8,
-        6,
-    );
+    crate::c::copy(&mut displacements, &sJumpInitDisplacements, 6);
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     SetObjectEventDirection(objectEvent, direction);
     MoveCoordsInDirection(
         direction as u32,
-        &raw mut x,
-        &raw mut y,
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
         displacements[distance],
         displacements[distance],
     );
     ShiftObjectEventCoords(
         objectEvent,
-        (*objectEvent).currentCoords.x + x,
-        (*objectEvent).currentCoords.y + y,
+        crate::gl!(objectEvent.currentCoords.x) + x,
+        crate::gl!(objectEvent.currentCoords.y) + y,
     );
     SetJumpSpriteData(sprite, direction, distance, r#type);
-    (*sprite).data[sActionFuncId] = 1;
-    (*sprite).set_animPaused(FALSE);
-    (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-    (*objectEvent).set_disableCoveringGroundEffects(TRUE as u32);
+    crate::gl!(sprite.data[sActionFuncId] = 1);
+    crate::gl!(sprite.set_animPaused(FALSE));
+    crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+    crate::gl!(objectEvent.set_disableCoveringGroundEffects(TRUE as u32));
 }
-unsafe fn InitJumpRegular(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitJumpRegular(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     distance: u8,
     r#type: u8,
@@ -6726,68 +6939,79 @@ unsafe fn InitJumpRegular(
     SetStepAnimHandleAlternation(
         objectEvent,
         sprite,
-        GetMoveDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetMoveDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
     DoShadowFieldEffect(objectEvent);
 }
-unsafe fn UpdateJumpAnim(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
-    callback: Option<unsafe fn(*mut Sprite) -> u8>,
+fn UpdateJumpAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+    callback: Option<fn(crate::global::Ref<Sprite>) -> u8>,
 ) -> u8 {
     let mut displacements: CArray<i16, 3> = zeroed();
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    memcpy(
-        displacements.as_mut_ptr() as *mut u8,
-        sJumpDisplacements.as_ptr().cast_mut() as *mut u8,
-        6,
-    );
-    let result: u8 = callback.unwrap_unchecked()(sprite);
-    if result == JUMP_HALFWAY && displacements[(*sprite).data[sDistance]] != 0 {
+    crate::c::copy(&mut displacements, &sJumpDisplacements, 6);
+    let result: u8 = callback.unwrap_or_else(|| crate::c::missing())(sprite);
+    if result == JUMP_HALFWAY && displacements[crate::gl!(sprite.data[sDistance])] != 0 {
         x = 0;
         y = 0;
         MoveCoordsInDirection(
-            (*objectEvent).movementDirection() as u32,
-            &raw mut x,
-            &raw mut y,
-            displacements[(*sprite).data[sDistance]],
-            displacements[(*sprite).data[sDistance]],
+            crate::gl!(objectEvent.movementDirection()) as u32,
+            crate::global::Loan::of(&mut x),
+            crate::global::Loan::of(&mut y),
+            displacements[crate::gl!(sprite.data[sDistance])],
+            displacements[crate::gl!(sprite.data[sDistance])],
         );
         ShiftObjectEventCoords(
             objectEvent,
-            (*objectEvent).currentCoords.x + x,
-            (*objectEvent).currentCoords.y + y,
+            crate::gl!(objectEvent.currentCoords.x) + x,
+            crate::gl!(objectEvent.currentCoords.y) + y,
         );
-        (*objectEvent).set_triggerGroundEffectsOnMove(TRUE as u32);
-        (*objectEvent).set_disableCoveringGroundEffects(TRUE as u32);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnMove(TRUE as u32));
+        crate::gl!(objectEvent.set_disableCoveringGroundEffects(TRUE as u32));
     } else if result == JUMP_FINISHED as u8 {
         ShiftStillObjectEventCoords(objectEvent);
-        (*objectEvent).set_triggerGroundEffectsOnStop(TRUE as u32);
-        (*objectEvent).set_landingJump(TRUE as u32);
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnStop(TRUE as u32));
+        crate::gl!(objectEvent.set_landingJump(TRUE as u32));
+        crate::gl!(sprite.set_animPaused(TRUE));
     }
     result
 }
-unsafe fn DoJumpAnimStep(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn DoJumpAnimStep(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     UpdateJumpAnim(objectEvent, sprite, Some(DoJumpSpriteMovement))
 }
-unsafe fn DoJumpSpecialAnimStep(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn DoJumpSpecialAnimStep(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     UpdateJumpAnim(objectEvent, sprite, Some(DoJumpSpecialSpriteMovement))
 }
-unsafe fn DoJumpAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn DoJumpAnim(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     if DoJumpAnimStep(objectEvent, sprite) == JUMP_FINISHED as u8 {
         return TRUE;
     }
     FALSE
 }
-unsafe fn DoJumpSpecialAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn DoJumpSpecialAnim(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     if DoJumpSpecialAnimStep(objectEvent, sprite) == JUMP_FINISHED as u8 {
         return TRUE;
     }
     FALSE
 }
-unsafe fn DoJumpInPlaceAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+fn DoJumpInPlaceAnim(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) -> u8 {
     'l1: {
         let sw1: u8 = DoJumpAnimStep(objectEvent, sprite);
         let matched = sw1 == 255 || sw1 == JUMP_HALFWAY;
@@ -6799,12 +7023,12 @@ unsafe fn DoJumpInPlaceAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) 
             fall = true;
             SetObjectEventDirection(
                 objectEvent,
-                GetOppositeDirection((*objectEvent).movementDirection() as u8),
+                GetOppositeDirection(crate::gl!(objectEvent.movementDirection()) as u8),
             );
             SetStepAnim(
                 objectEvent,
                 sprite,
-                GetMoveDirectionAnimNum((*objectEvent).facingDirection() as u8),
+                GetMoveDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
             );
         }
         if fall || !matched {
@@ -6816,9 +7040,9 @@ unsafe fn DoJumpInPlaceAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) 
         0
     }
 }
-pub unsafe fn MovementAction_Jump2Down_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Down_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -6829,20 +7053,20 @@ pub unsafe fn MovementAction_Jump2Down_Step0(
     );
     MovementAction_Jump2Down_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Jump2Down_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Down_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Jump2Up_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Up_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -6853,20 +7077,20 @@ pub unsafe fn MovementAction_Jump2Up_Step0(
     );
     MovementAction_Jump2Up_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Jump2Up_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Up_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Jump2Left_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Left_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -6877,20 +7101,20 @@ pub unsafe fn MovementAction_Jump2Left_Step0(
     );
     MovementAction_Jump2Left_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Jump2Left_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Left_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Jump2Right_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Right_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -6901,175 +7125,178 @@ pub unsafe fn MovementAction_Jump2Right_Step0(
     );
     MovementAction_Jump2Right_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Jump2Right_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Jump2Right_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitMovementDelay(sprite: *mut Sprite, duration: u16) {
-    (*sprite).data[sActionFuncId] = 1;
-    (*sprite).data[3] = duration as i16;
+fn InitMovementDelay(sprite: &crate::global::Global<Sprite>, duration: u16) {
+    crate::gl!(sprite.data[sActionFuncId] = 1);
+    crate::gl!(sprite.data[3] = duration as i16);
 }
-pub unsafe fn MovementAction_Delay_Step1(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+pub fn MovementAction_Delay_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     if ({
-        (*sprite).data[3] -= 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] -= 1);
+        crate::gl!(sprite.data[3])
     }) == 0
     {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Delay1_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Delay1_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMovementDelay(sprite, 1);
     MovementAction_Delay_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Delay2_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Delay2_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMovementDelay(sprite, 2);
     MovementAction_Delay_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Delay4_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Delay4_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMovementDelay(sprite, 4);
     MovementAction_Delay_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Delay8_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Delay8_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMovementDelay(sprite, 8);
     MovementAction_Delay_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Delay16_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Delay16_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMovementDelay(sprite, 16);
     MovementAction_Delay_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFastDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTH, MOVE_SPEED_FAST_1);
     MovementAction_WalkFastDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFastDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFastUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTH, MOVE_SPEED_FAST_1);
     MovementAction_WalkFastUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFastUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFastLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_FAST_1);
     MovementAction_WalkFastLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFastLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFastRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_FAST_1);
     MovementAction_WalkFastRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFastRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFastRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitMoveInPlace(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitMoveInPlace(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     animNum: u8,
     duration: u16,
 ) {
     SetObjectEventDirection(objectEvent, direction);
     SetStepAnimHandleAlternation(objectEvent, sprite, animNum);
-    (*sprite).set_animPaused(FALSE);
-    (*sprite).data[sActionFuncId] = 1;
-    (*sprite).data[3] = duration as i16;
+    crate::gl!(sprite.set_animPaused(FALSE));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
+    crate::gl!(sprite.data[3] = duration as i16);
 }
-pub unsafe fn MovementAction_WalkInPlace_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlace_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if ({
-        (*sprite).data[3] -= 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] -= 1);
+        crate::gl!(sprite.data[3])
     }) == 0
     {
-        (*sprite).data[sActionFuncId] = 2;
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(sprite.data[sActionFuncId] = 2);
+        crate::gl!(sprite.set_animPaused(TRUE));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkInPlaceSlow_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceSlow_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    if (*sprite).data[3] as i32 & 1 != 0 {
-        (*sprite).set_animDelayCounter((*sprite).animDelayCounter() + 1);
+    if crate::gl!(sprite.data[3]) as i32 & 1 != 0 {
+        crate::gl!(sprite.set_animDelayCounter(crate::gl!(sprite.animDelayCounter()) + 1));
     }
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceSlowDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceSlowDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7080,9 +7307,9 @@ pub unsafe fn MovementAction_WalkInPlaceSlowDown_Step0(
     );
     MovementAction_WalkInPlaceSlow_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceSlowUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceSlowUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7093,9 +7320,9 @@ pub unsafe fn MovementAction_WalkInPlaceSlowUp_Step0(
     );
     MovementAction_WalkInPlaceSlow_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceSlowLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceSlowLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7106,9 +7333,9 @@ pub unsafe fn MovementAction_WalkInPlaceSlowLeft_Step0(
     );
     MovementAction_WalkInPlaceSlow_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceSlowRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceSlowRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7119,9 +7346,9 @@ pub unsafe fn MovementAction_WalkInPlaceSlowRight_Step0(
     );
     MovementAction_WalkInPlaceSlow_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceNormalDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceNormalDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7132,9 +7359,9 @@ pub unsafe fn MovementAction_WalkInPlaceNormalDown_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceNormalUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceNormalUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7145,9 +7372,9 @@ pub unsafe fn MovementAction_WalkInPlaceNormalUp_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceNormalLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceNormalLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7158,9 +7385,9 @@ pub unsafe fn MovementAction_WalkInPlaceNormalLeft_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceNormalRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceNormalRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7171,9 +7398,9 @@ pub unsafe fn MovementAction_WalkInPlaceNormalRight_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFastDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFastDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7184,9 +7411,9 @@ pub unsafe fn MovementAction_WalkInPlaceFastDown_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFastUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFastUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7197,9 +7424,9 @@ pub unsafe fn MovementAction_WalkInPlaceFastUp_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFastLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFastLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7210,9 +7437,9 @@ pub unsafe fn MovementAction_WalkInPlaceFastLeft_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFastRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFastRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7223,9 +7450,9 @@ pub unsafe fn MovementAction_WalkInPlaceFastRight_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFasterDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFasterDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7236,9 +7463,9 @@ pub unsafe fn MovementAction_WalkInPlaceFasterDown_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFasterUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFasterUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7249,9 +7476,9 @@ pub unsafe fn MovementAction_WalkInPlaceFasterUp_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFasterLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFasterLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -7262,318 +7489,322 @@ pub unsafe fn MovementAction_WalkInPlaceFasterLeft_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkInPlaceFasterRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkInPlaceFasterRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(objectEvent, sprite, 4, GetMoveDirectionFasterAnimNum(4), 4);
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_RideWaterCurrentDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTH, MOVE_SPEED_FAST_2);
     MovementAction_RideWaterCurrentDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_RideWaterCurrentDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_RideWaterCurrentUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTH, MOVE_SPEED_FAST_2);
     MovementAction_RideWaterCurrentUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_RideWaterCurrentUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_RideWaterCurrentLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_FAST_2);
     MovementAction_RideWaterCurrentLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_RideWaterCurrentLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_RideWaterCurrentRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_FAST_2);
     MovementAction_RideWaterCurrentRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_RideWaterCurrentRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RideWaterCurrentRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFasterDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTH, MOVE_SPEED_FASTER);
     MovementAction_WalkFasterDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFasterDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFasterUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTH, MOVE_SPEED_FASTER);
     MovementAction_WalkFasterUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFasterUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFasterLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_FASTER);
     MovementAction_WalkFasterLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFasterLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkFasterRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_FASTER);
     MovementAction_WalkFasterRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkFasterRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkFasterRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_SlideDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_SOUTH, MOVE_SPEED_FASTEST);
     MovementAction_SlideDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_SlideDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_SlideUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_NORTH, MOVE_SPEED_FASTEST);
     MovementAction_SlideUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_SlideUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_SlideLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_FASTEST);
     MovementAction_SlideLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_SlideLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_SlideRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_FASTEST);
     MovementAction_SlideRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_SlideRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SlideRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_PlayerRunDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     StartRunningAnim(objectEvent, sprite, DIR_SOUTH);
     MovementAction_PlayerRunDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_PlayerRunDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_PlayerRunUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     StartRunningAnim(objectEvent, sprite, DIR_NORTH);
     MovementAction_PlayerRunUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_PlayerRunUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_PlayerRunLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     StartRunningAnim(objectEvent, sprite, DIR_WEST);
     MovementAction_PlayerRunLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_PlayerRunLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_PlayerRunRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     StartRunningAnim(objectEvent, sprite, DIR_EAST);
     MovementAction_PlayerRunRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_PlayerRunRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_PlayerRunRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn StartSpriteAnimInDirection(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn StartSpriteAnimInDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     animNum: u8,
 ) {
     SetAndStartSpriteAnim(sprite, animNum, 0);
     SetObjectEventDirection(objectEvent, direction);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
 }
-pub unsafe fn MovementAction_StartAnimInDirection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_StartAnimInDirection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
         sprite,
-        (*objectEvent).movementDirection() as u8,
-        (*sprite).animNum,
+        crate::gl!(objectEvent.movementDirection()) as u8,
+        crate::gl!(sprite.animNum),
     );
     FALSE
 }
-pub unsafe fn MovementAction_WaitSpriteAnim(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WaitSpriteAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if SpriteAnimEnded(sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitJumpSpecial(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, direction: u8) {
+fn InitJumpSpecial(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+) {
     InitJump(
         objectEvent,
         sprite,
@@ -7583,137 +7814,149 @@ unsafe fn InitJumpSpecial(objectEvent: *mut ObjectEvent, sprite: *mut Sprite, di
     );
     StartSpriteAnim(sprite, GetJumpSpecialDirectionAnimNum(direction));
 }
-pub unsafe fn MovementAction_JumpSpecialDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpSpecial(objectEvent, sprite, DIR_SOUTH);
     MovementAction_JumpSpecialDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpSpecialDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpSpecialAnim(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
-        (*objectEvent).set_landingJump(FALSE as u32);
+        crate::gl!(sprite.data[sActionFuncId] = 2);
+        crate::gl!(objectEvent.set_landingJump(FALSE as u32));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpSpecialUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpSpecial(objectEvent, sprite, DIR_NORTH);
     MovementAction_JumpSpecialUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpSpecialUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpSpecialAnim(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
-        (*objectEvent).set_landingJump(FALSE as u32);
+        crate::gl!(sprite.data[sActionFuncId] = 2);
+        crate::gl!(objectEvent.set_landingJump(FALSE as u32));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpSpecialLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpSpecial(objectEvent, sprite, DIR_WEST);
     MovementAction_JumpSpecialLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpSpecialLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpSpecialAnim(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
-        (*objectEvent).set_landingJump(FALSE as u32);
+        crate::gl!(sprite.data[sActionFuncId] = 2);
+        crate::gl!(objectEvent.set_landingJump(FALSE as u32));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpSpecialRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpSpecial(objectEvent, sprite, DIR_EAST);
     MovementAction_JumpSpecialRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpSpecialRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpSpecialRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpSpecialAnim(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
-        (*objectEvent).set_landingJump(FALSE as u32);
+        crate::gl!(sprite.data[sActionFuncId] = 2);
+        crate::gl!(objectEvent.set_landingJump(FALSE as u32));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_FacePlayer_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FacePlayer_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut playerObjectId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0, &raw mut playerObjectId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        LOCALID_PLAYER,
+        0,
+        0,
+        crate::global::Loan::of(&mut playerObjectId),
+    ) == 0
+    {
         FaceDirection(
             objectEvent,
             sprite,
             GetDirectionToFace(
-                (*objectEvent).currentCoords.x,
-                (*objectEvent).currentCoords.y,
+                crate::gl!(objectEvent.currentCoords.x),
+                crate::gl!(objectEvent.currentCoords.y),
                 crate::gl!(gObjectEvents[playerObjectId].currentCoords.x),
                 crate::gl!(gObjectEvents[playerObjectId].currentCoords.y),
             ),
         );
     }
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_FaceAwayPlayer_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceAwayPlayer_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut playerObjectId: u8 = 0;
-    if TryGetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0, &raw mut playerObjectId) == 0 {
+    if TryGetObjectEventIdByLocalIdAndMap(
+        LOCALID_PLAYER,
+        0,
+        0,
+        crate::global::Loan::of(&mut playerObjectId),
+    ) == 0
+    {
         FaceDirection(
             objectEvent,
             sprite,
             GetOppositeDirection(GetDirectionToFace(
-                (*objectEvent).currentCoords.x,
-                (*objectEvent).currentCoords.y,
+                crate::gl!(objectEvent.currentCoords.x),
+                crate::gl!(objectEvent.currentCoords.y),
                 crate::gl!(gObjectEvents[playerObjectId].currentCoords.x),
                 crate::gl!(gObjectEvents[playerObjectId].currentCoords.y),
             )),
         );
     }
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_LockFacingDirection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_LockFacingDirection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_facingDirectionLocked(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_facingDirectionLocked(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_UnlockFacingDirection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnlockFacingDirection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_facingDirectionLocked(FALSE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_facingDirectionLocked(FALSE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_JumpDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7724,20 +7967,20 @@ pub unsafe fn MovementAction_JumpDown_Step0(
     );
     MovementAction_JumpDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7748,20 +7991,20 @@ pub unsafe fn MovementAction_JumpUp_Step0(
     );
     MovementAction_JumpUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7772,20 +8015,20 @@ pub unsafe fn MovementAction_JumpLeft_Step0(
     );
     MovementAction_JumpLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7796,20 +8039,20 @@ pub unsafe fn MovementAction_JumpRight_Step0(
     );
     MovementAction_JumpRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7820,20 +8063,20 @@ pub unsafe fn MovementAction_JumpInPlaceDown_Step0(
     );
     MovementAction_JumpInPlaceDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7844,20 +8087,20 @@ pub unsafe fn MovementAction_JumpInPlaceUp_Step0(
     );
     MovementAction_JumpInPlaceUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7868,20 +8111,20 @@ pub unsafe fn MovementAction_JumpInPlaceLeft_Step0(
     );
     MovementAction_JumpInPlaceLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7892,20 +8135,20 @@ pub unsafe fn MovementAction_JumpInPlaceRight_Step0(
     );
     MovementAction_JumpInPlaceRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceDownUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceDownUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7916,20 +8159,20 @@ pub unsafe fn MovementAction_JumpInPlaceDownUp_Step0(
     );
     MovementAction_JumpInPlaceDownUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceDownUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceDownUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpInPlaceAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceUpDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceUpDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7940,20 +8183,20 @@ pub unsafe fn MovementAction_JumpInPlaceUpDown_Step0(
     );
     MovementAction_JumpInPlaceUpDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceUpDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceUpDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpInPlaceAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceLeftRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceLeftRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7964,20 +8207,20 @@ pub unsafe fn MovementAction_JumpInPlaceLeftRight_Step0(
     );
     MovementAction_JumpInPlaceLeftRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceLeftRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceLeftRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpInPlaceAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_JumpInPlaceRightLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceRightLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitJumpRegular(
         objectEvent,
@@ -7988,129 +8231,130 @@ pub unsafe fn MovementAction_JumpInPlaceRightLeft_Step0(
     );
     MovementAction_JumpInPlaceRightLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_JumpInPlaceRightLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_JumpInPlaceRightLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpInPlaceAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(0);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(0));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_FaceOriginalDirection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FaceOriginalDirection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     FaceDirection(
         objectEvent,
         sprite,
-        gInitialMovementTypeFacingDirections[(*objectEvent).movementType],
+        gInitialMovementTypeFacingDirections[crate::gl!(objectEvent.movementType)],
     );
     TRUE
 }
-pub unsafe fn MovementAction_NurseJoyBowDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_NurseJoyBowDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(objectEvent, sprite, DIR_SOUTH, ANIM_NURSE_BOW);
     FALSE
 }
-pub unsafe fn MovementAction_EnableJumpLandingGroundEffect_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_EnableJumpLandingGroundEffect_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_disableJumpLandingGroundEffect(FALSE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_disableJumpLandingGroundEffect(FALSE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_DisableJumpLandingGroundEffect_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_DisableJumpLandingGroundEffect_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_disableJumpLandingGroundEffect(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_disableJumpLandingGroundEffect(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_DisableAnimation_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_DisableAnimation_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_inanimate(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_inanimate(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_RestoreAnimation_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RestoreAnimation_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent)
-        .set_inanimate((*GetObjectEventGraphicsInfo((*objectEvent).graphicsId)).inanimate() as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_inanimate(
+        (*GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).inanimate() as u32
+    ));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_SetInvisible_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SetInvisible_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_invisible(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_invisible(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_SetVisible_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SetVisible_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_invisible(FALSE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_invisible(FALSE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_EmoteExclamationMark_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_EmoteExclamationMark_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventGetLocalIdAndMap(
         objectEvent,
-        crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
     );
     FieldEffectStart(FLDEFF_EXCLAMATION_MARK_ICON);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_EmoteQuestionMark_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_EmoteQuestionMark_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventGetLocalIdAndMap(
         objectEvent,
-        crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
     );
     FieldEffectStart(FLDEFF_QUESTION_MARK_ICON);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_EmoteHeart_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_EmoteHeart_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     ObjectEventGetLocalIdAndMap(
         objectEvent,
-        crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
     );
     FieldEffectStart(FLDEFF_HEART_ICON);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_RevealTrainer_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RevealTrainer_Step0(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if (*objectEvent).movementType == MOVEMENT_TYPE_BURIED {
         SetBuriedTrainerMovement(objectEvent);
@@ -8119,218 +8363,218 @@ pub unsafe fn MovementAction_RevealTrainer_Step0(
     if (*objectEvent).movementType != MOVEMENT_TYPE_TREE_DISGUISE
         && (*objectEvent).movementType != MOVEMENT_TYPE_MOUNTAIN_DISGUISE
     {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
-    StartRevealDisguise(objectEvent);
-    (*sprite).data[sActionFuncId] = 1;
-    MovementAction_RevealTrainer_Step1(objectEvent, sprite)
+    StartRevealDisguise(objectEvent.r());
+    crate::gl!(sprite.data[sActionFuncId] = 1);
+    MovementAction_RevealTrainer_Step1(objectEvent.r(), sprite)
 }
-pub unsafe fn MovementAction_RevealTrainer_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RevealTrainer_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateRevealDisguise(objectEvent) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_RockSmashBreak_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RockSmashBreak_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     SetAndStartSpriteAnim(sprite, ANIM_REMOVE_OBSTACLE, 0);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     FALSE
 }
-pub unsafe fn MovementAction_RockSmashBreak_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RockSmashBreak_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if SpriteAnimEnded(sprite) != 0 {
         SetMovementDelay(sprite, 32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
     }
     FALSE
 }
-pub unsafe fn MovementAction_RockSmashBreak_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_RockSmashBreak_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_invisible((*objectEvent).invisible() ^ TRUE as u32);
+    crate::gl!(objectEvent.set_invisible(crate::gl!(objectEvent.invisible()) ^ TRUE as u32));
     if WaitForMovementDelay(sprite) != 0 {
-        (*objectEvent).set_invisible(TRUE as u32);
-        (*sprite).data[sActionFuncId] = 3;
+        crate::gl!(objectEvent.set_invisible(TRUE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementAction_CutTree_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_CutTree_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     SetAndStartSpriteAnim(sprite, ANIM_REMOVE_OBSTACLE, 0);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     FALSE
 }
-pub unsafe fn MovementAction_CutTree_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_CutTree_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if SpriteAnimEnded(sprite) != 0 {
         SetMovementDelay(sprite, 32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
     }
     FALSE
 }
-pub unsafe fn MovementAction_CutTree_Step2(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_CutTree_Step2(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_invisible((*objectEvent).invisible() ^ TRUE as u32);
+    crate::gl!(objectEvent.set_invisible(crate::gl!(objectEvent.invisible()) ^ TRUE as u32));
     if WaitForMovementDelay(sprite) != 0 {
-        (*objectEvent).set_invisible(TRUE as u32);
-        (*sprite).data[sActionFuncId] = 3;
+        crate::gl!(objectEvent.set_invisible(TRUE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 3);
     }
     FALSE
 }
-pub unsafe fn MovementAction_SetFixedPriority_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_SetFixedPriority_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_fixedPriority(TRUE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_fixedPriority(TRUE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_ClearFixedPriority_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_ClearFixedPriority_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_fixedPriority(FALSE as u32);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(objectEvent.set_fixedPriority(FALSE as u32));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_InitAffineAnim_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_InitAffineAnim_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).oam.set_affineMode(ST_OAM_AFFINE_DOUBLE);
+    crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
     InitSpriteAffineAnim(sprite);
-    (*sprite).set_affineAnimPaused(TRUE);
-    (*sprite).set_subspriteMode(SUBSPRITES_OFF);
+    crate::gl!(sprite.set_affineAnimPaused(TRUE));
+    crate::gl!(sprite.set_subspriteMode(SUBSPRITES_OFF));
     TRUE
 }
-pub unsafe fn MovementAction_ClearAffineAnim_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_ClearAffineAnim_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    FreeOamMatrix((*sprite).oam.matrixNum() as u8);
-    (*sprite).oam.set_affineMode(ST_OAM_AFFINE_OFF);
+    FreeOamMatrix(crate::gl!(sprite.oam.matrixNum()) as u8);
+    crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
     CalcCenterToCornerVec(
         sprite,
-        (*sprite).oam.shape() as u8,
-        (*sprite).oam.size() as u8,
-        (*sprite).oam.affineMode() as u8,
+        crate::gl!(sprite.oam.shape()) as u8,
+        crate::gl!(sprite.oam.size()) as u8,
+        crate::gl!(sprite.oam.affineMode()) as u8,
     );
     TRUE
 }
-pub unsafe fn MovementAction_HideReflection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_HideReflection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_hideReflection(TRUE as u32);
+    crate::gl!(objectEvent.set_hideReflection(TRUE as u32));
     TRUE
 }
-pub unsafe fn MovementAction_ShowReflection_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_ShowReflection_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*objectEvent).set_hideReflection(FALSE as u32);
+    crate::gl!(objectEvent.set_hideReflection(FALSE as u32));
     TRUE
 }
-pub unsafe fn MovementAction_WalkDownStartAffine_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkDownStartAffine_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_SOUTH);
-    (*sprite).set_affineAnimPaused(FALSE);
+    crate::gl!(sprite.set_affineAnimPaused(FALSE));
     StartSpriteAffineAnimIfDifferent(sprite, 0);
     MovementAction_WalkDownStartAffine_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkDownStartAffine_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkDownStartAffine_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).set_affineAnimPaused(TRUE);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.set_affineAnimPaused(TRUE));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkDownAffine_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkDownAffine_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitWalkSlow(objectEvent, sprite, DIR_SOUTH);
-    (*sprite).set_affineAnimPaused(FALSE);
+    crate::gl!(sprite.set_affineAnimPaused(FALSE));
     ChangeSpriteAffineAnimIfDifferent(sprite, 1);
     MovementAction_WalkDownAffine_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkDownAffine_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkDownAffine_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if UpdateWalkSlow(objectEvent, sprite) != 0 {
-        (*sprite).set_affineAnimPaused(TRUE);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.set_affineAnimPaused(TRUE));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkLeftAffine_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkLeftAffine_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_WEST, MOVE_SPEED_FAST_1);
-    (*sprite).set_affineAnimPaused(FALSE);
+    crate::gl!(sprite.set_affineAnimPaused(FALSE));
     ChangeSpriteAffineAnimIfDifferent(sprite, 2);
     MovementAction_WalkLeftAffine_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkLeftAffine_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkLeftAffine_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).set_affineAnimPaused(TRUE);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.set_affineAnimPaused(TRUE));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_WalkRightAffine_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkRightAffine_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitMovementNormal(objectEvent, sprite, DIR_EAST, MOVE_SPEED_FAST_1);
-    (*sprite).set_affineAnimPaused(FALSE);
+    crate::gl!(sprite.set_affineAnimPaused(FALSE));
     ChangeSpriteAffineAnimIfDifferent(sprite, 3);
     MovementAction_WalkRightAffine_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_WalkRightAffine_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_WalkRightAffine_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).set_affineAnimPaused(TRUE);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.set_affineAnimPaused(TRUE));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn AcroWheelieFaceDirection(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn AcroWheelieFaceDirection(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
 ) {
     SetObjectEventDirection(objectEvent, direction);
@@ -8340,40 +8584,40 @@ unsafe fn AcroWheelieFaceDirection(
         sprite,
         GetAcroWheeliePedalDirectionAnimNum(direction),
     );
-    (*sprite).set_animPaused(TRUE);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.set_animPaused(TRUE));
+    crate::gl!(sprite.data[sActionFuncId] = 1);
 }
-pub unsafe fn MovementAction_AcroWheelieFaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieFaceDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     AcroWheelieFaceDirection(objectEvent, sprite, DIR_SOUTH);
     TRUE
 }
-pub unsafe fn MovementAction_AcroWheelieFaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieFaceUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     AcroWheelieFaceDirection(objectEvent, sprite, DIR_NORTH);
     TRUE
 }
-pub unsafe fn MovementAction_AcroWheelieFaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieFaceLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     AcroWheelieFaceDirection(objectEvent, sprite, DIR_WEST);
     TRUE
 }
-pub unsafe fn MovementAction_AcroWheelieFaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieFaceRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     AcroWheelieFaceDirection(objectEvent, sprite, DIR_EAST);
     TRUE
 }
-pub unsafe fn MovementAction_AcroPopWheelieDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8383,9 +8627,9 @@ pub unsafe fn MovementAction_AcroPopWheelieDown_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8395,9 +8639,9 @@ pub unsafe fn MovementAction_AcroPopWheelieUp_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8407,9 +8651,9 @@ pub unsafe fn MovementAction_AcroPopWheelieLeft_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8419,9 +8663,9 @@ pub unsafe fn MovementAction_AcroPopWheelieRight_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieFaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieFaceDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8431,9 +8675,9 @@ pub unsafe fn MovementAction_AcroEndWheelieFaceDown_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieFaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieFaceUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8443,9 +8687,9 @@ pub unsafe fn MovementAction_AcroEndWheelieFaceUp_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieFaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieFaceLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8455,9 +8699,9 @@ pub unsafe fn MovementAction_AcroEndWheelieFaceLeft_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieFaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieFaceRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8467,9 +8711,9 @@ pub unsafe fn MovementAction_AcroEndWheelieFaceRight_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_UnusedAcroActionDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnusedAcroActionDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8479,9 +8723,9 @@ pub unsafe fn MovementAction_UnusedAcroActionDown_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_UnusedAcroActionUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnusedAcroActionUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8491,9 +8735,9 @@ pub unsafe fn MovementAction_UnusedAcroActionUp_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_UnusedAcroActionLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnusedAcroActionLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8503,9 +8747,9 @@ pub unsafe fn MovementAction_UnusedAcroActionLeft_Step0(
     );
     FALSE
 }
-pub unsafe fn MovementAction_UnusedAcroActionRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnusedAcroActionRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     StartSpriteAnimInDirection(
         objectEvent,
@@ -8515,40 +8759,46 @@ pub unsafe fn MovementAction_UnusedAcroActionRight_Step0(
     );
     FALSE
 }
-pub unsafe fn InitFigure8Anim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn InitFigure8Anim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     InitSpriteForFigure8Anim(sprite);
-    (*sprite).set_animPaused(FALSE);
+    crate::gl!(sprite.set_animPaused(FALSE));
 }
-pub unsafe fn DoFigure8Anim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+pub fn DoFigure8Anim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     if AnimateSpriteInFigure8(sprite) != 0 {
         ShiftStillObjectEventCoords(objectEvent);
-        (*objectEvent).set_triggerGroundEffectsOnStop(TRUE as u32);
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(objectEvent.set_triggerGroundEffectsOnStop(TRUE as u32));
+        crate::gl!(sprite.set_animPaused(TRUE));
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Figure8_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Figure8_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitFigure8Anim(objectEvent, sprite);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     MovementAction_Figure8_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_Figure8_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Figure8_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     if DoFigure8Anim(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitAcroWheelieJump(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitAcroWheelieJump(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     distance: u8,
     r#type: u8,
@@ -8557,9 +8807,9 @@ unsafe fn InitAcroWheelieJump(
     StartSpriteAnimIfDifferent(sprite, GetAcroWheelieDirectionAnimNum(direction));
     DoShadowFieldEffect(objectEvent);
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8570,20 +8820,20 @@ pub unsafe fn MovementAction_AcroWheelieHopFaceDown_Step0(
     );
     MovementAction_AcroWheelieHopFaceDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8594,20 +8844,20 @@ pub unsafe fn MovementAction_AcroWheelieHopFaceUp_Step0(
     );
     MovementAction_AcroWheelieHopFaceUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8618,20 +8868,20 @@ pub unsafe fn MovementAction_AcroWheelieHopFaceLeft_Step0(
     );
     MovementAction_AcroWheelieHopFaceLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8642,20 +8892,20 @@ pub unsafe fn MovementAction_AcroWheelieHopFaceRight_Step0(
     );
     MovementAction_AcroWheelieHopFaceRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopFaceRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopFaceRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8666,20 +8916,20 @@ pub unsafe fn MovementAction_AcroWheelieHopDown_Step0(
     );
     MovementAction_AcroWheelieHopDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8690,20 +8940,20 @@ pub unsafe fn MovementAction_AcroWheelieHopUp_Step0(
     );
     MovementAction_AcroWheelieHopUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8714,20 +8964,20 @@ pub unsafe fn MovementAction_AcroWheelieHopLeft_Step0(
     );
     MovementAction_AcroWheelieHopLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieHopRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8738,20 +8988,20 @@ pub unsafe fn MovementAction_AcroWheelieHopRight_Step0(
     );
     MovementAction_AcroWheelieHopRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieHopRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieHopRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieJumpDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8762,20 +9012,20 @@ pub unsafe fn MovementAction_AcroWheelieJumpDown_Step0(
     );
     MovementAction_AcroWheelieJumpDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieJumpDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieJumpUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8786,20 +9036,20 @@ pub unsafe fn MovementAction_AcroWheelieJumpUp_Step0(
     );
     MovementAction_AcroWheelieJumpUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieJumpUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieJumpLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8810,20 +9060,20 @@ pub unsafe fn MovementAction_AcroWheelieJumpLeft_Step0(
     );
     MovementAction_AcroWheelieJumpLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieJumpLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieJumpRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieJump(
         objectEvent,
@@ -8834,20 +9084,20 @@ pub unsafe fn MovementAction_AcroWheelieJumpRight_Step0(
     );
     MovementAction_AcroWheelieJumpRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieJumpRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieJumpRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if DoJumpAnim(objectEvent, sprite) != 0 {
-        (*objectEvent).set_hasShadow(FALSE as u32);
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(objectEvent.set_hasShadow(FALSE as u32));
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieInPlaceDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieInPlaceDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -8858,9 +9108,9 @@ pub unsafe fn MovementAction_AcroWheelieInPlaceDown_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieInPlaceUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieInPlaceUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -8871,9 +9121,9 @@ pub unsafe fn MovementAction_AcroWheelieInPlaceUp_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieInPlaceLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieInPlaceLeft_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -8884,9 +9134,9 @@ pub unsafe fn MovementAction_AcroWheelieInPlaceLeft_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieInPlaceRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieInPlaceRight_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     InitMoveInPlace(
         objectEvent,
@@ -8897,90 +9147,90 @@ pub unsafe fn MovementAction_AcroWheelieInPlaceRight_Step0(
     );
     MovementAction_WalkInPlace_Step1(objectEvent, sprite)
 }
-unsafe fn InitAcroPopWheelie(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitAcroPopWheelie(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     speed: u8,
 ) {
     InitNpcForMovement(objectEvent, sprite, direction, speed);
     StartSpriteAnim(
         sprite,
-        GetAcroWheelieDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetAcroWheelieDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
     SeekSpriteAnim(sprite, 0);
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroPopWheelie(objectEvent, sprite, 1, 1);
     MovementAction_AcroPopWheelieMoveDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroPopWheelie(objectEvent, sprite, DIR_NORTH, 1);
     MovementAction_AcroPopWheelieMoveUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroPopWheelie(objectEvent, sprite, DIR_WEST, 1);
     MovementAction_AcroPopWheelieMoveLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroPopWheelie(objectEvent, sprite, DIR_EAST, 1);
     MovementAction_AcroPopWheelieMoveRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroPopWheelieMoveRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroPopWheelieMoveRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitAcroWheelieMove(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitAcroWheelieMove(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     speed: u8,
 ) {
@@ -8988,251 +9238,276 @@ unsafe fn InitAcroWheelieMove(
     SetStepAnimHandleAlternation(
         objectEvent,
         sprite,
-        GetAcroWheeliePedalDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetAcroWheeliePedalDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
 }
-pub unsafe fn MovementAction_AcroWheelieMoveDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieMove(objectEvent, sprite, 1, 1);
     MovementAction_AcroWheelieMoveDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieMoveDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieMoveUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieMove(objectEvent, sprite, DIR_NORTH, 1);
     MovementAction_AcroWheelieMoveUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieMoveUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieMoveLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieMove(objectEvent, sprite, DIR_WEST, 1);
     MovementAction_AcroWheelieMoveLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieMoveLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroWheelieMoveRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroWheelieMove(objectEvent, sprite, DIR_EAST, 1);
     MovementAction_AcroWheelieMoveRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroWheelieMoveRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroWheelieMoveRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-unsafe fn InitAcroEndWheelie(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn InitAcroEndWheelie(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     direction: u8,
     speed: u8,
 ) {
     InitNpcForMovement(objectEvent, sprite, direction, speed);
     StartSpriteAnim(
         sprite,
-        GetAcroEndWheelieDirectionAnimNum((*objectEvent).facingDirection() as u8),
+        GetAcroEndWheelieDirectionAnimNum(crate::gl!(objectEvent.facingDirection()) as u8),
     );
     SeekSpriteAnim(sprite, 0);
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveDown_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroEndWheelie(objectEvent, sprite, 1, 1);
     MovementAction_AcroEndWheelieMoveDown_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveDown_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveUp_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveUp_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroEndWheelie(objectEvent, sprite, DIR_NORTH, 1);
     MovementAction_AcroEndWheelieMoveUp_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveUp_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveUp_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveLeft_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveLeft_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroEndWheelie(objectEvent, sprite, DIR_WEST, 1);
     MovementAction_AcroEndWheelieMoveLeft_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveLeft_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveLeft_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveRight_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveRight_Step0(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     InitAcroEndWheelie(objectEvent, sprite, DIR_EAST, 1);
     MovementAction_AcroEndWheelieMoveRight_Step1(objectEvent, sprite)
 }
-pub unsafe fn MovementAction_AcroEndWheelieMoveRight_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_AcroEndWheelieMoveRight_Step1(
+    objectEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
     if UpdateMovementNormal(objectEvent, sprite) != 0 {
-        (*sprite).data[sActionFuncId] = 2;
+        crate::gl!(sprite.data[sActionFuncId] = 2);
         return TRUE;
     }
     FALSE
 }
-pub unsafe fn MovementAction_Levitate_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Levitate_Step0(
+    objectEvent: crate::global::Loan<'_, ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     CreateLevitateMovementTask(objectEvent);
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_StopLevitate_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_StopLevitate_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    DestroyLevitateMovementTask((*objectEvent).warpArrowSpriteId);
-    (*sprite).y2 = 0;
-    (*sprite).data[sActionFuncId] = 1;
+    DestroyLevitateMovementTask(crate::gl!(objectEvent.warpArrowSpriteId));
+    crate::gl!(sprite.y2 = 0);
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_StopLevitateAtTop_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_StopLevitateAtTop_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    if (*sprite).y2 == 0 {
-        DestroyLevitateMovementTask((*objectEvent).warpArrowSpriteId);
-        (*sprite).data[sActionFuncId] = 1;
+    if crate::gl!(sprite.y2) == 0 {
+        DestroyLevitateMovementTask(crate::gl!(objectEvent.warpArrowSpriteId));
+        crate::gl!(sprite.data[sActionFuncId] = 1);
         return TRUE;
     }
     FALSE
 }
-pub fn MovementAction_Finish(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
-    TRUE
-}
-pub unsafe fn MovementAction_PauseSpriteAnim(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_Finish(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).set_animPaused(TRUE);
     TRUE
 }
-unsafe fn UpdateObjectEventSpriteAnimPause(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    if (*objectEvent).disableAnim() != 0 {
-        (*sprite).set_animPaused(TRUE);
+pub fn MovementAction_PauseSpriteAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
+    crate::gl!(sprite.set_animPaused(TRUE));
+    TRUE
+}
+fn UpdateObjectEventSpriteAnimPause(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    if crate::gl!(objectEvent.disableAnim()) != 0 {
+        crate::gl!(sprite.set_animPaused(TRUE));
     }
 }
-unsafe fn TryEnableObjectEventAnim(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    if (*objectEvent).enableAnim() != 0 {
-        (*sprite).set_animPaused(FALSE);
-        (*objectEvent).set_disableAnim(FALSE as u32);
-        (*objectEvent).set_enableAnim(FALSE as u32);
+fn TryEnableObjectEventAnim(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    if crate::gl!(objectEvent.enableAnim()) != 0 {
+        crate::gl!(sprite.set_animPaused(FALSE));
+        crate::gl!(objectEvent.set_disableAnim(FALSE as u32));
+        crate::gl!(objectEvent.set_enableAnim(FALSE as u32));
     }
 }
-unsafe fn UpdateObjectEventVisibility(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn UpdateObjectEventVisibility(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     UpdateObjectEventOffscreen(objectEvent, sprite);
     UpdateObjectEventSpriteVisibility(objectEvent, sprite);
 }
-unsafe fn UpdateObjectEventOffscreen(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn UpdateObjectEventOffscreen(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     let mut x2: u16 = 0;
     let mut y2: u16 = 0;
-    (*objectEvent).set_offScreen(FALSE as u32);
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEvent).graphicsId);
-    if (*sprite).coordOffsetEnabled() != 0 {
-        x = (*sprite).x as u16
-            + (*sprite).x2 as u16
-            + (*sprite).centerToCornerVecX as u16
+    crate::gl!(objectEvent.set_offScreen(FALSE as u32));
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
+    if crate::gl!(sprite.coordOffsetEnabled()) != 0 {
+        x = crate::gl!(sprite.x) as u16
+            + crate::gl!(sprite.x2) as u16
+            + crate::gl!(sprite.centerToCornerVecX) as u16
             + gSpriteCoordOffsetX.get() as u16;
-        y = (*sprite).y as u16
-            + (*sprite).y2 as u16
-            + (*sprite).centerToCornerVecY as u16
+        y = crate::gl!(sprite.y) as u16
+            + crate::gl!(sprite.y2) as u16
+            + crate::gl!(sprite.centerToCornerVecY) as u16
             + gSpriteCoordOffsetY.get() as u16;
     } else {
-        x = (*sprite).x as u16 + (*sprite).x2 as u16 + (*sprite).centerToCornerVecX as u16;
-        y = (*sprite).y as u16 + (*sprite).y2 as u16 + (*sprite).centerToCornerVecY as u16;
+        x = crate::gl!(sprite.x) as u16
+            + crate::gl!(sprite.x2) as u16
+            + crate::gl!(sprite.centerToCornerVecX) as u16;
+        y = crate::gl!(sprite.y) as u16
+            + crate::gl!(sprite.y2) as u16
+            + crate::gl!(sprite.centerToCornerVecY) as u16;
     }
-    x2 = (*graphicsInfo).width as u16;
+    x2 = crate::gl!(graphicsInfo.width) as u16;
     x2 += x;
     y2 = y;
-    y2 += (*graphicsInfo).height as u16;
+    y2 += crate::gl!(graphicsInfo.height) as u16;
     if x as i16 >= 256 || (x2 as i16) < -16 {
-        (*objectEvent).set_offScreen(TRUE as u32);
+        crate::gl!(objectEvent.set_offScreen(TRUE as u32));
     }
     if y as i16 >= 176 || (y2 as i16) < -16 {
-        (*objectEvent).set_offScreen(TRUE as u32);
+        crate::gl!(objectEvent.set_offScreen(TRUE as u32));
     }
 }
-unsafe fn UpdateObjectEventSpriteVisibility(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    (*sprite).set_invisible(FALSE as u16);
-    if (*objectEvent).invisible() != 0 || (*objectEvent).offScreen() != 0 {
-        (*sprite).set_invisible(TRUE as u16);
+fn UpdateObjectEventSpriteVisibility(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(sprite.set_invisible(FALSE as u16));
+    if crate::gl!(objectEvent.invisible()) != 0 || crate::gl!(objectEvent.offScreen()) != 0 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
 }
-unsafe fn GetAllGroundEffectFlags_OnSpawn(objEvent: *mut ObjectEvent, flags: *mut u32) {
+fn GetAllGroundEffectFlags_OnSpawn(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    flags: crate::global::Loan<'_, u32>,
+) {
     ObjectEventUpdateMetatileBehaviors(objEvent);
     GetGroundEffectFlags_Reflection(objEvent, flags);
     GetGroundEffectFlags_TallGrassOnSpawn(objEvent, flags);
@@ -9242,7 +9517,10 @@ unsafe fn GetAllGroundEffectFlags_OnSpawn(objEvent: *mut ObjectEvent, flags: *mu
     GetGroundEffectFlags_ShortGrass(objEvent, flags);
     GetGroundEffectFlags_HotSprings(objEvent, flags);
 }
-unsafe fn GetAllGroundEffectFlags_OnBeginStep(objEvent: *mut ObjectEvent, flags: *mut u32) {
+fn GetAllGroundEffectFlags_OnBeginStep(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    flags: crate::global::Loan<'_, u32>,
+) {
     ObjectEventUpdateMetatileBehaviors(objEvent);
     GetGroundEffectFlags_Reflection(objEvent, flags);
     GetGroundEffectFlags_TallGrassOnBeginStep(objEvent, flags);
@@ -9254,7 +9532,10 @@ unsafe fn GetAllGroundEffectFlags_OnBeginStep(objEvent: *mut ObjectEvent, flags:
     GetGroundEffectFlags_ShortGrass(objEvent, flags);
     GetGroundEffectFlags_HotSprings(objEvent, flags);
 }
-unsafe fn GetAllGroundEffectFlags_OnFinishStep(objEvent: *mut ObjectEvent, flags: *mut u32) {
+fn GetAllGroundEffectFlags_OnFinishStep(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    flags: crate::global::Loan<'_, u32>,
+) {
     ObjectEventUpdateMetatileBehaviors(objEvent);
     GetGroundEffectFlags_ShallowFlowingWater(objEvent, flags);
     GetGroundEffectFlags_SandHeap(objEvent, flags);
@@ -9265,159 +9546,212 @@ unsafe fn GetAllGroundEffectFlags_OnFinishStep(objEvent: *mut ObjectEvent, flags
     GetGroundEffectFlags_Seaweed(objEvent, flags);
     GetGroundEffectFlags_JumpLanding(objEvent, flags);
 }
-unsafe fn ObjectEventUpdateMetatileBehaviors(objEvent: *mut ObjectEvent) {
-    (*objEvent).previousMetatileBehavior = MapGridGetMetatileBehaviorAt(
-        (*objEvent).previousCoords.x as i32,
-        (*objEvent).previousCoords.y as i32,
-    ) as u8;
-    (*objEvent).currentMetatileBehavior = MapGridGetMetatileBehaviorAt(
-        (*objEvent).currentCoords.x as i32,
-        (*objEvent).currentCoords.y as i32,
-    ) as u8;
+fn ObjectEventUpdateMetatileBehaviors(objEvent: &crate::global::Global<ObjectEvent>) {
+    crate::gl!(
+        objEvent.previousMetatileBehavior = MapGridGetMetatileBehaviorAt(
+            crate::gl!(objEvent.previousCoords.x) as i32,
+            crate::gl!(objEvent.previousCoords.y) as i32,
+        ) as u8
+    );
+    crate::gl!(
+        objEvent.currentMetatileBehavior = MapGridGetMetatileBehaviorAt(
+            crate::gl!(objEvent.currentCoords.x) as i32,
+            crate::gl!(objEvent.currentCoords.y) as i32,
+        ) as u8
+    );
 }
-unsafe fn GetGroundEffectFlags_Reflection(objEvent: *mut ObjectEvent, flags: *mut u32) {
+fn GetGroundEffectFlags_Reflection(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
     let mut reflectionFlags: CArray<u32, 2> = zeroed();
     reflectionFlags[0] = GROUND_EFFECT_FLAG_ICE_REFLECTION;
     reflectionFlags[1] = GROUND_EFFECT_FLAG_WATER_REFLECTION;
     let reflType: u8 = ObjectEventGetNearbyReflectionType(objEvent);
     if reflType != 0 {
-        if (*objEvent).hasReflection() == 0 {
-            (*objEvent).set_hasReflection((*objEvent).hasReflection() + 1);
+        if crate::gl!(objEvent.hasReflection()) == 0 {
+            crate::gl!(objEvent.set_hasReflection(crate::gl!(objEvent.hasReflection()) + 1));
             *flags |= reflectionFlags[reflType as i32 - 1];
         }
     } else {
-        (*objEvent).set_hasReflection(FALSE as u32);
+        crate::gl!(objEvent.set_hasReflection(FALSE as u32));
     }
 }
-unsafe fn GetGroundEffectFlags_TallGrassOnSpawn(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsTallGrass((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_TallGrassOnSpawn(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsTallGrass(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_TALL_GRASS_ON_SPAWN;
     }
 }
-unsafe fn GetGroundEffectFlags_TallGrassOnBeginStep(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsTallGrass((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_TallGrassOnBeginStep(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsTallGrass(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_TALL_GRASS_ON_MOVE;
     }
 }
-unsafe fn GetGroundEffectFlags_LongGrassOnSpawn(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsLongGrass((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_LongGrassOnSpawn(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsLongGrass(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_LONG_GRASS_ON_SPAWN;
     }
 }
-unsafe fn GetGroundEffectFlags_LongGrassOnBeginStep(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsLongGrass((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_LongGrassOnBeginStep(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsLongGrass(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_LONG_GRASS_ON_MOVE;
     }
 }
-unsafe fn GetGroundEffectFlags_Tracks(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsDeepSand((*objEvent).previousMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_Tracks(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsDeepSand(crate::gl!(objEvent.previousMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_DEEP_SAND;
-    } else if MetatileBehavior_IsSandOrDeepSand((*objEvent).previousMetatileBehavior) != 0
-        || MetatileBehavior_IsFootprints((*objEvent).previousMetatileBehavior) != 0
+    } else if MetatileBehavior_IsSandOrDeepSand(crate::gl!(objEvent.previousMetatileBehavior)) != 0
+        || MetatileBehavior_IsFootprints(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
         *flags |= GROUND_EFFECT_FLAG_SAND;
     }
 }
-unsafe fn GetGroundEffectFlags_SandHeap(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsDeepSand((*objEvent).currentMetatileBehavior) != 0
-        && MetatileBehavior_IsDeepSand((*objEvent).previousMetatileBehavior) != 0
+fn GetGroundEffectFlags_SandHeap(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsDeepSand(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+        && MetatileBehavior_IsDeepSand(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
-        if (*objEvent).inSandPile() == 0 {
-            (*objEvent).set_inSandPile(FALSE as u32);
-            (*objEvent).set_inSandPile(TRUE as u32);
+        if crate::gl!(objEvent.inSandPile()) == 0 {
+            crate::gl!(objEvent.set_inSandPile(FALSE as u32));
+            crate::gl!(objEvent.set_inSandPile(TRUE as u32));
             *flags |= GROUND_EFFECT_FLAG_SAND_PILE;
         }
     } else {
-        (*objEvent).set_inSandPile(FALSE as u32);
+        crate::gl!(objEvent.set_inSandPile(FALSE as u32));
     }
 }
-unsafe fn GetGroundEffectFlags_ShallowFlowingWater(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsShallowFlowingWater((*objEvent).currentMetatileBehavior) != 0
-        && MetatileBehavior_IsShallowFlowingWater((*objEvent).previousMetatileBehavior) != 0
-        || MetatileBehavior_IsPacifidlogLog((*objEvent).currentMetatileBehavior) != 0
-            && MetatileBehavior_IsPacifidlogLog((*objEvent).previousMetatileBehavior) != 0
+fn GetGroundEffectFlags_ShallowFlowingWater(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsShallowFlowingWater(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+        && MetatileBehavior_IsShallowFlowingWater(crate::gl!(objEvent.previousMetatileBehavior))
+            != 0
+        || MetatileBehavior_IsPacifidlogLog(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+            && MetatileBehavior_IsPacifidlogLog(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
-        if (*objEvent).inShallowFlowingWater() == 0 {
-            (*objEvent).set_inShallowFlowingWater(FALSE as u32);
-            (*objEvent).set_inShallowFlowingWater(TRUE as u32);
+        if crate::gl!(objEvent.inShallowFlowingWater()) == 0 {
+            crate::gl!(objEvent.set_inShallowFlowingWater(FALSE as u32));
+            crate::gl!(objEvent.set_inShallowFlowingWater(TRUE as u32));
             *flags |= GROUND_EFFECT_FLAG_SHALLOW_FLOWING_WATER;
         }
     } else {
-        (*objEvent).set_inShallowFlowingWater(FALSE as u32);
+        crate::gl!(objEvent.set_inShallowFlowingWater(FALSE as u32));
     }
 }
-unsafe fn GetGroundEffectFlags_Puddle(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsPuddle((*objEvent).currentMetatileBehavior) != 0
-        && MetatileBehavior_IsPuddle((*objEvent).previousMetatileBehavior) != 0
+fn GetGroundEffectFlags_Puddle(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsPuddle(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+        && MetatileBehavior_IsPuddle(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
         *flags |= GROUND_EFFECT_FLAG_PUDDLE;
     }
 }
-unsafe fn GetGroundEffectFlags_Ripple(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_HasRipples((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_Ripple(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_HasRipples(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_RIPPLES;
     }
 }
-unsafe fn GetGroundEffectFlags_ShortGrass(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsShortGrass((*objEvent).currentMetatileBehavior) != 0
-        && MetatileBehavior_IsShortGrass((*objEvent).previousMetatileBehavior) != 0
+fn GetGroundEffectFlags_ShortGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsShortGrass(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+        && MetatileBehavior_IsShortGrass(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
-        if (*objEvent).inShortGrass() == 0 {
-            (*objEvent).set_inShortGrass(FALSE as u32);
-            (*objEvent).set_inShortGrass(TRUE as u32);
+        if crate::gl!(objEvent.inShortGrass()) == 0 {
+            crate::gl!(objEvent.set_inShortGrass(FALSE as u32));
+            crate::gl!(objEvent.set_inShortGrass(TRUE as u32));
             *flags |= GROUND_EFFECT_FLAG_SHORT_GRASS;
         }
     } else {
-        (*objEvent).set_inShortGrass(FALSE as u32);
+        crate::gl!(objEvent.set_inShortGrass(FALSE as u32));
     }
 }
-unsafe fn GetGroundEffectFlags_HotSprings(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsHotSprings((*objEvent).currentMetatileBehavior) != 0
-        && MetatileBehavior_IsHotSprings((*objEvent).previousMetatileBehavior) != 0
+fn GetGroundEffectFlags_HotSprings(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsHotSprings(crate::gl!(objEvent.currentMetatileBehavior)) != 0
+        && MetatileBehavior_IsHotSprings(crate::gl!(objEvent.previousMetatileBehavior)) != 0
     {
-        if (*objEvent).inHotSprings() == 0 {
-            (*objEvent).set_inHotSprings(FALSE as u32);
-            (*objEvent).set_inHotSprings(TRUE as u32);
+        if crate::gl!(objEvent.inHotSprings()) == 0 {
+            crate::gl!(objEvent.set_inHotSprings(FALSE as u32));
+            crate::gl!(objEvent.set_inHotSprings(TRUE as u32));
             *flags |= GROUND_EFFECT_FLAG_HOT_SPRINGS;
         }
     } else {
-        (*objEvent).set_inHotSprings(FALSE as u32);
+        crate::gl!(objEvent.set_inHotSprings(FALSE as u32));
     }
 }
-unsafe fn GetGroundEffectFlags_Seaweed(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if MetatileBehavior_IsSeaweed((*objEvent).currentMetatileBehavior) != 0 {
+fn GetGroundEffectFlags_Seaweed(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if MetatileBehavior_IsSeaweed(crate::gl!(objEvent.currentMetatileBehavior)) != 0 {
         *flags |= GROUND_EFFECT_FLAG_SEAWEED;
     }
 }
-unsafe fn GetGroundEffectFlags_JumpLanding(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if (*objEvent).landingJump() != 0 && (*objEvent).disableJumpLandingGroundEffect() == 0 {
+fn GetGroundEffectFlags_JumpLanding(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if crate::gl!(objEvent.landingJump()) != 0
+        && crate::gl!(objEvent.disableJumpLandingGroundEffect()) == 0
+    {
         for i in 0..6u8 {
-            if metatileFuncs_3[i].unwrap_unchecked()((*objEvent).currentMetatileBehavior) != 0 {
+            if metatileFuncs_3[i].unwrap_or_else(|| crate::c::missing())(crate::gl!(
+                objEvent.currentMetatileBehavior
+            )) != 0
+            {
                 *flags |= jumpLandingFlags_2[i];
                 return;
             }
         }
     }
 }
-unsafe fn ObjectEventGetNearbyReflectionType(objEvent: *mut ObjectEvent) -> u8 {
-    let info: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo((*objEvent).graphicsId);
-    let width: i16 = (((*info).width as i32 + 8) >> 4) as i16;
-    let height: i16 = (((*info).height as i32 + 8) >> 4) as i16;
+fn ObjectEventGetNearbyReflectionType(objEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    let info: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objEvent.graphicsId))).r();
+    let width: i16 = ((crate::gl!(info.width) as i32 + 8) >> 4) as i16;
+    let height: i16 = ((crate::gl!(info.height) as i32 + 8) >> 4) as i16;
     let mut result: u8 = 0;
     let mut b: u8 = 0;
     let one: i16 = 1;
     for i in 0..height {
         b = MapGridGetMetatileBehaviorAt(
-            (*objEvent).currentCoords.x as i32,
-            (*objEvent).currentCoords.y as i32 + one as i32 + i as i32,
+            crate::gl!(objEvent.currentCoords.x) as i32,
+            crate::gl!(objEvent.currentCoords.y) as i32 + one as i32 + i as i32,
         ) as u8;
         result = GetReflectionTypeByMetatileBehavior(b as u32);
         if result != REFL_TYPE_NONE {
             return result;
         }
         b = MapGridGetMetatileBehaviorAt(
-            (*objEvent).previousCoords.x as i32,
-            (*objEvent).previousCoords.y as i32 + one as i32 + i as i32,
+            crate::gl!(objEvent.previousCoords.x) as i32,
+            crate::gl!(objEvent.previousCoords.y) as i32 + one as i32 + i as i32,
         ) as u8;
         result = GetReflectionTypeByMetatileBehavior(b as u32);
         if result != REFL_TYPE_NONE {
@@ -9425,32 +9759,32 @@ unsafe fn ObjectEventGetNearbyReflectionType(objEvent: *mut ObjectEvent) -> u8 {
         }
         for j in 1..width {
             b = MapGridGetMetatileBehaviorAt(
-                (*objEvent).currentCoords.x as i32 + j as i32,
-                (*objEvent).currentCoords.y as i32 + one as i32 + i as i32,
+                crate::gl!(objEvent.currentCoords.x) as i32 + j as i32,
+                crate::gl!(objEvent.currentCoords.y) as i32 + one as i32 + i as i32,
             ) as u8;
             result = GetReflectionTypeByMetatileBehavior(b as u32);
             if result != REFL_TYPE_NONE {
                 return result;
             }
             b = MapGridGetMetatileBehaviorAt(
-                (*objEvent).currentCoords.x as i32 - j as i32,
-                (*objEvent).currentCoords.y as i32 + one as i32 + i as i32,
+                crate::gl!(objEvent.currentCoords.x) as i32 - j as i32,
+                crate::gl!(objEvent.currentCoords.y) as i32 + one as i32 + i as i32,
             ) as u8;
             result = GetReflectionTypeByMetatileBehavior(b as u32);
             if result != REFL_TYPE_NONE {
                 return result;
             }
             b = MapGridGetMetatileBehaviorAt(
-                (*objEvent).previousCoords.x as i32 + j as i32,
-                (*objEvent).previousCoords.y as i32 + one as i32 + i as i32,
+                crate::gl!(objEvent.previousCoords.x) as i32 + j as i32,
+                crate::gl!(objEvent.previousCoords.y) as i32 + one as i32 + i as i32,
             ) as u8;
             result = GetReflectionTypeByMetatileBehavior(b as u32);
             if result != REFL_TYPE_NONE {
                 return result;
             }
             b = MapGridGetMetatileBehaviorAt(
-                (*objEvent).previousCoords.x as i32 - j as i32,
-                (*objEvent).previousCoords.y as i32 + one as i32 + i as i32,
+                crate::gl!(objEvent.previousCoords.x) as i32 - j as i32,
+                crate::gl!(objEvent.previousCoords.y) as i32 + one as i32 + i as i32,
             ) as u8;
             result = GetReflectionTypeByMetatileBehavior(b as u32);
             if result != REFL_TYPE_NONE {
@@ -9460,7 +9794,7 @@ unsafe fn ObjectEventGetNearbyReflectionType(objEvent: *mut ObjectEvent) -> u8 {
     }
     REFL_TYPE_NONE
 }
-unsafe fn GetReflectionTypeByMetatileBehavior(behavior: u32) -> u8 {
+fn GetReflectionTypeByMetatileBehavior(behavior: u32) -> u8 {
     if MetatileBehavior_IsIce(behavior as u8) != 0 {
         return REFL_TYPE_ICE;
     } else if MetatileBehavior_IsReflective(behavior as u8) != 0 {
@@ -9473,7 +9807,7 @@ unsafe fn GetReflectionTypeByMetatileBehavior(behavior: u32) -> u8 {
         0
     }
 }
-pub unsafe fn GetLedgeJumpDirection(x: i16, y: i16, direction: u8) -> u8 {
+pub fn GetLedgeJumpDirection(x: i16, y: i16, direction: u8) -> u8 {
     let mut index: u8 = direction;
     if index == DIR_NONE {
         return DIR_NONE;
@@ -9482,30 +9816,30 @@ pub unsafe fn GetLedgeJumpDirection(x: i16, y: i16, direction: u8) -> u8 {
     }
     index -= 1;
     let behavior: u8 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8;
-    if ledgeBehaviorFuncs_1[index].unwrap_unchecked()(behavior) == TRUE {
+    if ledgeBehaviorFuncs_1[index].unwrap_or_else(|| crate::c::missing())(behavior) == TRUE {
         return index + 1;
     }
     DIR_NONE
 }
-unsafe fn SetObjectEventSpriteOamTableForLongGrass(
-    objEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+fn SetObjectEventSpriteOamTableForLongGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) {
-    if (*objEvent).disableCoveringGroundEffects() != 0 {
+    if crate::gl!(objEvent.disableCoveringGroundEffects()) != 0 {
         return;
     }
-    if MetatileBehavior_IsLongGrass((*objEvent).currentMetatileBehavior) == 0 {
+    if MetatileBehavior_IsLongGrass(crate::gl!(objEvent.currentMetatileBehavior)) == 0 {
         return;
     }
-    if MetatileBehavior_IsLongGrass((*objEvent).previousMetatileBehavior) == 0 {
+    if MetatileBehavior_IsLongGrass(crate::gl!(objEvent.previousMetatileBehavior)) == 0 {
         return;
     }
-    (*sprite).set_subspriteTableNum(4);
-    if ElevationToPriority((*objEvent).previousElevation()) == 1 {
-        (*sprite).set_subspriteTableNum(5);
+    crate::gl!(sprite.set_subspriteTableNum(4));
+    if ElevationToPriority(crate::gl!(objEvent.previousElevation())) == 1 {
+        crate::gl!(sprite.set_subspriteTableNum(5));
     }
 }
-unsafe fn IsElevationMismatchAt(elevation: u8, x: i16, y: i16) -> u8 {
+fn IsElevationMismatchAt(elevation: u8, x: i16, y: i16) -> u8 {
     if elevation == ELEVATION_TRANSITION {
         return FALSE;
     }
@@ -9518,55 +9852,71 @@ unsafe fn IsElevationMismatchAt(elevation: u8, x: i16, y: i16) -> u8 {
     }
     FALSE
 }
-unsafe fn UpdateObjectEventElevationAndPriority(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    if (*objEvent).fixedPriority() != 0 {
+fn UpdateObjectEventElevationAndPriority(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    if crate::gl!(objEvent.fixedPriority()) != 0 {
         return;
     }
     ObjectEventUpdateElevation(objEvent);
-    (*sprite).set_subspriteTableNum(sElevationToSubspriteTableNum[(*objEvent).previousElevation()]);
-    (*sprite)
-        .oam
-        .set_priority(sElevationToPriority[(*objEvent).previousElevation()] as u16);
+    crate::gl!(sprite.set_subspriteTableNum(
+        sElevationToSubspriteTableNum[crate::gl!(objEvent.previousElevation())]
+    ));
+    crate::gl!(
+        sprite
+            .oam
+            .set_priority(sElevationToPriority[crate::gl!(objEvent.previousElevation())] as u16)
+    );
 }
-unsafe fn InitObjectPriorityByElevation(sprite: *mut Sprite, elevation: u8) {
-    (*sprite).set_subspriteTableNum(sElevationToSubspriteTableNum[elevation]);
-    (*sprite)
-        .oam
-        .set_priority(sElevationToPriority[elevation] as u16);
+fn InitObjectPriorityByElevation(sprite: &crate::global::Global<Sprite>, elevation: u8) {
+    crate::gl!(sprite.set_subspriteTableNum(sElevationToSubspriteTableNum[elevation]));
+    crate::gl!(
+        sprite
+            .oam
+            .set_priority(sElevationToPriority[elevation] as u16)
+    );
 }
-pub unsafe fn ElevationToPriority(elevation: u8) -> u8 {
+pub fn ElevationToPriority(elevation: u8) -> u8 {
     sElevationToPriority[elevation]
 }
-pub unsafe fn ObjectEventUpdateElevation(objEvent: *mut ObjectEvent) {
+pub fn ObjectEventUpdateElevation(objEvent: &crate::global::Global<ObjectEvent>) {
     let curElevation: u8 = MapGridGetElevationAt(
-        (*objEvent).currentCoords.x as i32,
-        (*objEvent).currentCoords.y as i32,
+        crate::gl!(objEvent.currentCoords.x) as i32,
+        crate::gl!(objEvent.currentCoords.y) as i32,
     );
     let prevElevation: u8 = MapGridGetElevationAt(
-        (*objEvent).previousCoords.x as i32,
-        (*objEvent).previousCoords.y as i32,
+        crate::gl!(objEvent.previousCoords.x) as i32,
+        crate::gl!(objEvent.previousCoords.y) as i32,
     );
     if curElevation == ELEVATION_MULTI_LEVEL || prevElevation == ELEVATION_MULTI_LEVEL {
         return;
     }
-    (*objEvent).set_currentElevation(curElevation);
+    crate::gl!(objEvent.set_currentElevation(curElevation));
     if curElevation != ELEVATION_TRANSITION && curElevation != ELEVATION_MULTI_LEVEL {
-        (*objEvent).set_previousElevation(curElevation);
+        crate::gl!(objEvent.set_previousElevation(curElevation));
     }
 }
-pub unsafe fn SetObjectSubpriorityByElevation(elevation: u8, sprite: *mut Sprite, subpriority: u8) {
-    let mut y: u16 = ((*sprite).y as u16 - (*sprite).centerToCornerVecY as u16
+pub fn SetObjectSubpriorityByElevation(
+    elevation: u8,
+    sprite: &crate::global::Global<Sprite>,
+    subpriority: u8,
+) {
+    let mut y: u16 = (crate::gl!(sprite.y) as u16 - crate::gl!(sprite.centerToCornerVecY) as u16
         + gSpriteCoordOffsetY.get() as u16
         + 8)
         & 0xFF;
     y = (16 - (y >> 4)) << 1;
-    (*sprite).subpriority = sElevationToSubpriority[elevation] + y as u8 + subpriority;
+    crate::gl!(sprite.subpriority = sElevationToSubpriority[elevation] + y as u8 + subpriority);
 }
-unsafe fn ObjectEventUpdateSubpriority(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    if (*objEvent).fixedPriority() != 0 {
+fn ObjectEventUpdateSubpriority(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    if crate::gl!(objEvent.fixedPriority()) != 0 {
         return;
     }
-    SetObjectSubpriorityByElevation((*objEvent).previousElevation(), sprite, 1);
+    SetObjectSubpriorityByElevation(crate::gl!(objEvent.previousElevation()), sprite, 1);
 }
 fn AreElevationsCompatible(a: u8, b: u8) -> u8 {
     if a == ELEVATION_TRANSITION || b == ELEVATION_TRANSITION {
@@ -9577,277 +9927,363 @@ fn AreElevationsCompatible(a: u8, b: u8) -> u8 {
     }
     TRUE
 }
-pub unsafe fn GroundEffect_SpawnOnTallGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_SpawnOnTallGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     crate::gl!(
-        gFieldEffectArguments[4] = ((*objEvent).localId as i32) << 8 | (*objEvent).mapNum as i32
+        gFieldEffectArguments[4] =
+            (crate::gl!(objEvent.localId) as i32) << 8 | crate::gl!(objEvent.mapNum) as i32
     );
-    crate::gl!(gFieldEffectArguments[5] = (*objEvent).mapGroup as i32);
+    crate::gl!(gFieldEffectArguments[5] = crate::gl!(objEvent.mapGroup) as i32);
     crate::gl!(
-        gFieldEffectArguments[6] = ((*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8 as i32)
-            << 8
-            | (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8 as i32
+        gFieldEffectArguments[6] =
+            (crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8 as i32) << 8
+                | crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8 as i32
     );
     crate::gl!(gFieldEffectArguments[7] = TRUE as i32);
     FieldEffectStart(FLDEFF_TALL_GRASS);
 }
-pub unsafe fn GroundEffect_StepOnTallGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_StepOnTallGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     crate::gl!(
-        gFieldEffectArguments[4] = ((*objEvent).localId as i32) << 8 | (*objEvent).mapNum as i32
+        gFieldEffectArguments[4] =
+            (crate::gl!(objEvent.localId) as i32) << 8 | crate::gl!(objEvent.mapNum) as i32
     );
-    crate::gl!(gFieldEffectArguments[5] = (*objEvent).mapGroup as i32);
+    crate::gl!(gFieldEffectArguments[5] = crate::gl!(objEvent.mapGroup) as i32);
     crate::gl!(
-        gFieldEffectArguments[6] = ((*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8 as i32)
-            << 8
-            | (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8 as i32
+        gFieldEffectArguments[6] =
+            (crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8 as i32) << 8
+                | crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8 as i32
     );
     crate::gl!(gFieldEffectArguments[7] = FALSE as i32);
     FieldEffectStart(FLDEFF_TALL_GRASS);
 }
-pub unsafe fn GroundEffect_SpawnOnLongGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_SpawnOnLongGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     crate::gl!(
-        gFieldEffectArguments[4] = ((*objEvent).localId as i32) << 8 | (*objEvent).mapNum as i32
+        gFieldEffectArguments[4] =
+            (crate::gl!(objEvent.localId) as i32) << 8 | crate::gl!(objEvent.mapNum) as i32
     );
-    crate::gl!(gFieldEffectArguments[5] = (*objEvent).mapGroup as i32);
+    crate::gl!(gFieldEffectArguments[5] = crate::gl!(objEvent.mapGroup) as i32);
     crate::gl!(
-        gFieldEffectArguments[6] = ((*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8 as i32)
-            << 8
-            | (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8 as i32
+        gFieldEffectArguments[6] =
+            (crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8 as i32) << 8
+                | crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8 as i32
     );
     crate::gl!(gFieldEffectArguments[7] = 1);
     FieldEffectStart(FLDEFF_LONG_GRASS);
 }
-pub unsafe fn GroundEffect_StepOnLongGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_StepOnLongGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     crate::gl!(
-        gFieldEffectArguments[4] = ((*objEvent).localId as i32) << 8 | (*objEvent).mapNum as i32
+        gFieldEffectArguments[4] =
+            (crate::gl!(objEvent.localId) as i32) << 8 | crate::gl!(objEvent.mapNum) as i32
     );
-    crate::gl!(gFieldEffectArguments[5] = (*objEvent).mapGroup as i32);
+    crate::gl!(gFieldEffectArguments[5] = crate::gl!(objEvent.mapGroup) as i32);
     crate::gl!(
-        gFieldEffectArguments[6] = ((*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8 as i32)
-            << 8
-            | (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8 as i32
+        gFieldEffectArguments[6] =
+            (crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8 as i32) << 8
+                | crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8 as i32
     );
     crate::gl!(gFieldEffectArguments[7] = 0);
     FieldEffectStart(FLDEFF_LONG_GRASS);
 }
-pub unsafe fn GroundEffect_WaterReflection(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_WaterReflection(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     SetUpReflection(objEvent, sprite, FALSE);
 }
-pub unsafe fn GroundEffect_IceReflection(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_IceReflection(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     SetUpReflection(objEvent, sprite, TRUE);
 }
-pub unsafe fn GroundEffect_FlowingWater(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_FlowingWater(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     StartFieldEffectForObjectEvent(FLDEFF_FEET_IN_FLOWING_WATER, objEvent);
 }
-pub unsafe fn GroundEffect_SandTracks(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    let info: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo((*objEvent).graphicsId);
-    sGroundEffectTracksFuncs[(*info).tracks].unwrap_unchecked()(objEvent, sprite, FALSE);
+pub fn GroundEffect_SandTracks(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
+    let info: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objEvent.graphicsId))).r();
+    sGroundEffectTracksFuncs[crate::gl!(info.tracks)].unwrap_or_else(|| crate::c::missing())(
+        objEvent, sprite, FALSE,
+    );
 }
-pub unsafe fn GroundEffect_DeepSandTracks(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    let info: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo((*objEvent).graphicsId);
-    sGroundEffectTracksFuncs[(*info).tracks].unwrap_unchecked()(objEvent, sprite, TRUE);
+pub fn GroundEffect_DeepSandTracks(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
+    let info: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objEvent.graphicsId))).r();
+    sGroundEffectTracksFuncs[crate::gl!(info.tracks)].unwrap_or_else(|| crate::c::missing())(
+        objEvent, sprite, TRUE,
+    );
 }
 pub(crate) fn DoTracksGroundEffect_None(
-    objEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     isDeepSand: u8,
 ) {
 }
-pub(crate) unsafe fn DoTracksGroundEffect_Footprints(
-    objEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn DoTracksGroundEffect_Footprints(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     isDeepSand: u8,
 ) {
     let sandFootprints_FieldEffectData: CArray<u16, 2> = CArray([13, 24]);
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).previousCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).previousCoords.y as i32);
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.previousCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.previousCoords.y) as i32);
     crate::gl!(gFieldEffectArguments[2] = 149);
     crate::gl!(gFieldEffectArguments[3] = 2);
-    crate::gl!(gFieldEffectArguments[4] = (*objEvent).facingDirection() as i32);
+    crate::gl!(gFieldEffectArguments[4] = crate::gl!(objEvent.facingDirection()) as i32);
     FieldEffectStart(sandFootprints_FieldEffectData[isDeepSand] as u8);
 }
-pub(crate) unsafe fn DoTracksGroundEffect_BikeTireTracks(
-    objEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub(crate) fn DoTracksGroundEffect_BikeTireTracks(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
     isDeepSand: u8,
 ) {
-    if (*objEvent).currentCoords.x != (*objEvent).previousCoords.x
-        || (*objEvent).currentCoords.y != (*objEvent).previousCoords.y
+    if crate::gl!(objEvent.currentCoords.x) != crate::gl!(objEvent.previousCoords.x)
+        || crate::gl!(objEvent.currentCoords.y) != crate::gl!(objEvent.previousCoords.y)
     {
-        crate::gl!(gFieldEffectArguments[0] = (*objEvent).previousCoords.x as i32);
-        crate::gl!(gFieldEffectArguments[1] = (*objEvent).previousCoords.y as i32);
+        crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.previousCoords.x) as i32);
+        crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.previousCoords.y) as i32);
         crate::gl!(gFieldEffectArguments[2] = 149);
         crate::gl!(gFieldEffectArguments[3] = 2);
         crate::gl!(
-            gFieldEffectArguments[4] = bikeTireTracks_Transitions_0
-                [(*objEvent).previousMovementDirection][(*objEvent).facingDirection() as i32 - 5]
-                as i32
+            gFieldEffectArguments[4] =
+                bikeTireTracks_Transitions_0[crate::gl!(objEvent.previousMovementDirection)]
+                    [crate::gl!(objEvent.facingDirection()) as i32 - 5] as i32
         );
         FieldEffectStart(FLDEFF_BIKE_TIRE_TRACKS);
     }
 }
-pub unsafe fn GroundEffect_Ripple(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_Ripple(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     DoRippleFieldEffect(objEvent, sprite);
 }
-pub unsafe fn GroundEffect_StepOnPuddle(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_StepOnPuddle(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     StartFieldEffectForObjectEvent(FLDEFF_SPLASH, objEvent);
 }
-pub unsafe fn GroundEffect_SandHeap(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_SandHeap(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     StartFieldEffectForObjectEvent(FLDEFF_SAND_PILE, objEvent);
 }
-pub unsafe fn GroundEffect_JumpOnTallGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_JumpOnTallGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     FieldEffectStart(FLDEFF_JUMP_TALL_GRASS);
     let spriteId: u8 = FindTallGrassFieldEffectSpriteId(
-        (*objEvent).localId,
-        (*objEvent).mapNum,
-        (*objEvent).mapGroup,
-        (*objEvent).currentCoords.x,
-        (*objEvent).currentCoords.y,
+        crate::gl!(objEvent.localId),
+        crate::gl!(objEvent.mapNum),
+        crate::gl!(objEvent.mapGroup),
+        crate::gl!(objEvent.currentCoords.x),
+        crate::gl!(objEvent.currentCoords.y),
     );
     if spriteId == MAX_SPRITES {
         GroundEffect_SpawnOnTallGrass(objEvent, sprite);
     }
 }
-pub unsafe fn GroundEffect_JumpOnLongGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
+pub fn GroundEffect_JumpOnLongGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
     crate::gl!(gFieldEffectArguments[3] = 2);
     FieldEffectStart(FLDEFF_JUMP_LONG_GRASS);
 }
-pub unsafe fn GroundEffect_JumpOnShallowWater(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
-    crate::gl!(gFieldEffectArguments[3] = (*sprite).oam.priority() as i32);
+pub fn GroundEffect_JumpOnShallowWater(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
+    crate::gl!(gFieldEffectArguments[3] = crate::gl!(sprite.oam.priority()) as i32);
     FieldEffectStart(FLDEFF_JUMP_SMALL_SPLASH);
 }
-pub unsafe fn GroundEffect_JumpOnWater(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
-    crate::gl!(gFieldEffectArguments[3] = (*sprite).oam.priority() as i32);
+pub fn GroundEffect_JumpOnWater(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
+    crate::gl!(gFieldEffectArguments[3] = crate::gl!(sprite.oam.priority()) as i32);
     FieldEffectStart(FLDEFF_JUMP_BIG_SPLASH);
 }
-pub unsafe fn GroundEffect_JumpLandingDust(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
-    crate::gl!(gFieldEffectArguments[2] = (*objEvent).previousElevation() as i32);
-    crate::gl!(gFieldEffectArguments[3] = (*sprite).oam.priority() as i32);
+pub fn GroundEffect_JumpLandingDust(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
+    crate::gl!(gFieldEffectArguments[2] = crate::gl!(objEvent.previousElevation()) as i32);
+    crate::gl!(gFieldEffectArguments[3] = crate::gl!(sprite.oam.priority()) as i32);
     FieldEffectStart(FLDEFF_DUST);
 }
-pub unsafe fn GroundEffect_ShortGrass(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_ShortGrass(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     StartFieldEffectForObjectEvent(FLDEFF_SHORT_GRASS, objEvent);
 }
-pub unsafe fn GroundEffect_HotSprings(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+pub fn GroundEffect_HotSprings(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
     StartFieldEffectForObjectEvent(FLDEFF_HOT_SPRINGS_WATER, objEvent);
 }
-pub unsafe fn GroundEffect_Seaweed(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    crate::gl!(gFieldEffectArguments[0] = (*objEvent).currentCoords.x as i32);
-    crate::gl!(gFieldEffectArguments[1] = (*objEvent).currentCoords.y as i32);
+pub fn GroundEffect_Seaweed(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(objEvent.currentCoords.x) as i32);
+    crate::gl!(gFieldEffectArguments[1] = crate::gl!(objEvent.currentCoords.y) as i32);
     FieldEffectStart(FLDEFF_BUBBLES);
 }
-unsafe fn DoFlaggedGroundEffects(objEvent: *mut ObjectEvent, sprite: *mut Sprite, mut flags: u32) {
+fn DoFlaggedGroundEffects(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+    mut flags: u32,
+) {
     if ObjectEventIsFarawayIslandMew(objEvent) == TRUE && ShouldMewShakeGrass(objEvent) == 0 {
         return;
     }
     let mut i: u8 = 0;
     while i < 20 {
         if flags & 1 != 0 {
-            sGroundEffectFuncs[i].unwrap_unchecked()(objEvent, sprite);
+            sGroundEffectFuncs[i].unwrap_or_else(|| crate::c::missing())(objEvent, sprite);
         }
         i += 1;
         flags >>= 1;
     }
 }
-pub unsafe fn filters_out_some_ground_effects(objEvent: *mut ObjectEvent, flags: *mut u32) {
-    if (*objEvent).disableCoveringGroundEffects() != 0 {
-        (*objEvent).set_inShortGrass(0);
-        (*objEvent).set_inSandPile(0);
-        (*objEvent).set_inShallowFlowingWater(0);
-        (*objEvent).set_inHotSprings(0);
+pub fn filters_out_some_ground_effects(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
+) {
+    if crate::gl!(objEvent.disableCoveringGroundEffects()) != 0 {
+        crate::gl!(objEvent.set_inShortGrass(0));
+        crate::gl!(objEvent.set_inSandPile(0));
+        crate::gl!(objEvent.set_inShallowFlowingWater(0));
+        crate::gl!(objEvent.set_inHotSprings(0));
         *flags &= 0xfff9f7bd;
     }
 }
-pub unsafe fn FilterOutStepOnPuddleGroundEffectIfJumping(
-    objEvent: *mut ObjectEvent,
-    flags: *mut u32,
+pub fn FilterOutStepOnPuddleGroundEffectIfJumping(
+    objEvent: &crate::global::Global<ObjectEvent>,
+    mut flags: crate::global::Loan<'_, u32>,
 ) {
-    if (*objEvent).landingJump() != 0 {
+    if crate::gl!(objEvent.landingJump()) != 0 {
         *flags &= 0xfffffbff;
     }
 }
-unsafe fn DoGroundEffects_OnSpawn(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn DoGroundEffects_OnSpawn(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
     let mut flags: u32 = 0;
-    if (*objEvent).triggerGroundEffectsOnMove() != 0 {
+    if crate::gl!(objEvent.triggerGroundEffectsOnMove()) != 0 {
         flags = 0;
         UpdateObjectEventElevationAndPriority(objEvent, sprite);
-        GetAllGroundEffectFlags_OnSpawn(objEvent, &raw mut flags);
+        GetAllGroundEffectFlags_OnSpawn(objEvent, crate::global::Loan::of(&mut flags));
         SetObjectEventSpriteOamTableForLongGrass(objEvent, sprite);
         DoFlaggedGroundEffects(objEvent, sprite, flags);
-        (*objEvent).set_triggerGroundEffectsOnMove(FALSE as u32);
-        (*objEvent).set_disableCoveringGroundEffects(0);
+        crate::gl!(objEvent.set_triggerGroundEffectsOnMove(FALSE as u32));
+        crate::gl!(objEvent.set_disableCoveringGroundEffects(0));
     }
 }
-unsafe fn DoGroundEffects_OnBeginStep(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn DoGroundEffects_OnBeginStep(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
     let mut flags: u32 = 0;
-    if (*objEvent).triggerGroundEffectsOnMove() != 0 {
+    if crate::gl!(objEvent.triggerGroundEffectsOnMove()) != 0 {
         flags = 0;
         UpdateObjectEventElevationAndPriority(objEvent, sprite);
-        GetAllGroundEffectFlags_OnBeginStep(objEvent, &raw mut flags);
+        GetAllGroundEffectFlags_OnBeginStep(objEvent, crate::global::Loan::of(&mut flags));
         SetObjectEventSpriteOamTableForLongGrass(objEvent, sprite);
-        filters_out_some_ground_effects(objEvent, &raw mut flags);
+        filters_out_some_ground_effects(objEvent, crate::global::Loan::of(&mut flags));
         DoFlaggedGroundEffects(objEvent, sprite, flags);
-        (*objEvent).set_triggerGroundEffectsOnMove(FALSE as u32);
-        (*objEvent).set_disableCoveringGroundEffects(0);
+        crate::gl!(objEvent.set_triggerGroundEffectsOnMove(FALSE as u32));
+        crate::gl!(objEvent.set_disableCoveringGroundEffects(0));
     }
 }
-unsafe fn DoGroundEffects_OnFinishStep(objEvent: *mut ObjectEvent, sprite: *mut Sprite) {
+fn DoGroundEffects_OnFinishStep(
+    objEvent: crate::global::Ref<ObjectEvent>,
+    sprite: crate::global::Ref<Sprite>,
+) {
     let mut flags: u32 = 0;
-    if (*objEvent).triggerGroundEffectsOnStop() != 0 {
+    if crate::gl!(objEvent.triggerGroundEffectsOnStop()) != 0 {
         flags = 0;
         UpdateObjectEventElevationAndPriority(objEvent, sprite);
-        GetAllGroundEffectFlags_OnFinishStep(objEvent, &raw mut flags);
+        GetAllGroundEffectFlags_OnFinishStep(objEvent, crate::global::Loan::of(&mut flags));
         SetObjectEventSpriteOamTableForLongGrass(objEvent, sprite);
-        FilterOutStepOnPuddleGroundEffectIfJumping(objEvent, &raw mut flags);
+        FilterOutStepOnPuddleGroundEffectIfJumping(objEvent, crate::global::Loan::of(&mut flags));
         DoFlaggedGroundEffects(objEvent, sprite, flags);
-        (*objEvent).set_triggerGroundEffectsOnStop(0);
-        (*objEvent).set_landingJump(0);
+        crate::gl!(objEvent.set_triggerGroundEffectsOnStop(0));
+        crate::gl!(objEvent.set_landingJump(0));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FreezeObjectEvent(objectEvent: *mut ObjectEvent) -> u8 {
-    if (*objectEvent).heldMovementActive() != 0 || (*objectEvent).frozen() != 0 {
+pub fn FreezeObjectEvent(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
+    if crate::gl!(objectEvent.heldMovementActive()) != 0 || crate::gl!(objectEvent.frozen()) != 0 {
         return TRUE;
     } else {
-        (*objectEvent).set_frozen(TRUE as u32);
-        (*objectEvent).set_spriteAnimPausedBackup(
-            (*gSprites.as_ptr())[(*objectEvent).spriteId].animPaused() as u32,
-        );
-        (*objectEvent).set_spriteAffineAnimPausedBackup(
-            (*gSprites.as_ptr())[(*objectEvent).spriteId].affineAnimPaused() as u32,
-        );
-        (*gSprites.as_ptr())[(*objectEvent).spriteId].set_animPaused(TRUE);
-        (*gSprites.as_ptr())[(*objectEvent).spriteId].set_affineAnimPaused(TRUE);
+        crate::gl!(objectEvent.set_frozen(TRUE as u32));
+        crate::gl!(objectEvent.set_spriteAnimPausedBackup(crate::gl!(
+            gSprites[crate::gl!(objectEvent.spriteId)].animPaused()
+        ) as u32));
+        crate::gl!(objectEvent.set_spriteAffineAnimPausedBackup(crate::gl!(
+            gSprites[crate::gl!(objectEvent.spriteId)].affineAnimPaused()
+        ) as u32));
+        crate::gl!(gSprites[crate::gl!(objectEvent.spriteId)].set_animPaused(TRUE));
+        crate::gl!(gSprites[crate::gl!(objectEvent.spriteId)].set_affineAnimPaused(TRUE));
         return FALSE;
     }
     #[allow(unreachable_code)]
@@ -9856,97 +10292,106 @@ pub unsafe fn FreezeObjectEvent(objectEvent: *mut ObjectEvent) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FreezeObjectEvents() {
+pub fn FreezeObjectEvents() {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0
+        if crate::gl!(gObjectEvents[i].active()) != 0
             && i != crate::gl!(gPlayerAvatar.objectEventId)
         {
-            FreezeObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+            FreezeObjectEvent(crate::gl!(&gObjectEvents[i]));
         }
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FreezeObjectEventsExceptOne(objectEventId: u8) {
+pub fn FreezeObjectEventsExceptOne(objectEventId: u8) {
     for i in 0..OBJECT_EVENTS_COUNT {
         if i != objectEventId
-            && (*gObjectEvents.as_ptr())[i].active() != 0
+            && crate::gl!(gObjectEvents[i].active()) != 0
             && i != crate::gl!(gPlayerAvatar.objectEventId)
         {
-            FreezeObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+            FreezeObjectEvent(crate::gl!(&gObjectEvents[i]));
         }
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UnfreezeObjectEvent(objectEvent: *mut ObjectEvent) {
-    if (*objectEvent).active() != 0 && (*objectEvent).frozen() != 0 {
-        (*objectEvent).set_frozen(0);
-        (*gSprites.as_ptr())[(*objectEvent).spriteId]
-            .set_animPaused((*objectEvent).spriteAnimPausedBackup() as u8);
-        (*gSprites.as_ptr())[(*objectEvent).spriteId]
-            .set_affineAnimPaused((*objectEvent).spriteAffineAnimPausedBackup() as u8);
+pub fn UnfreezeObjectEvent(objectEvent: &crate::global::Global<ObjectEvent>) {
+    if crate::gl!(objectEvent.active()) != 0 && crate::gl!(objectEvent.frozen()) != 0 {
+        crate::gl!(objectEvent.set_frozen(0));
+        crate::gl!(
+            gSprites[crate::gl!(objectEvent.spriteId)]
+                .set_animPaused(crate::gl!(objectEvent.spriteAnimPausedBackup()) as u8)
+        );
+        crate::gl!(
+            gSprites[crate::gl!(objectEvent.spriteId)]
+                .set_affineAnimPaused(crate::gl!(objectEvent.spriteAffineAnimPausedBackup()) as u8)
+        );
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UnfreezeObjectEvents() {
+pub fn UnfreezeObjectEvents() {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*gObjectEvents.as_ptr())[i].active() != 0 {
-            UnfreezeObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+        if crate::gl!(gObjectEvents[i].active()) != 0 {
+            UnfreezeObjectEvent(crate::gl!(&gObjectEvents[i]));
         }
     }
 }
-pub(crate) unsafe fn Step1(sprite: *mut Sprite, dir: u8) {
-    (*sprite).x += sDirectionToVectors[dir].x;
-    (*sprite).y += sDirectionToVectors[dir].y;
+pub(crate) fn Step1(sprite: &crate::global::Global<Sprite>, dir: u8) {
+    crate::gl!(sprite.x += sDirectionToVectors[dir].x);
+    crate::gl!(sprite.y += sDirectionToVectors[dir].y);
 }
-pub(crate) unsafe fn Step2(sprite: *mut Sprite, dir: u8) {
-    (*sprite).x += 2 * sDirectionToVectors[dir].x as u16 as i16;
-    (*sprite).y += 2 * sDirectionToVectors[dir].y as u16 as i16;
+pub(crate) fn Step2(sprite: &crate::global::Global<Sprite>, dir: u8) {
+    crate::gl!(sprite.x += 2 * sDirectionToVectors[dir].x as u16 as i16);
+    crate::gl!(sprite.y += 2 * sDirectionToVectors[dir].y as u16 as i16);
 }
-pub(crate) unsafe fn Step3(sprite: *mut Sprite, dir: u8) {
-    (*sprite).x +=
-        2 * sDirectionToVectors[dir].x as u16 as i16 + sDirectionToVectors[dir].x as u16 as i16;
-    (*sprite).y +=
-        2 * sDirectionToVectors[dir].y as u16 as i16 + sDirectionToVectors[dir].y as u16 as i16;
+pub(crate) fn Step3(sprite: &crate::global::Global<Sprite>, dir: u8) {
+    crate::gl!(
+        sprite.x +=
+            2 * sDirectionToVectors[dir].x as u16 as i16 + sDirectionToVectors[dir].x as u16 as i16
+    );
+    crate::gl!(
+        sprite.y +=
+            2 * sDirectionToVectors[dir].y as u16 as i16 + sDirectionToVectors[dir].y as u16 as i16
+    );
 }
-pub(crate) unsafe fn Step4(sprite: *mut Sprite, dir: u8) {
-    (*sprite).x += 4 * sDirectionToVectors[dir].x as u16 as i16;
-    (*sprite).y += 4 * sDirectionToVectors[dir].y as u16 as i16;
+pub(crate) fn Step4(sprite: &crate::global::Global<Sprite>, dir: u8) {
+    crate::gl!(sprite.x += 4 * sDirectionToVectors[dir].x as u16 as i16);
+    crate::gl!(sprite.y += 4 * sDirectionToVectors[dir].y as u16 as i16);
 }
-pub(crate) unsafe fn Step8(sprite: *mut Sprite, dir: u8) {
-    (*sprite).x += 8 * sDirectionToVectors[dir].x as u16 as i16;
-    (*sprite).y += 8 * sDirectionToVectors[dir].y as u16 as i16;
+pub(crate) fn Step8(sprite: &crate::global::Global<Sprite>, dir: u8) {
+    crate::gl!(sprite.x += 8 * sDirectionToVectors[dir].x as u16 as i16);
+    crate::gl!(sprite.y += 8 * sDirectionToVectors[dir].y as u16 as i16);
 }
-unsafe fn SetSpriteDataForNormalStep(sprite: *mut Sprite, direction: u8, speed: u8) {
-    (*sprite).data[sDirection] = direction as i16;
-    (*sprite).data[sSpeed] = speed as i16;
-    (*sprite).data[5] = 0;
+fn SetSpriteDataForNormalStep(sprite: &crate::global::Global<Sprite>, direction: u8, speed: u8) {
+    crate::gl!(sprite.data[sDirection] = direction as i16);
+    crate::gl!(sprite.data[sSpeed] = speed as i16);
+    crate::gl!(sprite.data[5] = 0);
 }
-unsafe fn NpcTakeStep(sprite: *mut Sprite) -> u8 {
-    if (*sprite).data[5] >= sStepTimes[(*sprite).data[sSpeed]] {
+fn NpcTakeStep(sprite: crate::global::Ref<Sprite>) -> u8 {
+    if crate::gl!(sprite.data[5]) >= sStepTimes[crate::gl!(sprite.data[sSpeed])] {
         return FALSE;
     }
-    (*sNpcStepFuncTables[(*sprite).data[sSpeed]].at((*sprite).data[5])).unwrap_unchecked()(
-        sprite,
-        (*sprite).data[sDirection] as u8,
-    );
-    (*sprite).data[5] += 1;
-    if (*sprite).data[5] < sStepTimes[(*sprite).data[sSpeed]] {
+    (unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*sNpcStepFuncTables[crate::gl!(sprite.data[sSpeed])].at(crate::gl!(sprite.data[5])))
+            .unwrap_or_else(|| crate::c::missing())
+    })(sprite, crate::gl!(sprite.data[sDirection]) as u8);
+    crate::gl!(sprite.data[5] += 1);
+    if crate::gl!(sprite.data[5]) < sStepTimes[crate::gl!(sprite.data[sSpeed])] {
         return FALSE;
     }
     TRUE
 }
-unsafe fn SetWalkSlowSpriteData(sprite: *mut Sprite, direction: u8) {
-    (*sprite).data[sDirection] = direction as i16;
-    (*sprite).data[4] = 0;
-    (*sprite).data[sNumSteps] = 0;
+fn SetWalkSlowSpriteData(sprite: &crate::global::Global<Sprite>, direction: u8) {
+    crate::gl!(sprite.data[sDirection] = direction as i16);
+    crate::gl!(sprite.data[4] = 0);
+    crate::gl!(sprite.data[sNumSteps] = 0);
 }
-unsafe fn UpdateWalkSlowAnim(sprite: *mut Sprite) -> u8 {
-    if (*sprite).data[4] as i32 & 1 == 0 {
-        Step1(sprite, (*sprite).data[sDirection] as u8);
-        (*sprite).data[sNumSteps] += 1;
+fn UpdateWalkSlowAnim(sprite: &crate::global::Global<Sprite>) -> u8 {
+    if crate::gl!(sprite.data[4]) as i32 & 1 == 0 {
+        Step1(sprite, crate::gl!(sprite.data[sDirection]) as u8);
+        crate::gl!(sprite.data[sNumSteps] += 1);
     }
-    (*sprite).data[4] += 1;
-    if (*sprite).data[sNumSteps] > 15 {
+    crate::gl!(sprite.data[4] += 1);
+    if crate::gl!(sprite.data[sNumSteps]) > 15 {
         return TRUE;
     } else {
         return FALSE;
@@ -9956,62 +10401,67 @@ unsafe fn UpdateWalkSlowAnim(sprite: *mut Sprite) -> u8 {
         0
     }
 }
-pub unsafe fn GetFigure8YOffset(idx: i16) -> i16 {
+pub fn GetFigure8YOffset(idx: i16) -> i16 {
     sFigure8YOffsets[idx] as i16
 }
-pub unsafe fn GetFigure8XOffset(idx: i16) -> i16 {
+pub fn GetFigure8XOffset(idx: i16) -> i16 {
     sFigure8XOffsets[idx] as i16
 }
-unsafe fn InitSpriteForFigure8Anim(sprite: *mut Sprite) {
-    (*sprite).data[6] = 0;
-    (*sprite).data[7] = 0;
+fn InitSpriteForFigure8Anim(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[6] = 0);
+    crate::gl!(sprite.data[7] = 0);
 }
-unsafe fn AnimateSpriteInFigure8(sprite: *mut Sprite) -> u8 {
+fn AnimateSpriteInFigure8(sprite: &crate::global::Global<Sprite>) -> u8 {
     let mut finished: u8 = FALSE;
-    match (*sprite).data[7] {
+    match crate::gl!(sprite.data[7]) {
         0 => {
-            (*sprite).x2 += GetFigure8XOffset((*sprite).data[6]);
-            (*sprite).y2 += GetFigure8YOffset((*sprite).data[6]);
+            crate::gl!(sprite.x2 += GetFigure8XOffset(crate::gl!(sprite.data[6])));
+            crate::gl!(sprite.y2 += GetFigure8YOffset(crate::gl!(sprite.data[6])));
         }
         1 => {
-            (*sprite).x2 -= GetFigure8XOffset(71 - (*sprite).data[6]);
-            (*sprite).y2 += GetFigure8YOffset(71 - (*sprite).data[6]);
+            crate::gl!(sprite.x2 -= GetFigure8XOffset(71 - crate::gl!(sprite.data[6])));
+            crate::gl!(sprite.y2 += GetFigure8YOffset(71 - crate::gl!(sprite.data[6])));
         }
         2 => {
-            (*sprite).x2 -= GetFigure8XOffset((*sprite).data[6]);
-            (*sprite).y2 += GetFigure8YOffset((*sprite).data[6]);
+            crate::gl!(sprite.x2 -= GetFigure8XOffset(crate::gl!(sprite.data[6])));
+            crate::gl!(sprite.y2 += GetFigure8YOffset(crate::gl!(sprite.data[6])));
         }
         3 => {
-            (*sprite).x2 += GetFigure8XOffset(71 - (*sprite).data[6]);
-            (*sprite).y2 += GetFigure8YOffset(71 - (*sprite).data[6]);
+            crate::gl!(sprite.x2 += GetFigure8XOffset(71 - crate::gl!(sprite.data[6])));
+            crate::gl!(sprite.y2 += GetFigure8YOffset(71 - crate::gl!(sprite.data[6])));
         }
         _ => {}
     }
     if ({
-        (*sprite).data[6] += 1;
-        (*sprite).data[6]
+        crate::gl!(sprite.data[6] += 1);
+        crate::gl!(sprite.data[6])
     }) == FIGURE_8_LENGTH
     {
-        (*sprite).data[6] = 0;
-        (*sprite).data[7] += 1;
+        crate::gl!(sprite.data[6] = 0);
+        crate::gl!(sprite.data[7] += 1);
     }
-    if (*sprite).data[7] == 4 {
-        (*sprite).y2 = 0;
-        (*sprite).x2 = 0;
+    if crate::gl!(sprite.data[7]) == 4 {
+        crate::gl!(sprite.y2 = 0);
+        crate::gl!(sprite.x2 = 0);
         finished = TRUE;
     }
     finished
 }
-unsafe fn GetJumpY(i: i16, r#type: u8) -> i16 {
+fn GetJumpY(i: i16, r#type: u8) -> i16 {
     *sJumpYTable[r#type].at(i) as i16
 }
-unsafe fn SetJumpSpriteData(sprite: *mut Sprite, direction: u8, distance: u8, r#type: u8) {
-    (*sprite).data[sDirection] = direction as i16;
-    (*sprite).data[sDistance] = distance as i16;
-    (*sprite).data[sJumpType] = r#type as i16;
-    (*sprite).data[6] = 0;
+fn SetJumpSpriteData(
+    sprite: &crate::global::Global<Sprite>,
+    direction: u8,
+    distance: u8,
+    r#type: u8,
+) {
+    crate::gl!(sprite.data[sDirection] = direction as i16);
+    crate::gl!(sprite.data[sDistance] = distance as i16);
+    crate::gl!(sprite.data[sJumpType] = r#type as i16);
+    crate::gl!(sprite.data[6] = 0);
 }
-pub(crate) unsafe fn DoJumpSpriteMovement(sprite: *mut Sprite) -> u8 {
+pub(crate) fn DoJumpSpriteMovement(sprite: &crate::global::Global<Sprite>) -> u8 {
     let mut distanceToTime: CArray<i16, 3> = zeroed();
     distanceToTime[0] = 16;
     distanceToTime[1] = 16;
@@ -10021,27 +10471,29 @@ pub(crate) unsafe fn DoJumpSpriteMovement(sprite: *mut Sprite) -> u8 {
     distanceToShift[1] = 0;
     distanceToShift[2] = 1;
     let mut result: u8 = 0;
-    if (*sprite).data[sDistance] != JUMP_DISTANCE_IN_PLACE as i16 {
-        Step1(sprite, (*sprite).data[sDirection] as u8);
+    if crate::gl!(sprite.data[sDistance]) != JUMP_DISTANCE_IN_PLACE as i16 {
+        Step1(sprite, crate::gl!(sprite.data[sDirection]) as u8);
     }
-    (*sprite).y2 = GetJumpY(
-        shr_i32(
-            (*sprite).data[6] as i32,
-            distanceToShift[(*sprite).data[sDistance]] as u32,
-        ) as i16,
-        (*sprite).data[sJumpType] as u8,
+    crate::gl!(
+        sprite.y2 = GetJumpY(
+            shr_i32(
+                crate::gl!(sprite.data[6]) as i32,
+                distanceToShift[crate::gl!(sprite.data[sDistance])] as u32,
+            ) as i16,
+            crate::gl!(sprite.data[sJumpType]) as u8,
+        )
     );
-    (*sprite).data[6] += 1;
-    if (*sprite).data[6] == distanceToTime[(*sprite).data[sDistance]] >> 1 {
+    crate::gl!(sprite.data[6] += 1);
+    if crate::gl!(sprite.data[6]) == distanceToTime[crate::gl!(sprite.data[sDistance])] >> 1 {
         result = JUMP_HALFWAY;
     }
-    if (*sprite).data[6] >= distanceToTime[(*sprite).data[sDistance]] {
-        (*sprite).y2 = 0;
+    if crate::gl!(sprite.data[6]) >= distanceToTime[crate::gl!(sprite.data[sDistance])] {
+        crate::gl!(sprite.y2 = 0);
         result = JUMP_FINISHED as u8;
     }
     result
 }
-pub(crate) unsafe fn DoJumpSpecialSpriteMovement(sprite: *mut Sprite) -> u8 {
+pub(crate) fn DoJumpSpecialSpriteMovement(sprite: &crate::global::Global<Sprite>) -> u8 {
     let mut distanceToTime: CArray<i16, 3> = zeroed();
     distanceToTime[0] = 32;
     distanceToTime[1] = 32;
@@ -10051,35 +10503,37 @@ pub(crate) unsafe fn DoJumpSpecialSpriteMovement(sprite: *mut Sprite) -> u8 {
     distanceToShift[1] = 1;
     distanceToShift[2] = 2;
     let mut result: u8 = 0;
-    if (*sprite).data[sDistance] != JUMP_DISTANCE_IN_PLACE as i16
-        && (*sprite).data[6] as i32 & 1 == 0
+    if crate::gl!(sprite.data[sDistance]) != JUMP_DISTANCE_IN_PLACE as i16
+        && crate::gl!(sprite.data[6]) as i32 & 1 == 0
     {
-        Step1(sprite, (*sprite).data[sDirection] as u8);
+        Step1(sprite, crate::gl!(sprite.data[sDirection]) as u8);
     }
-    (*sprite).y2 = GetJumpY(
-        shr_i32(
-            (*sprite).data[6] as i32,
-            distanceToShift[(*sprite).data[sDistance]] as u32,
-        ) as i16,
-        (*sprite).data[sJumpType] as u8,
+    crate::gl!(
+        sprite.y2 = GetJumpY(
+            shr_i32(
+                crate::gl!(sprite.data[6]) as i32,
+                distanceToShift[crate::gl!(sprite.data[sDistance])] as u32,
+            ) as i16,
+            crate::gl!(sprite.data[sJumpType]) as u8,
+        )
     );
-    (*sprite).data[6] += 1;
-    if (*sprite).data[6] == distanceToTime[(*sprite).data[sDistance]] >> 1 {
+    crate::gl!(sprite.data[6] += 1);
+    if crate::gl!(sprite.data[6]) == distanceToTime[crate::gl!(sprite.data[sDistance])] >> 1 {
         result = JUMP_HALFWAY;
     }
-    if (*sprite).data[6] >= distanceToTime[(*sprite).data[sDistance]] {
-        (*sprite).y2 = 0;
+    if crate::gl!(sprite.data[6]) >= distanceToTime[crate::gl!(sprite.data[sDistance])] {
+        crate::gl!(sprite.y2 = 0);
         result = JUMP_FINISHED as u8;
     }
     result
 }
-unsafe fn SetMovementDelay(sprite: *mut Sprite, timer: i16) {
-    (*sprite).data[3] = timer;
+fn SetMovementDelay(sprite: &crate::global::Global<Sprite>, timer: i16) {
+    crate::gl!(sprite.data[3] = timer);
 }
-unsafe fn WaitForMovementDelay(sprite: *mut Sprite) -> u8 {
+fn WaitForMovementDelay(sprite: &crate::global::Global<Sprite>) -> u8 {
     if ({
-        (*sprite).data[3] -= 1;
-        (*sprite).data[3]
+        crate::gl!(sprite.data[3] -= 1);
+        crate::gl!(sprite.data[3])
     }) == 0
     {
         return TRUE;
@@ -10091,13 +10545,17 @@ unsafe fn WaitForMovementDelay(sprite: *mut Sprite) -> u8 {
         0
     }
 }
-pub unsafe fn SetAndStartSpriteAnim(sprite: *mut Sprite, animNum: u8, animCmdIndex: u8) {
-    (*sprite).animNum = animNum;
-    (*sprite).set_animPaused(FALSE);
+pub fn SetAndStartSpriteAnim(
+    sprite: &crate::global::Global<Sprite>,
+    animNum: u8,
+    animCmdIndex: u8,
+) {
+    crate::gl!(sprite.animNum = animNum);
+    crate::gl!(sprite.set_animPaused(FALSE));
     SeekSpriteAnim(sprite, animCmdIndex);
 }
-pub unsafe fn SpriteAnimEnded(sprite: *mut Sprite) -> u8 {
-    if (*sprite).animEnded() != 0 {
+pub fn SpriteAnimEnded(sprite: &crate::global::Global<Sprite>) -> u8 {
+    if crate::gl!(sprite.animEnded()) != 0 {
         return TRUE;
     } else {
         return FALSE;
@@ -10107,94 +10565,103 @@ pub unsafe fn SpriteAnimEnded(sprite: *mut Sprite) -> u8 {
         0
     }
 }
-pub unsafe fn UpdateObjectEventSpriteInvisibility(sprite: *mut Sprite, invisible: u8) {
+pub fn UpdateObjectEventSpriteInvisibility(sprite: &crate::global::Global<Sprite>, invisible: u8) {
     let mut x: u16 = 0;
     let mut y: u16 = 0;
     let mut x2: i16 = 0;
     let mut y2: i16 = 0;
-    (*sprite).set_invisible(invisible as u16);
-    if (*sprite).coordOffsetEnabled() != 0 {
-        x = (*sprite).x as u16
-            + (*sprite).x2 as u16
-            + (*sprite).centerToCornerVecX as u16
+    crate::gl!(sprite.set_invisible(invisible as u16));
+    if crate::gl!(sprite.coordOffsetEnabled()) != 0 {
+        x = crate::gl!(sprite.x) as u16
+            + crate::gl!(sprite.x2) as u16
+            + crate::gl!(sprite.centerToCornerVecX) as u16
             + gSpriteCoordOffsetX.get() as u16;
-        y = (*sprite).y as u16
-            + (*sprite).y2 as u16
-            + (*sprite).centerToCornerVecY as u16
+        y = crate::gl!(sprite.y) as u16
+            + crate::gl!(sprite.y2) as u16
+            + crate::gl!(sprite.centerToCornerVecY) as u16
             + gSpriteCoordOffsetY.get() as u16;
     } else {
-        x = (*sprite).x as u16 + (*sprite).x2 as u16 + (*sprite).centerToCornerVecX as u16;
-        y = (*sprite).y as u16 + (*sprite).y2 as u16 + (*sprite).centerToCornerVecY as u16;
+        x = crate::gl!(sprite.x) as u16
+            + crate::gl!(sprite.x2) as u16
+            + crate::gl!(sprite.centerToCornerVecX) as u16;
+        y = crate::gl!(sprite.y) as u16
+            + crate::gl!(sprite.y2) as u16
+            + crate::gl!(sprite.centerToCornerVecY) as u16;
     }
-    x2 = x as i16 - ((*sprite).centerToCornerVecX >> 1) as i16;
-    y2 = y as i16 - ((*sprite).centerToCornerVecY >> 1) as i16;
+    x2 = x as i16 - (crate::gl!(sprite.centerToCornerVecX) >> 1) as i16;
+    y2 = y as i16 - (crate::gl!(sprite.centerToCornerVecY) >> 1) as i16;
     if x as i16 >= 256 || x2 < -16 {
-        (*sprite).set_invisible(TRUE as u16);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
     if y as i16 >= 176 || y2 < -16 {
-        (*sprite).set_invisible(TRUE as u16);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
 }
-pub(crate) unsafe fn SpriteCB_VirtualObject(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_VirtualObject(sprite: &crate::global::Global<Sprite>) {
     VirtualObject_UpdateAnim(sprite);
-    SetObjectSubpriorityByElevation((*sprite).data[sVirtualObjElev] as u8, sprite, 1);
-    UpdateObjectEventSpriteInvisibility(sprite, (*sprite).data[sInvisible] as u8);
+    SetObjectSubpriorityByElevation(crate::gl!(sprite.data[sVirtualObjElev]) as u8, sprite, 1);
+    UpdateObjectEventSpriteInvisibility(sprite, crate::gl!(sprite.data[sInvisible]) as u8);
 }
-unsafe fn DestroyVirtualObjects() {
+fn DestroyVirtualObjects() {
     for i in 0..(MAX_SPRITES as i32) {
-        let sprite: *mut Sprite = crate::gl!(&raw gSprites[i]);
-        if (*sprite).inUse() != 0
-            && (*sprite).callback == Some(SpriteCB_VirtualObject as unsafe fn(*mut Sprite))
+        let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[i]);
+        if crate::gl!(sprite.inUse()) != 0
+            && crate::gl!(sprite.callback)
+                == Some(SpriteCB_VirtualObject as fn(crate::global::Ref<Sprite>))
         {
             DestroySprite(sprite);
         }
     }
 }
-unsafe fn GetVirtualObjectSpriteId(virtualObjId: u8) -> i32 {
+fn GetVirtualObjectSpriteId(virtualObjId: u8) -> i32 {
     for i in 0..(MAX_SPRITES as i32) {
-        let sprite: *mut Sprite = crate::gl!(&raw gSprites[i]);
-        if (*sprite).inUse() != 0
-            && (*sprite).callback == Some(SpriteCB_VirtualObject as unsafe fn(*mut Sprite))
-            && (*sprite).data[sVirtualObjId] as u8 == virtualObjId
+        let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[i]);
+        if crate::gl!(sprite.inUse()) != 0
+            && crate::gl!(sprite.callback)
+                == Some(SpriteCB_VirtualObject as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(sprite.data[sVirtualObjId]) as u8 == virtualObjId
         {
             return i;
         }
     }
     MAX_SPRITES as i32
 }
-pub unsafe fn TurnVirtualObject(virtualObjId: u8, direction: u8) {
+pub fn TurnVirtualObject(virtualObjId: u8, direction: u8) {
     let spriteId: u8 = GetVirtualObjectSpriteId(virtualObjId) as u8;
     if spriteId != MAX_SPRITES {
         StartSpriteAnim(
-            crate::gl!(&raw gSprites[spriteId]),
+            crate::gl!(&gSprites[spriteId]),
             GetFaceDirectionAnimNum(direction),
         );
     }
 }
-pub unsafe fn SetVirtualObjectGraphics(virtualObjId: u8, graphicsId: u8) {
+pub fn SetVirtualObjectGraphics(virtualObjId: u8, graphicsId: u8) {
     let spriteId: i32 = GetVirtualObjectSpriteId(virtualObjId);
     if spriteId != MAX_SPRITES as i32 {
-        let sprite: *mut Sprite = crate::gl!(&raw gSprites[spriteId]);
-        let graphicsInfo: *mut ObjectEventGraphicsInfo = GetObjectEventGraphicsInfo(graphicsId);
-        let tileNum: u16 = (*sprite).oam.tileNum();
-        (*sprite).oam = *(*graphicsInfo).oam;
-        (*sprite).oam.set_tileNum(tileNum);
-        (*sprite)
-            .oam
-            .set_paletteNum((*graphicsInfo).paletteSlot() as u16);
-        (*sprite).images = (*graphicsInfo).images;
-        if (*graphicsInfo).subspriteTables.is_null() {
-            (*sprite).subspriteTables = null_mut();
-            (*sprite).set_subspriteTableNum(0);
-            (*sprite).set_subspriteMode(SUBSPRITES_OFF);
+        let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
+        let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+            (GetObjectEventGraphicsInfo(graphicsId)).r();
+        let tileNum: u16 = crate::gl!(sprite.oam.tileNum());
+        crate::gl!(sprite.oam = *crate::gl!(graphicsInfo.oam));
+        crate::gl!(sprite.oam.set_tileNum(tileNum));
+        crate::gl!(
+            sprite
+                .oam
+                .set_paletteNum(crate::gl!(graphicsInfo.paletteSlot()) as u16)
+        );
+        crate::gl!(sprite.images = crate::gl!(graphicsInfo.images).rom());
+        if crate::gl!(graphicsInfo.subspriteTables).is_null() {
+            crate::gl!(sprite.subspriteTables = crate::global::Rom::NULL);
+            crate::gl!(sprite.set_subspriteTableNum(0));
+            crate::gl!(sprite.set_subspriteMode(SUBSPRITES_OFF));
         } else {
-            SetSubspriteTables(sprite, (*graphicsInfo).subspriteTables);
-            (*sprite).set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY);
+            SetSubspriteTables(sprite, crate::gl!(graphicsInfo.subspriteTables));
+            crate::gl!(sprite.set_subspriteMode(SUBSPRITES_IGNORE_PRIORITY));
         }
         StartSpriteAnim(sprite, 0);
     }
 }
-pub unsafe fn SetVirtualObjectInvisibility(virtualObjId: u8, invisible: u32) {
+pub fn SetVirtualObjectInvisibility(virtualObjId: u8, invisible: u32) {
     let spriteId: u8 = GetVirtualObjectSpriteId(virtualObjId) as u8;
     if spriteId == MAX_SPRITES {
         return;
@@ -10211,7 +10678,7 @@ pub unsafe fn SetVirtualObjectInvisibility(virtualObjId: u8, invisible: u32) {
         };
     }
 }
-pub unsafe fn IsVirtualObjectInvisible(virtualObjId: u8) -> u32 {
+pub fn IsVirtualObjectInvisible(virtualObjId: u8) -> u32 {
     let spriteId: u8 = GetVirtualObjectSpriteId(virtualObjId) as u8;
     if spriteId == MAX_SPRITES {
         return FALSE as u32;
@@ -10221,7 +10688,7 @@ pub unsafe fn IsVirtualObjectInvisible(virtualObjId: u8) -> u32 {
         crate::gl!(gSprites[spriteId].data[gl_i31])
     }) == TRUE as i16) as u32
 }
-pub unsafe fn SetVirtualObjectSpriteAnim(virtualObjId: u8, animNum: u8) {
+pub fn SetVirtualObjectSpriteAnim(virtualObjId: u8, animNum: u8) {
     let spriteId: u8 = GetVirtualObjectSpriteId(virtualObjId) as u8;
     if spriteId != MAX_SPRITES {
         {
@@ -10234,46 +10701,46 @@ pub unsafe fn SetVirtualObjectSpriteAnim(virtualObjId: u8, animNum: u8) {
         };
     }
 }
-unsafe fn MoveUnionRoomObjectUp(sprite: *mut Sprite) {
+fn MoveUnionRoomObjectUp(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sAnimState];
+        let sw1: i16 = crate::gl!(sprite.data[sAnimState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).y2 = 0;
-            (*sprite).data[sAnimState] += 1;
+            crate::gl!(sprite.y2 = 0);
+            crate::gl!(sprite.data[sAnimState] += 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).y2 -= 8;
-            if (*sprite).y2 == -160 {
-                (*sprite).y2 = 0;
-                (*sprite).data[sInvisible] = TRUE as i16;
-                (*sprite).data[sAnimNum] = 0;
-                (*sprite).data[sAnimState] = 0;
+            crate::gl!(sprite.y2 -= 8);
+            if crate::gl!(sprite.y2) == -160 {
+                crate::gl!(sprite.y2 = 0);
+                crate::gl!(sprite.data[sInvisible] = TRUE as i16);
+                crate::gl!(sprite.data[sAnimNum] = 0);
+                crate::gl!(sprite.data[sAnimState] = 0);
             }
         }
     }
 }
-unsafe fn MoveUnionRoomObjectDown(sprite: *mut Sprite) {
+fn MoveUnionRoomObjectDown(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sAnimState];
+        let sw1: i16 = crate::gl!(sprite.data[sAnimState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).y2 = -160;
-            (*sprite).data[sAnimState] += 1;
+            crate::gl!(sprite.y2 = -160);
+            crate::gl!(sprite.data[sAnimState] += 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).y2 += 8;
-            if (*sprite).y2 == 0 {
-                (*sprite).data[sAnimNum] = 0;
-                (*sprite).data[sAnimState] = 0;
+            crate::gl!(sprite.y2 += 8);
+            if crate::gl!(sprite.y2) == 0 {
+                crate::gl!(sprite.data[sAnimNum] = 0);
+                crate::gl!(sprite.data[sAnimState] = 0);
             }
         }
     }
 }
-unsafe fn VirtualObject_UpdateAnim(sprite: *mut Sprite) {
-    match (*sprite).data[sAnimNum] {
+fn VirtualObject_UpdateAnim(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sAnimNum]) {
         1 => {
             MoveUnionRoomObjectDown(sprite);
         }
@@ -10282,11 +10749,11 @@ unsafe fn VirtualObject_UpdateAnim(sprite: *mut Sprite) {
         }
         0 => {}
         _ => {
-            (*sprite).data[sAnimNum] = 0;
+            crate::gl!(sprite.data[sAnimNum] = 0);
         }
     }
 }
-pub unsafe fn IsVirtualObjectAnimating(virtualObjId: u8) -> u32 {
+pub fn IsVirtualObjectAnimating(virtualObjId: u8) -> u32 {
     let spriteId: u8 = GetVirtualObjectSpriteId(virtualObjId) as u8;
     if spriteId == MAX_SPRITES {
         return FALSE as u32;
@@ -10300,189 +10767,209 @@ pub unsafe fn IsVirtualObjectAnimating(virtualObjId: u8) -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn StartFieldEffectForObjectEvent(
+pub fn StartFieldEffectForObjectEvent(
     fieldEffectId: u8,
-    objectEvent: *mut ObjectEvent,
+    objectEvent: &crate::global::Global<ObjectEvent>,
 ) -> u32 {
     ObjectEventGetLocalIdAndMap(
         objectEvent,
-        crate::gl!(&raw gFieldEffectArguments[0]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[1]) as *mut c_void,
-        crate::gl!(&raw gFieldEffectArguments[2]) as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[1])).cast(),
+        crate::global::Loan::to(crate::gl!(&gFieldEffectArguments[2])).cast(),
     );
     FieldEffectStart(fieldEffectId)
 }
-unsafe fn DoShadowFieldEffect(objectEvent: *mut ObjectEvent) {
-    if (*objectEvent).hasShadow() == 0 {
-        (*objectEvent).set_hasShadow(TRUE as u32);
+fn DoShadowFieldEffect(objectEvent: &crate::global::Global<ObjectEvent>) {
+    if crate::gl!(objectEvent.hasShadow()) == 0 {
+        crate::gl!(objectEvent.set_hasShadow(TRUE as u32));
         StartFieldEffectForObjectEvent(FLDEFF_SHADOW, objectEvent);
     }
 }
-unsafe fn DoRippleFieldEffect(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) {
-    let graphicsInfo: *mut ObjectEventGraphicsInfo =
-        GetObjectEventGraphicsInfo((*objectEvent).graphicsId);
-    crate::gl!(gFieldEffectArguments[0] = (*sprite).x as i32);
+fn DoRippleFieldEffect(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) {
+    let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
+        (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
+    crate::gl!(gFieldEffectArguments[0] = crate::gl!(sprite.x) as i32);
     crate::gl!(
-        gFieldEffectArguments[1] = (*sprite).y as i32 + ((*graphicsInfo).height >> 1) as i32 - 2
+        gFieldEffectArguments[1] =
+            crate::gl!(sprite.y) as i32 + (crate::gl!(graphicsInfo.height) >> 1) as i32 - 2
     );
     crate::gl!(gFieldEffectArguments[2] = 151);
     crate::gl!(gFieldEffectArguments[3] = 3);
     FieldEffectStart(FLDEFF_RIPPLE);
 }
-pub unsafe fn MovementAction_LockAnim_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_LockAnim_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut ableToStore: u32 = FALSE as u32;
-    if (*sLockedAnimObjectEvents.as_ptr()).is_null() {
-        crate::gl!(sLockedAnimObjectEvents = AllocZeroed(20) as *mut LockedAnimObjectEvents);
-        (*crate::gl!(sLockedAnimObjectEvents)).localIds[0] = (*objectEvent).localId;
-        (*crate::gl!(sLockedAnimObjectEvents)).count = 1;
+    if sLockedAnimObjectEvents.link().is_null() {
+        sLockedAnimObjectEvents.alloc_zeroed(20);
+        crate::gl!((sLockedAnimObjectEvents.r()).localIds[0] = crate::gl!(objectEvent.localId));
+        crate::gl!((sLockedAnimObjectEvents.r()).count = 1);
         ableToStore = TRUE as u32;
     } else {
         let mut firstFreeSlot: u8 = OBJECT_EVENTS_COUNT;
         let mut found: u32 = FALSE as u32;
         for i in 0..OBJECT_EVENTS_COUNT {
             if firstFreeSlot == OBJECT_EVENTS_COUNT
-                && (*crate::gl!(sLockedAnimObjectEvents)).localIds[i] == LOCALID_NONE
+                && crate::gl!((sLockedAnimObjectEvents.r()).localIds[i]) == LOCALID_NONE
             {
                 firstFreeSlot = i;
             }
-            if (*crate::gl!(sLockedAnimObjectEvents)).localIds[i] == (*objectEvent).localId {
+            if crate::gl!((sLockedAnimObjectEvents.r()).localIds[i])
+                == crate::gl!(objectEvent.localId)
+            {
                 found = TRUE as u32;
                 break;
             }
         }
         if found == 0 && firstFreeSlot != OBJECT_EVENTS_COUNT {
-            (*crate::gl!(sLockedAnimObjectEvents)).localIds[firstFreeSlot] = (*objectEvent).localId;
-            (*crate::gl!(sLockedAnimObjectEvents)).count += 1;
+            crate::gl!(
+                (sLockedAnimObjectEvents.r()).localIds[firstFreeSlot] =
+                    crate::gl!(objectEvent.localId)
+            );
+            crate::gl!((sLockedAnimObjectEvents.r()).count += 1);
             ableToStore = TRUE as u32;
         }
     }
     if ableToStore == TRUE as u32 {
-        (*objectEvent).set_inanimate(TRUE as u32);
-        (*objectEvent).set_facingDirectionLocked(TRUE as u32);
+        crate::gl!(objectEvent.set_inanimate(TRUE as u32));
+        crate::gl!(objectEvent.set_facingDirectionLocked(TRUE as u32));
     }
-    (*sprite).data[sActionFuncId] = 1;
+    crate::gl!(sprite.data[sActionFuncId] = 1);
     TRUE
 }
-pub unsafe fn MovementAction_UnlockAnim_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_UnlockAnim_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
     let mut ableToStore: u32 = 0;
     let mut index: u8 = 0;
-    (*sprite).data[sActionFuncId] = 1;
-    if !(*sLockedAnimObjectEvents.as_ptr()).is_null() {
+    crate::gl!(sprite.data[sActionFuncId] = 1);
+    if !sLockedAnimObjectEvents.link().is_null() {
         ableToStore = FALSE as u32;
         index = FindLockedObjectEventIndex(objectEvent);
         if index != OBJECT_EVENTS_COUNT {
-            (*crate::gl!(sLockedAnimObjectEvents)).localIds[index] = LOCALID_NONE;
-            (*crate::gl!(sLockedAnimObjectEvents)).count -= 1;
+            crate::gl!((sLockedAnimObjectEvents.r()).localIds[index] = LOCALID_NONE);
+            crate::gl!((sLockedAnimObjectEvents.r()).count -= 1);
             ableToStore = TRUE as u32;
         }
-        if (*crate::gl!(sLockedAnimObjectEvents)).count == 0 {
-            Free(crate::gl!(sLockedAnimObjectEvents) as *mut c_void);
-            crate::gl!(sLockedAnimObjectEvents = null_mut());
+        if crate::gl!((sLockedAnimObjectEvents.r()).count) == 0 {
+            Free(sLockedAnimObjectEvents.link().cast());
+            sLockedAnimObjectEvents.clear();
         }
         if ableToStore == TRUE as u32 {
-            (*objectEvent).set_inanimate(
-                (*GetObjectEventGraphicsInfo((*objectEvent).graphicsId)).inanimate() as u32,
-            );
-            (*objectEvent).set_facingDirectionLocked(FALSE as u32);
-            (*sprite).set_animPaused(0);
+            crate::gl!(objectEvent.set_inanimate(
+                (*GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).inanimate()
+                    as u32,
+            ));
+            crate::gl!(objectEvent.set_facingDirectionLocked(FALSE as u32));
+            crate::gl!(sprite.set_animPaused(0));
         }
     }
     TRUE
 }
-pub unsafe fn FindLockedObjectEventIndex(objectEvent: *mut ObjectEvent) -> u8 {
+pub fn FindLockedObjectEventIndex(objectEvent: &crate::global::Global<ObjectEvent>) -> u8 {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if (*crate::gl!(sLockedAnimObjectEvents)).localIds[i] == (*objectEvent).localId {
+        if crate::gl!((sLockedAnimObjectEvents.r()).localIds[i]) == crate::gl!(objectEvent.localId)
+        {
             return i;
         }
     }
     OBJECT_EVENTS_COUNT
 }
-unsafe fn CreateLevitateMovementTask(objectEvent: *mut ObjectEvent) {
+fn CreateLevitateMovementTask(mut objectEvent: crate::global::Loan<'_, ObjectEvent>) {
     let taskId: u8 = CreateTask(Some(ApplyLevitateMovement), 0xFF);
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
     StoreWordInTwoHalfwords(
-        &raw mut (*task).data[0] as *mut u16,
-        objectEvent as usize as u32,
+        crate::global::Loan::to(crate::gl!(&task.data[0])).cast(),
+        objectEvent.ptr() as usize as u32,
     );
     (*objectEvent).warpArrowSpriteId = taskId;
-    (*task).data[3] = -1;
+    crate::gl!(task.data[3] = -1);
 }
-pub(crate) unsafe fn ApplyLevitateMovement(taskId: u8) {
-    let mut objectEvent: *mut ObjectEvent = null_mut();
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
+pub(crate) fn ApplyLevitateMovement(taskId: u8) {
+    let mut objectEvent: crate::global::Loan<'_, ObjectEvent> = crate::global::Link::NULL;
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
     LoadWordFromTwoHalfwords(
-        &raw mut (*task).data[0] as *mut u16,
-        &raw mut objectEvent as *mut u32,
+        crate::global::Loan::to(crate::gl!(&task.data[0])).cast(),
+        crate::global::Loan::of(&mut objectEvent).cast(),
     );
-    let sprite: *mut Sprite = {
+    let sprite: &crate::global::Global<Sprite> = {
         let gl_i35 = (*objectEvent).spriteId;
-        crate::gl!(&raw gSprites[gl_i35])
+        crate::gl!(&gSprites[gl_i35])
     };
-    if (*task).data[2] as i32 & 3 == 0 {
-        (*sprite).y2 += (*task).data[3];
+    if crate::gl!(task.data[2]) as i32 & 3 == 0 {
+        crate::gl!(sprite.y2 += crate::gl!(task.data[3]));
     }
-    if (*task).data[2] as i32 & 15 == 0 {
-        (*task).data[3] = -(*task).data[3];
+    if crate::gl!(task.data[2]) as i32 & 15 == 0 {
+        crate::gl!(task.data[3] = -crate::gl!(task.data[3]));
     }
-    (*task).data[2] += 1;
+    crate::gl!(task.data[2] += 1);
 }
-unsafe fn DestroyLevitateMovementTask(taskId: u8) {
-    let mut objectEvent: *mut ObjectEvent = null_mut();
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
+fn DestroyLevitateMovementTask(taskId: u8) {
+    let mut objectEvent: crate::global::Loan<'_, ObjectEvent> = crate::global::Link::NULL;
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
     LoadWordFromTwoHalfwords(
-        &raw mut (*task).data[0] as *mut u16,
-        &raw mut objectEvent as *mut u32,
+        crate::global::Loan::to(crate::gl!(&task.data[0])).cast(),
+        crate::global::Loan::of(&mut objectEvent).cast(),
     );
     DestroyTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FreezeObjectEventsExceptTwo(objectEventId1: u8, objectEventId2: u8) {
+pub fn FreezeObjectEventsExceptTwo(objectEventId1: u8, objectEventId2: u8) {
     for i in 0..OBJECT_EVENTS_COUNT {
         if i != objectEventId1
             && i != objectEventId2
-            && (*gObjectEvents.as_ptr())[i].active() != 0
+            && crate::gl!(gObjectEvents[i].active()) != 0
             && i != crate::gl!(gPlayerAvatar.objectEventId)
         {
-            FreezeObjectEvent(crate::gl!(&raw gObjectEvents[i]));
+            FreezeObjectEvent(crate::gl!(&gObjectEvents[i]));
         }
     }
 }
-pub unsafe fn MovementAction_FlyUp_Step0(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
-    (*sprite).y2 = 0;
-    (*sprite).data[sActionFuncId] += 1;
+pub fn MovementAction_FlyUp_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
+    crate::gl!(sprite.y2 = 0);
+    crate::gl!(sprite.data[sActionFuncId] += 1);
     FALSE
 }
-pub unsafe fn MovementAction_FlyUp_Step1(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
-    (*sprite).y2 -= 8;
-    if (*sprite).y2 == -160 {
-        (*sprite).data[sActionFuncId] += 1;
+pub fn MovementAction_FlyUp_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
+    crate::gl!(sprite.y2 -= 8);
+    if crate::gl!(sprite.y2) == -160 {
+        crate::gl!(sprite.data[sActionFuncId] += 1);
     }
     FALSE
 }
-pub unsafe fn MovementAction_FlyDown_Step0(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FlyDown_Step0(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).y2 = -160;
-    (*sprite).data[sActionFuncId] += 1;
+    crate::gl!(sprite.y2 = -160);
+    crate::gl!(sprite.data[sActionFuncId] += 1);
     FALSE
 }
-pub unsafe fn MovementAction_FlyDown_Step1(
-    objectEvent: *mut ObjectEvent,
-    sprite: *mut Sprite,
+pub fn MovementAction_FlyDown_Step1(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
 ) -> u8 {
-    (*sprite).y2 += 8;
-    if (*sprite).y2 == 0 {
-        (*sprite).data[sActionFuncId] += 1;
+    crate::gl!(sprite.y2 += 8);
+    if crate::gl!(sprite.y2) == 0 {
+        crate::gl!(sprite.data[sActionFuncId] += 1);
     }
     FALSE
 }
-pub fn MovementAction_Fly_Finish(objectEvent: *mut ObjectEvent, sprite: *mut Sprite) -> u8 {
+pub fn MovementAction_Fly_Finish(
+    objectEvent: &crate::global::Global<ObjectEvent>,
+    sprite: &crate::global::Global<Sprite>,
+) -> u8 {
     TRUE
 }

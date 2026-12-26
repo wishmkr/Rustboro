@@ -20,6 +20,8 @@
 use crate::agb_main::gGameLanguage;
 use crate::bard_music::CalcWordSounds;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -30,7 +32,6 @@ use crate::easy_chat::{
 use crate::event_data::VarSet;
 use crate::ffi::{gSpecialVar_0x8004, gSpecialVar_Result};
 use crate::field_message_box::ShowFieldMessage;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::m4a::{
     gMPlayInfo_SE2, m4aMPlayFadeOutTemporarily, m4aMPlayPitchControl, m4aMPlayStop,
     m4aMPlayVolumeControl, m4aSongNumStart,
@@ -61,13 +62,11 @@ use crate::window::CopyWindowToVram;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -84,10 +83,13 @@ const tUseNewSongLyrics: usize = 5;
 pub struct Story {
     pub stat: u8,
     pub minVal: u8,
-    pub title: *mut u8,
-    pub action: *mut u8,
-    pub fullText: *mut u8,
+    pub title: crate::global::Link<u8>,
+    pub action: crate::global::Link<u8>,
+    pub fullText: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Story {}
 
 unsafe impl Sync for Story {}
 
@@ -119,9 +121,9 @@ const SOUND_STATE_WAIT: u8 = 4;
 
 static sDefaultBardSongLyrics: Table<CArray<u16, 6>> =
     Table((&raw const crate::data::mauville_old_man::sDefaultBardSongLyrics).cast());
-static sGiddyAdjectives: Table<CArray<*mut u8, 8>> =
+static sGiddyAdjectives: Table<CArray<crate::global::Link<u8>, 8>> =
     Table((&raw const crate::data::mauville_old_man::sGiddyAdjectives).cast());
-static sGiddyQuestions: Table<CArray<*mut u8, 8>> =
+static sGiddyQuestions: Table<CArray<crate::global::Link<u8>, 8>> =
     Table((&raw const crate::data::mauville_old_man::sGiddyQuestions).cast());
 static sNumStories: Table<i32> =
     Table((&raw const crate::data::mauville_old_man::sNumStories).cast());
@@ -130,77 +132,70 @@ static sStorytellerStories: Table<CArray<Story, 36>> =
 
 pub(crate) static sSelectedStory: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gBardSong: crate::global::Global<BardSong> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gBardSong: crate::global::Global<BardSong> = crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnusedPitchTableIndex: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sStorytellerPtr: crate::global::Global<*mut MauvilleManStoryteller> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sStorytellerPtr: crate::global::Slot<MauvilleManStoryteller> =
+    crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sStorytellerWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `GetWordSoundTemplates` with this module's view of its types.
 #[inline]
-unsafe fn GetWordSoundTemplates(a0: u16) -> *mut BardSoundTemplate {
-    crate::bard_music::GetWordSoundTemplates(a0) as *mut BardSoundTemplate
+fn GetWordSoundTemplates(a0: u16) -> crate::global::Link<BardSoundTemplate> {
+    // SAFETY: a table in ROM.
+    crate::bard_music::GetWordSoundTemplates(a0).link().cast()
 }
 
-unsafe fn SetupBard() {
-    let bard: *mut MauvilleManBard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
-    (*bard).id = MAUVILLE_MAN_BARD;
-    (*bard).hasChangedSong = FALSE;
-    (*bard).language = gGameLanguage;
+fn SetupBard() {
+    let bard: &crate::global::Global<MauvilleManBard> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
+    crate::gl!(bard.id = MAUVILLE_MAN_BARD);
+    crate::gl!(bard.hasChangedSong = FALSE);
+    crate::gl!(bard.language = gGameLanguage);
     for i in 0..(NUM_BARD_SONG_WORDS as u16) {
-        (*bard).songLyrics[i] = sDefaultBardSongLyrics[i];
+        crate::gl!(bard.songLyrics[i] = sDefaultBardSongLyrics[i]);
     }
 }
-unsafe fn SetupHipster() {
-    let hipster: *mut MauvilleManHipster = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.hipster;
-    (*hipster).id = MAUVILLE_MAN_HIPSTER;
-    (*hipster).taughtWord = FALSE;
-    (*hipster).language = gGameLanguage;
+fn SetupHipster() {
+    let hipster: &crate::global::Global<MauvilleManHipster> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.hipster);
+    crate::gl!(hipster.id = MAUVILLE_MAN_HIPSTER);
+    crate::gl!(hipster.taughtWord = FALSE);
+    crate::gl!(hipster.language = gGameLanguage);
 }
-unsafe fn SetupStoryteller() {
+fn SetupStoryteller() {
     StorytellerSetup();
 }
-unsafe fn SetupGiddy() {
-    let giddy: *mut MauvilleManGiddy = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.giddy;
-    (*giddy).id = MAUVILLE_MAN_GIDDY;
-    (*giddy).taleCounter = 0;
-    (*giddy).language = gGameLanguage;
+fn SetupGiddy() {
+    let giddy: &crate::global::Global<MauvilleManGiddy> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.giddy);
+    crate::gl!(giddy.id = MAUVILLE_MAN_GIDDY);
+    crate::gl!(giddy.taleCounter = 0);
+    crate::gl!(giddy.language = gGameLanguage);
 }
-unsafe fn SetupTrader() {
+fn SetupTrader() {
     TraderSetup();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMauvilleOldMan() {
-    let trainerId: u16 = ((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[1] as u16) << 8
-        | (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[0] as u16;
+pub fn SetMauvilleOldMan() {
+    let trainerId: u16 = (crate::gl!((crate::save_blocks::save2()).playerTrainerId[1]) as u16) << 8
+        | crate::gl!((crate::save_blocks::save2()).playerTrainerId[0]) as u16;
     match trainerId as i32 % 10 / 2 {
         0 => {
             SetupBard();
@@ -221,43 +216,49 @@ pub unsafe fn SetMauvilleOldMan() {
     }
     SetMauvilleOldManObjEventGfx();
 }
-pub unsafe fn GetCurrentMauvilleOldMan() -> u8 {
-    (*crate::gl!(gSaveBlock1Ptr)).oldMan.common.id
+pub fn GetCurrentMauvilleOldMan() -> u8 {
+    crate::gl!((crate::save_blocks::save1()).oldMan.common.id)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_GetCurrentMauvilleMan() {
-    gSpecialVar_Result = GetCurrentMauvilleOldMan() as u16;
+pub fn Script_GetCurrentMauvilleMan() {
+    gSpecialVar_Result.set(GetCurrentMauvilleOldMan() as u16);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasBardSongBeenChanged() {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard.hasChangedSong as u16;
+pub fn HasBardSongBeenChanged() {
+    gSpecialVar_Result
+        .set(crate::gl!((crate::save_blocks::save1()).oldMan.bard.hasChangedSong) as u16);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SaveBardSongLyrics() {
-    let bard: *mut MauvilleManBard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
+pub fn SaveBardSongLyrics() {
+    let bard: &crate::global::Global<MauvilleManBard> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
     StringCopy(
-        (*bard).playerName.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&bard.playerName[0])),
+        crate::global::View::of_cell(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
     );
     let mut i: u16 = 0;
     while i < TRAINER_ID_LENGTH as u16 {
-        (*bard).playerTrainerId[i] = (*crate::gl!(gSaveBlock2Ptr)).playerTrainerId[i];
+        crate::gl!(
+            bard.playerTrainerId[i] = crate::gl!((crate::save_blocks::save2()).playerTrainerId[i])
+        );
         i += 1;
     }
     for i in 0..(NUM_BARD_SONG_WORDS as u16) {
-        (*bard).songLyrics[i] = (*bard).newSongLyrics[i];
+        crate::gl!(bard.songLyrics[i] = crate::gl!(bard.newSongLyrics[i]));
     }
-    (*bard).hasChangedSong = TRUE;
+    crate::gl!(bard.hasChangedSong = TRUE);
 }
-unsafe fn PrepareSongText() {
-    let bard: *mut MauvilleManBard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
-    let mut lyrics: *mut u16 = if gSpecialVar_0x8004 == 0 {
-        (*bard).songLyrics.as_mut_ptr()
+fn PrepareSongText() {
+    let bard: &crate::global::Global<MauvilleManBard> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
+    let mut lyrics: crate::global::Loan<'_, u16> = if gSpecialVar_0x8004.get() == 0 {
+        crate::global::Loan::to(crate::gl!(&bard.songLyrics[0]))
     } else {
-        (*bard).newSongLyrics.as_mut_ptr()
+        crate::global::Loan::to(crate::gl!(&bard.newSongLyrics[0]))
     };
-    let mut wordEnd: *mut u8 = gStringVar4.as_mut_ptr();
-    let mut str: *mut u8 = wordEnd;
+    let mut wordEnd: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0]));
+    let mut str: crate::global::Loan<'_, u8> = wordEnd;
     for paragraphNum in 0..2u16 {
         wordEnd = CopyEasyChatWord(
             wordEnd,
@@ -328,83 +329,80 @@ unsafe fn PrepareSongText() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PlayBardSong() {
-    StartBardSong(gSpecialVar_0x8004 as u8);
+pub fn PlayBardSong() {
+    StartBardSong(gSpecialVar_0x8004.get() as u8);
     ScriptContext_Stop();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasHipsterTaughtWord() {
-    gSpecialVar_Result = (*crate::gl!(gSaveBlock1Ptr)).oldMan.hipster.taughtWord as u16;
+pub fn HasHipsterTaughtWord() {
+    gSpecialVar_Result
+        .set(crate::gl!((crate::save_blocks::save1()).oldMan.hipster.taughtWord) as u16);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetHipsterTaughtWord() {
-    (*crate::gl!(gSaveBlock1Ptr)).oldMan.hipster.taughtWord = TRUE;
+pub fn SetHipsterTaughtWord() {
+    crate::gl!((crate::save_blocks::save1()).oldMan.hipster.taughtWord = TRUE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HipsterTryTeachWord() {
+pub fn HipsterTryTeachWord() {
     let word: u16 = UnlockRandomTrendySaying();
     if word == EC_EMPTY_WORD {
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     } else {
-        CopyEasyChatWord(gStringVar1.as_mut_ptr(), word);
-        gSpecialVar_Result = TRUE as u16;
+        CopyEasyChatWord(crate::global::Loan::to(crate::gl!(&gStringVar1[0])), word);
+        gSpecialVar_Result.set(TRUE as u16);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GiddyShouldTellAnotherTale() {
-    let giddy: *mut MauvilleManGiddy = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.giddy;
-    if (*giddy).taleCounter == GIDDY_MAX_TALES {
-        gSpecialVar_Result = FALSE as u16;
-        (*giddy).taleCounter = 0;
+pub fn GiddyShouldTellAnotherTale() {
+    let giddy: &crate::global::Global<MauvilleManGiddy> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.giddy);
+    if crate::gl!(giddy.taleCounter) == GIDDY_MAX_TALES {
+        gSpecialVar_Result.set(FALSE as u16);
+        crate::gl!(giddy.taleCounter = 0);
     } else {
-        gSpecialVar_Result = TRUE as u16;
+        gSpecialVar_Result.set(TRUE as u16);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GenerateGiddyLine() {
-    let giddy: *mut MauvilleManGiddy = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.giddy;
-    if (*giddy).taleCounter == 0 {
+pub fn GenerateGiddyLine() {
+    let giddy: &crate::global::Global<MauvilleManGiddy> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.giddy);
+    if crate::gl!(giddy.taleCounter) == 0 {
         InitGiddyTaleList();
     }
-    if (*giddy).randomWords[(*giddy).taleCounter] != EC_EMPTY_WORD {
+    if crate::gl!(giddy.randomWords[crate::gl!(giddy.taleCounter)]) != EC_EMPTY_WORD {
         let mut adjective: u32 = Random() as u32;
         adjective %= 8;
-        let mut stringPtr: *mut u8 = CopyEasyChatWord(
-            gStringVar4.as_mut_ptr(),
-            (*giddy).randomWords[(*giddy).taleCounter],
+        let mut stringPtr: crate::global::Loan<'_, u8> = CopyEasyChatWord(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::gl!(giddy.randomWords[crate::gl!(giddy.taleCounter)]),
         );
-        stringPtr = StringCopy(
-            stringPtr,
-            (*crate::asmdata::GiddyText_Is.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
-        stringPtr = StringCopy(stringPtr, sGiddyAdjectives[adjective]);
-        StringCopy(
-            stringPtr,
-            (*crate::asmdata::GiddyText_DontYouAgree.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        stringPtr = StringCopy(stringPtr, crate::label!(GiddyText_Is));
+        stringPtr = StringCopy(stringPtr, sGiddyAdjectives[adjective].rom());
+        StringCopy(stringPtr, crate::label!(GiddyText_DontYouAgree));
     } else {
         StringCopy(
-            gStringVar4.as_mut_ptr(),
-            sGiddyQuestions[(*giddy).questionList[{
-                let t1 = (*giddy).questionNum;
-                (*giddy).questionNum += 1;
-                t1
-            }]],
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            sGiddyQuestions[crate::gl!(
+                giddy.questionList[{
+                    let t1 = crate::gl!(giddy.questionNum);
+                    crate::gl!(giddy.questionNum += 1);
+                    t1
+                }]
+            )]
+            .rom(),
         );
     }
     if Random() as i32 % 10 == 0 {
-        (*giddy).taleCounter = GIDDY_MAX_TALES;
+        crate::gl!(giddy.taleCounter = GIDDY_MAX_TALES);
     } else {
-        (*giddy).taleCounter += 1;
+        crate::gl!(giddy.taleCounter += 1);
     }
-    gSpecialVar_Result = TRUE as u16;
+    gSpecialVar_Result.set(TRUE as u16);
 }
-unsafe fn InitGiddyTaleList() {
-    let giddy: *mut MauvilleManGiddy = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.giddy;
+fn InitGiddyTaleList() {
+    let giddy: &crate::global::Global<MauvilleManGiddy> =
+        crate::gl!(&(crate::save_blocks::save1()).oldMan.giddy);
     let mut wordGroupsAndCount: CArray<CArray<u16, 2>, 6> = zeroed();
     wordGroupsAndCount[0][0] = 0;
     wordGroupsAndCount[0][1] = 0;
@@ -421,13 +419,13 @@ unsafe fn InitGiddyTaleList() {
     let mut temp: u16 = 0;
     let mut var: u16 = 0;
     for i in 0..GIDDY_MAX_QUESTIONS {
-        (*giddy).questionList[i] = i as u8;
+        crate::gl!(giddy.questionList[i] = i as u8);
     }
     for i in 0..GIDDY_MAX_QUESTIONS {
         var = rem_i32(Random() as i32, i as i32 + 1) as u16;
-        temp = (*giddy).questionList[i] as u16;
-        (*giddy).questionList[i] = (*giddy).questionList[var];
-        (*giddy).questionList[var] = temp as u8;
+        temp = crate::gl!(giddy.questionList[i]) as u16;
+        crate::gl!(giddy.questionList[i] = crate::gl!(giddy.questionList[var]));
+        crate::gl!(giddy.questionList[var] = temp as u8);
     }
     let mut totalWords: u16 = 0;
     let mut i: u16 = 0;
@@ -436,12 +434,12 @@ unsafe fn InitGiddyTaleList() {
         totalWords += wordGroupsAndCount[i][1];
         i += 1;
     }
-    (*giddy).questionNum = 0;
+    crate::gl!(giddy.questionNum = 0);
     temp = 0;
     for i in 0..(GIDDY_MAX_TALES as u16) {
         var = (Random() as i32 % 10) as u16;
         if var < 3 && temp < GIDDY_MAX_QUESTIONS {
-            (*giddy).randomWords[i] = EC_EMPTY_WORD;
+            crate::gl!(giddy.randomWords[i] = EC_EMPTY_WORD);
             temp += 1;
         } else {
             let mut randWord: i16 = rem_i32(Random() as i32, totalWords as i32) as i16;
@@ -459,24 +457,26 @@ unsafe fn InitGiddyTaleList() {
             if var == 6 {
                 var = 0;
             }
-            (*giddy).randomWords[i] =
-                GetRandomEasyChatWordFromUnlockedGroup(wordGroupsAndCount[var][0]);
+            crate::gl!(
+                giddy.randomWords[i] =
+                    GetRandomEasyChatWordFromUnlockedGroup(wordGroupsAndCount[var][0])
+            );
         }
     }
 }
-unsafe fn ResetBardFlag() {
-    (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard.hasChangedSong = FALSE;
+fn ResetBardFlag() {
+    crate::gl!((crate::save_blocks::save1()).oldMan.bard.hasChangedSong = FALSE);
 }
-unsafe fn ResetHipsterFlag() {
-    (*crate::gl!(gSaveBlock1Ptr)).oldMan.hipster.taughtWord = FALSE;
+fn ResetHipsterFlag() {
+    crate::gl!((crate::save_blocks::save1()).oldMan.hipster.taughtWord = FALSE);
 }
-unsafe fn ResetTraderFlag() {
+fn ResetTraderFlag() {
     Trader_ResetFlag();
 }
-unsafe fn ResetStorytellerFlag() {
+fn ResetStorytellerFlag() {
     Storyteller_ResetFlag();
 }
-pub unsafe fn ResetMauvilleOldManFlag() {
+pub fn ResetMauvilleOldManFlag() {
     match GetCurrentMauvilleOldMan() {
         MAUVILLE_MAN_BARD => {
             ResetBardFlag();
@@ -495,42 +495,46 @@ pub unsafe fn ResetMauvilleOldManFlag() {
     }
     SetMauvilleOldManObjEventGfx();
 }
-unsafe fn StartBardSong(useNewSongLyrics: u8) {
+fn StartBardSong(useNewSongLyrics: u8) {
     let taskId: u8 = CreateTask(Some(Task_BardSong), 80);
     task_set(taskId, tUseNewSongLyrics, useNewSongLyrics as i16);
 }
 fn EnableTextPrinters() {
     gDisableTextPrinters.set(FALSE);
 }
-pub(crate) fn DisableTextPrinters(printer: *mut TextPrinterTemplate, renderCmd: u16) {
+pub(crate) fn DisableTextPrinters(
+    printer: &crate::global::Global<TextPrinterTemplate>,
+    renderCmd: u16,
+) {
     gDisableTextPrinters.set(TRUE);
 }
-unsafe fn DrawSongTextWindow(str: *mut u8) {
+fn DrawSongTextWindow(str: crate::global::Link<u8>) {
     DrawDialogueFrame(0, 0);
     AddTextPrinterParameterized(0, FONT_NORMAL, str, 0, 1, 1, Some(DisableTextPrinters));
     gDisableTextPrinters.set(TRUE);
     CopyWindowToVram(0, COPYWIN_FULL);
 }
-unsafe fn BardSing(task: *mut Task, song: *mut BardSong) {
+fn BardSing(task: &crate::global::Global<Task>, song: &crate::global::Global<BardSong>) {
     'l1: {
-        match (*task).data[tState] {
+        match crate::gl!(task.data[tState]) {
             BARD_STATE_INIT => {
-                let bard: *mut MauvilleManBard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
-                let mut lyrics: *mut u16 = null_mut();
-                if gSpecialVar_0x8004 == 0 {
-                    lyrics = (*bard).songLyrics.as_mut_ptr();
+                let bard: &crate::global::Global<MauvilleManBard> =
+                    crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
+                let mut lyrics: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+                if gSpecialVar_0x8004.get() == 0 {
+                    lyrics = crate::global::Loan::to(crate::gl!(&bard.songLyrics[0]));
                 } else {
-                    lyrics = (*bard).newSongLyrics.as_mut_ptr();
+                    lyrics = crate::global::Loan::to(crate::gl!(&bard.newSongLyrics[0]));
                 }
                 for i in 0..NUM_BARD_SONG_WORDS {
-                    (*song).lyrics[i] = *lyrics.at(i);
+                    crate::gl!(song.lyrics[i] = *lyrics.at(i));
                 }
-                (*song).lyricsIndex = 0;
+                crate::gl!(song.lyricsIndex = 0);
                 break 'l1;
             }
             BARD_STATE_GET_WORD => {
-                let easyChatWord: u16 = (*song).lyrics[(*song).lyricsIndex];
-                (*song).soundTemplates = GetWordSoundTemplates(easyChatWord);
+                let easyChatWord: u16 = crate::gl!(song.lyrics[crate::gl!(song.lyricsIndex)]);
+                crate::gl!(song.soundTemplates = (GetWordSoundTemplates(easyChatWord)));
                 CalcWordSounds(
                     song,
                     (if 0 != 0 {
@@ -540,90 +544,106 @@ unsafe fn BardSing(task: *mut Task, song: *mut BardSong) {
                     }) as u16
                         + (easyChatWord >> 3 & 1),
                 );
-                (*song).lyricsIndex += 1;
-                if (*(*song).soundTemplates).songId != PHONEME_ID_NONE {
-                    (*song).state = SOUND_STATE_START;
+                crate::gl!(song.lyricsIndex += 1);
+                if crate::gl!((crate::gl!(song.soundTemplates).r()).songId) != PHONEME_ID_NONE {
+                    crate::gl!(song.state = SOUND_STATE_START);
                 } else {
-                    (*song).state = SOUND_STATE_END;
-                    (*song).timer = 2;
+                    crate::gl!(song.state = SOUND_STATE_END);
+                    crate::gl!(song.timer = 2);
                 }
                 break 'l1;
             }
             BARD_STATE_HANDLE_WORD | BARD_STATE_WAIT_WORD => {
-                let template: *mut BardSoundTemplate =
-                    (*song).soundTemplates.at((*song).soundIndex);
-                match (*song).state {
+                let template: &crate::global::Global<BardSoundTemplate> =
+                    crate::gl!(song.soundTemplates)
+                        .at(crate::gl!(song.soundIndex))
+                        .r();
+                match crate::gl!(song.state) {
                     SOUND_STATE_START => {
-                        (*song).timer = (*song).sounds[(*song).soundIndex].length as u8;
-                        if (*template).songId < NUM_PHONEME_SONGS {
-                            let phonemeTripletId: u8 = ((*template).songId as i32 / 3) as u8;
+                        crate::gl!(
+                            song.timer =
+                                crate::gl!(song.sounds[crate::gl!(song.soundIndex)].length) as u8
+                        );
+                        if crate::gl!(template.songId) < NUM_PHONEME_SONGS {
+                            let phonemeTripletId: u8 =
+                                (crate::gl!(template.songId) as i32 / 3) as u8;
                             m4aSongNumStart(560 + phonemeTripletId as u16 * 3);
                         }
-                        (*song).state = SOUND_STATE_SET_BASE;
-                        (*song).timer -= 1;
+                        crate::gl!(song.state = SOUND_STATE_SET_BASE);
+                        crate::gl!(song.timer -= 1);
                     }
                     SOUND_STATE_SET_BASE => {
-                        (*song).state = SOUND_STATE_PLAY;
-                        if (*template).songId < NUM_PHONEME_SONGS {
-                            (*song).volume = BARD_SONG_BASE_VOLUME + (*template).volume as u16 * 16;
-                            m4aMPlayVolumeControl(
-                                crate::gl!(&raw gMPlayInfo_SE2),
-                                TRACKS_ALL,
-                                (*song).volume,
+                        crate::gl!(song.state = SOUND_STATE_PLAY);
+                        if crate::gl!(template.songId) < NUM_PHONEME_SONGS {
+                            crate::gl!(
+                                song.volume =
+                                    BARD_SONG_BASE_VOLUME + crate::gl!(template.volume) as u16 * 16
                             );
-                            (*song).pitch = BARD_SONG_BASE_PITCH
-                                + (*song).sounds[(*song).soundIndex].pitch as i16;
-                            m4aMPlayPitchControl(
-                                crate::gl!(&raw gMPlayInfo_SE2),
+                            m4aMPlayVolumeControl(
+                                crate::gl!(&gMPlayInfo_SE2),
                                 TRACKS_ALL,
-                                (*song).pitch,
+                                crate::gl!(song.volume),
+                            );
+                            crate::gl!(
+                                song.pitch = BARD_SONG_BASE_PITCH
+                                    + crate::gl!(song.sounds[crate::gl!(song.soundIndex)].pitch)
+                                        as i16
+                            );
+                            m4aMPlayPitchControl(
+                                crate::gl!(&gMPlayInfo_SE2),
+                                TRACKS_ALL,
+                                crate::gl!(song.pitch),
                             );
                         }
                     }
                     SOUND_STATE_PLAY => {
-                        if (*song).voiceInflection > 10 {
-                            (*song).volume -= 2;
+                        if crate::gl!(song.voiceInflection) > 10 {
+                            crate::gl!(song.volume -= 2);
                         }
-                        if (*song).voiceInflection as i32 & 1 != 0 {
-                            (*song).pitch += 64;
+                        if crate::gl!(song.voiceInflection) as i32 & 1 != 0 {
+                            crate::gl!(song.pitch += 64);
                         } else {
-                            (*song).pitch -= 64;
+                            crate::gl!(song.pitch -= 64);
                         }
                         m4aMPlayVolumeControl(
-                            crate::gl!(&raw gMPlayInfo_SE2),
+                            crate::gl!(&gMPlayInfo_SE2),
                             TRACKS_ALL,
-                            (*song).volume,
+                            crate::gl!(song.volume),
                         );
                         m4aMPlayPitchControl(
-                            crate::gl!(&raw gMPlayInfo_SE2),
+                            crate::gl!(&gMPlayInfo_SE2),
                             TRACKS_ALL,
-                            (*song).pitch,
+                            crate::gl!(song.pitch),
                         );
-                        (*song).voiceInflection += 1;
-                        (*song).timer -= 1;
-                        if (*song).timer == 0 {
+                        crate::gl!(song.voiceInflection += 1);
+                        crate::gl!(song.timer -= 1);
+                        if crate::gl!(song.timer) == 0 {
                             if ({
-                                (*song).soundIndex += 1;
-                                (*song).soundIndex
+                                crate::gl!(song.soundIndex += 1);
+                                crate::gl!(song.soundIndex)
                             }) != MAX_BARD_SOUNDS_PER_WORD
-                                && (*(*song).soundTemplates.at((*song).soundIndex)).songId
-                                    != PHONEME_ID_NONE
+                                && crate::gl!(
+                                    (crate::gl!(song.soundTemplates)
+                                        .at(crate::gl!(song.soundIndex))
+                                        .r())
+                                    .songId
+                                ) != PHONEME_ID_NONE
                             {
-                                (*song).state = SOUND_STATE_START;
+                                crate::gl!(song.state = SOUND_STATE_START);
                             } else {
-                                (*song).state = SOUND_STATE_END;
-                                (*song).timer = 2;
+                                crate::gl!(song.state = SOUND_STATE_END);
+                                crate::gl!(song.timer = 2);
                             }
                         }
                     }
                     SOUND_STATE_END
                         if ({
-                            (*song).timer -= 1;
-                            (*song).timer
+                            crate::gl!(song.timer -= 1);
+                            crate::gl!(song.timer)
                         }) == 0 =>
                     {
-                        m4aMPlayStop(crate::gl!(&raw gMPlayInfo_SE2));
-                        (*song).state = SOUND_STATE_WAIT;
+                        m4aMPlayStop(crate::gl!(&gMPlayInfo_SE2));
+                        crate::gl!(song.state = SOUND_STATE_WAIT);
                     }
                     _ => {}
                 }
@@ -634,30 +654,31 @@ unsafe fn BardSing(task: *mut Task, song: *mut BardSong) {
         }
     }
 }
-pub(crate) unsafe fn Task_BardSong(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    BardSing(task, crate::gl!(&raw gBardSong));
-    match (*task).data[tState] {
+pub(crate) fn Task_BardSong(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    BardSing(task, crate::gl!(&gBardSong));
+    match crate::gl!(task.data[tState]) {
         BARD_STATE_INIT => {
             PrepareSongText();
-            DrawSongTextWindow(gStringVar4.as_mut_ptr());
-            (*task).data[tWordState] = 0;
-            (*task).data[tDelay] = 0;
-            (*task).data[tCharIndex] = 0;
-            (*task).data[tLyricsIndex] = 0;
+            DrawSongTextWindow(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
+            crate::gl!(task.data[tWordState] = 0);
+            crate::gl!(task.data[tDelay] = 0);
+            crate::gl!(task.data[tCharIndex] = 0);
+            crate::gl!(task.data[tLyricsIndex] = 0);
             FadeOutBGMTemporarily(4);
-            (*task).data[tState] = BARD_STATE_WAIT_BGM;
+            crate::gl!(task.data[tState] = BARD_STATE_WAIT_BGM);
         }
         BARD_STATE_WAIT_BGM => {
             if IsBGMPausedOrStopped() != 0 {
-                (*task).data[tState] = BARD_STATE_GET_WORD;
+                crate::gl!(task.data[tState] = BARD_STATE_GET_WORD);
             }
         }
         BARD_STATE_GET_WORD => {
-            let bard: *mut MauvilleManBard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
-            let mut str: *mut u8 = &raw mut (*(&raw const crate::string_util::gStringVar4)
-                .cast::<CArray<u8, 1000>>()
-                .cast_mut())[(*task).data[tCharIndex]];
+            let bard: &crate::global::Global<MauvilleManBard> =
+                crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
+            let mut str: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+                &gStringVar4[crate::gl!(task.data[tCharIndex])]
+            ));
             let mut wordLen: u16 = 0;
             while *str != CHAR_SPACE
                 && *str != CHAR_NEWLINE
@@ -667,23 +688,28 @@ pub(crate) unsafe fn Task_BardSong(taskId: u8) {
                 str = str.at(1);
                 wordLen += 1;
             }
-            if (*task).data[tUseNewSongLyrics] == 0 {
+            if crate::gl!(task.data[tUseNewSongLyrics]) == 0 {
                 sUnusedPitchTableIndex.set(
                     (if 0 != 0 {
-                        (*bard).songLyrics[(*task).data[tLyricsIndex]] as i32 % 4
+                        crate::gl!(bard.songLyrics[crate::gl!(task.data[tLyricsIndex])]) as i32 % 4
                     } else {
-                        (*bard).songLyrics[(*task).data[tLyricsIndex]] as i32 & 3
+                        crate::gl!(bard.songLyrics[crate::gl!(task.data[tLyricsIndex])]) as i32 & 3
                     }) as u16
-                        + ((*bard).songLyrics[(*task).data[tLyricsIndex]] >> 3 & 1),
+                        + (crate::gl!(bard.songLyrics[crate::gl!(task.data[tLyricsIndex])]) >> 3
+                            & 1),
                 );
             } else {
                 sUnusedPitchTableIndex.set(
                     (if 0 != 0 {
-                        (*bard).newSongLyrics[(*task).data[tLyricsIndex]] as i32 % 4
+                        crate::gl!(bard.newSongLyrics[crate::gl!(task.data[tLyricsIndex])]) as i32
+                            % 4
                     } else {
-                        (*bard).newSongLyrics[(*task).data[tLyricsIndex]] as i32 & 3
+                        crate::gl!(bard.newSongLyrics[crate::gl!(task.data[tLyricsIndex])]) as i32
+                            & 3
                     }) as u16
-                        + ((*bard).newSongLyrics[(*task).data[tLyricsIndex]] >> 3 & 1),
+                        + (crate::gl!(bard.newSongLyrics[crate::gl!(task.data[tLyricsIndex])])
+                            >> 3
+                            & 1),
                 );
             }
             crate::gl!(
@@ -693,69 +719,73 @@ pub(crate) unsafe fn Task_BardSong(taskId: u8) {
             if crate::gl!(gBardSong.length) <= 0 {
                 crate::gl!(gBardSong.length = 1);
             }
-            (*task).data[tLyricsIndex] += 1;
-            if (*task).data[tDelay] == 0 {
-                (*task).data[tState] = BARD_STATE_HANDLE_WORD;
-                (*task).data[tWordState] = 0;
+            crate::gl!(task.data[tLyricsIndex] += 1);
+            if crate::gl!(task.data[tDelay]) == 0 {
+                crate::gl!(task.data[tState] = BARD_STATE_HANDLE_WORD);
+                crate::gl!(task.data[tWordState] = 0);
             } else {
-                (*task).data[tState] = BARD_STATE_PAUSE;
-                (*task).data[tWordState] = 0;
+                crate::gl!(task.data[tState] = BARD_STATE_PAUSE);
+                crate::gl!(task.data[tWordState] = 0);
             }
         }
         BARD_STATE_PAUSE => {
-            if (*task).data[tDelay] == 0 {
-                (*task).data[tState] = BARD_STATE_HANDLE_WORD;
+            if crate::gl!(task.data[tDelay]) == 0 {
+                crate::gl!(task.data[tState] = BARD_STATE_HANDLE_WORD);
             } else {
-                (*task).data[tDelay] -= 1;
+                crate::gl!(task.data[tDelay] -= 1);
             }
         }
         BARD_STATE_HANDLE_WORD => {
-            if gStringVar4[(*task).data[tCharIndex]] == EOS {
+            if crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])]) == EOS {
                 FadeInBGM(6);
-                m4aMPlayFadeOutTemporarily(crate::gl!(&raw gMPlayInfo_SE2), 2);
+                m4aMPlayFadeOutTemporarily(crate::gl!(&gMPlayInfo_SE2), 2);
                 ScriptContext_Enable();
                 DestroyTask(taskId);
-            } else if gStringVar4[(*task).data[tCharIndex]] == CHAR_SPACE {
+            } else if crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])]) == CHAR_SPACE {
                 EnableTextPrinters();
-                (*task).data[tCharIndex] += 1;
-                (*task).data[tState] = BARD_STATE_GET_WORD;
-                (*task).data[tDelay] = 0;
-            } else if gStringVar4[(*task).data[tCharIndex]] == CHAR_NEWLINE {
-                (*task).data[tCharIndex] += 1;
-                (*task).data[tState] = BARD_STATE_GET_WORD;
-                (*task).data[tDelay] = 0;
-            } else if gStringVar4[(*task).data[tCharIndex]] == EXT_CTRL_CODE_BEGIN {
-                (*task).data[tCharIndex] += 2;
-                (*task).data[tState] = BARD_STATE_GET_WORD;
-                (*task).data[tDelay] = 8;
-            } else if gStringVar4[(*task).data[tCharIndex]] == CHAR_BARD_WORD_DELIMIT {
-                gStringVar4[(*task).data[tCharIndex]] = CHAR_SPACE;
+                crate::gl!(task.data[tCharIndex] += 1);
+                crate::gl!(task.data[tState] = BARD_STATE_GET_WORD);
+                crate::gl!(task.data[tDelay] = 0);
+            } else if crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])]) == CHAR_NEWLINE {
+                crate::gl!(task.data[tCharIndex] += 1);
+                crate::gl!(task.data[tState] = BARD_STATE_GET_WORD);
+                crate::gl!(task.data[tDelay] = 0);
+            } else if crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])])
+                == EXT_CTRL_CODE_BEGIN
+            {
+                crate::gl!(task.data[tCharIndex] += 2);
+                crate::gl!(task.data[tState] = BARD_STATE_GET_WORD);
+                crate::gl!(task.data[tDelay] = 8);
+            } else if crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])])
+                == CHAR_BARD_WORD_DELIMIT
+            {
+                crate::gl!(gStringVar4[crate::gl!(task.data[tCharIndex])] = CHAR_SPACE);
                 EnableTextPrinters();
-                (*task).data[tCharIndex] += 1;
-                (*task).data[tDelay] = 0;
+                crate::gl!(task.data[tCharIndex] += 1);
+                crate::gl!(task.data[tDelay] = 0);
             } else {
-                match (*task).data[tWordState] {
+                match crate::gl!(task.data[tWordState]) {
                     0 => {
                         EnableTextPrinters();
-                        (*task).data[tWordState] += 1;
+                        crate::gl!(task.data[tWordState] += 1);
                     }
                     1 => {
-                        (*task).data[tWordState] += 1;
+                        crate::gl!(task.data[tWordState] += 1);
                     }
                     2 => {
-                        (*task).data[tCharIndex] += 1;
-                        (*task).data[tWordState] = 0;
-                        (*task).data[tDelay] = crate::gl!(gBardSong.length);
-                        (*task).data[tState] = BARD_STATE_WAIT_WORD;
+                        crate::gl!(task.data[tCharIndex] += 1);
+                        crate::gl!(task.data[tWordState] = 0);
+                        crate::gl!(task.data[tDelay] = crate::gl!(gBardSong.length));
+                        crate::gl!(task.data[tState] = BARD_STATE_WAIT_WORD);
                     }
                     _ => {}
                 }
             }
         }
         BARD_STATE_WAIT_WORD => {
-            (*task).data[tDelay] -= 1;
-            if (*task).data[tDelay] == 0 {
-                (*task).data[tState] = BARD_STATE_HANDLE_WORD;
+            crate::gl!(task.data[tDelay] -= 1);
+            if crate::gl!(task.data[tDelay]) == 0 {
+                crate::gl!(task.data[tState] = BARD_STATE_HANDLE_WORD);
             }
         }
         _ => {}
@@ -763,19 +793,23 @@ pub(crate) unsafe fn Task_BardSong(taskId: u8) {
     RunTextPrintersAndIsPrinter0Active();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetMauvilleOldManObjEventGfx() {
+pub fn SetMauvilleOldManObjEventGfx() {
     VarSet(VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_BARD as u16);
 }
-pub unsafe fn SanitizeMauvilleOldManForRuby(oldMan: *mut OldMan) {
+pub fn SanitizeMauvilleOldManForRuby(oldMan: crate::global::Loan<'_, OldMan>) {
     let mut playerName: CArray<u8, 8> = zeroed();
     'l1: {
-        match (*oldMan).common.id {
+        match {
+            /* SAFETY: the game is the only user, as in C. */
+            (*oldMan).common().id
+        } {
             MAUVILLE_MAN_TRADER => {
-                let trader: *mut MauvilleOldManTrader = &raw mut (*oldMan).trader;
+                let trader: &crate::global::Global<MauvilleOldManTrader> =
+                    crate::gl!(&(oldMan.r()).trader);
                 for i in 0..NUM_TRADER_ITEMS {
-                    if (*trader).language[i] == LANGUAGE_JAPANESE {
+                    if crate::gl!(trader.language[i]) == LANGUAGE_JAPANESE {
                         ConvertInternationalString(
-                            (*trader).playerNames[i].as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&trader.playerNames[i][0])),
                             LANGUAGE_JAPANESE,
                         );
                     }
@@ -783,30 +817,32 @@ pub unsafe fn SanitizeMauvilleOldManForRuby(oldMan: *mut OldMan) {
                 break 'l1;
             }
             MAUVILLE_MAN_STORYTELLER => {
-                let storyteller: *mut MauvilleManStoryteller = &raw mut (*oldMan).storyteller;
+                let storyteller: &crate::global::Global<MauvilleManStoryteller> =
+                    crate::gl!(&(oldMan.r()).storyteller);
                 for i in 0..NUM_STORYTELLER_TALES {
-                    if (*storyteller).gameStatIDs[i] != 0 {
-                        memcpy(
-                            playerName.as_mut_ptr(),
-                            (*storyteller).trainerNames[i].as_mut_ptr(),
+                    if crate::gl!(storyteller.gameStatIDs[i]) != 0 {
+                        crate::c::copy(
+                            &mut playerName,
+                            crate::global::Loan::to(crate::gl!(&storyteller.trainerNames[i][0]))
+                                .cast::<u8>(),
                             PLAYER_NAME_LENGTH as u32,
                         );
                         playerName[7] = EOS;
-                        if IsStringJapanese(playerName.as_mut_ptr()) != 0 {
-                            memset(playerName.as_mut_ptr(), CHAR_SPACE as i32, 8);
+                        if IsStringJapanese(crate::global::Loan::items(&mut playerName)) != 0 {
+                            crate::c::fill(&mut playerName, CHAR_SPACE as i32, 8);
                             StringCopy(
-                                playerName.as_mut_ptr(),
-                                (*(&raw const crate::data::strings::gText_Friend)
-                                    .cast::<CArray<u8, 0>>())
-                                .as_ptr()
-                                .cast_mut(),
+                                crate::global::Loan::items(&mut playerName),
+                                crate::global::Rom::table(&crate::data::strings::gText_Friend),
                             );
-                            memcpy(
-                                (*storyteller).trainerNames[i].as_mut_ptr(),
-                                playerName.as_mut_ptr(),
+                            crate::c::copy(
+                                crate::global::Loan::to(crate::gl!(
+                                    &storyteller.trainerNames[i][0]
+                                ))
+                                .cast::<u8>(),
+                                &playerName,
                                 PLAYER_NAME_LENGTH as u32,
                             );
-                            (*storyteller).language[i] = GAME_LANGUAGE;
+                            crate::gl!(storyteller.language[i] = GAME_LANGUAGE);
                         }
                     }
                 }
@@ -816,197 +852,243 @@ pub unsafe fn SanitizeMauvilleOldManForRuby(oldMan: *mut OldMan) {
         }
     }
 }
-unsafe fn SetMauvilleOldManLanguage(
-    oldMan: *mut OldMan,
+fn SetMauvilleOldManLanguage(
+    oldMan: crate::global::Loan<'_, OldMan>,
     language1: u32,
     language2: u32,
     language3: u32,
 ) {
-    match (*oldMan).common.id {
+    match {
+        /* SAFETY: the game is the only user, as in C. */
+        (*oldMan).common().id
+    } {
         MAUVILLE_MAN_TRADER => {
-            let trader: *mut MauvilleOldManTrader = &raw mut (*oldMan).trader;
+            let trader: &crate::global::Global<MauvilleOldManTrader> =
+                crate::gl!(&(oldMan.r()).trader);
             for i in 0..NUM_TRADER_ITEMS {
-                if IsStringJapanese((*trader).playerNames[i].as_mut_ptr()) != 0 {
-                    (*trader).language[i] = language1 as u8;
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &trader.playerNames[i][0]
+                ))) != 0
+                {
+                    crate::gl!(trader.language[i] = language1 as u8);
                 } else {
-                    (*trader).language[i] = language2 as u8;
+                    crate::gl!(trader.language[i] = language2 as u8);
                 }
             }
         }
         MAUVILLE_MAN_STORYTELLER => {
-            let storyteller: *mut MauvilleManStoryteller = &raw mut (*oldMan).storyteller;
+            let storyteller: &crate::global::Global<MauvilleManStoryteller> =
+                crate::gl!(&(oldMan.r()).storyteller);
             for i in 0..NUM_STORYTELLER_TALES {
-                if IsStringJapanese((*storyteller).trainerNames[i].as_mut_ptr()) != 0 {
-                    (*storyteller).language[i] = language1 as u8;
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &storyteller.trainerNames[i][0]
+                ))) != 0
+                {
+                    crate::gl!(storyteller.language[i] = language1 as u8);
                 } else {
-                    (*storyteller).language[i] = language2 as u8;
+                    crate::gl!(storyteller.language[i] = language2 as u8);
                 }
             }
         }
         MAUVILLE_MAN_BARD => {
-            let bard: *mut MauvilleManBard = &raw mut (*oldMan).bard;
+            let bard: &crate::global::Global<MauvilleManBard> = crate::gl!(&(oldMan.r()).bard);
             if language3 == LANGUAGE_JAPANESE as u32 {
-                (*bard).language = language1 as u8;
+                crate::gl!(bard.language = language1 as u8);
             } else {
-                (*bard).language = language2 as u8;
+                crate::gl!(bard.language = language2 as u8);
             }
         }
         MAUVILLE_MAN_HIPSTER => {
-            let hipster: *mut MauvilleManHipster = &raw mut (*oldMan).hipster;
+            let hipster: &crate::global::Global<MauvilleManHipster> =
+                crate::gl!(&(oldMan.r()).hipster);
             if language3 == LANGUAGE_JAPANESE as u32 {
-                (*hipster).language = language1 as u8;
+                crate::gl!(hipster.language = language1 as u8);
             } else {
-                (*hipster).language = language2 as u8;
+                crate::gl!(hipster.language = language2 as u8);
             }
         }
         MAUVILLE_MAN_GIDDY => {
-            let giddy: *mut MauvilleManGiddy = &raw mut (*oldMan).giddy;
+            let giddy: &crate::global::Global<MauvilleManGiddy> = crate::gl!(&(oldMan.r()).giddy);
             if language3 == LANGUAGE_JAPANESE as u32 {
-                (*giddy).language = language1 as u8;
+                crate::gl!(giddy.language = language1 as u8);
             } else {
-                (*giddy).language = language2 as u8;
+                crate::gl!(giddy.language = language2 as u8);
             }
         }
         _ => {}
     }
 }
-pub unsafe fn SanitizeReceivedEmeraldOldMan(oldMan: *mut OldMan, version: u32, language: u32) {
+pub fn SanitizeReceivedEmeraldOldMan(
+    oldMan: crate::global::Loan<'_, OldMan>,
+    version: u32,
+    language: u32,
+) {
     let mut playerName: CArray<u8, 8> = zeroed();
-    if (*oldMan).common.id == MAUVILLE_MAN_STORYTELLER && language == LANGUAGE_JAPANESE as u32 {
-        let storyteller: *mut MauvilleManStoryteller = &raw mut (*oldMan).storyteller;
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*oldMan).common().id
+    } == MAUVILLE_MAN_STORYTELLER
+        && language == LANGUAGE_JAPANESE as u32
+    {
+        let storyteller: &crate::global::Global<MauvilleManStoryteller> =
+            crate::gl!(&(oldMan.r()).storyteller);
         for i in 0..NUM_STORYTELLER_TALES {
-            if (*storyteller).gameStatIDs[i] != 0 {
-                memcpy(
-                    playerName.as_mut_ptr(),
-                    (*storyteller).trainerNames[i].as_mut_ptr(),
+            if crate::gl!(storyteller.gameStatIDs[i]) != 0 {
+                crate::c::copy(
+                    &mut playerName,
+                    crate::global::Loan::to(crate::gl!(&storyteller.trainerNames[i][0]))
+                        .cast::<u8>(),
                     PLAYER_NAME_LENGTH as u32,
                 );
                 playerName[7] = EOS;
-                if IsStringJapanese(playerName.as_mut_ptr()) != 0 {
-                    (*storyteller).language[i] = LANGUAGE_JAPANESE;
+                if IsStringJapanese(crate::global::Loan::items(&mut playerName)) != 0 {
+                    crate::gl!(storyteller.language[i] = LANGUAGE_JAPANESE);
                 } else {
-                    (*storyteller).language[i] = GAME_LANGUAGE;
+                    crate::gl!(storyteller.language[i] = GAME_LANGUAGE);
                 }
             }
         }
     }
 }
-pub unsafe fn SanitizeReceivedRubyOldMan(oldMan: *mut OldMan, version: u32, language: u32) {
+pub fn SanitizeReceivedRubyOldMan(
+    oldMan: crate::global::Loan<'_, OldMan>,
+    version: u32,
+    language: u32,
+) {
     let isRuby: u32 = (version == VERSION_SAPPHIRE as u32 || version == VERSION_RUBY as u32) as u32;
-    match (*oldMan).common.id {
+    match {
+        /* SAFETY: the game is the only user, as in C. */
+        (*oldMan).common().id
+    } {
         MAUVILLE_MAN_TRADER => {
-            let trader: *mut MauvilleOldManTrader = &raw mut (*oldMan).trader;
+            let trader: &crate::global::Global<MauvilleOldManTrader> =
+                crate::gl!(&(oldMan.r()).trader);
             if isRuby != 0 {
                 for i in 0..NUM_TRADER_ITEMS {
-                    let str: *mut u8 = (*trader).playerNames[i].as_mut_ptr();
+                    let str: crate::global::Loan<'_, u8> =
+                        crate::global::Loan::to(crate::gl!(&trader.playerNames[i][0]));
                     if *str == EXT_CTRL_CODE_BEGIN && *str.at(1) == EXT_CTRL_CODE_JPN {
                         StripExtCtrlCodes(str);
-                        (*trader).language[i] = LANGUAGE_JAPANESE;
+                        crate::gl!(trader.language[i] = LANGUAGE_JAPANESE);
                     } else {
-                        (*trader).language[i] = language as u8;
+                        crate::gl!(trader.language[i] = language as u8);
                     }
                 }
             } else {
                 for i in 0..NUM_TRADER_ITEMS {
-                    if (*trader).language[i] == LANGUAGE_JAPANESE {
-                        StripExtCtrlCodes((*trader).playerNames[i].as_mut_ptr());
+                    if crate::gl!(trader.language[i]) == LANGUAGE_JAPANESE {
+                        StripExtCtrlCodes(crate::global::Loan::to(crate::gl!(
+                            &trader.playerNames[i][0]
+                        )));
                     }
                 }
             }
         }
         MAUVILLE_MAN_STORYTELLER => {
-            let storyteller: *mut MauvilleManStoryteller = &raw mut (*oldMan).storyteller;
+            let storyteller: &crate::global::Global<MauvilleManStoryteller> =
+                crate::gl!(&(oldMan.r()).storyteller);
             if isRuby != 0 {
                 for i in 0..NUM_STORYTELLER_TALES {
-                    if (*storyteller).gameStatIDs[i] != 0 {
-                        (*storyteller).language[i] = language as u8;
+                    if crate::gl!(storyteller.gameStatIDs[i]) != 0 {
+                        crate::gl!(storyteller.language[i] = language as u8);
                     }
                 }
             }
         }
         MAUVILLE_MAN_BARD => {
-            let bard: *mut MauvilleManBard = &raw mut (*oldMan).bard;
+            let bard: &crate::global::Global<MauvilleManBard> = crate::gl!(&(oldMan.r()).bard);
             if isRuby != 0 {
-                (*bard).language = language as u8;
+                crate::gl!(bard.language = language as u8);
             }
         }
         MAUVILLE_MAN_HIPSTER => {
-            let hipster: *mut MauvilleManHipster = &raw mut (*oldMan).hipster;
+            let hipster: &crate::global::Global<MauvilleManHipster> =
+                crate::gl!(&(oldMan.r()).hipster);
             if isRuby != 0 {
-                (*hipster).language = language as u8;
+                crate::gl!(hipster.language = language as u8);
             }
         }
         MAUVILLE_MAN_GIDDY => {
-            let giddy: *mut MauvilleManGiddy = &raw mut (*oldMan).giddy;
+            let giddy: &crate::global::Global<MauvilleManGiddy> = crate::gl!(&(oldMan.r()).giddy);
             if isRuby != 0 {
-                (*giddy).language = language as u8;
+                crate::gl!(giddy.language = language as u8);
             }
         }
         _ => {}
     }
 }
-unsafe fn StorytellerSetup() {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
-    (*crate::gl!(sStorytellerPtr)).id = MAUVILLE_MAN_STORYTELLER;
-    (*crate::gl!(sStorytellerPtr)).alreadyRecorded = FALSE;
+fn StorytellerSetup() {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
+    crate::gl!((sStorytellerPtr.r()).id = MAUVILLE_MAN_STORYTELLER);
+    crate::gl!((sStorytellerPtr.r()).alreadyRecorded = FALSE);
     for i in 0..NUM_STORYTELLER_TALES {
-        (*crate::gl!(sStorytellerPtr)).gameStatIDs[i] = 0;
-        (*crate::gl!(sStorytellerPtr)).trainerNames[0][i] = EOS;
+        crate::gl!((sStorytellerPtr.r()).gameStatIDs[i] = 0);
+        crate::gl!((sStorytellerPtr.r()).trainerNames[0][i] = EOS);
     }
 }
-unsafe fn Storyteller_ResetFlag() {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
-    (*crate::gl!(sStorytellerPtr)).id = MAUVILLE_MAN_STORYTELLER;
-    (*crate::gl!(sStorytellerPtr)).alreadyRecorded = FALSE;
+fn Storyteller_ResetFlag() {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
+    crate::gl!((sStorytellerPtr.r()).id = MAUVILLE_MAN_STORYTELLER);
+    crate::gl!((sStorytellerPtr.r()).alreadyRecorded = FALSE);
 }
-unsafe fn StorytellerGetGameStat(mut stat: u8) -> u32 {
+fn StorytellerGetGameStat(mut stat: u8) -> u32 {
     if stat == 50 {
         stat = GAME_STAT_SAVED_GAME;
     }
     GetGameStat(stat)
 }
-unsafe fn GetStoryByStat(stat: u32) -> *mut Story {
+fn GetStoryByStat(stat: u32) -> crate::global::Link<Story> {
     let mut i: i32 = 0;
     while i < *sNumStories {
         if sStorytellerStories[i].stat as u32 == stat {
-            return (&raw const sStorytellerStories[i]).cast_mut();
+            return {
+                // SAFETY: a table in ROM.
+                crate::global::Rom::of(&sStorytellerStories[i]).link()
+            };
         }
         i += 1;
     }
-    (&raw const sStorytellerStories[*sNumStories - 1]).cast_mut()
+    // SAFETY: a table in ROM.
+    crate::global::Rom::of(&sStorytellerStories[*sNumStories - 1]).link()
 }
-unsafe fn GetStoryTitleByStat(stat: u32) -> *mut u8 {
+fn GetStoryTitleByStat(stat: u32) -> crate::global::Link<u8> {
     (*GetStoryByStat(stat)).title
 }
-unsafe fn GetStoryTextByStat(stat: u32) -> *mut u8 {
+fn GetStoryTextByStat(stat: u32) -> crate::global::Link<u8> {
     (*GetStoryByStat(stat)).fullText
 }
-unsafe fn GetStoryActionByStat(stat: u32) -> *mut u8 {
+fn GetStoryActionByStat(stat: u32) -> crate::global::Link<u8> {
     (*GetStoryByStat(stat)).action
 }
-unsafe fn GetFreeStorySlot() -> u8 {
+fn GetFreeStorySlot() -> u8 {
     let mut i: u8 = 0;
     while i < NUM_STORYTELLER_TALES as u8 {
-        if (*crate::gl!(sStorytellerPtr)).gameStatIDs[i] == 0 {
+        if crate::gl!((sStorytellerPtr.r()).gameStatIDs[i]) == 0 {
             break;
         }
         i += 1;
     }
     i
 }
-unsafe fn StorytellerGetRecordedTrainerStat(trainer: u32) -> u32 {
-    let ptr: *mut u8 = (*crate::gl!(sStorytellerPtr)).statValues[trainer].as_mut_ptr();
+fn StorytellerGetRecordedTrainerStat(trainer: u32) -> u32 {
+    let ptr: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(sStorytellerPtr.r()).statValues[trainer][0]));
     *ptr as u32 | (*ptr.at(1) as u32) << 8 | (*ptr.at(2) as u32) << 16 | (*ptr.at(3) as u32) << 24
 }
-unsafe fn StorytellerSetRecordedTrainerStat(trainer: u32, val: u32) {
-    let ptr: *mut u8 = (*crate::gl!(sStorytellerPtr)).statValues[trainer].as_mut_ptr();
+fn StorytellerSetRecordedTrainerStat(trainer: u32, val: u32) {
+    let mut ptr: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(sStorytellerPtr.r()).statValues[trainer][0]));
     *ptr = val as u8;
     *ptr.at(1) = (val >> 8) as u8;
     *ptr.at(2) = (val >> 16) as u8;
     *ptr.at(3) = (val >> 24) as u8;
 }
-unsafe fn HasTrainerStatIncreased(trainer: u32) -> u32 {
-    if StorytellerGetGameStat((*crate::gl!(sStorytellerPtr)).gameStatIDs[trainer])
+fn HasTrainerStatIncreased(trainer: u32) -> u32 {
+    if StorytellerGetGameStat(crate::gl!((sStorytellerPtr.r()).gameStatIDs[trainer]))
         > StorytellerGetRecordedTrainerStat(trainer)
     {
         return TRUE as u32;
@@ -1018,36 +1100,42 @@ unsafe fn HasTrainerStatIncreased(trainer: u32) -> u32 {
         0
     }
 }
-unsafe fn GetStoryByStattellerPlayerName(player: u32, dst: *mut c_void) {
-    let name: *mut u8 = (*crate::gl!(sStorytellerPtr)).trainerNames[player].as_mut_ptr();
-    memset(dst as *mut u8, EOS as i32, 8);
-    memcpy(dst as *mut u8, name, PLAYER_NAME_LENGTH as u32);
+fn GetStoryByStattellerPlayerName(player: u32, dst: crate::global::Loan<'_, u8>) {
+    let name: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(sStorytellerPtr.r()).trainerNames[player][0]));
+    memset(dst.cast(), EOS as i32, 8);
+    memcpy(dst.cast(), name.cast(), PLAYER_NAME_LENGTH as u32);
 }
-unsafe fn StorytellerSetPlayerName(player: u32, src: *mut u8) {
-    let name: *mut u8 = (*crate::gl!(sStorytellerPtr)).trainerNames[player].as_mut_ptr();
-    memset(name, EOS as i32, PLAYER_NAME_LENGTH as u32);
-    memcpy(name, src, PLAYER_NAME_LENGTH as u32);
+fn StorytellerSetPlayerName(player: u32, src: crate::global::Loan<'_, u8>) {
+    let name: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&(sStorytellerPtr.r()).trainerNames[player][0]));
+    crate::c::fill(name.cast::<u8>(), EOS as i32, PLAYER_NAME_LENGTH as u32);
+    crate::c::copy(
+        name.cast::<u8>(),
+        src.cast::<u8>(),
+        PLAYER_NAME_LENGTH as u32,
+    );
 }
-unsafe fn StorytellerRecordNewStat(player: u32, stat: u32) {
-    (*crate::gl!(sStorytellerPtr)).gameStatIDs[player] = stat as u8;
+fn StorytellerRecordNewStat(player: u32, stat: u32) {
+    crate::gl!((sStorytellerPtr.r()).gameStatIDs[player] = stat as u8);
     StorytellerSetPlayerName(
         player,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
     );
     StorytellerSetRecordedTrainerStat(player, StorytellerGetGameStat(stat as u8));
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         StorytellerGetGameStat(stat as u8) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         10,
     );
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        GetStoryActionByStat(stat),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        (GetStoryActionByStat(stat)).rom(),
     );
-    (*crate::gl!(sStorytellerPtr)).language[player] = gGameLanguage;
+    crate::gl!((sStorytellerPtr.r()).language[player] = gGameLanguage);
 }
-unsafe fn ScrambleStatList(arr: *mut u8, count: i32) {
+fn ScrambleStatList(arr: crate::global::Loan<'_, u8>, count: i32) {
     let mut i: i32 = 0;
     while i < count {
         *arr.at(i) = i as u8;
@@ -1061,23 +1149,23 @@ unsafe fn ScrambleStatList(arr: *mut u8, count: i32) {
         *arr.at(b) = temp;
     }
 }
-unsafe fn StorytellerInitializeRandomStat() -> u8 {
+fn StorytellerInitializeRandomStat() -> u8 {
     let mut storyIds: CArray<u8, 36> = zeroed();
     let mut j: i32 = 0;
-    ScrambleStatList(storyIds.as_mut_ptr(), *sNumStories);
+    ScrambleStatList(crate::global::Loan::items(&mut storyIds), *sNumStories);
     let mut i: i32 = 0;
     while i < *sNumStories {
         let stat: u8 = sStorytellerStories[storyIds[i]].stat;
         let minVal: u8 = sStorytellerStories[storyIds[i]].minVal;
         j = 0;
         while j < NUM_STORYTELLER_TALES {
-            if (*crate::gl!(sStorytellerPtr)).gameStatIDs[j] == stat {
+            if crate::gl!((sStorytellerPtr.r()).gameStatIDs[j]) == stat {
                 break;
             }
             j += 1;
         }
         if j == NUM_STORYTELLER_TALES && StorytellerGetGameStat(stat) >= minVal as u32 {
-            (*crate::gl!(sStorytellerPtr)).alreadyRecorded = TRUE;
+            crate::gl!((sStorytellerPtr.r()).alreadyRecorded = TRUE);
             if GetFreeStorySlot() == NUM_STORYTELLER_TALES as u8 {
                 StorytellerRecordNewStat(sSelectedStory.get() as u32, stat as u32);
             } else {
@@ -1089,39 +1177,41 @@ unsafe fn StorytellerInitializeRandomStat() -> u8 {
     }
     FALSE
 }
-unsafe fn StorytellerDisplayStory(player: u32) {
-    let stat: u8 = (*crate::gl!(sStorytellerPtr)).gameStatIDs[player];
+fn StorytellerDisplayStory(player: u32) {
+    let stat: u8 = crate::gl!((sStorytellerPtr.r()).gameStatIDs[player]);
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         StorytellerGetRecordedTrainerStat(player) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         10,
     );
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        GetStoryActionByStat(stat as u32),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        GetStoryActionByStat(stat as u32).rom(),
     );
-    GetStoryByStattellerPlayerName(player, (*gStringVar3.as_ptr()).as_mut_ptr() as *mut c_void);
+    GetStoryByStattellerPlayerName(
+        player,
+        crate::global::Loan::to(crate::gl!(&gStringVar3[0])).cast(),
+    );
     ConvertInternationalString(
-        (*gStringVar3.as_ptr()).as_mut_ptr(),
-        (*crate::gl!(sStorytellerPtr)).language[player],
+        crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+        crate::gl!((sStorytellerPtr.r()).language[player]),
     );
-    ShowFieldMessage(GetStoryTextByStat(stat as u32));
+    ShowFieldMessage(GetStoryTextByStat(stat as u32).rom());
 }
-unsafe fn PrintStoryList() {
+fn PrintStoryList() {
     let mut width: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_Exit).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_Exit),
         0,
     );
     for i in 0..NUM_STORYTELLER_TALES {
-        let gameStatID: u16 = (*crate::gl!(sStorytellerPtr)).gameStatIDs[i] as u16;
+        let gameStatID: u16 = crate::gl!((sStorytellerPtr.r()).gameStatIDs[i]) as u16;
         if gameStatID == 0 {
             break;
         }
-        let curWidth: i32 = GetStringWidth(FONT_NORMAL, GetStoryTitleByStat(gameStatID as u32), 0);
+        let curWidth: i32 =
+            GetStringWidth(FONT_NORMAL, GetStoryTitleByStat(gameStatID as u32).rom(), 0);
         if curWidth > width {
             width = curWidth;
         }
@@ -1135,7 +1225,7 @@ unsafe fn PrintStoryList() {
     SetStandardWindowBorderStyle(sStorytellerWindowId.get(), FALSE);
     let mut i: i32 = 0;
     while i < NUM_STORYTELLER_TALES {
-        let gameStatID: u16 = (*crate::gl!(sStorytellerPtr)).gameStatIDs[i] as u16;
+        let gameStatID: u16 = crate::gl!((sStorytellerPtr.r()).gameStatIDs[i]) as u16;
         if gameStatID == 0 {
             break;
         }
@@ -1153,9 +1243,7 @@ unsafe fn PrintStoryList() {
     AddTextPrinterParameterized(
         sStorytellerWindowId.get(),
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_Exit).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Exit),
         8,
         16 * i as u8 + 1,
         TEXT_SKIP_DRAW,
@@ -1164,14 +1252,14 @@ unsafe fn PrintStoryList() {
     InitMenuInUpperLeftCornerNormal(sStorytellerWindowId.get(), GetFreeStorySlot() + 1, 0);
     CopyWindowToVram(sStorytellerWindowId.get(), COPYWIN_FULL);
 }
-pub(crate) unsafe fn Task_StoryListMenu(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
+pub(crate) fn Task_StoryListMenu(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
     let mut selection: i32 = 0;
     'l1: {
-        match (*task).data[0] {
+        match crate::gl!(task.data[0]) {
             0 => {
                 PrintStoryList();
-                (*task).data[0] += 1;
+                crate::gl!(task.data[0] += 1);
             }
             1 => {
                 selection = Menu_ProcessInput() as i32;
@@ -1179,9 +1267,9 @@ pub(crate) unsafe fn Task_StoryListMenu(taskId: u8) {
                     break 'l1;
                 }
                 if selection == MENU_B_PRESSED as i32 || selection == GetFreeStorySlot() as i32 {
-                    gSpecialVar_Result = 0;
+                    gSpecialVar_Result.set(0);
                 } else {
-                    gSpecialVar_Result = 1;
+                    gSpecialVar_Result.set(1);
                     sSelectedStory.set(selection as u8);
                 }
                 ClearToTransparentAndRemoveWindow(sStorytellerWindowId.get());
@@ -1193,22 +1281,26 @@ pub(crate) unsafe fn Task_StoryListMenu(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StorytellerStoryListMenu() {
+pub fn StorytellerStoryListMenu() {
     CreateTask(Some(Task_StoryListMenu), 80);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_StorytellerDisplayStory() {
+pub fn Script_StorytellerDisplayStory() {
     StorytellerDisplayStory(sSelectedStory.get() as u32);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StorytellerGetFreeStorySlot() -> u8 {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
+pub fn StorytellerGetFreeStorySlot() -> u8 {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
     GetFreeStorySlot()
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StorytellerUpdateStat() -> u8 {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
-    let stat: u8 = (*crate::gl!(sStorytellerPtr)).gameStatIDs[sSelectedStory.get()];
+pub fn StorytellerUpdateStat() -> u8 {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
+    let stat: u8 = crate::gl!((sStorytellerPtr.r()).gameStatIDs[sSelectedStory.get()]);
     if HasTrainerStatIncreased(sSelectedStory.get() as u32) == TRUE as u32 {
         StorytellerRecordNewStat(sSelectedStory.get() as u32, stat as u32);
         return TRUE;
@@ -1216,9 +1308,11 @@ pub unsafe fn StorytellerUpdateStat() -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasStorytellerAlreadyRecorded() -> u8 {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
-    if (*crate::gl!(sStorytellerPtr)).alreadyRecorded == FALSE {
+pub fn HasStorytellerAlreadyRecorded() -> u8 {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
+    if crate::gl!((sStorytellerPtr.r()).alreadyRecorded) == FALSE {
         return FALSE;
     } else {
         return TRUE;
@@ -1229,7 +1323,9 @@ pub unsafe fn HasStorytellerAlreadyRecorded() -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_StorytellerInitializeRandomStat() -> u8 {
-    crate::gl!(sStorytellerPtr = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.storyteller);
+pub fn Script_StorytellerInitializeRandomStat() -> u8 {
+    sStorytellerPtr.point_at(crate::gl!(
+        &(crate::save_blocks::save1()).oldMan.storyteller
+    ));
     StorytellerInitializeRandomStat()
 }

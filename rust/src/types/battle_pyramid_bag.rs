@@ -9,14 +9,14 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PyramidBagMenu {
-    pub newScreenCallback: Option<unsafe fn()>,
+    pub newScreenCallback: Option<fn()>,
     pub tilemapBuffer: CArray<u8, 2048>,
     pub spriteIds: CArray<u8, 11>,
     pub windowIds: CArray<u8, 5>,
     pub toSwapPos: u8,
     pub isAltIcon: u8,
     pub scrollIndicatorsTaskId: u8,
-    pub menuActionIds: *mut u8,
+    pub menuActionIds: crate::global::Link<u8>,
     pub unused1: CArray<u8, 4>,
     pub menuActionsCount: u8,
     pub listMenuCount: u8,
@@ -27,17 +27,23 @@ pub struct PyramidBagMenu {
     pub unused2: CArray<u8, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidBagMenu {}
+
 unsafe impl Sync for PyramidBagMenu {}
 
 /// `struct PyramidBagMenuState`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PyramidBagMenuState {
-    pub exitCallback: Option<unsafe fn()>,
+    pub exitCallback: Option<fn()>,
     pub location: u8,
     pub cursorPosition: u16,
     pub scrollPosition: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PyramidBagMenuState {}
 
 unsafe impl Sync for PyramidBagMenuState {}
 

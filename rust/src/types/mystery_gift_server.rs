@@ -11,8 +11,11 @@ use core::mem::{offset_of, size_of};
 pub struct MysteryGiftServerCmd {
     pub instr: u32,
     pub parameter: u32,
-    pub ptr: *mut core::ffi::c_void,
+    pub ptr: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftServerCmd {}
 
 unsafe impl Sync for MysteryGiftServerCmd {}
 
@@ -24,18 +27,21 @@ pub struct MysteryGiftServer {
     pub param: u32,
     pub funcId: u32,
     pub cmdidx: u32,
-    pub script: *mut MysteryGiftServerCmd,
-    pub recvBuffer: *mut core::ffi::c_void,
-    pub card: *mut WonderCard,
-    pub news: *mut WonderNews,
-    pub linkGameData: *mut MysteryGiftLinkGameData,
-    pub ramScript: *mut core::ffi::c_void,
+    pub script: crate::global::Link<MysteryGiftServerCmd>,
+    pub recvBuffer: crate::global::Link<u8>,
+    pub card: crate::global::Link<WonderCard>,
+    pub news: crate::global::Link<WonderNews>,
+    pub linkGameData: crate::global::Link<MysteryGiftLinkGameData>,
+    pub ramScript: crate::global::Link<u8>,
     pub ramScriptSize: u32,
-    pub clientScript: *mut core::ffi::c_void,
+    pub clientScript: crate::global::Link<u8>,
     pub clientScriptSize: u32,
     pub stamp: u32,
     pub link: MysteryGiftLink,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftServer {}
 
 unsafe impl Sync for MysteryGiftServer {}
 

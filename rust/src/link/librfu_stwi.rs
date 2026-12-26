@@ -17,6 +17,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -25,20 +27,15 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gSTWIStatus: crate::global::Global<*mut STWIStatus> =
-    crate::global::Global::new(null_mut());
+pub static gSTWIStatus: crate::global::Slot<STWIStatus> = crate::global::Slot::new();
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 use crate::librfu_intr::IntrSIO32;
 
@@ -47,7 +44,7 @@ use crate::librfu_intr::IntrSIO32;
 /// `STWI_init_all`, with the interrupt handler kept in ROM (see below).
 #[unsafe(no_mangle)]
 pub fn STWI_init_all(
-    interruptStruct: *mut u8,
+    interruptStruct: crate::global::Link<u8>,
     interrupt: *mut Option<crate::agb_main::IntrFunc>,
     copyInterruptToRam: u8,
 ) {
@@ -64,115 +61,105 @@ pub fn STWI_init_all(
             // branch) and block2 still holds the STWIStatus, so the RAM
             // layout is unchanged.
             (interrupt).write(Some(IntrSIO32 as crate::agb_main::IntrFunc));
-            ((crate::gl!(&raw gSTWIStatus))
+            ((gSTWIStatus.as_ptr())
                 .cast::<u8>()
-                .cast::<*mut u8>())
+                .cast::<crate::global::Link<u8>>())
             .write((interruptStruct).wrapping_add(2632));
         } else {
             (interrupt).write(Some(IntrSIO32 as crate::agb_main::IntrFunc));
-            ((crate::gl!(&raw gSTWIStatus))
+            ((gSTWIStatus.as_ptr())
                 .cast::<u8>()
-                .cast::<*mut u8>())
-            .write(((interruptStruct).wrapping_add(232)).cast::<u8>());
+                .cast::<crate::global::Link<u8>>())
+            .write(((interruptStruct).wrapping_add(232)).cast());
         }
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(40)
-        .cast::<*mut u8>())
+        .cast::<crate::global::Link<u8>>())
         .write(interruptStruct);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(36)
-        .cast::<*mut u8>())
+        .cast::<crate::global::Link<u8>>())
         .write((interruptStruct).wrapping_add(116));
-        crate::c::volatile_write(
-            (((crate::gl!(&raw gSTWIStatus))
-                .cast::<u8>()
-                .cast::<*mut u8>())
-            .read())
-            .wrapping_add(20),
-            1u8,
-        );
-        crate::c::volatile_write(
-            (((crate::gl!(&raw gSTWIStatus))
-                .cast::<u8>()
-                .cast::<*mut u8>())
-            .read())
-            .cast::<i32>(),
-            0i32,
-        );
-        ((((crate::gl!(&raw gSTWIStatus))
+        (((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
+        .read())
+        .wrapping_add(20)
+        .write_volatile(1u8);
+        (((gSTWIStatus.as_ptr())
+            .cast::<u8>()
+            .cast::<crate::global::Link<u8>>())
+        .read())
+        .cast::<i32>()
+        .write_volatile(0i32);
+        ((((gSTWIStatus.as_ptr())
+            .cast::<u8>()
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(4))
         .write(0u8);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(5))
         .write(0u8);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(7))
         .write(0u8);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(8))
         .write(0u8);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(9))
         .write(0u8);
-        ((((crate::gl!(&raw gSTWIStatus))
+        ((((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(12)
         .cast::<i32>())
         .write(0i32);
-        crate::c::volatile_write(
-            (((crate::gl!(&raw gSTWIStatus))
-                .cast::<u8>()
-                .cast::<*mut u8>())
-            .read())
-            .wrapping_add(16),
-            0u8,
-        );
-        crate::c::volatile_write(
-            (((crate::gl!(&raw gSTWIStatus))
-                .cast::<u8>()
-                .cast::<*mut u8>())
-            .read())
-            .wrapping_add(18)
-            .cast::<u16>(),
-            0u16,
-        );
-        ((((crate::gl!(&raw gSTWIStatus))
+        (((gSTWIStatus.as_ptr())
             .cast::<u8>()
-            .cast::<*mut u8>())
+            .cast::<crate::global::Link<u8>>())
+        .read())
+        .wrapping_add(16)
+        .write_volatile(0u8);
+        (((gSTWIStatus.as_ptr())
+            .cast::<u8>()
+            .cast::<crate::global::Link<u8>>())
+        .read())
+        .wrapping_add(18)
+        .cast::<u16>()
+        .write_volatile(0u16);
+        ((((gSTWIStatus.as_ptr())
+            .cast::<u8>()
+            .cast::<crate::global::Link<u8>>())
         .read())
         .wrapping_add(21))
         .write(0u8);
-        crate::c::volatile_write(
-            (((crate::gl!(&raw gSTWIStatus))
-                .cast::<u8>()
-                .cast::<*mut u8>())
-            .read())
-            .wrapping_add(44),
-            0u8,
-        );
+        (((gSTWIStatus.as_ptr())
+            .cast::<u8>()
+            .cast::<crate::global::Link<u8>>())
+        .read())
+        .wrapping_add(44)
+        .write_volatile(0u8);
         crate::c::volatile_write((67109172i32) as usize as *mut u16, 256u16);
         crate::c::volatile_write((67109160i32) as usize as *mut u16, 20483u16);
         STWI_init_Callback_M();
@@ -189,67 +176,72 @@ pub fn STWI_init_all(
 
 pub unsafe fn STWI_init_timer(interrupt: *mut Option<crate::agb_main::IntrFunc>, timerSelect: i32) {
     *interrupt = Some(STWI_intr_timer);
-    (*crate::gl!(gSTWIStatus)).timerSelect = timerSelect as u8;
+    crate::gl!((gSTWIStatus.r()).timerSelect = timerSelect as u8);
     {
-        let imeTemp: u16 = (67109384_usize as *mut u16).read_volatile();
-        volatile_write(67109384_usize as *mut u16, 0);
-        volatile_write(
-            0x4000200_usize as *mut u16,
-            (0x4000200_usize as *mut u16).read_volatile()
+        let imeTemp: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+        crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+            crate::global::Link::<u16>::io(0x4000200_).read_volatile()
                 | shl_i32(
                     INTR_FLAG_TIMER0,
-                    (*crate::gl!(gSTWIStatus)).timerSelect as u32,
+                    crate::gl!((gSTWIStatus.r()).timerSelect) as u32,
                 ) as u16,
         );
-        volatile_write(67109384_usize as *mut u16, imeTemp);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(imeTemp);
     }
 }
-pub unsafe fn AgbRFU_SoftReset() {
-    volatile_write(67109172_usize as *mut u16, 0x8000);
-    volatile_write(67109172_usize as *mut u16, 0x80A0);
-    let timerL: *mut u16 =
-        (0x4000100 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16;
-    let timerH: *mut u16 =
-        (67109122 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16;
-    volatile_write(timerH, 0);
-    volatile_write(timerL, 0);
-    volatile_write(timerH, 131);
+pub fn AgbRFU_SoftReset() {
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0x8000);
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0x80A0);
+    let timerL: crate::global::Loan<'_, u16> = {
+        crate::global::Link::<u16>::io(
+            (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+        )
+    };
+    let timerH: crate::global::Loan<'_, u16> = {
+        crate::global::Link::<u16>::io(
+            (67109122 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+        )
+    };
+    timerH.write_volatile(0);
+    timerL.write_volatile(0);
+    timerH.write_volatile(131);
     while (timerL).read_volatile() <= 0x11 {
-        volatile_write(67109172_usize as *mut u16, 0x80A2);
+        crate::global::Link::<u16>::io(67109172_).write_volatile(0x80A2);
     }
-    volatile_write(timerH, 3);
-    volatile_write(67109172_usize as *mut u16, 0x80A0);
-    volatile_write(67109160_usize as *mut u16, 20483);
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 0);
-    (*crate::gl!(gSTWIStatus)).reqLength = 0;
-    (*crate::gl!(gSTWIStatus)).reqNext = 0;
-    (*crate::gl!(gSTWIStatus)).reqActiveCommand = 0;
-    (*crate::gl!(gSTWIStatus)).ackLength = 0;
-    (*crate::gl!(gSTWIStatus)).ackNext = 0;
-    (*crate::gl!(gSTWIStatus)).ackActiveCommand = 0;
-    (*crate::gl!(gSTWIStatus)).timerState = 0;
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).timerActive, 0);
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).error, 0);
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).msMode, AGB_CLK_MASTER);
-    (*crate::gl!(gSTWIStatus)).recoveryCount = 0;
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).sending, 0);
+    timerH.write_volatile(3);
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0x80A0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(20483);
+    crate::gl!(&(gSTWIStatus.r()).state).write_volatile(0);
+    crate::gl!((gSTWIStatus.r()).reqLength = 0);
+    crate::gl!((gSTWIStatus.r()).reqNext = 0);
+    crate::gl!((gSTWIStatus.r()).reqActiveCommand = 0);
+    crate::gl!((gSTWIStatus.r()).ackLength = 0);
+    crate::gl!((gSTWIStatus.r()).ackNext = 0);
+    crate::gl!((gSTWIStatus.r()).ackActiveCommand = 0);
+    crate::gl!((gSTWIStatus.r()).timerState = 0);
+    crate::gl!(&(gSTWIStatus.r()).timerActive).write_volatile(0);
+    crate::gl!(&(gSTWIStatus.r()).error).write_volatile(0);
+    crate::gl!(&(gSTWIStatus.r()).msMode).write_volatile(AGB_CLK_MASTER);
+    crate::gl!((gSTWIStatus.r()).recoveryCount = 0);
+    crate::gl!(&(gSTWIStatus.r()).sending).write_volatile(0);
 }
-pub unsafe fn STWI_set_MS_mode(mode: u8) {
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).msMode, mode);
+pub fn STWI_set_MS_mode(mode: u8) {
+    crate::gl!(&(gSTWIStatus.r()).msMode).write_volatile(mode);
 }
-pub unsafe fn STWI_read_status(index: u8) -> u16 {
+pub fn STWI_read_status(index: u8) -> u16 {
     match index {
         0 => {
-            return (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile();
+            return crate::gl!(&(gSTWIStatus.r()).error).read_volatile();
         }
         1 => {
-            return (&raw mut (*crate::gl!(gSTWIStatus)).msMode).read_volatile() as u16;
+            return crate::gl!(&(gSTWIStatus.r()).msMode).read_volatile() as u16;
         }
         2 => {
-            return (&raw mut (*crate::gl!(gSTWIStatus)).state).read_volatile() as u16;
+            return crate::gl!(&(gSTWIStatus.r()).state).read_volatile() as u16;
         }
         3 => {
-            return (*crate::gl!(gSTWIStatus)).reqActiveCommand as u16;
+            return crate::gl!((gSTWIStatus.r()).reqActiveCommand) as u16;
         }
         _ => {
             return 0xFFFF;
@@ -260,72 +252,74 @@ pub unsafe fn STWI_read_status(index: u8) -> u16 {
         0
     }
 }
-pub unsafe fn STWI_init_Callback_M() {
-    STWI_set_Callback_M(null_mut());
+pub fn STWI_init_Callback_M() {
+    STWI_set_Callback_M(None);
 }
-pub unsafe fn STWI_init_Callback_S() {
+pub fn STWI_init_Callback_S() {
     STWI_set_Callback_S(None);
 }
-pub unsafe fn STWI_set_Callback_M(callbackM: *mut c_void) {
-    (*crate::gl!(gSTWIStatus)).callbackM =
-        core::mem::transmute::<_, Option<unsafe fn()>>(callbackM);
+pub fn STWI_set_Callback_M(callbackM: Option<fn(u8, u16)>) {
+    crate::gl!((gSTWIStatus.r()).callbackM = callbackM);
 }
-pub unsafe fn STWI_set_Callback_S(callbackS: Option<unsafe fn(u16)>) {
-    (*crate::gl!(gSTWIStatus)).callbackS = callbackS;
+pub fn STWI_set_Callback_S(callbackS: Option<fn(u16)>) {
+    crate::gl!((gSTWIStatus.r()).callbackS = callbackS);
 }
-pub unsafe fn STWI_set_Callback_ID(func: Option<unsafe fn()>) {
-    (*crate::gl!(gSTWIStatus)).callbackID = func;
+pub fn STWI_set_Callback_ID(func: Option<fn()>) {
+    crate::gl!((gSTWIStatus.r()).callbackID = func);
 }
-pub unsafe fn STWI_poll_CommandEnd() -> u16 {
-    while (&raw mut (*crate::gl!(gSTWIStatus)).sending).read_volatile() == 1 {}
-    (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile()
+pub fn STWI_poll_CommandEnd() -> u16 {
+    while crate::gl!(&(gSTWIStatus.r()).sending).read_volatile() == 1 {}
+    crate::gl!(&(gSTWIStatus.r()).error).read_volatile()
 }
-pub unsafe fn STWI_send_ResetREQ() {
+pub fn STWI_send_ResetREQ() {
     if STWI_init(ID_RESET_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_LinkStatusREQ() {
+pub fn STWI_send_LinkStatusREQ() {
     if STWI_init(ID_LINK_STATUS_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_VersionStatusREQ() {
+pub fn STWI_send_VersionStatusREQ() {
     if STWI_init(ID_VERSION_STATUS_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SystemStatusREQ() {
+pub fn STWI_send_SystemStatusREQ() {
     if STWI_init(ID_SYSTEM_STATUS_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SlotStatusREQ() {
+pub fn STWI_send_SlotStatusREQ() {
     if STWI_init(ID_SLOT_STATUS_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_ConfigStatusREQ() {
+pub fn STWI_send_ConfigStatusREQ() {
     if STWI_init(ID_CONFIG_STATUS_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_GameConfigREQ(mut serial_gname: *mut u8, mut uname: *mut u8) {
-    let mut packetBytes: *mut u8 = null_mut();
+pub fn STWI_send_GameConfigREQ(
+    mut serial_gname: crate::global::Loan<'_, u8>,
+    mut uname: crate::global::Loan<'_, u8>,
+) {
+    let mut packetBytes: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if STWI_init(ID_GAME_CONFIG_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 6;
-        packetBytes = (*(*crate::gl!(gSTWIStatus)).txPacket)
-            .rfuPacket8
-            .data
-            .as_mut_ptr();
+        crate::gl!((gSTWIStatus.r()).reqLength = 6);
+        packetBytes = crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((gSTWIStatus.r()).txPacket).r()).rfuPacket8.data[0]
+        ))
+        .cast();
         packetBytes = packetBytes.at(4);
-        *(packetBytes as *mut u16) = *(serial_gname as *mut u16);
+        *packetBytes.cast::<u16>() = *serial_gname.cast::<u16>();
         packetBytes = packetBytes.at(2);
         serial_gname = serial_gname.at(2);
         for i in 0..14i32 {
@@ -341,13 +335,13 @@ pub unsafe fn STWI_send_GameConfigREQ(mut serial_gname: *mut u8, mut uname: *mut
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SystemConfigREQ(availSlotFlag: u16, maxMFrame: u8, mcTimer: u8) {
+pub fn STWI_send_SystemConfigREQ(availSlotFlag: u16, maxMFrame: u8, mcTimer: u8) {
     if STWI_init(ID_SYSTEM_CONFIG_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 1;
-        let mut packetBytes: *mut u8 = (*(*crate::gl!(gSTWIStatus)).txPacket)
-            .rfuPacket8
-            .data
-            .as_mut_ptr();
+        crate::gl!((gSTWIStatus.r()).reqLength = 1);
+        let mut packetBytes: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((gSTWIStatus.r()).txPacket).r()).rfuPacket8.data[0]
+        ))
+        .cast();
         packetBytes = packetBytes.at(4);
         *({
             let t1 = packetBytes;
@@ -359,123 +353,131 @@ pub unsafe fn STWI_send_SystemConfigREQ(availSlotFlag: u16, maxMFrame: u8, mcTim
             packetBytes = packetBytes.at(1);
             t2
         }) = maxMFrame;
-        *(packetBytes as *mut u16) = availSlotFlag;
+        *packetBytes.cast::<u16>() = availSlotFlag;
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SC_StartREQ() {
+pub fn STWI_send_SC_StartREQ() {
     if STWI_init(ID_SC_START_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SC_PollingREQ() {
+pub fn STWI_send_SC_PollingREQ() {
     if STWI_init(ID_SC_POLL_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SC_EndREQ() {
+pub fn STWI_send_SC_EndREQ() {
     if STWI_init(ID_SC_END_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SP_StartREQ() {
+pub fn STWI_send_SP_StartREQ() {
     if STWI_init(ID_SP_START_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SP_PollingREQ() {
+pub fn STWI_send_SP_PollingREQ() {
     if STWI_init(ID_SP_POLL_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_SP_EndREQ() {
+pub fn STWI_send_SP_EndREQ() {
     if STWI_init(ID_SP_END_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CP_StartREQ(unk1: u16) {
+pub fn STWI_send_CP_StartREQ(unk1: u16) {
     if STWI_init(ID_CP_START_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 1;
-        (*(*crate::gl!(gSTWIStatus)).txPacket).rfuPacket32.data[0] = unk1 as u32;
+        crate::gl!((gSTWIStatus.r()).reqLength = 1);
+        crate::gl!(
+            (crate::gl!((gSTWIStatus.r()).txPacket).r())
+                .rfuPacket32
+                .data[0] = unk1 as u32
+        );
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CP_PollingREQ() {
+pub fn STWI_send_CP_PollingREQ() {
     if STWI_init(ID_CP_POLL_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CP_EndREQ() {
+pub fn STWI_send_CP_EndREQ() {
     if STWI_init(ID_CP_END_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DataTxREQ(r#in: *mut c_void, size: u8) {
+pub fn STWI_send_DataTxREQ(r#in: crate::global::Link<u8>, size: u8) {
     if STWI_init(ID_DATA_TX_REQ) == 0 {
         let mut reqLength: u8 = size / 4;
         if size as u32 & 3 != 0 {
             reqLength += 1;
         }
-        (*crate::gl!(gSTWIStatus)).reqLength = reqLength;
+        crate::gl!((gSTWIStatus.r()).reqLength = reqLength);
         CpuSet(
-            r#in,
-            (*(*crate::gl!(gSTWIStatus)).txPacket)
-                .rfuPacket32
-                .data
-                .as_mut_ptr() as *mut c_void,
-            0x04000000 | ((*crate::gl!(gSTWIStatus)).reqLength as u32 * 4 / 4) & 0x1FFFFF,
+            r#in.cast(),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gSTWIStatus.r()).txPacket).r())
+                    .rfuPacket32
+                    .data[0]
+            ))
+            .cast(),
+            0x04000000 | (crate::gl!((gSTWIStatus.r()).reqLength) as u32 * 4 / 4) & 0x1FFFFF,
         );
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DataTxAndChangeREQ(r#in: *mut c_void, size: u8) {
+pub fn STWI_send_DataTxAndChangeREQ(r#in: crate::global::Link<u8>, size: u8) {
     if STWI_init(ID_DATA_TX_AND_CHANGE_REQ) == 0 {
         let mut reqLength: u8 = size / 4;
         if size as u32 & 3 != 0 {
             reqLength += 1;
         }
-        (*crate::gl!(gSTWIStatus)).reqLength = reqLength;
+        crate::gl!((gSTWIStatus.r()).reqLength = reqLength);
         CpuSet(
-            r#in,
-            (*(*crate::gl!(gSTWIStatus)).txPacket)
-                .rfuPacket32
-                .data
-                .as_mut_ptr() as *mut c_void,
-            0x04000000 | ((*crate::gl!(gSTWIStatus)).reqLength as u32 * 4 / 4) & 0x1FFFFF,
+            r#in.cast(),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gSTWIStatus.r()).txPacket).r())
+                    .rfuPacket32
+                    .data[0]
+            ))
+            .cast(),
+            0x04000000 | (crate::gl!((gSTWIStatus.r()).reqLength) as u32 * 4 / 4) & 0x1FFFFF,
         );
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DataRxREQ() {
+pub fn STWI_send_DataRxREQ() {
     if STWI_init(ID_DATA_RX_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_MS_ChangeREQ() {
+pub fn STWI_send_MS_ChangeREQ() {
     if STWI_init(ID_MS_CHANGE_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DataReadyAndChangeREQ(unk: u8) {
+pub fn STWI_send_DataReadyAndChangeREQ(unk: u8) {
     if STWI_init(ID_DATA_READY_AND_CHANGE_REQ) == 0 {
         if unk == 0 {
-            (*crate::gl!(gSTWIStatus)).reqLength = 0;
+            crate::gl!((gSTWIStatus.r()).reqLength = 0);
         } else {
-            (*crate::gl!(gSTWIStatus)).reqLength = 1;
-            let mut packetBytes: *mut u8 = (*(*crate::gl!(gSTWIStatus)).txPacket)
-                .rfuPacket8
-                .data
-                .as_mut_ptr();
+            crate::gl!((gSTWIStatus.r()).reqLength = 1);
+            let mut packetBytes: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gSTWIStatus.r()).txPacket).r()).rfuPacket8.data[0]
+            ))
+            .cast();
             packetBytes = packetBytes.at(4);
             *({
                 let t1 = packetBytes;
@@ -497,13 +499,13 @@ pub unsafe fn STWI_send_DataReadyAndChangeREQ(unk: u8) {
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DisconnectedAndChangeREQ(unk0: u8, unk1: u8) {
+pub fn STWI_send_DisconnectedAndChangeREQ(unk0: u8, unk1: u8) {
     if STWI_init(ID_DISCONNECTED_AND_CHANGE_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 1;
-        let mut packetBytes: *mut u8 = (*(*crate::gl!(gSTWIStatus)).txPacket)
-            .rfuPacket8
-            .data
-            .as_mut_ptr();
+        crate::gl!((gSTWIStatus.r()).reqLength = 1);
+        let mut packetBytes: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((gSTWIStatus.r()).txPacket).r()).rfuPacket8.data[0]
+        ))
+        .cast();
         packetBytes = packetBytes.at(4);
         *({
             let t1 = packetBytes;
@@ -524,64 +526,73 @@ pub unsafe fn STWI_send_DisconnectedAndChangeREQ(unk0: u8, unk1: u8) {
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_ResumeRetransmitAndChangeREQ() {
+pub fn STWI_send_ResumeRetransmitAndChangeREQ() {
     if STWI_init(ID_RESUME_RETRANSMIT_AND_CHANGE_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_DisconnectREQ(unk: u8) {
+pub fn STWI_send_DisconnectREQ(unk: u8) {
     if STWI_init(ID_DISCONNECT_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 1;
-        (*(*crate::gl!(gSTWIStatus)).txPacket).rfuPacket32.data[0] = unk as u32;
+        crate::gl!((gSTWIStatus.r()).reqLength = 1);
+        crate::gl!(
+            (crate::gl!((gSTWIStatus.r()).txPacket).r())
+                .rfuPacket32
+                .data[0] = unk as u32
+        );
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_TestModeREQ(unk0: u8, unk1: u8) {
+pub fn STWI_send_TestModeREQ(unk0: u8, unk1: u8) {
     if STWI_init(ID_TEST_MODE_REQ) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 1;
-        (*(*crate::gl!(gSTWIStatus)).txPacket).rfuPacket32.data[0] =
-            unk0 as u32 | (unk1 as u32) << 8;
+        crate::gl!((gSTWIStatus.r()).reqLength = 1);
+        crate::gl!(
+            (crate::gl!((gSTWIStatus.r()).txPacket).r())
+                .rfuPacket32
+                .data[0] = unk0 as u32 | (unk1 as u32) << 8
+        );
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CPR_StartREQ(unk0: u16, unk1: u16, unk2: u8) {
-    let mut packetData: *mut u32 = null_mut();
+pub fn STWI_send_CPR_StartREQ(unk0: u16, unk1: u16, unk2: u8) {
+    let mut packetData: crate::global::Loan<'_, u32> = crate::global::Link::NULL;
     let mut arg1: u32 = 0;
     if STWI_init(ID_CPR_START_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 2;
+        crate::gl!((gSTWIStatus.r()).reqLength = 2);
         arg1 = unk1 as u32 | (unk0 as u32) << 16;
-        packetData = (*(*crate::gl!(gSTWIStatus)).txPacket)
-            .rfuPacket32
-            .data
-            .as_mut_ptr();
+        packetData = crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((gSTWIStatus.r()).txPacket).r())
+                .rfuPacket32
+                .data[0]
+        ))
+        .cast();
         *packetData = arg1;
         *packetData.at(1) = unk2 as u32;
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CPR_PollingREQ() {
+pub fn STWI_send_CPR_PollingREQ() {
     if STWI_init(ID_CPR_POLL_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_CPR_EndREQ() {
+pub fn STWI_send_CPR_EndREQ() {
     if STWI_init(ID_CPR_END_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub unsafe fn STWI_send_StopModeREQ() {
+pub fn STWI_send_StopModeREQ() {
     if STWI_init(ID_STOP_MODE_REQ as u8) == 0 {
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
         STWI_start_Command();
     }
 }
-pub(crate) unsafe extern "C" fn STWI_intr_timer() {
-    match (*crate::gl!(gSTWIStatus)).timerState {
+pub(crate) extern "C" fn STWI_intr_timer() {
+    match crate::gl!((gSTWIStatus.r()).timerState) {
         2 => {
-            volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).timerActive, 1);
+            crate::gl!(&(gSTWIStatus.r()).timerActive).write_volatile(1);
             STWI_set_timer(50);
         }
         1 | 4 => {
@@ -589,124 +600,124 @@ pub(crate) unsafe extern "C" fn STWI_intr_timer() {
             STWI_restart_Command();
         }
         3 => {
-            volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).timerActive, 1);
+            crate::gl!(&(gSTWIStatus.r()).timerActive).write_volatile(1);
             STWI_stop_timer();
             STWI_reset_ClockCounter();
-            if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-                core::mem::transmute::<_, unsafe fn(i32, i32)>(
-                    (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-                )(ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ as i32, 0);
+            if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+                (crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()))(
+                    ID_CLOCK_SLAVE_MS_CHANGE_ERROR_BY_DMA_REQ as u8,
+                    0,
+                );
             }
         }
         _ => {}
     }
 }
-unsafe fn STWI_set_timer(count: u8) {
-    let timerL: *mut u16 =
-        (0x4000100 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16;
-    let timerH: *mut u16 =
-        (67109122 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16;
-    volatile_write(67109384_usize as *mut u16, 0);
+fn STWI_set_timer(count: u8) {
+    let timerL: crate::global::Loan<'_, u16> = {
+        crate::global::Link::<u16>::io(
+            (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+        )
+    };
+    let timerH: crate::global::Loan<'_, u16> = {
+        crate::global::Link::<u16>::io(
+            (67109122 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+        )
+    };
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     match count {
         50 => {
-            volatile_write(timerL, 0xFCCB);
-            (*crate::gl!(gSTWIStatus)).timerState = 1;
+            timerL.write_volatile(0xFCCB);
+            crate::gl!((gSTWIStatus.r()).timerState = 1);
         }
         80 => {
-            volatile_write(timerL, 0xFAE0);
-            (*crate::gl!(gSTWIStatus)).timerState = 2;
+            timerL.write_volatile(0xFAE0);
+            crate::gl!((gSTWIStatus.r()).timerState = 2);
         }
         100 => {
-            volatile_write(timerL, 0xF996);
-            (*crate::gl!(gSTWIStatus)).timerState = 3;
+            timerL.write_volatile(0xF996);
+            crate::gl!((gSTWIStatus.r()).timerState = 3);
         }
         130 => {
-            volatile_write(timerL, 0xF7AD);
-            (*crate::gl!(gSTWIStatus)).timerState = 4;
+            timerL.write_volatile(0xF7AD);
+            crate::gl!((gSTWIStatus.r()).timerState = 4);
         }
         _ => {}
     }
-    volatile_write(timerH, 195);
-    volatile_write(
-        67109378_usize as *mut u16,
-        shl_i32(
-            INTR_FLAG_TIMER0,
-            (*crate::gl!(gSTWIStatus)).timerSelect as u32,
-        ) as u16,
-    );
-    volatile_write(67109384_usize as *mut u16, 1);
+    timerH.write_volatile(195);
+    crate::global::Link::<u16>::io(67109378_).write_volatile(shl_i32(
+        INTR_FLAG_TIMER0,
+        crate::gl!((gSTWIStatus.r()).timerSelect) as u32,
+    ) as u16);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(1);
 }
-unsafe fn STWI_stop_timer() {
-    (*crate::gl!(gSTWIStatus)).timerState = 0;
-    volatile_write(
-        (0x4000100 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16,
-        0,
-    );
-    volatile_write(
-        (67109122 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16,
-        0,
-    );
-}
-unsafe fn STWI_init(request: u8) -> u16 {
-    if (67109384_usize as *mut u16).read_volatile() == 0 {
+fn STWI_stop_timer() {
+    crate::gl!((gSTWIStatus.r()).timerState = 0);
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
         volatile_write(
-            &raw mut (*crate::gl!(gSTWIStatus)).error,
-            ERR_REQ_CMD_IME_DISABLE,
-        );
-        if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-            core::mem::transmute::<_, unsafe fn(i32, i32)>(
-                (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-            )(
-                request as i32,
-                (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile() as i32,
+            (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize as *mut u16,
+            0,
+        )
+    };
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        volatile_write(
+            (67109122 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize as *mut u16,
+            0,
+        )
+    };
+}
+fn STWI_init(request: u8) -> u16 {
+    if crate::global::Link::<u16>::io(67109384_).read_volatile() == 0 {
+        crate::gl!(&(gSTWIStatus.r()).error).write_volatile(ERR_REQ_CMD_IME_DISABLE);
+        if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+            (crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()))(
+                request as u8,
+                crate::gl!(&(gSTWIStatus.r()).error).read_volatile(),
             );
         }
         return TRUE as u16;
-    } else if (&raw mut (*crate::gl!(gSTWIStatus)).sending).read_volatile() == 1 {
-        volatile_write(
-            &raw mut (*crate::gl!(gSTWIStatus)).error,
-            ERR_REQ_CMD_SENDING,
-        );
-        volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).sending, 0);
-        if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-            core::mem::transmute::<_, unsafe fn(i32, i32)>(
-                (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-            )(
-                request as i32,
-                (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile() as i32,
+    } else if crate::gl!(&(gSTWIStatus.r()).sending).read_volatile() == 1 {
+        crate::gl!(&(gSTWIStatus.r()).error).write_volatile(ERR_REQ_CMD_SENDING);
+        crate::gl!(&(gSTWIStatus.r()).sending).write_volatile(0);
+        if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+            (crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()))(
+                request as u8,
+                crate::gl!(&(gSTWIStatus.r()).error).read_volatile(),
             );
         }
         return TRUE as u16;
-    } else if (&raw mut (*crate::gl!(gSTWIStatus)).msMode).read_volatile() == AGB_CLK_SLAVE {
-        volatile_write(
-            &raw mut (*crate::gl!(gSTWIStatus)).error,
-            ERR_REQ_CMD_CLOCK_SLAVE,
-        );
-        if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-            core::mem::transmute::<_, unsafe fn(i32, i32, *mut STWIStatus)>(
-                (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-            )(
+    } else if crate::gl!(&(gSTWIStatus.r()).msMode).read_volatile() == AGB_CLK_SLAVE {
+        crate::gl!(&(gSTWIStatus.r()).error).write_volatile(ERR_REQ_CMD_CLOCK_SLAVE);
+        if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+            (unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute::<_, fn(i32, i32, crate::global::Ref<STWIStatus>)>(
+                    crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()),
+                )
+            })(
                 request as i32,
-                (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile() as i32,
-                crate::gl!(gSTWIStatus),
+                crate::gl!(&(gSTWIStatus.r()).error).read_volatile() as i32,
+                gSTWIStatus.r(),
             );
         }
         return TRUE as u16;
     } else {
-        volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).sending, 1);
-        (*crate::gl!(gSTWIStatus)).reqActiveCommand = request;
-        volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 0);
-        (*crate::gl!(gSTWIStatus)).reqLength = 0;
-        (*crate::gl!(gSTWIStatus)).reqNext = 0;
-        (*crate::gl!(gSTWIStatus)).ackLength = 0;
-        (*crate::gl!(gSTWIStatus)).ackNext = 0;
-        (*crate::gl!(gSTWIStatus)).ackActiveCommand = 0;
-        (*crate::gl!(gSTWIStatus)).timerState = 0;
-        volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).timerActive, 0);
-        volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).error, 0);
-        (*crate::gl!(gSTWIStatus)).recoveryCount = 0;
-        volatile_write(67109172_usize as *mut u16, 0x100);
-        volatile_write(67109160_usize as *mut u16, 20483);
+        crate::gl!(&(gSTWIStatus.r()).sending).write_volatile(1);
+        crate::gl!((gSTWIStatus.r()).reqActiveCommand = request);
+        crate::gl!(&(gSTWIStatus.r()).state).write_volatile(0);
+        crate::gl!((gSTWIStatus.r()).reqLength = 0);
+        crate::gl!((gSTWIStatus.r()).reqNext = 0);
+        crate::gl!((gSTWIStatus.r()).ackLength = 0);
+        crate::gl!((gSTWIStatus.r()).ackNext = 0);
+        crate::gl!((gSTWIStatus.r()).ackActiveCommand = 0);
+        crate::gl!((gSTWIStatus.r()).timerState = 0);
+        crate::gl!(&(gSTWIStatus.r()).timerActive).write_volatile(0);
+        crate::gl!(&(gSTWIStatus.r()).error).write_volatile(0);
+        crate::gl!((gSTWIStatus.r()).recoveryCount = 0);
+        crate::global::Link::<u16>::io(67109172_).write_volatile(0x100);
+        crate::global::Link::<u16>::io(67109160_).write_volatile(20483);
         return FALSE as u16;
     }
     #[allow(unreachable_code)]
@@ -714,86 +725,75 @@ unsafe fn STWI_init(request: u8) -> u16 {
         0
     }
 }
-unsafe fn STWI_start_Command() -> i32 {
-    *((*(*crate::gl!(gSTWIStatus)).txPacket)
-        .rfuPacket8
-        .data
-        .as_mut_ptr() as *mut u32) = 0x99660000
-        | ((*crate::gl!(gSTWIStatus)).reqLength as u32) << 8
-        | (*crate::gl!(gSTWIStatus)).reqActiveCommand as u32;
-    volatile_write(
-        67109152_usize as *mut u32,
-        (*(*crate::gl!(gSTWIStatus)).txPacket).rfuPacket32.command,
-    );
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 0);
-    (*crate::gl!(gSTWIStatus)).reqNext = 1;
-    let imeTemp: u16 = (67109384_usize as *mut u16).read_volatile();
-    volatile_write(67109384_usize as *mut u16, 0);
-    volatile_write(
-        0x4000200_usize as *mut u16,
-        (0x4000200_usize as *mut u16).read_volatile()
+fn STWI_start_Command() -> i32 {
+    *crate::global::Loan::to(crate::gl!(
+        &(crate::gl!((gSTWIStatus.r()).txPacket).r()).rfuPacket8.data[0]
+    ))
+    .cast::<u32>() = 0x99660000
+        | (crate::gl!((gSTWIStatus.r()).reqLength) as u32) << 8
+        | crate::gl!((gSTWIStatus.r()).reqActiveCommand) as u32;
+    crate::global::Link::<u32>::io(67109152_).write_volatile(crate::gl!(
+        (crate::gl!((gSTWIStatus.r()).txPacket).r())
+            .rfuPacket32
+            .command
+    ));
+    crate::gl!(&(gSTWIStatus.r()).state).write_volatile(0);
+    crate::gl!((gSTWIStatus.r()).reqNext = 1);
+    let imeTemp: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+        crate::global::Link::<u16>::io(0x4000200_).read_volatile()
             | shl_i32(
                 INTR_FLAG_TIMER0,
-                (*crate::gl!(gSTWIStatus)).timerSelect as u32,
+                crate::gl!((gSTWIStatus.r()).timerSelect) as u32,
             ) as u16,
     );
-    volatile_write(
-        0x4000200_usize as *mut u16,
-        (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_SERIAL,
+    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+        crate::global::Link::<u16>::io(0x4000200_).read_volatile() | INTR_FLAG_SERIAL,
     );
-    volatile_write(67109384_usize as *mut u16, imeTemp);
-    volatile_write(67109160_usize as *mut u16, 20611);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(imeTemp);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(20611);
     0
 }
-unsafe fn STWI_restart_Command() -> i32 {
-    if (*crate::gl!(gSTWIStatus)).recoveryCount < 2 {
-        (*crate::gl!(gSTWIStatus)).recoveryCount += 1;
+fn STWI_restart_Command() -> i32 {
+    if crate::gl!((gSTWIStatus.r()).recoveryCount) < 2 {
+        crate::gl!((gSTWIStatus.r()).recoveryCount += 1);
         STWI_start_Command();
     } else {
-        if (*crate::gl!(gSTWIStatus)).reqActiveCommand == ID_MS_CHANGE_REQ
-            || (*crate::gl!(gSTWIStatus)).reqActiveCommand == ID_DATA_TX_AND_CHANGE_REQ
-            || (*crate::gl!(gSTWIStatus)).reqActiveCommand == ID_UNK35_REQ
-            || (*crate::gl!(gSTWIStatus)).reqActiveCommand == ID_RESUME_RETRANSMIT_AND_CHANGE_REQ
+        if crate::gl!((gSTWIStatus.r()).reqActiveCommand) == ID_MS_CHANGE_REQ
+            || crate::gl!((gSTWIStatus.r()).reqActiveCommand) == ID_DATA_TX_AND_CHANGE_REQ
+            || crate::gl!((gSTWIStatus.r()).reqActiveCommand) == ID_UNK35_REQ
+            || crate::gl!((gSTWIStatus.r()).reqActiveCommand) == ID_RESUME_RETRANSMIT_AND_CHANGE_REQ
         {
-            volatile_write(
-                &raw mut (*crate::gl!(gSTWIStatus)).error,
-                ERR_REQ_CMD_CLOCK_DRIFT,
-            );
-            volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).sending, 0);
-            if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-                core::mem::transmute::<_, unsafe fn(i32, i32)>(
-                    (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-                )(
-                    (*crate::gl!(gSTWIStatus)).reqActiveCommand as i32,
-                    (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile() as i32,
+            crate::gl!(&(gSTWIStatus.r()).error).write_volatile(ERR_REQ_CMD_CLOCK_DRIFT);
+            crate::gl!(&(gSTWIStatus.r()).sending).write_volatile(0);
+            if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+                (crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()))(
+                    crate::gl!((gSTWIStatus.r()).reqActiveCommand) as u8,
+                    crate::gl!(&(gSTWIStatus.r()).error).read_volatile(),
                 );
             }
         } else {
-            volatile_write(
-                &raw mut (*crate::gl!(gSTWIStatus)).error,
-                ERR_REQ_CMD_CLOCK_DRIFT,
-            );
-            volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).sending, 0);
-            if (*crate::gl!(gSTWIStatus)).callbackM.is_some() {
-                core::mem::transmute::<_, unsafe fn(i32, i32)>(
-                    (*crate::gl!(gSTWIStatus)).callbackM.unwrap_unchecked(),
-                )(
-                    (*crate::gl!(gSTWIStatus)).reqActiveCommand as i32,
-                    (&raw mut (*crate::gl!(gSTWIStatus)).error).read_volatile() as i32,
+            crate::gl!(&(gSTWIStatus.r()).error).write_volatile(ERR_REQ_CMD_CLOCK_DRIFT);
+            crate::gl!(&(gSTWIStatus.r()).sending).write_volatile(0);
+            if crate::gl!((gSTWIStatus.r()).callbackM).is_some() {
+                (crate::gl!((gSTWIStatus.r()).callbackM).unwrap_or_else(|| crate::c::missing()))(
+                    crate::gl!((gSTWIStatus.r()).reqActiveCommand) as u8,
+                    crate::gl!(&(gSTWIStatus.r()).error).read_volatile(),
                 );
             }
-            volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 4);
+            crate::gl!(&(gSTWIStatus.r()).state).write_volatile(4);
         }
     }
     0
 }
-unsafe fn STWI_reset_ClockCounter() -> i32 {
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 5);
-    (*crate::gl!(gSTWIStatus)).reqLength = 0;
-    (*crate::gl!(gSTWIStatus)).reqNext = 0;
-    volatile_write(67109152_usize as *mut u32, 0x80000000);
-    volatile_write(67109160_usize as *mut u16, 0);
-    volatile_write(67109160_usize as *mut u16, 20483);
-    volatile_write(67109160_usize as *mut u16, 20610);
+fn STWI_reset_ClockCounter() -> i32 {
+    crate::gl!(&(gSTWIStatus.r()).state).write_volatile(5);
+    crate::gl!((gSTWIStatus.r()).reqLength = 0);
+    crate::gl!((gSTWIStatus.r()).reqNext = 0);
+    crate::global::Link::<u32>::io(67109152_).write_volatile(0x80000000);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(20483);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(20610);
     0
 }

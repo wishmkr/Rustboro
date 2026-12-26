@@ -13,8 +13,16 @@
 //! statically bounded, and Rust slice indexing would emit
 //! `core::panicking::panic_bounds_check`, which cannot link into this ROM.
 
+#![allow(dangerous_implicit_autorefs)]
 #![allow(dead_code)]
 
+pub use crate::menu::ClearStdWindowAndFrameToTransparent;
+pub use crate::menu::DrawStdFrameWithCustomTileAndPalette;
+pub use crate::sound::PlaySE;
+pub use crate::task::CreateTask;
+pub use crate::task::DestroyTask;
+pub use crate::task::FindTaskIdByFunc;
+pub use crate::task::FuncIsActiveTask;
 use core::ffi::{c_int, c_void};
 
 // ---------------------------------------------------------------- layouts
@@ -170,34 +178,56 @@ const DMA_ENABLE: u16 = 0x8000;
 
 /// Reads a 16-bit I/O register.
 #[inline]
-pub unsafe fn read_reg16(offset: usize) -> u16 {
-    unsafe { ((REG_BASE + offset) as *const u16).read_volatile() }
+pub fn read_reg16(offset: usize) -> u16 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            ((REG_BASE + offset) as *const u16).read_volatile()
+        }
+    }
 }
 
 /// Writes a 16-bit I/O register.
 #[inline]
-pub unsafe fn write_reg16(offset: usize, value: u16) {
-    unsafe { ((REG_BASE + offset) as *mut u16).write_volatile(value) };
+pub fn write_reg16(offset: usize, value: u16) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            ((REG_BASE + offset) as *mut u16).write_volatile(value)
+        }
+    };
 }
 
 /// `DmaSet(3, src, dest, control)` - source, destination and control, then a
 /// dummy read of the control register, exactly as the macro does.
 #[inline]
-unsafe fn dma3_set(src: u32, dest: u32, control: u32) {
+fn dma3_set(src: u32, dest: u32, control: u32) {
     let regs = (REG_BASE + REG_OFFSET_DMA3) as *mut u32;
     // Every store the transfer may read (stack temporaries included) must
     // have happened before the DMA starts.
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-    unsafe {
-        regs.write_volatile(src);
-        regs.add(1).write_volatile(dest);
-        regs.add(2).write_volatile(control);
-        let _ = regs.add(2).read_volatile();
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.write_volatile(src)
+        };
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(1).write_volatile(dest)
+        };
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(2).write_volatile(control)
+        };
+        let _ = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(2).read_volatile()
+        };
     }
 }
 
 /// `Dma3CopyLarge_(src, dest, size, bit)`
-pub unsafe fn dma3_copy_large(src: *const u8, dest: *mut u8, size: u32, bit32: bool) {
+pub fn dma3_copy_large(src: *const u8, dest: *mut u8, size: u32, bit32: bool) {
     let unit = if bit32 { 4u32 } else { 2 };
     let flags = u32::from(
         DMA_ENABLE
@@ -212,10 +242,14 @@ pub unsafe fn dma3_copy_large(src: *const u8, dest: *mut u8, size: u32, bit32: b
     let mut size = size;
     loop {
         if size as usize <= MAX_DMA_BLOCK_SIZE {
-            unsafe { dma3_set(src, dest, flags | (size / unit)) };
+            {
+                dma3_set(src, dest, flags | (size / unit))
+            };
             return;
         }
-        unsafe { dma3_set(src, dest, flags | (MAX_DMA_BLOCK_SIZE as u32 / unit)) };
+        {
+            dma3_set(src, dest, flags | (MAX_DMA_BLOCK_SIZE as u32 / unit))
+        };
         src += MAX_DMA_BLOCK_SIZE as u32;
         dest += MAX_DMA_BLOCK_SIZE as u32;
         size -= MAX_DMA_BLOCK_SIZE as u32;
@@ -253,10 +287,14 @@ pub unsafe fn dma3_fill_large(value: u32, dest: *mut u8, size: u32, bit32: bool)
     let mut size = size;
     loop {
         if size as usize <= MAX_DMA_BLOCK_SIZE {
-            unsafe { dma3_set(src, dest, flags | (size / unit)) };
+            {
+                dma3_set(src, dest, flags | (size / unit))
+            };
             return;
         }
-        unsafe { dma3_set(src, dest, flags | (MAX_DMA_BLOCK_SIZE as u32 / unit)) };
+        {
+            dma3_set(src, dest, flags | (MAX_DMA_BLOCK_SIZE as u32 / unit))
+        };
         dest += MAX_DMA_BLOCK_SIZE as u32;
         size -= MAX_DMA_BLOCK_SIZE as u32;
     }
@@ -284,6 +322,7 @@ macro_rules! incbin {
 /// an ARM word store to a misaligned address silently writes the aligned
 /// word below, clobbering the neighbouring variable. Every Rust static that
 /// C can see, or that holds pointers or is copied in words, must use this.
+#[derive(Clone, Copy)]
 #[repr(C, align(4))]
 pub struct Align4<T>(pub T);
 
@@ -415,10 +454,11 @@ pub const fn anim_loop(count: u32) -> AnimCmd {
     AnimCmd(0xfffe | count << 16)
 }
 
-pub type SpriteCallback = unsafe fn(*mut u8);
+pub type SpriteCallback = fn(crate::global::Ref<crate::types::Sprite>);
 
 /// `struct SpriteTemplate`, 24 bytes.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct SpriteTemplate {
     pub tile_tag: u16,
     pub palette_tag: u16,
@@ -433,35 +473,32 @@ unsafe impl Sync for SpriteTemplate {}
 
 /// `struct CompressedSpriteSheet`, 8 bytes.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct CompressedSpriteSheet {
     pub data: *const u32,
     pub size: u16,
     pub tag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CompressedSpriteSheet {}
+
 unsafe impl Sync for CompressedSpriteSheet {}
 
 /// `struct CompressedSpritePalette`, 8 bytes.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct CompressedSpritePalette {
     pub data: *const u32,
     pub tag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CompressedSpritePalette {}
+
 unsafe impl Sync for CompressedSpritePalette {}
 
-/// `struct WindowTemplate`, 8 bytes.
-#[repr(C, align(4))]
-#[derive(Clone, Copy, Default)]
-pub struct WindowTemplate {
-    pub bg: u8,
-    pub tilemap_left: u8,
-    pub tilemap_top: u8,
-    pub width: u8,
-    pub height: u8,
-    pub palette_num: u8,
-    pub base_block: u16,
-}
+pub use crate::types::WindowTemplate;
 
 /// `struct BgTemplate`: one word of u16 bitfields. `baseTile` doesn't fit in
 /// the first halfword, so GCC starts it at bit 16.
@@ -494,12 +531,12 @@ impl BgTemplate {
 /// `DUMMY_WIN_TEMPLATE`
 pub const DUMMY_WIN_TEMPLATE: WindowTemplate = WindowTemplate {
     bg: 0xff,
-    tilemap_left: 0,
-    tilemap_top: 0,
+    tilemapLeft: 0,
+    tilemapTop: 0,
     width: 0,
     height: 0,
-    palette_num: 0,
-    base_block: 0,
+    paletteNum: 0,
+    baseBlock: 0,
 };
 
 /// `gMain.state`
@@ -512,41 +549,21 @@ pub const B_BUTTON: u16 = 0x0002;
 
 /// `&gMain.state`
 #[inline]
-pub unsafe fn main_state() -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_STATE_OFFSET)
-    }
+pub fn main_state() -> *mut u8 {
+    crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;))
+        .cast::<u8>()
+        .add(MAIN_STATE_OFFSET)
+        .ptr()
 }
 
 /// `JOY_NEW(mask)`
-#[inline]
-pub unsafe fn joy_new(mask: u16) -> bool {
-    let keys = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_NEW_KEYS_OFFSET)
-            .cast::<u16>()
-            .read_volatile()
-    };
-    keys & mask != 0
+pub fn joy_new(mask: u16) -> bool {
+    crate::gl!(@at crate::agb_main::gMain; .newKeys) & mask != 0
 }
 
 /// `JOY_HELD(mask)`
-#[inline]
-pub unsafe fn joy_held(mask: u16) -> bool {
-    let keys = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::agb_main::gMain;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(MAIN_HELD_KEYS_OFFSET)
-            .cast::<u16>()
-            .read_volatile()
-    };
-    keys & mask != 0
+pub fn joy_held(mask: u16) -> bool {
+    crate::gl!(@at crate::agb_main::gMain; .heldKeys) & mask != 0
 }
 pub const PALETTES_BG: u32 = 0x0000_ffff;
 pub const RGB_WHITE: u16 = 0x7fff;
@@ -569,72 +586,63 @@ pub const SAVE2_POKEDEX_OFFSET: usize = 0x18;
 
 // --------------------------------------------------------------- callbacks
 
-pub type TaskFunc = unsafe fn(u8);
-pub type MainCallback = unsafe fn();
+pub type TaskFunc = fn(u8);
+pub type MainCallback = fn();
 /// `bool8 (*)(void)` field-move setup callbacks.
-pub type FieldCallback = unsafe fn() -> u8;
-pub type MenuFieldCallback = unsafe fn();
+pub type FieldCallback = fn() -> u8;
+pub type MenuFieldCallback = fn();
 
 unsafe extern "C" {}
-/// `CreateTask` with this module's view of its types.
-#[inline]
-pub unsafe fn CreateTask(a0: TaskFunc, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroyTask` with this module's view of its types.
-#[inline]
-pub unsafe fn DestroyTask(a0: u8) {
-    {
-        crate::task::DestroyTask(a0);
-    }
-}
-/// `FuncIsActiveTask` with this module's view of its types.
-#[inline]
-pub unsafe fn FuncIsActiveTask(a0: TaskFunc) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
-}
-/// `FindTaskIdByFunc` with this module's view of its types.
-#[inline]
-pub unsafe fn FindTaskIdByFunc(a0: TaskFunc) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
-}
 /// `GetMonData2` with this module's view of its types.
 #[inline]
-pub unsafe fn GetMonData2(a0: *mut u8, a1: c_int) -> u32 {
-    unsafe { crate::pokemon::GetMonData2(a0 as _, a1) }
+pub fn GetMonData2(a0: *mut u8, a1: c_int) -> u32 {
+    crate::pokemon::GetMonData2(crate::global::cell(a0.cast()), a1)
 }
 /// `GetMonData3` with this module's view of its types.
 #[inline]
 pub unsafe fn GetMonData3(a0: *mut u8, a1: c_int, a2: *mut u8) -> u32 {
-    unsafe { crate::pokemon::GetMonData3(a0 as _, a1, a2 as _) }
+    unsafe {
+        crate::pokemon::GetMonData3(
+            crate::global::cell(a0.cast()),
+            a1,
+            crate::global::Link::new(a2 as _),
+        )
+    }
 }
 /// `SetMonData` with this module's view of its types.
 #[inline]
 pub unsafe fn SetMonData(a0: *mut u8, a1: c_int, a2: *const c_void) {
     unsafe {
-        crate::pokemon::SetMonData(a0 as _, a1, a2 as _);
+        crate::pokemon::SetMonData(crate::global::cell(a0.cast()), a1, {
+            crate::global::Link::new(a2.cast_mut().cast())
+        });
     }
 }
 /// `GetBoxMonData2` with this module's view of its types.
 #[inline]
-pub unsafe fn GetBoxMonData2(a0: *mut u8, a1: c_int) -> u32 {
-    unsafe { crate::box_mon::GetBoxMonData2(a0 as _, a1) }
+pub fn GetBoxMonData2(a0: *mut u8, a1: c_int) -> u32 {
+    crate::box_mon::GetBoxMonData2(crate::global::cell(a0.cast()), a1)
 }
 /// `GetBoxMonData3` with this module's view of its types.
 #[inline]
 pub unsafe fn GetBoxMonData3(a0: *mut u8, a1: c_int, a2: *mut u8) -> u32 {
-    unsafe { crate::box_mon::GetBoxMonData3(a0 as _, a1, a2 as _) }
+    unsafe {
+        crate::box_mon::GetBoxMonData3(
+            crate::global::cell(a0.cast()),
+            a1,
+            crate::global::Link::new(a2 as _),
+        )
+    }
 }
 /// `GetMonNickname` with this module's view of its types.
 #[inline]
 pub unsafe fn GetMonNickname(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::party_menu::GetMonNickname(a0 as _, a1 as _) as *mut u8 }
-}
-/// `PlaySE` with this module's view of its types.
-#[inline]
-pub unsafe fn PlaySE(a0: u16) {
     unsafe {
-        crate::sound::PlaySE(a0);
+        (crate::party_menu::GetMonNickname(
+            crate::global::cell(a0.cast()),
+            crate::global::Link::new(a1 as _),
+        ))
+        .ptr() as *mut u8
     }
 }
 /// `CpuSet` with this module's view of its types.
@@ -660,24 +668,24 @@ pub unsafe fn AddTextPrinterParameterized(
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut u8, u16)>,
+    a6: Option<fn(crate::global::Ref<crate::types::TextPrinterTemplate>, u16)>,
 ) -> u16 {
     unsafe {
         crate::text::AddTextPrinterParameterized(
             a0,
             a1,
-            a2 as _,
+            crate::global::Rom::new(a2 as *const _),
             a3,
             a4,
             a5,
-            core::mem::transmute(a6),
+            a6,
         )
     }
 }
 /// `SetWindowTemplateFields` with this module's view of its types.
 #[inline]
-pub unsafe fn SetWindowTemplateFields(
-    a0: *mut WindowTemplate,
+pub fn SetWindowTemplateFields(
+    a0: &crate::global::Global<WindowTemplate>,
     a1: u8,
     a2: u8,
     a3: u8,
@@ -686,22 +694,17 @@ pub unsafe fn SetWindowTemplateFields(
     a6: u8,
     a7: u16,
 ) {
-    unsafe {
-        crate::menu::SetWindowTemplateFields(a0 as _, a1, a2, a3, a4, a5, a6, a7);
-    }
-}
-/// `DrawStdFrameWithCustomTileAndPalette` with this module's view of its types.
-#[inline]
-pub unsafe fn DrawStdFrameWithCustomTileAndPalette(a0: u8, a1: u8, a2: u16, a3: u8) {
-    unsafe {
-        crate::menu::DrawStdFrameWithCustomTileAndPalette(a0, a1, a2, a3);
-    }
-}
-/// `ClearStdWindowAndFrameToTransparent` with this module's view of its types.
-#[inline]
-pub unsafe fn ClearStdWindowAndFrameToTransparent(a0: u8, a1: u8) {
-    unsafe {
-        crate::menu::ClearStdWindowAndFrameToTransparent(a0, a1);
+    {
+        crate::menu::SetWindowTemplateFields(
+            crate::global::cell(a0.as_ptr().cast()),
+            a1,
+            a2,
+            a3,
+            a4,
+            a5,
+            a6,
+            a7,
+        );
     }
 }
 
@@ -744,7 +747,7 @@ macro_rules! special_var {
         $(
             #[unsafe(no_mangle)]
             #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-            pub static mut $name: u16 = 0;
+            pub static $name: crate::global::Global<u16> = crate::global::Global::new(0);
         )*
     };
 }
@@ -774,205 +777,192 @@ special_var!(
 
 /// Reads OAM attribute word `index` (0-3) of an eight-byte OAM entry.
 #[inline]
-pub unsafe fn oam_attr(oam: *const u8, index: usize) -> u16 {
-    unsafe { oam.add(index * 2).cast::<u16>().read_volatile() }
+pub fn oam_attr(oam: crate::global::View<'_, u8>, index: usize) -> u16 {
+    oam.add(index * 2).cast::<u16>().read_volatile()
 }
 
 #[inline]
-unsafe fn set_oam_field(oam: *mut u8, attr: usize, shift: u32, width: u32, value: u16) {
+fn set_oam_field(
+    oam: crate::global::Loan<'_, u8>,
+    attr: usize,
+    shift: u32,
+    width: u32,
+    value: u16,
+) {
     let mask = ((1u32 << width) - 1) as u16;
-    let slot = unsafe { oam.add(attr * 2).cast::<u16>() };
-    let current = unsafe { slot.read_volatile() };
-    unsafe { slot.write_volatile((current & !(mask << shift)) | ((value & mask) << shift)) };
+    let slot = { oam.add(attr * 2).cast::<u16>() };
+    let current = { slot.read_volatile() };
+    {
+        slot.write_volatile((current & !(mask << shift)) | ((value & mask) << shift))
+    };
 }
 
 /// `oam->y`
 #[inline]
-pub unsafe fn set_oam_y(oam: *mut u8, y: u16) {
-    unsafe { set_oam_field(oam, 0, 0, 8, y) };
+pub fn set_oam_y(oam: crate::global::Loan<'_, u8>, y: u16) {
+    {
+        set_oam_field(oam, 0, 0, 8, y)
+    };
 }
 
 /// `oam->shape`
 #[inline]
-pub unsafe fn oam_shape(oam: *const u8) -> u8 {
-    (unsafe { oam_attr(oam, 0) } >> 14) as u8
+pub fn oam_shape(oam: crate::global::View<'_, u8>) -> u8 {
+    ({ oam_attr(oam, 0) } >> 14) as u8
 }
 
 /// `oam->x`
 #[inline]
-pub unsafe fn set_oam_x(oam: *mut u8, x: u16) {
-    unsafe { set_oam_field(oam, 1, 0, 9, x) };
+pub fn set_oam_x(oam: crate::global::Loan<'_, u8>, x: u16) {
+    {
+        set_oam_field(oam, 1, 0, 9, x)
+    };
 }
 
 /// `oam->size`
 #[inline]
-pub unsafe fn oam_size(oam: *const u8) -> u8 {
-    (unsafe { oam_attr(oam, 1) } >> 14) as u8
+pub fn oam_size(oam: crate::global::View<'_, u8>) -> u8 {
+    ({ oam_attr(oam, 1) } >> 14) as u8
 }
 
 /// `oam->tileNum`
 #[inline]
-pub unsafe fn set_oam_tile_num(oam: *mut u8, tile_num: u16) {
-    unsafe { set_oam_field(oam, 2, 0, 10, tile_num) };
+pub fn set_oam_tile_num(oam: crate::global::Loan<'_, u8>, tile_num: u16) {
+    {
+        set_oam_field(oam, 2, 0, 10, tile_num)
+    };
 }
 
 /// `oam->priority`
 #[inline]
-pub unsafe fn set_oam_priority(oam: *mut u8, priority: u8) {
-    unsafe { set_oam_field(oam, 2, 10, 2, u16::from(priority)) };
+pub fn set_oam_priority(oam: crate::global::Loan<'_, u8>, priority: u8) {
+    {
+        set_oam_field(oam, 2, 10, 2, u16::from(priority))
+    };
 }
 
 /// `oam->paletteNum`
 #[inline]
-pub unsafe fn set_oam_palette_num(oam: *mut u8, palette_num: u8) {
-    unsafe { set_oam_field(oam, 2, 12, 4, u16::from(palette_num)) };
+pub fn set_oam_palette_num(oam: crate::global::Loan<'_, u8>, palette_num: u8) {
+    {
+        set_oam_field(oam, 2, 12, 4, u16::from(palette_num))
+    };
 }
 
 /// `&gTasks[taskId]`
 #[inline]
-pub unsafe fn task(task_id: u8) -> *mut u8 {
-    unsafe {
-        (&raw mut (*gTasks.as_ptr()))
-            .cast::<u8>()
-            .add(task_id as usize * TASK_SIZE)
-    }
+pub fn task(task_id: u8) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&gTasks))
+        .cast::<u8>()
+        .add(task_id as usize * TASK_SIZE)
 }
 
 /// `&gTasks[taskId].data[index]`
 #[inline]
-pub unsafe fn task_data_ptr(task_id: u8, index: usize) -> *mut i16 {
-    unsafe {
+pub fn task_data_ptr(task_id: u8, index: usize) -> crate::global::Link<i16> {
+    {
         task(task_id)
             .add(TASK_DATA_OFFSET + index * 2)
             .cast::<i16>()
     }
 }
 
-#[inline]
-pub unsafe fn task_data(task_id: u8, index: usize) -> i16 {
-    unsafe { task_data_ptr(task_id, index).read() }
+pub fn task_data(task_id: u8, index: usize) -> i16 {
+    crate::gl!(gTasks[task_id].data[index])
 }
 
-#[inline]
-pub unsafe fn set_task_data(task_id: u8, index: usize, value: i16) {
-    unsafe { task_data_ptr(task_id, index).write(value) };
+pub fn set_task_data(task_id: u8, index: usize, value: i16) {
+    crate::gl!(gTasks[task_id].data[index] = value);
 }
 
 /// `gTasks[taskId].func = func`
-#[inline]
-pub unsafe fn set_task_func(task_id: u8, func: TaskFunc) {
-    unsafe { task(task_id).cast::<TaskFunc>().write(func) };
+pub fn set_task_func(task_id: u8, func: TaskFunc) {
+    crate::gl!(gTasks[task_id].func = Some(func));
 }
 
 /// Field moves stash a callback in `data[8]`/`data[9]`, high half first.
 /// The order is load-bearing; the original code is not symmetric with any
 /// generic 32-bit task argument helper.
 #[inline]
-pub unsafe fn set_field_move_callback(task_id: u8, callback: MenuFieldCallback) {
+pub fn set_field_move_callback(task_id: u8, callback: MenuFieldCallback) {
     let address = callback as usize as u32;
-    unsafe { set_task_data(task_id, 8, (address >> 16) as i16) };
-    unsafe { set_task_data(task_id, 9, address as i16) };
+    {
+        set_task_data(task_id, 8, (address >> 16) as i16)
+    };
+    {
+        set_task_data(task_id, 9, address as i16)
+    };
 }
 
 /// `&gPlayerParty[index]`
 #[inline]
-pub unsafe fn party_mon(index: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(index * POKEMON_SIZE)
-    }
+pub fn party_mon(index: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
+        .cast::<u8>()
+        .add(index * POKEMON_SIZE)
 }
 
 /// `&gObjectEvents[index]`
 #[inline]
-pub unsafe fn object_event(index: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::field_player_avatar::gObjectEvents;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(index * OBJECT_EVENT_SIZE)
-    }
+pub fn object_event(index: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::field_player_avatar::gObjectEvents;))
+        .cast::<u8>()
+        .add(index * OBJECT_EVENT_SIZE)
 }
 
 /// `gObjectEvents[index].singleMovementActive`
-#[inline]
-pub unsafe fn object_event_single_movement_active(index: usize) -> bool {
-    unsafe { object_event(index).read_volatile() & OBJECT_EVENT_SINGLE_MOVEMENT_BIT != 0 }
+pub fn object_event_single_movement_active(index: usize) -> bool {
+    crate::gl!(@at crate::field_player_avatar::gObjectEvents; [index].singleMovementActive()) != 0
 }
 
 /// `gObjectEvents[index].active`
-#[inline]
-pub unsafe fn object_event_active(index: usize) -> bool {
-    unsafe { object_event(index).read_volatile() & OBJECT_EVENT_ACTIVE_BIT != 0 }
+pub fn object_event_active(index: usize) -> bool {
+    crate::gl!(@at crate::field_player_avatar::gObjectEvents; [index].active()) != 0
 }
 
 /// `&gSprites[index]`
 #[inline]
-pub unsafe fn sprite(index: usize) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSprites))
-            .cast::<u8>()
-            .add(index * SPRITE_SIZE)
-    }
+pub fn sprite(index: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&gSprites))
+        .cast::<u8>()
+        .add(index * SPRITE_SIZE)
 }
 
 /// `sprite->data[index]`
 #[inline]
-pub unsafe fn sprite_data(sprite: *mut u8, index: usize) -> *mut i16 {
-    unsafe { sprite.add(SPRITE_DATA_OFFSET + index * 2).cast() }
+pub fn sprite_data(sprite: crate::global::Link<u8>, index: usize) -> crate::global::Link<i16> {
+    sprite.add(SPRITE_DATA_OFFSET + index * 2).cast()
 }
 
 /// `sprite->animEnded`
 #[inline]
-pub unsafe fn sprite_anim_ended(sprite: *mut u8) -> bool {
-    let flags = unsafe { sprite.add(SPRITE_FLAGS1_BYTE).read() };
+pub fn sprite_anim_ended(sprite: crate::global::Loan<'_, u8>) -> bool {
+    let flags = { sprite.add(SPRITE_FLAGS1_BYTE).read() };
     flags & SPRITE_ANIM_ENDED_BIT != 0
 }
 
 /// `sprite->callback = callback`
 #[inline]
-pub unsafe fn set_sprite_callback(sprite: *mut u8, callback: SpriteCallback) {
-    unsafe {
-        sprite
-            .add(SPRITE_CALLBACK_OFFSET)
-            .cast::<SpriteCallback>()
-            .write(callback)
-    };
+pub fn set_sprite_callback(sprite: crate::global::Loan<'_, u8>, callback: SpriteCallback) {
+    sprite
+        .add(SPRITE_CALLBACK_OFFSET)
+        .cast::<SpriteCallback>()
+        .write(callback);
 }
 
 /// `gSprites[index].oam.paletteNum`
-#[inline]
-pub unsafe fn sprite_palette_num(index: usize) -> u8 {
-    unsafe { sprite(index).add(SPRITE_OAM_PALETTE_BYTE).read_volatile() >> 4 }
+pub fn sprite_palette_num(index: usize) -> u8 {
+    crate::gl!(gSprites[index].oam.paletteNum()) as u8
 }
 
 /// `gPaletteFade.active`
-#[inline]
-pub unsafe fn palette_fade_active() -> bool {
-    unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::palette::gPaletteFade;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(PALETTE_FADE_ACTIVE_OFFSET)
-            .read_volatile()
-            & PALETTE_FADE_ACTIVE_BIT
-            != 0
-    }
+pub fn palette_fade_active() -> bool {
+    crate::gl!(@at crate::palette::gPaletteFade; .active()) != 0
 }
 
 /// `gPlayerAvatar.tileTransitionState`
-#[inline]
-pub unsafe fn player_avatar_tile_transition_state() -> u8 {
-    unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::field_player_avatar::gPlayerAvatar;)
-            .cast_const())
-        .cast::<u8>()
-        .cast_mut()))
-            .add(PLAYER_AVATAR_TILE_TRANSITION_OFFSET)
-            .read_volatile()
-    }
+pub fn player_avatar_tile_transition_state() -> u8 {
+    crate::gl!(@at crate::field_player_avatar::gPlayerAvatar; .tileTransitionState)
 }
 
 #[cfg(test)]
@@ -1006,28 +996,30 @@ mod tests {
         assert_eq!(core::mem::size_of::<OamData>(), 8);
         assert_eq!(core::mem::size_of::<AnimCmd>(), 4);
         assert_eq!(core::mem::size_of::<WindowTemplate>(), 8);
-        assert_eq!(core::mem::offset_of!(WindowTemplate, base_block), 6);
+        assert_eq!(core::mem::offset_of!(WindowTemplate, baseBlock), 6);
         assert_eq!(ANIMCMD_END.0, 0x0000_ffff);
     }
 
     #[test]
     fn oam_field_writes_land_on_the_documented_bits() {
         let mut oam = [0u8; 8];
-        let p = oam.as_mut_ptr();
-        unsafe {
-            set_oam_y(p, 0xff);
-            set_oam_x(p, 0x1ff);
-            set_oam_tile_num(p, 0x3ff);
-            set_oam_priority(p, 3);
-            set_oam_palette_num(p, 0xf);
-        }
+        // SAFETY: a local, used only in this function.
+        let p = crate::global::Loan::items(&mut oam);
+        set_oam_y(p, 0xff);
+        set_oam_x(p, 0x1ff);
+        set_oam_tile_num(p, 0x3ff);
+        set_oam_priority(p, 3);
+        set_oam_palette_num(p, 0xf);
+
         assert_eq!(u16::from_le_bytes([oam[0], oam[1]]), 0x00ff);
         assert_eq!(u16::from_le_bytes([oam[2], oam[3]]), 0x01ff);
         assert_eq!(u16::from_le_bytes([oam[4], oam[5]]), 0xffff);
         assert_eq!(u16::from_le_bytes([oam[6], oam[7]]), 0x0000);
 
         // Writing a field again must not disturb its neighbours.
-        unsafe { set_oam_priority(p, 0) };
+        {
+            set_oam_priority(crate::global::Loan::items(&mut oam), 0)
+        };
         assert_eq!(u16::from_le_bytes([oam[4], oam[5]]), 0xf3ff);
     }
 
@@ -1035,9 +1027,10 @@ mod tests {
     fn oam_shape_and_size_read_the_money_label_entry() {
         // 32x16: shape 1 (horizontal), size 2.
         let oam = OamData([0x00, 0x40, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00]);
-        let p = oam.0.as_ptr();
-        assert_eq!(unsafe { oam_shape(p) }, 1);
-        assert_eq!(unsafe { oam_size(p) }, 2);
+        // SAFETY: a local, used only in this function.
+        let p = oam.0;
+        assert_eq!(unsafe { oam_shape(crate::global::Rom::new(p.as_ptr())) }, 1);
+        assert_eq!(unsafe { oam_size(crate::global::Rom::new(p.as_ptr())) }, 2);
     }
 
     #[test]

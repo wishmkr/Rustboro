@@ -22,6 +22,9 @@ pub struct BattleMsgData {
     pub textBuffs: CArray<CArray<u8, 16>, 3>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleMsgData {}
+
 unsafe impl Sync for BattleMsgData {}
 
 #[cfg(target_arch = "arm")]

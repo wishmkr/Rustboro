@@ -1,7 +1,8 @@
 use crate::ffi::{
     ConvertInternationalString, FONT_NORMAL, StringCopy, StringLength, StripExtCtrlCodes, gWindows,
 };
-use core::ffi::{c_int, c_void};
+use crate::script_menu::ConvertPixelWidthToTileWidth;
+use core::ffi::c_int;
 
 const EOS: u8 = 0xff;
 const CHAR_SPACE: u8 = 0x00;
@@ -41,28 +42,31 @@ const CPU_FAST_SET_SRC_FIXED: u32 = 0x0100_0000;
 
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *const u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
-}
-/// `ConvertPixelWidthToTileWidth` with this module's view of its types.
-#[inline]
-unsafe fn ConvertPixelWidthToTileWidth(a0: c_int) -> c_int {
-    unsafe { crate::script_menu::ConvertPixelWidthToTileWidth(a0) }
+fn GetStringWidth(a0: u8, a1: crate::global::View<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1 as _, a2)
 }
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *const c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 
 /// `CpuFastFill8(value, dest, size)`
-unsafe fn cpu_fast_fill8(value: u8, dest: *mut u8, size: usize) {
+fn cpu_fast_fill8(value: u8, dest: crate::global::Loan<'_, u8>, size: usize) {
     let temp = u32::from_ne_bytes([value; 4]);
-    unsafe {
+    {
         CpuFastSet(
-            (&raw const temp).cast(),
+            {
+                {
+                    /* SAFETY: a local, which `unsafe` doesn't keep. */
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new((&raw const temp).cast_mut().cast())
+                    }
+                }
+            },
             dest.cast(),
             CPU_FAST_SET_SRC_FIXED | (size as u32 / 4 & 0x1f_ffff),
         )
@@ -70,13 +74,13 @@ unsafe fn cpu_fast_fill8(value: u8, dest: *mut u8, size: usize) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetStringWidthDifference(
+pub fn GetStringWidthDifference(
     font_id: c_int,
-    string: *const u8,
+    string: crate::global::View<'_, u8>,
     total_width: c_int,
     letter_spacing: c_int,
 ) -> c_int {
-    let string_width = unsafe { GetStringWidth(font_id as u8, string, letter_spacing as i16) };
+    let string_width = { GetStringWidth(font_id as u8, string, letter_spacing as i16) };
     if total_width > string_width {
         total_width - string_width
     } else {
@@ -85,99 +89,130 @@ pub unsafe fn GetStringWidthDifference(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetStringCenterAlignXOffsetWithLetterSpacing(
+pub fn GetStringCenterAlignXOffsetWithLetterSpacing(
     font_id: c_int,
-    string: *const u8,
+    string: crate::global::View<'_, u8>,
     total_width: c_int,
     letter_spacing: c_int,
 ) -> c_int {
-    let difference =
-        unsafe { GetStringWidthDifference(font_id, string, total_width, letter_spacing) };
+    let difference = { GetStringWidthDifference(font_id, string, total_width, letter_spacing) };
     difference / 2
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetStringCenterAlignXOffset(
+pub fn GetStringCenterAlignXOffset(
     font_id: c_int,
-    string: *const u8,
+    string: crate::global::View<'_, u8>,
     total_width: c_int,
 ) -> c_int {
-    unsafe { GetStringCenterAlignXOffsetWithLetterSpacing(font_id, string, total_width, 0) }
+    GetStringCenterAlignXOffsetWithLetterSpacing(font_id, string, total_width, 0)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetStringRightAlignXOffset(
+pub fn GetStringRightAlignXOffset(
     font_id: c_int,
-    string: *const u8,
+    string: crate::global::View<'_, u8>,
     total_width: c_int,
 ) -> c_int {
-    unsafe { GetStringWidthDifference(font_id, string, total_width, 0) }
+    GetStringWidthDifference(font_id, string, total_width, 0)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetMaxWidthInMenuTable(actions: *const u8, num_actions: c_int) -> c_int {
+pub fn GetMaxWidthInMenuTable(actions: crate::global::View<'_, u8>, num_actions: c_int) -> c_int {
     let mut max_width = 0i32;
     let mut index = 0isize;
     while index < num_actions as isize {
-        let text = unsafe {
+        let text = {
             actions
                 .offset(index * MENU_ACTION_SIZE as isize)
-                .cast::<*const u8>()
+                .cast::<crate::global::Rom<u8>>()
                 .read()
         };
-        let width = unsafe { GetStringWidth(FONT_NORMAL, text, 0) };
+        let width = {
+            GetStringWidth(
+                FONT_NORMAL,
+                {
+                    /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
+                    text
+                },
+                0,
+            )
+        };
         if width > max_width {
             max_width = width;
         }
         index += 1;
     }
 
-    unsafe { ConvertPixelWidthToTileWidth(max_width) }
+    ConvertPixelWidthToTileWidth(max_width)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetMaxWidthInSubsetOfMenuTable(
-    actions: *const u8,
-    action_ids: *const u8,
+pub fn GetMaxWidthInSubsetOfMenuTable(
+    actions: crate::global::View<'_, u8>,
+    action_ids: crate::global::View<'_, u8>,
     num_actions: c_int,
 ) -> c_int {
     let mut max_width = 0i32;
     let mut index = 0isize;
     while index < num_actions as isize {
-        let action_id = unsafe { action_ids.offset(index).read() } as isize;
-        let text = unsafe {
+        let action_id = { action_ids.offset(index).get() } as isize;
+        let text = {
             actions
                 .offset(action_id * MENU_ACTION_SIZE as isize)
-                .cast::<*const u8>()
+                .cast::<crate::global::Rom<u8>>()
                 .read()
         };
-        let width = unsafe { GetStringWidth(FONT_NORMAL, text, 0) };
+        let width = {
+            GetStringWidth(
+                FONT_NORMAL,
+                {
+                    /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
+                    text
+                },
+                0,
+            )
+        };
         if width > max_width {
             max_width = width;
         }
         index += 1;
     }
 
-    unsafe { ConvertPixelWidthToTileWidth(max_width) }
+    ConvertPixelWidthToTileWidth(max_width)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Intl_GetListMenuWidth(list_menu: *const u8) -> c_int {
-    let items = unsafe { list_menu.add(LIST_MENU_ITEMS).cast::<*const u8>().read() };
-    let total_items = unsafe { list_menu.add(LIST_MENU_TOTAL_ITEMS).cast::<u16>().read() };
-    let font_id = unsafe { list_menu.add(LIST_MENU_FONT_ID).read() } & LIST_MENU_FONT_ID_MASK;
-    let item_x = unsafe { list_menu.add(LIST_MENU_ITEM_X).read() };
+pub fn Intl_GetListMenuWidth(list_menu: crate::global::View<'_, u8>) -> c_int {
+    let items = {
+        list_menu
+            .at(LIST_MENU_ITEMS)
+            .cast::<crate::global::Rom<u8>>()
+            .read()
+    };
+    let total_items = { list_menu.at(LIST_MENU_TOTAL_ITEMS).cast::<u16>().get() };
+    let font_id = { list_menu.at(LIST_MENU_FONT_ID).get() } & LIST_MENU_FONT_ID_MASK;
+    let item_x = { list_menu.at(LIST_MENU_ITEM_X).get() };
 
     let mut max_width = 0i32;
     let mut index = 0usize;
     while index < total_items as usize {
-        let name = unsafe {
+        let name = {
             items
                 .add(index * LIST_MENU_ITEM_SIZE)
-                .cast::<*const u8>()
+                .cast::<crate::global::Rom<u8>>()
                 .read()
         };
-        let width = unsafe { GetStringWidth(font_id, name, 0) };
+        let width = {
+            GetStringWidth(
+                font_id,
+                {
+                    /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
+                    name
+                },
+                0,
+            )
+        };
         if width > max_width {
             max_width = width;
         }
@@ -189,144 +224,219 @@ pub unsafe fn Intl_GetListMenuWidth(list_menu: *const u8) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyMonCategoryText(dex_num: c_int, dest: *mut u8) {
-    let category_name = unsafe {
-        (&raw const (*(&raw const crate::data::pokedex::gPokedexEntries).cast::<u8>()))
-            .add(dex_num as usize * POKEDEX_ENTRY_SIZE)
+pub fn CopyMonCategoryText(dex_num: c_int, dest: crate::global::Loan<'_, u8>) {
+    let category_name = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (&raw const (*crate::c::view::<u8, _>(&crate::data::pokedex::gPokedexEntries)))
+                .add(dex_num as usize * POKEDEX_ENTRY_SIZE)
+        }
     };
-    let string = unsafe { StringCopy(dest, category_name) };
-    unsafe { string.write(CHAR_SPACE) };
-    let _ = unsafe {
+    let mut string = {
+        StringCopy(dest, unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(category_name)
+        })
+    };
+    {
+        *string = CHAR_SPACE
+    };
+    let _ = {
         StringCopy(
-            string.add(1),
-            &raw const (*(&raw const crate::data::strings::gText_Pokemon).cast::<u8>()),
+            string.at(1),
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_Pokemon,
+            )),
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetStringClearToWidth(
-    dest: *mut u8,
+pub fn GetStringClearToWidth<'a>(
+    dest: crate::global::Loan<'a, u8>,
     font_id: c_int,
-    string: *const u8,
+    string: crate::global::Rom<u8>,
     total_string_width: c_int,
-) -> *mut u8 {
+) -> crate::global::Loan<'a, u8> {
     let (mut buffer, width) = if string.is_null() {
         (dest, 0)
     } else {
-        (unsafe { StringCopy(dest, string) }, unsafe {
+        ({ StringCopy(dest, string) }, {
             GetStringWidth(font_id as u8, string, 0)
         })
     };
 
     let clear_width = total_string_width - width;
     if clear_width > 0 {
-        unsafe { buffer.write(EXT_CTRL_CODE_BEGIN) };
-        buffer = unsafe { buffer.add(1) };
-        unsafe { buffer.write(EXT_CTRL_CODE_CLEAR) };
-        buffer = unsafe { buffer.add(1) };
-        unsafe { buffer.write(clear_width as u8) };
-        buffer = unsafe { buffer.add(1) };
-        unsafe { buffer.write(EOS) };
+        {
+            buffer.write(EXT_CTRL_CODE_BEGIN)
+        };
+        buffer = buffer.add(1);
+        {
+            buffer.write(EXT_CTRL_CODE_CLEAR)
+        };
+        buffer = buffer.add(1);
+        {
+            buffer.write(clear_width as u8)
+        };
+        buffer = buffer.add(1);
+        {
+            buffer.write(EOS)
+        };
     }
 
     buffer
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PadNameString(dest: *mut u8, pad_char: u8) {
-    unsafe { StripExtCtrlCodes(dest) };
-    let mut length = unsafe { StringLength(dest) };
+pub fn PadNameString(dest: crate::global::Loan<'_, u8>, pad_char: u8) {
+    {
+        StripExtCtrlCodes(dest)
+    };
+    let mut length = { StringLength(dest.rom()) };
 
     if pad_char == EXT_CTRL_CODE_BEGIN {
         // Padding with control codes takes two bytes at a time.
         while length < PLAYER_NAME_LENGTH - 1 {
-            unsafe { dest.add(length as usize).write(EXT_CTRL_CODE_BEGIN) };
-            unsafe {
-                dest.add(length as usize + 1)
-                    .write(EXT_CTRL_CODE_RESET_FONT)
+            {
+                *dest.at(length as usize) = EXT_CTRL_CODE_BEGIN
+            };
+            {
+                *dest.at(length as usize + 1) = EXT_CTRL_CODE_RESET_FONT
             };
             length += 2;
         }
     } else {
         while length < PLAYER_NAME_LENGTH - 1 {
-            unsafe { dest.add(length as usize).write(pad_char) };
+            {
+                *dest.at(length as usize) = pad_char
+            };
             length += 1;
         }
     }
 
-    unsafe { dest.add(length as usize).write(EOS) };
+    {
+        *dest.at(length as usize) = EOS
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertInternationalPlayerName(string: *mut u8) {
-    if unsafe { StringLength(string) } < PLAYER_NAME_LENGTH - 1 {
-        unsafe { ConvertInternationalString(string, LANGUAGE_JAPANESE as u8) };
+pub fn ConvertInternationalPlayerName(string: crate::global::Loan<'_, u8>) {
+    if { StringLength(string.rom()) } < PLAYER_NAME_LENGTH - 1 {
+        {
+            ConvertInternationalString(string, LANGUAGE_JAPANESE as u8)
+        };
     } else {
-        unsafe { StripExtCtrlCodes(string) };
+        {
+            StripExtCtrlCodes(string)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertInternationalPlayerNameStripChar(string: *mut u8, remove_char: u8) {
-    if unsafe { StringLength(string) } < PLAYER_NAME_LENGTH - 1 {
-        unsafe { ConvertInternationalString(string, LANGUAGE_JAPANESE as u8) };
+pub fn ConvertInternationalPlayerNameStripChar(
+    string: crate::global::Loan<'_, u8>,
+    remove_char: u8,
+) {
+    if { StringLength(string.rom()) } < PLAYER_NAME_LENGTH - 1 {
+        {
+            ConvertInternationalString(string, LANGUAGE_JAPANESE as u8)
+        };
     } else if remove_char == EXT_CTRL_CODE_BEGIN {
-        unsafe { StripExtCtrlCodes(string) };
+        {
+            StripExtCtrlCodes(string)
+        };
     } else {
+        let string = string.ptr();
         let mut buffer = string;
-        while unsafe { buffer.add(1).read() } != EOS {
-            buffer = unsafe { buffer.add(1) };
+        while {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                buffer.add(1).read()
+            }
+        } != EOS
+        {
+            buffer = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    buffer.add(1)
+                }
+            };
         }
 
-        while buffer >= string && unsafe { buffer.read() } == remove_char {
-            unsafe { buffer.write(EOS) };
-            buffer = unsafe { buffer.sub(1) };
+        while buffer >= string && {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                buffer.read()
+            }
+        } == remove_char
+        {
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    buffer.write(EOS)
+                }
+            };
+            buffer = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    buffer.sub(1)
+                }
+            };
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertInternationalContestantName(string: *mut u8) {
+pub fn ConvertInternationalContestantName(string: crate::global::Loan<'_, u8>) {
     let mut cursor = string;
-    let first = unsafe { cursor.read() };
-    cursor = unsafe { cursor.add(1) };
-    let second = unsafe { cursor.read() };
-    cursor = unsafe { cursor.add(1) };
+    let first = { cursor.read() };
+    cursor = cursor.add(1);
+    let second = { cursor.read() };
+    cursor = cursor.add(1);
 
     if first != EXT_CTRL_CODE_BEGIN || second != EXT_CTRL_CODE_JPN {
         return;
     }
 
-    while unsafe { cursor.read() } != EOS {
-        if unsafe { cursor.read() } == EXT_CTRL_CODE_BEGIN
-            && unsafe { cursor.add(1).read() } == EXT_CTRL_CODE_ENG
+    while { cursor.read() } != EOS {
+        if { cursor.read() } == EXT_CTRL_CODE_BEGIN && { cursor.add(1).read() } == EXT_CTRL_CODE_ENG
         {
             return;
         }
-        cursor = unsafe { cursor.add(1) };
+        cursor = cursor.add(1);
     }
 
-    unsafe { cursor.write(EXT_CTRL_CODE_BEGIN) };
-    cursor = unsafe { cursor.add(1) };
-    unsafe { cursor.write(EXT_CTRL_CODE_ENG) };
-    cursor = unsafe { cursor.add(1) };
-    unsafe { cursor.write(EOS) };
+    {
+        cursor.write(EXT_CTRL_CODE_BEGIN)
+    };
+    cursor = cursor.add(1);
+    {
+        cursor.write(EXT_CTRL_CODE_ENG)
+    };
+    cursor = cursor.add(1);
+    {
+        cursor.write(EOS)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TVShowConvertInternationalString(dest: *mut u8, src: *const u8, language: c_int) {
-    let _ = unsafe { StringCopy(dest, src) };
-    unsafe { ConvertInternationalString(dest, language as u8) };
+pub fn TVShowConvertInternationalString(
+    dest: crate::global::Loan<'_, u8>,
+    src: crate::global::View<'_, u8>,
+    language: c_int,
+) {
+    let _ = { StringCopy(dest, src) };
+    {
+        ConvertInternationalString(dest, language as u8)
+    };
 }
 
 /// Latin languages cannot be told apart from a string alone, so this defaults
 /// to English exactly as every release of the game does.
 #[unsafe(no_mangle)]
-pub unsafe fn GetNicknameLanguage(string: *mut u8) -> c_int {
-    if unsafe { string.read() } == EXT_CTRL_CODE_BEGIN
-        && unsafe { string.add(1).read() } == EXT_CTRL_CODE_JPN
-    {
+pub fn GetNicknameLanguage(string: crate::global::Loan<'_, u8>) -> c_int {
+    if { *string } == EXT_CTRL_CODE_BEGIN && { *string.at(1) } == EXT_CTRL_CODE_JPN {
         LANGUAGE_JAPANESE
     } else {
         LANGUAGE_ENGLISH
@@ -336,31 +446,38 @@ pub unsafe fn GetNicknameLanguage(string: *mut u8) -> c_int {
 /// Used by Pokenav's Match Call to erase the previous trainer's flavor text
 /// when switching between their info pages.
 #[unsafe(no_mangle)]
-pub unsafe fn FillWindowTilesByRow(
+pub fn FillWindowTilesByRow(
     window_id: c_int,
     column_start: c_int,
     row_start: c_int,
     num_fill_tiles: c_int,
     num_rows: c_int,
 ) {
-    let window = unsafe {
-        (crate::gl!(&raw gWindows))
+    let window = {
+        crate::global::Loan::to(crate::gl!(&gWindows))
             .cast::<u8>()
             .add(window_id as usize * WINDOW_STRIDE)
     };
-    let width = unsafe { window.add(WINDOW_WIDTH_OFFSET).read_volatile() };
-    let tile_data = unsafe { window.add(WINDOW_TILE_DATA_OFFSET).cast::<*mut u8>().read() };
+    let width = { window.add(WINDOW_WIDTH_OFFSET).read_volatile() };
+    let tile_data = {
+        window
+            .add(WINDOW_TILE_DATA_OFFSET)
+            .cast::<crate::global::Link<u8>>()
+            .read()
+    };
 
     let fill_size = num_fill_tiles as usize * TILE_SIZE_4BPP;
     let window_row_size = width as usize * TILE_SIZE_4BPP;
-    let mut cursor = unsafe {
+    let mut cursor = {
         tile_data.add(row_start as usize * window_row_size + column_start as usize * TILE_SIZE_4BPP)
     };
 
     let mut remaining = num_rows;
     while remaining > 0 {
-        unsafe { cpu_fast_fill8(0x11, cursor, fill_size) };
-        cursor = unsafe { cursor.add(window_row_size) };
+        {
+            cpu_fast_fill8(0x11, cursor, fill_size)
+        };
+        cursor = cursor.add(window_row_size);
         remaining -= 1;
     }
 }

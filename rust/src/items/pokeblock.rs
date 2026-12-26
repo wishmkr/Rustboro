@@ -16,11 +16,15 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_controller_player::CB2_SetUpReshowBattleScreenAfterMenu2;
 use crate::battle_main::gBattleTextBuff1;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{FillBgTilemapBufferRect_Palette0, ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -35,7 +39,6 @@ use crate::list_menu::{
     ListMenuGetScrollAndRow, ListMenuInit, RemoveScrollIndicatorArrowPair,
     gMultiuseListMenuTemplate,
 };
-use crate::load_save::gSaveBlock1Ptr;
 use crate::menu::{
     AddTextPrinterParameterized4, ClearDialogWindowAndFrameToTransparent,
     ClearScheduledBgCopiesToVram, ClearStdWindowAndFrameToTransparent,
@@ -59,6 +62,9 @@ use crate::pokemon::{GetNature, gEnemyParty};
 use crate::safari_zone::SafariZoneActivatePokeblockFeeder;
 use crate::scanline_effect::ScanlineEffect_Stop;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, LoadOam,
@@ -72,110 +78,90 @@ use crate::text_window::{LoadMessageBoxGfx, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::use_pokeblock::ChooseMonToGivePokeblock;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBufferRect` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect(a0: u8, a1: *mut c_void, a2: u8, a3: u8, a4: u8, a5: u8) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect(a0, a1 as _, a2, a3, a4, a5);
+fn CopyToBgTilemapBufferRect(
+    a0: u8,
+    a1: crate::global::Loan<'_, u8>,
+    a2: u8,
+    a3: u8,
+    a4: u8,
+    a5: u8,
+) {
+    {
+        crate::bg::CopyToBgTilemapBufferRect(a0, a1.rom().cast(), a2, a3, a4, a5);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressWram` with this module's view of its types.
 #[inline]
-fn LZDecompressWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressWram(a0 as _, a1 as _);
-    }
+fn LZDecompressWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressWram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sState: usize = 0;
@@ -187,10 +173,13 @@ const sTimer: usize = 1;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PokeblockSavedData {
-    pub callback: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
     pub selectedRow: u16,
     pub scrollOffset: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokeblockSavedData {}
 
 unsafe impl Sync for PokeblockSavedData {}
 
@@ -199,8 +188,8 @@ unsafe impl Sync for PokeblockSavedData {}
 #[derive(Clone, Copy)]
 pub struct PokeblockMenuStruct {
     pub tilemap: CArray<u8, 2048>,
-    pub callbackOnUse: Option<unsafe fn()>,
-    pub pokeblockActionIds: *mut u8,
+    pub callbackOnUse: Option<fn()>,
+    pub pokeblockActionIds: crate::global::Link<u8>,
     pub numActions: u8,
     pub caseId: u8,
     pub itemsNo: u8,
@@ -214,6 +203,9 @@ pub struct PokeblockMenuStruct {
     pub gfxState: i16,
     pub unused: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokeblockMenuStruct {}
 
 unsafe impl Sync for PokeblockMenuStruct {}
 
@@ -267,7 +259,7 @@ static gPokeblockCase_SpriteSheet: Table<CompressedSpriteSheet> =
     Table((&raw const crate::data::pokeblock::gPokeblockCase_SpriteSheet).cast());
 static gPokeblockFlavorCompatibilityTable: Table<CArray<i8, 125>> =
     Table((&raw const crate::data::pokeblock::gPokeblockFlavorCompatibilityTable).cast());
-static gPokeblockNames: Table<CArray<*mut u8, 15>> =
+pub(crate) static gPokeblockNames: Table<CArray<crate::global::Link<u8>, 15>> =
     Table((&raw const crate::data::pokeblock::gPokeblockNames).cast());
 static sActionsInBattle: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::pokeblock::sActionsInBattle).cast());
@@ -277,7 +269,7 @@ static sActionsOnPokeblockFeeder: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::pokeblock::sActionsOnPokeblockFeeder).cast());
 static sActionsWhenGivingToLady: Table<CArray<u8, 2>> =
     Table((&raw const crate::data::pokeblock::sActionsWhenGivingToLady).cast());
-static sAffineAnims_PokeblockCaseShake: Table<CArray<*mut AffineAnimCmd, 1>> =
+static sAffineAnims_PokeblockCaseShake: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
     Table((&raw const crate::data::pokeblock::sAffineAnims_PokeblockCaseShake).cast());
 static sBgTemplatesForPokeblockMenu: Table<CArray<BgTemplate, 3>> =
     Table((&raw const crate::data::pokeblock::sBgTemplatesForPokeblockMenu).cast());
@@ -300,81 +292,85 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 12>> =
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedPokeblockData: crate::global::Global<PokeblockSavedData> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokeblockMenu: crate::global::Global<*mut PokeblockMenuStruct> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokeblockMenu: crate::global::Slot<PokeblockMenuStruct> =
+    crate::global::Slot::new();
 
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `GetItemName` with this module's view of its types.
 #[inline]
-unsafe fn GetItemName(a0: u16) -> *mut u8 {
-    crate::item::GetItemName(a0) as *mut u8
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetItemName(a0: u16) -> crate::global::Link<u8> {
+    // SAFETY: a table in ROM.
+    crate::item::GetItemName(a0).link().cast()
 }
 
-pub unsafe fn OpenPokeblockCase(caseId: u8, callback: Option<unsafe fn()>) {
-    crate::gl!(sPokeblockMenu = Alloc(3720) as *mut PokeblockMenuStruct);
-    (*crate::gl!(sPokeblockMenu)).caseId = caseId;
-    (*crate::gl!(sPokeblockMenu)).callbackOnUse = None;
-    (*crate::gl!(sPokeblockMenu)).arrowTaskId = TASK_NONE;
-    (*crate::gl!(sPokeblockMenu)).isSwapping = FALSE;
+pub fn OpenPokeblockCase(caseId: u8, callback: Option<fn()>) {
+    sPokeblockMenu.alloc(3720);
+    crate::gl!((sPokeblockMenu.r()).caseId = caseId);
+    crate::gl!((sPokeblockMenu.r()).callbackOnUse = None);
+    crate::gl!((sPokeblockMenu.r()).arrowTaskId = TASK_NONE);
+    crate::gl!((sPokeblockMenu.r()).isSwapping = FALSE);
     crate::gl!(sSavedPokeblockData.callback = callback);
-    match (*crate::gl!(sPokeblockMenu)).caseId {
+    match crate::gl!((sPokeblockMenu.r()).caseId) {
         PBLOCK_CASE_BATTLE => {
-            (*crate::gl!(sPokeblockMenu)).pokeblockActionIds = sActionsInBattle.as_ptr().cast_mut();
-            (*crate::gl!(sPokeblockMenu)).numActions = 2;
+            crate::gl!(
+                (sPokeblockMenu.r()).pokeblockActionIds =
+                    crate::global::Link::first(&sActionsInBattle)
+            );
+            crate::gl!((sPokeblockMenu.r()).numActions = 2);
         }
         PBLOCK_CASE_FEEDER => {
-            (*crate::gl!(sPokeblockMenu)).pokeblockActionIds =
-                sActionsOnPokeblockFeeder.as_ptr().cast_mut();
-            (*crate::gl!(sPokeblockMenu)).numActions = 2;
+            crate::gl!(
+                (sPokeblockMenu.r()).pokeblockActionIds =
+                    crate::global::Link::first(&sActionsOnPokeblockFeeder)
+            );
+            crate::gl!((sPokeblockMenu.r()).numActions = 2);
         }
         PBLOCK_CASE_GIVE => {
-            (*crate::gl!(sPokeblockMenu)).pokeblockActionIds =
-                sActionsWhenGivingToLady.as_ptr().cast_mut();
-            (*crate::gl!(sPokeblockMenu)).numActions = 2;
+            crate::gl!(
+                (sPokeblockMenu.r()).pokeblockActionIds =
+                    crate::global::Link::first(&sActionsWhenGivingToLady)
+            );
+            crate::gl!((sPokeblockMenu.r()).numActions = 2);
         }
         _ => {
-            (*crate::gl!(sPokeblockMenu)).pokeblockActionIds = sActionsOnField.as_ptr().cast_mut();
-            (*crate::gl!(sPokeblockMenu)).numActions = 3;
+            crate::gl!(
+                (sPokeblockMenu.r()).pokeblockActionIds =
+                    crate::global::Link::first(&sActionsOnField)
+            );
+            crate::gl!((sPokeblockMenu.r()).numActions = 3);
         }
     }
     SetMainCallback2(Some(CB2_InitPokeblockMenu));
 }
-pub unsafe fn OpenPokeblockCaseInBattle() {
+pub fn OpenPokeblockCaseInBattle() {
     OpenPokeblockCase(
         PBLOCK_CASE_BATTLE,
         Some(CB2_SetUpReshowBattleScreenAfterMenu2),
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn OpenPokeblockCaseOnFeeder() {
+pub fn OpenPokeblockCaseOnFeeder() {
     OpenPokeblockCase(PBLOCK_CASE_FEEDER, Some(CB2_ReturnToField));
 }
-pub(crate) unsafe fn CB2_PokeblockMenu() {
+pub(crate) fn CB2_PokeblockMenu() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB_PokeblockMenu() {
+pub(crate) fn VBlankCB_PokeblockMenu() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_InitPokeblockMenu() {
+pub(crate) fn CB2_InitPokeblockMenu() {
     loop {
         if MenuHelpers_ShouldWaitForLinkRecv() == TRUE {
             break;
@@ -387,7 +383,7 @@ pub(crate) unsafe fn CB2_InitPokeblockMenu() {
         }
     }
 }
-unsafe fn InitPokeblockMenu() -> u8 {
+fn InitPokeblockMenu() -> u8 {
     let mut taskId: u8 = 0;
     match crate::gl!(gMain.state) {
         0 => {
@@ -405,7 +401,7 @@ unsafe fn InitPokeblockMenu() -> u8 {
         }
         3 => {
             ResetPaletteFade();
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
             crate::gl!(gMain.state += 1);
         }
         4 => {
@@ -413,14 +409,14 @@ unsafe fn InitPokeblockMenu() -> u8 {
             crate::gl!(gMain.state += 1);
         }
         5 => {
-            if (*crate::gl!(sPokeblockMenu)).caseId != PBLOCK_CASE_BATTLE {
+            if crate::gl!((sPokeblockMenu.r()).caseId) != PBLOCK_CASE_BATTLE {
                 ResetTasks();
             }
             crate::gl!(gMain.state += 1);
         }
         6 => {
             HandleInitBackgrounds();
-            (*crate::gl!(sPokeblockMenu)).gfxState = 0;
+            crate::gl!((sPokeblockMenu.r()).gfxState = 0);
             crate::gl!(gMain.state += 1);
         }
         7 => {
@@ -436,13 +432,14 @@ unsafe fn InitPokeblockMenu() -> u8 {
             crate::gl!(gMain.state += 1);
         }
         9 => {
-            (*crate::gl!(sPokeblockMenu)).pokeblockCaseSpriteId =
-                CreatePokeblockCaseSprite(56, 64, 0);
+            crate::gl!(
+                (sPokeblockMenu.r()).pokeblockCaseSpriteId = CreatePokeblockCaseSprite(56, 64, 0)
+            );
             crate::gl!(gMain.state += 1);
         }
         10 => {
             CreateSwapLineSprites(
-                (*crate::gl!(sPokeblockMenu)).swapLineSpriteIds.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).swapLineSpriteIds[0])),
                 7,
             );
             crate::gl!(gMain.state += 1);
@@ -472,7 +469,7 @@ unsafe fn InitPokeblockMenu() -> u8 {
                 taskId,
                 tListTaskId,
                 ListMenuInit(
-                    crate::gl!(&raw gMultiuseListMenuTemplate),
+                    crate::gl!(&gMultiuseListMenuTemplate),
                     crate::gl!(sSavedPokeblockData.scrollOffset),
                     crate::gl!(sSavedPokeblockData.selectedRow),
                 ) as i16,
@@ -489,7 +486,7 @@ unsafe fn InitPokeblockMenu() -> u8 {
         }
         18 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
             crate::gl!(gMain.state += 1);
         }
         _ => {
@@ -500,13 +497,17 @@ unsafe fn InitPokeblockMenu() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn HandleInitBackgrounds() {
+pub(crate) fn HandleInitBackgrounds() {
     ResetVramOamAndBgCntRegs();
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplatesForPokeblockMenu.as_ptr().cast_mut(), 3);
+    InitBgsFromTemplates(
+        0,
+        crate::global::Link::first(&sBgTemplatesForPokeblockMenu),
+        3,
+    );
     SetBgTilemapBuffer(
         2,
-        (*crate::gl!(sPokeblockMenu)).tilemap.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).tilemap[0])).cast(),
     );
     ResetAllBgsCoordinates();
     ScheduleBgCopyTilemapToVram(2);
@@ -516,69 +517,71 @@ pub(crate) unsafe fn HandleInitBackgrounds() {
     ShowBg(2);
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
-unsafe fn LoadPokeblockMenuGfx() -> u8 {
-    match (*crate::gl!(sPokeblockMenu)).gfxState {
+fn LoadPokeblockMenuGfx() -> u8 {
+    match crate::gl!((sPokeblockMenu.r()).gfxState) {
         0 => {
             ResetTempTileDataBuffers();
             DecompressAndCopyTileDataToVram(
                 2,
-                (*(&raw const crate::data::graphics::gMenuPokeblock_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gMenuPokeblock_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
             );
-            (*crate::gl!(sPokeblockMenu)).gfxState += 1;
+            crate::gl!((sPokeblockMenu.r()).gfxState += 1);
         }
         1 => {
             if FreeTempTileDataBuffersIfPossible() != TRUE {
                 LZDecompressWram(
-                    (*(&raw const crate::data::graphics::gMenuPokeblock_Tilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    (*crate::gl!(sPokeblockMenu)).tilemap.as_mut_ptr() as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gMenuPokeblock_Tilemap),
+                    crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).tilemap[0])).cast(),
                 );
-                (*crate::gl!(sPokeblockMenu)).gfxState += 1;
+                crate::gl!((sPokeblockMenu.r()).gfxState += 1);
             }
         }
         2 => {
             LoadCompressedPalette(
-                (*(&raw const crate::data::graphics::gMenuPokeblock_Pal).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::graphics::gMenuPokeblock_Pal),
                 0,
                 192,
             );
-            (*crate::gl!(sPokeblockMenu)).gfxState += 1;
+            crate::gl!((sPokeblockMenu.r()).gfxState += 1);
         }
         3 => {
-            LoadCompressedSpriteSheet((&raw const *gPokeblockCase_SpriteSheet).cast_mut());
-            (*crate::gl!(sPokeblockMenu)).gfxState += 1;
+            LoadCompressedSpriteSheet(
+                crate::global::Rom::of(&*gPokeblockCase_SpriteSheet)
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sPokeblockMenu.r()).gfxState += 1);
         }
         4 => {
-            LoadCompressedSpritePalette((&raw const *gPokeblockCase_SpritePal).cast_mut());
-            (*crate::gl!(sPokeblockMenu)).gfxState += 1;
+            LoadCompressedSpritePalette(
+                crate::global::Rom::of(&*gPokeblockCase_SpritePal)
+                    .link()
+                    .r(),
+            );
+            crate::gl!((sPokeblockMenu.r()).gfxState += 1);
         }
         5 => {
             LoadListMenuSwapLineGfx();
-            (*crate::gl!(sPokeblockMenu)).gfxState = 0;
+            crate::gl!((sPokeblockMenu.r()).gfxState = 0);
             return TRUE;
         }
         _ => {}
     }
     FALSE
 }
-pub(crate) unsafe fn HandleInitWindows() {
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+pub(crate) fn HandleInitWindows() {
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 1, 224);
     LoadMessageBoxGfx(0, 0xA, 208);
     LoadPalette(
-        (*(&raw const crate::data::menu::gStandardMenuPalette).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::menu::gStandardMenuPalette).cast(),
         240,
         32,
     );
@@ -588,7 +591,7 @@ pub(crate) unsafe fn HandleInitWindows() {
     ScheduleBgCopyTilemapToVram(0);
     ScheduleBgCopyTilemapToVram(1);
 }
-unsafe fn PrintOnPokeblockWindow(windowId: u8, string: *mut u8, x: i32) {
+fn PrintOnPokeblockWindow(windowId: u8, string: crate::global::Link<u8>, x: i32) {
     AddTextPrinterParameterized4(
         windowId,
         FONT_NORMAL,
@@ -596,13 +599,13 @@ unsafe fn PrintOnPokeblockWindow(windowId: u8, string: *mut u8, x: i32) {
         1,
         0,
         0,
-        sTextColor.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColor),
         0,
         string,
     );
 }
-unsafe fn DrawPokeblockMenuTitleText() {
-    let itemName: *mut u8 = GetItemName(ITEM_POKEBLOCK_CASE);
+fn DrawPokeblockMenuTitleText() {
+    let itemName: crate::global::Loan<'_, u8> = GetItemName(ITEM_POKEBLOCK_CASE);
     PrintOnPokeblockWindow(
         WIN_TITLE,
         itemName,
@@ -610,75 +613,74 @@ unsafe fn DrawPokeblockMenuTitleText() {
     );
     PrintOnPokeblockWindow(
         WIN_SPICY,
-        (*(&raw const crate::data::strings::gText_Spicy).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Spicy),
         0,
     );
     PrintOnPokeblockWindow(
         WIN_DRY,
-        (*(&raw const crate::data::strings::gText_Dry).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Dry),
         0,
     );
     PrintOnPokeblockWindow(
         WIN_SWEET,
-        (*(&raw const crate::data::strings::gText_Sweet).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Sweet),
         0,
     );
     PrintOnPokeblockWindow(
         WIN_BITTER,
-        (*(&raw const crate::data::strings::gText_Bitter).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Bitter),
         0,
     );
     PrintOnPokeblockWindow(
         WIN_SOUR,
-        (*(&raw const crate::data::strings::gText_Sour).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Sour),
         0,
     );
     for i in 0..WIN_ACTIONS_TALL {
         PutWindowTilemap(i);
     }
 }
-unsafe fn UpdatePokeblockList() {
+fn UpdatePokeblockList() {
     let mut i: u16 = 0;
-    while (i as i32) < (*crate::gl!(sPokeblockMenu)).itemsNo as i32 - 1 {
+    while (i as i32) < crate::gl!((sPokeblockMenu.r()).itemsNo) as i32 - 1 {
         PutPokeblockListMenuString(
-            (*crate::gl!(sPokeblockMenu)).menuItemsStrings[i].as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).menuItemsStrings[i][0])),
             i,
         );
-        (*crate::gl!(sPokeblockMenu)).items[i].name =
-            (*crate::gl!(sPokeblockMenu)).menuItemsStrings[i].as_mut_ptr();
-        (*crate::gl!(sPokeblockMenu)).items[i].id = i as i32;
+        crate::gl!(
+            (sPokeblockMenu.r()).items[i].name =
+                crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).menuItemsStrings[i][0]))
+        );
+        crate::gl!((sPokeblockMenu.r()).items[i].id = i as i32);
         i += 1;
     }
     StringCopy(
-        (*crate::gl!(sPokeblockMenu)).menuItemsStrings[i].as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_StowCase).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).menuItemsStrings[i][0])),
+        crate::global::Link::table(&crate::data::strings::gText_StowCase),
     );
-    (*crate::gl!(sPokeblockMenu)).items[i].name =
-        (*crate::gl!(sPokeblockMenu)).menuItemsStrings[i].as_mut_ptr();
-    (*crate::gl!(sPokeblockMenu)).items[i].id = LIST_CANCEL;
-    crate::gl!(gMultiuseListMenuTemplate = *sPokeblockListMenuTemplate);
-    (*gMultiuseListMenuTemplate.as_ptr()).set_fontId(FONT_NARROW);
-    crate::gl!(gMultiuseListMenuTemplate.totalItems = (*crate::gl!(sPokeblockMenu)).itemsNo as u16);
-    crate::gl!(gMultiuseListMenuTemplate.items = (*crate::gl!(sPokeblockMenu)).items.as_mut_ptr());
     crate::gl!(
-        gMultiuseListMenuTemplate.maxShowed = (*crate::gl!(sPokeblockMenu)).maxShowed as u16
+        (sPokeblockMenu.r()).items[i].name =
+            crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).menuItemsStrings[i][0]))
+    );
+    crate::gl!((sPokeblockMenu.r()).items[i].id = LIST_CANCEL);
+    crate::gl!(gMultiuseListMenuTemplate = *sPokeblockListMenuTemplate);
+    crate::gl!(gMultiuseListMenuTemplate.set_fontId(FONT_NARROW));
+    crate::gl!(
+        gMultiuseListMenuTemplate.totalItems = crate::gl!((sPokeblockMenu.r()).itemsNo) as u16
+    );
+    crate::gl!(
+        gMultiuseListMenuTemplate.items =
+            crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).items[0]))
+    );
+    crate::gl!(
+        gMultiuseListMenuTemplate.maxShowed = crate::gl!((sPokeblockMenu.r()).maxShowed) as u16
     );
 }
-unsafe fn PutPokeblockListMenuString(dst: *mut u8, pkblId: u16) {
-    let pkblock: *mut Pokeblock = &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId];
-    let mut txtPtr: *mut u8 = StringCopy(dst, gPokeblockNames[(*pkblock).color]);
+fn PutPokeblockListMenuString(dst: crate::global::Loan<'_, u8>, pkblId: u16) {
+    let pkblock: &crate::global::Global<Pokeblock> =
+        crate::gl!(&(crate::save_blocks::save1()).pokeblocks[pkblId]);
+    let mut txtPtr: crate::global::Loan<'_, u8> =
+        StringCopy(dst, gPokeblockNames[crate::gl!(pkblock.color)]);
     *({
         let t1 = txtPtr;
         txtPtr = txtPtr.at(1);
@@ -695,36 +697,38 @@ unsafe fn PutPokeblockListMenuString(dst: *mut u8, pkblId: u16) {
         t3
     }) = CHAR_BLOCK_1;
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         GetHighestPokeblocksFlavorLevel(pkblock) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
     StringExpandPlaceholders(
         txtPtr,
-        (*(&raw const crate::data::strings::gText_LvVar1).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_LvVar1),
     );
 }
-pub(crate) unsafe fn MovePokeblockMenuCursor(pkblId: i32, onInit: u8, list: *mut ListMenu) {
+pub(crate) fn MovePokeblockMenuCursor(
+    pkblId: i32,
+    onInit: u8,
+    list: &crate::global::Global<ListMenu>,
+) {
     if onInit != TRUE {
         PlaySE(SE_SELECT);
         {
-            let gl_i0 = (*crate::gl!(sPokeblockMenu)).pokeblockCaseSpriteId;
+            let gl_i0 = crate::gl!((sPokeblockMenu.r()).pokeblockCaseSpriteId);
             crate::gl!(gSprites[gl_i0].callback = Some(SpriteCB_ShakePokeblockCase))
         };
     }
-    if (*crate::gl!(sPokeblockMenu)).isSwapping == 0 {
+    if crate::gl!((sPokeblockMenu.r()).isSwapping) == 0 {
         DrawPokeblockInfo(pkblId);
     }
 }
-unsafe fn DrawPokeblockInfo(pkblId: i32) {
-    let mut pokeblock: *mut Pokeblock = null_mut();
+fn DrawPokeblockInfo(pkblId: i32) {
+    let mut pokeblock: &crate::global::Global<Pokeblock> = crate::global::nothing();
     let mut rectTilemapSrc: CArray<u16, 2> = zeroed();
     FillWindowPixelBuffer(WIN_FEEL, 0);
     if pkblId != LIST_CANCEL {
-        pokeblock = &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId];
+        pokeblock = crate::gl!(&(crate::save_blocks::save1()).pokeblocks[pkblId]);
         rectTilemapSrc[0] = 0x17;
         rectTilemapSrc[1] = 0x18;
         for i in 0..(FLAVOR_COUNT as u8) {
@@ -737,7 +741,7 @@ unsafe fn DrawPokeblockInfo(pkblId: i32) {
             }
             CopyToBgTilemapBufferRect(
                 2,
-                rectTilemapSrc.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::items(&mut rectTilemapSrc).cast(),
                 (i as i32 / 3) as u8 * 6 + 1,
                 (i as i32 % 3) as u8 * 2 + 13,
                 1,
@@ -745,19 +749,23 @@ unsafe fn DrawPokeblockInfo(pkblId: i32) {
             );
         }
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             GetPokeblocksFeel(pokeblock) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             2,
         );
-        PrintOnPokeblockWindow(WIN_FEEL, gStringVar1.as_mut_ptr(), 4);
+        PrintOnPokeblockWindow(
+            WIN_FEEL,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            4,
+        );
     } else {
         rectTilemapSrc[0] = 0xF;
         rectTilemapSrc[1] = 0xF;
         for i in 0..(FLAVOR_COUNT as u8) {
             CopyToBgTilemapBufferRect(
                 2,
-                rectTilemapSrc.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::items(&mut rectTilemapSrc).cast(),
                 (i as i32 / 3) as u8 * 6 + 1,
                 (i as i32 % 3) as u8 * 2 + 13,
                 1,
@@ -769,30 +777,33 @@ unsafe fn DrawPokeblockInfo(pkblId: i32) {
     ScheduleBgCopyTilemapToVram(0);
     ScheduleBgCopyTilemapToVram(2);
 }
-unsafe fn DrawPokeblockMenuHighlight(cursorPos: u16, tileNum: u16) {
+fn DrawPokeblockMenuHighlight(cursorPos: u16, tileNum: u16) {
     FillBgTilemapBufferRect_Palette0(2, tileNum, 0xF, cursorPos as u8 * 2 + 1, 0xE, 2);
     ScheduleBgCopyTilemapToVram(2);
 }
-unsafe fn CompactPokeblockSlots() {
+fn CompactPokeblockSlots() {
     for i in 0..39u16 {
         for j in (i + 1)..POKEBLOCKS_COUNT {
-            if (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[i].color == PBLOCK_CLR_NONE {
-                let temp: Pokeblock = (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[i];
-                (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[i] =
-                    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[j];
-                (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[j] = temp;
+            if crate::gl!((crate::save_blocks::save1()).pokeblocks[i].color) == PBLOCK_CLR_NONE {
+                let temp: Pokeblock = crate::gl!((crate::save_blocks::save1()).pokeblocks[i]);
+                crate::gl!(
+                    (crate::save_blocks::save1()).pokeblocks[i] =
+                        crate::gl!((crate::save_blocks::save1()).pokeblocks[j])
+                );
+                crate::gl!((crate::save_blocks::save1()).pokeblocks[j] = temp);
             }
         }
     }
 }
-unsafe fn SwapPokeblockMenuItems(id1: u32, mut id2: u32) {
+fn SwapPokeblockMenuItems(id1: u32, mut id2: u32) {
     let mut i: i16 = 0;
     let mut count: i16 = 0;
-    let pokeblocks: *mut Pokeblock = (*crate::gl!(gSaveBlock1Ptr)).pokeblocks.as_mut_ptr();
+    let pokeblocks: crate::global::Loan<'_, Pokeblock> =
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).pokeblocks[0]));
     if id1 == id2 {
         return;
     }
-    let copyPokeblock1: *mut Pokeblock = Alloc(8) as *mut Pokeblock;
+    let mut copyPokeblock1: crate::global::Loan<'_, Pokeblock> = Alloc(8).cast();
     *copyPokeblock1 = *pokeblocks.at(id1);
     if id2 > id1 {
         id2 -= 1;
@@ -809,59 +820,60 @@ unsafe fn SwapPokeblockMenuItems(id1: u32, mut id2: u32) {
         }
     }
     *pokeblocks.at(id2) = *copyPokeblock1;
-    Free(copyPokeblock1 as *mut c_void);
+    Free(copyPokeblock1.cast());
 }
 #[unsafe(no_mangle)]
 pub fn ResetPokeblockScrollPositions() {
     crate::gl!(sSavedPokeblockData.selectedRow = 0);
     crate::gl!(sSavedPokeblockData.scrollOffset = 0);
 }
-unsafe fn SetMenuItemsCountAndMaxShowed() {
+fn SetMenuItemsCountAndMaxShowed() {
     CompactPokeblockSlots();
-    (*crate::gl!(sPokeblockMenu)).itemsNo = 0;
+    crate::gl!((sPokeblockMenu.r()).itemsNo = 0);
     for i in 0..POKEBLOCKS_COUNT {
-        if (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[i].color != PBLOCK_CLR_NONE {
-            (*crate::gl!(sPokeblockMenu)).itemsNo += 1;
+        if crate::gl!((crate::save_blocks::save1()).pokeblocks[i].color) != PBLOCK_CLR_NONE {
+            crate::gl!((sPokeblockMenu.r()).itemsNo += 1);
         }
     }
-    (*crate::gl!(sPokeblockMenu)).itemsNo += 1;
-    if (*crate::gl!(sPokeblockMenu)).itemsNo > MAX_MENU_ITEMS {
-        (*crate::gl!(sPokeblockMenu)).maxShowed = MAX_MENU_ITEMS;
+    crate::gl!((sPokeblockMenu.r()).itemsNo += 1);
+    if crate::gl!((sPokeblockMenu.r()).itemsNo) > MAX_MENU_ITEMS {
+        crate::gl!((sPokeblockMenu.r()).maxShowed = MAX_MENU_ITEMS);
     } else {
-        (*crate::gl!(sPokeblockMenu)).maxShowed = (*crate::gl!(sPokeblockMenu)).itemsNo;
+        crate::gl!((sPokeblockMenu.r()).maxShowed = crate::gl!((sPokeblockMenu.r()).itemsNo));
     }
 }
-unsafe fn LimitMenuScrollAndRow() {
+fn LimitMenuScrollAndRow() {
     if crate::gl!(sSavedPokeblockData.scrollOffset) != 0
         && crate::gl!(sSavedPokeblockData.scrollOffset) as i32
-            + (*crate::gl!(sPokeblockMenu)).maxShowed as i32
-            > (*crate::gl!(sPokeblockMenu)).itemsNo as i32
+            + crate::gl!((sPokeblockMenu.r()).maxShowed) as i32
+            > crate::gl!((sPokeblockMenu.r()).itemsNo) as i32
     {
         crate::gl!(
-            sSavedPokeblockData.scrollOffset = (*crate::gl!(sPokeblockMenu)).itemsNo as u16
-                - (*crate::gl!(sPokeblockMenu)).maxShowed as u16
+            sSavedPokeblockData.scrollOffset = crate::gl!((sPokeblockMenu.r()).itemsNo) as u16
+                - crate::gl!((sPokeblockMenu.r()).maxShowed) as u16
         );
     }
     if crate::gl!(sSavedPokeblockData.scrollOffset) as i32
         + crate::gl!(sSavedPokeblockData.selectedRow) as i32
-        >= (*crate::gl!(sPokeblockMenu)).itemsNo as i32
+        >= crate::gl!((sPokeblockMenu.r()).itemsNo) as i32
     {
-        if (*crate::gl!(sPokeblockMenu)).itemsNo == 0 {
+        if crate::gl!((sPokeblockMenu.r()).itemsNo) == 0 {
             crate::gl!(sSavedPokeblockData.selectedRow = 0);
         } else {
             crate::gl!(
-                sSavedPokeblockData.selectedRow = (*crate::gl!(sPokeblockMenu)).itemsNo as u16 - 1
+                sSavedPokeblockData.selectedRow =
+                    crate::gl!((sPokeblockMenu.r()).itemsNo) as u16 - 1
             );
         }
     }
 }
-unsafe fn SetInitialScroll() {
+fn SetInitialScroll() {
     if crate::gl!(sSavedPokeblockData.selectedRow) > MENU_MIDPOINT {
         let mut i: u8 = 0;
         while (i as i32) < crate::gl!(sSavedPokeblockData.selectedRow) as i32 - MENU_MIDPOINT as i32
             && crate::gl!(sSavedPokeblockData.scrollOffset) as i32
-                + (*crate::gl!(sPokeblockMenu)).maxShowed as i32
-                != (*crate::gl!(sPokeblockMenu)).itemsNo as i32
+                + crate::gl!((sPokeblockMenu.r()).maxShowed) as i32
+                != crate::gl!((sPokeblockMenu.r()).itemsNo) as i32
         {
             crate::gl!(sSavedPokeblockData.selectedRow -= 1);
             crate::gl!(sSavedPokeblockData.scrollOffset += 1);
@@ -869,103 +881,109 @@ unsafe fn SetInitialScroll() {
         }
     }
 }
-unsafe fn CreateScrollArrows() {
-    if (*crate::gl!(sPokeblockMenu)).arrowTaskId == TASK_NONE {
-        (*crate::gl!(sPokeblockMenu)).arrowTaskId = AddScrollIndicatorArrowPairParameterized(
-            SCROLL_ARROW_UP,
-            0xB0,
-            8,
-            0x98,
-            (*crate::gl!(sPokeblockMenu)).itemsNo as i32
-                - (*crate::gl!(sPokeblockMenu)).maxShowed as i32,
-            TAG_SCROLL_ARROW,
-            TAG_SCROLL_ARROW,
-            crate::gl!(&raw sSavedPokeblockData.scrollOffset),
+fn CreateScrollArrows() {
+    if crate::gl!((sPokeblockMenu.r()).arrowTaskId) == TASK_NONE {
+        crate::gl!(
+            (sPokeblockMenu.r()).arrowTaskId = AddScrollIndicatorArrowPairParameterized(
+                SCROLL_ARROW_UP,
+                0xB0,
+                8,
+                0x98,
+                crate::gl!((sPokeblockMenu.r()).itemsNo) as i32
+                    - crate::gl!((sPokeblockMenu.r()).maxShowed) as i32,
+                TAG_SCROLL_ARROW,
+                TAG_SCROLL_ARROW,
+                crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+            )
         );
     }
 }
-unsafe fn DestroyScrollArrows() {
-    if (*crate::gl!(sPokeblockMenu)).arrowTaskId != TASK_NONE {
-        RemoveScrollIndicatorArrowPair((*crate::gl!(sPokeblockMenu)).arrowTaskId);
-        (*crate::gl!(sPokeblockMenu)).arrowTaskId = TASK_NONE;
+fn DestroyScrollArrows() {
+    if crate::gl!((sPokeblockMenu.r()).arrowTaskId) != TASK_NONE {
+        RemoveScrollIndicatorArrowPair(crate::gl!((sPokeblockMenu.r()).arrowTaskId));
+        crate::gl!((sPokeblockMenu.r()).arrowTaskId = TASK_NONE);
     }
 }
-pub unsafe fn CreatePokeblockCaseSprite(x: i16, y: i16, subpriority: u8) -> u8 {
+pub fn CreatePokeblockCaseSprite(x: i16, y: i16, subpriority: u8) -> u8 {
     CreateSprite(
-        (&raw const *sSpriteTemplate_PokeblockCase).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_PokeblockCase),
         x,
         y,
         subpriority,
     )
 }
-pub(crate) unsafe fn SpriteCB_ShakePokeblockCase(sprite: *mut Sprite) {
-    if (*sprite).data[sState] > 1 {
-        (*sprite).data[sState] = 0;
+pub(crate) fn SpriteCB_ShakePokeblockCase(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sState]) > 1 {
+        crate::gl!(sprite.data[sState] = 0);
     }
-    match (*sprite).data[sState] {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
-            (*sprite).oam.set_affineMode(ST_OAM_AFFINE_NORMAL);
-            (*sprite).affineAnims = sAffineAnims_PokeblockCaseShake.as_ptr().cast_mut();
+            crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+            crate::gl!(
+                sprite.affineAnims = crate::global::Rom::of(&sAffineAnims_PokeblockCaseShake[0])
+            );
             InitSpriteAffineAnim(sprite);
-            (*sprite).data[sState] = 1;
-            (*sprite).data[sTimer] = 0;
+            crate::gl!(sprite.data[sState] = 1);
+            crate::gl!(sprite.data[sTimer] = 0);
         }
         1 if ({
-            (*sprite).data[sTimer] += 1;
-            (*sprite).data[sTimer]
+            crate::gl!(sprite.data[sTimer] += 1);
+            crate::gl!(sprite.data[sTimer])
         }) > 11 =>
         {
-            (*sprite).oam.set_affineMode(ST_OAM_AFFINE_OFF);
-            (*sprite).data[sState] = 0;
-            (*sprite).data[sTimer] = 0;
-            FreeOamMatrix((*sprite).oam.matrixNum() as u8);
-            (*sprite).callback = Some(SpriteCallbackDummy);
+            crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
+            crate::gl!(sprite.data[sState] = 0);
+            crate::gl!(sprite.data[sTimer] = 0);
+            FreeOamMatrix(crate::gl!(sprite.oam.matrixNum()) as u8);
+            crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
         }
         _ => {}
     }
 }
-unsafe fn FadePaletteAndSetTaskToClosePokeblockCase(taskId: u8) {
+fn FadePaletteAndSetTaskToClosePokeblockCase(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_FreeDataAndExitPokeblockCase));
 }
-pub(crate) unsafe fn Task_FreeDataAndExitPokeblockCase(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        if (*crate::gl!(sPokeblockMenu)).caseId == PBLOCK_CASE_FEEDER
-            || (*crate::gl!(sPokeblockMenu)).caseId == PBLOCK_CASE_GIVE
+pub(crate) fn Task_FreeDataAndExitPokeblockCase(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        if crate::gl!((sPokeblockMenu.r()).caseId) == PBLOCK_CASE_FEEDER
+            || crate::gl!((sPokeblockMenu.r()).caseId) == PBLOCK_CASE_GIVE
         {
             crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptHandleMusic));
         }
         DestroyListMenuTask(
             *data as u8,
-            crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-            crate::gl!(&raw sSavedPokeblockData.selectedRow),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
         );
         DestroyScrollArrows();
         ResetSpriteData();
         FreeAllSpritePalettes();
-        if (*crate::gl!(sPokeblockMenu)).callbackOnUse.is_some() {
-            SetMainCallback2((*crate::gl!(sPokeblockMenu)).callbackOnUse);
+        if crate::gl!((sPokeblockMenu.r()).callbackOnUse).is_some() {
+            SetMainCallback2(crate::gl!((sPokeblockMenu.r()).callbackOnUse));
         } else {
             SetMainCallback2(crate::gl!(sSavedPokeblockData.callback));
         }
         FreeAllWindowBuffers();
-        Free(crate::gl!(sPokeblockMenu) as *mut c_void);
+        Free(sPokeblockMenu.link().cast());
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_HandlePokeblockMenuInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 && MenuHelpers_ShouldWaitForLinkRecv() != TRUE {
+pub(crate) fn Task_HandlePokeblockMenuInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 && MenuHelpers_ShouldWaitForLinkRecv() != TRUE {
         if crate::gl!(gMain.newKeys) as i32 & SELECT_BUTTON != 0 {
             ListMenuGetScrollAndRow(
                 *data as u8,
-                crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-                crate::gl!(&raw sSavedPokeblockData.selectedRow),
+                crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+                crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
             );
             if crate::gl!(sSavedPokeblockData.scrollOffset) as i32
                 + crate::gl!(sSavedPokeblockData.selectedRow) as i32
-                != (*crate::gl!(sPokeblockMenu)).itemsNo as i32 - 1
+                != crate::gl!((sPokeblockMenu.r()).itemsNo) as i32 - 1
             {
                 PlaySE(SE_SELECT);
                 DrawPokeblockMenuHighlight(
@@ -974,7 +992,7 @@ pub(crate) unsafe fn Task_HandlePokeblockMenuInput(taskId: u8) {
                 );
                 *data.at(2) = crate::gl!(sSavedPokeblockData.scrollOffset) as i16
                     + crate::gl!(sSavedPokeblockData.selectedRow) as i16;
-                (*crate::gl!(sPokeblockMenu)).isSwapping = TRUE;
+                crate::gl!((sPokeblockMenu.r()).isSwapping = TRUE);
                 task_set_func(taskId, Some(Task_HandlePokeblocksSwapInput));
             }
         } else {
@@ -982,8 +1000,8 @@ pub(crate) unsafe fn Task_HandlePokeblockMenuInput(taskId: u8) {
             let input: i32 = ListMenu_ProcessInput(*data as u8);
             ListMenuGetScrollAndRow(
                 *data as u8,
-                crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-                crate::gl!(&raw sSavedPokeblockData.selectedRow),
+                crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+                crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
             );
             if oldPosition != crate::gl!(sSavedPokeblockData.selectedRow) {
                 DrawPokeblockMenuHighlight(oldPosition, TILE_HIGHLIGHT_NONE);
@@ -996,7 +1014,7 @@ pub(crate) unsafe fn Task_HandlePokeblockMenuInput(taskId: u8) {
                 LIST_NOTHING_CHOSEN => {}
                 LIST_CANCEL => {
                     PlaySE(SE_SELECT);
-                    gSpecialVar_Result = 0xFFFF;
+                    gSpecialVar_Result.set(0xFFFF);
                     gSpecialVar_ItemId.set(0);
                     FadePaletteAndSetTaskToClosePokeblockCase(taskId);
                 }
@@ -1009,8 +1027,9 @@ pub(crate) unsafe fn Task_HandlePokeblockMenuInput(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_HandlePokeblocksSwapInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_HandlePokeblocksSwapInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if MenuHelpers_ShouldWaitForLinkRecv() == TRUE {
         return;
     }
@@ -1018,8 +1037,8 @@ pub(crate) unsafe fn Task_HandlePokeblocksSwapInput(taskId: u8) {
         PlaySE(SE_SELECT);
         ListMenuGetScrollAndRow(
             *data as u8,
-            crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-            crate::gl!(&raw sSavedPokeblockData.selectedRow),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
         );
         UpdatePokeblockSwapMenu(taskId, FALSE);
     } else {
@@ -1028,8 +1047,8 @@ pub(crate) unsafe fn Task_HandlePokeblocksSwapInput(taskId: u8) {
         let input: i32 = ListMenu_ProcessInput(*data as u8);
         ListMenuGetScrollAndRow(
             *data as u8,
-            crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-            crate::gl!(&raw sSavedPokeblockData.selectedRow),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+            crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
         );
         if i != crate::gl!(sSavedPokeblockData.scrollOffset)
             || row != crate::gl!(sSavedPokeblockData.selectedRow)
@@ -1044,12 +1063,12 @@ pub(crate) unsafe fn Task_HandlePokeblocksSwapInput(taskId: u8) {
             }
         }
         SetSwapLineSpritesInvisibility(
-            (*crate::gl!(sPokeblockMenu)).swapLineSpriteIds.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).swapLineSpriteIds[0])),
             7,
             FALSE,
         );
         UpdateSwapLineSpritesPos(
-            (*crate::gl!(sPokeblockMenu)).swapLineSpriteIds.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).swapLineSpriteIds[0])),
             7,
             128,
             crate::gl!(sSavedPokeblockData.selectedRow) * 16 + 8,
@@ -1071,15 +1090,16 @@ pub(crate) unsafe fn Task_HandlePokeblocksSwapInput(taskId: u8) {
         }
     }
 }
-unsafe fn UpdatePokeblockSwapMenu(taskId: u8, noSwap: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn UpdatePokeblockSwapMenu(taskId: u8, noSwap: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let swappedFromId: u16 =
         crate::gl!(sSavedPokeblockData.scrollOffset) + crate::gl!(sSavedPokeblockData.selectedRow);
-    (*crate::gl!(sPokeblockMenu)).isSwapping = FALSE;
+    crate::gl!((sPokeblockMenu.r()).isSwapping = FALSE);
     DestroyListMenuTask(
         *data as u8,
-        crate::gl!(&raw sSavedPokeblockData.scrollOffset),
-        crate::gl!(&raw sSavedPokeblockData.selectedRow),
+        crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset)),
+        crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow)),
     );
     if noSwap == 0
         && *data.at(2) as i32 != swappedFromId as i32
@@ -1092,13 +1112,13 @@ unsafe fn UpdatePokeblockSwapMenu(taskId: u8, noSwap: u8) {
         crate::gl!(sSavedPokeblockData.selectedRow -= 1);
     }
     *data = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
+        crate::gl!(&gMultiuseListMenuTemplate),
         crate::gl!(sSavedPokeblockData.scrollOffset),
         crate::gl!(sSavedPokeblockData.selectedRow),
     ) as i16;
     ScheduleBgCopyTilemapToVram(0);
     SetSwapLineSpritesInvisibility(
-        (*crate::gl!(sPokeblockMenu)).swapLineSpriteIds.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(sPokeblockMenu.r()).swapLineSpriteIds[0])),
         7,
         TRUE,
     );
@@ -1111,9 +1131,10 @@ unsafe fn UpdatePokeblockSwapMenu(taskId: u8, noSwap: u8) {
     );
     task_set_func(taskId, Some(Task_HandlePokeblockMenuInput));
 }
-unsafe fn ShowPokeblockActionsWindow(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*crate::gl!(sPokeblockMenu)).numActions == 3 {
+fn ShowPokeblockActionsWindow(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!((sPokeblockMenu.r()).numActions) == 3 {
         *data.at(1) = WIN_ACTIONS_TALL as i16;
     } else {
         *data.at(1) = WIN_ACTIONS;
@@ -1122,20 +1143,20 @@ unsafe fn ShowPokeblockActionsWindow(taskId: u8) {
     DrawStdFrameWithCustomTileAndPalette(*data.at(1) as u8, FALSE, 1, 0xE);
     PrintMenuActionTextsInUpperLeftCorner(
         *data.at(1) as u8,
-        (*crate::gl!(sPokeblockMenu)).numActions,
-        sPokeblockMenuActions.as_ptr().cast_mut(),
-        (*crate::gl!(sPokeblockMenu)).pokeblockActionIds,
+        crate::gl!((sPokeblockMenu.r()).numActions),
+        crate::global::Link::first(&sPokeblockMenuActions),
+        crate::gl!((sPokeblockMenu.r()).pokeblockActionIds),
     );
     InitMenuInUpperLeftCornerNormal(
         *data.at(1) as u8,
-        (*crate::gl!(sPokeblockMenu)).numActions,
+        crate::gl!((sPokeblockMenu.r()).numActions),
         0,
     );
     PutWindowTilemap(*data.at(1) as u8);
     ScheduleBgCopyTilemapToVram(1);
     task_set_func(taskId, Some(Task_HandlePokeblockActionsInput));
 }
-pub(crate) unsafe fn Task_HandlePokeblockActionsInput(taskId: u8) {
+pub(crate) fn Task_HandlePokeblockActionsInput(taskId: u8) {
     if MenuHelpers_ShouldWaitForLinkRecv() == TRUE {
         return;
     }
@@ -1146,37 +1167,40 @@ pub(crate) unsafe fn Task_HandlePokeblockActionsInput(taskId: u8) {
         PokeblockAction_Cancel(taskId);
     } else {
         PlaySE(SE_SELECT);
-        sPokeblockMenuActions[*(*crate::gl!(sPokeblockMenu)).pokeblockActionIds.at(itemId)]
-            .func
-            .void_u8
-            .unwrap_unchecked()(taskId);
+        (unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            sPokeblockMenuActions[*crate::gl!((sPokeblockMenu.r()).pokeblockActionIds).at(itemId)]
+                .func
+                .void_u8
+                .unwrap_or_else(|| crate::c::missing())
+        })(taskId);
     }
 }
-pub(crate) unsafe fn PokeblockAction_UseOnField(taskId: u8) {
-    (*crate::gl!(sPokeblockMenu)).callbackOnUse = Some(UsePokeblockOnField);
+pub(crate) fn PokeblockAction_UseOnField(taskId: u8) {
+    crate::gl!((sPokeblockMenu.r()).callbackOnUse = Some(UsePokeblockOnField));
     FadePaletteAndSetTaskToClosePokeblockCase(taskId);
 }
-pub(crate) unsafe fn UsePokeblockOnField() {
+pub(crate) fn UsePokeblockOnField() {
     ChooseMonToGivePokeblock(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()],
+        crate::gl!(&(crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()]),
         Some(ReturnToPokeblockCaseOnField),
     );
 }
-pub(crate) unsafe fn ReturnToPokeblockCaseOnField() {
+pub(crate) fn ReturnToPokeblockCaseOnField() {
     OpenPokeblockCase(PBLOCK_CASE_FIELD, crate::gl!(sSavedPokeblockData.callback));
 }
-pub(crate) unsafe fn PokeblockAction_Toss(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn PokeblockAction_Toss(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ClearStdWindowAndFrameToTransparent(*data.at(1) as u8, FALSE);
     StringCopy(
-        gStringVar1.as_mut_ptr(),
-        gPokeblockNames[(*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()].color],
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        gPokeblockNames
+            [crate::gl!((crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()].color)],
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_ThrowAwayVar1).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_ThrowAwayVar1),
     );
     DisplayMessageAndContinueTask(
         taskId,
@@ -1185,30 +1209,38 @@ pub(crate) unsafe fn PokeblockAction_Toss(taskId: u8) {
         13,
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
-        gStringVar4.as_mut_ptr(),
-        core::mem::transmute::<Option<unsafe fn(u8)>, *mut c_void>(Some(
-            CreateTossPokeblockYesNoMenu,
-        )),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(Some(
+                        CreateTossPokeblockYesNoMenu,
+                    ))
+                    .cast(),
+                )
+            }
+        },
     );
 }
-pub(crate) unsafe fn CreateTossPokeblockYesNoMenu(taskId: u8) {
+pub(crate) fn CreateTossPokeblockYesNoMenu(taskId: u8) {
     CreateYesNoMenuWithCallbacks(
         taskId,
-        (&raw const *sTossPkblockWindowTemplate).cast_mut(),
+        crate::global::Rom::of(&*sTossPkblockWindowTemplate)
+            .link()
+            .r(),
         1,
         0,
         2,
         1,
         0xE,
-        (&raw const *sTossYesNoFuncTable).cast_mut(),
+        crate::global::Rom::of(&*sTossYesNoFuncTable).link().r(),
     );
 }
-pub(crate) unsafe fn TossedPokeblockMessage(taskId: u8) {
+pub(crate) fn TossedPokeblockMessage(taskId: u8) {
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_Var1ThrownAway).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Link::table(&crate::data::strings::gText_Var1ThrownAway),
     );
     DisplayMessageAndContinueTask(
         taskId,
@@ -1217,27 +1249,34 @@ pub(crate) unsafe fn TossedPokeblockMessage(taskId: u8) {
         13,
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
-        gStringVar4.as_mut_ptr(),
-        core::mem::transmute::<Option<unsafe fn(u8)>, *mut c_void>(Some(TossPokeblock)),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(Some(TossPokeblock)).cast(),
+                )
+            }
+        },
     );
 }
-pub(crate) unsafe fn TossPokeblock(taskId: u8) {
+pub(crate) fn TossPokeblock(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
-        let mut data: *mut i16 = null_mut();
-        let mut scrollOffset: *mut u16 = null_mut();
-        let mut selectedRow: *mut u16 = null_mut();
+        let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
+        let mut scrollOffset: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+        let mut selectedRow: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
         TryClearPokeblock(gSpecialVar_ItemId.get() as u8);
         PlaySE(SE_SELECT);
-        scrollOffset = crate::gl!(&raw sSavedPokeblockData.scrollOffset);
-        selectedRow = crate::gl!(&raw sSavedPokeblockData.selectedRow);
-        data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+        scrollOffset = crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.scrollOffset));
+        selectedRow = crate::global::Loan::to(crate::gl!(&sSavedPokeblockData.selectedRow));
+        data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
         DestroyListMenuTask(*data as u8, scrollOffset, selectedRow);
         DrawPokeblockMenuHighlight(*selectedRow, TILE_HIGHLIGHT_NONE);
         SetMenuItemsCountAndMaxShowed();
         LimitMenuScrollAndRow();
         UpdatePokeblockList();
         *data = ListMenuInit(
-            crate::gl!(&raw gMultiuseListMenuTemplate),
+            crate::gl!(&gMultiuseListMenuTemplate),
             *scrollOffset,
             *selectedRow,
         ) as i16;
@@ -1247,25 +1286,28 @@ pub(crate) unsafe fn TossPokeblock(taskId: u8) {
         CloseTossPokeblockWindow(taskId);
     }
 }
-pub(crate) unsafe fn CloseTossPokeblockWindow(taskId: u8) {
+pub(crate) fn CloseTossPokeblockWindow(taskId: u8) {
     ClearDialogWindowAndFrameToTransparent(WIN_TOSS_MSG, FALSE);
     ScheduleBgCopyTilemapToVram(1);
     CreateScrollArrows();
     task_set_func(taskId, Some(Task_HandlePokeblockMenuInput));
 }
-pub(crate) unsafe fn PokeblockAction_UseInBattle(taskId: u8) {
-    let nature: u8 = GetNature(crate::gl!(&raw gEnemyParty[0]));
+pub(crate) fn PokeblockAction_UseInBattle(taskId: u8) {
+    let nature: u8 = GetNature(crate::gl!(&gEnemyParty[0]));
     let gain: i16 = PokeblockGetGain(
         nature,
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()],
+        crate::gl!(&(crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()]),
     );
     StringCopy(
-        (*gBattleTextBuff1.as_ptr()).as_mut_ptr(),
-        gPokeblockNames[(*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()].color],
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0])),
+        gPokeblockNames
+            [crate::gl!((crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()].color)],
     );
     TryClearPokeblock(gSpecialVar_ItemId.get() as u8);
     gSpecialVar_ItemId.set(
-        ((*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()].color as u16) << 8,
+        (crate::gl!((crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()].color)
+            as u16)
+            << 8,
     );
     if gain == 0 {
         gSpecialVar_ItemId.set(gSpecialVar_ItemId.get() + (1));
@@ -1276,49 +1318,51 @@ pub(crate) unsafe fn PokeblockAction_UseInBattle(taskId: u8) {
     }
     FadePaletteAndSetTaskToClosePokeblockCase(taskId);
 }
-pub(crate) unsafe fn PokeblockAction_UseOnPokeblockFeeder(taskId: u8) {
+pub(crate) fn PokeblockAction_UseOnPokeblockFeeder(taskId: u8) {
     SafariZoneActivatePokeblockFeeder(gSpecialVar_ItemId.get() as u8);
     StringCopy(
-        gStringVar1.as_mut_ptr(),
-        gPokeblockNames[(*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()].color],
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        gPokeblockNames
+            [crate::gl!((crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()].color)],
     );
-    gSpecialVar_Result = gSpecialVar_ItemId.get();
+    gSpecialVar_Result.set(gSpecialVar_ItemId.get());
     TryClearPokeblock(gSpecialVar_ItemId.get() as u8);
     gSpecialVar_ItemId.set(0);
     FadePaletteAndSetTaskToClosePokeblockCase(taskId);
 }
-pub(crate) unsafe fn PokeblockAction_GiveToContestLady(taskId: u8) {
-    gSpecialVar_0x8004 = GivePokeblockToContestLady(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()],
-    ) as u16;
-    gSpecialVar_Result = gSpecialVar_ItemId.get();
+pub(crate) fn PokeblockAction_GiveToContestLady(taskId: u8) {
+    gSpecialVar_0x8004.set(GivePokeblockToContestLady(crate::gl!(
+        &(crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()]
+    )) as u16);
+    gSpecialVar_Result.set(gSpecialVar_ItemId.get());
     TryClearPokeblock(gSpecialVar_ItemId.get() as u8);
     gSpecialVar_ItemId.set(0);
     FadePaletteAndSetTaskToClosePokeblockCase(taskId);
 }
-pub(crate) unsafe fn PokeblockAction_Cancel(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn PokeblockAction_Cancel(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     ClearStdWindowAndFrameToTransparent(*data.at(1) as u8, FALSE);
     ScheduleBgCopyTilemapToVram(1);
     CreateScrollArrows();
     task_set_func(taskId, Some(Task_HandlePokeblockMenuInput));
 }
-unsafe fn ClearPokeblock(pkblId: u8) {
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].color = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].spicy = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].dry = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].sweet = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].bitter = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].sour = 0;
-    (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].feel = 0;
+fn ClearPokeblock(pkblId: u8) {
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].color = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].spicy = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].dry = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].sweet = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].bitter = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].sour = 0);
+    crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].feel = 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearPokeblocks() {
+pub fn ClearPokeblocks() {
     for i in 0..(POKEBLOCKS_COUNT as u8) {
         ClearPokeblock(i);
     }
 }
-pub unsafe fn GetHighestPokeblocksFlavorLevel(pokeblock: *mut Pokeblock) -> u8 {
+pub fn GetHighestPokeblocksFlavorLevel(pokeblock: &crate::global::Global<Pokeblock>) -> u8 {
     let mut maxFlavor: u8 = GetPokeblockData(pokeblock, PBLOCK_SPICY) as u8;
     for i in PBLOCK_SPICY..(FLAVOR_COUNT as u8) {
         let currFlavor: u8 = GetPokeblockData(pokeblock, PBLOCK_SPICY + i) as u8;
@@ -1328,7 +1372,7 @@ pub unsafe fn GetHighestPokeblocksFlavorLevel(pokeblock: *mut Pokeblock) -> u8 {
     }
     maxFlavor
 }
-pub unsafe fn GetPokeblocksFeel(pokeblock: *mut Pokeblock) -> u8 {
+pub fn GetPokeblocksFeel(pokeblock: &crate::global::Global<Pokeblock>) -> u8 {
     let mut feel: u8 = GetPokeblockData(pokeblock, PBLOCK_FEEL) as u8;
     if feel > POKEBLOCK_MAX_FEEL {
         feel = POKEBLOCK_MAX_FEEL;
@@ -1336,20 +1380,20 @@ pub unsafe fn GetPokeblocksFeel(pokeblock: *mut Pokeblock) -> u8 {
     feel
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetFirstFreePokeblockSlot() -> i8 {
+pub fn GetFirstFreePokeblockSlot() -> i8 {
     for i in 0..(POKEBLOCKS_COUNT as u8) {
-        if (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[i].color == PBLOCK_CLR_NONE {
+        if crate::gl!((crate::save_blocks::save1()).pokeblocks[i].color) == PBLOCK_CLR_NONE {
             return i as i8;
         }
     }
     -1
 }
-pub unsafe fn AddPokeblock(pokeblock: *mut Pokeblock) -> u32 {
+pub fn AddPokeblock(pokeblock: &crate::global::Global<Pokeblock>) -> u32 {
     let slot: i8 = GetFirstFreePokeblockSlot();
     if slot == -1 {
         return FALSE as u32;
     } else {
-        (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[slot] = *pokeblock;
+        crate::gl!((crate::save_blocks::save1()).pokeblocks[slot] = pokeblock.get());
         return TRUE as u32;
     }
     #[allow(unreachable_code)]
@@ -1357,8 +1401,8 @@ pub unsafe fn AddPokeblock(pokeblock: *mut Pokeblock) -> u32 {
         0
     }
 }
-pub unsafe fn TryClearPokeblock(pkblId: u8) -> u32 {
-    if (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pkblId].color == PBLOCK_CLR_NONE {
+pub fn TryClearPokeblock(pkblId: u8) -> u32 {
+    if crate::gl!((crate::save_blocks::save1()).pokeblocks[pkblId].color) == PBLOCK_CLR_NONE {
         return FALSE as u32;
     } else {
         ClearPokeblock(pkblId);
@@ -1369,31 +1413,31 @@ pub unsafe fn TryClearPokeblock(pkblId: u8) -> u32 {
         0
     }
 }
-pub unsafe fn GetPokeblockData(pokeblock: *mut Pokeblock, field: u8) -> i16 {
+pub fn GetPokeblockData(pokeblock: &crate::global::Global<Pokeblock>, field: u8) -> i16 {
     if field == PBLOCK_COLOR {
-        return (*pokeblock).color as i16;
+        return crate::gl!(pokeblock.color) as i16;
     }
     if field == PBLOCK_SPICY {
-        return (*pokeblock).spicy as i16;
+        return crate::gl!(pokeblock.spicy) as i16;
     }
     if field == PBLOCK_DRY {
-        return (*pokeblock).dry as i16;
+        return crate::gl!(pokeblock.dry) as i16;
     }
     if field == PBLOCK_SWEET {
-        return (*pokeblock).sweet as i16;
+        return crate::gl!(pokeblock.sweet) as i16;
     }
     if field == PBLOCK_BITTER {
-        return (*pokeblock).bitter as i16;
+        return crate::gl!(pokeblock.bitter) as i16;
     }
     if field == PBLOCK_SOUR {
-        return (*pokeblock).sour as i16;
+        return crate::gl!(pokeblock.sour) as i16;
     }
     if field == PBLOCK_FEEL {
-        return (*pokeblock).feel as i16;
+        return crate::gl!(pokeblock.feel) as i16;
     }
     0
 }
-pub unsafe fn PokeblockGetGain(nature: u8, pokeblock: *mut Pokeblock) -> i16 {
+pub fn PokeblockGetGain(nature: u8, pokeblock: &crate::global::Global<Pokeblock>) -> i16 {
     let mut curGain: i16 = 0;
     let mut totalGain: i16 = 0;
     for flavor in 0..(FLAVOR_COUNT as u8) {
@@ -1406,20 +1450,29 @@ pub unsafe fn PokeblockGetGain(nature: u8, pokeblock: *mut Pokeblock) -> i16 {
     }
     totalGain
 }
-pub unsafe fn PokeblockCopyName(pokeblock: *mut Pokeblock, dest: *mut u8) {
+pub fn PokeblockCopyName(
+    pokeblock: &crate::global::Global<Pokeblock>,
+    dest: crate::global::Loan<'_, u8>,
+) {
     let color: u8 = GetPokeblockData(pokeblock, PBLOCK_COLOR) as u8;
     StringCopy(dest, gPokeblockNames[color]);
 }
-pub unsafe fn CopyMonFavoritePokeblockName(nature: u8, dest: *mut u8) -> u8 {
+pub fn CopyMonFavoritePokeblockName(nature: u8, dest: crate::global::Loan<'_, u8>) -> u8 {
     for i in 0..(FLAVOR_COUNT as u8) {
-        if PokeblockGetGain(nature, (&raw const sFavoritePokeblocksTable[i]).cast_mut()) > 0 {
+        if PokeblockGetGain(
+            nature,
+            crate::global::Rom::of(&sFavoritePokeblocksTable[i])
+                .link()
+                .r(),
+        ) > 0
+        {
             StringCopy(dest, gPokeblockNames[i as i32 + 1]);
             return TRUE;
         }
     }
     FALSE
 }
-pub unsafe fn GetPokeblocksFlavor(pokeblock: *mut Pokeblock) -> u8 {
+pub fn GetPokeblocksFlavor(pokeblock: &crate::global::Global<Pokeblock>) -> u8 {
     let mut bestFlavor: i16 = 0;
     for i in 0..(FLAVOR_COUNT as i16) {
         if GetPokeblockData(pokeblock, bestFlavor as u8 + 1)

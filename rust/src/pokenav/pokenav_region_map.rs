@@ -17,22 +17,25 @@
 )]
 
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect,
     FillBgTilemapBufferRect_Palette0, GetBgY, HideBg, IsDma3ManagerBusyWithBgCopy, SetBgMode,
     ShowBg,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::fieldmap::gMapHeader;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu::{BgDmaFill, DecompressAndCopyTileDataToVram, FreeTempTileDataBuffersIfPossible};
 use crate::palette::TransferPlttBuffer;
+use crate::pokenav::FuncIsActiveLoopedTask;
 use crate::pokenav::{
-    AllocSubstruct, FreePokenavSubstruct, GetSubstructPtr, IsLoopedTaskActive,
-    SetPokenavVBlankCallback, SetVBlankCallback_,
+    AllocSubstruct, FreePokenavSubstruct, IsLoopedTaskActive, SetPokenavVBlankCallback,
+    SetVBlankCallback_,
 };
 use crate::pokenav_main_menu::{
     AreLeftHeaderSpritesMoving, CopyPaletteIntoBufferUnfaded, FadeToBlackExceptPrimary,
@@ -48,6 +51,8 @@ use crate::region_map::{
     UpdateRegionMapZoom,
 };
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::gSprites;
 use crate::sprite::{
     FreeSpritePaletteByTag, FreeSpriteTilesByTag, LoadOam, ProcessSpriteCopyRequests,
@@ -58,75 +63,57 @@ use crate::task::{task_get, task_set};
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx_};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, PutWindowRectTilemap, PutWindowTilemap, RemoveWindow,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CopyToBgTilemapBufferRect` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect(a0: u8, a1: *mut c_void, a2: u8, a3: u8, a4: u8, a5: u8) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect(a0, a1 as _, a2, a3, a4, a5);
+fn CopyToBgTilemapBufferRect(
+    a0: u8,
+    a1: crate::global::Loan<'_, u8>,
+    a2: u8,
+    a3: u8,
+    a4: u8,
+    a5: u8,
+) {
+    {
+        crate::bg::CopyToBgTilemapBufferRect(a0, a1.rom().cast(), a2, a3, a4, a5);
     }
 }
 /// `CreateLoopedTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateLoopedTask(a0: Option<unsafe fn(i32) -> u32>, a1: u32) -> u32 {
-    unsafe { crate::pokenav::CreateLoopedTask(a0, a1) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CreateLoopedTask(a0: Option<fn(i32) -> u32>, a1: u32) -> u32 {
+    crate::pokenav::CreateLoopedTask(a0, a1)
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `FuncIsActiveLoopedTask` with this module's view of its types.
-#[inline]
-fn FuncIsActiveLoopedTask(a0: Option<unsafe fn(i32) -> u32>) -> u32 {
-    unsafe { crate::pokenav::FuncIsActiveLoopedTask(a0) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `StringCopyPadded` with this module's view of its types.
 #[inline]
-unsafe fn StringCopyPadded(a0: *mut u8, a1: *mut u8, a2: u8, a3: u16) -> *mut u8 {
-    unsafe { crate::string_util::StringCopyPadded(a0 as _, a1 as _, a2, a3) as *mut u8 }
+fn StringCopyPadded<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+    a2: u8,
+    a3: u16,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopyPadded(a0 as _, a1.rom().cast(), a2, a3).cast()
 }
 // The C's names for task and sprite data slots.
 const tZoomIn: usize = 0;
@@ -138,8 +125,11 @@ const tZoomIn: usize = 0;
 pub struct Pokenav_RegionMapMenu {
     pub unused: CArray<u8, 12>,
     pub zoomDisabled: u32,
-    pub callback: Option<unsafe fn(*mut Pokenav_RegionMapMenu) -> u32>,
+    pub callback: Option<fn(crate::global::Ref<Pokenav_RegionMapMenu>) -> u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_RegionMapMenu {}
 
 unsafe impl Sync for Pokenav_RegionMapMenu {}
 
@@ -147,13 +137,16 @@ unsafe impl Sync for Pokenav_RegionMapMenu {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pokenav_RegionMapGfx {
-    pub isTaskActiveCB: Option<unsafe fn() -> u32>,
+    pub isTaskActiveCB: Option<fn() -> u32>,
     pub loopTaskId: u32,
     pub infoWindowId: u16,
-    pub cityZoomTextSprites: CArray<*mut Sprite, 3>,
+    pub cityZoomTextSprites: CArray<crate::global::Link<Sprite>, 3>,
     pub tilemapBuffer: CArray<u8, 2048>,
     pub cityZoomPics: CArray<CArray<u8, 200>, 22>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_RegionMapGfx {}
 
 unsafe impl Sync for Pokenav_RegionMapGfx {}
 
@@ -163,8 +156,11 @@ unsafe impl Sync for Pokenav_RegionMapGfx {}
 pub struct CityMapEntry {
     pub mapSecId: u16,
     pub index: u16,
-    pub tilemap: *mut u32,
+    pub tilemap: crate::global::Link<u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CityMapEntry {}
 
 unsafe impl Sync for CityMapEntry {}
 
@@ -209,55 +205,41 @@ static sRegionMapBgTemplates: Table<CArray<BgTemplate, 3>> =
     Table((&raw const crate::data::pokenav_region_map::sRegionMapBgTemplates).cast());
 static sRegionMapCityZoomTiles_Gfx: Table<CArray<u32, 125>> =
     Table((&raw const crate::data::pokenav_region_map::sRegionMapCityZoomTiles_Gfx).cast());
-static sRegionMapLoopTaskFuncs: Table<CArray<Option<unsafe fn(i32) -> u32>, 5>> =
+static sRegionMapLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 5>> =
     Table((&raw const crate::data::pokenav_region_map::sRegionMapLoopTaskFuncs).cast());
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetLandmarkName` with this module's view of its types.
 #[inline]
-fn GetLandmarkName(a0: u8, a1: u8, a2: u8) -> *mut u8 {
-    unsafe { crate::landmark::GetLandmarkName(a0, a1, a2) as *mut u8 }
+fn GetLandmarkName(a0: u8, a1: u8, a2: u8) -> crate::global::Link<u8> {
+    crate::landmark::GetLandmarkName(a0, a1, a2).link().cast()
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn PokenavCallback_Init_RegionMap() -> u32 {
-    let state: *mut Pokenav_RegionMapMenu =
-        AllocSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_STATE, 20) as *mut Pokenav_RegionMapMenu;
+pub fn PokenavCallback_Init_RegionMap() -> u32 {
+    let mut state: crate::global::Loan<'_, Pokenav_RegionMapMenu> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_STATE, 20).cast();
     if state.is_null() {
         return FALSE as u32;
     }
@@ -272,17 +254,18 @@ pub unsafe fn PokenavCallback_Init_RegionMap() -> u32 {
     }
     TRUE as u32
 }
-pub unsafe fn FreeRegionMapSubstruct1() {
-    (*crate::gl!(gSaveBlock2Ptr)).set_regionMapZoom(IsRegionMapZoomed() as u16);
+pub fn FreeRegionMapSubstruct1() {
+    crate::gl!((crate::save_blocks::save2()).set_regionMapZoom(IsRegionMapZoomed() as u16));
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_REGION_MAP);
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_STATE);
 }
-pub unsafe fn GetRegionMapCallback() -> u32 {
-    let state: *mut Pokenav_RegionMapMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_STATE) as *mut Pokenav_RegionMapMenu;
-    (*state).callback.unwrap_unchecked()(state)
+pub fn GetRegionMapCallback() -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapMenu> =
+        crate::global::Link::<Pokenav_RegionMapMenu>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_STATE)
+            .r();
+    crate::gl!(state.callback).unwrap_or_else(|| crate::c::missing())(state)
 }
-pub(crate) unsafe fn HandleRegionMapInput(state: *mut Pokenav_RegionMapMenu) -> u32 {
+pub(crate) fn HandleRegionMapInput(state: &crate::global::Global<Pokenav_RegionMapMenu>) -> u32 {
     match DoRegionMapInputCallback() {
         MAP_INPUT_MOVE_END => {
             return POKENAV_MAP_FUNC_CURSOR_MOVED;
@@ -294,31 +277,34 @@ pub(crate) unsafe fn HandleRegionMapInput(state: *mut Pokenav_RegionMapMenu) -> 
             return POKENAV_MAP_FUNC_ZOOM_OUT;
         }
         MAP_INPUT_B_BUTTON => {
-            (*state).callback = Some(GetExitRegionMapMenuId);
+            crate::gl!(state.callback = Some(GetExitRegionMapMenuId));
             return POKENAV_MAP_FUNC_EXIT;
         }
         _ => {}
     }
     POKENAV_MAP_FUNC_NONE
 }
-pub(crate) unsafe fn HandleRegionMapInputZoomDisabled(state: *mut Pokenav_RegionMapMenu) -> u32 {
+pub(crate) fn HandleRegionMapInputZoomDisabled(
+    state: &crate::global::Global<Pokenav_RegionMapMenu>,
+) -> u32 {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-        (*state).callback = Some(GetExitRegionMapMenuId);
+        crate::gl!(state.callback = Some(GetExitRegionMapMenuId));
         return POKENAV_MAP_FUNC_EXIT;
     }
     POKENAV_MAP_FUNC_NONE
 }
-pub(crate) unsafe fn GetExitRegionMapMenuId(state: *mut Pokenav_RegionMapMenu) -> u32 {
+pub(crate) fn GetExitRegionMapMenuId(state: &crate::global::Global<Pokenav_RegionMapMenu>) -> u32 {
     POKENAV_MAIN_MENU_CURSOR_ON_MAP
 }
-pub unsafe fn GetZoomDisabled() -> u32 {
-    let state: *mut Pokenav_RegionMapMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_STATE) as *mut Pokenav_RegionMapMenu;
-    (*state).zoomDisabled
+pub fn GetZoomDisabled() -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapMenu> =
+        crate::global::Link::<Pokenav_RegionMapMenu>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_STATE)
+            .r();
+    crate::gl!(state.zoomDisabled)
 }
-pub unsafe fn OpenPokenavRegionMap() -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        AllocSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM, 6472) as *mut Pokenav_RegionMapGfx;
+pub fn OpenPokenavRegionMap() -> u32 {
+    let mut state: crate::global::Loan<'_, Pokenav_RegionMapGfx> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM, 6472).cast();
     if state.is_null() {
         return FALSE as u32;
     }
@@ -326,50 +312,55 @@ pub unsafe fn OpenPokenavRegionMap() -> u32 {
     (*state).isTaskActiveCB = Some(GetCurrentLoopedTaskActive);
     TRUE as u32
 }
-pub unsafe fn CreateRegionMapLoopedTask(index: i32) {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
-    (*state).loopTaskId = CreateLoopedTask(sRegionMapLoopTaskFuncs[index], 1);
-    (*state).isTaskActiveCB = Some(GetCurrentLoopedTaskActive);
+pub fn CreateRegionMapLoopedTask(index: i32) {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
+    crate::gl!(state.loopTaskId = CreateLoopedTask(sRegionMapLoopTaskFuncs[index], 1));
+    crate::gl!(state.isTaskActiveCB = Some(GetCurrentLoopedTaskActive));
 }
-pub unsafe fn IsRegionMapLoopedTaskActive() -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
-    (*state).isTaskActiveCB.unwrap_unchecked()()
+pub fn IsRegionMapLoopedTaskActive() -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
+    crate::gl!(state.isTaskActiveCB).unwrap_or_else(|| crate::c::missing())()
 }
-pub unsafe fn FreeRegionMapSubstruct2() {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+pub fn FreeRegionMapSubstruct2() {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     FreeRegionMapIconResources();
     FreeCityZoomViewGfx();
-    RemoveWindow((*state).infoWindowId as u8);
+    RemoveWindow(crate::gl!(state.infoWindowId) as u8);
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_REGION_MAP);
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM);
     SetPokenavVBlankCallback();
     SetBgMode(0);
 }
-pub(crate) unsafe fn VBlankCB_RegionMap() {
+pub(crate) fn VBlankCB_RegionMap() {
     TransferPlttBuffer();
     LoadOam();
     ProcessSpriteCopyRequests();
     UpdateRegionMapVideoRegs();
 }
-pub(crate) unsafe fn GetCurrentLoopedTaskActive() -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
-    IsLoopedTaskActive((*state).loopTaskId)
+pub(crate) fn GetCurrentLoopedTaskActive() -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
+    IsLoopedTaskActive(crate::gl!(state.loopTaskId))
 }
-unsafe fn ShouldOpenRegionMapZoomed() -> u8 {
+fn ShouldOpenRegionMapZoomed() -> u8 {
     if GetZoomDisabled() != 0 {
         return FALSE;
     }
-    ((*crate::gl!(gSaveBlock2Ptr)).regionMapZoom() == TRUE as u16) as u8
+    (crate::gl!((crate::save_blocks::save2()).regionMapZoom()) == TRUE as u16) as u8
 }
-pub(crate) unsafe fn LoopedTask_OpenRegionMap(taskState: i32) -> u32 {
+pub(crate) fn LoopedTask_OpenRegionMap(taskState: i32) -> u32 {
     let mut menuGfxId: i32 = 0;
-    let mut regionMap: *mut RegionMap = null_mut();
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+    let mut regionMap: &crate::global::Global<RegionMap> = crate::global::nothing();
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     match taskState {
         0 => {
             SetVBlankCallback_(None);
@@ -377,11 +368,12 @@ pub(crate) unsafe fn LoopedTask_OpenRegionMap(taskState: i32) -> u32 {
             HideBg(2);
             HideBg(3);
             SetBgMode(1);
-            InitBgTemplates(sRegionMapBgTemplates.as_ptr().cast_mut(), 2);
-            regionMap = GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP) as *mut RegionMap;
+            InitBgTemplates(crate::global::Link::first(&sRegionMapBgTemplates), 2);
+            regionMap =
+                crate::global::Link::<RegionMap>::substruct(POKENAV_SUBSTRUCT_REGION_MAP).r();
             InitRegionMapData(
                 regionMap,
-                (&raw const sRegionMapBgTemplates[1]).cast_mut(),
+                crate::global::Rom::of(&sRegionMapBgTemplates[1]).link(),
                 ShouldOpenRegionMapZoomed(),
             );
             LoadCityZoomViewGfx();
@@ -454,9 +446,10 @@ pub(crate) unsafe fn LoopedTask_OpenRegionMap(taskState: i32) -> u32 {
         0
     }
 }
-pub(crate) unsafe fn LoopedTask_UpdateInfoAfterCursorMove(taskState: i32) -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+pub(crate) fn LoopedTask_UpdateInfoAfterCursorMove(taskState: i32) -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     match taskState {
         0 => {
             UpdateMapSecInfoWindow(state);
@@ -469,7 +462,7 @@ pub(crate) unsafe fn LoopedTask_UpdateInfoAfterCursorMove(taskState: i32) -> u32
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RegionMapZoomOut(taskState: i32) -> u32 {
+pub(crate) fn LoopedTask_RegionMapZoomOut(taskState: i32) -> u32 {
     match taskState {
         0 => {
             PlaySE(SE_SELECT);
@@ -494,9 +487,10 @@ pub(crate) unsafe fn LoopedTask_RegionMapZoomOut(taskState: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RegionMapZoomIn(taskState: i32) -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+pub(crate) fn LoopedTask_RegionMapZoomIn(taskState: i32) -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     match taskState {
         0 => {
             PlaySE(SE_SELECT);
@@ -528,7 +522,7 @@ pub(crate) unsafe fn LoopedTask_RegionMapZoomIn(taskState: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_ExitRegionMap(taskState: i32) -> u32 {
+pub(crate) fn LoopedTask_ExitRegionMap(taskState: i32) -> u32 {
     match taskState {
         0 => {
             PlaySE(SE_SELECT);
@@ -556,55 +550,67 @@ pub(crate) unsafe fn LoopedTask_ExitRegionMap(taskState: i32) -> u32 {
     }
     LT_FINISH
 }
-unsafe fn LoadCityZoomViewGfx() {
+fn LoadCityZoomViewGfx() {
     for i in 0..1i32 {
-        LoadCompressedSpriteSheet((&raw const sCityZoomTextSpriteSheet[i]).cast_mut());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&sCityZoomTextSpriteSheet[i])
+                .link()
+                .r(),
+        );
     }
-    Pokenav_AllocAndLoadPalettes(sCityZoomTilesSpritePalette.as_ptr().cast_mut());
+    Pokenav_AllocAndLoadPalettes(
+        crate::global::Rom::first(&sCityZoomTilesSpritePalette)
+            .link()
+            .r(),
+    );
     CreateCityZoomTextSprites();
 }
-unsafe fn FreeCityZoomViewGfx() {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+fn FreeCityZoomViewGfx() {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     FreeSpriteTilesByTag(GFXTAG_CITY_ZOOM);
     FreeSpritePaletteByTag(PALTAG_CITY_ZOOM);
     for i in 0..3i32 {
-        DestroySprite((*state).cityZoomTextSprites[i]);
+        DestroySprite(crate::gl!(state.cityZoomTextSprites[i]).r());
     }
 }
-unsafe fn LoadPokenavRegionMapGfx(state: *mut Pokenav_RegionMapGfx) {
+fn LoadPokenavRegionMapGfx(state: crate::global::Ref<Pokenav_RegionMapGfx>) {
     BgDmaFill(1, 0, 0x40, 1);
     BgDmaFill(1, 17, 0x41, 1);
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 4160);
+            crate::store!(tmp, 4160);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*state).tilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&state.tilemapBuffer[0])).cast(),
                 0x1000400,
             );
         }
     }
-    SetBgTilemapBuffer(1, (*state).tilemapBuffer.as_mut_ptr() as *mut c_void);
-    (*state).infoWindowId = AddWindow((&raw const *sMapSecInfoWindowTemplate).cast_mut());
-    LoadUserWindowBorderGfx_((*state).infoWindowId as u8, 0x42, 64);
-    DrawTextBorderOuter((*state).infoWindowId as u8, 0x42, 4);
+    SetBgTilemapBuffer(
+        1,
+        crate::global::Loan::to(crate::gl!(&state.tilemapBuffer[0])).cast(),
+    );
+    crate::gl!(state.infoWindowId = AddWindow(&*sMapSecInfoWindowTemplate));
+    LoadUserWindowBorderGfx_(crate::gl!(state.infoWindowId) as u8, 0x42, 64);
+    DrawTextBorderOuter(crate::gl!(state.infoWindowId) as u8, 0x42, 4);
     DecompressAndCopyTileDataToVram(
         1,
-        sRegionMapCityZoomTiles_Gfx.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sRegionMapCityZoomTiles_Gfx)
+            .link()
+            .cast(),
         0,
         0,
         0,
     );
-    FillWindowPixelBuffer((*state).infoWindowId as u8, 17);
-    PutWindowTilemap((*state).infoWindowId as u8);
-    CopyWindowToVram((*state).infoWindowId as u8, COPYWIN_FULL);
-    CopyPaletteIntoBufferUnfaded(sMapSecInfoWindow_Pal.as_ptr().cast_mut(), 16, 32);
+    FillWindowPixelBuffer(crate::gl!(state.infoWindowId) as u8, 17);
+    PutWindowTilemap(crate::gl!(state.infoWindowId) as u8);
+    CopyWindowToVram(crate::gl!(state.infoWindowId) as u8, COPYWIN_FULL);
+    CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&sMapSecInfoWindow_Pal), 16, 32);
     CopyPaletteIntoBufferUnfaded(
-        (*(&raw const crate::data::graphics::gRegionMapCityZoomTiles_Pal).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gRegionMapCityZoomTiles_Pal),
         48,
         32,
     );
@@ -615,19 +621,20 @@ unsafe fn LoadPokenavRegionMapGfx(state: *mut Pokenav_RegionMapGfx) {
     }
     ChangeBgX(1, 0, BG_COORD_SET);
 }
-unsafe fn TryFreeTempTileDataBuffers() -> u32 {
+fn TryFreeTempTileDataBuffers() -> u32 {
     FreeTempTileDataBuffersIfPossible() as u32
 }
-unsafe fn UpdateMapSecInfoWindow(state: *mut Pokenav_RegionMapGfx) {
-    let regionMap: *mut RegionMap = GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP) as *mut RegionMap;
-    match (*regionMap).mapSecType {
+fn UpdateMapSecInfoWindow(state: &crate::global::Global<Pokenav_RegionMapGfx>) {
+    let regionMap: &crate::global::Global<RegionMap> =
+        crate::global::Link::<RegionMap>::substruct(POKENAV_SUBSTRUCT_REGION_MAP).r();
+    match crate::gl!(regionMap.mapSecType) {
         2 => {
-            FillWindowPixelBuffer((*state).infoWindowId as u8, 17);
-            PutWindowRectTilemap((*state).infoWindowId as u8, 0, 0, 12, 2);
+            FillWindowPixelBuffer(crate::gl!(state.infoWindowId) as u8, 17);
+            PutWindowRectTilemap(crate::gl!(state.infoWindowId) as u8, 0, 0, 12, 2);
             AddTextPrinterParameterized(
-                (*state).infoWindowId as u8,
+                crate::gl!(state.infoWindowId) as u8,
                 FONT_NARROW,
-                (*regionMap).mapSecName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&regionMap.mapSecName[0])),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -635,35 +642,35 @@ unsafe fn UpdateMapSecInfoWindow(state: *mut Pokenav_RegionMapGfx) {
             );
             DrawCityMap(
                 state,
-                (*regionMap).mapSecId as i32,
-                (*regionMap).posWithinMapSec as i32,
+                crate::gl!(regionMap.mapSecId) as i32,
+                crate::gl!(regionMap.posWithinMapSec) as i32,
             );
-            CopyWindowToVram((*state).infoWindowId as u8, COPYWIN_FULL);
+            CopyWindowToVram(crate::gl!(state.infoWindowId) as u8, COPYWIN_FULL);
             SetCityZoomTextInvisibility(FALSE as u32);
         }
         3 => {
-            FillWindowPixelBuffer((*state).infoWindowId as u8, 17);
-            PutWindowRectTilemap((*state).infoWindowId as u8, 0, 0, 12, 2);
+            FillWindowPixelBuffer(crate::gl!(state.infoWindowId) as u8, 17);
+            PutWindowRectTilemap(crate::gl!(state.infoWindowId) as u8, 0, 0, 12, 2);
             AddTextPrinterParameterized(
-                (*state).infoWindowId as u8,
+                crate::gl!(state.infoWindowId) as u8,
                 FONT_NARROW,
-                (*regionMap).mapSecName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&regionMap.mapSecName[0])),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
                 None,
             );
             FillBgTilemapBufferRect(1, 0x1041, 17, 6, 12, 11, 17);
-            CopyWindowToVram((*state).infoWindowId as u8, COPYWIN_FULL);
+            CopyWindowToVram(crate::gl!(state.infoWindowId) as u8, COPYWIN_FULL);
             SetCityZoomTextInvisibility(TRUE as u32);
         }
         MAPSECTYPE_ROUTE | MAPSECTYPE_BATTLE_FRONTIER => {
-            FillWindowPixelBuffer((*state).infoWindowId as u8, 17);
-            PutWindowTilemap((*state).infoWindowId as u8);
+            FillWindowPixelBuffer(crate::gl!(state.infoWindowId) as u8, 17);
+            PutWindowTilemap(crate::gl!(state.infoWindowId) as u8);
             AddTextPrinterParameterized(
-                (*state).infoWindowId as u8,
+                crate::gl!(state.infoWindowId) as u8,
                 FONT_NARROW,
-                (*regionMap).mapSecName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&regionMap.mapSecName[0])),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -671,10 +678,10 @@ unsafe fn UpdateMapSecInfoWindow(state: *mut Pokenav_RegionMapGfx) {
             );
             PrintLandmarkNames(
                 state,
-                (*regionMap).mapSecId as i32,
-                (*regionMap).posWithinMapSec as i32,
+                crate::gl!(regionMap.mapSecId) as i32,
+                crate::gl!(regionMap.posWithinMapSec) as i32,
             );
-            CopyWindowToVram((*state).infoWindowId as u8, COPYWIN_FULL);
+            CopyWindowToVram(crate::gl!(state.infoWindowId) as u8, COPYWIN_FULL);
             SetCityZoomTextInvisibility(TRUE as u32);
         }
         MAPSECTYPE_NONE => {
@@ -685,17 +692,19 @@ unsafe fn UpdateMapSecInfoWindow(state: *mut Pokenav_RegionMapGfx) {
         _ => {}
     }
 }
-pub(crate) unsafe fn IsDma3ManagerBusyWithBgCopy_(state: *mut Pokenav_RegionMapGfx) -> u32 {
+pub(crate) fn IsDma3ManagerBusyWithBgCopy_(
+    state: &crate::global::Global<Pokenav_RegionMapGfx>,
+) -> u32 {
     IsDma3ManagerBusyWithBgCopy() as u32
 }
-unsafe fn ChangeBgYForZoom(zoomIn: u32) {
+fn ChangeBgYForZoom(zoomIn: u32) {
     let taskId: u8 = CreateTask(Some(Task_ChangeBgYForZoom), 3);
     task_set(taskId, tZoomIn, zoomIn as i16);
 }
-unsafe fn IsChangeBgYForZoomActive() -> u32 {
+fn IsChangeBgYForZoomActive() -> u32 {
     FuncIsActiveTask(Some(Task_ChangeBgYForZoom)) as u32
 }
-pub(crate) unsafe fn Task_ChangeBgYForZoom(taskId: u8) {
+pub(crate) fn Task_ChangeBgYForZoom(taskId: u8) {
     if task_get(taskId, tZoomIn) != 0 {
         if ChangeBgY(1, 0x480, BG_COORD_ADD) >= 0 {
             ChangeBgY(1, 0, BG_COORD_SET);
@@ -710,25 +719,26 @@ pub(crate) unsafe fn Task_ChangeBgYForZoom(taskId: u8) {
         UpdateCityZoomTextPosition();
     }
 }
-unsafe fn DecompressCityMaps() {
+fn DecompressCityMaps() {
     CreateLoopedTask(Some(LoopedTask_DecompressCityMaps), 1);
 }
 fn IsDecompressCityMapsActive() -> u32 {
     FuncIsActiveLoopedTask(Some(LoopedTask_DecompressCityMaps))
 }
-pub(crate) unsafe fn LoopedTask_DecompressCityMaps(taskState: i32) -> u32 {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+pub(crate) fn LoopedTask_DecompressCityMaps(taskState: i32) -> u32 {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     if taskState < NUM_CITY_MAPS {
         LZ77UnCompWram(
             sPokenavCityMaps[taskState].tilemap,
-            (*state).cityZoomPics[taskState].as_mut_ptr() as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&state.cityZoomPics[taskState][0])).cast(),
         );
         return LT_INC_AND_CONTINUE;
     }
     LT_FINISH
 }
-unsafe fn DrawCityMap(state: *mut Pokenav_RegionMapGfx, mapSecId: i32, pos: i32) {
+fn DrawCityMap(state: &crate::global::Global<Pokenav_RegionMapGfx>, mapSecId: i32, pos: i32) {
     let mut i: i32 = 0;
     while i < NUM_CITY_MAPS
         && (sPokenavCityMaps[i].mapSecId as i32 != mapSecId
@@ -742,25 +752,35 @@ unsafe fn DrawCityMap(state: *mut Pokenav_RegionMapGfx, mapSecId: i32, pos: i32)
     FillBgTilemapBufferRect_Palette0(1, 0x1041, 17, 6, 12, 11);
     CopyToBgTilemapBufferRect(
         1,
-        (*state).cityZoomPics[i].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&state.cityZoomPics[i][0])).cast(),
         18,
         6,
         10,
         10,
     );
 }
-unsafe fn PrintLandmarkNames(state: *mut Pokenav_RegionMapGfx, mapSecId: i32, pos: i32) {
+fn PrintLandmarkNames(
+    state: &crate::global::Global<Pokenav_RegionMapGfx>,
+    mapSecId: i32,
+    pos: i32,
+) {
     let mut i: i32 = 0;
     loop {
-        let landmarkName: *mut u8 = GetLandmarkName(mapSecId as u8, pos as u8, i as u8);
+        let landmarkName: crate::global::Loan<'_, u8> =
+            GetLandmarkName(mapSecId as u8, pos as u8, i as u8);
         if landmarkName.is_null() {
             break;
         }
-        StringCopyPadded(gStringVar1.as_mut_ptr(), landmarkName, CHAR_SPACE, 12);
+        StringCopyPadded(
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            landmarkName,
+            CHAR_SPACE,
+            12,
+        );
         AddTextPrinterParameterized(
-            (*state).infoWindowId as u8,
+            crate::gl!(state.infoWindowId) as u8,
             FONT_NARROW,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             0,
             i as u8 * 16 + 17,
             TEXT_SKIP_DRAW,
@@ -769,11 +789,12 @@ unsafe fn PrintLandmarkNames(state: *mut Pokenav_RegionMapGfx, mapSecId: i32, po
         i += 1;
     }
 }
-unsafe fn CreateCityZoomTextSprites() {
+fn CreateCityZoomTextSprites() {
     let mut y: i32 = 0;
-    let mut sprite: *mut Sprite = null_mut();
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+    let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     if IsRegionMapZoomed() == 0 {
         y = 228;
     } else {
@@ -781,70 +802,76 @@ unsafe fn CreateCityZoomTextSprites() {
     }
     for i in 0..3i32 {
         let spriteId: u8 = CreateSprite(
-            (&raw const *sCityZoomTextSpriteTemplate).cast_mut(),
+            crate::global::Rom::of(&*sCityZoomTextSpriteTemplate),
             152 + i as i16 * 32,
             y as i16,
             8,
         );
-        sprite = crate::gl!(&raw gSprites[spriteId]);
-        (*sprite).data[0] = 0;
-        (*sprite).data[1] = i as i16 * 4;
-        (*sprite).data[2] = (*sprite).oam.tileNum() as i16;
-        (*sprite).data[3] = 150;
-        (*sprite).data[4] = i as i16 * 4;
-        (*sprite)
-            .oam
-            .set_tileNum((*sprite).oam.tileNum() + i as u16 * 4);
-        (*state).cityZoomTextSprites[i] = sprite;
+        sprite = crate::gl!(&gSprites[spriteId]);
+        crate::gl!(sprite.data[0] = 0);
+        crate::gl!(sprite.data[1] = i as i16 * 4);
+        crate::gl!(sprite.data[2] = crate::gl!(sprite.oam.tileNum()) as i16);
+        crate::gl!(sprite.data[3] = 150);
+        crate::gl!(sprite.data[4] = i as i16 * 4);
+        crate::gl!(
+            sprite
+                .oam
+                .set_tileNum(crate::gl!(sprite.oam.tileNum()) + i as u16 * 4)
+        );
+        crate::gl!(state.cityZoomTextSprites[i] = crate::global::Loan::to(sprite));
     }
 }
-pub(crate) unsafe fn SpriteCB_CityZoomText(sprite: *mut Sprite) {
-    if (*sprite).data[3] != 0 {
-        (*sprite).data[3] -= 1;
+pub(crate) fn SpriteCB_CityZoomText(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[3]) != 0 {
+        crate::gl!(sprite.data[3] -= 1);
         return;
     }
     if ({
-        (*sprite).data[0] += 1;
-        (*sprite).data[0]
+        crate::gl!(sprite.data[0] += 1);
+        crate::gl!(sprite.data[0])
     }) > 11
     {
-        (*sprite).data[0] = 0;
+        crate::gl!(sprite.data[0] = 0);
     }
     if ({
-        (*sprite).data[1] += 1;
-        (*sprite).data[1]
+        crate::gl!(sprite.data[1] += 1);
+        crate::gl!(sprite.data[1])
     }) > 60
     {
-        (*sprite).data[1] = 0;
+        crate::gl!(sprite.data[1] = 0);
     }
-    (*sprite)
-        .oam
-        .set_tileNum((*sprite).data[2] as u16 + (*sprite).data[1] as u16);
-    if (*sprite).data[5] < 4 {
-        if (*sprite).data[0] == 0 {
-            (*sprite).data[5] += 1;
-            (*sprite).data[3] = 120;
+    crate::gl!(
+        sprite
+            .oam
+            .set_tileNum(crate::gl!(sprite.data[2]) as u16 + crate::gl!(sprite.data[1]) as u16)
+    );
+    if crate::gl!(sprite.data[5]) < 4 {
+        if crate::gl!(sprite.data[0]) == 0 {
+            crate::gl!(sprite.data[5] += 1);
+            crate::gl!(sprite.data[3] = 120);
         }
     } else {
-        if (*sprite).data[1] == (*sprite).data[4] {
-            (*sprite).data[5] = 0;
-            (*sprite).data[0] = 0;
-            (*sprite).data[3] = 120;
+        if crate::gl!(sprite.data[1]) == crate::gl!(sprite.data[4]) {
+            crate::gl!(sprite.data[5] = 0);
+            crate::gl!(sprite.data[0] = 0);
+            crate::gl!(sprite.data[3] = 120);
         }
     }
 }
-unsafe fn UpdateCityZoomTextPosition() {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+fn UpdateCityZoomTextPosition() {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     let y: i32 = 132 - (GetBgY(1) >> 8);
     for i in 0..3i32 {
-        (*(*state).cityZoomTextSprites[i]).y = y as i16;
+        (*crate::gl!(state.cityZoomTextSprites[i])).y = y as i16;
     }
 }
-unsafe fn SetCityZoomTextInvisibility(invisible: u32) {
-    let state: *mut Pokenav_RegionMapGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM) as *mut Pokenav_RegionMapGfx;
+fn SetCityZoomTextInvisibility(invisible: u32) {
+    let state: &crate::global::Global<Pokenav_RegionMapGfx> =
+        crate::global::Link::<Pokenav_RegionMapGfx>::substruct(POKENAV_SUBSTRUCT_REGION_MAP_ZOOM)
+            .r();
     for i in 0..3i32 {
-        (*(*state).cityZoomTextSprites[i]).set_invisible(invisible as u16);
+        (*crate::gl!(state.cityZoomTextSprites[i])).set_invisible(invisible as u16);
     }
 }

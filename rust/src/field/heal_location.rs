@@ -1,5 +1,3 @@
-use core::ptr;
-
 #[repr(C, align(4))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HealLocation {
@@ -8,6 +6,9 @@ pub struct HealLocation {
     x: u16,
     y: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for HealLocation {}
 
 const fn location(map_group: i8, map_num: i8, x: u16, y: u16) -> HealLocation {
     HealLocation {
@@ -65,21 +66,21 @@ pub fn GetHealLocationIndexByMap(map_group: u16, map_num: u16) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub fn GetHealLocationByMap(map_group: u16, map_num: u16) -> *const HealLocation {
+pub fn GetHealLocationByMap(map_group: u16, map_num: u16) -> crate::global::Rom<HealLocation> {
     let index = GetHealLocationIndexByMap(map_group, map_num);
     GetHealLocation(index)
 }
 
 #[unsafe(no_mangle)]
-pub fn GetHealLocation(index: u32) -> *const HealLocation {
+pub fn GetHealLocation(index: u32) -> crate::global::Rom<HealLocation> {
     if index == 0 || index > HEAL_LOCATIONS.len() as u32 {
-        ptr::null()
+        crate::global::Rom::NULL
     } else {
-        unsafe {
-            (&raw const HEAL_LOCATIONS)
-                .cast::<HealLocation>()
-                .add(index as usize - 1)
-        }
+        crate::global::Rom::of(&HEAL_LOCATIONS)
+            .link()
+            .cast::<HealLocation>()
+            .add(index as usize - 1)
+            .rom()
     }
 }
 
@@ -103,7 +104,7 @@ mod tests {
 
         assert!(GetHealLocation(0).is_null());
         assert!(GetHealLocation(23).is_null());
-        let last = unsafe { *GetHealLocation(22) };
+        let last = { *GetHealLocation(22) };
         assert_eq!(last, location(26, 14, 3, 52));
     }
 }

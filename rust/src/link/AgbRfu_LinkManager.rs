@@ -14,6 +14,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -35,8 +37,6 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 
 const FSP_ON: u8 = 1;
@@ -49,18 +49,15 @@ const RN_DISCONNECT: u8 = 4;
 const RN_NAME_TIMER_CLEAR: u8 = 2;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static lman: crate::global::Global<linkManagerTag> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static lman: crate::global::Global<linkManagerTag> = crate::global::Global::new(zeroed());
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn rfu_LMAN_REQBN_softReset_and_checkID() -> u32 {
+pub fn rfu_LMAN_REQBN_softReset_and_checkID() -> u32 {
     let id: u32 = rfu_REQBN_softReset_and_checkID();
     if id == RFU_ID {
         crate::gl!(lman.RFU_powerOn_flag = 1);
@@ -83,22 +80,21 @@ pub unsafe fn rfu_LMAN_REQBN_softReset_and_checkID() -> u32 {
     rfu_LMAN_managerChangeAgbClockMaster();
     id
 }
-pub unsafe fn rfu_LMAN_REQ_sendData(mut clockChangeFlag: u8) {
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_CHILD {
-        if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() == RFU_CHILD_CLOCK_SLAVE_ON
-        {
+pub fn rfu_LMAN_REQ_sendData(mut clockChangeFlag: u8) {
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_CHILD {
+        if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_ON {
             clockChangeFlag = TRUE;
         } else {
             clockChangeFlag = FALSE;
         }
     } else {
-        volatile_write(crate::gl!(&raw lman.parentAck_flag), 0);
+        crate::gl!(&lman.parentAck_flag).write_volatile(0);
     }
     rfu_REQ_sendData(clockChangeFlag);
 }
-pub unsafe fn rfu_LMAN_initializeManager(
-    LMAN_callback_p: Option<unsafe fn(u8, u8)>,
-    MSC_callback_p: Option<unsafe fn(u16)>,
+pub fn rfu_LMAN_initializeManager(
+    LMAN_callback_p: Option<fn(u8, u8)>,
+    MSC_callback_p: Option<fn(u16)>,
 ) -> u8 {
     if LMAN_callback_p.is_none() {
         return LMAN_ERROR_ILLEGAL_PARAMETER;
@@ -106,10 +102,10 @@ pub unsafe fn rfu_LMAN_initializeManager(
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                crate::gl!(&raw lman) as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&lman)).cast(),
                 0x1000024,
             );
         }
@@ -121,29 +117,29 @@ pub unsafe fn rfu_LMAN_initializeManager(
     rfu_setREQCallback(Some(rfu_LMAN_REQ_callback));
     0
 }
-unsafe fn rfu_LMAN_endManager() {
+fn rfu_LMAN_endManager() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                crate::gl!(&raw lman) as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&lman)).cast(),
                 0x1000020,
             );
         }
     }
     crate::gl!(lman.parent_child = MODE_NEUTRAL);
 }
-pub unsafe fn rfu_LMAN_initializeRFU(init_parameters: *mut InitializeParametersTag) {
+pub fn rfu_LMAN_initializeRFU(init_parameters: crate::global::Ref<InitializeParametersTag>) {
     rfu_LMAN_clearVariables();
     crate::gl!(lman.state = LMAN_STATE_SOFT_RESET_AND_CHECK_ID);
     crate::gl!(lman.next_state = LMAN_STATE_RESET);
-    crate::gl!(lman.init_param = init_parameters);
-    crate::gl!(lman.linkRecovery_enable = (*init_parameters).linkRecovery_enable);
-    crate::gl!(lman.linkRecoveryTimer.count_max = (*init_parameters).linkRecovery_period);
-    crate::gl!(lman.NI_failCounter_limit = (*init_parameters).NI_failCounter_limit);
-    if (*init_parameters).fastSearchParent_flag != 0 {
+    crate::gl!(lman.init_param = crate::global::Loan::to(init_parameters));
+    crate::gl!(lman.linkRecovery_enable = crate::gl!(init_parameters.linkRecovery_enable));
+    crate::gl!(lman.linkRecoveryTimer.count_max = crate::gl!(init_parameters.linkRecovery_period));
+    crate::gl!(lman.NI_failCounter_limit = crate::gl!(init_parameters.NI_failCounter_limit));
+    if crate::gl!(init_parameters.fastSearchParent_flag) != 0 {
         crate::gl!(lman.fastSearchParent_flag = FSP_ON);
     }
 }
@@ -168,11 +164,11 @@ fn rfu_LMAN_clearVariables() {
 pub fn rfu_LMAN_powerDownRFU() {
     crate::gl!(lman.state = LMAN_STATE_STOP_MODE);
 }
-pub unsafe fn rfu_LMAN_establishConnection(
+pub fn rfu_LMAN_establishConnection(
     mut parent_child: u8,
     mut connect_period: u16,
     name_accept_period: u16,
-    acceptable_serialNo_list: *mut u16,
+    acceptable_serialNo_list: crate::global::Link<u16>,
 ) -> u8 {
     if crate::gl!(lman.state) != LMAN_STATE_READY
         && (crate::gl!(lman.state) != LMAN_STATE_WAIT_RECV_CHILD_NAME
@@ -188,7 +184,7 @@ pub unsafe fn rfu_LMAN_establishConnection(
         return LMAN_ERROR_AGB_CLK_SLAVE;
     }
     let mut i: u8 = 0;
-    let mut serial_list: *mut u16 = acceptable_serialNo_list;
+    let mut serial_list: crate::global::Loan<'_, u16> = acceptable_serialNo_list;
     while i < 16 {
         if *({
             let t2 = serial_list;
@@ -226,7 +222,7 @@ pub unsafe fn rfu_LMAN_establishConnection(
     crate::gl!(lman.acceptable_serialNo_list = acceptable_serialNo_list);
     0
 }
-pub unsafe fn rfu_LMAN_CHILD_connectParent(parentId: u16, connect_period: u16) -> u8 {
+pub fn rfu_LMAN_CHILD_connectParent(parentId: u16, connect_period: u16) -> u8 {
     if crate::gl!(lman.state) != LMAN_STATE_READY
         && (crate::gl!(lman.state) < 9 || crate::gl!(lman.state) > 11)
     {
@@ -240,14 +236,14 @@ pub unsafe fn rfu_LMAN_CHILD_connectParent(parentId: u16, connect_period: u16) -
         return LMAN_ERROR_AGB_CLK_SLAVE;
     }
     let mut i: u8 = 0;
-    while i < (*crate::gl!(gRfuLinkStatus)).findParentCount {
-        if (*crate::gl!(gRfuLinkStatus)).partner[i].id == parentId {
+    while i < crate::gl!((gRfuLinkStatus.r()).findParentCount) {
+        if crate::gl!((gRfuLinkStatus.r()).partner[i].id) == parentId {
             break;
         }
         i += 1;
     }
-    if (*crate::gl!(gRfuLinkStatus)).findParentCount == 0
-        || i == (*crate::gl!(gRfuLinkStatus)).findParentCount
+    if crate::gl!((gRfuLinkStatus.r()).findParentCount) == 0
+        || i == crate::gl!((gRfuLinkStatus.r()).findParentCount)
     {
         crate::gl!(lman.param[0] = 3);
         rfu_LMAN_occureCallback(LMAN_MSG_LMAN_API_ERROR_RETURN, 1);
@@ -269,7 +265,7 @@ pub unsafe fn rfu_LMAN_CHILD_connectParent(parentId: u16, connect_period: u16) -
     }
     0
 }
-unsafe fn rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(bm_targetSlot: u8) {
+fn rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(bm_targetSlot: u8) {
     if bm_targetSlot as i32 & crate::gl!(lman.linkRecoveryTimer.active) as i32 == 0 {
         return;
     }
@@ -279,14 +275,14 @@ unsafe fn rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(bm_targetSlot: u8) {
             crate::gl!(lman.linkRecoveryTimer.count[i] = 0);
         }
     }
-    let i: u8 = (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag & bm_targetSlot;
+    let i: u8 = crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag) & bm_targetSlot;
     if i != 0 {
         rfu_LMAN_disconnect(i);
     }
     crate::gl!(lman.param[0] = i as u16);
     rfu_LMAN_occureCallback(LMAN_MSG_LINK_RECOVERY_FAILED_AND_DISCONNECTED, i);
 }
-pub unsafe fn rfu_LMAN_stopManager(forced_stop_and_RFU_reset_flag: u8) {
+pub fn rfu_LMAN_stopManager(forced_stop_and_RFU_reset_flag: u8) {
     let mut msg: u8 = 0;
     crate::gl!(lman.pcswitch_flag = 0);
     if forced_stop_and_RFU_reset_flag != 0 {
@@ -345,8 +341,8 @@ pub unsafe fn rfu_LMAN_stopManager(forced_stop_and_RFU_reset_flag: u8) {
         LMAN_STATE_START_LINK_RECOVERY => {
             crate::gl!(lman.state = crate::gl!(lman.state_bak[0]));
             crate::gl!(lman.next_state = crate::gl!(lman.state_bak[1]));
-            rfu_LMAN_disconnect((*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag);
-            crate::gl!(lman.param[0] = (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag as u16);
+            rfu_LMAN_disconnect(crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag));
+            crate::gl!(lman.param[0] = crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag) as u16);
             rfu_LMAN_occureCallback(LMAN_MSG_LINK_RECOVERY_FAILED_AND_DISCONNECTED, 1);
             return;
         }
@@ -370,7 +366,7 @@ pub unsafe fn rfu_LMAN_stopManager(forced_stop_and_RFU_reset_flag: u8) {
         rfu_LMAN_occureCallback(msg, 0);
     }
 }
-unsafe fn rfu_LMAN_linkWatcher(REQ_commandID: u16) -> u8 {
+fn rfu_LMAN_linkWatcher(REQ_commandID: u16) -> u8 {
     let mut bm_linkLossSlot: u8 = 0;
     let mut reason: u8 = 0;
     let mut bm_linkRecoverySlot: u8 = 0;
@@ -378,9 +374,9 @@ unsafe fn rfu_LMAN_linkWatcher(REQ_commandID: u16) -> u8 {
     let mut disconnect_occure_flag: u8 = FALSE;
     rfu_REQBN_watchLink(
         REQ_commandID,
-        &raw mut bm_linkLossSlot,
-        &raw mut reason,
-        &raw mut bm_linkRecoverySlot,
+        crate::global::Loan::of(&mut bm_linkLossSlot),
+        crate::global::Loan::of(&mut reason),
+        crate::global::Loan::of(&mut bm_linkRecoverySlot),
     );
     if bm_linkLossSlot != 0 {
         crate::gl!(lman.param[0] = bm_linkLossSlot as u16);
@@ -414,7 +410,7 @@ unsafe fn rfu_LMAN_linkWatcher(REQ_commandID: u16) -> u8 {
         }
         rfu_LMAN_managerChangeAgbClockMaster();
     }
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_PARENT {
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT {
         if bm_linkRecoverySlot != 0 {
             for i in 0..RFU_CHILD_MAX {
                 if shr_i32(crate::gl!(lman.linkRecoveryTimer.active) as i32, i as u32) & 1 != 0
@@ -454,15 +450,15 @@ unsafe fn rfu_LMAN_linkWatcher(REQ_commandID: u16) -> u8 {
     }
     disconnect_occure_flag
 }
-pub unsafe fn rfu_LMAN_syncVBlank() {
+pub fn rfu_LMAN_syncVBlank() {
     if rfu_syncVBlank() != 0 {
         rfu_LMAN_occureCallback(LMAN_MSG_WATCH_DOG_TIMER_ERROR, 0);
         rfu_LMAN_managerChangeAgbClockMaster();
     }
 }
-pub unsafe fn rfu_LMAN_manager_entity(rand: u32) {
+pub fn rfu_LMAN_manager_entity(rand: u32) {
     let mut msg: u8 = 0;
-    if (*lman.as_ptr()).LMAN_callback.is_none() && crate::gl!(lman.state) != LMAN_STATE_READY {
+    if crate::gl!(lman.LMAN_callback).is_none() && crate::gl!(lman.state) != LMAN_STATE_READY {
         crate::gl!(lman.state = LMAN_STATE_READY);
         return;
     }
@@ -507,17 +503,17 @@ pub unsafe fn rfu_LMAN_manager_entity(rand: u32) {
                 }
                 LMAN_STATE_CONFIG_SYSTEM => {
                     rfu_REQ_configSystem(
-                        (*crate::gl!(lman.init_param)).availSlot_flag,
-                        (*crate::gl!(lman.init_param)).maxMFrame,
-                        (*crate::gl!(lman.init_param)).MC_TimerCount,
+                        crate::gl!((crate::gl!(lman.init_param).r()).availSlot_flag),
+                        crate::gl!((crate::gl!(lman.init_param).r()).maxMFrame),
+                        crate::gl!((crate::gl!(lman.init_param).r()).MC_TimerCount),
                     );
                 }
                 LMAN_STATE_CONFIG_GAME_DATA => {
                     rfu_REQ_configGameData(
-                        (*crate::gl!(lman.init_param)).mboot_flag,
-                        (*crate::gl!(lman.init_param)).serialNo,
-                        (*crate::gl!(lman.init_param)).gameName,
-                        (*crate::gl!(lman.init_param)).userName,
+                        crate::gl!((crate::gl!(lman.init_param).r()).mboot_flag),
+                        crate::gl!((crate::gl!(lman.init_param).r()).serialNo),
+                        crate::gl!((crate::gl!(lman.init_param).r()).gameName).cast(),
+                        crate::gl!((crate::gl!(lman.init_param).r()).userName).cast(),
                     );
                 }
                 LMAN_STATE_START_SEARCH_CHILD => {
@@ -550,9 +546,9 @@ pub unsafe fn rfu_LMAN_manager_entity(rand: u32) {
                 }
                 LMAN_STATE_SEND_CHILD_NAME => {}
                 LMAN_STATE_START_LINK_RECOVERY => {
-                    rfu_REQ_CHILD_startConnectRecovery(
-                        (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag,
-                    );
+                    rfu_REQ_CHILD_startConnectRecovery(crate::gl!(
+                        (gRfuLinkStatus.r()).linkLossSlotFlag
+                    ));
                 }
                 LMAN_STATE_POLL_LINK_RECOVERY => {
                     rfu_REQ_CHILD_pollConnectRecovery();
@@ -580,7 +576,7 @@ pub unsafe fn rfu_LMAN_manager_entity(rand: u32) {
             break;
         }
     }
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_PARENT && rfu_LMAN_linkWatcher(0) != 0 {
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT && rfu_LMAN_linkWatcher(0) != 0 {
         return;
     }
     rfu_LMAN_PARENT_checkRecvChildName();
@@ -617,9 +613,9 @@ fn rfu_LMAN_settingPCSWITCH(rand: u32) {
         crate::gl!(lman.state = LMAN_STATE_START_SEARCH_PARENT);
     }
 }
-pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16) {
+pub(crate) fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16) {
     let mut status: u8 = 0;
-    let mut stwiRecvBuffer: *mut u8 = null_mut();
+    let mut stwiRecvBuffer: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if crate::gl!(lman.active) != 0 {
         crate::gl!(lman.active = 0);
         match reqCommandId {
@@ -700,7 +696,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                     }
                     if crate::gl!(lman.fastSearchParent_flag) != 0
                         && crate::gl!(lman.connect_period) != 1
-                        && (*crate::gl!(gRfuLinkStatus)).findParentCount == RFU_CHILD_MAX
+                        && crate::gl!((gRfuLinkStatus.r()).findParentCount) == RFU_CHILD_MAX
                     {
                         rfu_REQ_endSearchParent();
                         rfu_waitREQComplete();
@@ -743,8 +739,10 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
             }
             ID_CP_POLL_REQ => {
                 if reqResult == 0
-                    && rfu_getConnectParentStatus(&raw mut status, crate::gl!(&raw lman.child_slot))
-                        == 0
+                    && rfu_getConnectParentStatus(
+                        crate::global::Loan::of(&mut status),
+                        crate::global::Loan::to(crate::gl!(&lman.child_slot)).cast(),
+                    ) == 0
                     && status == 0
                 {
                     crate::gl!(lman.state = LMAN_STATE_END_CONNECT_PARENT);
@@ -760,8 +758,10 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
             }
             ID_CP_END_REQ => {
                 if reqResult == 0
-                    && rfu_getConnectParentStatus(&raw mut status, crate::gl!(&raw lman.child_slot))
-                        == 0
+                    && rfu_getConnectParentStatus(
+                        crate::global::Loan::of(&mut status),
+                        crate::global::Loan::to(crate::gl!(&lman.child_slot)).cast(),
+                    ) == 0
                 {
                     if status == 0 {
                         crate::gl!(lman.state = LMAN_STATE_MS_CHANGE);
@@ -789,7 +789,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
             ID_CPR_START_REQ => {
                 if reqResult == 0 {
                     crate::gl!(
-                        lman.param[0] = (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag as u16
+                        lman.param[0] = crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag) as u16
                     );
                     crate::gl!(
                         lman.state = {
@@ -800,7 +800,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                     crate::gl!(lman.child_slot = 0);
                     while crate::gl!(lman.child_slot) < RFU_CHILD_MAX {
                         if shr_i32(
-                            (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag as i32,
+                            crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag) as i32,
                             crate::gl!(lman.child_slot) as u32,
                         ) & 1
                             != 0
@@ -813,22 +813,24 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
             }
             ID_CPR_POLL_REQ => {
                 if reqResult == 0
-                    && rfu_CHILD_getConnectRecoveryStatus(&raw mut status) == 0
+                    && rfu_CHILD_getConnectRecoveryStatus(crate::global::Loan::of(&mut status)) == 0
                     && status < 2
                 {
                     crate::gl!(lman.state = LMAN_STATE_END_LINK_RECOVERY);
                 }
-                if (*lman.as_ptr()).linkRecoveryTimer.count[crate::gl!(lman.child_slot)] != 0
+                if crate::gl!(lman.linkRecoveryTimer.count[crate::gl!(lman.child_slot)]) != 0
                     && ({
-                        (*lman.as_ptr()).linkRecoveryTimer.count[crate::gl!(lman.child_slot)] -= 1;
-                        (*lman.as_ptr()).linkRecoveryTimer.count[crate::gl!(lman.child_slot)]
+                        crate::gl!(lman.linkRecoveryTimer.count[crate::gl!(lman.child_slot)] -= 1);
+                        crate::gl!(lman.linkRecoveryTimer.count[crate::gl!(lman.child_slot)])
                     }) == 0
                 {
                     crate::gl!(lman.state = LMAN_STATE_END_LINK_RECOVERY);
                 }
             }
             ID_CPR_END_REQ => {
-                if reqResult == 0 && rfu_CHILD_getConnectRecoveryStatus(&raw mut status) == 0 {
+                if reqResult == 0
+                    && rfu_CHILD_getConnectRecoveryStatus(crate::global::Loan::of(&mut status)) == 0
+                {
                     if status == 0 {
                         crate::gl!(lman.state = LMAN_STATE_MS_CHANGE);
                         crate::gl!(lman.next_state = LMAN_STATE_BACK_STATE);
@@ -840,10 +842,10 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                                 crate::gl!(lman.next_state)
                             }
                         );
-                        rfu_LMAN_disconnect((*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag);
+                        rfu_LMAN_disconnect(crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag));
                         crate::gl!(lman.work = 0x33);
                     }
-                    (*lman.as_ptr()).linkRecoveryTimer.count[crate::gl!(lman.child_slot)] = 0;
+                    crate::gl!(lman.linkRecoveryTimer.count[crate::gl!(lman.child_slot)] = 0);
                     crate::gl!(lman.linkRecoveryTimer.active = 0);
                     crate::gl!(lman.linkRecovery_start_flag = 0);
                     rfu_LMAN_occureCallback(crate::gl!(lman.work) as u8, 0x01);
@@ -855,24 +857,22 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                     if crate::gl!(lman.next_state) == LMAN_STATE_BACK_STATE {
                         crate::gl!(lman.state = crate::gl!(lman.state_bak[0]));
                         crate::gl!(lman.next_state = crate::gl!(lman.state_bak[1]));
-                        volatile_write(
-                            crate::gl!(&raw lman.childClockSlave_flag),
-                            RFU_CHILD_CLOCK_SLAVE_ON,
-                        );
+                        crate::gl!(&lman.childClockSlave_flag)
+                            .write_volatile(RFU_CHILD_CLOCK_SLAVE_ON);
                         rfu_LMAN_occureCallback(LMAN_MSG_CHANGE_AGB_CLOCK_SLAVE, 0);
                     } else if crate::gl!(lman.next_state) == LMAN_STATE_SEND_CHILD_NAME {
                         crate::gl!(lman.state = crate::gl!(lman.next_state));
-                        volatile_write(
-                            crate::gl!(&raw lman.childClockSlave_flag),
-                            RFU_CHILD_CLOCK_SLAVE_ON,
-                        );
+                        crate::gl!(&lman.childClockSlave_flag)
+                            .write_volatile(RFU_CHILD_CLOCK_SLAVE_ON);
                         rfu_LMAN_occureCallback(LMAN_MSG_CHANGE_AGB_CLOCK_SLAVE, 0);
                         crate::gl!(
                             lman.nameAcceptTimer.active |=
                                 shl_i32(1, crate::gl!(lman.child_slot) as u32) as u8
                         );
-                        (*lman.as_ptr()).nameAcceptTimer.count[crate::gl!(lman.child_slot)] =
-                            crate::gl!(lman.nameAcceptTimer.count_max);
+                        crate::gl!(
+                            lman.nameAcceptTimer.count[crate::gl!(lman.child_slot)] =
+                                crate::gl!(lman.nameAcceptTimer.count_max)
+                        );
                         rfu_clearSlot(TYPE_NI_SEND, crate::gl!(lman.child_slot));
                         status =
                             rfu_NI_CHILD_setSendGameName(crate::gl!(lman.child_slot), 0x0e) as u8;
@@ -885,8 +885,8 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                             );
                             rfu_LMAN_managerChangeAgbClockMaster();
                             rfu_LMAN_disconnect(
-                                (*crate::gl!(gRfuLinkStatus)).connSlotFlag
-                                    | (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag,
+                                crate::gl!((gRfuLinkStatus.r()).connSlotFlag)
+                                    | crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag),
                             );
                             crate::gl!(lman.param[0] = status as u16);
                             rfu_LMAN_occureCallback(
@@ -917,14 +917,14 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
     {
         rfu_REQ_RFUStatus();
         rfu_waitREQComplete();
-        rfu_getRFUStatus(&raw mut status);
-        if status == 0 && (*crate::gl!(gRfuLinkStatus)).parentChild == 0x00 {
+        rfu_getRFUStatus(crate::global::Loan::of(&mut status));
+        if status == 0 && crate::gl!((gRfuLinkStatus.r()).parentChild) == 0x00 {
             stwiRecvBuffer = rfu_getSTWIRecvBuffer().at(4);
             *({
                 let t5 = stwiRecvBuffer;
                 stwiRecvBuffer = stwiRecvBuffer.at(1);
                 t5
-            }) = (*crate::gl!(gRfuLinkStatus)).connSlotFlag;
+            }) = crate::gl!((gRfuLinkStatus.r()).connSlotFlag);
             *stwiRecvBuffer = REASON_LINK_LOSS;
             rfu_LMAN_linkWatcher(ID_DISCONNECTED_AND_CHANGE_REQ as u16);
             reqResult = 0;
@@ -961,7 +961,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                 }
                 crate::gl!(lman.acceptSlot_flag &= !(crate::gl!(lman.param[0]) as u8));
                 if crate::gl!(lman.pcswitch_flag) != 0
-                    && (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_NEUTRAL
+                    && crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_NEUTRAL
                 {
                     if crate::gl!(lman.pcswitch_flag) == PCSWITCH_SC_LOCK {
                         crate::gl!(lman.connect_period = crate::gl!(lman.pcswitch_period_bak));
@@ -974,7 +974,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
                         crate::gl!(lman.state = LMAN_STATE_START_SEARCH_CHILD);
                     }
                 }
-                if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_NEUTRAL
+                if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_NEUTRAL
                     && crate::gl!(lman.state) == LMAN_STATE_READY
                 {
                     crate::gl!(lman.parent_child = MODE_NEUTRAL);
@@ -986,7 +986,7 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
         }
         ID_DATA_RX_REQ => {
             rfu_LMAN_CHILD_checkSendChildName2();
-            if (*crate::gl!(gRfuLinkStatus)).parentChild != MODE_NEUTRAL {
+            if crate::gl!((gRfuLinkStatus.r()).parentChild) != MODE_NEUTRAL {
                 rfu_LMAN_occureCallback(LMAN_MSG_RECV_DATA_REQ_COMPLETED, 0);
             }
         }
@@ -1007,8 +1007,8 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
             && reqResult != 0
             && crate::gl!(lman.pcswitch_flag) == PCSWITCH_2ND_SP
         {
-            (*crate::gl!(gRfuLinkStatus)).parentChild = MODE_PARENT;
-            (*crate::gl!(gRfuLinkStatus)).connSlotFlag = 0xF;
+            crate::gl!((gRfuLinkStatus.r()).parentChild = MODE_PARENT);
+            crate::gl!((gRfuLinkStatus.r()).connSlotFlag = 0xF);
             rfu_LMAN_disconnect(15);
             rfu_waitREQComplete();
             return;
@@ -1032,56 +1032,51 @@ pub(crate) unsafe fn rfu_LMAN_REQ_callback(reqCommandId: u16, mut reqResult: u16
         rfu_LMAN_managerChangeAgbClockMaster();
     }
 }
-pub(crate) unsafe fn rfu_LMAN_MSC_callback(reqCommandId: u16) {
+pub(crate) fn rfu_LMAN_MSC_callback(reqCommandId: u16) {
     let mut thisAck_flag: u8 = 0;
     let active_bak: u8 = crate::gl!(lman.active);
     crate::gl!(lman.active = 0);
     crate::gl!(lman.msc_exe_flag = 1);
-    if (*crate::gl!(gRfuLinkStatus)).parentChild == MODE_CHILD {
+    if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_CHILD {
         rfu_LMAN_linkWatcher(reqCommandId);
-        if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() != RFU_CHILD_CLOCK_SLAVE_ON
-        {
+        if crate::gl!(&lman.childClockSlave_flag).read_volatile() != RFU_CHILD_CLOCK_SLAVE_ON {
             rfu_LMAN_managerChangeAgbClockMaster();
             crate::gl!(lman.msc_exe_flag = 0);
             crate::gl!(lman.active = active_bak);
             return;
         }
     } else {
-        if rfu_UNI_PARENT_getDRAC_ACK(&raw mut thisAck_flag) == 0 {
-            volatile_write(
-                crate::gl!(&raw lman.parentAck_flag),
-                (crate::gl!(&raw lman.parentAck_flag)).read_volatile() | thisAck_flag,
-            );
+        if rfu_UNI_PARENT_getDRAC_ACK(crate::global::Loan::of(&mut thisAck_flag)) == 0 {
+            crate::gl!(&lman.parentAck_flag)
+                .write_volatile(crate::gl!(&lman.parentAck_flag).read_volatile() | thisAck_flag);
         }
     }
-    if (*lman.as_ptr()).MSC_callback.is_some() {
-        (*lman.as_ptr()).MSC_callback.unwrap_unchecked()(reqCommandId);
+    if crate::gl!(lman.MSC_callback).is_some() {
+        crate::gl!(lman.MSC_callback).unwrap_or_else(|| crate::c::missing())(reqCommandId);
         rfu_waitREQComplete();
-        if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile()
-            == RFU_CHILD_CLOCK_SLAVE_OFF_REQ
-        {
+        if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_OFF_REQ {
             rfu_LMAN_managerChangeAgbClockMaster();
         }
     }
     crate::gl!(lman.msc_exe_flag = 0);
     crate::gl!(lman.active = active_bak);
 }
-unsafe fn rfu_LMAN_PARENT_checkRecvChildName() {
+fn rfu_LMAN_PARENT_checkRecvChildName() {
     let mut newSlot: u8 = 0;
     let mut newAcceptSlot: u8 = 0;
     let mut flags: u8 = 0;
     let mut tgtSlot: u8 = 0;
-    let mut ptr: *mut u16 = null_mut();
+    let mut ptr: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     if crate::gl!(lman.state) == LMAN_STATE_START_SEARCH_CHILD
         || crate::gl!(lman.state) == LMAN_STATE_POLL_SEARCH_CHILD
         || crate::gl!(lman.state) == LMAN_STATE_END_SEARCH_CHILD
         || crate::gl!(lman.state) == LMAN_STATE_WAIT_RECV_CHILD_NAME
     {
-        newSlot = ((*crate::gl!(gRfuLinkStatus)).connSlotFlag
+        newSlot = (crate::gl!((gRfuLinkStatus.r()).connSlotFlag)
             ^ crate::gl!(lman.connectSlot_flag_old))
-            & (*crate::gl!(gRfuLinkStatus)).connSlotFlag
-            & !(*crate::gl!(gRfuLinkStatus)).getNameFlag;
-        crate::gl!(lman.connectSlot_flag_old = (*crate::gl!(gRfuLinkStatus)).connSlotFlag);
+            & crate::gl!((gRfuLinkStatus.r()).connSlotFlag)
+            & !crate::gl!((gRfuLinkStatus.r()).getNameFlag);
+        crate::gl!(lman.connectSlot_flag_old = crate::gl!((gRfuLinkStatus.r()).connSlotFlag));
         if newSlot != 0 {
             crate::gl!(lman.param[0] = newSlot as u16);
             rfu_LMAN_occureCallback(LMAN_MSG_NEW_CHILD_CONNECT_DETECTED, 1);
@@ -1096,12 +1091,20 @@ unsafe fn rfu_LMAN_PARENT_checkRecvChildName() {
                 );
                 crate::gl!(lman.nameAcceptTimer.active |= tgtSlot);
             } else if crate::gl!(lman.nameAcceptTimer.active) as i32 & tgtSlot as i32 != 0 {
-                if (*crate::gl!(gRfuSlotStatusNI[i])).recv.state == SLOT_STATE_RECV_SUCCESS {
-                    if (*crate::gl!(gRfuSlotStatusNI[i])).recv.dataType == 1 {
+                if {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusNI[i])).recv.state
+                } == SLOT_STATE_RECV_SUCCESS
+                {
+                    if {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        (*crate::gl!(gRfuSlotStatusNI[i])).recv.dataType
+                    } == 1
+                    {
                         flags = RN_NAME_TIMER_CLEAR;
-                        ptr = crate::gl!(lman.acceptable_serialNo_list);
+                        ptr = crate::gl!(lman.acceptable_serialNo_list).cast();
                         while *ptr != 0xFFFF {
-                            if (*crate::gl!(gRfuLinkStatus)).partner[i].serialNo == *ptr {
+                            if crate::gl!((gRfuLinkStatus.r()).partner[i].serialNo) == *ptr {
                                 crate::gl!(lman.acceptSlot_flag |= tgtSlot);
                                 crate::gl!(lman.acceptCount += 1);
                                 newAcceptSlot |= tgtSlot;
@@ -1137,8 +1140,8 @@ unsafe fn rfu_LMAN_PARENT_checkRecvChildName() {
         }
         if crate::gl!(lman.reserveDisconnectSlot_flag) != 0 {
             flags = 1;
-            if (*crate::gl!(gRfuLinkStatus)).sendSlotUNIFlag != 0
-                && (crate::gl!(&raw lman.parentAck_flag)).read_volatile() as i32
+            if crate::gl!((gRfuLinkStatus.r()).sendSlotUNIFlag) != 0
+                && crate::gl!(&lman.parentAck_flag).read_volatile() as i32
                     & crate::gl!(lman.acceptSlot_flag) as i32
                     != crate::gl!(lman.acceptSlot_flag) as i32
             {
@@ -1179,18 +1182,20 @@ unsafe fn rfu_LMAN_PARENT_checkRecvChildName() {
         }
     }
 }
-unsafe fn rfu_LMAN_CHILD_checkSendChildName() {
-    let imeBak: u16 = (67109384_usize as *mut u16).read_volatile();
-    volatile_write(67109384_usize as *mut u16, 0);
+fn rfu_LMAN_CHILD_checkSendChildName() {
+    let imeBak: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     if crate::gl!(lman.state) == LMAN_STATE_SEND_CHILD_NAME
         && (({
-            (*lman.as_ptr()).nameAcceptTimer.count[crate::gl!(lman.child_slot)] -= 1;
-            (*lman.as_ptr()).nameAcceptTimer.count[crate::gl!(lman.child_slot)]
+            crate::gl!(lman.nameAcceptTimer.count[crate::gl!(lman.child_slot)] -= 1);
+            crate::gl!(lman.nameAcceptTimer.count[crate::gl!(lman.child_slot)])
         }) == 0
-            || (*(*gRfuSlotStatusNI.as_ptr())[crate::gl!(lman.child_slot)])
-                .send
-                .state
-                == SLOT_STATE_SEND_FAILED)
+            || {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*crate::gl!(gRfuSlotStatusNI[crate::gl!(lman.child_slot)]))
+                    .send
+                    .state
+            } == SLOT_STATE_SEND_FAILED)
     {
         rfu_LMAN_requestChangeAgbClockMaster();
         crate::gl!(lman.state = LMAN_STATE_WAIT_CHANGE_CLOCK_MASTER);
@@ -1198,16 +1203,14 @@ unsafe fn rfu_LMAN_CHILD_checkSendChildName() {
         crate::gl!(
             lman.nameAcceptTimer.active &= !(shl_i32(1, crate::gl!(lman.child_slot) as u32) as u8)
         );
-        (*lman.as_ptr()).nameAcceptTimer.count[crate::gl!(lman.child_slot)] = 0;
+        crate::gl!(lman.nameAcceptTimer.count[crate::gl!(lman.child_slot)] = 0);
     }
-    volatile_write(67109384_usize as *mut u16, imeBak);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     if crate::gl!(lman.state) == LMAN_STATE_WAIT_CHANGE_CLOCK_MASTER {
-        if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() == RFU_CHILD_CLOCK_SLAVE_ON
-        {
+        if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_ON {
             rfu_LMAN_requestChangeAgbClockMaster();
         }
-        if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() == RFU_CHILD_CLOCK_SLAVE_OFF
-        {
+        if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_OFF {
             crate::gl!(
                 lman.state = {
                     crate::gl!(lman.next_state = LMAN_STATE_READY);
@@ -1215,20 +1218,21 @@ unsafe fn rfu_LMAN_CHILD_checkSendChildName() {
                 }
             );
             rfu_LMAN_disconnect(
-                (*crate::gl!(gRfuLinkStatus)).connSlotFlag
-                    | (*crate::gl!(gRfuLinkStatus)).linkLossSlotFlag,
+                crate::gl!((gRfuLinkStatus.r()).connSlotFlag)
+                    | crate::gl!((gRfuLinkStatus.r()).linkLossSlotFlag),
             );
             crate::gl!(lman.param[0] = 0);
             rfu_LMAN_occureCallback(LMAN_MSG_CHILD_NAME_SEND_FAILED_AND_DISCONNECTED, 1);
         }
     }
 }
-unsafe fn rfu_LMAN_CHILD_checkSendChildName2() {
-    if crate::gl!(lman.state) == LMAN_STATE_SEND_CHILD_NAME
-        && (*(*gRfuSlotStatusNI.as_ptr())[crate::gl!(lman.child_slot)])
+fn rfu_LMAN_CHILD_checkSendChildName2() {
+    if crate::gl!(lman.state) == LMAN_STATE_SEND_CHILD_NAME && {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*crate::gl!(gRfuSlotStatusNI[crate::gl!(lman.child_slot)]))
             .send
             .state
-            == SLOT_STATE_SEND_SUCCESS
+    } == SLOT_STATE_SEND_SUCCESS
     {
         crate::gl!(
             lman.state = {
@@ -1240,7 +1244,7 @@ unsafe fn rfu_LMAN_CHILD_checkSendChildName2() {
         crate::gl!(
             lman.nameAcceptTimer.active &= !(shl_i32(1, crate::gl!(lman.child_slot) as u32) as u8)
         );
-        (*lman.as_ptr()).nameAcceptTimer.count[crate::gl!(lman.child_slot)] = 0;
+        crate::gl!(lman.nameAcceptTimer.count[crate::gl!(lman.child_slot)] = 0);
         rfu_LMAN_occureCallback(LMAN_MSG_CHILD_NAME_SEND_COMPLETED, 0);
     }
 }
@@ -1255,14 +1259,14 @@ fn rfu_LMAN_CHILD_linkRecoveryProcess() {
         crate::gl!(lman.linkRecovery_start_flag = LINK_RECOVERY_EXE);
     }
 }
-unsafe fn rfu_LMAN_CHILD_checkEnableParentCandidate() -> u8 {
-    let mut serialNo: *mut u16 = null_mut();
+fn rfu_LMAN_CHILD_checkEnableParentCandidate() -> u8 {
+    let mut serialNo: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut flags: u8 = 0x00;
     let mut i: u8 = 0;
-    while i < (*crate::gl!(gRfuLinkStatus)).findParentCount {
-        serialNo = crate::gl!(lman.acceptable_serialNo_list);
+    while i < crate::gl!((gRfuLinkStatus.r()).findParentCount) {
+        serialNo = crate::gl!(lman.acceptable_serialNo_list).cast();
         while *serialNo != 0xFFFF {
-            if (*crate::gl!(gRfuLinkStatus)).partner[i].serialNo == *serialNo {
+            if crate::gl!((gRfuLinkStatus.r()).partner[i].serialNo) == *serialNo {
                 flags |= shl_i32(1, i as u32) as u8;
             }
             serialNo = serialNo.at(1);
@@ -1271,9 +1275,9 @@ unsafe fn rfu_LMAN_CHILD_checkEnableParentCandidate() -> u8 {
     }
     flags
 }
-unsafe fn rfu_LMAN_occureCallback(msg: u8, param_count: u8) {
-    if (*lman.as_ptr()).LMAN_callback.is_some() {
-        (*lman.as_ptr()).LMAN_callback.unwrap_unchecked()(msg, param_count);
+fn rfu_LMAN_occureCallback(msg: u8, param_count: u8) {
+    if crate::gl!(lman.LMAN_callback).is_some() {
+        crate::gl!(lman.LMAN_callback).unwrap_or_else(|| crate::c::missing())(msg, param_count);
     }
     crate::gl!(
         lman.param[0] = {
@@ -1282,33 +1286,52 @@ unsafe fn rfu_LMAN_occureCallback(msg: u8, param_count: u8) {
         }
     );
 }
-unsafe fn rfu_LMAN_disconnect(bm_disconnectedSlot: u8) {
+fn rfu_LMAN_disconnect(bm_disconnectedSlot: u8) {
     let active_bak: u8 = crate::gl!(lman.active);
     crate::gl!(lman.active = 1);
     rfu_REQ_disconnect(bm_disconnectedSlot);
     rfu_waitREQComplete();
     crate::gl!(lman.active = active_bak);
 }
-unsafe fn rfu_LMAN_reflectCommunicationStatus(bm_disconnectedSlot: u8) {
-    if (*crate::gl!(gRfuLinkStatus)).sendSlotNIFlag != 0 {
+fn rfu_LMAN_reflectCommunicationStatus(bm_disconnectedSlot: u8) {
+    if crate::gl!((gRfuLinkStatus.r()).sendSlotNIFlag) != 0 {
         for i in 0..RFU_CHILD_MAX {
-            if (*crate::gl!(gRfuSlotStatusNI[i])).send.state as i32 & SLOT_BUSY_FLAG != 0
-                && (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot as i32
+            if {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*crate::gl!(gRfuSlotStatusNI[i])).send.state
+            } as i32
+                & SLOT_BUSY_FLAG
+                != 0
+                && {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot
+                } as i32
                     & bm_disconnectedSlot as i32
                     != 0
             {
                 rfu_changeSendTarget(
                     TYPE_NI,
                     i,
-                    (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot & !bm_disconnectedSlot,
+                    {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot
+                    } & !bm_disconnectedSlot,
                 );
             }
         }
     }
-    if (*crate::gl!(gRfuLinkStatus)).recvSlotNIFlag != 0 {
+    if crate::gl!((gRfuLinkStatus.r()).recvSlotNIFlag) != 0 {
         for i in 0..RFU_CHILD_MAX {
-            if (*crate::gl!(gRfuSlotStatusNI[i])).recv.state as i32 & SLOT_BUSY_FLAG != 0
-                && (*crate::gl!(gRfuSlotStatusNI[i])).recv.bmSlot as i32
+            if {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*crate::gl!(gRfuSlotStatusNI[i])).recv.state
+            } as i32
+                & SLOT_BUSY_FLAG
+                != 0
+                && {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusNI[i])).recv.bmSlot
+                } as i32
                     & bm_disconnectedSlot as i32
                     != 0
             {
@@ -1316,34 +1339,51 @@ unsafe fn rfu_LMAN_reflectCommunicationStatus(bm_disconnectedSlot: u8) {
             }
         }
     }
-    if (*crate::gl!(gRfuLinkStatus)).sendSlotUNIFlag != 0 {
-        (*crate::gl!(gRfuLinkStatus)).sendSlotUNIFlag &= !bm_disconnectedSlot;
+    if crate::gl!((gRfuLinkStatus.r()).sendSlotUNIFlag) != 0 {
+        crate::gl!((gRfuLinkStatus.r()).sendSlotUNIFlag &= !bm_disconnectedSlot);
         for i in 0..RFU_CHILD_MAX {
-            if (*crate::gl!(gRfuSlotStatusUNI[i])).send.state == SLOT_STATE_SEND_UNI
-                && bm_disconnectedSlot as i32
-                    & (*crate::gl!(gRfuSlotStatusUNI[i])).send.bmSlot as i32
+            if {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                (*crate::gl!(gRfuSlotStatusUNI[i])).send.state
+            } == SLOT_STATE_SEND_UNI
+                && bm_disconnectedSlot as i32 & {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusUNI[i])).send.bmSlot
+                } as i32
                     != 0
             {
+                /* SAFETY: a pointer the game made itself, as in C. */
                 (*crate::gl!(gRfuSlotStatusUNI[i])).send.bmSlot &= !bm_disconnectedSlot;
             }
         }
     }
 }
-unsafe fn rfu_LMAN_checkNICommunicateStatus() {
+fn rfu_LMAN_checkNICommunicateStatus() {
     let mut flags: u8 = 0;
     if crate::gl!(lman.NI_failCounter_limit) != 0 {
-        if (*crate::gl!(gRfuLinkStatus)).sendSlotNIFlag != 0 {
+        if crate::gl!((gRfuLinkStatus.r()).sendSlotNIFlag) != 0 {
             for i in 0..RFU_CHILD_MAX {
-                if (*crate::gl!(gRfuSlotStatusNI[i])).send.state as i32 & SLOT_BUSY_FLAG != 0 {
+                if {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusNI[i])).send.state
+                } as i32
+                    & SLOT_BUSY_FLAG
+                    != 0
+                {
                     flags = 0;
                     for j in 0..RFU_CHILD_MAX {
                         if shr_i32(
-                            (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot as i32,
+                            {
+                                /* SAFETY: a pointer the game made itself, as in C. */
+                                (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot
+                            } as i32,
                             j as u32,
                         ) & 1
                             != 0
-                            && (*crate::gl!(gRfuSlotStatusNI[j])).send.failCounter
-                                > crate::gl!(lman.NI_failCounter_limit)
+                            && {
+                                /* SAFETY: a pointer the game made itself, as in C. */
+                                (*crate::gl!(gRfuSlotStatusNI[j])).send.failCounter
+                            } > crate::gl!(lman.NI_failCounter_limit)
                         {
                             flags |= shl_i32(1, j as u32) as u8;
                         }
@@ -1351,18 +1391,28 @@ unsafe fn rfu_LMAN_checkNICommunicateStatus() {
                             rfu_changeSendTarget(
                                 TYPE_NI,
                                 i,
-                                flags ^ (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot,
+                                flags ^ {
+                                    /* SAFETY: a pointer the game made itself, as in C. */
+                                    (*crate::gl!(gRfuSlotStatusNI[i])).send.bmSlot
+                                },
                             );
                         }
                     }
                 }
             }
         }
-        if (*crate::gl!(gRfuLinkStatus)).recvSlotNIFlag != 0 {
+        if crate::gl!((gRfuLinkStatus.r()).recvSlotNIFlag) != 0 {
             for i in 0..RFU_CHILD_MAX {
-                if (*crate::gl!(gRfuSlotStatusNI[i])).recv.state as i32 & SLOT_BUSY_FLAG != 0
-                    && (*crate::gl!(gRfuSlotStatusNI[i])).recv.failCounter
-                        > crate::gl!(lman.NI_failCounter_limit)
+                if {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*crate::gl!(gRfuSlotStatusNI[i])).recv.state
+                } as i32
+                    & SLOT_BUSY_FLAG
+                    != 0
+                    && {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        (*crate::gl!(gRfuSlotStatusNI[i])).recv.failCounter
+                    } > crate::gl!(lman.NI_failCounter_limit)
                 {
                     rfu_NI_stopReceivingData(i);
                 }
@@ -1370,30 +1420,30 @@ unsafe fn rfu_LMAN_checkNICommunicateStatus() {
         }
     }
 }
-pub unsafe fn rfu_LMAN_setMSCCallback(MSC_callback_p: Option<unsafe fn(u16)>) {
+pub fn rfu_LMAN_setMSCCallback(MSC_callback_p: Option<fn(u16)>) {
     crate::gl!(lman.MSC_callback = MSC_callback_p);
     rfu_setMSCCallback(Some(rfu_LMAN_MSC_callback));
 }
-fn rfu_LMAN_setLMANCallback(func: Option<unsafe fn(u8, u8)>) {
+fn rfu_LMAN_setLMANCallback(func: Option<fn(u8, u8)>) {
     crate::gl!(lman.LMAN_callback = func);
 }
-pub unsafe fn rfu_LMAN_setLinkRecovery(enable_flag: u8, recovery_period: u16) -> u8 {
+pub fn rfu_LMAN_setLinkRecovery(enable_flag: u8, recovery_period: u16) -> u8 {
     if crate::gl!(lman.linkRecovery_enable) != 0
         && enable_flag == 0
         && crate::gl!(lman.linkRecoveryTimer.active) != 0
     {
         return LMAN_ERROR_NOW_LINK_RECOVERY;
     }
-    let imeBak: u16 = (67109384_usize as *mut u16).read_volatile();
-    volatile_write(67109384_usize as *mut u16, 0);
+    let imeBak: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     crate::gl!(lman.linkRecovery_enable = enable_flag);
     crate::gl!(lman.linkRecoveryTimer.count_max = recovery_period);
-    volatile_write(67109384_usize as *mut u16, imeBak);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(imeBak);
     0
 }
-unsafe fn rfu_LMAN_setNIFailCounterLimit(NI_failCounter_limit: u16) -> u8 {
-    if (*crate::gl!(gRfuLinkStatus)).sendSlotNIFlag as i32
-        | (*crate::gl!(gRfuLinkStatus)).recvSlotNIFlag as i32
+fn rfu_LMAN_setNIFailCounterLimit(NI_failCounter_limit: u16) -> u8 {
+    if crate::gl!((gRfuLinkStatus.r()).sendSlotNIFlag) as i32
+        | crate::gl!((gRfuLinkStatus.r()).recvSlotNIFlag) as i32
         != 0
     {
         crate::gl!(lman.param[0] = 6);
@@ -1403,7 +1453,7 @@ unsafe fn rfu_LMAN_setNIFailCounterLimit(NI_failCounter_limit: u16) -> u8 {
     crate::gl!(lman.NI_failCounter_limit = NI_failCounter_limit);
     0
 }
-unsafe fn rfu_LMAN_setFastSearchParent(enable_flag: u8) -> u8 {
+fn rfu_LMAN_setFastSearchParent(enable_flag: u8) -> u8 {
     if crate::gl!(lman.state) == LMAN_STATE_START_SEARCH_PARENT
         || crate::gl!(lman.state) == LMAN_STATE_POLL_SEARCH_PARENT
         || crate::gl!(lman.state) == LMAN_STATE_END_SEARCH_PARENT
@@ -1419,25 +1469,17 @@ unsafe fn rfu_LMAN_setFastSearchParent(enable_flag: u8) -> u8 {
     }
     0
 }
-unsafe fn rfu_LMAN_managerChangeAgbClockMaster() {
-    if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() != RFU_CHILD_CLOCK_SLAVE_OFF {
-        volatile_write(
-            crate::gl!(&raw lman.childClockSlave_flag),
-            RFU_CHILD_CLOCK_SLAVE_OFF,
-        );
+fn rfu_LMAN_managerChangeAgbClockMaster() {
+    if crate::gl!(&lman.childClockSlave_flag).read_volatile() != RFU_CHILD_CLOCK_SLAVE_OFF {
+        crate::gl!(&lman.childClockSlave_flag).write_volatile(RFU_CHILD_CLOCK_SLAVE_OFF);
         rfu_LMAN_occureCallback(LMAN_MSG_CHANGE_AGB_CLOCK_MASTER, 0);
     }
 }
-pub unsafe fn rfu_LMAN_requestChangeAgbClockMaster() {
-    if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile() == RFU_CHILD_CLOCK_SLAVE_OFF {
+pub fn rfu_LMAN_requestChangeAgbClockMaster() {
+    if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_OFF {
         rfu_LMAN_occureCallback(LMAN_MSG_CHANGE_AGB_CLOCK_MASTER, 0);
-    } else if (crate::gl!(&raw lman.childClockSlave_flag)).read_volatile()
-        == RFU_CHILD_CLOCK_SLAVE_ON
-    {
-        volatile_write(
-            crate::gl!(&raw lman.childClockSlave_flag),
-            RFU_CHILD_CLOCK_SLAVE_OFF_REQ,
-        );
+    } else if crate::gl!(&lman.childClockSlave_flag).read_volatile() == RFU_CHILD_CLOCK_SLAVE_ON {
+        crate::gl!(&lman.childClockSlave_flag).write_volatile(RFU_CHILD_CLOCK_SLAVE_OFF_REQ);
     }
 }
 pub fn rfu_LMAN_forceChangeSP() {

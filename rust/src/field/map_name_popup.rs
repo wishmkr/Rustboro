@@ -1,6 +1,7 @@
 //! The map name sign that slides down when entering a new map section.
 //! Frames, palettes and the theme table are in `data/map_name_popup.rs`.
 
+use crate::battle_pyramid::CurrentBattlePyramidLocation;
 use crate::bg::{FillBgTilemapBufferRect, LoadBgTiles};
 use crate::data::map_name_popup::{
     sBattlePyramid_MapHeaderStrings, sMapPopUp_OutlineTable, sMapPopUp_Palette_Underwater,
@@ -11,6 +12,10 @@ use crate::ffi::{COPYWIN_FULL_MODE, CreateTask, DestroyTask, set_task_data, task
 use crate::gpu_regs::{SetGpuReg, SetGpuReg_ForcedBlank};
 use crate::international_string_util::GetStringCenterAlignXOffset;
 use crate::load_save::gSaveBlock2Ptr;
+use crate::menu::AddMapNamePopUpWindow;
+use crate::menu::ClearStdWindowAndFrame;
+use crate::menu::GetMapNamePopUpWindowId;
+use crate::menu::RemoveMapNamePopUpWindow;
 use crate::string_util::StringCopy;
 use crate::task::FuncIsActiveTask;
 use crate::text::AddTextPrinterParameterized;
@@ -63,86 +68,68 @@ const T_PRINT_TIMER: usize = 4;
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static POPUP_TASK_ID: crate::global::Global<u8> = crate::global::Global::new(0);
 
-/// `ClearStdWindowAndFrame` with this module's view of its types.
-#[inline]
-unsafe fn ClearStdWindowAndFrame(a0: u8, a1: u8) {
-    unsafe {
-        crate::menu::ClearStdWindowAndFrame(a0, a1);
-    }
-}
-/// `GetMapNamePopUpWindowId` with this module's view of its types.
-#[inline]
-unsafe fn GetMapNamePopUpWindowId() -> u8 {
-    crate::menu::GetMapNamePopUpWindowId()
-}
-/// `AddMapNamePopUpWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddMapNamePopUpWindow() -> u8 {
-    unsafe { crate::menu::AddMapNamePopUpWindow() }
-}
-/// `RemoveMapNamePopUpWindow` with this module's view of its types.
-#[inline]
-unsafe fn RemoveMapNamePopUpWindow() {
-    unsafe {
-        crate::menu::RemoveMapNamePopUpWindow();
-    }
-}
-/// `CurrentBattlePyramidLocation` with this module's view of its types.
-#[inline]
-unsafe fn CurrentBattlePyramidLocation() -> u8 {
-    unsafe { crate::battle_pyramid::CurrentBattlePyramidLocation() }
-}
 /// `GetMapName` with this module's view of its types.
 #[inline]
-unsafe fn GetMapName(a0: *mut u8, a1: u16, a2: u16) -> *mut u8 {
-    unsafe { crate::region_map::GetMapName(a0 as _, a1, a2) as *mut u8 }
+fn GetMapName(a0: crate::global::Link<u8>, a1: u16, a2: u16) -> crate::global::Link<u8> {
+    crate::region_map::GetMapName(a0 as _, a1, a2).cast()
 }
 /// `LoadPalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadPalette(a0: *const core::ffi::c_void, a1: u16, a2: u16) {
-    unsafe {
-        crate::palette::LoadPalette(a0 as _, a1, a2);
+fn LoadPalette(a0: crate::global::Loan<'_, u8>, a1: u16, a2: u16) {
+    {
+        crate::palette::LoadPalette(a0.cast(), a1, a2);
     }
 }
 
 #[inline]
 fn popup_task() -> u8 {
-    unsafe { (POPUP_TASK_ID.as_ptr().cast_const()).read() }
+    POPUP_TASK_ID.get()
 }
 
 #[inline]
-unsafe fn map_header(offset: usize) -> *const u8 {
-    unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::fieldmap::gMapHeader;).cast_const())
-            .cast::<u8>()))
-            .add(offset)
-    }
+fn map_header(offset: usize) -> crate::global::Rom<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::fieldmap::gMapHeader;))
+        .cast::<u8>()
+        .add(offset)
+        .rom()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ShowMapNamePopup() {
-    if unsafe { FlagGet(FLAG_HIDE_MAP_NAME_POPUP) } == 1 {
+pub fn ShowMapNamePopup() {
+    if { FlagGet(FLAG_HIDE_MAP_NAME_POPUP) } == 1 {
         return;
     }
     if FuncIsActiveTask(task_map_name_popup_window) == 0 {
-        let task_id = unsafe { CreateTask(task_map_name_popup_window, 90) };
-        unsafe { (POPUP_TASK_ID.as_ptr()).write(task_id) };
-        unsafe { SetGpuReg(REG_OFFSET_BG0VOFS, POPUP_OFFSCREEN_Y as u16) };
-        unsafe { set_task_data(task_id, T_STATE, STATE_PRINT) };
-        unsafe { set_task_data(task_id, T_Y_OFFSET, POPUP_OFFSCREEN_Y) };
+        let task_id = { CreateTask(task_map_name_popup_window, 90) };
+        {
+            crate::global::Loan::to(&POPUP_TASK_ID).write(task_id)
+        };
+        {
+            SetGpuReg(REG_OFFSET_BG0VOFS, POPUP_OFFSCREEN_Y as u16)
+        };
+        {
+            set_task_data(task_id, T_STATE, STATE_PRINT)
+        };
+        {
+            set_task_data(task_id, T_Y_OFFSET, POPUP_OFFSCREEN_Y)
+        };
     } else {
         // A pop up is already showing: hurry it off so the new one can come.
         let task_id = popup_task();
-        if unsafe { task_data(task_id, T_STATE) } != STATE_SLIDE_OUT {
-            unsafe { set_task_data(task_id, T_STATE, STATE_SLIDE_OUT) };
+        if { task_data(task_id, T_STATE) } != STATE_SLIDE_OUT {
+            {
+                set_task_data(task_id, T_STATE, STATE_SLIDE_OUT)
+            };
         }
-        unsafe { set_task_data(task_id, T_INCOMING_POPUP, 1) };
+        {
+            set_task_data(task_id, T_INCOMING_POPUP, 1)
+        };
     }
 }
 
-unsafe fn task_map_name_popup_window(task_id: u8) {
-    let get = |i| unsafe { task_data(task_id, i) };
-    let put = |i, v| unsafe { set_task_data(task_id, i, v) };
+fn task_map_name_popup_window(task_id: u8) {
+    let get = |i| task_data(task_id, i);
+    let put = |i, v| set_task_data(task_id, i, v);
 
     match get(T_STATE) {
         STATE_PRINT => {
@@ -152,7 +139,9 @@ unsafe fn task_map_name_popup_window(task_id: u8) {
             if timer > 30 {
                 put(T_STATE, STATE_SLIDE_IN);
                 put(T_PRINT_TIMER, 0);
-                unsafe { show_map_name_popup_window() };
+                {
+                    show_map_name_popup_window()
+                };
             }
         }
         STATE_SLIDE_IN => {
@@ -161,7 +150,9 @@ unsafe fn task_map_name_popup_window(task_id: u8) {
             if y <= 0 {
                 put(T_Y_OFFSET, 0);
                 put(T_STATE, STATE_WAIT);
-                unsafe { set_task_data(popup_task(), T_ONSCREEN_TIMER, 0) };
+                {
+                    set_task_data(popup_task(), T_ONSCREEN_TIMER, 0)
+                };
             }
         }
         STATE_WAIT => {
@@ -188,70 +179,132 @@ unsafe fn task_map_name_popup_window(task_id: u8) {
             }
         }
         STATE_ERASE => {
-            unsafe { ClearStdWindowAndFrame(GetMapNamePopUpWindowId(), 1) };
+            {
+                ClearStdWindowAndFrame(GetMapNamePopUpWindowId(), 1)
+            };
             put(T_STATE, STATE_END);
         }
         STATE_END => {
-            unsafe { HideMapNamePopUpWindow() };
+            {
+                HideMapNamePopUpWindow()
+            };
             return;
         }
         _ => {}
     }
-    unsafe { SetGpuReg(REG_OFFSET_BG0VOFS, get(T_Y_OFFSET) as u16) };
+    {
+        SetGpuReg(REG_OFFSET_BG0VOFS, get(T_Y_OFFSET) as u16)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn HideMapNamePopUpWindow() {
+pub fn HideMapNamePopUpWindow() {
     if FuncIsActiveTask(task_map_name_popup_window) != 0 {
-        unsafe { ClearStdWindowAndFrame(GetMapNamePopUpWindowId(), 1) };
-        unsafe { RemoveMapNamePopUpWindow() };
-        unsafe { SetGpuReg_ForcedBlank(REG_OFFSET_BG0VOFS, 0) };
-        unsafe { DestroyTask(popup_task()) };
+        {
+            ClearStdWindowAndFrame(GetMapNamePopUpWindowId(), 1)
+        };
+        {
+            RemoveMapNamePopUpWindow()
+        };
+        {
+            SetGpuReg_ForcedBlank(REG_OFFSET_BG0VOFS, 0)
+        };
+        {
+            DestroyTask(popup_task())
+        };
     }
 }
 
-unsafe fn show_map_name_popup_window() {
+fn show_map_name_popup_window() {
     let mut header = [0u8; 24];
-    let without_prefix = unsafe { header.as_mut_ptr().add(3) };
+    let without_prefix = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            header.as_mut_ptr().add(3)
+        }
+    };
 
-    if unsafe { CurrentBattlePyramidLocation() } != PYRAMID_LOCATION_NONE {
-        let layout = unsafe { map_header(MH_MAP_LAYOUT_ID).cast::<u16>().read() };
+    if { CurrentBattlePyramidLocation() } != PYRAMID_LOCATION_NONE {
+        let layout = { map_header(MH_MAP_LAYOUT_ID).cast::<u16>().get() };
         let index = if layout == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP {
             FRONTIER_STAGES_PER_CHALLENGE
         } else {
-            let sb2 = unsafe {
-                (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-                    .read()
-                    .cast::<u8>()
-            };
-            usize::from(unsafe { sb2.add(SB2_CUR_CHALLENGE_BATTLE_NUM).cast::<u16>().read() })
+            let sb2 = { gSaveBlock2Ptr.link().cast::<u8>() };
+            usize::from({
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                sb2.add(SB2_CUR_CHALLENGE_BATTLE_NUM).cast::<u16>().read()
+            })
         };
-        let source = unsafe { sBattlePyramid_MapHeaderStrings.as_ptr().add(index).read() }.0;
-        unsafe { StringCopy(without_prefix, source) };
+        let source = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                sBattlePyramid_MapHeaderStrings.as_ptr().add(index).read()
+            }
+        }
+        .0;
+        {
+            StringCopy(
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(without_prefix)
+                },
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(source)
+                },
+            )
+        };
     } else {
-        let section = u16::from(unsafe { map_header(MH_REGION_MAP_SECTION_ID).read() });
-        unsafe { GetMapName(without_prefix, section, 0) };
+        let section = u16::from(map_header(MH_REGION_MAP_SECTION_ID).get());
+        {
+            GetMapName(
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(without_prefix)
+                },
+                section,
+                0,
+            )
+        };
     }
 
-    unsafe { AddMapNamePopUpWindow() };
-    unsafe { load_map_name_popup_window_bg() };
-    let x = unsafe { GetStringCenterAlignXOffset(i32::from(FONT_NARROW), without_prefix, 80) };
+    {
+        AddMapNamePopUpWindow()
+    };
+    {
+        load_map_name_popup_window_bg()
+    };
+    let x = {
+        GetStringCenterAlignXOffset(
+            i32::from(FONT_NARROW),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(without_prefix)
+            },
+            80,
+        )
+    };
     header[0] = EXT_CTRL_CODE_BEGIN;
     header[1] = EXT_CTRL_CODE_HIGHLIGHT;
     header[2] = TEXT_COLOR_TRANSPARENT;
-    let window_id = unsafe { GetMapNamePopUpWindowId() };
-    unsafe {
+    let window_id = { GetMapNamePopUpWindowId() };
+    {
         AddTextPrinterParameterized(
             window_id,
             FONT_NARROW,
-            header.as_ptr(),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(header.as_ptr())
+            },
             x as u8,
             3,
             TEXT_SKIP_DRAW,
             None,
         )
     };
-    unsafe { CopyWindowToVram(window_id, COPYWIN_FULL_MODE) };
+    {
+        CopyWindowToVram(window_id, COPYWIN_FULL_MODE)
+    };
 }
 
 const TILE_TOP_EDGE_START: u16 = 0x21d;
@@ -265,9 +318,8 @@ const TILE_RIGHT_EDGE_BOT: u16 = 0x22e;
 const TILE_BOT_EDGE_START: u16 = 0x22f;
 const TILE_BOT_EDGE_END: u16 = 0x23a;
 
-unsafe fn draw_map_name_popup_frame(bg: u8, x: u8, y: u8, delta_x: u8, delta_y: u8, _unused: u8) {
-    let tile =
-        |tile: u16, tx: u8, ty: u8| unsafe { FillBgTilemapBufferRect(bg, tile, tx, ty, 1, 1, 14) };
+fn draw_map_name_popup_frame(bg: u8, x: u8, y: u8, delta_x: u8, delta_y: u8, _unused: u8) {
+    let tile = |tile: u16, tx: u8, ty: u8| FillBgTilemapBufferRect(bg, tile, tx, ty, 1, 1, 14);
 
     for i in 0..=(TILE_TOP_EDGE_END - TILE_TOP_EDGE_START) {
         tile(
@@ -293,9 +345,9 @@ unsafe fn draw_map_name_popup_frame(bg: u8, x: u8, y: u8, delta_x: u8, delta_y: 
     }
 }
 
-unsafe fn load_map_name_popup_window_bg() {
-    let window_id = unsafe { GetMapNamePopUpWindowId() };
-    let mut section = u16::from(unsafe { map_header(MH_REGION_MAP_SECTION_ID).read() });
+fn load_map_name_popup_window_bg() {
+    let window_id = { GetMapNamePopUpWindowId() };
+    let mut section = u16::from(map_header(MH_REGION_MAP_SECTION_ID).get());
     if section >= KANTO_MAPSEC_START {
         section = if section > KANTO_MAPSEC_END {
             section - KANTO_MAPSEC_COUNT
@@ -303,30 +355,70 @@ unsafe fn load_map_name_popup_window_bg() {
             0
         };
     }
-    let theme = usize::from(unsafe {
-        sMapSectionToThemeId
-            .as_ptr()
-            .add(usize::from(section))
-            .read()
+    let theme = usize::from({
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            sMapSectionToThemeId
+                .as_ptr()
+                .add(usize::from(section))
+                .read()
+        }
     });
 
-    let bg = unsafe { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
+    let bg = { GetWindowAttribute(window_id, WINDOW_BG) } as u8;
     let outline = sMapPopUp_OutlineTable
         .as_ptr()
         .wrapping_add(theme * THEME_TILES_SIZE);
-    unsafe { LoadBgTiles(bg, outline.cast(), 0x400, 0x21d) };
-    unsafe { CallWindowFunction(window_id, draw_map_name_popup_frame) };
-    unsafe { PutWindowTilemap(window_id) };
-    let palette = if unsafe { map_header(MH_WEATHER).read() } == WEATHER_UNDERWATER_BUBBLES {
+    {
+        LoadBgTiles(
+            bg,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(outline.cast())
+            },
+            0x400,
+            0x21d,
+        )
+    };
+    {
+        CallWindowFunction(window_id, draw_map_name_popup_frame)
+    };
+    {
+        PutWindowTilemap(window_id)
+    };
+    let palette = if { map_header(MH_WEATHER).get() } == WEATHER_UNDERWATER_BUBBLES {
         sMapPopUp_Palette_Underwater.as_ptr()
     } else {
         sMapPopUp_PaletteTable
             .as_ptr()
             .wrapping_add(theme * THEME_PALETTE_SIZE)
     };
-    unsafe { LoadPalette(palette.cast(), 14 * 16, THEME_PALETTE_SIZE as u16) };
+    {
+        LoadPalette(
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(palette.cast_mut().cast())
+                }
+            },
+            14 * 16,
+            THEME_PALETTE_SIZE as u16,
+        )
+    };
     let tiles = sMapPopUp_Table
         .as_ptr()
         .wrapping_add(theme * THEME_TILES_SIZE);
-    unsafe { BlitBitmapToWindow(window_id, tiles, 0, 0, 80, 24) };
+    {
+        BlitBitmapToWindow(
+            window_id,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(tiles)
+            },
+            0,
+            0,
+            80,
+            24,
+        )
+    };
 }

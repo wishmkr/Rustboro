@@ -34,7 +34,8 @@ pub fn give_gift_ribbon_to_party(index: u8, ribbon_id: u8) {
         return;
     }
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    let Some(slot) = unsafe { save_block1() }.giftRibbons.0.get_mut(index) else {
+    let mut save = { save_block1() };
+    let Some(slot) = save.giftRibbons.0.get_mut(index) else {
         return;
     };
     *slot = ribbon_id;
@@ -44,11 +45,11 @@ pub fn give_gift_ribbon_to_party(index: u8, ribbon_id: u8) {
 
     let mut got_ribbon = false;
     // SAFETY: the party isn't borrowed elsewhere; the borrow ends here.
-    for mon in unsafe { player_party() }.0.iter_mut() {
+    for mon in { player_party() }.0.iter_mut() {
         let mon = &mut mon.r#box;
         if mon.species() != 0 && mon.isEgg() == 0 {
             // SAFETY: a ribbon field takes one byte.
-            unsafe { set_box_mon_data(mon, field, &1u8) };
+            unsafe { set_box_mon_data(mon, field, crate::global::Rom::new(&1u8)) };
             got_ribbon = true;
         }
     }

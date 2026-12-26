@@ -9,8 +9,8 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PartyMenu {
-    pub exitCallback: Option<unsafe fn()>,
-    pub task: Option<unsafe fn(u8)>,
+    pub exitCallback: Option<fn()>,
+    pub task: Option<fn(u8)>,
     bits_8: u8,
     pub slotId: i8,
     pub slotId2: i8,
@@ -18,6 +18,9 @@ pub struct PartyMenu {
     pub bagItem: u16,
     pub data: CArray<i16, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PartyMenu {}
 
 impl PartyMenu {
     #[inline(always)]
@@ -37,6 +40,9 @@ impl PartyMenu {
         self.bits_8 = (self.bits_8 & !(0x3 << 4)) | ((v as u8 & 0x3) << 4);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PartyMenu {}
 
 unsafe impl Sync for PartyMenu {}
 

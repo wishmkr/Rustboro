@@ -21,6 +21,8 @@ use crate::battle_anim::{gAnimBattlerSpecies, gBattleAnimArgs};
 use crate::battle_anim_mons::GetBattlerSide;
 use crate::battle_main::gBattlerPartyIndexes;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -36,8 +38,6 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // The C's names for task and sprite data slots.
 const tSpecies: usize = 1;
@@ -46,7 +46,7 @@ const tState: usize = 9;
 const tLastCry: usize = 10;
 
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_FireBlast(taskId: u8) {
+pub fn SoundTask_FireBlast(taskId: u8) {
     task_set(taskId, 0, crate::gl!(gBattleAnimArgs[0]));
     task_set(taskId, 1, crate::gl!(gBattleAnimArgs[1]));
     let pan1: i8 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
@@ -58,7 +58,7 @@ pub unsafe fn SoundTask_FireBlast(taskId: u8) {
     task_set(taskId, 10, 10);
     task_set_func(taskId, Some(SoundTask_FireBlast_Step1));
 }
-pub(crate) unsafe fn SoundTask_FireBlast_Step1(taskId: u8) {
+pub(crate) fn SoundTask_FireBlast_Step1(taskId: u8) {
     let mut pan: i16 = task_get(taskId, 2);
     let panIncrement: i8 = task_get(taskId, 4) as i8;
     if ({
@@ -82,7 +82,7 @@ pub(crate) unsafe fn SoundTask_FireBlast_Step1(taskId: u8) {
         task_set(taskId, 2, KeepPanInRange(pan, panIncrement as i32));
     }
 }
-pub(crate) unsafe fn SoundTask_FireBlast_Step2(taskId: u8) {
+pub(crate) fn SoundTask_FireBlast_Step2(taskId: u8) {
     if ({
         task_set(taskId, 10, task_get(taskId, 10) + 1);
         task_get(taskId, 10)
@@ -101,7 +101,7 @@ pub(crate) unsafe fn SoundTask_FireBlast_Step2(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_LoopSEAdjustPanning(taskId: u8) {
+pub fn SoundTask_LoopSEAdjustPanning(taskId: u8) {
     let songId: u16 = crate::gl!(gBattleAnimArgs[0]) as u16;
     let mut targetPan: i8 = crate::gl!(gBattleAnimArgs[2]) as i8;
     let mut panIncrement: i8 = crate::gl!(gBattleAnimArgs[3]) as i8;
@@ -123,9 +123,9 @@ pub unsafe fn SoundTask_LoopSEAdjustPanning(taskId: u8) {
     task_set(taskId, 11, sourcePan as i16);
     task_set(taskId, 12, r9 as i16);
     task_set_func(taskId, Some(SoundTask_LoopSEAdjustPanning_Step));
-    task_func(taskId).unwrap_unchecked()(taskId);
+    task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
 }
-pub(crate) unsafe fn SoundTask_LoopSEAdjustPanning_Step(taskId: u8) {
+pub(crate) fn SoundTask_LoopSEAdjustPanning_Step(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 12);
         task_set(taskId, 12, task_get(taskId, 12) + 1);
@@ -161,12 +161,12 @@ pub(crate) unsafe fn SoundTask_LoopSEAdjustPanning_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_PlayCryHighPitch(taskId: u8) {
+pub fn SoundTask_PlayCryHighPitch(taskId: u8) {
     let mut species: u16 = 0;
     let pan: i8 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     if IsContest() != 0 {
         if crate::gl!(gBattleAnimArgs[0]) == 0 {
-            species = (*(*crate::gl!(gContestResources)).moveAnim).species;
+            species = crate::gl!((crate::gl!((gContestResources.r()).moveAnim).r()).species);
         } else {
             DestroyAnimVisualTask(taskId);
         }
@@ -190,12 +190,12 @@ pub unsafe fn SoundTask_PlayCryHighPitch(taskId: u8) {
         }
         if GetBattlerSide(battler) != B_SIDE_PLAYER {
             species = GetMonData2(
-                &raw mut (*gEnemyParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+                crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[battler])]),
                 MON_DATA_SPECIES,
             ) as u16;
         } else {
             species = GetMonData2(
-                &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+                crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
                 MON_DATA_SPECIES,
             ) as u16;
         }
@@ -206,12 +206,12 @@ pub unsafe fn SoundTask_PlayCryHighPitch(taskId: u8) {
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_PlayDoubleCry(taskId: u8) {
+pub fn SoundTask_PlayDoubleCry(taskId: u8) {
     let mut species: u16 = 0;
     let pan: i8 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     if IsContest() != 0 {
         if crate::gl!(gBattleAnimArgs[0]) == 0 {
-            species = (*(*crate::gl!(gContestResources)).moveAnim).species;
+            species = crate::gl!((crate::gl!((gContestResources.r()).moveAnim).r()).species);
         } else {
             DestroyAnimVisualTask(taskId);
         }
@@ -235,12 +235,12 @@ pub unsafe fn SoundTask_PlayDoubleCry(taskId: u8) {
         }
         if GetBattlerSide(battler) != B_SIDE_PLAYER {
             species = GetMonData2(
-                &raw mut (*gEnemyParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+                crate::gl!(&gEnemyParty[crate::gl!(gBattlerPartyIndexes[battler])]),
                 MON_DATA_SPECIES,
             ) as u16;
         } else {
             species = GetMonData2(
-                &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+                crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
                 MON_DATA_SPECIES,
             ) as u16;
         }
@@ -259,7 +259,7 @@ pub unsafe fn SoundTask_PlayDoubleCry(taskId: u8) {
         DestroyAnimVisualTask(taskId);
     }
 }
-pub(crate) unsafe fn SoundTask_PlayDoubleCry_Step(taskId: u8) {
+pub(crate) fn SoundTask_PlayDoubleCry_Step(taskId: u8) {
     let species: u16 = task_get(taskId, 1) as u16;
     let pan: i8 = task_get(taskId, 2) as i8;
     if task_get(taskId, 9) < 2 {
@@ -279,7 +279,7 @@ pub(crate) unsafe fn SoundTask_PlayDoubleCry_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_WaitForCry(taskId: u8) {
+pub fn SoundTask_WaitForCry(taskId: u8) {
     if task_get(taskId, 9) < 2 {
         task_set(taskId, 9, task_get(taskId, 9) + 1);
     } else {
@@ -289,12 +289,12 @@ pub unsafe fn SoundTask_WaitForCry(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_PlayCryWithEcho(taskId: u8) {
+pub fn SoundTask_PlayCryWithEcho(taskId: u8) {
     let mut species: u16 = 0;
     task_set(taskId, tLastCry, crate::gl!(gBattleAnimArgs[0]));
     let pan: i8 = BattleAnimAdjustPanning(SOUND_PAN_ATTACKER);
     if IsContest() != 0 {
-        species = (*(*crate::gl!(gContestResources)).moveAnim).species;
+        species = crate::gl!((crate::gl!((gContestResources.r()).moveAnim).r()).species);
     } else {
         species = {
             let gl_i0 = gBattleAnimAttacker.get();
@@ -309,7 +309,7 @@ pub unsafe fn SoundTask_PlayCryWithEcho(taskId: u8) {
         DestroyAnimVisualTask(taskId);
     }
 }
-pub(crate) unsafe fn SoundTask_PlayCryWithEcho_Step(taskId: u8) {
+pub(crate) fn SoundTask_PlayCryWithEcho_Step(taskId: u8) {
     let species: u16 = task_get(taskId, tSpecies) as u16;
     let pan: i8 = task_get(taskId, tPan) as i8;
     'l1: {
@@ -348,21 +348,21 @@ pub(crate) unsafe fn SoundTask_PlayCryWithEcho_Step(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_PlaySE1WithPanning(taskId: u8) {
+pub fn SoundTask_PlaySE1WithPanning(taskId: u8) {
     let songId: u16 = crate::gl!(gBattleAnimArgs[0]) as u16;
     let pan: i8 = BattleAnimAdjustPanning(crate::gl!(gBattleAnimArgs[1]) as i8);
     PlaySE1WithPanning(songId, pan);
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_PlaySE2WithPanning(taskId: u8) {
+pub fn SoundTask_PlaySE2WithPanning(taskId: u8) {
     let songId: u16 = crate::gl!(gBattleAnimArgs[0]) as u16;
     let pan: i8 = BattleAnimAdjustPanning(crate::gl!(gBattleAnimArgs[1]) as i8);
     PlaySE2WithPanning(songId, pan);
     DestroyAnimVisualTask(taskId);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SoundTask_AdjustPanningVar(taskId: u8) {
+pub fn SoundTask_AdjustPanningVar(taskId: u8) {
     let mut targetPan: i8 = crate::gl!(gBattleAnimArgs[1]) as i8;
     let mut panIncrement: i8 = crate::gl!(gBattleAnimArgs[2]) as i8;
     let r9: u16 = crate::gl!(gBattleAnimArgs[3]) as u16;
@@ -377,7 +377,7 @@ pub unsafe fn SoundTask_AdjustPanningVar(taskId: u8) {
     task_set(taskId, 10, 0);
     task_set(taskId, 11, sourcePan as i16);
     task_set_func(taskId, Some(SoundTask_AdjustPanningVar_Step));
-    task_func(taskId).unwrap_unchecked()(taskId);
+    task_func(taskId).unwrap_or_else(|| crate::c::missing())(taskId);
 }
 pub(crate) fn SoundTask_AdjustPanningVar_Step(taskId: u8) {
     let panIncrement: u16 = task_get(taskId, 3) as u16;

@@ -16,9 +16,13 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -31,7 +35,6 @@ use crate::intro_credits_graphics::{
     gIntroCredits_MovingSceneryState, gIntroCredits_MovingSceneryVBase,
     gIntroCredits_MovingSceneryVOffset,
 };
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::m4aSongNumStart;
 use crate::menu::AddTextPrinterParameterized4;
 use crate::palette::{
@@ -42,6 +45,9 @@ use crate::pokedex::{CreateMonSpriteFromNationalDexNumber, GetSetPokedexFlag};
 use crate::pokemon::SpeciesToNationalPokedexNum;
 use crate::random::Random;
 use crate::sound::FadeOutBGM;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -55,107 +61,67 @@ use crate::trainer_pokemon_sprites::{FreeAndDestroyMonPicSprite, ResetAllPicSpri
 use crate::trig::Sin;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffsetWithLetterSpacing` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffsetWithLetterSpacing(
+fn GetStringCenterAlignXOffsetWithLetterSpacing(
     a0: i32,
-    a1: *mut u8,
+    a1: crate::global::Loan<'_, u8>,
     a2: i32,
     a3: i32,
 ) -> i32 {
-    unsafe {
+    {
         crate::international_string_util::GetStringCenterAlignXOffsetWithLetterSpacing(
-            a0, a1 as _, a2, a3,
+            a0,
+            a1.rom().cast(),
+            a2,
+            a3,
         )
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitHeap` with this module's view of its types.
-#[inline]
-fn InitHeap(a0: *mut c_void, a1: u32) {
-    unsafe {
-        crate::malloc::InitHeap(a0 as _, a1);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
-    }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sMonSpriteId: usize = 0;
@@ -197,6 +163,9 @@ pub struct CreditsData {
     pub unused: CArray<u16, 7>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CreditsData {}
+
 unsafe impl Sync for CreditsData {}
 
 /// `struct CreditsEntry`
@@ -205,8 +174,11 @@ unsafe impl Sync for CreditsData {}
 pub struct CreditsEntry {
     pub unk: u8,
     pub isTitle: u8,
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CreditsEntry {}
 
 unsafe impl Sync for CreditsEntry {}
 
@@ -241,15 +213,15 @@ const POS_LEFT: u16 = 0;
 const POS_RIGHT: u16 = 2;
 const TIMER_STOP: i16 = 32767;
 
-static sAnims_Player: Table<CArray<*mut AnimCmd, 4>> =
+static sAnims_Player: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
     Table((&raw const crate::data::credits::sAnims_Player).cast());
-static sAnims_Rival: Table<CArray<*mut AnimCmd, 3>> =
+static sAnims_Rival: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
     Table((&raw const crate::data::credits::sAnims_Rival).cast());
 static sBackgroundTemplates: Table<CArray<BgTemplate, 1>> =
     Table((&raw const crate::data::credits::sBackgroundTemplates).cast());
 static sCreditsCopyrightEnd_Gfx: Table<CArray<u32, 271>> =
     Table((&raw const crate::data::credits::sCreditsCopyrightEnd_Gfx).cast());
-static sCreditsEntryPointerTable: Table<CArray<CArray<*mut CreditsEntry, 5>, 57>> =
+static sCreditsEntryPointerTable: Table<CArray<CArray<crate::global::Link<CreditsEntry>, 5>, 57>> =
     Table((&raw const crate::data::credits::sCreditsEntryPointerTable).cast());
 static sCredits_Pal: Table<CArray<u16, 64>> =
     Table((&raw const crate::data::credits::sCredits_Pal).cast());
@@ -284,52 +256,40 @@ pub static gHasHallOfFameRecords: crate::global::Global<u8> = crate::global::Glo
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUsedSpeedUp: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sCreditsData: crate::global::Global<*mut CreditsData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sCreditsData: crate::global::Slot<CreditsData> = crate::global::Slot::new();
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `GetBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn GetBgTilemapBuffer(a0: u8) -> *mut c_void {
-    unsafe { crate::bg::GetBgTilemapBuffer(a0) as *mut c_void }
+fn GetBgTilemapBuffer(a0: u8) -> crate::global::Link<u8> {
+    crate::bg::GetBgTilemapBuffer(a0).cast()
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 /// `SoftReset` with this module's view of its types.
 #[inline]
 fn SoftReset(a0: u32) {
-    unsafe {
-        crate::syscall::SoftReset(a0);
-    }
+    crate::syscall::soft_reset(a0);
 }
 
-pub(crate) unsafe fn VBlankCB_Credits() {
+pub(crate) fn VBlankCB_Credits() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn CB2_Credits() {
+pub(crate) fn CB2_Credits() {
     RunTasks();
     AnimateSprites();
     if crate::gl!(gMain.heldKeys) as i32 & B_BUTTON != 0
         && gHasHallOfFameRecords.get() != 0
-        && task_func(sSavedTaskId.get()) == Some(Task_CreditsMain as unsafe fn(u8))
+        && task_func(sSavedTaskId.get()) == Some(Task_CreditsMain as fn(u8))
     {
         VBlankCB_Credits();
         RunTasks();
@@ -339,25 +299,29 @@ pub(crate) unsafe fn CB2_Credits() {
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-unsafe fn InitCreditsBgsAndWindows() {
+fn InitCreditsBgsAndWindows() {
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBackgroundTemplates.as_ptr().cast_mut(), 1);
-    SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
-    LoadPalette(sCredits_Pal.as_ptr().cast_mut() as *mut c_void, 128, 64);
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBackgroundTemplates), 1);
+    SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE).cast());
+    LoadPalette(
+        crate::global::Rom::of(&*sCredits_Pal).link().cast(),
+        128,
+        64,
+    );
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     DeactivateAllTextPrinters();
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
     ShowBg(0);
 }
-unsafe fn FreeCreditsBgsAndWindows() {
+fn FreeCreditsBgsAndWindows() {
     FreeAllWindowBuffers();
-    let ptr: *mut c_void = GetBgTilemapBuffer(0);
+    let ptr: crate::global::Loan<'_, u8> = GetBgTilemapBuffer(0);
     if !ptr.is_null() {
-        Free(ptr);
+        Free(ptr.cast());
     }
 }
-unsafe fn PrintCreditsText(string: *mut u8, y: u8, isTitle: u8) {
+fn PrintCreditsText(string: crate::global::Link<u8>, y: u8, isTitle: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     if isTitle == TRUE {
@@ -380,21 +344,15 @@ unsafe fn PrintCreditsText(string: *mut u8, y: u8, isTitle: u8) {
         y,
         1,
         0,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
         string,
     );
 }
-pub unsafe fn CB2_StartCreditsSequence() {
+pub fn CB2_StartCreditsSequence() {
     ResetGpuAndVram();
     SetVBlankCallback(None);
-    InitHeap(
-        (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
-        HEAP_SIZE,
-    );
+    crate::malloc::InitHeap();
     ResetPaletteFade();
     ResetTasks();
     InitCreditsBgsAndWindows();
@@ -420,19 +378,19 @@ pub unsafe fn CB2_StartCreditsSequence() {
     m4aSongNumStart(MUS_CREDITS);
     SetMainCallback2(Some(CB2_Credits));
     sUsedSpeedUp.set(FALSE);
-    crate::gl!(sCreditsData = AllocZeroed(940) as *mut CreditsData);
+    sCreditsData.alloc_zeroed(940);
     DeterminePokemonToShow();
-    (*crate::gl!(sCreditsData)).imgCounter = 0;
-    (*crate::gl!(sCreditsData)).nextImgPos = POS_LEFT;
-    (*crate::gl!(sCreditsData)).currShownMon = 0;
+    crate::gl!((sCreditsData.r()).imgCounter = 0);
+    crate::gl!((sCreditsData.r()).nextImgPos = POS_LEFT);
+    crate::gl!((sCreditsData.r()).currShownMon = 0);
     sSavedTaskId.set(taskId as u16);
 }
-pub(crate) unsafe fn Task_WaitPaletteFade(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_WaitPaletteFade(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         task_set_func(taskId, Some(Task_CreditsMain));
     }
 }
-pub(crate) unsafe fn Task_CreditsMain(taskId: u8) {
+pub(crate) fn Task_CreditsMain(taskId: u8) {
     if task_get(taskId, tEndCredits) != 0 {
         let bikeTaskId: i16 = task_get(taskId, tTaskId_BikeScene);
         task_set(bikeTaskId, tState, 30);
@@ -454,14 +412,14 @@ pub(crate) unsafe fn Task_CreditsMain(taskId: u8) {
         task_set_func(taskId, Some(Task_ReadyShowMons));
     }
 }
-pub(crate) unsafe fn Task_ReadyBikeScene(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ReadyBikeScene(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetGpuReg(0x0, 0);
         ResetCreditsTasks(taskId);
         task_set_func(taskId, Some(Task_SetBikeScene));
     }
 }
-pub(crate) unsafe fn Task_SetBikeScene(taskId: u8) {
+pub(crate) fn Task_SetBikeScene(taskId: u8) {
     SetVBlankCallback(None);
     if LoadBikeScene(task_get(taskId, tSceneNum) as u8, taskId) != 0 {
         BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
@@ -470,14 +428,14 @@ pub(crate) unsafe fn Task_SetBikeScene(taskId: u8) {
         task_set_func(taskId, Some(Task_WaitPaletteFade));
     }
 }
-pub(crate) unsafe fn Task_ReadyShowMons(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ReadyShowMons(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetGpuReg(0x0, 0);
         ResetCreditsTasks(taskId);
         task_set_func(taskId, Some(Task_LoadShowMons));
     }
 }
-pub(crate) unsafe fn Task_LoadShowMons(taskId: u8) {
+pub(crate) fn Task_LoadShowMons(taskId: u8) {
     'l1: {
         match crate::gl!(gMain.state) {
             1 => {
@@ -486,11 +444,14 @@ pub(crate) unsafe fn Task_LoadShowMons(taskId: u8) {
                     tTaskId_ShowMons,
                     CreateTask(Some(Task_ShowMons), 0) as i16,
                 );
-                (*gTasks.as_ptr())[task_get(taskId, tTaskId_ShowMons)].data[tState] = 1;
-                (*gTasks.as_ptr())[task_get(taskId, tTaskId_ShowMons)].data[tMainTaskId] =
-                    taskId as i16;
-                (*gTasks.as_ptr())[task_get(taskId, tTaskId_ShowMons)].data[2] =
-                    task_get(taskId, tSceneNum);
+                crate::gl!(gTasks[task_get(taskId, tTaskId_ShowMons)].data[tState] = 1);
+                crate::gl!(
+                    gTasks[task_get(taskId, tTaskId_ShowMons)].data[tMainTaskId] = taskId as i16
+                );
+                crate::gl!(
+                    gTasks[task_get(taskId, tTaskId_ShowMons)].data[2] =
+                        task_get(taskId, tSceneNum)
+                );
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
                 SetGpuReg(REG_OFFSET_BG3HOFS, 0);
                 SetGpuReg(REG_OFFSET_BG3VOFS, 32);
@@ -506,72 +467,60 @@ pub(crate) unsafe fn Task_LoadShowMons(taskId: u8) {
                 FreeAllSpritePalettes();
                 gReservedSpritePaletteCount.set(8);
                 LZ77UnCompVram(
-                    (*(&raw const crate::data::starter_choose::gBirchBagGrass_Gfx)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    VRAM as usize as *mut c_void,
+                    crate::global::Link::table(&crate::data::starter_choose::gBirchBagGrass_Gfx),
+                    crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 );
                 LZ77UnCompVram(
-                    (*(&raw const crate::data::starter_choose::gBirchGrassTilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6003800_usize as *mut c_void,
+                    crate::global::Link::table(&crate::data::starter_choose::gBirchGrassTilemap),
+                    crate::global::Link::<u8>::vram(0x6003800),
                 );
                 LoadPalette(
-                    (*(&raw const crate::data::starter_choose::gBirchBagGrass_Pal)
-                        .cast::<CArray<u16, 0>>())
-                    .as_ptr()
-                    .cast_mut()
-                    .at(1) as *mut c_void,
+                    {
+                        crate::global::Link::<u16>::table(
+                            &crate::data::starter_choose::gBirchBagGrass_Pal,
+                        )
+                        .at(1)
+                        .cast()
+                    },
                     1,
                     62,
                 );
                 for i in 0..MON_PIC_SIZE {
-                    (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())[i] = 0x11;
+                    crate::gl!((crate::global::decompression_buffer())[i] = 0x11);
                 }
                 let mut i: u16 = 0;
                 while i < MON_PIC_SIZE {
-                    *(*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())
-                    .as_mut_ptr()
+                    *crate::global::Loan::to(crate::gl!(
+                        &(crate::global::decompression_buffer())[0]
+                    ))
                     .at(2048)
                     .at(i) = 0x22;
                     i += 1;
                 }
                 for i in 0..MON_PIC_SIZE {
-                    *(*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())
-                    .as_mut_ptr()
+                    *crate::global::Loan::to(crate::gl!(
+                        &(crate::global::decompression_buffer())[0]
+                    ))
                     .at(4096)
                     .at(i) = 0x33;
                 }
-                let temp: *mut u16 =
-                    &raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())[6144] as *mut u16;
+                let mut temp: crate::global::Loan<'_, u16> = crate::global::Loan::to(crate::gl!(
+                    &(crate::global::decompression_buffer())[6144]
+                ))
+                .cast();
                 *temp = 0;
                 *temp.at(1) = 21503;
                 *temp.at(2) = 21151;
                 *temp.at(3) = 32404;
-                LoadSpriteSheet(sSpriteSheet_MonBg.as_ptr().cast_mut());
-                LoadSpritePalette(sSpritePalette_MonBg.as_ptr().cast_mut());
+                LoadSpriteSheet(crate::global::Link::first(&sSpriteSheet_MonBg));
+                LoadSpritePalette(crate::global::Link::first(&sSpritePalette_MonBg));
                 crate::gl!(gMain.state += 1);
                 break 'l1;
             }
         }
     }
 }
-pub(crate) unsafe fn Task_CreditsTheEnd1(taskId: u8) {
+pub(crate) fn Task_CreditsTheEnd1(taskId: u8) {
     if task_get(taskId, tTheEndDelay) != 0 {
         task_set(taskId, tTheEndDelay, task_get(taskId, tTheEndDelay) - 1);
         return;
@@ -579,13 +528,13 @@ pub(crate) unsafe fn Task_CreditsTheEnd1(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 12, 0, 16, 0);
     task_set_func(taskId, Some(Task_CreditsTheEnd2));
 }
-pub(crate) unsafe fn Task_CreditsTheEnd2(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_CreditsTheEnd2(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         ResetCreditsTasks(taskId);
         task_set_func(taskId, Some(Task_CreditsTheEnd3));
     }
 }
-pub(crate) unsafe fn Task_CreditsTheEnd3(taskId: u8) {
+pub(crate) fn Task_CreditsTheEnd3(taskId: u8) {
     ResetGpuAndVram();
     ResetPaletteFade();
     LoadTheEndScreen(0, 0x3800, 0);
@@ -598,7 +547,7 @@ pub(crate) unsafe fn Task_CreditsTheEnd3(taskId: u8) {
     task_set(taskId, 0, 235);
     task_set_func(taskId, Some(Task_CreditsTheEnd4));
 }
-pub(crate) unsafe fn Task_CreditsTheEnd4(taskId: u8) {
+pub(crate) fn Task_CreditsTheEnd4(taskId: u8) {
     if task_get(taskId, 0) != 0 {
         task_set(taskId, 0, task_get(taskId, 0) - 1);
         return;
@@ -606,16 +555,16 @@ pub(crate) unsafe fn Task_CreditsTheEnd4(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 6, 0, 16, 0);
     task_set_func(taskId, Some(Task_CreditsTheEnd5));
 }
-pub(crate) unsafe fn Task_CreditsTheEnd5(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_CreditsTheEnd5(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DrawTheEnd(0x3800, 0);
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0, 0);
         task_set(taskId, 0, 7200);
         task_set_func(taskId, Some(Task_CreditsTheEnd6));
     }
 }
-pub(crate) unsafe fn Task_CreditsTheEnd6(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_CreditsTheEnd6(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if task_get(taskId, 0) == 0 || crate::gl!(gMain.newKeys) != 0 {
             FadeOutBGM(4);
             BeginNormalPaletteFade(PALETTES_ALL, 8, 0, 16, 65535);
@@ -631,12 +580,12 @@ pub(crate) unsafe fn Task_CreditsTheEnd6(taskId: u8) {
         task_set(taskId, 0, task_get(taskId, 0) - 1);
     }
 }
-pub(crate) unsafe fn Task_CreditsSoftReset(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_CreditsSoftReset(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SoftReset(RESET_ALL);
     }
 }
-unsafe fn ResetGpuAndVram() {
+fn ResetGpuAndVram() {
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG3HOFS, 0);
     SetGpuReg(REG_OFFSET_BG3VOFS, 0);
@@ -652,13 +601,14 @@ unsafe fn ResetGpuAndVram() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), VRAM as usize as *mut c_void as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x8100c000);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(VRAM as usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x8100c000);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -667,16 +617,15 @@ unsafe fn ResetGpuAndVram() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(
-                        dmaRegs.at(1),
-                        OAM as i32 as usize as *mut c_void as usize as u32,
-                    );
-                    volatile_write(dmaRegs.at(2), 0x85000100);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1))
+                        .write_volatile(OAM as i32 as usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x85000100);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -685,20 +634,21 @@ unsafe fn ResetGpuAndVram() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), 83886082_usize as *mut c_void as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x810001ff);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(83886082_usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x810001ff);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
     }
 }
-pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
+pub(crate) fn Task_UpdatePage(taskId: u8) {
     match task_get(taskId, tState) {
         1 => {
             if task_get(taskId, 3) != 0 {
@@ -708,8 +658,8 @@ pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
         2 => {
-            if (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].func
-                == Some(Task_CreditsMain as unsafe fn(u8))
+            if crate::gl!(gTasks[task_get(taskId, tMainTaskId)].func)
+                == Some(Task_CreditsMain as fn(u8))
             {
                 if task_get(taskId, tCurrentPage) < PAGE_COUNT {
                     for i in 0..ENTRIES_PER_PAGE {
@@ -722,9 +672,10 @@ pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
                     CopyWindowToVram(0, COPYWIN_GFX);
                     task_set(taskId, tCurrentPage, task_get(taskId, tCurrentPage) + 1);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
-                    (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tPrintedPage] =
-                        TRUE as i16;
-                    if (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tCurrentMode]
+                    crate::gl!(
+                        gTasks[task_get(taskId, tMainTaskId)].data[tPrintedPage] = TRUE as i16
+                    );
+                    if crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tCurrentMode])
                         == MODE_BIKE_SCENE
                     {
                         BeginNormalPaletteFade(0x300, 0, 16, 0, 12941);
@@ -736,10 +687,10 @@ pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
                 task_set(taskId, tState, 10);
                 return;
             }
-            (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tPrintedPage] = FALSE as i16;
+            crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tPrintedPage] = FALSE as i16);
         }
         3 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set(taskId, 3, 115);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
@@ -758,7 +709,7 @@ pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
                 return;
             }
             task_set(taskId, tState, task_get(taskId, tState) + 1);
-            if (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tCurrentMode]
+            if crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tCurrentMode])
                 == MODE_BIKE_SCENE
             {
                 BeginNormalPaletteFade(0x300, 0, 0, 16, 12941);
@@ -767,24 +718,24 @@ pub(crate) unsafe fn Task_UpdatePage(taskId: u8) {
             }
         }
         5 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 FillWindowPixelBuffer(0, 0);
                 CopyWindowToVram(0, COPYWIN_GFX);
                 task_set(taskId, tState, 2);
             }
         }
         10 => {
-            (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tEndCredits] = TRUE as i16;
+            crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tEndCredits] = TRUE as i16);
             DestroyTask(taskId);
             FreeCreditsBgsAndWindows();
-            Free(crate::gl!(sCreditsData) as *mut c_void);
-            crate::gl!(sCreditsData = null_mut());
+            Free(sCreditsData.link().cast());
+            sCreditsData.clear();
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set(taskId, tState, 1);
                 task_set(taskId, 3, 72);
-                (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tPrintedPage] = FALSE as i16;
+                crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tPrintedPage] = FALSE as i16);
                 sUnkVar.set(0);
             }
         }
@@ -824,14 +775,14 @@ fn CheckChangeScene(page: u8, taskId: u8) -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn Task_ShowMons(taskId: u8) {
+pub(crate) fn Task_ShowMons(taskId: u8) {
     let mut spriteId: u8 = 0;
     'l1: {
         match task_get(taskId, tState) {
             0 => {}
             1 => {
-                if (*crate::gl!(sCreditsData)).nextImgPos == POS_LEFT
-                    && (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].data[tPrintedPage]
+                if crate::gl!((sCreditsData.r()).nextImgPos) == POS_LEFT
+                    && crate::gl!(gTasks[task_get(taskId, tMainTaskId)].data[tPrintedPage])
                         == FALSE as i16
                 {
                     break 'l1;
@@ -839,32 +790,34 @@ pub(crate) unsafe fn Task_ShowMons(taskId: u8) {
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
             2 => {
-                if (*crate::gl!(sCreditsData)).imgCounter == NUM_MON_SLIDES
-                    || (*gTasks.as_ptr())[task_get(taskId, tMainTaskId)].func
-                        != Some(Task_CreditsMain as unsafe fn(u8))
+                if crate::gl!((sCreditsData.r()).imgCounter) == NUM_MON_SLIDES
+                    || crate::gl!(gTasks[task_get(taskId, tMainTaskId)].func)
+                        != Some(Task_CreditsMain as fn(u8))
                 {
                     break 'l1;
                 }
                 spriteId = CreateCreditsMonSprite(
-                    (*crate::gl!(sCreditsData)).monToShow[(*crate::gl!(sCreditsData)).currShownMon],
-                    sMonSpritePos[(*crate::gl!(sCreditsData)).nextImgPos][0] as i16,
-                    sMonSpritePos[(*crate::gl!(sCreditsData)).nextImgPos][1] as i16,
-                    (*crate::gl!(sCreditsData)).nextImgPos,
+                    crate::gl!(
+                        (sCreditsData.r()).monToShow[crate::gl!((sCreditsData.r()).currShownMon)]
+                    ),
+                    sMonSpritePos[crate::gl!((sCreditsData.r()).nextImgPos)][0] as i16,
+                    sMonSpritePos[crate::gl!((sCreditsData.r()).nextImgPos)][1] as i16,
+                    crate::gl!((sCreditsData.r()).nextImgPos),
                 );
-                if ((*crate::gl!(sCreditsData)).currShownMon as i32)
-                    < (*crate::gl!(sCreditsData)).numMonToShow as i32 - 1
+                if (crate::gl!((sCreditsData.r()).currShownMon) as i32)
+                    < crate::gl!((sCreditsData.r()).numMonToShow) as i32 - 1
                 {
-                    (*crate::gl!(sCreditsData)).currShownMon += 1;
+                    crate::gl!((sCreditsData.r()).currShownMon += 1);
                     crate::gl!(gSprites[spriteId].data[3] = 50);
                 } else {
-                    (*crate::gl!(sCreditsData)).currShownMon = 0;
+                    crate::gl!((sCreditsData.r()).currShownMon = 0);
                     crate::gl!(gSprites[spriteId].data[3] = 512);
                 }
-                (*crate::gl!(sCreditsData)).imgCounter += 1;
-                if (*crate::gl!(sCreditsData)).nextImgPos == POS_RIGHT {
-                    (*crate::gl!(sCreditsData)).nextImgPos = POS_LEFT;
+                crate::gl!((sCreditsData.r()).imgCounter += 1);
+                if crate::gl!((sCreditsData.r()).nextImgPos) == POS_RIGHT {
+                    crate::gl!((sCreditsData.r()).nextImgPos = POS_LEFT);
                 } else {
-                    (*crate::gl!(sCreditsData)).nextImgPos += 1;
+                    crate::gl!((sCreditsData.r()).nextImgPos += 1);
                 }
                 task_set(taskId, 3, 50);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -880,7 +833,7 @@ pub(crate) unsafe fn Task_ShowMons(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_BikeScene(taskId: u8) {
+pub(crate) fn Task_BikeScene(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             gIntroCredits_MovingSceneryVOffset.set(Sin(task_get(taskId, tSinIdx) >> 1 & 0x7F, 12));
@@ -974,7 +927,7 @@ pub(crate) unsafe fn Task_BikeScene(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_CycleSceneryPalette(taskId: u8) {
+pub(crate) fn Task_CycleSceneryPalette(taskId: u8) {
     let mut bikeTaskId: i16 = 0;
     match task_get(taskId, tState) {
         SCENE_OCEAN_SUNSET => {
@@ -982,7 +935,7 @@ pub(crate) unsafe fn Task_CycleSceneryPalette(taskId: u8) {
         }
         2 => {
             if task_get(taskId, 1) != TIMER_STOP {
-                bikeTaskId = (*gTasks.as_ptr())[task_get(taskId, 2)].data[1];
+                bikeTaskId = crate::gl!(gTasks[task_get(taskId, 2)].data[1]);
                 if task_get(bikeTaskId, tSinIdx) as i32 & -128 == 640 {
                     task_set(bikeTaskId, tState, 1);
                     task_set(taskId, 1, TIMER_STOP);
@@ -993,8 +946,9 @@ pub(crate) unsafe fn Task_CycleSceneryPalette(taskId: u8) {
         SCENE_FOREST_CATCH_RIVAL => {
             if task_get(taskId, 1) != TIMER_STOP {
                 if task_get(taskId, 1) == 584 {
-                    (*gTasks.as_ptr())[(*gTasks.as_ptr())[task_get(taskId, 2)].data[1]].data
-                        [tState] = 10;
+                    crate::gl!(
+                        gTasks[crate::gl!(gTasks[task_get(taskId, 2)].data[1])].data[tState] = 10
+                    );
                     task_set(taskId, 1, TIMER_STOP);
                 } else {
                     task_set(taskId, 1, task_get(taskId, 1) + 1);
@@ -1007,24 +961,25 @@ pub(crate) unsafe fn Task_CycleSceneryPalette(taskId: u8) {
         }
         _ => {
             if task_get(taskId, 1) != TIMER_STOP
-                && (*gTasks.as_ptr())
-                    [(*gTasks.as_ptr())[task_get(taskId, 2)].data[tTaskId_UpdatePage]]
-                    .data[2]
-                    == 2
+                && crate::gl!(
+                    gTasks[crate::gl!(gTasks[task_get(taskId, 2)].data[tTaskId_UpdatePage])].data
+                        [2]
+                ) == 2
             {
-                (*gTasks.as_ptr())[(*gTasks.as_ptr())[task_get(taskId, 2)].data[1]].data[tState] =
-                    20;
+                crate::gl!(
+                    gTasks[crate::gl!(gTasks[task_get(taskId, 2)].data[1])].data[tState] = 20
+                );
                 task_set(taskId, 1, TIMER_STOP);
             }
             CycleSceneryPalette(0);
         }
     }
 }
-unsafe fn SetBikeScene(scene: u8, taskId: u8) {
+fn SetBikeScene(scene: u8, taskId: u8) {
     match scene {
         SCENE_OCEAN_MORNING => {
-            (*gSprites.as_ptr())[task_get(taskId, 5)].set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[task_get(taskId, 5)].set_invisible(FALSE as u16));
+            crate::gl!(gSprites[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16));
             {
                 let gl_i8 = task_get(taskId, 5);
                 crate::gl!(gSprites[gl_i8].x = 272)
@@ -1056,8 +1011,8 @@ unsafe fn SetBikeScene(scene: u8, taskId: u8) {
             );
         }
         1 => {
-            (*gSprites.as_ptr())[task_get(taskId, 5)].set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[task_get(taskId, 5)].set_invisible(FALSE as u16));
+            crate::gl!(gSprites[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16));
             {
                 let gl_i14 = task_get(taskId, 5);
                 crate::gl!(gSprites[gl_i14].x = 120)
@@ -1089,8 +1044,8 @@ unsafe fn SetBikeScene(scene: u8, taskId: u8) {
             );
         }
         SCENE_FOREST_RIVAL_ARRIVE => {
-            (*gSprites.as_ptr())[task_get(taskId, 5)].set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[task_get(taskId, 5)].set_invisible(FALSE as u16));
+            crate::gl!(gSprites[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16));
             {
                 let gl_i20 = task_get(taskId, 5);
                 crate::gl!(gSprites[gl_i20].x = 120)
@@ -1122,8 +1077,8 @@ unsafe fn SetBikeScene(scene: u8, taskId: u8) {
             );
         }
         3 => {
-            (*gSprites.as_ptr())[task_get(taskId, 5)].set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[task_get(taskId, 5)].set_invisible(FALSE as u16));
+            crate::gl!(gSprites[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16));
             {
                 let gl_i26 = task_get(taskId, 5);
                 crate::gl!(gSprites[gl_i26].x = 120)
@@ -1155,8 +1110,8 @@ unsafe fn SetBikeScene(scene: u8, taskId: u8) {
             );
         }
         4 => {
-            (*gSprites.as_ptr())[task_get(taskId, 5)].set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16);
+            crate::gl!(gSprites[task_get(taskId, 5)].set_invisible(FALSE as u16));
+            crate::gl!(gSprites[task_get(taskId, tRivalSpriteId)].set_invisible(FALSE as u16));
             {
                 let gl_i32 = task_get(taskId, 5);
                 crate::gl!(gSprites[gl_i32].x = 88)
@@ -1194,20 +1149,20 @@ unsafe fn SetBikeScene(scene: u8, taskId: u8) {
         2,
         CreateTask(Some(Task_CycleSceneryPalette), 0) as i16,
     );
-    (*gTasks.as_ptr())[task_get(taskId, 2)].data[0] = scene as i16;
-    (*gTasks.as_ptr())[task_get(taskId, 2)].data[1] = 0;
-    (*gTasks.as_ptr())[task_get(taskId, 2)].data[2] = taskId as i16;
+    crate::gl!(gTasks[task_get(taskId, 2)].data[0] = scene as i16);
+    crate::gl!(gTasks[task_get(taskId, 2)].data[1] = 0);
+    crate::gl!(gTasks[task_get(taskId, 2)].data[2] = taskId as i16);
     task_set(taskId, 1, CreateTask(Some(Task_BikeScene), 0) as i16);
-    (*gTasks.as_ptr())[task_get(taskId, 1)].data[0] = 0;
-    (*gTasks.as_ptr())[task_get(taskId, 1)].data[1] = taskId as i16;
-    (*gTasks.as_ptr())[task_get(taskId, 1)].data[2] = task_get(taskId, 5);
-    (*gTasks.as_ptr())[task_get(taskId, 1)].data[tRival] = task_get(taskId, tRivalSpriteId);
-    (*gTasks.as_ptr())[task_get(taskId, 1)].data[4] = 0;
+    crate::gl!(gTasks[task_get(taskId, 1)].data[0] = 0);
+    crate::gl!(gTasks[task_get(taskId, 1)].data[1] = taskId as i16);
+    crate::gl!(gTasks[task_get(taskId, 1)].data[2] = task_get(taskId, 5));
+    crate::gl!(gTasks[task_get(taskId, 1)].data[tRival] = task_get(taskId, tRivalSpriteId));
+    crate::gl!(gTasks[task_get(taskId, 1)].data[4] = 0);
     if scene == SCENE_FOREST_RIVAL_ARRIVE {
-        (*gTasks.as_ptr())[task_get(taskId, 1)].data[5] = 69;
+        crate::gl!(gTasks[task_get(taskId, 1)].data[5] = 69);
     }
 }
-unsafe fn LoadBikeScene(scene: u8, taskId: u8) -> u8 {
+fn LoadBikeScene(scene: u8, taskId: u8) -> u8 {
     let mut spriteId: u8 = 0;
     match crate::gl!(gMain.state) {
         1 => {
@@ -1217,47 +1172,72 @@ unsafe fn LoadBikeScene(scene: u8, taskId: u8) -> u8 {
             crate::gl!(gMain.state += 1);
         }
         2 => {
-            if (*crate::gl!(gSaveBlock2Ptr)).playerGender == MALE {
-                LoadCompressedSpriteSheet((*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsBrendan).cast::<CArray<CompressedSpriteSheet, 0>>()).as_ptr().cast_mut());
-                LoadCompressedSpriteSheet((*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalMay).cast::<CArray<CompressedSpriteSheet, 0>>()).as_ptr().cast_mut());
-                LoadCompressedSpriteSheet((*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle).cast::<CArray<CompressedSpriteSheet, 0>>()).as_ptr().cast_mut());
-                LoadSpritePalettes(
-                    (*(&raw const crate::data::intro_credits_graphics::gSpritePalettes_Credits)
-                        .cast::<CArray<SpritePalette, 0>>())
+            if crate::gl!((crate::save_blocks::save2()).playerGender) == MALE {
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBrendan,
+                    ))
                     .as_ptr()
                     .cast_mut(),
-                );
+                ));
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalMay,
+                    ))
+                    .as_ptr()
+                    .cast_mut(),
+                ));
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
+                    ))
+                    .as_ptr()
+                    .cast_mut(),
+                ));
+                LoadSpritePalettes(crate::global::Link::table(
+                    &crate::data::intro_credits_graphics::gSpritePalettes_Credits,
+                ));
                 spriteId = CreateIntroBrendanSprite(120, 46);
                 task_set(taskId, tPlayerSpriteId, spriteId as i16);
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Player));
-                crate::gl!(gSprites[spriteId].anims = sAnims_Player.as_ptr().cast_mut());
+                crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_Player[0]));
                 spriteId = CreateIntroMaySprite(272, 46);
                 task_set(taskId, tRivalSpriteId, spriteId as i16);
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Rival));
-                crate::gl!(gSprites[spriteId].anims = sAnims_Rival.as_ptr().cast_mut());
+                crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_Rival[0]));
             } else {
-                LoadCompressedSpriteSheet(
-                    (*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsMay)
-                        .cast::<CArray<CompressedSpriteSheet, 0>>())
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsMay,
+                    ))
                     .as_ptr()
                     .cast_mut(),
-                );
-                LoadCompressedSpriteSheet((*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalBrendan).cast::<CArray<CompressedSpriteSheet, 0>>()).as_ptr().cast_mut());
-                LoadCompressedSpriteSheet((*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle).cast::<CArray<CompressedSpriteSheet, 0>>()).as_ptr().cast_mut());
-                LoadSpritePalettes(
-                    (*(&raw const crate::data::intro_credits_graphics::gSpritePalettes_Credits)
-                        .cast::<CArray<SpritePalette, 0>>())
+                ));
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalBrendan,
+                    ))
                     .as_ptr()
                     .cast_mut(),
-                );
+                ));
+                LoadCompressedSpriteSheet(crate::global::cell(
+                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
+                    ))
+                    .as_ptr()
+                    .cast_mut(),
+                ));
+                LoadSpritePalettes(crate::global::Link::table(
+                    &crate::data::intro_credits_graphics::gSpritePalettes_Credits,
+                ));
                 spriteId = CreateIntroMaySprite(120, 46);
                 task_set(taskId, tPlayerSpriteId, spriteId as i16);
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Player));
-                crate::gl!(gSprites[spriteId].anims = sAnims_Player.as_ptr().cast_mut());
+                crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_Player[0]));
                 spriteId = CreateIntroBrendanSprite(272, 46);
                 task_set(taskId, tRivalSpriteId, spriteId as i16);
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Rival));
-                crate::gl!(gSprites[spriteId].anims = sAnims_Rival.as_ptr().cast_mut());
+                crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_Rival[0]));
             }
             crate::gl!(gMain.state += 1);
         }
@@ -1303,24 +1283,22 @@ fn ResetCreditsTasks(taskId: u8) {
     }
     gIntroCredits_MovingSceneryState.set(INTROCRED_SCENERY_DESTROY);
 }
-unsafe fn LoadTheEndScreen(tileOffsetLoad: u16, tileOffsetWrite: u16, palOffset: u16) {
-    LZ77UnCompVram(
-        sCreditsCopyrightEnd_Gfx.as_ptr().cast_mut(),
-        (VRAM + tileOffsetLoad as i32) as usize as *mut c_void,
-    );
+fn LoadTheEndScreen(tileOffsetLoad: u16, tileOffsetWrite: u16, palOffset: u16) {
+    LZ77UnCompVram(crate::global::Link::first(&sCreditsCopyrightEnd_Gfx), {
+        crate::global::Link::<u8>::video((VRAM + tileOffsetLoad as i32) as usize).cast()
+    });
     LoadPalette(
-        (*(&raw const crate::data::graphics::gIntroCopyright_Pal).cast::<CArray<u16, 16>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::graphics::gIntroCopyright_Pal).cast(),
         palOffset,
         32,
     );
     let baseTile: u16 = ((palOffset as i32 / 16) as u16) << 12;
     for i in 0..1024u16 {
-        *((VRAM + tileOffsetWrite as i32) as usize as *mut u16).at(i) = baseTile + 1;
+        *crate::global::Link::<u16>::video((VRAM + tileOffsetWrite as i32) as usize).at(i) =
+            baseTile + 1;
     }
 }
-unsafe fn GetLetterMapTile(baseTiles: u8) -> u16 {
+fn GetLetterMapTile(baseTiles: u8) -> u16 {
     let mut out: u16 = (baseTiles as u16 & 0x3F) + 80;
     if baseTiles == 0xFF {
         return 1;
@@ -1333,77 +1311,85 @@ unsafe fn GetLetterMapTile(baseTiles: u8) -> u16 {
     }
     out
 }
-unsafe fn DrawLetterMapTiles(baseTiles: *mut u8, baseX: u8, baseY: u8, offset: u16, palette: u16) {
+fn DrawLetterMapTiles(
+    baseTiles: crate::global::Loan<'_, u8>,
+    baseX: u8,
+    baseY: u8,
+    offset: u16,
+    palette: u16,
+) {
     let tileOffset: u16 = ((palette as i32 / 16) as u16) << 12;
     for y in 0..5u8 {
         for x in 0..3u8 {
-            *((VRAM + offset as i32 + (baseY as i32 + y as i32) * 64) as usize as *mut u16)
-                .at(baseX as i32 + x as i32) =
+            *crate::global::Link::<u16>::video(
+                (VRAM + offset as i32 + (baseY as i32 + y as i32) * 64) as usize,
+            )
+            .at(baseX as i32 + x as i32) =
                 tileOffset + GetLetterMapTile(*baseTiles.at(y as i32 * 3 + x as i32));
         }
     }
 }
-unsafe fn DrawTheEnd(offset: u16, palette: u16) {
+fn DrawTheEnd(offset: u16, palette: u16) {
     let baseTile: u16 = ((palette as i32 / 16) as u16) << 12;
     for pos in 0..1024u16 {
-        *((VRAM + offset as i32) as usize as *mut u16).at(pos) = baseTile + 1;
+        *crate::global::Link::<u16>::video((VRAM + offset as i32) as usize).at(pos) = baseTile + 1;
     }
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_T.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_T),
         3,
         7,
         offset,
         palette,
     );
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_H.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_H),
         7,
         7,
         offset,
         palette,
     );
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_E.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_E),
         11,
         7,
         offset,
         palette,
     );
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_E.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_E),
         16,
         7,
         offset,
         palette,
     );
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_N.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_N),
         20,
         7,
         offset,
         palette,
     );
     DrawLetterMapTiles(
-        sTheEnd_LetterMap_D.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTheEnd_LetterMap_D),
         24,
         7,
         offset,
         palette,
     );
 }
-pub(crate) unsafe fn SpriteCB_Player(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Player(sprite: &crate::global::Global<Sprite>) {
     if gIntroCredits_MovingSceneryState.get() != INTROCRED_SCENERY_NORMAL {
         DestroySprite(sprite);
         return;
     }
-    match (*sprite).data[sState] {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
             StartSpriteAnimIfDifferent(sprite, 0);
         }
         1 => {
             StartSpriteAnimIfDifferent(sprite, 1);
-            if (*sprite).x > -32 {
-                (*sprite).x -= 1;
+            if crate::gl!(sprite.x) > -32 {
+                crate::gl!(sprite.x -= 1);
             }
         }
         2 => {
@@ -1414,159 +1400,161 @@ pub(crate) unsafe fn SpriteCB_Player(sprite: *mut Sprite) {
         }
         4 => {
             StartSpriteAnimIfDifferent(sprite, 0);
-            if (*sprite).x > 120 {
-                (*sprite).x -= 1;
+            if crate::gl!(sprite.x) > 120 {
+                crate::gl!(sprite.x -= 1);
             }
         }
         5 => {
             StartSpriteAnimIfDifferent(sprite, 0);
-            if (*sprite).x > -32 {
-                (*sprite).x -= 1;
+            if crate::gl!(sprite.x) > -32 {
+                crate::gl!(sprite.x -= 1);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_Rival(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Rival(sprite: &crate::global::Global<Sprite>) {
     if gIntroCredits_MovingSceneryState.get() != INTROCRED_SCENERY_NORMAL {
         DestroySprite(sprite);
         return;
     }
-    match (*sprite).data[sState] {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
-            (*sprite).y2 = 0;
+            crate::gl!(sprite.y2 = 0);
             StartSpriteAnimIfDifferent(sprite, 0);
         }
         1 => {
-            if (*sprite).x > 200 {
+            if crate::gl!(sprite.x) > 200 {
                 StartSpriteAnimIfDifferent(sprite, 1);
             } else {
                 StartSpriteAnimIfDifferent(sprite, 2);
             }
-            if (*sprite).x > -32 {
-                (*sprite).x -= 2;
+            if crate::gl!(sprite.x) > -32 {
+                crate::gl!(sprite.x -= 2);
             }
-            (*sprite).y2 = -gIntroCredits_MovingSceneryVOffset.get();
+            crate::gl!(sprite.y2 = -gIntroCredits_MovingSceneryVOffset.get());
         }
         2 => {
-            (*sprite).data[7] += 1;
+            crate::gl!(sprite.data[7] += 1);
             StartSpriteAnimIfDifferent(sprite, 0);
-            if (*sprite).data[7] as i32 & 3 == 0 {
-                (*sprite).x += 1;
+            if crate::gl!(sprite.data[7]) as i32 & 3 == 0 {
+                crate::gl!(sprite.x += 1);
             }
         }
         3 => {
             StartSpriteAnimIfDifferent(sprite, 0);
-            if (*sprite).x > -32 {
-                (*sprite).x -= 1;
+            if crate::gl!(sprite.x) > -32 {
+                crate::gl!(sprite.x -= 1);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_CreditsMon(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_CreditsMon(sprite: &crate::global::Global<Sprite>) {
     if gIntroCredits_MovingSceneryState.get() != INTROCRED_SCENERY_NORMAL {
-        FreeAndDestroyMonPicSprite((*sprite).data[6] as u16);
+        FreeAndDestroyMonPicSprite(crate::gl!(sprite.data[6]) as u16);
         return;
     }
-    (*sprite).data[7] += 1;
-    match (*sprite).data[sState] {
+    crate::gl!(sprite.data[7] += 1);
+    match crate::gl!(sprite.data[sState]) {
         1 => {
-            if (*sprite).data[2] < 256 {
-                (*sprite).data[2] += 8;
+            if crate::gl!(sprite.data[2]) < 256 {
+                crate::gl!(sprite.data[2] += 8);
                 SetOamMatrix(
-                    (*sprite).data[sPosition] as u8,
-                    div_i32(0x10000, (*sprite).data[2] as i32) as u16,
+                    crate::gl!(sprite.data[sPosition]) as u8,
+                    div_i32(0x10000, crate::gl!(sprite.data[2]) as i32) as u16,
                     0,
                     0,
-                    div_i32(0x10000, (*sprite).data[2] as i32) as u16,
+                    div_i32(0x10000, crate::gl!(sprite.data[2]) as i32) as u16,
                 );
             } else {
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
-            match (*sprite).data[sPosition] {
+            match crate::gl!(sprite.data[sPosition]) {
                 1 => {
-                    if (*sprite).data[7] as i32 & 3 == 0 {
-                        (*sprite).y += 1;
+                    if crate::gl!(sprite.data[7]) as i32 & 3 == 0 {
+                        crate::gl!(sprite.y += 1);
                     }
-                    (*sprite).x -= 2;
+                    crate::gl!(sprite.x -= 2);
                 }
                 2 => {}
                 3 => {
-                    if (*sprite).data[7] as i32 & 3 == 0 {
-                        (*sprite).y += 1;
+                    if crate::gl!(sprite.data[7]) as i32 & 3 == 0 {
+                        crate::gl!(sprite.y += 1);
                     }
-                    (*sprite).x += 2;
+                    crate::gl!(sprite.x += 2);
                 }
                 _ => {}
             }
         }
         2 => {
-            if (*sprite).data[3] != 0 {
-                (*sprite).data[3] -= 1;
+            if crate::gl!(sprite.data[3]) != 0 {
+                crate::gl!(sprite.data[3] -= 1);
             } else {
                 SetGpuReg(REG_OFFSET_BLDCNT, 3904);
                 SetGpuReg(REG_OFFSET_BLDALPHA, 16);
-                (*sprite).oam.set_objMode(ST_OAM_OBJ_BLEND);
-                (*sprite).data[3] = 16;
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_BLEND));
+                crate::gl!(sprite.data[3] = 16);
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         3 => {
-            if (*sprite).data[3] != 0 {
-                (*sprite).data[3] -= 1;
-                let data3: i32 = 16 - (*sprite).data[3] as i32;
+            if crate::gl!(sprite.data[3]) != 0 {
+                crate::gl!(sprite.data[3] -= 1);
+                let data3: i32 = 16 - crate::gl!(sprite.data[3]) as i32;
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    ((data3 as u16) << 8) + (*sprite).data[3] as u16,
+                    ((data3 as u16) << 8) + crate::gl!(sprite.data[3]) as u16,
                 );
             } else {
-                (*sprite).set_invisible(TRUE as u16);
-                (*sprite).data[sState] = 9;
+                crate::gl!(sprite.set_invisible(TRUE as u16));
+                crate::gl!(sprite.data[sState] = 9);
             }
         }
         9 => {
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[sState] += 1);
         }
         10 => {
             SetGpuReg(REG_OFFSET_BLDCNT, 0);
             SetGpuReg(REG_OFFSET_BLDALPHA, 0);
-            FreeAndDestroyMonPicSprite((*sprite).data[6] as u16);
+            FreeAndDestroyMonPicSprite(crate::gl!(sprite.data[6]) as u16);
         }
         _ => {
-            (*sprite).oam.set_affineMode(ST_OAM_AFFINE_NORMAL);
-            (*sprite)
-                .oam
-                .set_matrixNum((*sprite).data[sPosition] as u32);
-            (*sprite).data[2] = 16;
-            SetOamMatrix(
-                (*sprite).data[sPosition] as u8,
-                div_i32(0x10000, (*sprite).data[2] as i32) as u16,
-                0,
-                0,
-                div_i32(0x10000, (*sprite).data[2] as i32) as u16,
+            crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+            crate::gl!(
+                sprite
+                    .oam
+                    .set_matrixNum(crate::gl!(sprite.data[sPosition]) as u32)
             );
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).data[sState] = 1;
+            crate::gl!(sprite.data[2] = 16);
+            SetOamMatrix(
+                crate::gl!(sprite.data[sPosition]) as u8,
+                div_i32(0x10000, crate::gl!(sprite.data[2]) as i32) as u16,
+                0,
+                0,
+                div_i32(0x10000, crate::gl!(sprite.data[2]) as i32) as u16,
+            );
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.data[sState] = 1);
         }
     }
 }
-unsafe fn CreateCreditsMonSprite(nationalDexNum: u16, x: i16, y: i16, position: u16) -> u8 {
+fn CreateCreditsMonSprite(nationalDexNum: u16, x: i16, y: i16, position: u16) -> u8 {
     let monSpriteId: u8 =
         CreateMonSpriteFromNationalDexNumber(nationalDexNum, x, y, position) as u8;
-    (*gSprites.as_ptr())[monSpriteId].oam.set_priority(1);
+    crate::gl!(gSprites[monSpriteId].oam.set_priority(1));
     {
         let gl_i38 = sPosition;
         crate::gl!(gSprites[monSpriteId].data[gl_i38] = position as i16 + 1)
     };
-    (*gSprites.as_ptr())[monSpriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[monSpriteId].set_invisible(TRUE as u16));
     crate::gl!(gSprites[monSpriteId].callback = Some(SpriteCB_CreditsMon));
     {
         let gl_i39 = sSpriteId;
         crate::gl!(gSprites[monSpriteId].data[gl_i39] = monSpriteId as i16)
     };
     let bgSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_CreditsMonBg).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_CreditsMonBg),
         crate::gl!(gSprites[monSpriteId].x),
         crate::gl!(gSprites[monSpriteId].y),
         1,
@@ -1575,12 +1563,12 @@ unsafe fn CreateCreditsMonSprite(nationalDexNum: u16, x: i16, y: i16, position: 
         let gl_i40 = sMonSpriteId;
         crate::gl!(gSprites[bgSpriteId].data[gl_i40] = monSpriteId as i16)
     };
-    StartSpriteAnimIfDifferent(crate::gl!(&raw gSprites[bgSpriteId]), position as u8);
+    StartSpriteAnimIfDifferent(crate::gl!(&gSprites[bgSpriteId]), position as u8);
     monSpriteId
 }
-pub(crate) unsafe fn SpriteCB_CreditsMonBg(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_CreditsMonBg(sprite: &crate::global::Global<Sprite>) {
     if ({
-        let gl_i41 = (*sprite).data[0];
+        let gl_i41 = crate::gl!(sprite.data[0]);
         crate::gl!(gSprites[gl_i41].data[0])
     }) == 10
         || gIntroCredits_MovingSceneryState.get() != INTROCRED_SCENERY_NORMAL
@@ -1588,89 +1576,104 @@ pub(crate) unsafe fn SpriteCB_CreditsMonBg(sprite: *mut Sprite) {
         DestroySprite(sprite);
         return;
     }
-    (*sprite).set_invisible((*gSprites.as_ptr())[(*sprite).data[0]].invisible());
-    (*sprite)
-        .oam
-        .set_objMode((*gSprites.as_ptr())[(*sprite).data[0]].oam.objMode());
-    (*sprite)
-        .oam
-        .set_affineMode((*gSprites.as_ptr())[(*sprite).data[0]].oam.affineMode());
-    (*sprite)
-        .oam
-        .set_matrixNum((*gSprites.as_ptr())[(*sprite).data[0]].oam.matrixNum());
-    (*sprite).x = {
-        let gl_i42 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i42].x)
-    };
-    (*sprite).y = {
-        let gl_i43 = (*sprite).data[0];
-        crate::gl!(gSprites[gl_i43].y)
-    };
+    crate::gl!(sprite.set_invisible(crate::gl!(gSprites[crate::gl!(sprite.data[0])].invisible())));
+    crate::gl!(sprite.oam.set_objMode(crate::gl!(
+        gSprites[crate::gl!(sprite.data[0])].oam.objMode()
+    )));
+    crate::gl!(sprite.oam.set_affineMode(crate::gl!(
+        gSprites[crate::gl!(sprite.data[0])].oam.affineMode()
+    )));
+    crate::gl!(sprite.oam.set_matrixNum(crate::gl!(
+        gSprites[crate::gl!(sprite.data[0])].oam.matrixNum()
+    )));
+    crate::gl!(
+        sprite.x = {
+            let gl_i42 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i42].x)
+        }
+    );
+    crate::gl!(
+        sprite.y = {
+            let gl_i43 = crate::gl!(sprite.data[0]);
+            crate::gl!(gSprites[gl_i43].y)
+        }
+    );
 }
-unsafe fn DeterminePokemonToShow() {
+fn DeterminePokemonToShow() {
     let starter: u16 = SpeciesToNationalPokedexNum(GetStarterPokemon(VarGet(VAR_STARTER_MON)));
     let mut page: u16 = 0;
     let mut j: u16 = 0;
     for dexNum in 1..NATIONAL_DEX_DEOXYS {
         if GetSetPokedexFlag(dexNum, FLAG_GET_CAUGHT) != 0 {
-            (*crate::gl!(sCreditsData)).caughtMonIds[j] = dexNum;
+            crate::gl!((sCreditsData.r()).caughtMonIds[j] = dexNum);
             j += 1;
         }
     }
     let mut dexNum: u16 = j;
     while dexNum < NATIONAL_DEX_DEOXYS {
-        (*crate::gl!(sCreditsData)).caughtMonIds[dexNum] = NATIONAL_DEX_NONE;
+        crate::gl!((sCreditsData.r()).caughtMonIds[dexNum] = NATIONAL_DEX_NONE);
         dexNum += 1;
     }
-    (*crate::gl!(sCreditsData)).numCaughtMon = j;
-    if (*crate::gl!(sCreditsData)).numCaughtMon < NUM_MON_SLIDES {
-        (*crate::gl!(sCreditsData)).numMonToShow = j;
+    crate::gl!((sCreditsData.r()).numCaughtMon = j);
+    if crate::gl!((sCreditsData.r()).numCaughtMon) < NUM_MON_SLIDES {
+        crate::gl!((sCreditsData.r()).numMonToShow = j);
     } else {
-        (*crate::gl!(sCreditsData)).numMonToShow = NUM_MON_SLIDES;
+        crate::gl!((sCreditsData.r()).numMonToShow = NUM_MON_SLIDES);
     }
     j = 0;
     loop {
         page = rem_i32(
             Random() as i32,
-            (*crate::gl!(sCreditsData)).numCaughtMon as i32,
+            crate::gl!((sCreditsData.r()).numCaughtMon) as i32,
         ) as u16;
-        (*crate::gl!(sCreditsData)).monToShow[j] = (*crate::gl!(sCreditsData)).caughtMonIds[page];
+        crate::gl!(
+            (sCreditsData.r()).monToShow[j] = crate::gl!((sCreditsData.r()).caughtMonIds[page])
+        );
         j += 1;
-        (*crate::gl!(sCreditsData)).caughtMonIds[page] = 0;
-        (*crate::gl!(sCreditsData)).numCaughtMon -= 1;
-        if page != (*crate::gl!(sCreditsData)).numCaughtMon {
-            (*crate::gl!(sCreditsData)).caughtMonIds[page] =
-                (*crate::gl!(sCreditsData)).caughtMonIds[(*crate::gl!(sCreditsData)).numCaughtMon];
-            (*crate::gl!(sCreditsData)).caughtMonIds[(*crate::gl!(sCreditsData)).numCaughtMon] = 0;
+        crate::gl!((sCreditsData.r()).caughtMonIds[page] = 0);
+        crate::gl!((sCreditsData.r()).numCaughtMon -= 1);
+        if page != crate::gl!((sCreditsData.r()).numCaughtMon) {
+            crate::gl!(
+                (sCreditsData.r()).caughtMonIds[page] = crate::gl!(
+                    (sCreditsData.r()).caughtMonIds[crate::gl!((sCreditsData.r()).numCaughtMon)]
+                )
+            );
+            crate::gl!(
+                (sCreditsData.r()).caughtMonIds[crate::gl!((sCreditsData.r()).numCaughtMon)] = 0
+            );
         }
-        if !((*crate::gl!(sCreditsData)).numCaughtMon != 0 && j < NUM_MON_SLIDES) {
+        if !(crate::gl!((sCreditsData.r()).numCaughtMon) != 0 && j < NUM_MON_SLIDES) {
             break;
         }
     }
-    if (*crate::gl!(sCreditsData)).numMonToShow < NUM_MON_SLIDES {
-        j = (*crate::gl!(sCreditsData)).numMonToShow;
+    if crate::gl!((sCreditsData.r()).numMonToShow) < NUM_MON_SLIDES {
+        j = crate::gl!((sCreditsData.r()).numMonToShow);
         page = 0;
         while j < NUM_MON_SLIDES {
-            (*crate::gl!(sCreditsData)).monToShow[j] = (*crate::gl!(sCreditsData)).monToShow[page];
+            crate::gl!(
+                (sCreditsData.r()).monToShow[j] = crate::gl!((sCreditsData.r()).monToShow[page])
+            );
             page += 1;
-            if page == (*crate::gl!(sCreditsData)).numMonToShow {
+            if page == crate::gl!((sCreditsData.r()).numMonToShow) {
                 page = 0;
             }
             j += 1;
         }
-        (*crate::gl!(sCreditsData)).monToShow[70] = starter;
+        crate::gl!((sCreditsData.r()).monToShow[70] = starter);
     } else {
         dexNum = 0;
-        while (*crate::gl!(sCreditsData)).monToShow[dexNum] != starter && dexNum < NUM_MON_SLIDES {
+        while crate::gl!((sCreditsData.r()).monToShow[dexNum]) != starter && dexNum < NUM_MON_SLIDES
+        {
             dexNum += 1;
         }
-        if (dexNum as i32) < (*crate::gl!(sCreditsData)).numMonToShow as i32 - 1 {
-            (*crate::gl!(sCreditsData)).monToShow[dexNum] =
-                (*crate::gl!(sCreditsData)).monToShow[70];
-            (*crate::gl!(sCreditsData)).monToShow[70] = starter;
+        if (dexNum as i32) < crate::gl!((sCreditsData.r()).numMonToShow) as i32 - 1 {
+            crate::gl!(
+                (sCreditsData.r()).monToShow[dexNum] = crate::gl!((sCreditsData.r()).monToShow[70])
+            );
+            crate::gl!((sCreditsData.r()).monToShow[70] = starter);
         } else {
-            (*crate::gl!(sCreditsData)).monToShow[70] = starter;
+            crate::gl!((sCreditsData.r()).monToShow[70] = starter);
         }
     }
-    (*crate::gl!(sCreditsData)).numMonToShow = NUM_MON_SLIDES;
+    crate::gl!((sCreditsData.r()).numMonToShow = NUM_MON_SLIDES);
 }

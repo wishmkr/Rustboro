@@ -15,6 +15,7 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gGameVersion;
 use crate::battle_main::{
     gBattle_BG1_X, gBattle_BG1_Y, gBattle_BG2_X, gBattle_BG2_Y, gBattleAnimBgTilemapBuffer,
@@ -22,7 +23,10 @@ use crate::battle_main::{
 };
 use crate::battle_message::BattlePutTextOnWindow;
 use crate::battle_setup::{gPartnerTrainerId, gTrainerBattleOpponent_A};
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{CopyBgTilemapBufferToVram, ResetBgsAndClearDma3BusyFlags, SetBgAttribute};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -34,6 +38,7 @@ use crate::overworld::GetCurrentMapBattleScene;
 use crate::palette::LoadCompressedPalette;
 use crate::palette::{gPlttBufferFaded, gPlttBufferUnfaded};
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
 use crate::sprite::gSprites;
 use crate::sprite::{AllocSpritePalette, AnimateSprites, BuildOamBuffer, ResetSpriteData};
 use crate::task::DestroyTask;
@@ -43,69 +48,47 @@ use crate::text_window::{LoadMessageBoxGfx, LoadUserWindowBorderGfx};
 use crate::trig::{Cos2, Sin2};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
 }
 /// `CopyToBgTilemapBufferRect_ChangePalette` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect_ChangePalette(
+fn CopyToBgTilemapBufferRect_ChangePalette(
     a0: u8,
-    a1: *mut c_void,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u8,
     a4: u8,
     a5: u8,
     a6: u8,
 ) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect_ChangePalette(a0, a1 as _, a2, a3, a4, a5, a6);
+    {
+        crate::bg::CopyToBgTilemapBufferRect_ChangePalette(a0, a1.rom().cast(), a2, a3, a4, a5, a6);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressVram` with this module's view of its types.
 #[inline]
-fn LZDecompressVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressVram(a0 as _, a1 as _);
-    }
+fn LZDecompressVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressVram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpriteSheetUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpriteSheetUsingHeap(a0: *mut CompressedSpriteSheet) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheetUsingHeap(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn LoadCompressedSpriteSheetUsingHeap(a0: &crate::global::Global<CompressedSpriteSheet>) -> u8 {
+    crate::decompress::LoadCompressedSpriteSheetUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 // Data tables (translate with cdata.py): sUnrefArray sVsLetter_V_OamData sVsLetter_S_OamData sVsLetterAffineAnimCmds0 sVsLetterAffineAnimCmds1 sVsLetterAffineAnimTable sVsLetter_V_SpriteTemplate sVsLetter_S_SpriteTemplate sVsLettersSpriteSheet gBattleBgTemplates sStandardBattleWindowTemplates sBattleArenaWindowTemplates gBattleWindowTemplates sBattleEnvironmentTable
 
@@ -113,12 +96,15 @@ unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleBackground {
-    pub tileset: *mut core::ffi::c_void,
-    pub tilemap: *mut core::ffi::c_void,
-    pub entryTileset: *mut core::ffi::c_void,
-    pub entryTilemap: *mut core::ffi::c_void,
-    pub palette: *mut core::ffi::c_void,
+    pub tileset: crate::global::Link<u8>,
+    pub tilemap: crate::global::Link<u8>,
+    pub entryTileset: crate::global::Link<u8>,
+    pub entryTilemap: crate::global::Link<u8>,
+    pub palette: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleBackground {}
 
 unsafe impl Sync for BattleBackground {}
 
@@ -138,7 +124,7 @@ const TAG_VS_LETTERS: u16 = 10000;
 
 static gBattleBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::battle_bg::gBattleBgTemplates).cast());
-static gBattleWindowTemplates: Table<CArray<*mut WindowTemplate, 2>> =
+pub(crate) static gBattleWindowTemplates: Table<CArray<crate::global::Link<WindowTemplate>, 2>> =
     Table((&raw const crate::data::battle_bg::gBattleWindowTemplates).cast());
 static sBattleEnvironmentTable: Table<CArray<BattleBackground, 10>> =
     Table((&raw const crate::data::battle_bg::sBattleEnvironmentTable).cast());
@@ -151,51 +137,41 @@ static sVsLettersSpriteSheet: Table<CompressedSpriteSheet> =
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-unsafe fn UnusedBattleInit() {
+fn UnusedBattleInit() {
     ResetSpriteData();
     let spriteId: u8 = CreateSprite(
-        (&raw const (*(&raw const crate::data::battle_main::gUnusedBattleInitSprite)
-            .cast::<SpriteTemplate>()))
-            .cast_mut(),
+        crate::global::Rom::of(&crate::data::battle_main::gUnusedBattleInitSprite)
+            .cast::<SpriteTemplate>(),
         0,
         0,
         0,
     );
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     SetMainCallback2(Some(CB2_UnusedBattleInit));
 }
-pub(crate) unsafe fn CB2_UnusedBattleInit() {
+pub(crate) fn CB2_UnusedBattleInit() {
     AnimateSprites();
     BuildOamBuffer();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BattleInitBgsAndWindows() {
+pub fn BattleInitBgsAndWindows() {
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, gBattleBgTemplates.as_ptr().cast_mut(), 4);
+    InitBgsFromTemplates(0, crate::global::Link::first(&gBattleBgTemplates), 4);
     if gBattleTypeFlags.get() & BATTLE_TYPE_ARENA != 0 {
         crate::gl!(gBattleScripting.windowsType = B_WIN_TYPE_ARENA);
-        SetBgTilemapBuffer(1, crate::gl!(gBattleAnimBgTilemapBuffer) as *mut c_void);
-        SetBgTilemapBuffer(2, crate::gl!(gBattleAnimBgTilemapBuffer) as *mut c_void);
+        SetBgTilemapBuffer(1, crate::gl!(gBattleAnimBgTilemapBuffer).cast());
+        SetBgTilemapBuffer(2, crate::gl!(gBattleAnimBgTilemapBuffer).cast());
     } else {
         crate::gl!(gBattleScripting.windowsType = B_WIN_TYPE_NORMAL);
     }
-    InitWindows(gBattleWindowTemplates[crate::gl!(gBattleScripting.windowsType)]);
+    InitWindows(gBattleWindowTemplates[crate::gl!(gBattleScripting.windowsType)].rom());
     DeactivateAllTextPrinters();
 }
-pub unsafe fn InitBattleBgsVideo() {
+pub fn InitBattleBgsVideo() {
     DisableInterrupts(INTR_FLAG_HBLANK);
     EnableInterrupts(197);
     BattleInitBgsAndWindows();
@@ -204,13 +180,11 @@ pub unsafe fn InitBattleBgsVideo() {
     SetGpuReg(REG_OFFSET_BLDY, 0);
     SetGpuReg(REG_OFFSET_DISPCNT, 45120);
 }
-pub unsafe fn LoadBattleMenuWindowGfx() {
+pub fn LoadBattleMenuWindowGfx() {
     LoadUserWindowBorderGfx(2, 0x12, 16);
     LoadUserWindowBorderGfx(2, 0x22, 16);
     LoadCompressedPalette(
-        (*(&raw const crate::data::graphics::gBattleWindowTextPalette).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gBattleWindowTextPalette),
         80,
         32,
     );
@@ -219,158 +193,114 @@ pub unsafe fn LoadBattleMenuWindowGfx() {
         LoadMessageBoxGfx(0, 0x30, 112);
         crate::gl!(gPlttBufferUnfaded[118] = 0);
         CpuSet(
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[118] as *mut c_void,
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[118] as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[118]))
+                .cast(),
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[118])).cast(),
             1,
         );
     }
 }
-pub unsafe fn DrawMainBattleBackground() {
+pub fn DrawMainBattleBackground() {
     if gBattleTypeFlags.get() & 0x23f0902 != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6008000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTiles_Building),
+            crate::global::Link::<u8>::vram(0x6008000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600d000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTilemap_Building),
+            crate::global::Link::<u8>::vram(0x600d000),
         );
         LoadCompressedPalette(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Frontier)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_Frontier),
             32,
             96,
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_GROUDON != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Cave)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6008000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTiles_Cave),
+            crate::global::Link::<u8>::vram(0x6008000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Cave)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600d000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTilemap_Cave),
+            crate::global::Link::<u8>::vram(0x600d000),
         );
         LoadCompressedPalette(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Groudon)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_Groudon),
             32,
             96,
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_KYOGRE != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Water)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6008000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTiles_Water),
+            crate::global::Link::<u8>::vram(0x6008000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Water)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600d000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTilemap_Water),
+            crate::global::Link::<u8>::vram(0x600d000),
         );
         LoadCompressedPalette(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Kyogre)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_Kyogre),
             32,
             96,
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_RAYQUAZA != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Rayquaza)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6008000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTiles_Rayquaza),
+            crate::global::Link::<u8>::vram(0x6008000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Rayquaza)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600d000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentTilemap_Rayquaza),
+            crate::global::Link::<u8>::vram(0x600d000),
         );
         LoadCompressedPalette(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Rayquaza)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_Rayquaza),
             32,
             96,
         );
     } else {
         if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
-            let trainerClass: u8 = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
-            .trainerClass;
+            let trainerClass: u8 =
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [gTrainerBattleOpponent_A.get()]
+                .trainerClass;
             if trainerClass == TRAINER_CLASS_LEADER {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_BuildingLeader)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_BuildingLeader,
+                    ),
                     32,
                     96,
                 );
                 return;
             } else if trainerClass == TRAINER_CLASS_CHAMPION {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumWallace)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumWallace,
+                    ),
                     32,
                     96,
                 );
@@ -380,207 +310,189 @@ pub unsafe fn DrawMainBattleBackground() {
         match GetCurrentMapBattleScene() {
             MAP_BATTLE_SCENE_GYM => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_BuildingGym)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_BuildingGym,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_MAGMA => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumMagma)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumMagma,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_AQUA => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumAqua)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumAqua,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_SIDNEY => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumSidney)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumSidney,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_PHOEBE => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumPhoebe)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumPhoebe,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_GLACIA => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumGlacia)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumGlacia,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_DRAKE => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumDrake)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_StadiumDrake,
+                    ),
                     32,
                     96,
                 );
             }
             MAP_BATTLE_SCENE_FRONTIER => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6008000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600d000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Frontier)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentPalette_Frontier,
+                    ),
                     32,
                     96,
                 );
             }
             _ => {
                 LZDecompressVram(
-                    sBattleEnvironmentTable[gBattleEnvironment.get()].tileset as *mut u32,
-                    0x6008000_usize as *mut c_void,
+                    sBattleEnvironmentTable[gBattleEnvironment.get()]
+                        .tileset
+                        .cast(),
+                    crate::global::Link::<u8>::vram(0x6008000),
                 );
                 LZDecompressVram(
-                    sBattleEnvironmentTable[gBattleEnvironment.get()].tilemap as *mut u32,
-                    0x600d000_usize as *mut c_void,
+                    sBattleEnvironmentTable[gBattleEnvironment.get()]
+                        .tilemap
+                        .cast(),
+                    crate::global::Link::<u8>::vram(0x600d000),
                 );
                 LoadCompressedPalette(
-                    sBattleEnvironmentTable[gBattleEnvironment.get()].palette as *mut u32,
+                    sBattleEnvironmentTable[gBattleEnvironment.get()]
+                        .palette
+                        .cast(),
                     32,
                     96,
                 );
@@ -589,33 +501,27 @@ pub unsafe fn DrawMainBattleBackground() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LoadBattleTextboxAndBackground() {
+pub fn LoadBattleTextboxAndBackground() {
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gBattleTextboxTiles).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x6000000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gBattleTextboxTiles),
+        crate::global::Link::<u8>::vram(0x6000000),
     );
     CopyToBgTilemapBuffer(
         0,
-        (*(&raw const crate::data::graphics::gBattleTextboxTilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u32>::table(&crate::data::graphics::gBattleTextboxTilemap).cast(),
         0,
         0,
     );
     CopyBgTilemapBufferToVram(0);
     LoadCompressedPalette(
-        (*(&raw const crate::data::graphics::gBattleTextboxPalette).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gBattleTextboxPalette),
         0,
         64,
     );
     LoadBattleMenuWindowGfx();
     DrawMainBattleBackground();
 }
-unsafe fn DrawLinkBattleParticipantPokeballs(
+fn DrawLinkBattleParticipantPokeballs(
     taskId: u8,
     multiplayerId: u8,
     bgId: u8,
@@ -667,7 +573,7 @@ unsafe fn DrawLinkBattleParticipantPokeballs(
         }
         CopyToBgTilemapBufferRect_ChangePalette(
             bgId,
-            tiles.as_mut_ptr() as *mut c_void,
+            crate::global::Loan::items(&mut tiles).cast(),
             destX,
             destY,
             3,
@@ -690,7 +596,7 @@ unsafe fn DrawLinkBattleParticipantPokeballs(
         }
         CopyToBgTilemapBufferRect_ChangePalette(
             bgId,
-            tiles.as_mut_ptr() as *mut c_void,
+            crate::global::Loan::items(&mut tiles).cast(),
             destX,
             destY,
             6,
@@ -700,12 +606,10 @@ unsafe fn DrawLinkBattleParticipantPokeballs(
         CopyBgTilemapBufferToVram(bgId);
     }
 }
-unsafe fn DrawLinkBattleVsScreenOutcomeText() {
+fn DrawLinkBattleVsScreenOutcomeText() {
     if gBattleOutcome.get() == B_OUTCOME_DREW {
         BattlePutTextOnWindow(
-            (*(&raw const crate::data::battle_message::gText_Draw).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::battle_message::gText_Draw),
             B_WIN_VS_OUTCOME_DRAW,
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0 {
@@ -716,65 +620,41 @@ unsafe fn DrawLinkBattleVsScreenOutcomeText() {
             } {
                 0 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                 }
                 1 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                 }
                 2 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                 }
                 3 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                 }
@@ -787,65 +667,41 @@ unsafe fn DrawLinkBattleVsScreenOutcomeText() {
             } {
                 0 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                 }
                 1 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                 }
                 2 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                 }
                 3 => {
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Win)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Win),
                         B_WIN_VS_OUTCOME_LEFT,
                     );
                     BattlePutTextOnWindow(
-                        (*(&raw const crate::data::battle_message::gText_Loss)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                         B_WIN_VS_OUTCOME_RIGHT,
                     );
                 }
@@ -859,28 +715,20 @@ unsafe fn DrawLinkBattleVsScreenOutcomeText() {
         }) != 0
         {
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Win).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Win),
                 B_WIN_VS_OUTCOME_RIGHT,
             );
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Loss).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                 B_WIN_VS_OUTCOME_LEFT,
             );
         } else {
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Win).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Win),
                 B_WIN_VS_OUTCOME_LEFT,
             );
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Loss).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                 B_WIN_VS_OUTCOME_RIGHT,
             );
         }
@@ -891,49 +739,41 @@ unsafe fn DrawLinkBattleVsScreenOutcomeText() {
         }) != 0
         {
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Win).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Win),
                 B_WIN_VS_OUTCOME_LEFT,
             );
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Loss).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                 B_WIN_VS_OUTCOME_RIGHT,
             );
         } else {
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Win).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Win),
                 B_WIN_VS_OUTCOME_RIGHT,
             );
             BattlePutTextOnWindow(
-                (*(&raw const crate::data::battle_message::gText_Loss).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Link::table(&crate::data::battle_message::gText_Loss),
                 B_WIN_VS_OUTCOME_LEFT,
             );
         }
     }
 }
-pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
-    let mut linkPlayer: *mut LinkPlayer = null_mut();
-    let mut name: *mut u8 = null_mut();
+pub fn InitLinkBattleVsScreen(taskId: u8) {
+    let mut linkPlayer: &crate::global::Global<LinkPlayer> = crate::global::nothing();
+    let mut name: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut palId: i32 = 0;
     match task_get(taskId, 0) {
         0 => {
             if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0 {
                 for i in 0..MAX_LINK_PLAYERS {
-                    name = (*gLinkPlayers.as_ptr())[i].name.as_mut_ptr();
-                    linkPlayer = crate::gl!(&raw gLinkPlayers[i]);
-                    match (*linkPlayer).id {
+                    name = crate::global::Loan::to(crate::gl!(&gLinkPlayers[i].name[0]));
+                    linkPlayer = crate::gl!(&gLinkPlayers[i]);
+                    match crate::gl!(linkPlayer.id) {
                         0 => {
                             BattlePutTextOnWindow(name, B_WIN_VS_MULTI_PLAYER_1);
                             DrawLinkBattleParticipantPokeballs(
                                 taskId,
-                                (*linkPlayer).id as u8,
+                                crate::gl!(linkPlayer.id) as u8,
                                 1,
                                 2,
                                 4,
@@ -943,7 +783,7 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                             BattlePutTextOnWindow(name, B_WIN_VS_MULTI_PLAYER_2);
                             DrawLinkBattleParticipantPokeballs(
                                 taskId,
-                                (*linkPlayer).id as u8,
+                                crate::gl!(linkPlayer.id) as u8,
                                 2,
                                 2,
                                 4,
@@ -953,7 +793,7 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                             BattlePutTextOnWindow(name, B_WIN_VS_MULTI_PLAYER_3);
                             DrawLinkBattleParticipantPokeballs(
                                 taskId,
-                                (*linkPlayer).id as u8,
+                                crate::gl!(linkPlayer.id) as u8,
                                 1,
                                 2,
                                 8,
@@ -963,7 +803,7 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                             BattlePutTextOnWindow(name, B_WIN_VS_MULTI_PLAYER_4);
                             DrawLinkBattleParticipantPokeballs(
                                 taskId,
-                                (*linkPlayer).id as u8,
+                                crate::gl!(linkPlayer.id) as u8,
                                 2,
                                 2,
                                 8,
@@ -980,9 +820,9 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                     opponentId = playerId;
                     playerId = opponentId_copy;
                 }
-                name = (*gLinkPlayers.as_ptr())[playerId].name.as_mut_ptr();
+                name = crate::global::Loan::to(crate::gl!(&gLinkPlayers[playerId].name[0]));
                 BattlePutTextOnWindow(name, B_WIN_VS_PLAYER);
-                name = (*gLinkPlayers.as_ptr())[opponentId].name.as_mut_ptr();
+                name = crate::global::Loan::to(crate::gl!(&gLinkPlayers[opponentId].name[0]));
                 BattlePutTextOnWindow(name, B_WIN_VS_OPPONENT);
                 DrawLinkBattleParticipantPokeballs(taskId, playerId, 1, 2, 7);
                 DrawLinkBattleParticipantPokeballs(taskId, opponentId, 2, 2, 7);
@@ -1006,22 +846,30 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                 let gl_i0 = 0x100 + palId * 16 + 15;
                 crate::gl!(gPlttBufferUnfaded[gl_i0] = gl_v)
             };
-            (*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V = CreateSprite(
-                (&raw const *sVsLetter_V_SpriteTemplate).cast_mut(),
-                111,
-                80,
-                0,
+            crate::gl!(
+                (gBattleStruct.r()).linkBattleVsSpriteId_V = CreateSprite(
+                    crate::global::Rom::of(&*sVsLetter_V_SpriteTemplate),
+                    111,
+                    80,
+                    0,
+                )
             );
-            (*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S = CreateSprite(
-                (&raw const *sVsLetter_S_SpriteTemplate).cast_mut(),
-                129,
-                80,
-                0,
+            crate::gl!(
+                (gBattleStruct.r()).linkBattleVsSpriteId_S = CreateSprite(
+                    crate::global::Rom::of(&*sVsLetter_S_SpriteTemplate),
+                    129,
+                    80,
+                    0,
+                )
             );
-            (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V]
-                .set_invisible(TRUE as u16);
-            (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                .set_invisible(TRUE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)]
+                    .set_invisible(TRUE as u16)
+            );
+            crate::gl!(
+                gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)]
+                    .set_invisible(TRUE as u16)
+            );
             task_set(taskId, 0, task_get(taskId, 0) + 1);
         }
         2 => {
@@ -1045,53 +893,64 @@ pub unsafe fn InitLinkBattleVsScreen(taskId: u8) {
                 }
                 PlaySE(SE_M_HARDEN);
                 DestroyTask(taskId);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V]
-                    .set_invisible(FALSE as u16);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                    .set_invisible(FALSE as u16);
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                    .oam
-                    .set_tileNum(
-                        (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S]
-                            .oam
-                            .tileNum()
-                            + 0x40,
-                    );
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V].data[0] =
-                    0;
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S].data[0] =
-                    1;
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V].data[1] =
-                    (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V].x;
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S].data[1] =
-                    (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S].x;
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_V].data[2] =
-                    0;
-                (*gSprites.as_ptr())[(*crate::gl!(gBattleStruct)).linkBattleVsSpriteId_S].data[2] =
-                    0;
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)]
+                        .set_invisible(FALSE as u16)
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)]
+                        .set_invisible(FALSE as u16)
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)]
+                        .oam
+                        .set_tileNum(
+                            crate::gl!(
+                                gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)]
+                                    .oam
+                                    .tileNum()
+                            ) + 0x40,
+                        )
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)].data[0] = 0
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)].data[0] = 1
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)].data[1] = crate::gl!(
+                        gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)].x
+                    )
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)].data[1] = crate::gl!(
+                        gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)].x
+                    )
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_V)].data[2] = 0
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((gBattleStruct.r()).linkBattleVsSpriteId_S)].data[2] = 0
+                );
             }
         }
         _ => {}
     }
 }
-pub unsafe fn DrawBattleEntryBackground() {
+pub fn DrawBattleEntryBackground() {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleVSFrame_Gfx).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            0x6004000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleVSFrame_Gfx),
+            crate::global::Link::<u8>::vram(0x6004000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gVsLettersGfx).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            OBJ_VRAM0 as usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gVsLettersGfx),
+            crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize).cast(),
         );
         LoadCompressedPalette(
-            (*(&raw const crate::data::graphics::gBattleVSFrame_Pal).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::graphics::gBattleVSFrame_Pal),
             96,
             32,
         );
@@ -1099,17 +958,19 @@ pub unsafe fn DrawBattleEntryBackground() {
         SetGpuReg(REG_OFFSET_BG1CNT, 0x5C04);
         CopyToBgTilemapBuffer(
             1,
-            (*(&raw const crate::data::graphics::gBattleVSFrame_Tilemap).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+            {
+                crate::global::Link::<u32>::table(&crate::data::graphics::gBattleVSFrame_Tilemap)
+                    .cast()
+            },
             0,
             0,
         );
         CopyToBgTilemapBuffer(
             2,
-            (*(&raw const crate::data::graphics::gBattleVSFrame_Tilemap).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+            {
+                crate::global::Link::<u32>::table(&crate::data::graphics::gBattleVSFrame_Tilemap)
+                    .cast()
+            },
             0,
             0,
         );
@@ -1119,43 +980,47 @@ pub unsafe fn DrawBattleEntryBackground() {
         SetGpuReg(REG_OFFSET_WINOUT, 54);
         gBattle_BG1_Y.set(0xFF5C);
         gBattle_BG2_Y.set(0xFF5C);
-        LoadCompressedSpriteSheetUsingHeap((&raw const *sVsLettersSpriteSheet).cast_mut());
+        LoadCompressedSpriteSheetUsingHeap(
+            crate::global::Rom::of(&*sVsLettersSpriteSheet).link().r(),
+        );
     } else if gBattleTypeFlags.get() & 0x23f0902 != 0 {
         if gBattleTypeFlags.get() & BATTLE_TYPE_INGAME_PARTNER == 0
             || gPartnerTrainerId.get() == TRAINER_STEVEN_PARTNER
         {
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Building)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                0x6004000_usize as *mut c_void,
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleEnvironmentAnimTiles_Building,
+                ),
+                crate::global::Link::<u8>::vram(0x6004000),
             );
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Building)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                0x600e000_usize as *mut c_void,
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleEnvironmentAnimTilemap_Building,
+                ),
+                crate::global::Link::<u8>::vram(0x600e000),
             );
         } else {
             SetBgAttribute(1, BG_ATTR_CHARBASEINDEX, 2);
             SetBgAttribute(2, BG_ATTR_CHARBASEINDEX, 2);
             CopyToBgTilemapBuffer(
                 1,
-                (*(&raw const crate::data::graphics::gMultiBattleIntroBg_Opponent_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gMultiBattleIntroBg_Opponent_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 2,
-                (*(&raw const crate::data::graphics::gMultiBattleIntroBg_Player_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gMultiBattleIntroBg_Player_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
@@ -1164,135 +1029,123 @@ pub unsafe fn DrawBattleEntryBackground() {
         }
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_GROUDON != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Cave)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6004000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentAnimTiles_Cave),
+            crate::global::Link::<u8>::vram(0x6004000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Cave)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600e000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentAnimTilemap_Cave),
+            crate::global::Link::<u8>::vram(0x600e000),
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_KYOGRE != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Underwater)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6004000_usize as *mut c_void,
+            crate::global::Link::table(
+                &crate::data::graphics::gBattleEnvironmentAnimTiles_Underwater,
+            ),
+            crate::global::Link::<u8>::vram(0x6004000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Underwater)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600e000_usize as *mut c_void,
+            crate::global::Link::table(
+                &crate::data::graphics::gBattleEnvironmentAnimTilemap_Underwater,
+            ),
+            crate::global::Link::<u8>::vram(0x600e000),
         );
     } else if gBattleTypeFlags.get() & BATTLE_TYPE_RAYQUAZA != 0 {
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Rayquaza)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x6004000_usize as *mut c_void,
+            crate::global::Link::table(
+                &crate::data::graphics::gBattleEnvironmentAnimTiles_Rayquaza,
+            ),
+            crate::global::Link::<u8>::vram(0x6004000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Rayquaza)
-                .cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-            0x600e000_usize as *mut c_void,
+            crate::global::Link::table(
+                &crate::data::graphics::gBattleEnvironmentAnimTilemap_Rayquaza,
+            ),
+            crate::global::Link::<u8>::vram(0x600e000),
         );
     } else {
         if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
-            let trainerClass: u8 = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
-            .trainerClass;
+            let trainerClass: u8 =
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [gTrainerBattleOpponent_A.get()]
+                .trainerClass;
             if trainerClass == TRAINER_CLASS_LEADER {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6004000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentAnimTiles_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6004000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600e000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentAnimTilemap_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600e000),
                 );
                 return;
             } else if trainerClass == TRAINER_CLASS_CHAMPION {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6004000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentAnimTiles_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x6004000),
                 );
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Building)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x600e000_usize as *mut c_void,
+                    crate::global::Link::table(
+                        &crate::data::graphics::gBattleEnvironmentAnimTilemap_Building,
+                    ),
+                    crate::global::Link::<u8>::vram(0x600e000),
                 );
                 return;
             }
         }
         if GetCurrentMapBattleScene() == MAP_BATTLE_SCENE_NORMAL {
             LZDecompressVram(
-                sBattleEnvironmentTable[gBattleEnvironment.get()].entryTileset as *mut u32,
-                0x6004000_usize as *mut c_void,
+                sBattleEnvironmentTable[gBattleEnvironment.get()]
+                    .entryTileset
+                    .cast(),
+                crate::global::Link::<u8>::vram(0x6004000),
             );
             LZDecompressVram(
-                sBattleEnvironmentTable[gBattleEnvironment.get()].entryTilemap as *mut u32,
-                0x600e000_usize as *mut c_void,
+                sBattleEnvironmentTable[gBattleEnvironment.get()]
+                    .entryTilemap
+                    .cast(),
+                crate::global::Link::<u8>::vram(0x600e000),
             );
         } else {
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTiles_Building)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                0x6004000_usize as *mut c_void,
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleEnvironmentAnimTiles_Building,
+                ),
+                crate::global::Link::<u8>::vram(0x6004000),
             );
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gBattleEnvironmentAnimTilemap_Building)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                0x600e000_usize as *mut c_void,
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleEnvironmentAnimTilemap_Building,
+                ),
+                crate::global::Link::<u8>::vram(0x600e000),
             );
         }
     }
 }
-pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
+pub fn LoadChosenBattleElement(caseId: u8) -> u8 {
     let mut ret: u8 = FALSE;
     'l1: {
         match caseId {
             0 => {
                 LZDecompressVram(
-                    (*(&raw const crate::data::graphics::gBattleTextboxTiles)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    0x6000000_usize as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gBattleTextboxTiles),
+                    crate::global::Link::<u8>::vram(0x6000000),
                 );
             }
             1 => {
                 CopyToBgTilemapBuffer(
                     0,
-                    (*(&raw const crate::data::graphics::gBattleTextboxTilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                    {
+                        crate::global::Link::<u32>::table(
+                            &crate::data::graphics::gBattleTextboxTilemap,
+                        )
+                        .cast()
+                    },
                     0,
                     0,
                 );
@@ -1300,10 +1153,7 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
             }
             2 => {
                 LoadCompressedPalette(
-                    (*(&raw const crate::data::graphics::gBattleTextboxPalette)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::graphics::gBattleTextboxPalette),
                     0,
                     64,
                 );
@@ -1311,35 +1161,38 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
             3 => {
                 if gBattleTypeFlags.get() & 0x23f0902 != 0 {
                     LZDecompressVram(
-                        (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                        0x6008000_usize as *mut c_void,
+                        crate::global::Link::table(
+                            &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                        ),
+                        crate::global::Link::<u8>::vram(0x6008000),
                     );
                 } else if gBattleTypeFlags.get() & BATTLE_TYPE_GROUDON != 0 {
                     LZDecompressVram(
-                        (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Cave)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                        0x6008000_usize as *mut c_void,
+                        crate::global::Link::table(
+                            &crate::data::graphics::gBattleEnvironmentTiles_Cave,
+                        ),
+                        crate::global::Link::<u8>::vram(0x6008000),
                     );
                 } else {
                     if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
-                        let trainerClass: u8 = (*(&raw const crate::data::data_tables::gTrainers)
-                            .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
+                        let trainerClass: u8 = (*crate::c::view::<CArray<Trainer, 0>, _>(
+                            &crate::data::data_tables::gTrainers,
+                        ))[gTrainerBattleOpponent_A.get()]
                         .trainerClass;
                         if trainerClass == TRAINER_CLASS_LEADER {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                             break 'l1;
                         } else if trainerClass == TRAINER_CLASS_CHAMPION {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                             break 'l1;
                         }
@@ -1347,57 +1200,74 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
                     match GetCurrentMapBattleScene() {
                         MAP_BATTLE_SCENE_GYM => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_MAGMA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_AQUA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_SIDNEY => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_PHOEBE => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_GLACIA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_DRAKE => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         MAP_BATTLE_SCENE_FRONTIER => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x6008000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                         _ => {
                             LZDecompressVram(
-                                sBattleEnvironmentTable[gBattleEnvironment.get()].tileset
-                                    as *mut u32,
-                                0x6008000_usize as *mut c_void,
+                                sBattleEnvironmentTable[gBattleEnvironment.get()]
+                                    .tileset
+                                    .cast(),
+                                crate::global::Link::<u8>::vram(0x6008000),
                             );
                         }
                     }
@@ -1406,45 +1276,47 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
             4 => {
                 if gBattleTypeFlags.get() & 0x23f0902 != 0 {
                     LZDecompressVram(
-                        (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                        0x600d000_usize as *mut c_void,
+                        crate::global::Link::table(
+                            &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                        ),
+                        crate::global::Link::<u8>::vram(0x600d000),
                     );
                 } else if gBattleTypeFlags.get() & BATTLE_TYPE_KYOGRE_GROUDON != 0 {
                     if gGameVersion == VERSION_RUBY as u8 {
                         LZDecompressVram(
-                            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Cave)
-                                .cast::<CArray<u32, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
-                            0x600d000_usize as *mut c_void,
+                            crate::global::Link::table(
+                                &crate::data::graphics::gBattleEnvironmentTilemap_Cave,
+                            ),
+                            crate::global::Link::<u8>::vram(0x600d000),
                         );
                     } else {
                         LZDecompressVram(
-                            (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Water)
-                                .cast::<CArray<u32, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
-                            0x600d000_usize as *mut c_void,
+                            crate::global::Link::table(
+                                &crate::data::graphics::gBattleEnvironmentTilemap_Water,
+                            ),
+                            crate::global::Link::<u8>::vram(0x600d000),
                         );
                     }
                 } else {
                     if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
-                        let trainerClass: u8 = (*(&raw const crate::data::data_tables::gTrainers)
-                            .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
+                        let trainerClass: u8 = (*crate::c::view::<CArray<Trainer, 0>, _>(
+                            &crate::data::data_tables::gTrainers,
+                        ))[gTrainerBattleOpponent_A.get()]
                         .trainerClass;
                         if trainerClass == TRAINER_CLASS_LEADER {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                             break 'l1;
                         } else if trainerClass == TRAINER_CLASS_CHAMPION {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                             break 'l1;
                         }
@@ -1452,57 +1324,74 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
                     match GetCurrentMapBattleScene() {
                         MAP_BATTLE_SCENE_GYM => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_MAGMA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_AQUA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_SIDNEY => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_PHOEBE => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_GLACIA => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_DRAKE => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Stadium).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Stadium,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         MAP_BATTLE_SCENE_FRONTIER => {
                             LZDecompressVram(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentTilemap_Building).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
-                                0x600d000_usize as *mut c_void,
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentTilemap_Building,
+                                ),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                         _ => {
                             LZDecompressVram(
-                                sBattleEnvironmentTable[gBattleEnvironment.get()].tilemap
-                                    as *mut u32,
-                                0x600d000_usize as *mut c_void,
+                                sBattleEnvironmentTable[gBattleEnvironment.get()]
+                                    .tilemap
+                                    .cast(),
+                                crate::global::Link::<u8>::vram(0x600d000),
                             );
                         }
                     }
@@ -1511,45 +1400,46 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
             5 => {
                 if gBattleTypeFlags.get() & 0x23f0902 != 0 {
                     LoadCompressedPalette(
-                        (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Frontier)
-                            .cast::<CArray<u32, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Link::table(
+                            &crate::data::graphics::gBattleEnvironmentPalette_Frontier,
+                        ),
                         32,
                         96,
                     );
                 } else if gBattleTypeFlags.get() & BATTLE_TYPE_KYOGRE_GROUDON != 0 {
                     if gGameVersion == VERSION_RUBY as u8 {
                         LoadCompressedPalette(
-                            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Groudon).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                            crate::global::Link::table(
+                                &crate::data::graphics::gBattleEnvironmentPalette_Groudon,
+                            ),
                             32,
                             96,
                         );
                     } else {
                         LoadCompressedPalette(
-                            (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Kyogre)
-                                .cast::<CArray<u32, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Link::table(
+                                &crate::data::graphics::gBattleEnvironmentPalette_Kyogre,
+                            ),
                             32,
                             96,
                         );
                     }
                 } else {
                     if gBattleTypeFlags.get() & BATTLE_TYPE_TRAINER != 0 {
-                        let trainerClass: u8 = (*(&raw const crate::data::data_tables::gTrainers)
-                            .cast::<CArray<Trainer, 0>>())[gTrainerBattleOpponent_A.get()]
+                        let trainerClass: u8 = (*crate::c::view::<CArray<Trainer, 0>, _>(
+                            &crate::data::data_tables::gTrainers,
+                        ))[gTrainerBattleOpponent_A.get()]
                         .trainerClass;
                         if trainerClass == TRAINER_CLASS_LEADER {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_BuildingLeader).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_BuildingLeader),
                                 32,
                                 96,
                             );
                             break 'l1;
                         } else if trainerClass == TRAINER_CLASS_CHAMPION {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumWallace).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(&crate::data::graphics::gBattleEnvironmentPalette_StadiumWallace),
                                 32,
                                 96,
                             );
@@ -1559,64 +1449,81 @@ pub unsafe fn LoadChosenBattleElement(caseId: u8) -> u8 {
                     match GetCurrentMapBattleScene() {
                         MAP_BATTLE_SCENE_GYM => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_BuildingGym).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_BuildingGym,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_MAGMA => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumMagma).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumMagma,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_AQUA => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumAqua).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumAqua,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_SIDNEY => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumSidney).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumSidney,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_PHOEBE => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumPhoebe).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumPhoebe,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_GLACIA => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumGlacia).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumGlacia,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_DRAKE => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_StadiumDrake).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_StadiumDrake,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         MAP_BATTLE_SCENE_FRONTIER => {
                             LoadCompressedPalette(
-                                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Frontier).cast::<CArray<u32, 0>>()).as_ptr().cast_mut(),
+                                crate::global::Link::table(
+                                    &crate::data::graphics::gBattleEnvironmentPalette_Frontier,
+                                ),
                                 32,
                                 96,
                             );
                         }
                         _ => {
                             LoadCompressedPalette(
-                                sBattleEnvironmentTable[gBattleEnvironment.get()].palette
-                                    as *mut u32,
+                                sBattleEnvironmentTable[gBattleEnvironment.get()]
+                                    .palette
+                                    .cast(),
                                 32,
                                 96,
                             );

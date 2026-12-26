@@ -9,10 +9,13 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Bitmap {
-    pub pixels: *mut u8,
+    pub pixels: crate::global::Link<u8>,
     bits_4: u16,
     bits_6: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Bitmap {}
 
 impl Bitmap {
     #[inline(always)]
@@ -32,6 +35,9 @@ impl Bitmap {
         self.bits_6 = (self.bits_6 & !(0xffff << 0)) | ((v as u16 & 0xffff) << 0);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Bitmap {}
 
 unsafe impl Sync for Bitmap {}
 

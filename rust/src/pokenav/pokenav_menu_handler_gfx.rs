@@ -15,16 +15,18 @@
     unused_variables
 )]
 
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, IsDma3ManagerBusyWithBgCopy, ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::fieldmap::gMapHeader;
 use crate::gpu_regs::{ClearGpuRegBits, SetGpuReg, SetGpuRegBits};
-use crate::load_save::gSaveBlock1Ptr;
 use crate::menu::{
     AddTextPrinterParameterized3, DecompressAndCopyTileDataToVram,
     FreeTempTileDataBuffersIfPossible,
@@ -46,6 +48,13 @@ use crate::pokenav_menu_handler::{
 };
 use crate::scanline_effect::{ScanlineEffect_InitHBlankDmaTransfer, ScanlineEffect_Stop};
 use crate::sound::PlaySE;
+use crate::sprite::CalcCenterToCornerVec;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     FreeOamMatrix, FreeSpritePaletteByTag, FreeSpriteTilesByTag, GetSpriteTileStartByTag,
@@ -55,115 +64,53 @@ use crate::task::{DestroyTask, GetWordTaskArg, SetWordTaskArg};
 use crate::task::{gTasks, task_set};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `CalcCenterToCornerVec` with this module's view of its types.
-#[inline]
-unsafe fn CalcCenterToCornerVec(a0: *mut Sprite, a1: u8, a2: u8, a3: u8) {
-    unsafe {
-        crate::sprite::CalcCenterToCornerVec(a0 as _, a1, a2, a3);
-    }
-}
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
 }
 /// `CreateLoopedTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateLoopedTask(a0: Option<unsafe fn(i32) -> u32>, a1: u32) -> u32 {
-    unsafe { crate::pokenav::CreateLoopedTask(a0, a1) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CreateLoopedTask(a0: Option<fn(i32) -> u32>, a1: u32) -> u32 {
+    crate::pokenav::CreateLoopedTask(a0, a1)
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
-    }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
-    }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `ScanlineEffect_SetParams` with this module's view of its types.
 #[inline]
 fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
-    unsafe {
-        crate::scanline_effect::ScanlineEffect_SetParams(core::mem::transmute(a0));
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
+    crate::scanline_effect::ScanlineEffect_SetParams(a0.into());
 }
 // The C's names for task and sprite data slots.
 const sSlideTime: usize = 0;
@@ -180,7 +127,7 @@ const sZoomSubspriteId: usize = 7;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pokenav_MenuGfx {
-    pub isTaskActiveCB: Option<unsafe fn() -> u32>,
+    pub isTaskActiveCB: Option<fn() -> u32>,
     pub loopedTaskId: u32,
     pub optionDescWindowId: u16,
     pub bg3ScrollTaskId: u8,
@@ -188,10 +135,13 @@ pub struct Pokenav_MenuGfx {
     pub numIconsBlending: u8,
     pub pokenavAlreadyOpen: u8,
     pub iconVisible: CArray<u32, 6>,
-    pub blueLightSprite: *mut Sprite,
-    pub iconSprites: CArray<CArray<*mut Sprite, 4>, 6>,
+    pub blueLightSprite: crate::global::Link<Sprite>,
+    pub iconSprites: CArray<CArray<crate::global::Link<Sprite>, 4>, 6>,
     pub bg1TilemapBuffer: CArray<u8, 2048>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_MenuGfx {}
 
 unsafe impl Sync for Pokenav_MenuGfx {}
 
@@ -201,8 +151,11 @@ unsafe impl Sync for Pokenav_MenuGfx {}
 pub struct sPokenavMenuOptionLabelGfx_0_t {
     pub yStart: u16,
     pub deltaY: u16,
-    pub gfx: CArray<*mut u16, 6>,
+    pub gfx: CArray<crate::global::Link<u16>, 6>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sPokenavMenuOptionLabelGfx_0_t {}
 
 unsafe impl Sync for sPokenavMenuOptionLabelGfx_0_t {}
 
@@ -245,7 +198,7 @@ const PALTAG_OPTIONS_START: u16 = 4;
 static sMatchCallBlueLightSpriteTemplate: Table<SpriteTemplate> = Table(
     (&raw const crate::data::pokenav_menu_handler_gfx::sMatchCallBlueLightSpriteTemplate).cast(),
 );
-static sMenuHandlerLoopTaskFuncs: Table<CArray<Option<unsafe fn(i32) -> u32>, 9>> =
+static sMenuHandlerLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 9>> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sMenuHandlerLoopTaskFuncs).cast());
 static sMenuOptionSpriteTemplate: Table<SpriteTemplate> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sMenuOptionSpriteTemplate).cast());
@@ -255,7 +208,7 @@ static sOptionDescTextColors2: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sOptionDescTextColors2).cast());
 static sOptionDescWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sOptionDescWindowTemplate).cast());
-static sPageDescriptions: Table<CArray<*mut u8, 14>> =
+static sPageDescriptions: Table<CArray<crate::global::Link<u8>, 14>> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sPageDescriptions).cast());
 static sPokenavBgDotsPal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsPal).cast());
@@ -283,42 +236,40 @@ static sPokenavOptionsSpriteSheets: Table<CArray<CompressedSpriteSheet, 2>> =
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-unsafe fn AreAnyTrainerRematchesNearby() -> u32 {
+fn AreAnyTrainerRematchesNearby() -> u32 {
     for i in 0..REMATCH_TABLE_ENTRIES {
         if GetMatchTableMapSectionId(i) == crate::gl!(gMapHeader.regionMapSectionId)
             && IsRematchEntryRegistered(i) != 0
-            && (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[i] != 0
+            && crate::gl!((crate::save_blocks::save1()).trainerRematches[i]) != 0
         {
             return TRUE as u32;
         }
     }
     FALSE as u32
 }
-pub unsafe fn OpenPokenavMenuInitial() -> u32 {
-    let gfx: *mut Pokenav_MenuGfx = OpenPokenavMenu();
+pub fn OpenPokenavMenuInitial() -> u32 {
+    let mut gfx: crate::global::Loan<'_, Pokenav_MenuGfx> = OpenPokenavMenu();
     if gfx.is_null() {
         return FALSE as u32;
     }
     (*gfx).pokenavAlreadyOpen = FALSE;
     TRUE as u32
 }
-pub unsafe fn OpenPokenavMenuNotInitial() -> u32 {
-    let gfx: *mut Pokenav_MenuGfx = OpenPokenavMenu();
+pub fn OpenPokenavMenuNotInitial() -> u32 {
+    let mut gfx: crate::global::Loan<'_, Pokenav_MenuGfx> = OpenPokenavMenu();
     if gfx.is_null() {
         return FALSE as u32;
     }
     (*gfx).pokenavAlreadyOpen = TRUE;
     TRUE as u32
 }
-unsafe fn OpenPokenavMenu() -> *mut Pokenav_MenuGfx {
-    let gfx: *mut Pokenav_MenuGfx =
-        AllocSubstruct(POKENAV_SUBSTRUCT_MENU_GFX, 2188) as *mut Pokenav_MenuGfx;
+fn OpenPokenavMenu() -> crate::global::Link<Pokenav_MenuGfx> {
+    let mut gfx: crate::global::Loan<'_, Pokenav_MenuGfx> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_MENU_GFX, 2188).cast();
     if !gfx.is_null() {
         (*gfx).numIconsBlending = 0;
         (*gfx).loopedTaskId = CreateLoopedTask(Some(LoopedTask_OpenMenu), 1);
@@ -326,63 +277,67 @@ unsafe fn OpenPokenavMenu() -> *mut Pokenav_MenuGfx {
     }
     gfx
 }
-pub unsafe fn CreateMenuHandlerLoopedTask(ltIdx: i32) {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    (*gfx).loopedTaskId = CreateLoopedTask(sMenuHandlerLoopTaskFuncs[ltIdx], 1);
-    (*gfx).isTaskActiveCB = Some(GetCurrentLoopedTaskActive);
+pub fn CreateMenuHandlerLoopedTask(ltIdx: i32) {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    crate::gl!(gfx.loopedTaskId = CreateLoopedTask(sMenuHandlerLoopTaskFuncs[ltIdx], 1));
+    crate::gl!(gfx.isTaskActiveCB = Some(GetCurrentLoopedTaskActive));
 }
-pub unsafe fn IsMenuHandlerLoopedTaskActive() -> u32 {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    (*gfx).isTaskActiveCB.unwrap_unchecked()()
+pub fn IsMenuHandlerLoopedTaskActive() -> u32 {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    crate::gl!(gfx.isTaskActiveCB).unwrap_or_else(|| crate::c::missing())()
 }
-pub unsafe fn FreeMenuHandlerSubstruct2() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+pub fn FreeMenuHandlerSubstruct2() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     DestroyMovingDotsBgTask();
-    RemoveWindow((*gfx).optionDescWindowId as u8);
+    RemoveWindow(crate::gl!(gfx.optionDescWindowId) as u8);
     FreeAndDestroyMainMenuSprites();
     DestroyMenuOptionGlowTask();
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_MENU_GFX);
 }
-pub(crate) unsafe fn GetCurrentLoopedTaskActive() -> u32 {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    IsLoopedTaskActive((*gfx).loopedTaskId)
+pub(crate) fn GetCurrentLoopedTaskActive() -> u32 {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    IsLoopedTaskActive(crate::gl!(gfx.loopedTaskId))
 }
-pub(crate) unsafe fn LoopedTask_OpenMenu(state: i32) -> u32 {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+pub(crate) fn LoopedTask_OpenMenu(state: i32) -> u32 {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     match state {
         0 => {
-            InitBgTemplates(sPokenavMainMenuBgTemplates.as_ptr().cast_mut(), 3);
+            InitBgTemplates(crate::global::Link::first(&sPokenavMainMenuBgTemplates), 3);
             DecompressAndCopyTileDataToVram(
                 1,
-                (*(&raw const crate::data::graphics::gPokenavMessageBox_Gfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokenavMessageBox_Gfx,
+                    )
+                    .cast()
+                },
                 0,
                 0,
                 0,
             );
-            SetBgTilemapBuffer(1, (*gfx).bg1TilemapBuffer.as_mut_ptr() as *mut c_void);
+            SetBgTilemapBuffer(
+                1,
+                crate::global::Loan::to(crate::gl!(&gfx.bg1TilemapBuffer[0])).cast(),
+            );
             CopyToBgTilemapBuffer(
                 1,
-                (*(&raw const crate::data::graphics::gPokenavMessageBox_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gPokenavMessageBox_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             CopyBgTilemapBufferToVram(1);
             CopyPaletteIntoBufferUnfaded(
-                (*(&raw const crate::data::graphics::gPokenavMessageBox_Pal)
-                    .cast::<CArray<u16, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(&crate::data::graphics::gPokenavMessageBox_Pal),
                 16,
                 32,
             );
@@ -400,19 +355,23 @@ pub(crate) unsafe fn LoopedTask_OpenMenu(state: i32) -> u32 {
             }
             DecompressAndCopyTileDataToVram(
                 2,
-                sPokenavDeviceBgTiles.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sPokenavDeviceBgTiles)
+                    .link()
+                    .cast(),
                 0,
                 0,
                 0,
             );
             DecompressAndCopyTileDataToVram(
                 2,
-                sPokenavDeviceBgTilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sPokenavDeviceBgTilemap)
+                    .link()
+                    .cast(),
                 0,
                 0,
                 1,
             );
-            CopyPaletteIntoBufferUnfaded(sPokenavDeviceBgPal.as_ptr().cast_mut(), 32, 32);
+            CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&sPokenavDeviceBgPal), 32, 32);
             return LT_INC_AND_PAUSE;
         }
         2 => {
@@ -421,19 +380,21 @@ pub(crate) unsafe fn LoopedTask_OpenMenu(state: i32) -> u32 {
             }
             DecompressAndCopyTileDataToVram(
                 3,
-                sPokenavBgDotsTiles.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sPokenavBgDotsTiles).link().cast(),
                 0,
                 0,
                 0,
             );
             DecompressAndCopyTileDataToVram(
                 3,
-                sPokenavBgDotsTilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sPokenavBgDotsTilemap)
+                    .link()
+                    .cast(),
                 0,
                 0,
                 1,
             );
-            CopyPaletteIntoBufferUnfaded(sPokenavBgDotsPal.as_ptr().cast_mut(), 48, 32);
+            CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&sPokenavBgDotsPal), 48, 32);
             if GetPokenavMenuType() == POKENAV_MENU_TYPE_CONDITION as i32
                 || GetPokenavMenuType() == POKENAV_MENU_TYPE_CONDITION_SEARCH
             {
@@ -470,7 +431,7 @@ pub(crate) unsafe fn LoopedTask_OpenMenu(state: i32) -> u32 {
             ShowBg(1);
             ShowBg(2);
             ShowBg(3);
-            if (*gfx).pokenavAlreadyOpen != 0 {
+            if crate::gl!(gfx.pokenavAlreadyOpen) != 0 {
                 PokenavFadeScreen(POKENAV_FADE_FROM_BLACK);
             } else {
                 PlaySE(SE_POKENAV_ON);
@@ -532,7 +493,7 @@ pub(crate) unsafe fn LoopedTask_OpenMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_MoveMenuCursor(state: i32) -> u32 {
+pub(crate) fn LoopedTask_MoveMenuCursor(state: i32) -> u32 {
     match state {
         0 => {
             SetMenuOptionGlow();
@@ -553,7 +514,7 @@ pub(crate) unsafe fn LoopedTask_MoveMenuCursor(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_OpenConditionMenu(state: i32) -> u32 {
+pub(crate) fn LoopedTask_OpenConditionMenu(state: i32) -> u32 {
     match state {
         0 => {
             ResetBldCnt();
@@ -599,7 +560,7 @@ pub(crate) unsafe fn LoopedTask_OpenConditionMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_ReturnToMainMenu(state: i32) -> u32 {
+pub(crate) fn LoopedTask_ReturnToMainMenu(state: i32) -> u32 {
     match state {
         0 => {
             ResetBldCnt();
@@ -644,7 +605,7 @@ pub(crate) unsafe fn LoopedTask_ReturnToMainMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_OpenConditionSearchMenu(state: i32) -> u32 {
+pub(crate) fn LoopedTask_OpenConditionSearchMenu(state: i32) -> u32 {
     match state {
         0 => {
             ResetBldCnt();
@@ -682,7 +643,7 @@ pub(crate) unsafe fn LoopedTask_OpenConditionSearchMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_ReturnToConditionMenu(state: i32) -> u32 {
+pub(crate) fn LoopedTask_ReturnToConditionMenu(state: i32) -> u32 {
     match state {
         0 => {
             ResetBldCnt();
@@ -718,7 +679,7 @@ pub(crate) unsafe fn LoopedTask_ReturnToConditionMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_SelectRibbonsNoWinners(state: i32) -> u32 {
+pub(crate) fn LoopedTask_SelectRibbonsNoWinners(state: i32) -> u32 {
     match state {
         0 => {
             PlaySE(SE_FAILURE);
@@ -732,7 +693,7 @@ pub(crate) unsafe fn LoopedTask_SelectRibbonsNoWinners(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_ReShowDescription(state: i32) -> u32 {
+pub(crate) fn LoopedTask_ReShowDescription(state: i32) -> u32 {
     match state {
         0 => {
             PlaySE(SE_SELECT);
@@ -746,7 +707,7 @@ pub(crate) unsafe fn LoopedTask_ReShowDescription(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_OpenPokenavFeature(state: i32) -> u32 {
+pub(crate) fn LoopedTask_OpenPokenavFeature(state: i32) -> u32 {
     match state {
         0 => {
             PrintHelpBarText(GetHelpBarTextId() as u32);
@@ -796,13 +757,21 @@ pub(crate) unsafe fn LoopedTask_OpenPokenavFeature(state: i32) -> u32 {
     }
     LT_FINISH
 }
-unsafe fn LoadPokenavOptionPalettes() {
+fn LoadPokenavOptionPalettes() {
     for i in 0..2i32 {
-        LoadCompressedSpriteSheet((&raw const sPokenavOptionsSpriteSheets[i]).cast_mut());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&sPokenavOptionsSpriteSheets[i])
+                .link()
+                .r(),
+        );
     }
-    Pokenav_AllocAndLoadPalettes(sPokenavOptionsSpritePalettes.as_ptr().cast_mut());
+    Pokenav_AllocAndLoadPalettes(
+        crate::global::Rom::first(&sPokenavOptionsSpritePalettes)
+            .link()
+            .r(),
+    );
 }
-unsafe fn FreeAndDestroyMainMenuSprites() {
+fn FreeAndDestroyMainMenuSprites() {
     FreeSpriteTilesByTag(GFXTAG_OPTIONS);
     FreeSpriteTilesByTag(GFXTAG_BLUE_LIGHT);
     FreeSpritePaletteByTag(PALTAG_OPTIONS_DEFAULT);
@@ -814,79 +783,85 @@ unsafe fn FreeAndDestroyMainMenuSprites() {
     DestroyMenuOptionSprites();
     DestroyRematchBlueLightSprite();
 }
-unsafe fn CreateMenuOptionSprites() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn CreateMenuOptionSprites() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     for i in 0..MAX_POKENAV_MENUITEMS {
         for j in 0..NUM_OPTION_SUBSPRITES {
             let spriteId: u8 = CreateSprite(
-                (&raw const *sMenuOptionSpriteTemplate).cast_mut(),
+                crate::global::Rom::of(&*sMenuOptionSpriteTemplate),
                 0x8c,
                 20 * i as i16 + 40,
                 3,
             );
-            (*gfx).iconSprites[i][j] = crate::gl!(&raw gSprites[spriteId]);
+            crate::gl!(
+                gfx.iconSprites[i][j] = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+            );
             crate::gl!(gSprites[spriteId].x2 = 32 * j as i16);
         }
     }
 }
-unsafe fn DestroyMenuOptionSprites() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn DestroyMenuOptionSprites() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     for i in 0..MAX_POKENAV_MENUITEMS {
         for j in 0..NUM_OPTION_SUBSPRITES {
-            FreeSpriteOamMatrix((*gfx).iconSprites[i][j]);
-            DestroySprite((*gfx).iconSprites[i][j]);
+            FreeSpriteOamMatrix(crate::gl!(gfx.iconSprites[i][j]).r());
+            DestroySprite(crate::gl!(gfx.iconSprites[i][j]).r());
         }
     }
 }
-unsafe fn DrawCurrentMenuOptionLabels() {
+fn DrawCurrentMenuOptionLabels() {
     let menuType: i32 = GetPokenavMenuType();
     DrawOptionLabelGfx(
-        sPokenavMenuOptionLabelGfx[menuType].gfx.as_ptr().cast_mut(),
+        crate::global::Link::first(&sPokenavMenuOptionLabelGfx[menuType].gfx),
         sPokenavMenuOptionLabelGfx[menuType].yStart as i32,
         sPokenavMenuOptionLabelGfx[menuType].deltaY as i32,
     );
 }
-unsafe fn DrawOptionLabelGfx(mut optionGfx: *mut *mut u16, mut yPos: i32, deltaY: i32) {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn DrawOptionLabelGfx(
+    mut optionGfx: crate::global::Loan<'_, crate::global::Link<u16>>,
+    mut yPos: i32,
+    deltaY: i32,
+) {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     let baseTile: i32 = GetSpriteTileStartByTag(GFXTAG_OPTIONS) as i32;
     for i in 0..MAX_POKENAV_MENUITEMS {
         if !(*optionGfx).is_null() {
             for j in 0..NUM_OPTION_SUBSPRITES {
-                (*(*gfx).iconSprites[i][j])
+                (*crate::gl!(gfx.iconSprites[i][j]))
                     .oam
                     .set_tileNum(*(*optionGfx) + baseTile as u16 + 8 * j as u16);
-                (*(*gfx).iconSprites[i][j])
+                (*crate::gl!(gfx.iconSprites[i][j]))
                     .oam
                     .set_paletteNum(IndexOfSpritePaletteTag(
                         *(*optionGfx).at(1) + PALTAG_OPTIONS_START,
                     ) as u16);
-                (*(*gfx).iconSprites[i][j]).set_invisible(TRUE as u16);
-                (*(*gfx).iconSprites[i][j]).y = yPos as i16;
-                (*(*gfx).iconSprites[i][j]).x = OPTION_DEFAULT_X as i16;
-                (*(*gfx).iconSprites[i][j]).x2 = 32 * j as i16;
+                (*crate::gl!(gfx.iconSprites[i][j])).set_invisible(TRUE as u16);
+                (*crate::gl!(gfx.iconSprites[i][j])).y = yPos as i16;
+                (*crate::gl!(gfx.iconSprites[i][j])).x = OPTION_DEFAULT_X as i16;
+                (*crate::gl!(gfx.iconSprites[i][j])).x2 = 32 * j as i16;
             }
-            (*gfx).iconVisible[i] = TRUE as u32;
+            crate::gl!(gfx.iconVisible[i] = TRUE as u32);
         } else {
             for j in 0..NUM_OPTION_SUBSPRITES {
-                (*(*gfx).iconSprites[i][j]).set_invisible(TRUE as u16);
+                (*crate::gl!(gfx.iconSprites[i][j])).set_invisible(TRUE as u16);
             }
-            (*gfx).iconVisible[i] = FALSE as u32;
+            crate::gl!(gfx.iconVisible[i] = FALSE as u32);
         }
         optionGfx = optionGfx.at(1);
         yPos += deltaY;
     }
 }
-unsafe fn StartOptionAnimations_Enter() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn StartOptionAnimations_Enter() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     let cursorPos: i32 = GetPokenavCursorPos();
     let mut iconCount: i32 = 0;
     let mut x: i32 = 0;
     for i in 0..MAX_POKENAV_MENUITEMS {
-        if (*gfx).iconVisible[i] != 0 {
+        if crate::gl!(gfx.iconVisible[i]) != 0 {
             if ({
                 let t1 = iconCount;
                 iconCount += 1;
@@ -894,24 +869,35 @@ unsafe fn StartOptionAnimations_Enter() {
             }) == cursorPos
             {
                 x = OPTION_SELECTED_X;
-                (*gfx).cursorPos = i as u8;
+                crate::gl!(gfx.cursorPos = i as u8);
             } else {
                 x = OPTION_DEFAULT_X;
             }
-            StartOptionSlide((*gfx).iconSprites[i].as_mut_ptr(), OPTION_EXIT_X, x, 12);
-            SetOptionInvisibility((*gfx).iconSprites[i].as_mut_ptr(), FALSE as u32);
+            StartOptionSlide(
+                crate::global::Loan::to(crate::gl!(&gfx.iconSprites[i][0])),
+                OPTION_EXIT_X,
+                x,
+                12,
+            );
+            SetOptionInvisibility(
+                crate::global::Loan::to(crate::gl!(&gfx.iconSprites[i][0])),
+                FALSE as u32,
+            );
         } else {
-            SetOptionInvisibility((*gfx).iconSprites[i].as_mut_ptr(), TRUE as u32);
+            SetOptionInvisibility(
+                crate::global::Loan::to(crate::gl!(&gfx.iconSprites[i][0])),
+                TRUE as u32,
+            );
         }
     }
 }
-unsafe fn StartOptionAnimations_CursorMoved() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn StartOptionAnimations_CursorMoved() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     let prevPos: i32 = GetPokenavCursorPos();
     let mut newPos: i32 = 0;
     for i in 0..MAX_POKENAV_MENUITEMS {
-        if (*gfx).iconVisible[i] != 0 {
+        if crate::gl!(gfx.iconVisible[i]) != 0 {
             if newPos == prevPos {
                 newPos = i;
                 break;
@@ -920,53 +906,58 @@ unsafe fn StartOptionAnimations_CursorMoved() {
         }
     }
     StartOptionSlide(
-        (*gfx).iconSprites[(*gfx).cursorPos].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gfx.iconSprites[crate::gl!(gfx.cursorPos)][0])),
         OPTION_SELECTED_X,
         OPTION_DEFAULT_X,
         4,
     );
     StartOptionSlide(
-        (*gfx).iconSprites[newPos].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gfx.iconSprites[newPos][0])),
         OPTION_DEFAULT_X,
         OPTION_SELECTED_X,
         4,
     );
-    (*gfx).cursorPos = newPos as u8;
+    crate::gl!(gfx.cursorPos = newPos as u8);
 }
-unsafe fn StartOptionAnimations_Exit() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn StartOptionAnimations_Exit() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     for i in 0..MAX_POKENAV_MENUITEMS {
-        if (*gfx).iconVisible[i] != 0 {
-            if (*gfx).cursorPos as i32 != i {
+        if crate::gl!(gfx.iconVisible[i]) != 0 {
+            if crate::gl!(gfx.cursorPos) as i32 != i {
                 StartOptionSlide(
-                    (*gfx).iconSprites[i].as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gfx.iconSprites[i][0])),
                     OPTION_DEFAULT_X,
                     OPTION_EXIT_X,
                     8,
                 );
             } else {
-                StartOptionZoom((*gfx).iconSprites[i].as_mut_ptr());
+                StartOptionZoom(crate::global::Loan::to(crate::gl!(&gfx.iconSprites[i][0])));
             }
         }
     }
 }
-unsafe fn AreMenuOptionSpritesMoving() -> u32 {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn AreMenuOptionSpritesMoving() -> u32 {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     for i in 0..MAX_POKENAV_MENUITEMS {
-        if (*(*gfx).iconSprites[i][0]).callback
-            != Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        if (*crate::gl!(gfx.iconSprites[i][0])).callback
+            != Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         {
             return TRUE as u32;
         }
     }
-    if (*gfx).numIconsBlending != 0 {
+    if crate::gl!(gfx.numIconsBlending) != 0 {
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn StartOptionSlide(mut sprites: *mut *mut Sprite, startX: i32, endX: i32, time: i32) {
+fn StartOptionSlide(
+    mut sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>,
+    startX: i32,
+    endX: i32,
+    time: i32,
+) {
     for i in 0..NUM_OPTION_SUBSPRITES {
         (*(*sprites)).x = startX as i16;
         (*(*sprites)).data[sSlideTime] = time as i16;
@@ -977,9 +968,9 @@ unsafe fn StartOptionSlide(mut sprites: *mut *mut Sprite, startX: i32, endX: i32
         sprites = sprites.at(1);
     }
 }
-unsafe fn StartOptionZoom(mut sprites: *mut *mut Sprite) {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn StartOptionZoom(mut sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>) {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     for i in 0..NUM_OPTION_SUBSPRITES {
         (*(*sprites)).oam.set_objMode(ST_OAM_OBJ_BLEND);
         (*(*sprites)).oam.set_affineMode(ST_OAM_AFFINE_DOUBLE);
@@ -987,81 +978,85 @@ unsafe fn StartOptionZoom(mut sprites: *mut *mut Sprite) {
         (*(*sprites)).data[0] = 8;
         (*(*sprites)).data[sZoomSetAffine] = FALSE as i16;
         (*(*sprites)).data[sZoomSubspriteId] = i as i16;
-        InitSpriteAffineAnim(*sprites);
-        StartSpriteAffineAnim(*sprites, 0);
+        InitSpriteAffineAnim((*sprites).r());
+        StartSpriteAffineAnim((*sprites).r(), 0);
         sprites = sprites.at(1);
     }
     SetGpuReg(REG_OFFSET_BLDALPHA, 16);
     let taskId: u8 = CreateTask(Some(Task_OptionBlend), 3);
     task_set(taskId, 0, 8);
-    (*gfx).numIconsBlending += 1;
+    crate::gl!(gfx.numIconsBlending += 1);
 }
-unsafe fn SetOptionInvisibility(mut sprites: *mut *mut Sprite, invisible: u32) {
+fn SetOptionInvisibility(
+    mut sprites: crate::global::Loan<'_, crate::global::Link<Sprite>>,
+    invisible: u32,
+) {
     for i in 0..NUM_OPTION_SUBSPRITES {
         (*(*sprites)).set_invisible(invisible as u16);
         sprites = sprites.at(1);
     }
 }
-pub(crate) unsafe fn SpriteCB_OptionSlide(sprite: *mut Sprite) {
-    (*sprite).data[sSlideTime] -= 1;
-    if (*sprite).data[sSlideTime] != -1 {
-        (*sprite).data[sSlideSpeed] += (*sprite).data[sSlideAccel];
-        (*sprite).x = (*sprite).data[sSlideSpeed] >> 4;
+pub(crate) fn SpriteCB_OptionSlide(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[sSlideTime] -= 1);
+    if crate::gl!(sprite.data[sSlideTime]) != -1 {
+        crate::gl!(sprite.data[sSlideSpeed] += crate::gl!(sprite.data[sSlideAccel]));
+        crate::gl!(sprite.x = crate::gl!(sprite.data[sSlideSpeed]) >> 4);
     } else {
-        (*sprite).x = (*sprite).data[sSlideEndX];
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.x = crate::gl!(sprite.data[sSlideEndX]));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-pub(crate) unsafe fn SpriteCB_OptionZoom(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_OptionZoom(sprite: &crate::global::Global<Sprite>) {
     let mut temp: i32 = 0;
     let mut x: i32 = 0;
-    if (*sprite).data[sZoomDelay] == 0 {
-        if (*sprite).data[sZoomSetAffine] == 0 {
+    if crate::gl!(sprite.data[sZoomDelay]) == 0 {
+        if crate::gl!(sprite.data[sZoomSetAffine]) == 0 {
             StartSpriteAffineAnim(sprite, 1);
-            (*sprite).data[sZoomSetAffine] += 1;
-            (*sprite).data[sZoomSpeed] = 0x100;
-            (*sprite).x += (*sprite).x2;
-            (*sprite).x2 = 0;
+            crate::gl!(sprite.data[sZoomSetAffine] += 1);
+            crate::gl!(sprite.data[sZoomSpeed] = 0x100);
+            crate::gl!(sprite.x += crate::gl!(sprite.x2));
+            crate::gl!(sprite.x2 = 0);
         } else {
-            (*sprite).data[sZoomSpeed] += 16;
-            temp = (*sprite).data[sZoomSpeed] as i32;
+            crate::gl!(sprite.data[sZoomSpeed] += 16);
+            temp = crate::gl!(sprite.data[sZoomSpeed]) as i32;
             x = temp >> 3;
             x = (x - 32) / 2;
-            match (*sprite).data[sZoomSubspriteId] {
+            match crate::gl!(sprite.data[sZoomSubspriteId]) {
                 0 => {
-                    (*sprite).x2 = -(x as i16) * 3;
+                    crate::gl!(sprite.x2 = -(x as i16) * 3);
                 }
                 1 => {
-                    (*sprite).x2 = -(x as i16);
+                    crate::gl!(sprite.x2 = -(x as i16));
                 }
                 2 => {
-                    (*sprite).x2 = x as i16;
+                    crate::gl!(sprite.x2 = x as i16);
                 }
                 3 => {
-                    (*sprite).x2 = x as i16 * 3;
+                    crate::gl!(sprite.x2 = x as i16 * 3);
                 }
                 _ => {}
             }
-            if (*sprite).affineAnimEnded() != 0 {
-                (*sprite).set_invisible(TRUE as u16);
-                FreeOamMatrix((*sprite).oam.matrixNum() as u8);
+            if crate::gl!(sprite.affineAnimEnded()) != 0 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
+                FreeOamMatrix(crate::gl!(sprite.oam.matrixNum()) as u8);
                 CalcCenterToCornerVec(
                     sprite,
-                    (*sprite).oam.shape() as u8,
-                    (*sprite).oam.size() as u8,
+                    crate::gl!(sprite.oam.shape()) as u8,
+                    crate::gl!(sprite.oam.size()) as u8,
                     ST_OAM_AFFINE_OFF as u8,
                 );
-                (*sprite).oam.set_affineMode(ST_OAM_AFFINE_OFF);
-                (*sprite).oam.set_objMode(ST_OAM_OBJ_NORMAL as u32);
-                (*sprite).callback = Some(SpriteCallbackDummy);
+                crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_OFF));
+                crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_NORMAL as u32));
+                crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
             }
         }
     } else {
-        (*sprite).data[sZoomDelay] -= 1;
+        crate::gl!(sprite.data[sZoomDelay] -= 1);
     }
 }
-pub(crate) unsafe fn Task_OptionBlend(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_OptionBlend(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if *data == 0 {
         match *data.at(1) {
             0 => {
@@ -1089,10 +1084,13 @@ pub(crate) unsafe fn Task_OptionBlend(taskId: u8) {
                 );
                 *data.at(4) += 1;
                 if *data.at(4) == 12 {
-                    let p1 = &raw mut (*(GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX)
-                        as *mut Pokenav_MenuGfx))
-                        .numIconsBlending;
-                    *p1 -= 1;
+                    let p1 = &raw mut (*GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX)
+                        .cast::<Pokenav_MenuGfx>())
+                    .numIconsBlending;
+                    unsafe {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        *p1 -= 1
+                    };
                     SetGpuReg(REG_OFFSET_BLDALPHA, 4096);
                     DestroyTask(taskId);
                 }
@@ -1103,95 +1101,93 @@ pub(crate) unsafe fn Task_OptionBlend(taskId: u8) {
         *data -= 1;
     }
 }
-unsafe fn CreateMatchCallBlueLightSprite() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn CreateMatchCallBlueLightSprite() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     let spriteId: u8 = CreateSprite(
-        (&raw const *sMatchCallBlueLightSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sMatchCallBlueLightSpriteTemplate),
         0x10,
         0x60,
         4,
     );
-    (*gfx).blueLightSprite = crate::gl!(&raw gSprites[spriteId]);
+    crate::gl!(gfx.blueLightSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId])));
     if AreAnyTrainerRematchesNearby() != 0 {
-        (*(*gfx).blueLightSprite).callback = Some(SpriteCB_BlinkingBlueLight);
+        (*crate::gl!(gfx.blueLightSprite)).callback = Some(SpriteCB_BlinkingBlueLight);
     } else {
-        (*(*gfx).blueLightSprite).set_invisible(TRUE as u16);
+        (*crate::gl!(gfx.blueLightSprite)).set_invisible(TRUE as u16);
     }
 }
-unsafe fn DestroyRematchBlueLightSprite() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    DestroySprite((*gfx).blueLightSprite);
+fn DestroyRematchBlueLightSprite() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    DestroySprite(crate::gl!(gfx.blueLightSprite).r());
 }
-pub(crate) unsafe fn SpriteCB_BlinkingBlueLight(sprite: *mut Sprite) {
-    (*sprite).data[0] += 1;
-    if (*sprite).data[0] > 8 {
-        (*sprite).data[0] = 0;
-        (*sprite).set_invisible((*sprite).invisible() ^ 1);
+pub(crate) fn SpriteCB_BlinkingBlueLight(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[0] += 1);
+    if crate::gl!(sprite.data[0]) > 8 {
+        crate::gl!(sprite.data[0] = 0);
+        crate::gl!(sprite.set_invisible(crate::gl!(sprite.invisible()) ^ 1));
     }
 }
-unsafe fn AddOptionDescriptionWindow() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    (*gfx).optionDescWindowId = AddWindow((&raw const *sOptionDescWindowTemplate).cast_mut());
-    PutWindowTilemap((*gfx).optionDescWindowId as u8);
-    FillWindowPixelBuffer((*gfx).optionDescWindowId as u8, 102);
-    CopyWindowToVram((*gfx).optionDescWindowId as u8, COPYWIN_FULL);
+fn AddOptionDescriptionWindow() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    crate::gl!(gfx.optionDescWindowId = AddWindow(&*sOptionDescWindowTemplate));
+    PutWindowTilemap(crate::gl!(gfx.optionDescWindowId) as u8);
+    FillWindowPixelBuffer(crate::gl!(gfx.optionDescWindowId) as u8, 102);
+    CopyWindowToVram(crate::gl!(gfx.optionDescWindowId) as u8, COPYWIN_FULL);
 }
-unsafe fn PrintCurrentOptionDescription() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
+fn PrintCurrentOptionDescription() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
     let menuItem: i32 = GetCurrentMenuItemId();
-    let desc: *mut u8 = sPageDescriptions[menuItem];
+    let desc: crate::global::Loan<'_, u8> = sPageDescriptions[menuItem];
     let width: u32 = GetStringWidth(FONT_NORMAL, desc, -1) as u32;
-    FillWindowPixelBuffer((*gfx).optionDescWindowId as u8, 102);
+    FillWindowPixelBuffer(crate::gl!(gfx.optionDescWindowId) as u8, 102);
     AddTextPrinterParameterized3(
-        (*gfx).optionDescWindowId as u8,
+        crate::gl!(gfx.optionDescWindowId) as u8,
         FONT_NORMAL,
         ((192 - width) / 2) as u8,
         1,
-        sOptionDescTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sOptionDescTextColors),
         0,
         desc,
     );
 }
-unsafe fn PrintNoRibbonWinners() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    let s: *mut u8 = (*(&raw const crate::data::strings::gText_NoRibbonWinners)
-        .cast::<CArray<u8, 0>>())
-    .as_ptr()
-    .cast_mut();
+fn PrintNoRibbonWinners() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    let s: crate::global::Loan<'_, u8> =
+        { crate::global::Link::<u8>::table(&crate::data::strings::gText_NoRibbonWinners) };
     let width: u32 = GetStringWidth(FONT_NORMAL, s, -1) as u32;
-    FillWindowPixelBuffer((*gfx).optionDescWindowId as u8, 102);
+    FillWindowPixelBuffer(crate::gl!(gfx.optionDescWindowId) as u8, 102);
     AddTextPrinterParameterized3(
-        (*gfx).optionDescWindowId as u8,
+        crate::gl!(gfx.optionDescWindowId) as u8,
         FONT_NORMAL,
         ((192 - width) / 2) as u8,
         1,
-        sOptionDescTextColors2.as_ptr().cast_mut(),
+        crate::global::Link::first(&sOptionDescTextColors2),
         0,
         s,
     );
 }
-pub(crate) unsafe fn IsDma3ManagerBusyWithBgCopy_() -> u32 {
+pub(crate) fn IsDma3ManagerBusyWithBgCopy_() -> u32 {
     IsDma3ManagerBusyWithBgCopy() as u32
 }
-unsafe fn CreateMovingBgDotsTask() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    (*gfx).bg3ScrollTaskId = CreateTask(Some(Task_MoveBgDots), 2);
+fn CreateMovingBgDotsTask() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    crate::gl!(gfx.bg3ScrollTaskId = CreateTask(Some(Task_MoveBgDots), 2));
 }
-unsafe fn DestroyMovingDotsBgTask() {
-    let gfx: *mut Pokenav_MenuGfx =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX) as *mut Pokenav_MenuGfx;
-    DestroyTask((*gfx).bg3ScrollTaskId);
+fn DestroyMovingDotsBgTask() {
+    let gfx: &crate::global::Global<Pokenav_MenuGfx> =
+        crate::global::Link::<Pokenav_MenuGfx>::substruct(POKENAV_SUBSTRUCT_MENU_GFX).r();
+    DestroyTask(crate::gl!(gfx.bg3ScrollTaskId));
 }
-pub(crate) unsafe fn Task_MoveBgDots(taskId: u8) {
+pub(crate) fn Task_MoveBgDots(taskId: u8) {
     ChangeBgX(3, 0x80, BG_COORD_ADD);
 }
-unsafe fn CreateBgDotPurplePalTask() {
+fn CreateBgDotPurplePalTask() {
     let taskId: u8 = CreateTask(Some(Task_UpdateBgDotsPalette), 3);
     SetWordTaskArg(
         taskId,
@@ -1204,10 +1200,10 @@ unsafe fn CreateBgDotPurplePalTask() {
         sPokenavBgDotsPal.as_ptr().cast_mut().at(7) as usize as u32,
     );
 }
-unsafe fn ChangeBgDotsColorToPurple() {
-    CopyPaletteIntoBufferUnfaded(sPokenavBgDotsPal.as_ptr().cast_mut().at(7), 49, 4);
+fn ChangeBgDotsColorToPurple() {
+    CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&*sPokenavBgDotsPal).at(7), 49, 4);
 }
-unsafe fn CreateBgDotLightBluePalTask() {
+fn CreateBgDotLightBluePalTask() {
     let taskId: u8 = CreateTask(Some(Task_UpdateBgDotsPalette), 3);
     SetWordTaskArg(
         taskId,
@@ -1220,14 +1216,21 @@ unsafe fn CreateBgDotLightBluePalTask() {
         sPokenavBgDotsPal.as_ptr().cast_mut().at(1) as usize as u32,
     );
 }
-unsafe fn IsTaskActive_UpdateBgDotsPalette() -> u32 {
+fn IsTaskActive_UpdateBgDotsPalette() -> u32 {
     FuncIsActiveTask(Some(Task_UpdateBgDotsPalette)) as u32
 }
-pub(crate) unsafe fn Task_UpdateBgDotsPalette(taskId: u8) {
+pub(crate) fn Task_UpdateBgDotsPalette(taskId: u8) {
     let mut sp8: CArray<u16, 2> = zeroed();
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let pal1: *mut u16 = GetWordTaskArg(taskId, 1) as usize as *mut u16;
-    let pal2: *mut u16 = GetWordTaskArg(taskId, 3) as usize as *mut u16;
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let pal1: crate::global::Loan<'_, u16> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(GetWordTaskArg(taskId, 1) as usize as *mut u16)
+    };
+    let pal2: crate::global::Loan<'_, u16> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(GetWordTaskArg(taskId, 3) as usize as *mut u16)
+    };
     PokenavCopyPalette(
         pal1,
         pal2,
@@ -1237,20 +1240,20 @@ pub(crate) unsafe fn Task_UpdateBgDotsPalette(taskId: u8) {
             *data += 1;
             *data
         }) as i32,
-        sp8.as_mut_ptr(),
+        crate::global::Loan::items(&mut sp8),
     );
-    LoadPalette(sp8.as_mut_ptr() as *mut c_void, 49, 4);
+    LoadPalette(crate::global::Loan::items(&mut sp8).cast(), 49, 4);
     if *data == 12 {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn VBlankCB_PokenavMainMenu() {
+pub(crate) fn VBlankCB_PokenavMainMenu() {
     TransferPlttBuffer();
     LoadOam();
     ProcessSpriteCopyRequests();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-unsafe fn SetupPokenavMenuScanlineEffects() {
+fn SetupPokenavMenuScanlineEffects() {
     SetGpuReg(REG_OFFSET_BLDCNT, 144);
     SetGpuReg(REG_OFFSET_BLDY, 0);
     SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
@@ -1263,22 +1266,23 @@ unsafe fn SetupPokenavMenuScanlineEffects() {
     SetVBlankCallback_(Some(VBlankCB_PokenavMainMenu));
     CreateTask(Some(Task_CurrentMenuOptionGlow), 3);
 }
-unsafe fn DestroyMenuOptionGlowTask() {
+fn DestroyMenuOptionGlowTask() {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
     ScanlineEffect_Stop();
     DestroyTask(FindTaskIdByFunc(Some(Task_CurrentMenuOptionGlow)));
     SetPokenavVBlankCallback();
 }
-unsafe fn ResetBldCnt() {
+fn ResetBldCnt() {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
-unsafe fn InitMenuOptionGlow() {
+fn InitMenuOptionGlow() {
     SetMenuOptionGlow();
     SetGpuReg(REG_OFFSET_BLDCNT, 144);
 }
-pub(crate) unsafe fn Task_CurrentMenuOptionGlow(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_CurrentMenuOptionGlow(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data += 1;
     if *data > 0 {
         *data = 0;
@@ -1286,12 +1290,12 @@ pub(crate) unsafe fn Task_CurrentMenuOptionGlow(taskId: u8) {
         *data.at(1) &= 0x7F;
         SetGpuReg(
             REG_OFFSET_BLDY,
-            ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[*data.at(1)] >> 5)
+            ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[*data.at(1)] >> 5)
                 as u16,
         );
     }
 }
-unsafe fn SetMenuOptionGlow() {
+fn SetMenuOptionGlow() {
     let menuType: i32 = GetPokenavMenuType();
     let cursorPos: i32 = GetPokenavCursorPos();
     let r4: i32 = sPokenavMenuOptionLabelGfx[menuType].deltaY as i32 * cursorPos
@@ -1300,14 +1304,11 @@ unsafe fn SetMenuOptionGlow() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[0]
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0][0]))
+                    .cast(),
                 0x10000a0,
             );
         }
@@ -1315,14 +1316,11 @@ unsafe fn SetMenuOptionGlow() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[1]
-                    .as_mut_ptr() as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[1][0]))
+                    .cast(),
                 0x10000a0,
             );
         }
@@ -1330,12 +1328,11 @@ unsafe fn SetMenuOptionGlow() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 29424);
+            crate::store!(tmp, 29424);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-                    .cast::<CArray<CArray<u16, 960>, 2>>()
-                    .cast_mut())[0][r4] as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0][r4]))
+                    .cast(),
                 0x1000010,
             );
         }
@@ -1343,17 +1340,16 @@ unsafe fn SetMenuOptionGlow() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 29424);
+            crate::store!(tmp, 29424);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-                    .cast::<CArray<CArray<u16, 960>, 2>>()
-                    .cast_mut())[1][r4] as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[1][r4]))
+                    .cast(),
                 0x1000010,
             );
         }
     }
 }
-pub unsafe fn ResetBldCnt_() {
+pub fn ResetBldCnt_() {
     ResetBldCnt();
 }

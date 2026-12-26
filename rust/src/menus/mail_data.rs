@@ -2,6 +2,7 @@ use crate::ffi::{
     GetBoxMonData2, GetMonData2, MON_DATA_HELD_ITEM, MON_DATA_MAIL, MON_DATA_PERSONALITY,
     MON_DATA_SPECIES, PARTY_SIZE, SetMonData,
 };
+use crate::pokemon_icon::GetUnownLetterByPersonality;
 
 /// `sizeof(struct Mail)`
 const MAIL_SIZE: usize = 36;
@@ -38,107 +39,111 @@ const SAVE2_PLAYER_NAME_OFFSET: usize = 0x00;
 /// `offsetof(struct SaveBlock2, playerTrainerId)`
 const SAVE2_TRAINER_ID_OFFSET: usize = 0x0a;
 
-/// `GetUnownLetterByPersonality` with this module's view of its types.
-#[inline]
-unsafe fn GetUnownLetterByPersonality(a0: u32) -> u16 {
-    crate::pokemon_icon::GetUnownLetterByPersonality(a0)
-}
 /// `PadNameString` with this module's view of its types.
 #[inline]
-unsafe fn PadNameString(a0: *mut u8, a1: u8) {
-    unsafe {
+fn PadNameString(a0: crate::global::Loan<'_, u8>, a1: u8) {
+    {
         crate::international_string_util::PadNameString(a0 as _, a1);
     }
 }
 
 /// `&gSaveBlock1Ptr->mail[index]`
 #[inline]
-unsafe fn mail_slot(index: usize) -> *mut u8 {
-    unsafe {
-        (*(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;).cast_const())
-            .cast::<*mut u8>()
-            .cast_mut())
-        .add(SAVE1_MAIL_OFFSET + index * MAIL_SIZE)
+fn mail_slot(index: usize) -> crate::global::Link<u8> {
+    {
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
+                .cast::<crate::global::Link<u8>>()
+                .cast_mut())
+            .add(SAVE1_MAIL_OFFSET + index * MAIL_SIZE)
+        }
     }
 }
 
 #[inline]
-unsafe fn mail_item_id(mail: *mut u8) -> u16 {
-    unsafe { mail.add(MAIL_ITEM_ID_OFFSET).cast::<u16>().read() }
+fn mail_item_id(mail: crate::global::Loan<'_, u8>) -> u16 {
+    mail.add(MAIL_ITEM_ID_OFFSET).cast::<u16>().read()
 }
 
 #[inline]
-unsafe fn set_mail_item_id(mail: *mut u8, item_id: u16) {
-    unsafe { mail.add(MAIL_ITEM_ID_OFFSET).cast::<u16>().write(item_id) };
+fn set_mail_item_id(mail: crate::global::Loan<'_, u8>, item_id: u16) {
+    mail.add(MAIL_ITEM_ID_OFFSET).cast::<u16>().write(item_id);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearMail(mail: *mut u8) {
+pub fn ClearMail(mail: crate::global::Loan<'_, u8>) {
     let mut i = 0usize;
     while i < MAIL_WORDS_COUNT {
-        unsafe {
-            mail.add(MAIL_WORDS_OFFSET + i * 2)
-                .cast::<u16>()
-                .write(EC_EMPTY_WORD)
-        };
+        mail.add(MAIL_WORDS_OFFSET + i * 2)
+            .cast::<u16>()
+            .write(EC_EMPTY_WORD);
         i += 1;
     }
 
     let mut i = 0usize;
     while i < PLAYER_NAME_LENGTH + 1 {
-        unsafe { mail.add(MAIL_PLAYER_NAME_OFFSET + i).write(EOS) };
+        {
+            *mail.at(MAIL_PLAYER_NAME_OFFSET + i) = EOS
+        };
         i += 1;
     }
 
     let mut i = 0usize;
     while i < TRAINER_ID_LENGTH {
-        unsafe { mail.add(MAIL_TRAINER_ID_OFFSET + i).write(0) };
+        {
+            *mail.at(MAIL_TRAINER_ID_OFFSET + i) = 0
+        };
         i += 1;
     }
 
-    unsafe {
-        mail.add(MAIL_SPECIES_OFFSET)
-            .cast::<u16>()
-            .write(SPECIES_BULBASAUR)
+    mail.add(MAIL_SPECIES_OFFSET)
+        .cast::<u16>()
+        .write(SPECIES_BULBASAUR);
+    {
+        set_mail_item_id(mail, ITEM_NONE)
     };
-    unsafe { set_mail_item_id(mail, ITEM_NONE) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearAllMail() {
+pub fn ClearAllMail() {
     let mut i = 0usize;
     while i < MAIL_COUNT {
-        unsafe { ClearMail(mail_slot(i)) };
+        {
+            ClearMail(mail_slot(i))
+        };
         i += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ItemIsMail(item_id: u16) -> u8 {
+pub fn ItemIsMail(item_id: u16) -> u8 {
     u8::from((FIRST_MAIL_ITEM..=LAST_MAIL_ITEM).contains(&item_id))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MonHasMail(mon: *mut u8) -> u8 {
-    let held_item = unsafe { GetMonData2(mon, MON_DATA_HELD_ITEM) } as u16;
-    let has_mail = unsafe { ItemIsMail(held_item) } != 0
-        && unsafe { GetMonData2(mon, MON_DATA_MAIL) } != u32::from(MAIL_NONE);
+pub fn MonHasMail(mon: crate::global::Loan<'_, u8>) -> u8 {
+    let held_item = { GetMonData2(mon.ptr(), MON_DATA_HELD_ITEM) } as u16;
+    let has_mail = { ItemIsMail(held_item) } != 0 && { GetMonData2(mon.ptr(), MON_DATA_MAIL) }
+        != u32::from(MAIL_NONE);
     u8::from(has_mail)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SpeciesToMailSpecies(species: u16, personality: u32) -> u16 {
+pub fn SpeciesToMailSpecies(species: u16, personality: u32) -> u16 {
     if species == SPECIES_UNOWN {
-        unsafe { GetUnownLetterByPersonality(personality) }.wrapping_add(UNOWN_OFFSET)
+        { GetUnownLetterByPersonality(personality) }.wrapping_add(UNOWN_OFFSET)
     } else {
         species
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MailSpeciesToSpecies(mail_species: u16, buffer: *mut u16) -> u16 {
+pub fn MailSpeciesToSpecies(mail_species: u16, mut buffer: crate::global::Loan<'_, u16>) -> u16 {
     if mail_species >= UNOWN_OFFSET && mail_species < UNOWN_OFFSET + NUM_UNOWN_FORMS {
-        unsafe { buffer.write(mail_species - UNOWN_OFFSET) };
+        {
+            *buffer = mail_species - UNOWN_OFFSET
+        };
         SPECIES_UNOWN
     } else {
         mail_species
@@ -146,73 +151,84 @@ pub unsafe fn MailSpeciesToSpecies(mail_species: u16, buffer: *mut u16) -> u16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GiveMailToMonByItemId(mon: *mut u8, item_id: u16) -> u8 {
+pub fn GiveMailToMonByItemId(mon: crate::global::Loan<'_, u8>, item_id: u16) -> u8 {
     let held_item = [item_id as u8, (item_id >> 8) as u8];
 
     // Only the first PARTY_SIZE slots are handed out here; the rest of the
     // mailbox is reserved for TakeMailFromMonAndSave.
     let mut id = 0usize;
     while id < PARTY_SIZE {
-        let mail = unsafe { mail_slot(id) };
-        if unsafe { mail_item_id(mail) } != ITEM_NONE {
+        let mail = { mail_slot(id) };
+        if { mail_item_id(mail) } != ITEM_NONE {
             id += 1;
             continue;
         }
 
         let mut i = 0usize;
         while i < MAIL_WORDS_COUNT {
-            unsafe {
-                mail.add(MAIL_WORDS_OFFSET + i * 2)
-                    .cast::<u16>()
-                    .write(EC_EMPTY_WORD)
-            };
+            mail.add(MAIL_WORDS_OFFSET + i * 2)
+                .cast::<u16>()
+                .write(EC_EMPTY_WORD);
             i += 1;
         }
 
         let mut i = 0usize;
         while i < PLAYER_NAME_LENGTH {
-            let character = unsafe {
-                (*(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-                    .cast::<*mut u8>()
-                    .cast_mut())
-                .add(SAVE2_PLAYER_NAME_OFFSET + i)
-                .read()
+            let character = {
+                crate::global::Loan::to(crate::save_blocks::save2())
+                    .cast::<u8>()
+                    .add(SAVE2_PLAYER_NAME_OFFSET + i)
+                    .read()
             };
-            unsafe { mail.add(MAIL_PLAYER_NAME_OFFSET + i).write(character) };
+            {
+                *mail.at(MAIL_PLAYER_NAME_OFFSET + i) = character
+            };
             i += 1;
         }
-        unsafe {
-            mail.add(MAIL_PLAYER_NAME_OFFSET + PLAYER_NAME_LENGTH)
-                .write(EOS)
+        {
+            *mail.at(MAIL_PLAYER_NAME_OFFSET + PLAYER_NAME_LENGTH) = EOS
         };
-        unsafe { PadNameString(mail.add(MAIL_PLAYER_NAME_OFFSET), CHAR_SPACE) };
+        {
+            PadNameString(mail.at(MAIL_PLAYER_NAME_OFFSET), CHAR_SPACE)
+        };
 
         let mut i = 0usize;
         while i < TRAINER_ID_LENGTH {
-            let byte = unsafe {
-                (*(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-                    .cast::<*mut u8>()
-                    .cast_mut())
-                .add(SAVE2_TRAINER_ID_OFFSET + i)
-                .read()
+            let byte = {
+                crate::global::Loan::to(crate::save_blocks::save2())
+                    .cast::<u8>()
+                    .add(SAVE2_TRAINER_ID_OFFSET + i)
+                    .read()
             };
-            unsafe { mail.add(MAIL_TRAINER_ID_OFFSET + i).write(byte) };
+            {
+                *mail.at(MAIL_TRAINER_ID_OFFSET + i) = byte
+            };
             i += 1;
         }
 
         // `&mon->box` is the Pokemon pointer itself; box data starts at byte 0.
-        let species = unsafe { GetBoxMonData2(mon, MON_DATA_SPECIES) } as u16;
-        let personality = unsafe { GetBoxMonData2(mon, MON_DATA_PERSONALITY) };
-        unsafe {
-            mail.add(MAIL_SPECIES_OFFSET)
-                .cast::<u16>()
-                .write(SpeciesToMailSpecies(species, personality))
+        let species = { GetBoxMonData2(mon.ptr(), MON_DATA_SPECIES) } as u16;
+        let personality = { GetBoxMonData2(mon.ptr(), MON_DATA_PERSONALITY) };
+        mail.add(MAIL_SPECIES_OFFSET)
+            .cast::<u16>()
+            .write(SpeciesToMailSpecies(species, personality));
+        {
+            set_mail_item_id(mail, item_id)
         };
-        unsafe { set_mail_item_id(mail, item_id) };
 
         let mail_id = id as u8;
-        unsafe { SetMonData(mon, MON_DATA_MAIL, (&raw const mail_id).cast()) };
-        unsafe { SetMonData(mon, MON_DATA_HELD_ITEM, held_item.as_ptr().cast()) };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const mail_id).cast())
+            }
+        };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
+            }
+        };
         return mail_id;
     }
 
@@ -220,68 +236,114 @@ pub unsafe fn GiveMailToMonByItemId(mon: *mut u8, item_id: u16) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GiveMailToMon(mon: *mut u8, mail: *mut u8) -> u8 {
-    let item_id = unsafe { mail_item_id(mail) };
-    let mail_id = unsafe { GiveMailToMonByItemId(mon, item_id) };
+pub fn GiveMailToMon(mon: crate::global::Loan<'_, u8>, mail: crate::global::Loan<'_, u8>) -> u8 {
+    let item_id = { mail_item_id(mail) };
+    let mail_id = { GiveMailToMonByItemId(mon, item_id) };
 
     if mail_id == MAIL_NONE {
         return MAIL_NONE;
     }
 
-    unsafe {
-        core::ptr::copy_nonoverlapping(mail.cast_const(), mail_slot(mail_id as usize), MAIL_SIZE)
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(
+                mail.ptr().cast_const(),
+                (mail_slot(mail_id as usize)).ptr(),
+                MAIL_SIZE,
+            )
+        }
     };
-    unsafe { SetMonData(mon, MON_DATA_MAIL, (&raw const mail_id).cast()) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const mail_id).cast())
+        }
+    };
 
     let held_item = [item_id as u8, (item_id >> 8) as u8];
-    unsafe { SetMonData(mon, MON_DATA_HELD_ITEM, held_item.as_ptr().cast()) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
+        }
+    };
 
     mail_id
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TakeMailFromMon(mon: *mut u8) {
-    if unsafe { MonHasMail(mon) } == 0 {
+pub fn TakeMailFromMon(mon: crate::global::Loan<'_, u8>) {
+    if { MonHasMail(mon) } == 0 {
         return;
     }
 
-    let mail_id = unsafe { GetMonData2(mon, MON_DATA_MAIL) } as u8;
-    unsafe { set_mail_item_id(mail_slot(mail_id as usize), ITEM_NONE) };
+    let mail_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as u8;
+    {
+        set_mail_item_id(mail_slot(mail_id as usize), ITEM_NONE)
+    };
 
     let none = MAIL_NONE;
     let held_item = [ITEM_NONE as u8, (ITEM_NONE << 8) as u8];
-    unsafe { SetMonData(mon, MON_DATA_MAIL, (&raw const none).cast()) };
-    unsafe { SetMonData(mon, MON_DATA_HELD_ITEM, held_item.as_ptr().cast()) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const none).cast())
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearMailItemId(mail_id: u8) {
-    unsafe { set_mail_item_id(mail_slot(mail_id as usize), ITEM_NONE) };
+pub fn ClearMailItemId(mail_id: u8) {
+    {
+        set_mail_item_id(mail_slot(mail_id as usize), ITEM_NONE)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TakeMailFromMonAndSave(mon: *mut u8) -> u8 {
+pub fn TakeMailFromMonAndSave(mon: crate::global::Loan<'_, u8>) -> u8 {
     let new_held_item = [ITEM_NONE as u8, (ITEM_NONE << 8) as u8];
     let new_mail_id = MAIL_NONE;
 
     // Slots below PARTY_SIZE belong to held mail; storage starts after them.
     let mut i = PARTY_SIZE;
     while i < MAIL_COUNT {
-        let destination = unsafe { mail_slot(i) };
-        if unsafe { mail_item_id(destination) } == ITEM_NONE {
-            let source_id = unsafe { GetMonData2(mon, MON_DATA_MAIL) } as usize;
-            unsafe {
-                core::ptr::copy_nonoverlapping(
-                    mail_slot(source_id).cast_const(),
-                    destination,
-                    MAIL_SIZE,
-                )
+        let destination = { mail_slot(i) };
+        if { mail_item_id(destination) } == ITEM_NONE {
+            let source_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as usize;
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    core::ptr::copy_nonoverlapping(
+                        mail_slot(source_id).ptr().cast_const(),
+                        destination.ptr(),
+                        MAIL_SIZE,
+                    )
+                }
             };
             // The original re-reads MON_DATA_MAIL here rather than caching it.
-            let source_id = unsafe { GetMonData2(mon, MON_DATA_MAIL) } as usize;
-            unsafe { set_mail_item_id(mail_slot(source_id), ITEM_NONE) };
-            unsafe { SetMonData(mon, MON_DATA_MAIL, (&raw const new_mail_id).cast()) };
-            unsafe { SetMonData(mon, MON_DATA_HELD_ITEM, new_held_item.as_ptr().cast()) };
+            let source_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as usize;
+            {
+                set_mail_item_id(mail_slot(source_id), ITEM_NONE)
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const new_mail_id).cast())
+                }
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, new_held_item.as_ptr().cast())
+                }
+            };
             return i as u8;
         }
         i += 1;
@@ -326,14 +388,20 @@ mod tests {
         for letter in 0..NUM_UNOWN_FORMS {
             let mail_species = UNOWN_OFFSET + letter;
             let mut buffer = 0u16;
-            let species = unsafe { MailSpeciesToSpecies(mail_species, &raw mut buffer) };
+            let species =
+                { MailSpeciesToSpecies(mail_species, crate::global::Loan::of(&mut buffer)) };
             assert_eq!(species, SPECIES_UNOWN);
             assert_eq!(buffer, letter);
         }
 
         let mut buffer = 0xffffu16;
         assert_eq!(
-            unsafe { MailSpeciesToSpecies(UNOWN_OFFSET + NUM_UNOWN_FORMS, &raw mut buffer) },
+            {
+                MailSpeciesToSpecies(
+                    UNOWN_OFFSET + NUM_UNOWN_FORMS,
+                    crate::global::Loan::of(&mut buffer),
+                )
+            },
             UNOWN_OFFSET + NUM_UNOWN_FORMS
         );
         assert_eq!(buffer, 0xffff);

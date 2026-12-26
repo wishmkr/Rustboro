@@ -20,6 +20,7 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_anim::{
@@ -39,10 +40,13 @@ use crate::battle_main::{
 use crate::battle_main::{
     gBattleMonForms, gBattlerPositions, gBattlerSpriteIds, gDisplayedStringBattle,
 };
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     CopyBgTilemapBufferToVram, ResetBgsAndClearDma3BusyFlags, SetBgAttribute, ShowBg,
     WriteSequenceToBgTilemapBuffer,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -54,13 +58,14 @@ use crate::contest_link::{
     Task_LinkContest_CommunicateMonIdxs, Task_LinkContest_CommunicateMoveSelections,
 };
 use crate::contest_util::GetContestRand;
+use crate::dma3_manager::RequestDma3Fill;
 use crate::event_data::FlagGet;
 use crate::gpu_regs::{GetGpuReg, SetGpuReg, SetGpuRegBits};
 use crate::link::{GetMultiplayerId, IsLinkTaskFinished, SetLinkStandbyCallback};
 use crate::link_rfu_3::{
     CreateWirelessStatusIndicatorSprite, LoadWirelessStatusIndicatorSpriteGfx,
 };
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
+use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::{gMPlayInfo_SE1, m4aMPlayImmInit, m4aMPlayPitchControl};
 use crate::menu::GetPlayerTextSpeedDelay;
 use crate::new_game::gEnableContestDebugging;
@@ -78,6 +83,14 @@ use crate::random::Random;
 use crate::scanline_effect::{ScanlineEffect_Clear, ScanlineEffect_InitHBlankDmaTransfer};
 use crate::script::{ScriptContext_Enable, UnlockPlayerFieldControls};
 use crate::sound::{PlayFanfare, PlaySE, PlaySE12WithPanning};
+use crate::sprite::AnimateSprite;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::DestroySpriteAndFreeResources;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AllocOamMatrix, AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, IndexOfSpritePaletteTag,
@@ -87,6 +100,7 @@ use crate::string_util::{ConvertInternationalString, StringGet_Nickname, StripEx
 use crate::string_util::{gStringVar1, gStringVar2, gStringVar3, gStringVar4};
 use crate::task::{DestroyTask, ResetTasks, RunTasks};
 use crate::task::{task_get, task_set, task_set_func};
+use crate::text::AddTextPrinter;
 use crate::text::{DeactivateAllTextPrinters, IsTextPrinterActive, RunTextPrinters};
 use crate::tv::{
     BravoTrainerPokemonProfile_BeforeInterview1, ContestLiveUpdates_Init,
@@ -96,217 +110,167 @@ use crate::tv::{
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::util::{BlendPalette, CopySpriteTiles};
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AnimateSprite` with this module's view of its types.
-#[inline]
-unsafe fn AnimateSprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::AnimateSprite(a0 as _);
-    }
-}
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
 }
 /// `CreateInvisibleSpriteWithCallback` with this module's view of its types.
 #[inline]
-fn CreateInvisibleSpriteWithCallback(a0: Option<unsafe fn(*mut Sprite)>) -> u8 {
-    unsafe { crate::util::CreateInvisibleSpriteWithCallback(core::mem::transmute(a0)) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CreateInvisibleSpriteWithCallback(a0: Option<fn(crate::global::Ref<Sprite>)>) -> u8 {
+    crate::util::CreateInvisibleSpriteWithCallback(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `DestroySpriteAndFreeResources` with this module's view of its types.
-#[inline]
-unsafe fn DestroySpriteAndFreeResources(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySpriteAndFreeResources(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
-    }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
+fn GetStringRightAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `HandleLoadSpecialPokePic_2` with this module's view of its types.
 #[inline]
-fn HandleLoadSpecialPokePic_2(a0: *mut CompressedSpriteSheet, a1: *mut c_void, a2: i32, a3: u32) {
-    unsafe {
-        crate::decompress::HandleLoadSpecialPokePic_2(a0 as _, a1 as _, a2, a3);
-    }
+fn HandleLoadSpecialPokePic_2(
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+    a3: u32,
+) {
+    crate::decompress::HandleLoadSpecialPokePic_2(
+        crate::global::View::of_cell(a0).cast(),
+        a1,
+        a2,
+        a3,
+    );
 }
 /// `HandleLoadSpecialPokePic_DontHandleDeoxys` with this module's view of its types.
 #[inline]
 fn HandleLoadSpecialPokePic_DontHandleDeoxys(
-    a0: *mut CompressedSpriteSheet,
-    a1: *mut c_void,
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
     a2: i32,
     a3: u32,
 ) {
-    unsafe {
-        crate::decompress::HandleLoadSpecialPokePic_DontHandleDeoxys(a0 as _, a1 as _, a2, a3);
-    }
+    crate::decompress::HandleLoadSpecialPokePic_DontHandleDeoxys(
+        crate::global::View::of_cell(a0).cast(),
+        a1,
+        a2,
+        a3,
+    );
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressVram` with this module's view of its types.
 #[inline]
-fn LZDecompressVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressVram(a0 as _, a1 as _);
-    }
+fn LZDecompressVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressVram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `RequestDma3Copy` with this module's view of its types.
 #[inline]
-fn RequestDma3Copy(a0: *mut c_void, a1: *mut c_void, a2: u16, a3: u8) -> i16 {
-    unsafe { crate::dma3_manager::RequestDma3Copy(a0 as _, a1 as _, a2, a3) }
-}
-/// `RequestDma3Fill` with this module's view of its types.
-#[inline]
-unsafe fn RequestDma3Fill(a0: i32, a1: *mut c_void, a2: u16, a3: u8) -> i16 {
-    unsafe { crate::dma3_manager::RequestDma3Fill(a0, a1 as _, a2, a3) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn RequestDma3Copy(
+    a0: crate::global::Link<u8>,
+    a1: crate::global::Link<u8>,
+    a2: u16,
+    a3: u8,
+) -> i16 {
+    crate::dma3_manager::RequestDma3Copy(a0.rom(), a1, a2, a3)
 }
 /// `SetSubspriteTables` with this module's view of its types.
 #[inline]
-unsafe fn SetSubspriteTables(a0: *mut Sprite, a1: *mut SubspriteTable) {
-    unsafe {
-        crate::sprite::SetSubspriteTables(a0 as _, a1 as _);
+fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<SubspriteTable>) {
+    {
+        crate::sprite::SetSubspriteTables(a0, a1.rom());
     }
 }
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *mut u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::Loan<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sContestant: usize = 0;
@@ -421,7 +385,7 @@ const WIN_MOVE0: u8 = 5;
 const WIN_MOVE_DESCRIPTION: u8 = 10;
 const WIN_SLASH: u32 = 9;
 
-static gContestEffectDescriptionPointers: Table<CArray<*mut u8, 48>> =
+pub(crate) static gContestEffectDescriptionPointers: Table<CArray<crate::global::Link<u8>, 48>> =
     Table((&raw const crate::data::contest::gContestEffectDescriptionPointers).cast());
 static gContestOpponents: Table<CArray<ContestPokemon, 96>> =
     Table((&raw const crate::data::contest::gContestOpponents).cast());
@@ -429,21 +393,21 @@ static gDefaultContestWinners: Table<CArray<ContestWinner, 8>> =
     Table((&raw const crate::data::contest::gDefaultContestWinners).cast());
 static gPostgameContestOpponentFilter: Table<CArray<u8, 96>> =
     Table((&raw const crate::data::contest::gPostgameContestOpponentFilter).cast());
-static sAppealResultTexts: Table<CArray<*mut u8, 62>> =
+static sAppealResultTexts: Table<CArray<crate::global::Link<u8>, 62>> =
     Table((&raw const crate::data::contest::sAppealResultTexts).cast());
 static sContestBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::contest::sContestBgTemplates).cast());
-static sContestConditions: Table<CArray<*mut u8, 5>> =
+static sContestConditions: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::contest::sContestConditions).cast());
 static sContestExcitementTable: Table<CArray<CArray<i8, 5>, 5>> =
     Table((&raw const crate::data::contest::sContestExcitementTable).cast());
 static sContestWindowTemplates: Table<CArray<WindowTemplate, 12>> =
     Table((&raw const crate::data::contest::sContestWindowTemplates).cast());
-static sInvalidContestMoveNames: Table<CArray<*mut u8, 6>> =
+static sInvalidContestMoveNames: Table<CArray<crate::global::Link<u8>, 6>> =
     Table((&raw const crate::data::contest::sInvalidContestMoveNames).cast());
 static sNextTurnSpriteYPositions: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::contest::sNextTurnSpriteYPositions).cast());
-static sRoundResultTexts: Table<CArray<*mut u8, 32>> =
+static sRoundResultTexts: Table<CArray<crate::global::Link<u8>, 32>> =
     Table((&raw const crate::data::contest::sRoundResultTexts).cast());
 static sSliderHeartYPositions: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::contest::sSliderHeartYPositions).cast());
@@ -486,27 +450,27 @@ static sText_Pal: Table<CArray<u16, 16>> =
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMons: crate::global::Global<CArray<ContestPokemon, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMonRound1Points: crate::global::Global<Aligned<CArray<i16, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMonTotalPoints: crate::global::Global<Aligned<CArray<i16, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMonAppealPointTotals: crate::global::Global<Aligned<CArray<i16, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMonRound2Points: crate::global::Global<Aligned<CArray<i16, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestFinalStandings: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMonPartyIndex: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -514,7 +478,7 @@ pub static gContestPlayerMonIndex: crate::global::Global<u8> = crate::global::Gl
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestantTurnOrder: crate::global::Global<Aligned<CArray<u8, 4>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gLinkContestFlags: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -530,13 +494,12 @@ pub static gNumLinkContestPlayers: crate::global::Global<u8> = crate::global::Gl
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gHighestRibbonRank: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gContestResources: crate::global::Global<*mut ContestResources> =
-    crate::global::Global::new(null_mut());
+pub static gContestResources: crate::global::Slot<ContestResources> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sContestBgCopyFlags: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gCurContestWinner: crate::global::Global<ContestWinner> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gCurContestWinnerIsForArtist: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -544,33 +507,15 @@ pub static gCurContestWinnerSaveIdx: crate::global::Global<u8> = crate::global::
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gContestRngValue: crate::global::Global<u32> = crate::global::Global::new(0);
 
-/// `AddTextPrinter` with this module's view of its types.
-#[inline]
-fn AddTextPrinter(
-    a0: *mut TextPrinterTemplate,
-    a1: u8,
-    a2: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
-) -> u16 {
-    unsafe { crate::text::AddTextPrinter(a0 as _, a1, core::mem::transmute(a2)) }
-}
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
 pub(crate) fn TaskDummy1(taskId: u8) {}
@@ -578,7 +523,7 @@ pub(crate) fn TaskDummy1(taskId: u8) {}
 pub fn ResetLinkContestBoolean() {
     gLinkContestFlags.set(0);
 }
-unsafe fn SetupContestGpuRegs() {
+fn SetupContestGpuRegs() {
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP);
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
@@ -599,33 +544,27 @@ unsafe fn SetupContestGpuRegs() {
     gBattle_WIN1H.set(0);
     gBattle_WIN1V.set(0);
 }
-pub unsafe fn LoadContestBgAfterMoveAnim() {
+pub fn LoadContestBgAfterMoveAnim() {
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gContestInterfaceGfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        VRAM as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gContestInterfaceGfx),
+        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gContestAudienceGfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x6002000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gContestAudienceGfx),
+        crate::global::Link::<u8>::vram(0x6002000),
     );
     CopyToBgTilemapBuffer(
         3,
-        (*(&raw const crate::data::graphics::gContestAudienceTilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u32>::table(&crate::data::graphics::gContestAudienceTilemap)
+                .cast()
+        },
         0,
         0,
     );
     CopyBgTilemapBufferToVram(3);
     LoadCompressedPalette(
-        (*(&raw const crate::data::graphics::gContestInterfaceAudiencePalette)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gContestInterfaceAudiencePalette),
         BG_PLTT_OFFSET,
         BG_PLTT_SIZE,
     );
@@ -633,69 +572,71 @@ pub unsafe fn LoadContestBgAfterMoveAnim() {
     for i in 0..CONTESTANT_COUNT {
         let contestantWindowId: u32 = 5 + i as u32;
         LoadPalette(
-            (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())
-            .as_mut_ptr()
-            .at(106500) as *mut ContestTempSave))
-                .cachedWindowPalettes[contestantWindowId]
-                .as_mut_ptr() as *mut c_void,
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                            .cast::<u8>()
+                            .ptr()
+                            .at(106500) as *mut ContestTempSave))
+                            .cachedWindowPalettes[contestantWindowId]
+                            .as_mut_ptr() as *mut c_void)
+                            .cast(),
+                    )
+                }
+            },
             (5 + crate::gl!(gContestantTurnOrder[i]) as u16) * 16,
             32,
         );
     }
 }
-unsafe fn InitContestInfoBgs() {
+fn InitContestInfoBgs() {
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sContestBgTemplates.as_ptr().cast_mut(), 4);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sContestBgTemplates), 4);
     SetBgAttribute(3, BG_ATTR_WRAPAROUND, 1);
     for i in 0..CONTESTANT_COUNT {
         SetBgTilemapBuffer(
             i as u8,
-            (*crate::gl!(gContestResources)).contestBgTilemaps[i] as *mut c_void,
+            crate::gl!((gContestResources.r()).contestBgTilemaps[i]).cast(),
         );
     }
 }
-unsafe fn InitContestWindows() {
-    InitWindows(sContestWindowTemplates.as_ptr().cast_mut());
+fn InitContestWindows() {
+    InitWindows(crate::global::Rom::of(&sContestWindowTemplates[0]));
     DeactivateAllTextPrinters();
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-        (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-            .cast::<TextFlags>()
-            .cast_mut())
-        .set_canABSpeedUpPrint(FALSE);
+        (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+            .set_canABSpeedUpPrint(FALSE);
     } else {
-        (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-            .cast::<TextFlags>()
-            .cast_mut())
-        .set_canABSpeedUpPrint(TRUE);
+        (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+            .set_canABSpeedUpPrint(TRUE);
     }
 }
-unsafe fn LoadContestPalettes() {
-    LoadPalette(sText_Pal.as_ptr().cast_mut() as *mut c_void, 240, 32);
+fn LoadContestPalettes() {
+    LoadPalette(crate::global::Rom::of(&*sText_Pal).link().cast(), 240, 32);
     SetBackdropFromColor(0);
     for i in 10..14i32 {
         LoadPalette(
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[241] as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[241]))
+                .cast(),
             240 + i as u16,
             2,
         );
     }
     FillPalette(32319, 243, 2);
 }
-unsafe fn InitContestResources() {
-    *(*crate::gl!(gContestResources)).contest = {
+fn InitContestResources() {
+    *crate::gl!((gContestResources.r()).contest) = {
         let mut lit1: Contest = zeroed();
         lit1.playerMoveChoice = 0;
         lit1
     };
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).contest).unk[i] = 0xFF;
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).unk[i] = 0xFF);
     }
     for i in 0..CONTESTANT_COUNT {
-        *(*crate::gl!(gContestResources)).status.at(i) = {
+        *crate::gl!((gContestResources.r()).status).at(i) = {
             let mut lit2: ContestantStatus = zeroed();
             lit2.baseAppeal = 0;
             lit2
@@ -703,122 +644,148 @@ unsafe fn InitContestResources() {
     }
     let mut i: i32 = 0;
     while i < CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_ranking(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).effectStringId = CONTEST_STRING_NONE;
-        (*(*crate::gl!(gContestResources)).status.at(i)).effectStringId2 = CONTEST_STRING_NONE;
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_ranking(0));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).effectStringId =
+                CONTEST_STRING_NONE
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).effectStringId2 =
+                CONTEST_STRING_NONE
+        );
         i += 1;
     }
-    *(*crate::gl!(gContestResources)).appealResults = {
+    *crate::gl!((gContestResources.r()).appealResults) = {
         let lit3: ContestAppealMoveResults = zeroed();
         lit3
     };
-    *(*crate::gl!(gContestResources)).aiData = {
+    *crate::gl!((gContestResources.r()).aiData) = {
         let mut lit4: ContestAIInfo = zeroed();
         lit4.aiState = 0;
         lit4
     };
-    *(*crate::gl!(gContestResources)).excitement = {
+    *crate::gl!((gContestResources.r()).excitement) = {
         let mut lit5: ContestExcitement = zeroed();
         lit5.moveExcitement = 0;
         lit5
     };
-    memset((*crate::gl!(gContestResources)).gfxState as *mut u8, 0, 16);
+    memset(crate::gl!((gContestResources.r()).gfxState).cast(), 0, 16);
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK == 0 {
         SortContestants(FALSE);
     }
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder = CONTESTANT_NONE;
-        (*(*crate::gl!(gContestResources)).contest).prevTurnOrder[i] =
-            crate::gl!(gContestantTurnOrder[i]);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder = CONTESTANT_NONE
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r()).prevTurnOrder[i] =
+                crate::gl!(gContestantTurnOrder[i])
+        );
     }
     ApplyNextTurnOrder();
-    memset((*crate::gl!(gContestResources)).tv as *mut u8, 0, 64);
+    memset(crate::gl!((gContestResources.r()).tv).cast(), 0, 64);
 }
-unsafe fn AllocContestResources() {
-    crate::gl!(gContestResources = AllocZeroed(64) as *mut ContestResources);
-    (*crate::gl!(gContestResources)).contest = AllocZeroed(92) as *mut Contest;
-    (*crate::gl!(gContestResources)).status = AllocZeroed(112) as *mut ContestantStatus;
-    (*crate::gl!(gContestResources)).appealResults =
-        AllocZeroed(20) as *mut ContestAppealMoveResults;
-    (*crate::gl!(gContestResources)).aiData = AllocZeroed(68) as *mut ContestAIInfo;
-    (*crate::gl!(gContestResources)).excitement = AllocZeroed(16) as *mut ContestExcitement;
-    (*crate::gl!(gContestResources)).gfxState = AllocZeroed(16) as *mut ContestGraphicsState;
-    (*crate::gl!(gContestResources)).moveAnim = AllocZeroed(20) as *mut ContestMoveAnimData;
-    (*crate::gl!(gContestResources)).tv = AllocZeroed(64) as *mut ContestTV;
-    (*crate::gl!(gContestResources)).unused = AllocZeroed(12) as *mut ContestUnused;
-    (*crate::gl!(gContestResources)).contestBgTilemaps[0] = AllocZeroed(0x1000) as *mut u8;
-    (*crate::gl!(gContestResources)).contestBgTilemaps[1] = AllocZeroed(0x1000) as *mut u8;
-    (*crate::gl!(gContestResources)).contestBgTilemaps[2] = AllocZeroed(0x1000) as *mut u8;
-    (*crate::gl!(gContestResources)).contestBgTilemaps[3] = AllocZeroed(0x1000) as *mut u8;
-    (*crate::gl!(gContestResources)).boxBlinkTiles1 = AllocZeroed(0x800);
-    (*crate::gl!(gContestResources)).boxBlinkTiles2 = AllocZeroed(0x800);
-    (*crate::gl!(gContestResources)).animBgTileBuffer = AllocZeroed(0x2000);
+fn AllocContestResources() {
+    gContestResources.alloc_zeroed(64);
+    crate::gl!((gContestResources.r()).contest = crate::global::Link::alloc_zeroed(92));
+    crate::gl!((gContestResources.r()).status = crate::global::Link::alloc_zeroed(112));
+    crate::gl!((gContestResources.r()).appealResults = crate::global::Link::alloc_zeroed(20));
+    crate::gl!((gContestResources.r()).aiData = crate::global::Link::alloc_zeroed(68));
+    crate::gl!((gContestResources.r()).excitement = crate::global::Link::alloc_zeroed(16));
+    crate::gl!((gContestResources.r()).gfxState = crate::global::Link::alloc_zeroed(16));
+    crate::gl!((gContestResources.r()).moveAnim = crate::global::Link::alloc_zeroed(20));
+    crate::gl!((gContestResources.r()).tv = crate::global::Link::alloc_zeroed(64));
+    crate::gl!((gContestResources.r()).unused = crate::global::Link::alloc_zeroed(12));
     crate::gl!(
-        gBattleAnimBgTileBuffer = (*crate::gl!(gContestResources)).animBgTileBuffer as *mut u8
+        (gContestResources.r()).contestBgTilemaps[0] =
+            crate::global::Link::<u8>::alloc_zeroed(0x1000)
     );
-    crate::gl!(gBattleAnimBgTilemapBuffer = (*crate::gl!(gContestResources)).contestBgTilemaps[1]);
+    crate::gl!(
+        (gContestResources.r()).contestBgTilemaps[1] =
+            crate::global::Link::<u8>::alloc_zeroed(0x1000)
+    );
+    crate::gl!(
+        (gContestResources.r()).contestBgTilemaps[2] =
+            crate::global::Link::<u8>::alloc_zeroed(0x1000)
+    );
+    crate::gl!(
+        (gContestResources.r()).contestBgTilemaps[3] =
+            crate::global::Link::<u8>::alloc_zeroed(0x1000)
+    );
+    crate::gl!((gContestResources.r()).boxBlinkTiles1 = AllocZeroed(0x800).cast());
+    crate::gl!((gContestResources.r()).boxBlinkTiles2 = AllocZeroed(0x800).cast());
+    crate::gl!((gContestResources.r()).animBgTileBuffer = AllocZeroed(0x2000).cast());
+    crate::gl!(
+        gBattleAnimBgTileBuffer = {
+            // SAFETY: a global.
+            crate::gl!((gContestResources.r()).animBgTileBuffer).cast()
+        }
+    );
+    crate::gl!(
+        gBattleAnimBgTilemapBuffer = crate::gl!((gContestResources.r()).contestBgTilemaps[1])
+    );
 }
-unsafe fn FreeContestResources() {
-    Free((*crate::gl!(gContestResources)).contest as *mut c_void);
-    (*crate::gl!(gContestResources)).contest = null_mut();
-    Free((*crate::gl!(gContestResources)).status as *mut c_void);
-    (*crate::gl!(gContestResources)).status = null_mut();
-    Free((*crate::gl!(gContestResources)).appealResults as *mut c_void);
-    (*crate::gl!(gContestResources)).appealResults = null_mut();
-    Free((*crate::gl!(gContestResources)).aiData as *mut c_void);
-    (*crate::gl!(gContestResources)).aiData = null_mut();
-    Free((*crate::gl!(gContestResources)).excitement as *mut c_void);
-    (*crate::gl!(gContestResources)).excitement = null_mut();
-    Free((*crate::gl!(gContestResources)).gfxState as *mut c_void);
-    (*crate::gl!(gContestResources)).gfxState = null_mut();
-    Free((*crate::gl!(gContestResources)).moveAnim as *mut c_void);
-    (*crate::gl!(gContestResources)).moveAnim = null_mut();
-    Free((*crate::gl!(gContestResources)).tv as *mut c_void);
-    (*crate::gl!(gContestResources)).tv = null_mut();
-    Free((*crate::gl!(gContestResources)).unused as *mut c_void);
-    (*crate::gl!(gContestResources)).unused = null_mut();
-    Free((*crate::gl!(gContestResources)).contestBgTilemaps[0] as *mut c_void);
-    (*crate::gl!(gContestResources)).contestBgTilemaps[0] = null_mut();
-    Free((*crate::gl!(gContestResources)).contestBgTilemaps[1] as *mut c_void);
-    (*crate::gl!(gContestResources)).contestBgTilemaps[1] = null_mut();
-    Free((*crate::gl!(gContestResources)).contestBgTilemaps[2] as *mut c_void);
-    (*crate::gl!(gContestResources)).contestBgTilemaps[2] = null_mut();
-    Free((*crate::gl!(gContestResources)).contestBgTilemaps[3] as *mut c_void);
-    (*crate::gl!(gContestResources)).contestBgTilemaps[3] = null_mut();
-    Free((*crate::gl!(gContestResources)).boxBlinkTiles1);
-    (*crate::gl!(gContestResources)).boxBlinkTiles1 = null_mut();
-    Free((*crate::gl!(gContestResources)).boxBlinkTiles2);
-    (*crate::gl!(gContestResources)).boxBlinkTiles2 = null_mut();
-    Free((*crate::gl!(gContestResources)).animBgTileBuffer);
-    (*crate::gl!(gContestResources)).animBgTileBuffer = null_mut();
-    Free(crate::gl!(gContestResources) as *mut c_void);
-    crate::gl!(gContestResources = null_mut());
-    crate::gl!(gBattleAnimBgTileBuffer = null_mut());
-    crate::gl!(gBattleAnimBgTilemapBuffer = null_mut());
+fn FreeContestResources() {
+    Free(crate::gl!((gContestResources.r()).contest).cast());
+    crate::gl!((gContestResources.r()).contest = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).status).cast());
+    crate::gl!((gContestResources.r()).status = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).appealResults).cast());
+    crate::gl!((gContestResources.r()).appealResults = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).aiData).cast());
+    crate::gl!((gContestResources.r()).aiData = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).excitement).cast());
+    crate::gl!((gContestResources.r()).excitement = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).gfxState).cast());
+    crate::gl!((gContestResources.r()).gfxState = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).moveAnim).cast());
+    crate::gl!((gContestResources.r()).moveAnim = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).tv).cast());
+    crate::gl!((gContestResources.r()).tv = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).unused).cast());
+    crate::gl!((gContestResources.r()).unused = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).contestBgTilemaps[0]).cast());
+    crate::gl!((gContestResources.r()).contestBgTilemaps[0] = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).contestBgTilemaps[1]).cast());
+    crate::gl!((gContestResources.r()).contestBgTilemaps[1] = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).contestBgTilemaps[2]).cast());
+    crate::gl!((gContestResources.r()).contestBgTilemaps[2] = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).contestBgTilemaps[3]).cast());
+    crate::gl!((gContestResources.r()).contestBgTilemaps[3] = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).boxBlinkTiles1));
+    crate::gl!((gContestResources.r()).boxBlinkTiles1 = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).boxBlinkTiles2));
+    crate::gl!((gContestResources.r()).boxBlinkTiles2 = crate::global::Link::NULL);
+    Free(crate::gl!((gContestResources.r()).animBgTileBuffer));
+    crate::gl!((gContestResources.r()).animBgTileBuffer = crate::global::Link::NULL);
+    Free(gContestResources.link().cast());
+    gContestResources.clear();
+    crate::gl!(gBattleAnimBgTileBuffer = crate::global::Link::NULL);
+    crate::gl!(gBattleAnimBgTilemapBuffer = crate::global::Link::NULL);
 }
-pub unsafe fn CB2_StartContest() {
+pub fn CB2_StartContest() {
     match crate::gl!(gMain.state) {
         0 => {
             sContestBgCopyFlags.set(0);
             AllocContestResources();
             AllocateMonSpritesGfx();
-            Free((*crate::gl!(gMonSpritesGfxPtr)).firstDecompressed);
-            (*crate::gl!(gMonSpritesGfxPtr)).firstDecompressed = null_mut();
-            (*crate::gl!(gMonSpritesGfxPtr)).firstDecompressed = AllocZeroed(0x4000);
+            Free(crate::gl!((gMonSpritesGfxPtr.r()).firstDecompressed));
+            crate::gl!((gMonSpritesGfxPtr.r()).firstDecompressed = crate::global::Link::NULL);
+            crate::gl!((gMonSpritesGfxPtr.r()).firstDecompressed = AllocZeroed(0x4000).cast());
             SetVBlankCallback(None);
             InitContestInfoBgs();
             InitContestWindows();
             SetupContestGpuRegs();
             ScanlineEffect_Clear();
             ResetPaletteFade();
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
             ResetSpriteData();
             ResetTasks();
             FreeAllSpritePalettes();
             gReservedSpritePaletteCount.set(4);
-            (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_OFF;
+            (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                .cast::<u8>()
+                .at(0x1a000)) = CONTEST_DEBUG_MODE_OFF;
             ClearBattleMonForms();
             InitContestResources();
             crate::gl!(gMain.state += 1);
@@ -827,11 +794,11 @@ pub unsafe fn CB2_StartContest() {
             crate::gl!(gMain.state += 1);
         }
         2 => {
-            if SetupContestGraphics(
-                &raw mut (*(*crate::gl!(gContestResources)).contest).contestSetupState,
-            ) != 0
+            if SetupContestGraphics(crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((gContestResources.r()).contest).r()).contestSetupState
+            ))) != 0
             {
-                (*(*crate::gl!(gContestResources)).contest).contestSetupState = 0;
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).contestSetupState = 0);
                 crate::gl!(gMain.state += 1);
             }
         }
@@ -840,10 +807,12 @@ pub unsafe fn CB2_StartContest() {
             gBattle_BG1_X.set(0);
             gBattle_BG1_Y.set(0);
             BeginFastPaletteFade(2);
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
             SetVBlankCallback(Some(VBlankCB_Contest));
-            (*(*crate::gl!(gContestResources)).contest).mainTaskId =
-                CreateTask(Some(Task_StartContestWaitFade), 10);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).mainTaskId =
+                    CreateTask(Some(Task_StartContestWaitFade), 10)
+            );
             SetMainCallback2(Some(CB2_ContestMain));
             if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_WIRELESS != 0 {
                 LoadWirelessStatusIndicatorSpriteGfx();
@@ -853,13 +822,13 @@ pub unsafe fn CB2_StartContest() {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_StartContestWaitFade(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_StartContestWaitFade(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         task_set(taskId, 0, 0);
         task_set_func(taskId, Some(Task_TryStartLinkContest));
     }
 }
-pub(crate) unsafe fn Task_TryStartLinkContest(taskId: u8) {
+pub(crate) fn Task_TryStartLinkContest(taskId: u8) {
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
         if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_WIRELESS != 0 {
             'l1: {
@@ -886,8 +855,8 @@ pub(crate) unsafe fn Task_TryStartLinkContest(taskId: u8) {
                 }
             }
         }
-        if (*gPaletteFade.as_ptr()).active() == 0 {
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+        if crate::gl!(gPaletteFade.active()) == 0 {
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
             if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_WIRELESS == 0 {
                 ContestPrintLinkStandby();
             }
@@ -910,72 +879,87 @@ pub(crate) fn Task_EndCommunicateMonIdxs(taskId: u8) {
     task_set(taskId, 0, 1);
     task_set_func(taskId, Some(Task_ReadyStartLinkContest));
 }
-pub(crate) unsafe fn Task_ReadyStartLinkContest(taskId: u8) {
+pub(crate) fn Task_ReadyStartLinkContest(taskId: u8) {
     task_set(taskId, 0, task_get(taskId, 0) - 1);
     if task_get(taskId, 0) <= 0 {
         GetMultiplayerId();
         DestroyTask(taskId);
         task_set_func(
-            (*(*crate::gl!(gContestResources)).contest).mainTaskId,
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).mainTaskId),
             Some(Task_WaitToRaiseCurtainAtStart),
         );
-        (*crate::random::gRngValue.as_ptr().cast::<u32>()) = gContestRngValue.get();
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*crate::random::gRngValue.as_ptr().cast::<u32>()) = gContestRngValue.get()
+        };
     }
 }
-unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
+fn SetupContestGraphics(mut stateVar: crate::global::Loan<'_, u8>) -> u8 {
     let mut tempPalette1: CArray<u16, 16> = zeroed();
     let mut tempPalette2: CArray<u16, 16> = zeroed();
     match *stateVar {
         0 => {
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
-            RequestDma3Fill(0, VRAM as usize as *mut c_void, 0x8000, 1);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
             RequestDma3Fill(
                 0,
-                (VRAM as usize as *mut c_void as *mut u8).at(32768) as *mut c_void,
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 0x8000,
                 1,
             );
             RequestDma3Fill(
                 0,
-                (VRAM as usize as *mut c_void as *mut u8).at(0x10000) as *mut c_void,
+                {
+                    crate::global::Link::<u8>::video(
+                        ((VRAM as usize as *mut c_void as *mut u8).at(32768)) as usize,
+                    )
+                    .cast()
+                },
+                0x8000,
+                1,
+            );
+            RequestDma3Fill(
+                0,
+                {
+                    crate::global::Link::<u8>::video(
+                        ((VRAM as usize as *mut c_void as *mut u8).at(0x10000)) as usize,
+                    )
+                    .cast()
+                },
                 0x8000,
                 1,
             );
         }
         1 => {
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gContestInterfaceGfx)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-                VRAM as usize as *mut c_void,
+                crate::global::Link::table(&crate::data::graphics::gContestInterfaceGfx),
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
             );
         }
         2 => {
             LZDecompressVram(
-                (*(&raw const crate::data::graphics::gContestAudienceGfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                0x6002000_usize as *mut c_void,
+                crate::global::Link::table(&crate::data::graphics::gContestAudienceGfx),
+                crate::global::Link::<u8>::vram(0x6002000),
             );
             {
-                let mut _src: *mut c_void = 0x6002000_usize as *mut c_void;
-                let mut _dest: *mut c_void = (*(crate::gl!(&raw @at crate::malloc::gHeap;)
-                    .cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())
-                .as_mut_ptr()
-                .at(0x18000) as *mut c_void;
+                let mut _src: crate::global::Loan<'_, u8> =
+                    crate::global::Link::<u8>::vram(0x6002000);
+                let mut _dest: crate::global::Loan<'_, u8> = {
+                    crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .at(0x18000)
+                        .cast()
+                };
                 let mut _size: u32 = 0x2000;
                 loop {
                     if _size <= 0x1000 {
                         {
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, _src as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(_src.addr() as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -985,16 +969,17 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
                     {
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, _src as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x84000400);
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(_src.addr() as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                dmaRegs.at(2).write_volatile(0x84000400);
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
                     }
-                    _src = (_src as *mut u8).at(4096) as *mut c_void;
-                    _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                    _src = _src.cast::<u8>().at(4096).cast();
+                    _dest = _dest.cast::<u8>().at(4096).cast();
                     _size -= 0x1000;
                 }
             }
@@ -1002,10 +987,12 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
         3 => {
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gContestAudienceTilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gContestAudienceTilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
@@ -1014,33 +1001,43 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
         4 => {
             CopyToBgTilemapBuffer(
                 2,
-                (*(&raw const crate::data::graphics::gContestInterfaceTilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gContestInterfaceTilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             CopyBgTilemapBufferToVram(2);
             {
-                let mut _src: *mut c_void =
-                    (*crate::gl!(gContestResources)).contestBgTilemaps[2] as *mut c_void;
-                let mut _dest: *mut c_void =
-                    (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                        .cast::<CArray<u8, 114688>>()
-                        .cast_mut())
-                    .as_mut_ptr()
-                    .at(106500) as *mut ContestTempSave))
-                        .savedJunk
-                        .as_mut_ptr() as *mut c_void;
+                let mut _src: crate::global::Loan<'_, u8> =
+                    crate::gl!((gContestResources.r()).contestBgTilemaps[2]).cast();
+                let mut _dest: crate::global::Loan<'_, u8> = {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(
+                            ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                                .cast::<u8>()
+                                .ptr()
+                                .at(106500)
+                                as *mut ContestTempSave))
+                                .savedJunk
+                                .as_mut_ptr() as *mut c_void)
+                                .cast(),
+                        )
+                    }
+                };
                 let mut _size: u32 = 2048;
                 {
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, _src as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(_src.addr() as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -1049,62 +1046,61 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
         }
         5 => {
             LoadCompressedPalette(
-                (*(&raw const crate::data::graphics::gContestInterfaceAudiencePalette)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(
+                    &crate::data::graphics::gContestInterfaceAudiencePalette,
+                ),
                 BG_PLTT_OFFSET,
                 BG_PLTT_SIZE,
             );
             CpuSet(
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[128] as *mut c_void,
-                tempPalette1.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[128]))
+                    .cast(),
+                crate::global::Loan::items(&mut tempPalette1).cast(),
                 0x4000008,
             );
             CpuSet(
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[(5 + gContestPlayerMonIndex.get() as i32) * 16]
-                    as *mut c_void,
-                tempPalette2.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[(5 + gContestPlayerMonIndex.get() as i32) * 16])).cast(),
+                crate::global::Loan::items(&mut tempPalette2).cast(),
                 0x4000008,
             );
             CpuSet(
-                tempPalette2.as_mut_ptr() as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[128] as *mut c_void,
+                crate::global::Loan::items(&mut tempPalette2).cast(),
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[128]))
+                    .cast(),
                 0x4000008,
             );
             CpuSet(
-                tempPalette1.as_mut_ptr() as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[(5 + gContestPlayerMonIndex.get() as i32) * 16]
-                    as *mut c_void,
+                crate::global::Loan::items(&mut tempPalette1).cast(),
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[(5 + gContestPlayerMonIndex.get() as i32) * 16])).cast(),
                 0x4000008,
             );
             {
-                let mut _src: *mut c_void =
-                    (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void;
-                let mut _dest: *mut c_void =
-                    (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                        .cast::<CArray<u8, 114688>>()
-                        .cast_mut())
-                    .as_mut_ptr()
-                    .at(106500) as *mut ContestTempSave))
-                        .cachedWindowPalettes
-                        .as_mut_ptr() as *mut c_void;
+                let mut _src: crate::global::Loan<'_, u8> =
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
+                let mut _dest: crate::global::Loan<'_, u8> = {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(
+                            ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                                .cast::<u8>()
+                                .ptr()
+                                .at(106500)
+                                as *mut ContestTempSave))
+                                .cachedWindowPalettes
+                                .as_mut_ptr() as *mut c_void)
+                                .cast(),
+                        )
+                    }
+                };
                 let mut _size: u32 = 512;
                 {
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, _src as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(_src.addr() as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -1116,8 +1112,10 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
             DrawContestantWindows();
             FillContestantWindowBgs();
             SwapMoveDescAndContestTilemaps();
-            (*(*crate::gl!(gContestResources)).contest).judgeSpeechBubbleSpriteId =
-                CreateJudgeSpeechBubbleSprite();
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).judgeSpeechBubbleSpriteId =
+                    CreateJudgeSpeechBubbleSprite()
+            );
             CreateSliderHeartSprites();
             CreateNextTurnSprites();
             CreateApplauseMeterSprite();
@@ -1152,15 +1150,15 @@ unsafe fn SetupContestGraphics(stateVar: *mut u8) -> u8 {
     *stateVar += 1;
     FALSE
 }
-pub(crate) unsafe fn Task_WaitToRaiseCurtainAtStart(taskId: u8) {
-    (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_WaitToRaiseCurtainAtStart(taskId: u8) {
+    crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
+    if crate::gl!(gPaletteFade.active()) == 0 {
         task_set(taskId, 0, 0);
         task_set(taskId, 1, 0);
         task_set_func(taskId, Some(Task_RaiseCurtainAtStart));
     }
 }
-pub(crate) unsafe fn Task_RaiseCurtainAtStart(taskId: u8) {
+pub(crate) fn Task_RaiseCurtainAtStart(taskId: u8) {
     'l1: {
         match task_get(taskId, 0) {
             0 => {
@@ -1177,7 +1175,7 @@ pub(crate) unsafe fn Task_RaiseCurtainAtStart(taskId: u8) {
                 task_set(taskId, 0, task_get(taskId, 0) + 1);
             }
             1 => {
-                *(gBattle_BG1_Y.as_ptr() as *mut i16) += 7;
+                crate::gl!((crate::global::Loan::to(&gBattle_BG1_Y).cast::<i16>().r()) += 7);
                 if gBattle_BG1_Y.get() as i16 <= DISPLAY_HEIGHT as i16 {
                     break 'l1;
                 }
@@ -1190,8 +1188,12 @@ pub(crate) unsafe fn Task_RaiseCurtainAtStart(taskId: u8) {
             3 => {
                 let mut bg0Cnt: u16 = GetGpuReg(REG_OFFSET_BG0CNT);
                 let mut bg2Cnt: u16 = GetGpuReg(REG_OFFSET_BG2CNT);
-                (*(&raw mut bg0Cnt as *mut BgCnt)).set_priority(0);
-                (*(&raw mut bg2Cnt as *mut BgCnt)).set_priority(0);
+                crate::gl!(
+                    (crate::global::Loan::of(&mut bg0Cnt).cast::<BgCnt>().r()).set_priority(0)
+                );
+                crate::gl!(
+                    (crate::global::Loan::of(&mut bg2Cnt).cast::<BgCnt>().r()).set_priority(0)
+                );
                 SetGpuReg(REG_OFFSET_BG0CNT, bg0Cnt);
                 SetGpuReg(REG_OFFSET_BG2CNT, bg2Cnt);
                 SlideApplauseMeterIn();
@@ -1199,7 +1201,10 @@ pub(crate) unsafe fn Task_RaiseCurtainAtStart(taskId: u8) {
                 break 'l1;
             }
             _ => {
-                if (*(*crate::gl!(gContestResources)).contest).applauseMeterIsMoving() != 0 {
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).applauseMeterIsMoving()
+                ) != 0
+                {
                     break 'l1;
                 }
                 task_set(taskId, 0, 0);
@@ -1209,7 +1214,7 @@ pub(crate) unsafe fn Task_RaiseCurtainAtStart(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn CB2_ContestMain() {
+pub(crate) fn CB2_ContestMain() {
     AnimateSprites();
     RunTasks();
     BuildOamBuffer();
@@ -1221,7 +1226,7 @@ pub(crate) unsafe fn CB2_ContestMain() {
     }
     sContestBgCopyFlags.set(0);
 }
-pub(crate) unsafe fn VBlankCB_Contest() {
+pub(crate) fn VBlankCB_Contest() {
     SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X.get());
     SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y.get());
     SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X.get());
@@ -1239,61 +1244,68 @@ pub(crate) unsafe fn VBlankCB_Contest() {
     ProcessSpriteCopyRequests();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-pub(crate) unsafe fn Task_DisplayAppealNumberText(taskId: u8) {
+pub(crate) fn Task_DisplayAppealNumberText(taskId: u8) {
     if task_get(taskId, 0) == 0 {
         gBattle_BG0_Y.set(0);
         gBattle_BG2_Y.set(0);
         ContestDebugDoPrint();
         {
-            let mut _src: *mut c_void = (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void;
-            let mut _dest: *mut c_void = (*((*(crate::gl!(&raw @at crate::malloc::gHeap;)
-                .cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-            .as_mut_ptr()
-            .at(106500) as *mut ContestTempSave))
-                .cachedPlttBufferUnfaded
-                .as_mut_ptr() as *mut c_void;
+            let mut _src: crate::global::Loan<'_, u8> =
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
+            let mut _dest: crate::global::Loan<'_, u8> = {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                            .cast::<u8>()
+                            .at(106500)
+                            .cast::<ContestTempSave>())
+                        .cachedPlttBufferUnfaded
+                        .as_mut_ptr() as *mut c_void)
+                            .cast(),
+                    )
+                }
+            };
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     {
-                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                        volatile_write(dmaRegs, _src as usize as u32);
-                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                        volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                        let dmaRegs: crate::global::Loan<'_, u32> =
+                            crate::global::Link::<u32>::io(67109076_);
+                        dmaRegs.write_volatile(_src.addr() as u32);
+                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                        (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                         let _ = (dmaRegs.at(2)).read_volatile();
                     }
                 }
             }
         }
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
-            (*(*crate::gl!(gContestResources)).contest).appealNumber as i32 + 1,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber) as i32 + 1,
             STR_CONV_MODE_LEFT_ALIGN,
             1,
         );
         if Contest_IsMonsTurnDisabled(gContestPlayerMonIndex.get()) == 0 {
             StringCopy(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-                (*crate::asmdata::gText_AppealNumWhichMoveWillBePlayed.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                crate::label!(gText_AppealNumWhichMoveWillBePlayed).link(),
             );
         } else {
             StringCopy(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-                (*crate::asmdata::gText_AppealNumButItCantParticipate.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                crate::label!(gText_AppealNumButItCantParticipate).link(),
             );
         }
         ContestClearGeneralTextWindow();
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         );
-        Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+        Contest_StartTextPrinter(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            TRUE as u32,
+        );
         task_set(taskId, 0, task_get(taskId, 0) + 1);
     } else {
         if Contest_RunTextPrinters() == 0 {
@@ -1302,7 +1314,7 @@ pub(crate) unsafe fn Task_DisplayAppealNumberText(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_TryShowMoveSelectScreen(taskId: u8) {
+pub(crate) fn Task_TryShowMoveSelectScreen(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         || crate::gl!(gMain.newKeys) == B_BUTTON as u16
     {
@@ -1315,7 +1327,7 @@ pub(crate) unsafe fn Task_TryShowMoveSelectScreen(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ShowMoveSelectScreen(taskId: u8) {
+pub(crate) fn Task_ShowMoveSelectScreen(taskId: u8) {
     let mut moveName: CArray<u8, 32> = zeroed();
     gBattle_BG0_Y.set(DISPLAY_HEIGHT);
     gBattle_BG2_Y.set(DISPLAY_HEIGHT);
@@ -1324,75 +1336,91 @@ pub(crate) unsafe fn Task_ShowMoveSelectScreen(taskId: u8) {
             let gl_i0 = gContestPlayerMonIndex.get();
             crate::gl!(gContestMons[gl_i0].moves[i])
         };
-        let mut moveNameBuffer: *mut u8 = moveName.as_mut_ptr();
-        if (*(*crate::gl!(gContestResources))
-            .status
-            .at(gContestPlayerMonIndex.get()))
-        .prevMove
-            != MOVE_NONE
+        let mut moveNameBuffer: crate::global::Loan<'_, u8> = unsafe {
+            /* SAFETY: a local, used only in this function. */
+            crate::global::Link::new(moveName.as_mut_ptr())
+        };
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(gContestPlayerMonIndex.get())
+                .r())
+            .prevMove
+        ) != MOVE_NONE
             && IsContestantAllowedToCombo(gContestPlayerMonIndex.get()) != 0
             && AreMovesContestCombo(
-                (*(*crate::gl!(gContestResources))
-                    .status
-                    .at(gContestPlayerMonIndex.get()))
-                .prevMove,
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(gContestPlayerMonIndex.get())
+                        .r())
+                    .prevMove
+                ),
                 r#move,
             ) != 0
-            && (*(*crate::gl!(gContestResources))
-                .status
-                .at(gContestPlayerMonIndex.get()))
-            .hasJudgesAttention()
-                != 0
+            && crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(gContestPlayerMonIndex.get())
+                    .r())
+                .hasJudgesAttention()
+            ) != 0
         {
             moveNameBuffer = StringCopy(
-                moveName.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_ColorLightShadowDarkGray)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                unsafe {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    crate::global::Link::new(moveName.as_mut_ptr())
+                },
+                crate::global::Link::table(&crate::data::strings::gText_ColorLightShadowDarkGray),
             );
         } else if r#move != MOVE_NONE
-            && (*(*crate::gl!(gContestResources))
-                .status
-                .at(gContestPlayerMonIndex.get()))
-            .prevMove
-                == r#move
-            && (*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
+            && crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(gContestPlayerMonIndex.get())
+                    .r())
+                .prevMove
+            ) == r#move
+            && (*crate::c::view::<CArray<ContestMove, 0>, _>(
+                &crate::data::contest_effect::gContestMoves,
+            ))[r#move]
                 .effect
                 != CONTEST_EFFECT_REPETITION_NOT_BORING
         {
             moveNameBuffer = StringCopy(
-                moveName.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_ColorBlue).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                unsafe {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    crate::global::Link::new(moveName.as_mut_ptr())
+                },
+                crate::global::Link::table(&crate::data::strings::gText_ColorBlue),
             );
         }
         moveNameBuffer = StringCopy(
             moveNameBuffer,
-            (*(&raw const crate::data::data_tables::gMoveNames)
-                .cast::<CArray<CArray<u8, 13>, 355>>())[r#move]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                    &crate::data::data_tables::gMoveNames,
+                ))[r#move],
+            ),
         );
         FillWindowPixelBuffer(i + WIN_MOVE0, 0);
         Contest_PrintTextToBg0WindowAt(
             i as u32 + WIN_MOVE0 as u32,
-            moveName.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(moveName.as_mut_ptr())
+            },
             5,
             1,
             FONT_NARROW as i32,
         );
     }
-    DrawMoveSelectArrow((*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i8);
-    PrintContestMoveDescription(
-        (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()].moves
-            [(*(*crate::gl!(gContestResources)).contest).playerMoveChoice],
-    );
+    DrawMoveSelectArrow(crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+    ) as i8);
+    PrintContestMoveDescription(crate::gl!(
+        gContestMons[gContestPlayerMonIndex.get()].moves
+            [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice)]
+    ));
     task_set_func(taskId, Some(Task_HandleMoveSelectInput));
 }
-pub(crate) unsafe fn Task_HandleMoveSelectInput(taskId: u8) {
+pub(crate) fn Task_HandleMoveSelectInput(taskId: u8) {
     let mut numMoves: u8 = 0;
     for i in 0..MAX_MON_MOVES {
         if {
@@ -1412,77 +1440,90 @@ pub(crate) unsafe fn Task_HandleMoveSelectInput(taskId: u8) {
                 PlaySE(SE_SELECT);
                 SetBottomSliderHeartsInvisibility(FALSE);
                 ConvertIntToDecimalStringN(
-                    gStringVar1.as_mut_ptr(),
-                    (*(*crate::gl!(gContestResources)).contest).appealNumber as i32 + 1,
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)
+                        as i32
+                        + 1,
                     STR_CONV_MODE_LEFT_ALIGN,
                     1,
                 );
                 if Contest_IsMonsTurnDisabled(gContestPlayerMonIndex.get()) == 0 {
                     StringCopy(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-                        (*crate::asmdata::gText_AppealNumWhichMoveWillBePlayed
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                        crate::label!(gText_AppealNumWhichMoveWillBePlayed).link(),
                     );
                 } else {
                     StringCopy(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-                        (*crate::asmdata::gText_AppealNumButItCantParticipate
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                        crate::label!(gText_AppealNumButItCantParticipate).link(),
                     );
                 }
                 ContestClearGeneralTextWindow();
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 );
-                Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), FALSE as u32);
+                Contest_StartTextPrinter(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    FALSE as u32,
+                );
                 gBattle_BG0_Y.set(0);
                 gBattle_BG2_Y.set(0);
                 task_set_func(taskId, Some(Task_TryShowMoveSelectScreen));
             }
             32 | 16 => {}
             64 => {
-                EraseMoveSelectArrow(
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i8,
-                );
-                if (*(*crate::gl!(gContestResources)).contest).playerMoveChoice == 0 {
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice = numMoves - 1;
+                EraseMoveSelectArrow(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                ) as i8);
+                if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice)
+                    == 0
+                {
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice =
+                            numMoves - 1
+                    );
                 } else {
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice -= 1;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice -= 1
+                    );
                 }
-                DrawMoveSelectArrow(
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i8,
-                );
-                PrintContestMoveDescription(
-                    (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()].moves
-                        [(*(*crate::gl!(gContestResources)).contest).playerMoveChoice],
-                );
+                DrawMoveSelectArrow(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                ) as i8);
+                PrintContestMoveDescription(crate::gl!(
+                    gContestMons[gContestPlayerMonIndex.get()].moves[crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                    )]
+                ));
                 if numMoves > 1 {
                     PlaySE(SE_SELECT);
                 }
             }
             128 => {
-                EraseMoveSelectArrow(
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i8,
-                );
-                if (*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i32
+                EraseMoveSelectArrow(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                ) as i8);
+                if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice)
+                    as i32
                     == numMoves as i32 - 1
                 {
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice = 0;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice = 0
+                    );
                 } else {
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice += 1;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice += 1
+                    );
                 }
-                DrawMoveSelectArrow(
-                    (*(*crate::gl!(gContestResources)).contest).playerMoveChoice as i8,
-                );
-                PrintContestMoveDescription(
-                    (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()].moves
-                        [(*(*crate::gl!(gContestResources)).contest).playerMoveChoice],
-                );
+                DrawMoveSelectArrow(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                ) as i8);
+                PrintContestMoveDescription(crate::gl!(
+                    gContestMons[gContestPlayerMonIndex.get()].moves[crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice
+                    )]
+                ));
                 if numMoves > 1 {
                     PlaySE(SE_SELECT);
                 }
@@ -1491,20 +1532,22 @@ pub(crate) unsafe fn Task_HandleMoveSelectInput(taskId: u8) {
         }
     }
 }
-unsafe fn DrawMoveSelectArrow(moveIndex: i8) {
+fn DrawMoveSelectArrow(moveIndex: i8) {
     ContestBG_FillBoxWithIncrementingTile(2, 55, 0, 31 + moveIndex as u8 * 2, 2, 2, 17, 1);
 }
-unsafe fn EraseMoveSelectArrow(moveIndex: i8) {
+fn EraseMoveSelectArrow(moveIndex: i8) {
     ContestBG_FillBoxWithIncrementingTile(2, 11, 0, 31 + moveIndex as u8 * 2, 2, 1, 17, 1);
     ContestBG_FillBoxWithIncrementingTile(2, 11, 0, 32 + moveIndex as u8 * 2, 2, 1, 17, 1);
 }
-pub(crate) unsafe fn Task_SelectedMove(taskId: u8) {
+pub(crate) fn Task_SelectedMove(taskId: u8) {
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
         let r#move: u16 = GetChosenMove(gContestPlayerMonIndex.get());
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at(gContestPlayerMonIndex.get()))
-        .currMove = r#move;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(gContestPlayerMonIndex.get())
+                .r())
+            .currMove = r#move
+        );
         let taskId2: u8 = CreateTask(Some(Task_LinkContest_CommunicateMoveSelections), 0);
         SetTaskFuncWithFollowupFunc(
             taskId2,
@@ -1519,14 +1562,14 @@ pub(crate) unsafe fn Task_SelectedMove(taskId: u8) {
         task_set_func(taskId, Some(Task_HideMoveSelectScreen));
     }
 }
-pub(crate) unsafe fn Task_EndCommunicateMoveSelections(taskId: u8) {
+pub(crate) fn Task_EndCommunicateMoveSelections(taskId: u8) {
     DestroyTask(taskId);
     task_set_func(
-        (*(*crate::gl!(gContestResources)).contest).mainTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).mainTaskId),
         Some(Task_HideMoveSelectScreen),
     );
 }
-pub(crate) unsafe fn Task_HideMoveSelectScreen(taskId: u8) {
+pub(crate) fn Task_HideMoveSelectScreen(taskId: u8) {
     ContestClearGeneralTextWindow();
     gBattle_BG0_Y.set(0);
     gBattle_BG2_Y.set(0);
@@ -1538,35 +1581,51 @@ pub(crate) unsafe fn Task_HideMoveSelectScreen(taskId: u8) {
     }
     Contest_SetBgCopyFlags(0);
     {
-        let mut _src: *mut c_void = (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void;
-        let mut _dest: *mut c_void = (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-        .as_mut_ptr()
-        .at(106500) as *mut ContestTempSave))
-            .cachedPlttBufferFaded
-            .as_mut_ptr() as *mut c_void;
+        let mut _src: crate::global::Loan<'_, u8> =
+            crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast();
+        let mut _dest: crate::global::Loan<'_, u8> = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .ptr()
+                        .at(106500) as *mut ContestTempSave))
+                        .cachedPlttBufferFaded
+                        .as_mut_ptr() as *mut c_void)
+                        .cast(),
+                )
+            }
+        };
         let mut _size: u32 = PLTT_SIZE;
         {
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, _src as usize as u32);
-                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(_src.addr() as u32);
+                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                    (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
     }
     LoadPalette(
-        (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-        .as_mut_ptr()
-        .at(106500) as *mut ContestTempSave))
-            .cachedPlttBufferUnfaded
-            .as_mut_ptr() as *mut c_void,
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .ptr()
+                        .at(106500) as *mut ContestTempSave))
+                        .cachedPlttBufferUnfaded
+                        .as_mut_ptr() as *mut c_void)
+                        .cast(),
+                )
+            }
+        },
         0,
         PLTT_SIZE as u16,
     );
@@ -1574,7 +1633,7 @@ pub(crate) unsafe fn Task_HideMoveSelectScreen(taskId: u8) {
     task_set(taskId, 1, 0);
     task_set_func(taskId, Some(Task_HideApplauseMeterForAppealStart));
 }
-pub(crate) unsafe fn Task_HideApplauseMeterForAppealStart(taskId: u8) {
+pub(crate) fn Task_HideApplauseMeterForAppealStart(taskId: u8) {
     if ({
         task_set(taskId, 0, task_get(taskId, 0) + 1);
         task_get(taskId, 0)
@@ -1592,31 +1651,38 @@ pub(crate) unsafe fn Task_HideApplauseMeterForAppealStart(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_WaitHideApplauseMeterForAppealStart(taskId: u8) {
-    if (*(*crate::gl!(gContestResources)).contest).applauseMeterIsMoving() == 0
-        && (*(*crate::gl!(gContestResources)).contest).sliderHeartsAnimating() == 0
+pub(crate) fn Task_WaitHideApplauseMeterForAppealStart(taskId: u8) {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterIsMoving()) == 0
+        && crate::gl!((crate::gl!((gContestResources.r()).contest).r()).sliderHeartsAnimating())
+            == 0
     {
         task_set_func(taskId, Some(Task_AppealSetup));
     }
 }
-pub(crate) unsafe fn Task_AppealSetup(taskId: u8) {
+pub(crate) fn Task_AppealSetup(taskId: u8) {
     if ({
         task_set(taskId, 0, task_get(taskId, 0) + 1);
         task_get(taskId, 0)
     }) > 19
     {
-        (*(*crate::gl!(gContestResources)).contest).turnNumber = 0;
-        (*(*crate::gl!(gContestResources)).contest).unusedRng =
-            *crate::random::gRngValue.as_ptr().cast::<u32>();
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).turnNumber = 0);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r()).unusedRng =
+                crate::global::Loan::to(&crate::random::gRngValue)
+                    .cast::<u32>()
+                    .read()
+        );
         if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0
             && IsPlayerLinkLeader() != 0
         {
             let mut i: i32 = 0;
             while (i + gNumLinkContestPlayers.get() as i32) < CONTESTANT_COUNT {
-                (*(*crate::gl!(gContestResources))
-                    .status
-                    .at(gNumLinkContestPlayers.get() as i32 + i))
-                .currMove = GetChosenMove(gNumLinkContestPlayers.get() + i as u8);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(gNumLinkContestPlayers.get() as i32 + i)
+                        .r())
+                    .currMove = GetChosenMove(gNumLinkContestPlayers.get() + i as u8)
+                );
                 i += 1;
             }
         }
@@ -1624,28 +1690,34 @@ pub(crate) unsafe fn Task_AppealSetup(taskId: u8) {
         task_set_func(taskId, Some(Task_DoAppeals));
     }
 }
-pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
+pub(crate) fn Task_DoAppeals(taskId: u8) {
     let mut spriteId: u8 = 0;
     let mut i: i32 = 0;
-    let mut contestant: u8 = (*(*crate::gl!(gContestResources)).contest).currentContestant;
+    let mut contestant: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).currentContestant);
     let mut r3: i8 = 0;
     match task_get(taskId, tState) {
         APPEALSTATE_START_TURN => {
             ContestDebugDoPrint();
             i = 0;
-            while (*(*crate::gl!(gContestResources)).contest).turnNumber
-                != (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+            while crate::gl!((crate::gl!((gContestResources.r()).contest).r()).turnNumber)
+                != crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
             {
                 i += 1;
             }
-            (*(*crate::gl!(gContestResources)).contest).currentContestant = i as u8;
-            contestant = (*(*crate::gl!(gContestResources)).contest).currentContestant;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).currentContestant = i as u8
+            );
+            contestant =
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).currentContestant);
             if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-                (*(*crate::gl!(gContestResources)).contest).set_waitForLink(TRUE as u16);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).set_waitForLink(TRUE as u16)
+                );
                 if IsPlayerLinkLeader() != 0 {
-                    CalculateAppealMoveImpact(
-                        (*(*crate::gl!(gContestResources)).contest).currentContestant,
-                    );
+                    CalculateAppealMoveImpact(crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    ));
                 }
                 let taskId2: u8 = CreateTask(Some(Task_LinkContest_CommunicateAppealsState), 0);
                 SetTaskFuncWithFollowupFunc(
@@ -1656,22 +1728,32 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 ContestPrintLinkStandby();
                 task_set(taskId, tState, APPEALSTATE_WAIT_LINK);
             } else {
-                CalculateAppealMoveImpact(
-                    (*(*crate::gl!(gContestResources)).contest).currentContestant,
-                );
+                CalculateAppealMoveImpact(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                ));
                 task_set(taskId, tState, APPEALSTATE_CHECK_SKIP_TURN);
             }
         }
         APPEALSTATE_WAIT_LINK => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForLink() == 0 {
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).waitForLink()) == 0 {
                 task_set(taskId, tState, APPEALSTATE_CHECK_SKIP_TURN);
             }
         }
         APPEALSTATE_CHECK_SKIP_TURN => {
             SetContestLiveUpdateFlags(contestant);
             ContestDebugPrintBitStrings();
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-                || (*(*crate::gl!(gContestResources)).status.at(contestant)).noMoreTurns() != 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .numTurnsSkipped()
+            ) != 0
+                || crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .noMoreTurns()
+                ) != 0
             {
                 task_set(taskId, tState, APPEALSTATE_PRINT_SKIP_TURN_MSG);
             } else {
@@ -1684,19 +1766,31 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             for i in 0..CONTESTANT_COUNT {
                 crate::gl!(gBattleMonForms[i] = 0);
             }
-            memset((*crate::gl!(gContestResources)).moveAnim as *mut u8, 0, 20);
-            SetMoveAnimAttackerData((*(*crate::gl!(gContestResources)).contest).currentContestant);
+            memset(crate::gl!((gContestResources.r()).moveAnim).cast(), 0, 20);
+            SetMoveAnimAttackerData(crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+            ));
             spriteId = CreateContestantSprite(
-                (*gContestMons.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).contest).currentContestant]
-                    .species,
-                (*gContestMons.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).contest).currentContestant]
-                    .otId,
-                (*gContestMons.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).contest).currentContestant]
-                    .personality,
-                (*(*crate::gl!(gContestResources)).contest).currentContestant as u32,
+                crate::gl!(
+                    gContestMons[crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    )]
+                    .species
+                ),
+                crate::gl!(
+                    gContestMons[crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    )]
+                    .otId
+                ),
+                crate::gl!(
+                    gContestMons[crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    )]
+                    .personality
+                ),
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).currentContestant)
+                    as u32,
             );
             crate::gl!(gSprites[spriteId].x2 = 120);
             crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_MonSlideIn));
@@ -1706,9 +1800,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 crate::gl!(gBattlerSpriteIds[gl_i1] = spriteId)
             };
             BlinkContestantBox(
-                CreateContestantBoxBlinkSprites(
-                    (*(*crate::gl!(gContestResources)).contest).currentContestant,
-                ),
+                CreateContestantBoxBlinkSprites(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                )),
                 FALSE,
             );
             task_set(taskId, tState, APPEALSTATE_WAIT_SLIDE_MON);
@@ -1716,82 +1810,117 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         APPEALSTATE_WAIT_SLIDE_MON => {
             spriteId = task_get(taskId, tMonSpriteId) as u8;
             if crate::gl!(gSprites[spriteId].callback)
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-                && (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).boxBlinking() == 0
+                == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+                && crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState)
+                        .at(contestant)
+                        .r())
+                    .boxBlinking()
+                ) == 0
             {
                 task_set(taskId, tState, APPEALSTATE_PRINT_USED_MOVE_MSG);
             }
         }
         APPEALSTATE_PRINT_USED_MOVE_MSG => {
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() != 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .nervous()
+            ) != 0
+            {
                 task_set(taskId, tState, APPEALSTATE_PRINT_TOO_NERVOUS_MSG);
             } else {
                 ContestClearGeneralTextWindow();
                 StringCopy(
-                    gStringVar1.as_mut_ptr(),
-                    (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
                 );
-                if (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove < MOVES_COUNT
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .currMove
+                ) < MOVES_COUNT
                 {
                     StringCopy(
-                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<
-                            CArray<u8, 13>,
-                            355,
-                        >>(
-                        ))[(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                        crate::global::Link::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                                &crate::data::data_tables::gMoveNames,
+                            ))[crate::gl!(
+                                (crate::gl!((gContestResources.r()).status)
+                                    .at(contestant)
+                                    .r())
+                                .currMove
+                            )],
+                        ),
                     );
                 } else {
                     StringCopy(
-                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                        sInvalidContestMoveNames[(*(*crate::gl!(gContestResources))
-                            .status
-                            .at(contestant))
-                        .moveCategory],
+                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                        sInvalidContestMoveNames[crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .moveCategory
+                        )],
                     );
                 }
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*crate::asmdata::gText_MonAppealedWithMove.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::label!(gText_MonAppealedWithMove).link(),
                 );
-                Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                Contest_StartTextPrinter(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    TRUE as u32,
+                );
                 task_set(taskId, tState, APPEALSTATE_WAIT_USED_MOVE_MSG);
             }
         }
         APPEALSTATE_WAIT_USED_MOVE_MSG => {
             if Contest_RunTextPrinters() == 0 {
-                (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount = 0;
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount = 0);
                 task_set(taskId, tState, APPEALSTATE_MOVE_ANIM);
             }
         }
         APPEALSTATE_MOVE_ANIM => {
-            let r#move: u16 = SanitizeMove(
-                (*(*crate::gl!(gContestResources))
-                    .status
-                    .at((*(*crate::gl!(gContestResources)).contest).currentContestant))
-                .currMove,
-            );
-            SetMoveSpecificAnimData((*(*crate::gl!(gContestResources)).contest).currentContestant);
-            SetMoveAnimAttackerData((*(*crate::gl!(gContestResources)).contest).currentContestant);
+            let r#move: u16 = SanitizeMove(crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    ))
+                    .r())
+                .currMove
+            ));
+            SetMoveSpecificAnimData(crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+            ));
+            SetMoveAnimAttackerData(crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+            ));
             SetMoveTargetPosition(r#move);
             DoMoveAnim(r#move);
             task_set(taskId, tState, APPEALSTATE_WAIT_MOVE_ANIM);
         }
         APPEALSTATE_WAIT_MOVE_ANIM => {
-            (*gAnimScriptCallback.as_ptr()).unwrap_unchecked()();
+            gAnimScriptCallback
+                .get()
+                .unwrap_or_else(|| crate::c::missing())();
             if gAnimScriptActive.get() == 0 {
                 ClearMoveAnimData(contestant);
-                if (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount != 0 {
+                if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount)
+                    != 0
+                {
                     task_set(taskId, tCounter, 0);
                     task_set(taskId, tState, APPEALSTATE_MOVE_ANIM_MULTITURN);
                 } else {
-                    if (*(*crate::gl!(gContestResources)).status.at(contestant))
+                    if crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
                         .hasJudgesAttention()
-                        == 0
+                    ) == 0
                     {
                         StopFlashJudgeAttentionEye(contestant);
                     }
@@ -1813,25 +1942,44 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         }
         APPEALSTATE_TRY_PRINT_MOVE_RESULT => {
             task_set(taskId, 1, 0);
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId
-                != CONTEST_STRING_NONE
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .effectStringId
+            ) != CONTEST_STRING_NONE
             {
                 PrintAppealMoveResultText(
                     contestant,
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId,
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .effectStringId
+                    ),
                 );
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId =
-                    CONTEST_STRING_NONE;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .effectStringId = CONTEST_STRING_NONE
+                );
                 task_set(taskId, tState, APPEALSTATE_WAIT_MOVE_RESULT_MSG);
             } else {
-                if (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId2
-                    != CONTEST_STRING_NONE
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .effectStringId2
+                ) != CONTEST_STRING_NONE
                 {
                     i = 0;
                     while i < CONTESTANT_COUNT {
                         if i != contestant as i32
-                            && (*(*crate::gl!(gContestResources)).status.at(i)).effectStringId
-                                != CONTEST_STRING_NONE
+                            && crate::gl!(
+                                (crate::gl!((gContestResources.r()).status).at(i).r())
+                                    .effectStringId
+                            ) != CONTEST_STRING_NONE
                         {
                             break;
                         }
@@ -1840,11 +1988,19 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                     if i == CONTESTANT_COUNT {
                         PrintAppealMoveResultText(
                             contestant,
-                            (*(*crate::gl!(gContestResources)).status.at(contestant))
-                                .effectStringId2,
+                            crate::gl!(
+                                (crate::gl!((gContestResources.r()).status)
+                                    .at(contestant)
+                                    .r())
+                                .effectStringId2
+                            ),
                         );
-                        (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId2 =
-                            CONTEST_STRING_NONE;
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .effectStringId2 = CONTEST_STRING_NONE
+                        );
                         task_set(taskId, tState, APPEALSTATE_WAIT_MOVE_RESULT_MSG);
                     } else {
                         task_set(taskId, tState, APPEALSTATE_CHECK_TURN_ORDER_MOD);
@@ -1860,14 +2016,28 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }
         }
         APPEALSTATE_CHECK_TURN_ORDER_MOD => {
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).turnOrderModAction() == 1 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .turnOrderModAction()
+            ) == 1
+            {
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_NUMBER_ONE);
-            } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).turnOrderModAction()
-                == 2
+            } else if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .turnOrderModAction()
+            ) == 2
             {
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_NUMBER_FOUR);
-            } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).turnOrderModAction()
-                == 3
+            } else if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .turnOrderModAction()
+            ) == 3
             {
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_QUESTION_MARK);
             } else {
@@ -1877,7 +2047,10 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             task_set(taskId, tState, APPEALSTATE_WAIT_JUDGE_TURN_ORDER);
         }
         APPEALSTATE_WAIT_JUDGE_TURN_ORDER => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForJudgeSpeechBubble() == 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).waitForJudgeSpeechBubble()
+            ) == 0
+            {
                 task_set(taskId, tState, APPEALSTATE_TRY_SHOW_NEXT_TURN_GFX);
             }
         }
@@ -1888,31 +2061,46 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         APPEALSTATE_UPDATE_MOVE_USERS_HEARTS => {
             UpdateAppealHearts(
                 0,
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal,
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .appeal
+                ),
                 contestant,
             );
             task_set(taskId, tState, APPEALSTATE_WAIT_MOVE_USERS_HEARTS);
         }
         APPEALSTATE_WAIT_MOVE_USERS_HEARTS => {
-            if (*(*crate::gl!(gContestResources))
-                .gfxState
-                .at((*(*crate::gl!(gContestResources)).contest).currentContestant))
-            .updatingAppealHearts()
-                == 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState)
+                    .at(crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                    ))
+                    .r())
+                .updatingAppealHearts()
+            ) == 0
             {
                 task_set(taskId, tState, APPEALSTATE_TRY_JUDGE_STAR);
             }
         }
         APPEALSTATE_TRY_JUDGE_STAR => {
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).conditionMod()
-                == CONDITION_GAIN
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .conditionMod()
+            ) == CONDITION_GAIN
             {
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_STAR);
             }
             task_set(taskId, tState, APPEALSTATE_WAIT_JUDGE_STAR);
         }
         APPEALSTATE_WAIT_JUDGE_STAR => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForJudgeSpeechBubble() == 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).waitForJudgeSpeechBubble()
+            ) == 0
+            {
                 task_set(taskId, tState, APPEALSTATE_UPDATE_MOVE_USERS_STARS);
             }
         }
@@ -1945,19 +2133,22 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             task_set(taskId, tState, APPEALSTATE_UPDATE_OPPONENT);
         }
         APPEALSTATE_UPDATE_OPPONENT => {
-            let j: i32 = 0;
+            let mut j: i32 = 0;
             r3 = FALSE as i8;
             for i in (task_get(taskId, 1) as i32)..CONTESTANT_COUNT {
                 r3 = FALSE as i8;
-                for j in 0..CONTESTANT_COUNT {
+                j = 0;
+                while j < CONTESTANT_COUNT {
                     if j != contestant as i32
                         && crate::gl!(gContestantTurnOrder[j]) as i32 == i
-                        && (*(*crate::gl!(gContestResources)).status.at(j)).effectStringId
-                            != CONTEST_STRING_NONE
+                        && crate::gl!(
+                            (crate::gl!((gContestResources.r()).status).at(j).r()).effectStringId
+                        ) != CONTEST_STRING_NONE
                     {
                         r3 = TRUE as i8;
                         break;
                     }
+                    j += 1;
                 }
                 if r3 != 0 {
                     break;
@@ -1967,10 +2158,14 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 task_set(taskId, 1, crate::gl!(gContestantTurnOrder[j]) as i16);
                 PrintAppealMoveResultText(
                     j as u8,
-                    (*(*crate::gl!(gContestResources)).status.at(j)).effectStringId,
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status).at(j).r()).effectStringId
+                    ),
                 );
-                (*(*crate::gl!(gContestResources)).status.at(j)).effectStringId =
-                    CONTEST_STRING_NONE;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(j).r()).effectStringId =
+                        CONTEST_STRING_NONE
+                );
                 task_set(taskId, tState, APPEALSTATE_WAIT_OPPONENT_RESPONSE_MSG);
             } else {
                 task_set(taskId, 1, 0);
@@ -1990,9 +2185,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 i += 1;
             }
             UpdateAppealHearts(
-                (*(*crate::gl!(gContestResources)).status.at(i)).appeal
-                    + (*(*crate::gl!(gContestResources)).status.at(i)).jam as i16,
-                -((*(*crate::gl!(gContestResources)).status.at(i)).jam as i16),
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal)
+                    + crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam) as i16,
+                -(crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam) as i16),
                 i as u8,
             );
             task_set(taskId, tState, APPEALSTATE_WAIT_OPPONENT_HEARTS);
@@ -2002,7 +2197,10 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             while task_get(taskId, 1) != crate::gl!(gContestantTurnOrder[i]) as i16 {
                 i += 1;
             }
-            if (*(*crate::gl!(gContestResources)).gfxState.at(i)).updatingAppealHearts() == 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).updatingAppealHearts()
+            ) == 0
+            {
                 task_set(taskId, tState, APPEALSTATE_UPDATE_OPPONENT_STARS);
             }
         }
@@ -2041,10 +2239,15 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             } else {
                 PlaySE(SE_CONTEST_ICON_CLEAR);
             }
-            if (*(*crate::gl!(gContestResources)).status.at(i)).judgesAttentionWasRemoved() != 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).judgesAttentionWasRemoved()
+            ) != 0
+            {
                 StopFlashJudgeAttentionEye(i as u8);
-                (*(*crate::gl!(gContestResources)).status.at(i))
-                    .set_judgesAttentionWasRemoved(FALSE);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r())
+                        .set_judgesAttentionWasRemoved(FALSE)
+                );
             }
             task_set(taskId, 1, task_get(taskId, 1) + 1);
             task_set(taskId, tState, APPEALSTATE_UPDATE_OPPONENT);
@@ -2057,28 +2260,45 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }) > 9
             {
                 task_set(taskId, tCounter, 0);
-                if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-                    || (*(*crate::gl!(gContestResources)).status.at(contestant)).turnSkipped() != 0
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .numTurnsSkipped()
+                ) != 0
+                    || crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .turnSkipped()
+                    ) != 0
                 {
                     ContestClearGeneralTextWindow();
                     StringCopy(
-                        gStringVar1.as_mut_ptr(),
-                        (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                        crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
                     );
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*crate::asmdata::gText_MonCantAppealNextTurn.cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::label!(gText_MonCantAppealNextTurn).link(),
                     );
-                    Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                    Contest_StartTextPrinter(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        TRUE as u32,
+                    );
                 }
                 task_set(taskId, tState, APPEALSTATE_WAIT_SKIP_NEXT_TURN_MSG);
             }
         }
         APPEALSTATE_WAIT_SKIP_NEXT_TURN_MSG => {
             if Contest_RunTextPrinters() == 0 {
-                if (*(*crate::gl!(gContestResources)).status.at(contestant)).usedComboMove() == 0 {
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .usedComboMove()
+                ) == 0
+                {
                     task_set(taskId, tState, APPEALSTATE_CHECK_REPEATED_MOVE);
                 } else {
                     task_set(taskId, tState, APPEALSTATE_PRINT_COMBO_MSG);
@@ -2086,31 +2306,33 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }
         }
         APPEALSTATE_PRINT_COMBO_MSG => {
-            let completedCombo: i8 =
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo as i8;
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo != 0 {
+            let completedCombo: i8 = crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .completedCombo
+            ) as i8;
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .completedCombo
+            ) != 0
+            {
                 ContestClearGeneralTextWindow();
                 if completedCombo == 1 {
                     Contest_StartTextPrinter(
-                        (*crate::asmdata::gText_AppealComboWentOverWell.cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::label!(gText_AppealComboWentOverWell).link(),
                         TRUE as u32,
                     );
                 } else if completedCombo == 2 {
                     Contest_StartTextPrinter(
-                        (*crate::asmdata::gText_AppealComboWentOverVeryWell
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::label!(gText_AppealComboWentOverVeryWell).link(),
                         TRUE as u32,
                     );
                 } else {
                     Contest_StartTextPrinter(
-                        (*crate::asmdata::gText_AppealComboWentOverExcellently
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::label!(gText_AppealComboWentOverExcellently).link(),
                         TRUE as u32,
                     );
                 }
@@ -2120,26 +2342,30 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             } else {
                 ContestClearGeneralTextWindow();
                 StringCopy(
-                    gStringVar1.as_mut_ptr(),
-                    (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
                 );
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*crate::asmdata::gText_JudgeLookedAtMonExpectantly.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::label!(gText_JudgeLookedAtMonExpectantly).link(),
                 );
-                Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                Contest_StartTextPrinter(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    TRUE as u32,
+                );
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_ONE_EXCLAMATION);
                 task_set(taskId, tCounter, 0);
                 task_set(taskId, tState, APPEALSTATE_WAIT_JUDGE_COMBO);
             }
         }
         APPEALSTATE_WAIT_JUDGE_COMBO => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForJudgeSpeechBubble() == 0 {
-                StartStopFlashJudgeAttentionEye(
-                    (*(*crate::gl!(gContestResources)).contest).currentContestant,
-                );
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).waitForJudgeSpeechBubble()
+            ) == 0
+            {
+                StartStopFlashJudgeAttentionEye(crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).currentContestant
+                ));
                 task_set(taskId, tState, APPEALSTATE_TRY_UPDATE_HEARTS_FROM_COMBO);
             }
         }
@@ -2150,44 +2376,76 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                     task_get(taskId, tCounter)
                 }) > 50
             {
-                if (*(*crate::gl!(gContestResources)).status.at(contestant)).hasJudgesAttention()
-                    == 0
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .hasJudgesAttention()
+                ) == 0
                 {
                     UpdateAppealHearts(
-                        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal,
-                        (*(*crate::gl!(gContestResources)).status.at(contestant)).comboAppealBonus
-                            as i16,
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .appeal
+                        ),
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .comboAppealBonus
+                        ) as i16,
                         contestant,
                     );
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal +=
-                        (*(*crate::gl!(gContestResources)).status.at(contestant)).comboAppealBonus
-                            as i16;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .appeal += crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .comboAppealBonus
+                        ) as i16
+                    );
                 }
                 task_set(taskId, tState, APPEALSTATE_WAIT_HEARTS_FROM_COMBO);
             }
         }
         APPEALSTATE_WAIT_HEARTS_FROM_COMBO => {
-            if (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).updatingAppealHearts()
-                == 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState)
+                    .at(contestant)
+                    .r())
+                .updatingAppealHearts()
+            ) == 0
             {
                 task_set(taskId, tCounter, 0);
                 task_set(taskId, tState, APPEALSTATE_CHECK_REPEATED_MOVE);
             }
         }
         APPEALSTATE_CHECK_REPEATED_MOVE => {
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() != 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .repeatedMove()
+            ) != 0
+            {
                 ContestClearGeneralTextWindow();
                 StringCopy(
-                    gStringVar1.as_mut_ptr(),
-                    (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
                 );
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*crate::asmdata::gText_RepeatedAppeal.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::label!(gText_RepeatedAppeal).link(),
                 );
-                Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                Contest_StartTextPrinter(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    TRUE as u32,
+                );
                 task_set(taskId, tCounter, 0);
                 DoJudgeSpeechBubble(JUDGE_SYMBOL_SWIRL);
                 task_set(taskId, tState, APPEALSTATE_WAIT_JUDGE_REPEATED_MOVE);
@@ -2196,26 +2454,52 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }
         }
         APPEALSTATE_WAIT_JUDGE_REPEATED_MOVE => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForJudgeSpeechBubble() == 0 {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).waitForJudgeSpeechBubble()
+            ) == 0
+            {
                 task_set(taskId, tState, APPEALSTATE_UPDATE_HEARTS_FROM_REPEAT);
             }
         }
         APPEALSTATE_UPDATE_HEARTS_FROM_REPEAT => {
             if Contest_RunTextPrinters() == 0 {
                 UpdateAppealHearts(
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal,
-                    -((*(*crate::gl!(gContestResources)).status.at(contestant)).repeatJam as i16),
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .appeal
+                    ),
+                    -(crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .repeatJam
+                    ) as i16),
                     contestant,
                 );
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal -=
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatJam as i16;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .appeal -= crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .repeatJam
+                    ) as i16
+                );
                 task_set(taskId, tState, APPEALSTATE_WAIT_HEARTS_FROM_REPEAT);
             }
         }
         APPEALSTATE_WAIT_HEARTS_FROM_REPEAT => {
             ContestDebugDoPrint();
-            if (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).updatingAppealHearts()
-                == 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState)
+                    .at(contestant)
+                    .r())
+                .updatingAppealHearts()
+            ) == 0
             {
                 task_set(taskId, tCounter, 0);
                 ContestClearGeneralTextWindow();
@@ -2223,83 +2507,95 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }
         }
         APPEALSTATE_UPDATE_CROWD => {
-            if (*(*crate::gl!(gContestResources)).excitement).frozen() != 0
-                && contestant != (*(*crate::gl!(gContestResources)).excitement).freezer()
+            if crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).frozen()) != 0
+                && contestant
+                    != crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).freezer())
             {
                 task_set(taskId, tState, APPEALSTATE_PRINT_CROWD_WATCHES_MSG);
             } else {
-                r3 = (*(*crate::gl!(gContestResources)).excitement).moveExcitement;
-                if (*(*crate::gl!(gContestResources)).status.at(contestant))
+                r3 =
+                    crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement);
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
                     .overrideCategoryExcitementMod()
-                    != 0
+                ) != 0
                 {
                     r3 = 1;
                     StringCopy(
-                        (*gStringVar3.as_ptr()).as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<
-                            CArray<u8, 13>,
-                            355,
-                        >>(
-                        ))[(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+                        crate::global::Link::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                                &crate::data::data_tables::gMoveNames,
+                            ))[crate::gl!(
+                                (crate::gl!((gContestResources.r()).status)
+                                    .at(contestant)
+                                    .r())
+                                .currMove
+                            )],
+                        ),
                     );
                 } else {
                     StringCopy(
-                        (*gStringVar3.as_ptr()).as_mut_ptr(),
-                        sContestConditions
-                            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                                .cast::<CArray<ContestMove, 0>>())[(*(*crate::gl!(
-                                gContestResources
-                            ))
-                            .status
-                            .at(contestant))
-                            .currMove]
-                                .contestCategory()],
+                        crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+                        sContestConditions[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+                            &crate::data::contest_effect::gContestMoves,
+                        ))[crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .currMove
+                        )]
+                        .contestCategory()],
                     );
                 }
                 if r3 > 0
-                    && (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() != 0
+                    && crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .repeatedMove()
+                    ) != 0
                 {
                     r3 = 0;
                 }
                 ContestClearGeneralTextWindow();
                 StringCopy(
-                    gStringVar1.as_mut_ptr(),
-                    (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
                 );
-                (*(*crate::gl!(gContestResources)).contest).applauseLevel += r3;
-                if (*(*crate::gl!(gContestResources)).contest).applauseLevel < 0 {
-                    (*(*crate::gl!(gContestResources)).contest).applauseLevel = 0;
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel += r3);
+                if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) < 0 {
+                    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel = 0);
                 }
                 if r3 == 0 {
                     task_set(taskId, tState, APPEALSTATE_SLIDE_APPLAUSE_OUT);
                 } else {
                     if r3 < 0 {
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            (*crate::asmdata::gText_MonsXDidntGoOverWell.cast::<CArray<u8, 0>>())
-                                .as_ptr()
-                                .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::label!(gText_MonsXDidntGoOverWell).link(),
                         );
                     } else if r3 > 0
-                        && (*(*crate::gl!(gContestResources)).contest).applauseLevel <= 4
+                        && crate::gl!(
+                            (crate::gl!((gContestResources.r()).contest).r()).applauseLevel
+                        ) <= 4
                     {
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            (*crate::asmdata::gText_MonsXWentOverGreat.cast::<CArray<u8, 0>>())
-                                .as_ptr()
-                                .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::label!(gText_MonsXWentOverGreat).link(),
                         );
                     } else {
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            (*crate::asmdata::gText_MonsXGotTheCrowdGoing.cast::<CArray<u8, 0>>())
-                                .as_ptr()
-                                .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::label!(gText_MonsXGotTheCrowdGoing).link(),
                         );
                     }
-                    Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                    Contest_StartTextPrinter(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        TRUE as u32,
+                    );
                     task_set(taskId, tCounter, 0);
                     task_set(taskId, 11, 0);
                     if r3 < 0 {
@@ -2317,7 +2613,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 task_set(taskId, tCounter, task_get(taskId, tCounter) + 1);
             }
             1 => {
-                if (*(*crate::gl!(gContestResources)).contest).waitForAudienceBlend() == 0
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).waitForAudienceBlend()
+                ) == 0
                     && Contest_RunTextPrinters() == 0
                 {
                     ShowAndUpdateApplauseMeter(-1);
@@ -2325,7 +2623,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 }
             }
             2 => {
-                if (*(*crate::gl!(gContestResources)).contest).isShowingApplauseMeter() == 0
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).isShowingApplauseMeter()
+                ) == 0
                     && ({
                         let t6 = task_get(taskId, 11);
                         task_set(taskId, 11, task_get(taskId, 11) + 1);
@@ -2337,7 +2637,7 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                     task_set(taskId, tCounter, task_get(taskId, tCounter) + 1);
                 }
             }
-            3 if (*gPaletteFade.as_ptr()).active() == 0 => {
+            3 if crate::gl!(gPaletteFade.active()) == 0 => {
                 task_set(taskId, tCounter, 0);
                 task_set(taskId, 11, 0);
                 task_set(taskId, tState, APPEALSTATE_WAIT_EXCITEMENT_HEARTS);
@@ -2352,7 +2652,10 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 }
             }
             1 => {
-                if (*(*crate::gl!(gContestResources)).contest).waitForAudienceBlend() == 0 {
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).waitForAudienceBlend()
+                ) == 0
+                {
                     AnimateAudience();
                     PlaySE(SE_M_ENCORE2);
                     ShowAndUpdateApplauseMeter(1);
@@ -2360,7 +2663,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 }
             }
             2 => {
-                if (*(*crate::gl!(gContestResources)).contest).isShowingApplauseMeter() == 0
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).isShowingApplauseMeter()
+                ) == 0
                     && ({
                         let t7 = task_get(taskId, 11);
                         task_set(taskId, 11, task_get(taskId, 11) + 1);
@@ -2369,26 +2674,46 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
                 {
                     task_set(taskId, 11, 0);
                     UpdateAppealHearts(
-                        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal,
-                        (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus as i16,
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).status)
+                                .at(contestant)
+                                .r())
+                            .appeal
+                        ),
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).excitement).r())
+                                .excitementAppealBonus
+                        ) as i16,
                         contestant,
                     );
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal +=
-                        (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus as i16;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .appeal += crate::gl!(
+                            (crate::gl!((gContestResources.r()).excitement).r())
+                                .excitementAppealBonus
+                        ) as i16
+                    );
                     task_set(taskId, tCounter, task_get(taskId, tCounter) + 1);
                 }
             }
             3 => {
-                if (*(*crate::gl!(gContestResources)).gfxState.at(contestant))
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState)
+                        .at(contestant)
+                        .r())
                     .updatingAppealHearts()
-                    == 0
-                    && (*(*crate::gl!(gContestResources)).contest).animatingAudience() == 0
+                ) == 0
+                    && crate::gl!(
+                        (crate::gl!((gContestResources.r()).contest).r()).animatingAudience()
+                    ) == 0
                 {
                     BlendAudienceBackground(1, -1);
                     task_set(taskId, tCounter, task_get(taskId, tCounter) + 1);
                 }
             }
-            4 if (*gPaletteFade.as_ptr()).active() == 0 => {
+            4 if crate::gl!(gPaletteFade.active()) == 0 => {
                 task_set(taskId, tCounter, 0);
                 task_set(taskId, 11, 0);
                 task_set(taskId, tState, APPEALSTATE_WAIT_EXCITEMENT_HEARTS);
@@ -2396,8 +2721,12 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             _ => {}
         },
         APPEALSTATE_WAIT_EXCITEMENT_HEARTS => {
-            if (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).updatingAppealHearts()
-                == 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState)
+                    .at(contestant)
+                    .r())
+                .updatingAppealHearts()
+            ) == 0
             {
                 ContestClearGeneralTextWindow();
                 task_set(taskId, tState, APPEALSTATE_SLIDE_APPLAUSE_OUT);
@@ -2406,42 +2735,52 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         APPEALSTATE_PRINT_CROWD_WATCHES_MSG => {
             ContestClearGeneralTextWindow();
             StringCopy(
-                (*gStringVar3.as_ptr()).as_mut_ptr(),
-                (*gContestMons.as_ptr())[(*(*crate::gl!(gContestResources)).excitement).freezer()]
-                    .nickname
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+                crate::global::Loan::to(crate::gl!(
+                    &gContestMons[crate::gl!(
+                        (crate::gl!((gContestResources.r()).excitement).r()).freezer()
+                    )]
+                    .nickname[0]
+                )),
             );
             StringCopy(
-                gStringVar1.as_mut_ptr(),
-                (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
             );
             StringCopy(
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
-                (*(&raw const crate::data::data_tables::gMoveNames)
-                    .cast::<CArray<CArray<u8, 13>, 355>>())
-                    [(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                crate::global::Link::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                        &crate::data::data_tables::gMoveNames,
+                    ))[crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .currMove
+                    )],
+                ),
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*crate::asmdata::gText_CrowdContinuesToWatchMon.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::label!(gText_CrowdContinuesToWatchMon).link(),
             );
-            Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+            Contest_StartTextPrinter(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                TRUE as u32,
+            );
             task_set(taskId, tState, APPEALSTATE_PRINT_MON_MOVE_IGNORED_MSG);
         }
         APPEALSTATE_PRINT_MON_MOVE_IGNORED_MSG => {
             if Contest_RunTextPrinters() == 0 {
                 ContestClearGeneralTextWindow();
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*crate::asmdata::gText_MonsMoveIsIgnored.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::label!(gText_MonsMoveIsIgnored).link(),
                 );
-                Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+                Contest_StartTextPrinter(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    TRUE as u32,
+                );
                 task_set(taskId, tState, APPEALSTATE_WAIT_MON_MOVE_IGNORED_MSG);
             }
         }
@@ -2452,30 +2791,46 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             }
         }
         APPEALSTATE_PRINT_TOO_NERVOUS_MSG => {
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).hasJudgesAttention() != 0 {
-                (*(*crate::gl!(gContestResources)).status.at(contestant))
-                    .set_hasJudgesAttention(FALSE);
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .hasJudgesAttention()
+            ) != 0
+            {
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .set_hasJudgesAttention(FALSE)
+                );
             }
             StartStopFlashJudgeAttentionEye(contestant);
             StringCopy(
-                gStringVar1.as_mut_ptr(),
-                (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
             );
             StringCopy(
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
-                (*(&raw const crate::data::data_tables::gMoveNames)
-                    .cast::<CArray<CArray<u8, 13>, 355>>())
-                    [(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                crate::global::Link::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                        &crate::data::data_tables::gMoveNames,
+                    ))[crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .currMove
+                    )],
+                ),
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*crate::asmdata::gText_MonWasTooNervousToMove.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::label!(gText_MonWasTooNervousToMove).link(),
             );
-            Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+            Contest_StartTextPrinter(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                TRUE as u32,
+            );
             task_set(taskId, tState, APPEALSTATE_WAIT_TOO_NERVOUS_MSG);
         }
         APPEALSTATE_WAIT_TOO_NERVOUS_MSG => {
@@ -2488,9 +2843,11 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
             task_set(taskId, tState, APPEALSTATE_WAIT_SLIDE_APPLAUSE);
         }
         APPEALSTATE_WAIT_SLIDE_APPLAUSE => {
-            if (*(*crate::gl!(gContestResources)).contest).applauseMeterIsMoving() == 0 {
-                if (*(*crate::gl!(gContestResources)).contest).applauseLevel > 4 {
-                    (*(*crate::gl!(gContestResources)).contest).applauseLevel = 0;
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterIsMoving())
+                == 0
+            {
+                if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) > 4 {
+                    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel = 0);
                     UpdateApplauseMeter();
                 }
                 task_set(taskId, tState, APPEALSTATE_SLIDE_MON_OUT);
@@ -2503,9 +2860,9 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         }
         APPEALSTATE_FREE_MON_SPRITE => {
             spriteId = task_get(taskId, tMonSpriteId) as u8;
-            if (*gSprites.as_ptr())[spriteId].invisible() != 0 {
-                FreeSpriteOamMatrix(crate::gl!(&raw gSprites[spriteId]));
-                DestroySprite(crate::gl!(&raw gSprites[spriteId]));
+            if crate::gl!(gSprites[spriteId].invisible()) != 0 {
+                FreeSpriteOamMatrix(crate::gl!(&gSprites[spriteId]));
+                DestroySprite(crate::gl!(&gSprites[spriteId]));
                 task_set(taskId, tState, APPEALSTATE_START_TURN_END_DELAY);
             }
         }
@@ -2516,16 +2873,17 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         APPEALSTATE_PRINT_SKIP_TURN_MSG => {
             ContestClearGeneralTextWindow();
             StringCopy(
-                gStringVar1.as_mut_ptr(),
-                (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
             );
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*crate::asmdata::gText_MonWasWatchingOthers.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::label!(gText_MonWasWatchingOthers).link(),
             );
-            Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+            Contest_StartTextPrinter(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                TRUE as u32,
+            );
             task_set(taskId, tState, APPEALSTATE_WAIT_SKIP_TURN_MSG);
         }
         APPEALSTATE_WAIT_SKIP_TURN_MSG => {
@@ -2545,8 +2903,8 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         }
         APPEALSTATE_START_NEXT_TURN => {
             if ({
-                (*(*crate::gl!(gContestResources)).contest).turnNumber += 1;
-                (*(*crate::gl!(gContestResources)).contest).turnNumber
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).turnNumber += 1);
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).turnNumber)
             }) == CONTESTANT_COUNT as u8
             {
                 task_set(taskId, tState, 0);
@@ -2560,36 +2918,38 @@ pub(crate) unsafe fn Task_DoAppeals(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_EndWaitForLink(taskId: u8) {
-    (*(*crate::gl!(gContestResources)).contest).set_waitForLink(FALSE as u16);
+pub(crate) fn Task_EndWaitForLink(taskId: u8) {
+    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).set_waitForLink(FALSE as u16));
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn SpriteCB_MonSlideIn(sprite: *mut Sprite) {
-    if (*sprite).x2 != 0 {
-        (*sprite).x2 -= 2;
+pub(crate) fn SpriteCB_MonSlideIn(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x2) != 0 {
+        crate::gl!(sprite.x2 -= 2);
     } else {
         if ({
-            (*sprite).data[0] += 1;
-            (*sprite).data[0]
+            crate::gl!(sprite.data[0] += 1);
+            crate::gl!(sprite.data[0])
         }) == 31
         {
-            (*sprite).data[0] = 0;
-            (*sprite).callback = Some(SpriteCallbackDummy);
+            crate::gl!(sprite.data[0] = 0);
+            crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_MonSlideOut(sprite: *mut Sprite) {
-    (*sprite).x2 -= 6;
-    if ((*sprite).x as i32 + (*sprite).x2 as i32) < -32 {
-        (*sprite).callback = Some(SpriteCallbackDummy);
-        (*sprite).set_invisible(TRUE as u16);
+pub(crate) fn SpriteCB_MonSlideOut(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 -= 6);
+    if (crate::gl!(sprite.x) as i32 + crate::gl!(sprite.x2) as i32) < -32 {
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
 }
-pub(crate) unsafe fn Task_FinishRoundOfAppeals(taskId: u8) {
+pub(crate) fn Task_FinishRoundOfAppeals(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-                (*(*crate::gl!(gContestResources)).contest).set_waitForLink(TRUE as u16);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).set_waitForLink(TRUE as u16)
+                );
                 if IsPlayerLinkLeader() != 0 {
                     RankContestants();
                     SetAttentionLevels();
@@ -2609,7 +2969,7 @@ pub(crate) unsafe fn Task_FinishRoundOfAppeals(taskId: u8) {
             }
         }
         1 => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForLink() == 0 {
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).waitForLink()) == 0 {
                 task_set(taskId, 0, 2);
             }
         }
@@ -2620,13 +2980,13 @@ pub(crate) unsafe fn Task_FinishRoundOfAppeals(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ReadyUpdateHeartSliders(taskId: u8) {
+pub(crate) fn Task_ReadyUpdateHeartSliders(taskId: u8) {
     ShowHideNextTurnGfx(FALSE);
     task_set(taskId, 0, 0);
     task_set(taskId, 1, 0);
     task_set_func(taskId, Some(Task_UpdateHeartSliders));
 }
-pub(crate) unsafe fn Task_UpdateHeartSliders(taskId: u8) {
+pub(crate) fn Task_UpdateHeartSliders(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             if ({
@@ -2640,7 +3000,8 @@ pub(crate) unsafe fn Task_UpdateHeartSliders(taskId: u8) {
             }
         }
         1 => {
-            if (*(*crate::gl!(gContestResources)).contest).sliderHeartsAnimating() == 0
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).sliderHeartsAnimating())
+                == 0
                 && ({
                     task_set(taskId, 1, task_get(taskId, 1) + 1);
                     task_get(taskId, 1)
@@ -2659,29 +3020,38 @@ pub(crate) unsafe fn Task_UpdateHeartSliders(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_WaitForHeartSliders(taskId: u8) {
+pub(crate) fn Task_WaitForHeartSliders(taskId: u8) {
     if SlidersDoneUpdating() != 0 {
         task_set_func(taskId, Some(Task_RestorePlttBufferUnfaded));
     }
 }
-pub(crate) unsafe fn Task_RestorePlttBufferUnfaded(taskId: u8) {
+pub(crate) fn Task_RestorePlttBufferUnfaded(taskId: u8) {
     {
-        let mut _src: *mut c_void = (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())
-        .as_mut_ptr()
-        .at(106500) as *mut ContestTempSave))
-            .cachedPlttBufferUnfaded
-            .as_mut_ptr() as *mut c_void;
-        let mut _dest: *mut c_void = (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void;
+        let mut _src: crate::global::Loan<'_, u8> = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .ptr()
+                        .at(106500) as *mut ContestTempSave))
+                        .cachedPlttBufferUnfaded
+                        .as_mut_ptr() as *mut c_void)
+                        .cast(),
+                )
+            }
+        };
+        let mut _dest: crate::global::Loan<'_, u8> =
+            crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
         let mut _size: u32 = PLTT_SIZE;
         {
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, _src as usize as u32);
-                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x84000000 | (_size / 4));
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(_src.addr() as u32);
+                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                    (dmaRegs.at(2)).write_volatile(0x84000000 | (_size / 4));
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -2707,21 +3077,29 @@ pub(crate) fn Task_WaitPrintRoundResult(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_PrintRoundResultText(taskId: u8) {
+pub(crate) fn Task_PrintRoundResultText(taskId: u8) {
     if task_get(taskId, 0) == 0 {
-        let attention: u8 = (*(*crate::gl!(gContestResources))
-            .status
-            .at(gContestPlayerMonIndex.get()))
-        .attentionLevel;
+        let attention: u8 = crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(gContestPlayerMonIndex.get())
+                .r())
+            .attentionLevel
+        );
         ContestClearGeneralTextWindow();
         StringCopy(
-            gStringVar1.as_mut_ptr(),
-            (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()]
-                .nickname
-                .as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::global::Loan::to(crate::gl!(
+                &gContestMons[gContestPlayerMonIndex.get()].nickname[0]
+            )),
         );
-        StringExpandPlaceholders(gStringVar4.as_mut_ptr(), sRoundResultTexts[attention]);
-        Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+        StringExpandPlaceholders(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            sRoundResultTexts[attention],
+        );
+        Contest_StartTextPrinter(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            TRUE as u32,
+        );
         task_set(taskId, 0, task_get(taskId, 0) + 1);
     } else {
         if Contest_RunTextPrinters() == 0 {
@@ -2731,7 +3109,7 @@ pub(crate) unsafe fn Task_PrintRoundResultText(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ReUpdateHeartSliders(taskId: u8) {
+pub(crate) fn Task_ReUpdateHeartSliders(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 0);
         task_set(taskId, 0, task_get(taskId, 0) + 1);
@@ -2743,77 +3121,84 @@ pub(crate) unsafe fn Task_ReUpdateHeartSliders(taskId: u8) {
         task_set_func(taskId, Some(Task_WaitForHeartSlidersAgain));
     }
 }
-pub(crate) unsafe fn Task_WaitForHeartSlidersAgain(taskId: u8) {
+pub(crate) fn Task_WaitForHeartSlidersAgain(taskId: u8) {
     if SlidersDoneUpdating() != 0 {
         task_set(taskId, 0, 0);
         task_set_func(taskId, Some(Task_DropCurtainAtRoundEnd));
     }
 }
-pub(crate) unsafe fn Task_DropCurtainAtRoundEnd(taskId: u8) {
+pub(crate) fn Task_DropCurtainAtRoundEnd(taskId: u8) {
     SetBgForCurtainDrop();
     task_set_func(taskId, Some(Task_StartDropCurtainAtRoundEnd));
 }
-pub(crate) unsafe fn Task_UpdateContestantBoxOrder(taskId: u8) {
+pub(crate) fn Task_UpdateContestantBoxOrder(taskId: u8) {
     UpdateContestantBoxOrder();
     task_set_func(taskId, Some(Task_TryStartNextRoundOfAppeals));
 }
-pub(crate) unsafe fn Task_TryStartNextRoundOfAppeals(taskId: u8) {
+pub(crate) fn Task_TryStartNextRoundOfAppeals(taskId: u8) {
     let mut sp0: u16 = 0;
-    volatile_write(&raw mut sp0, GetGpuReg(REG_OFFSET_BG0CNT));
+    crate::store!(sp0, GetGpuReg(REG_OFFSET_BG0CNT));
     let mut sp2: u16 = 0;
-    volatile_write(&raw mut sp2, GetGpuReg(REG_OFFSET_BG2CNT));
-    (*(&raw mut sp0 as *mut BgCnt)).set_priority(0);
-    (*(&raw mut sp2 as *mut BgCnt)).set_priority(0);
-    SetGpuReg(REG_OFFSET_BG0CNT, (&raw mut sp0).read_volatile());
-    SetGpuReg(REG_OFFSET_BG2CNT, (&raw mut sp2).read_volatile());
-    (*(*crate::gl!(gContestResources)).contest).appealNumber += 1;
-    if (*(*crate::gl!(gContestResources)).contest).appealNumber == CONTEST_NUM_APPEALS as u8 {
+    crate::store!(sp2, GetGpuReg(REG_OFFSET_BG2CNT));
+    crate::gl!((crate::global::Loan::of(&mut sp0).cast::<BgCnt>().r()).set_priority(0));
+    crate::gl!((crate::global::Loan::of(&mut sp2).cast::<BgCnt>().r()).set_priority(0));
+    SetGpuReg(REG_OFFSET_BG0CNT, crate::c::load(&sp0));
+    SetGpuReg(REG_OFFSET_BG2CNT, crate::c::load(&sp2));
+    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber += 1);
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)
+        == CONTEST_NUM_APPEALS as u8
+    {
         task_set_func(taskId, Some(Task_EndAppeals));
     } else {
         SlideApplauseMeterIn();
         task_set_func(taskId, Some(Task_StartNewRoundOfAppeals));
     }
 }
-pub(crate) unsafe fn Task_StartNewRoundOfAppeals(taskId: u8) {
-    if (*(*crate::gl!(gContestResources)).contest).applauseMeterIsMoving() == 0 {
+pub(crate) fn Task_StartNewRoundOfAppeals(taskId: u8) {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterIsMoving()) == 0 {
         task_set_func(taskId, Some(Task_DisplayAppealNumberText));
     }
 }
-pub(crate) unsafe fn Task_EndAppeals(taskId: u8) {
+pub(crate) fn Task_EndAppeals(taskId: u8) {
     gBattle_BG0_Y.set(0);
     gBattle_BG2_Y.set(0);
     for i in 0..CONTESTANT_COUNT {
         crate::gl!(
             gContestMonAppealPointTotals[i] =
-                (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal)
         );
     }
     CalculateFinalScores();
     ContestClearGeneralTextWindow();
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK == 0 {
-        BravoTrainerPokemonProfile_BeforeInterview1(
-            (*(*crate::gl!(gContestResources))
-                .status
-                .at(gContestPlayerMonIndex.get()))
-            .prevMove,
-        );
+        BravoTrainerPokemonProfile_BeforeInterview1(crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(gContestPlayerMonIndex.get())
+                .r())
+            .prevMove
+        ));
     } else {
         CalculateContestLiveUpdateData();
         SetConestLiveUpdateTVData();
         ContestDebugPrintBitStrings();
     }
-    gContestRngValue.set(*crate::random::gRngValue.as_ptr().cast::<u32>());
-    StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*crate::asmdata::gText_AllOutOfAppealTime.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+    gContestRngValue.set(
+        crate::global::Loan::to(&crate::random::gRngValue)
+            .cast::<u32>()
+            .read(),
     );
-    Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::label!(gText_AllOutOfAppealTime).link(),
+    );
+    Contest_StartTextPrinter(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        TRUE as u32,
+    );
     task_set(taskId, 2, 0);
     task_set_func(taskId, Some(Task_WaitForOutOfTimeMsg));
 }
-pub(crate) unsafe fn Task_WaitForOutOfTimeMsg(taskId: u8) {
+pub(crate) fn Task_WaitForOutOfTimeMsg(taskId: u8) {
     if Contest_RunTextPrinters() == 0 {
         SetBgForCurtainDrop();
         gBattle_BG1_X.set(0);
@@ -2833,7 +3218,7 @@ pub(crate) fn Task_DropCurtainAtAppealsEnd(taskId: u8) {
         task_set(taskId, 0, 0);
     }
 }
-pub(crate) unsafe fn Task_TryCommunicateFinalStandings(taskId: u8) {
+pub(crate) fn Task_TryCommunicateFinalStandings(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 0);
         task_set(taskId, 0, task_get(taskId, 0) + 1);
@@ -2849,7 +3234,7 @@ pub(crate) unsafe fn Task_TryCommunicateFinalStandings(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_CommunicateFinalStandings(taskId: u8) {
+pub(crate) fn Task_CommunicateFinalStandings(taskId: u8) {
     let taskId2: u8 = CreateTask(Some(Task_LinkContest_CommunicateFinalStandings), 0);
     SetTaskFuncWithFollowupFunc(
         taskId2,
@@ -2860,16 +3245,16 @@ pub(crate) unsafe fn Task_CommunicateFinalStandings(taskId: u8) {
     ContestPrintLinkStandby();
     SetBottomSliderHeartsInvisibility(FALSE);
 }
-pub(crate) unsafe fn Task_EndCommunicateFinalStandings(taskId: u8) {
+pub(crate) fn Task_EndCommunicateFinalStandings(taskId: u8) {
     DestroyTask(taskId);
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(
-        (*(*crate::gl!(gContestResources)).contest).mainTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).mainTaskId),
         Some(Task_ContestReturnToField),
     );
 }
-pub(crate) unsafe fn Task_ContestReturnToField(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ContestReturnToField(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyTask(taskId);
         crate::gl!(gFieldCallback = Some(FieldCB_ContestReturnToField));
         FreeAllWindowBuffers();
@@ -2878,7 +3263,7 @@ pub(crate) unsafe fn Task_ContestReturnToField(taskId: u8) {
         SetMainCallback2(Some(CB2_ReturnToField));
     }
 }
-pub(crate) unsafe fn FieldCB_ContestReturnToField() {
+pub(crate) fn FieldCB_ContestReturnToField() {
     UnlockPlayerFieldControls();
     ScriptContext_Enable();
 }
@@ -2893,7 +3278,7 @@ fn IsPlayerLinkLeader() -> u8 {
     }
     FALSE
 }
-pub unsafe fn CreateContestMonFromParty(partyIndex: u8) {
+pub fn CreateContestMonFromParty(partyIndex: u8) {
     let mut name: CArray<u8, 20> = zeroed();
     let mut cool: i16 = 0;
     let mut beauty: i16 = 0;
@@ -2901,20 +3286,21 @@ pub unsafe fn CreateContestMonFromParty(partyIndex: u8) {
     let mut smart: i16 = 0;
     let mut tough: i16 = 0;
     StringCopy(
-        name.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::items(&mut name),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
     );
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-        StripPlayerNameForLinkContest(name.as_mut_ptr());
+        StripPlayerNameForLinkContest(crate::global::Loan::items(&mut name));
     }
-    memcpy(
-        (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()]
-            .trainerName
-            .as_mut_ptr(),
-        name.as_mut_ptr(),
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(
+            &gContestMons[gContestPlayerMonIndex.get()].trainerName[0]
+        ))
+        .cast::<u8>(),
+        &name,
         8,
     );
-    if (*crate::gl!(gSaveBlock2Ptr)).playerGender == MALE {
+    if crate::gl!((crate::save_blocks::save2()).playerGender) == MALE {
         {
             let gl_v = OBJ_EVENT_GFX_LINK_BRENDAN;
             let gl_i5 = gContestPlayerMonIndex.get();
@@ -2938,102 +3324,98 @@ pub unsafe fn CreateContestMonFromParty(partyIndex: u8) {
         crate::gl!(gContestMons[gl_i8].highestRank = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_SPECIES) as u16;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_SPECIES) as u16;
         let gl_i9 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i9].species = gl_v)
     };
     GetMonData3(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
+        crate::gl!(&gPlayerParty[partyIndex]),
         MON_DATA_NICKNAME,
-        name.as_mut_ptr(),
+        crate::global::Loan::items(&mut name),
     );
-    StringGet_Nickname(name.as_mut_ptr());
+    StringGet_Nickname(crate::global::Loan::items(&mut name));
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
         StripMonNameForLinkContest(
-            name.as_mut_ptr(),
-            GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_LANGUAGE) as i32,
+            crate::global::Loan::items(&mut name),
+            GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_LANGUAGE) as i32,
         );
     }
-    memcpy(
-        (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()]
-            .nickname
-            .as_mut_ptr(),
-        name.as_mut_ptr(),
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(
+            &gContestMons[gContestPlayerMonIndex.get()].nickname[0]
+        ))
+        .cast::<u8>(),
+        &name,
         11,
     );
     StringCopy(
-        (*gContestMons.as_ptr())[gContestPlayerMonIndex.get()]
-            .nickname
-            .as_mut_ptr(),
-        name.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(
+            &gContestMons[gContestPlayerMonIndex.get()].nickname[0]
+        )),
+        crate::global::Loan::items(&mut name),
     );
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_COOL) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_COOL) as u8;
         let gl_i10 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i10].cool = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_BEAUTY) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_BEAUTY) as u8;
         let gl_i11 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i11].beauty = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_CUTE) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_CUTE) as u8;
         let gl_i12 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i12].cute = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_SMART) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_SMART) as u8;
         let gl_i13 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i13].smart = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_TOUGH) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_TOUGH) as u8;
         let gl_i14 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i14].tough = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_SHEEN) as u8;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_SHEEN) as u8;
         let gl_i15 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i15].sheen = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_MOVE1) as u16;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_MOVE1) as u16;
         let gl_i16 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i16].moves[0] = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_MOVE2) as u16;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_MOVE2) as u16;
         let gl_i17 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i17].moves[1] = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_MOVE3) as u16;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_MOVE3) as u16;
         let gl_i18 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i18].moves[2] = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_MOVE4) as u16;
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_MOVE4) as u16;
         let gl_i19 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i19].moves[3] = gl_v)
     };
     {
-        let gl_v = GetMonData2(
-            crate::gl!(&raw gPlayerParty[partyIndex]),
-            MON_DATA_PERSONALITY,
-        );
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_PERSONALITY);
         let gl_i20 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i20].personality = gl_v)
     };
     {
-        let gl_v = GetMonData2(crate::gl!(&raw gPlayerParty[partyIndex]), MON_DATA_OT_ID);
+        let gl_v = GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_OT_ID);
         let gl_i21 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i21].otId = gl_v)
     };
-    let heldItem: u16 = GetMonData2(
-        crate::gl!(&raw gPlayerParty[partyIndex]),
-        MON_DATA_HELD_ITEM,
-    ) as u16;
+    let heldItem: u16 =
+        GetMonData2(crate::gl!(&gPlayerParty[partyIndex]), MON_DATA_HELD_ITEM) as u16;
     cool = {
         let gl_i22 = gContestPlayerMonIndex.get();
         crate::gl!(gContestMons[gl_i22].cool)
@@ -3106,7 +3488,7 @@ pub unsafe fn CreateContestMonFromParty(partyIndex: u8) {
         crate::gl!(gContestMons[gl_i31].tough = gl_v)
     };
 }
-pub unsafe fn SetContestants(contestType: u8, rank: u8) {
+pub fn SetContestants(contestType: u8, rank: u8) {
     let mut opponentsCount: u8 = 0;
     let mut opponents: CArray<u8, 100> = zeroed();
     let mut allowPostgameContestants: u8 = FALSE;
@@ -3116,7 +3498,8 @@ pub unsafe fn SetContestants(contestType: u8, rank: u8) {
     {
         allowPostgameContestants = TRUE;
     }
-    let filter: *mut u8 = gPostgameContestOpponentFilter.as_ptr().cast_mut();
+    let filter: crate::global::Loan<'_, u8> =
+        crate::global::Link::first(&gPostgameContestOpponentFilter);
     for i in 0..96i32 {
         'l1: {
             if rank == gContestOpponents[i].whichRank() {
@@ -3184,7 +3567,7 @@ pub unsafe fn SetContestants(contestType: u8, rank: u8) {
     }
     CreateContestMonFromParty(gContestMonPartyIndex.get());
 }
-pub unsafe fn SetLinkAIContestants(contestType: u8, rank: u8, isPostgame: u32) {
+pub fn SetLinkAIContestants(contestType: u8, rank: u8, isPostgame: u32) {
     let mut j: i32 = 0;
     let mut opponentsCount: u8 = 0;
     let mut opponents: CArray<u8, 100> = zeroed();
@@ -3229,15 +3612,13 @@ pub unsafe fn SetLinkAIContestants(contestType: u8, rank: u8, isPostgame: u32) {
             let gl_i32 = gNumLinkContestPlayers.get() as i32 + i;
             crate::gl!(gContestMons[gl_i32] = gl_v)
         };
-        StripPlayerNameForLinkContest(
-            (*gContestMons.as_ptr())[gNumLinkContestPlayers.get() as i32 + i]
-                .trainerName
-                .as_mut_ptr(),
-        );
+        StripPlayerNameForLinkContest(crate::global::Loan::to(crate::gl!(
+            &gContestMons[gNumLinkContestPlayers.get() as i32 + i].trainerName[0]
+        )));
         StripMonNameForLinkContest(
-            (*gContestMons.as_ptr())[gNumLinkContestPlayers.get() as i32 + i]
-                .nickname
-                .as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(
+                &gContestMons[gNumLinkContestPlayers.get() as i32 + i].nickname[0]
+            )),
             GAME_LANGUAGE as i32,
         );
         j = rnd as i32;
@@ -3249,7 +3630,7 @@ pub unsafe fn SetLinkAIContestants(contestType: u8, rank: u8, isPostgame: u32) {
         i += 1;
     }
 }
-pub unsafe fn GetContestEntryEligibility(pkmn: *mut Pokemon) -> u8 {
+pub fn GetContestEntryEligibility(pkmn: &crate::global::Global<Pokemon>) -> u8 {
     let mut ribbon: u8 = 0;
     let mut eligibility: u8 = 0;
     if GetMonData2(pkmn, MON_DATA_IS_EGG) != 0 {
@@ -3287,45 +3668,42 @@ pub unsafe fn GetContestEntryEligibility(pkmn: *mut Pokemon) -> u8 {
     }
     eligibility
 }
-unsafe fn DrawContestantWindowText() {
+fn DrawContestantWindowText() {
     for i in 0..CONTESTANT_COUNT {
         FillWindowPixelBuffer(crate::gl!(gContestantTurnOrder[i]), 0);
         PrintContestantTrainerName(i as u8);
         PrintContestantMonName(i as u8);
     }
 }
-unsafe fn Contest_CopyStringWithColor(string: *mut u8, color: u8) -> *mut u8 {
-    let mut ptr: *mut u8 = StringCopy(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_ColorTransparent).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+fn Contest_CopyStringWithColor<'a>(
+    string: crate::global::Loan<'a, u8>,
+    color: u8,
+) -> crate::global::Loan<'a, u8> {
+    let mut ptr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        crate::global::Link::table(&crate::data::strings::gText_ColorTransparent),
     );
     *ptr.at(-1) = color;
     ptr = StringCopy(ptr, string);
     ptr
 }
-unsafe fn PrintContestantTrainerName(contestant: u8) {
+fn PrintContestantTrainerName(contestant: u8) {
     PrintContestantTrainerNameWithColor(contestant, contestant + CONTESTANT_TEXT_COLOR_START);
 }
-unsafe fn PrintContestantTrainerNameWithColor(contestant: u8, color: u8) {
+fn PrintContestantTrainerNameWithColor(contestant: u8, color: u8) {
     let mut buffer: CArray<u8, 32> = zeroed();
     StringCopy(
-        buffer.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_Slash).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::items(&mut buffer),
+        crate::global::Link::table(&crate::data::strings::gText_Slash),
     );
     StringAppend(
-        buffer.as_mut_ptr(),
-        (*gContestMons.as_ptr())[contestant]
-            .trainerName
-            .as_mut_ptr(),
+        crate::global::Loan::items(&mut buffer),
+        crate::global::Loan::to(crate::gl!(&gContestMons[contestant].trainerName[0])),
     );
-    Contest_CopyStringWithColor(buffer.as_mut_ptr(), color);
+    Contest_CopyStringWithColor(crate::global::Loan::items(&mut buffer), color);
     let mut offset: i32 = GetStringRightAlignXOffset(
         FONT_NARROW as i32,
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         0x60,
     );
     if offset > 55 {
@@ -3333,23 +3711,23 @@ unsafe fn PrintContestantTrainerNameWithColor(contestant: u8, color: u8) {
     }
     Contest_PrintTextToBg0WindowAt(
         crate::gl!(gContestantTurnOrder[contestant]) as u32,
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         offset,
         1,
         FONT_NARROW as i32,
     );
 }
-unsafe fn PrintContestantMonName(contestant: u8) {
+fn PrintContestantMonName(contestant: u8) {
     PrintContestantMonNameWithColor(contestant, contestant + CONTESTANT_TEXT_COLOR_START);
 }
-unsafe fn PrintContestantMonNameWithColor(contestant: u8, color: u8) {
+fn PrintContestantMonNameWithColor(contestant: u8, color: u8) {
     Contest_CopyStringWithColor(
-        (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
         color,
     );
     Contest_PrintTextToBg0WindowAt(
         crate::gl!(gContestantTurnOrder[contestant]) as u32,
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         5,
         1,
         FONT_NARROW as i32,
@@ -3398,50 +3776,64 @@ pub fn CalculateRound1Points(contestCategory: u8) {
         );
     }
 }
-unsafe fn CreateJudgeSprite() -> u8 {
-    LoadCompressedSpriteSheet((&raw const *sSpriteSheet_Judge).cast_mut());
+fn CreateJudgeSprite() -> u8 {
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Judge).link().r());
     LoadCompressedPalette(
-        (*(&raw const crate::data::graphics::gContest2Pal).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::graphics::gContest2Pal),
         272,
         32,
     );
-    let spriteId: u8 = CreateSprite((&raw const *sSpriteTemplate_Judge).cast_mut(), 112, 36, 30);
-    (*gSprites.as_ptr())[spriteId].oam.set_paletteNum(1);
+    let spriteId: u8 = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Judge), 112, 36, 30);
+    crate::gl!(gSprites[spriteId].oam.set_paletteNum(1));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
     spriteId
 }
-unsafe fn CreateJudgeSpeechBubbleSprite() -> u8 {
-    LoadCompressedSpriteSheet((&raw const *sSpriteSheet_JudgeSymbols).cast_mut());
-    LoadCompressedSpritePalette((&raw const *sSpritePalette_JudgeSymbols).cast_mut());
+fn CreateJudgeSpeechBubbleSprite() -> u8 {
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::of(&*sSpriteSheet_JudgeSymbols)
+            .link()
+            .r(),
+    );
+    LoadCompressedSpritePalette(
+        crate::global::Rom::of(&*sSpritePalette_JudgeSymbols)
+            .link()
+            .r(),
+    );
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_JudgeSpeechBubble).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_JudgeSpeechBubble),
         96,
         10,
         29,
     );
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-    crate::gl!(gSprites[spriteId].data[0] = (*gSprites.as_ptr())[spriteId].oam.tileNum() as i16);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+    crate::gl!(gSprites[spriteId].data[0] = crate::gl!(gSprites[spriteId].oam.tileNum()) as i16);
     spriteId
 }
-unsafe fn CreateContestantSprite(mut species: u16, otId: u32, personality: u32, index: u32) -> u8 {
+fn CreateContestantSprite(mut species: u16, otId: u32, personality: u32, index: u32) -> u8 {
     species = SanitizeSpecies(species);
     if index == gContestPlayerMonIndex.get() as u32 {
         HandleLoadSpecialPokePic_2(
-            (&raw const (*(&raw const crate::data::data_tables::gMonBackPicTable)
-                .cast::<CArray<CompressedSpriteSheet, 0>>())[species])
-                .cast_mut(),
-            (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[0],
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                    &crate::data::data_tables::gMonBackPicTable,
+                ))[species],
+            )
+            .link()
+            .r(),
+            crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[0]),
             species as i32,
             personality,
         );
     } else {
         HandleLoadSpecialPokePic_DontHandleDeoxys(
-            (&raw const (*(&raw const crate::data::data_tables::gMonBackPicTable)
-                .cast::<CArray<CompressedSpriteSheet, 0>>())[species])
-                .cast_mut(),
-            (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[0],
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                    &crate::data::data_tables::gMonBackPicTable,
+                ))[species],
+            )
+            .link()
+            .r(),
+            crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[0]),
             species as i32,
             personality,
         );
@@ -3453,38 +3845,42 @@ unsafe fn CreateContestantSprite(mut species: u16, otId: u32, personality: u32, 
     );
     SetMultiuseSpriteTemplateToPokemon(species, B_POSITION_PLAYER_LEFT);
     let spriteId: u8 = CreateSprite(
-        crate::gl!(&raw gMultiuseSpriteTemplate),
+        crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
         0x70,
         GetBattlerSpriteFinal_Y(2, species, FALSE) as i16,
         30,
     );
-    (*gSprites.as_ptr())[spriteId].oam.set_paletteNum(2);
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(2);
+    crate::gl!(gSprites[spriteId].oam.set_paletteNum(2));
+    crate::gl!(gSprites[spriteId].oam.set_priority(2));
     crate::gl!(gSprites[spriteId].subpriority = GetBattlerSpriteSubpriority(2));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-    crate::gl!(gSprites[spriteId].data[0] = (*gSprites.as_ptr())[spriteId].oam.paletteNum() as i16);
+    crate::gl!(gSprites[spriteId].data[0] = crate::gl!(gSprites[spriteId].oam.paletteNum()) as i16);
     crate::gl!(gSprites[spriteId].data[2] = species as i16);
     if IsSpeciesNotUnown(species) != 0 {
         crate::gl!(
-            gSprites[spriteId].affineAnims =
-                (*(&raw const crate::data::data_tables::gAffineAnims_BattleSpriteContest)
-                    .cast::<CArray<*mut AffineAnimCmd, 0>>())
-                .as_ptr()
-                .cast_mut()
+            gSprites[spriteId].affineAnims = crate::global::Rom::of(
+                &(*crate::global::Rom::of(
+                    &crate::data::data_tables::gAffineAnims_BattleSpriteContest
+                )
+                .cast::<CArray<crate::global::Rom<AffineAnimCmd>, 0>>()
+                .whole())[0]
+            )
         );
     } else {
         crate::gl!(
-            gSprites[spriteId].affineAnims =
-                (*(&raw const crate::data::data_tables::gAffineAnims_BattleSpriteOpponentSide)
-                    .cast::<CArray<*mut AffineAnimCmd, 0>>())
-                .as_ptr()
-                .cast_mut()
+            gSprites[spriteId].affineAnims = crate::global::Rom::of(
+                &(*crate::global::Rom::of(
+                    &crate::data::data_tables::gAffineAnims_BattleSpriteOpponentSide
+                )
+                .cast::<CArray<crate::global::Rom<AffineAnimCmd>, 0>>()
+                .whole())[0]
+            )
         );
     }
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), BATTLER_AFFINE_NORMAL);
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), BATTLER_AFFINE_NORMAL);
     spriteId
 }
-pub unsafe fn IsSpeciesNotUnown(species: u16) -> u8 {
+pub fn IsSpeciesNotUnown(species: u16) -> u8 {
     if species == SPECIES_UNOWN {
         return FALSE;
     } else {
@@ -3495,25 +3891,29 @@ pub unsafe fn IsSpeciesNotUnown(species: u16) -> u8 {
         0
     }
 }
-unsafe fn SwapMoveDescAndContestTilemaps() {
+fn SwapMoveDescAndContestTilemaps() {
     CpuSet(
-        (*crate::gl!(gContestResources)).contestBgTilemaps[0] as *mut c_void,
-        (*crate::gl!(gContestResources)).contestBgTilemaps[0].at(1280) as *mut c_void,
+        crate::gl!((gContestResources.r()).contestBgTilemaps[0]).cast(),
+        crate::gl!((gContestResources.r()).contestBgTilemaps[0])
+            .at(1280)
+            .cast(),
         320,
     );
     CpuSet(
-        (*crate::gl!(gContestResources)).contestBgTilemaps[2] as *mut c_void,
-        (*crate::gl!(gContestResources)).contestBgTilemaps[2].at(1280) as *mut c_void,
+        crate::gl!((gContestResources.r()).contestBgTilemaps[2]).cast(),
+        crate::gl!((gContestResources.r()).contestBgTilemaps[2])
+            .at(1280)
+            .cast(),
         320,
     );
 }
-unsafe fn GetMoveEffectSymbolTileOffset(r#move: u16, contestant: u8) -> u16 {
+fn GetMoveEffectSymbolTileOffset(r#move: u16, contestant: u8) -> u16 {
     let mut offset: u16 = 0;
-    match (*(&raw const crate::data::contest_effect::gContestEffects)
-        .cast::<CArray<ContestEffect, 0>>())
-        [(*(&raw const crate::data::contest_effect::gContestMoves)
-            .cast::<CArray<ContestMove, 0>>())[r#move]
-            .effect]
+    match (*crate::c::view::<CArray<ContestEffect, 0>, _>(
+        &crate::data::contest_effect::gContestEffects,
+    ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+        [r#move]
+        .effect]
         .effectType
     {
         CONTEST_EFFECT_TYPE_APPEAL
@@ -3531,12 +3931,13 @@ unsafe fn GetMoveEffectSymbolTileOffset(r#move: u16, contestant: u8) -> u16 {
     offset += 0x9000 + ((contestant as u16) << 12);
     offset
 }
-pub(crate) unsafe fn PrintContestMoveDescription(r#move: u16) {
+pub(crate) fn PrintContestMoveDescription(r#move: u16) {
     let mut categoryTile: u16 = 0;
     let mut numHearts: u8 = 0;
-    let category: u8 = (*(&raw const crate::data::contest_effect::gContestMoves)
-        .cast::<CArray<ContestMove, 0>>())[r#move]
-        .contestCategory();
+    let category: u8 =
+        (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+            [r#move]
+            .contestCategory();
     if category == CONTEST_CATEGORY_COOL {
         categoryTile = 0x4040;
     } else if category == CONTEST_CATEGORY_BEAUTY {
@@ -3559,21 +3960,22 @@ pub(crate) unsafe fn PrintContestMoveDescription(r#move: u16) {
         0x11,
         0x01,
     );
-    if (*(&raw const crate::data::contest_effect::gContestEffects)
-        .cast::<CArray<ContestEffect, 0>>())
-        [(*(&raw const crate::data::contest_effect::gContestMoves)
-            .cast::<CArray<ContestMove, 0>>())[r#move]
-            .effect]
+    if (*crate::c::view::<CArray<ContestEffect, 0>, _>(
+        &crate::data::contest_effect::gContestEffects,
+    ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+        [r#move]
+        .effect]
         .appeal
         == 0xFF
     {
         numHearts = 0;
     } else {
-        numHearts = ((*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())
-            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
-                .effect]
+        numHearts = ((*crate::c::view::<CArray<ContestEffect, 0>, _>(
+            &crate::data::contest_effect::gContestEffects,
+        ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[r#move]
+            .effect]
             .appeal as i32
             / 10) as u8;
     }
@@ -3598,21 +4000,22 @@ pub(crate) unsafe fn PrintContestMoveDescription(r#move: u16) {
         0x01,
         0x11,
     );
-    if (*(&raw const crate::data::contest_effect::gContestEffects)
-        .cast::<CArray<ContestEffect, 0>>())
-        [(*(&raw const crate::data::contest_effect::gContestMoves)
-            .cast::<CArray<ContestMove, 0>>())[r#move]
-            .effect]
+    if (*crate::c::view::<CArray<ContestEffect, 0>, _>(
+        &crate::data::contest_effect::gContestEffects,
+    ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+        [r#move]
+        .effect]
         .jam
         == 0xFF
     {
         numHearts = 0;
     } else {
-        numHearts = ((*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())
-            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
-                .effect]
+        numHearts = ((*crate::c::view::<CArray<ContestEffect, 0>, _>(
+            &crate::data::contest_effect::gContestEffects,
+        ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[r#move]
+            .effect]
             .jam as i32
             / 10) as u8;
     }
@@ -3632,19 +4035,17 @@ pub(crate) unsafe fn PrintContestMoveDescription(r#move: u16) {
     FillWindowPixelBuffer(WIN_MOVE_DESCRIPTION, 0);
     Contest_PrintTextToBg0WindowStd(
         WIN_MOVE_DESCRIPTION as u32,
-        gContestEffectDescriptionPointers
-            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
-                .effect],
+        gContestEffectDescriptionPointers[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[r#move]
+            .effect],
     );
     Contest_PrintTextToBg0WindowStd(
         WIN_SLASH,
-        (*(&raw const crate::data::strings::gText_Slash).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Slash),
     );
 }
-unsafe fn DrawMoveEffectSymbol(r#move: u16, contestant: u8) {
+fn DrawMoveEffectSymbol(r#move: u16, contestant: u8) {
     let contestantOffset: u8 = crate::gl!(gContestantTurnOrder[contestant]) * 5 + 2;
     if Contest_IsMonsTurnDisabled(contestant) == 0 && r#move != MOVE_NONE {
         let tile: u16 = GetMoveEffectSymbolTileOffset(r#move, contestant);
@@ -3654,10 +4055,10 @@ unsafe fn DrawMoveEffectSymbol(r#move: u16, contestant: u8) {
         ContestBG_FillBoxWithTile(0, 0, 20, contestantOffset, 2, 2, 17);
     }
 }
-unsafe fn DrawMoveEffectSymbols() {
+fn DrawMoveEffectSymbols() {
     for i in 0..CONTESTANT_COUNT {
         DrawMoveEffectSymbol(
-            (*(*crate::gl!(gContestResources)).status.at(i)).currMove,
+            crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove),
             i as u8,
         );
     }
@@ -3665,16 +4066,29 @@ unsafe fn DrawMoveEffectSymbols() {
 fn GetStarTileOffset() -> u16 {
     0x2034
 }
-unsafe fn UpdateConditionStars(contestantIdx: u8, resetMod: u8) -> u8 {
-    if (*(*crate::gl!(gContestResources)).status.at(contestantIdx)).conditionMod()
-        == CONDITION_NO_CHANGE
+fn UpdateConditionStars(contestantIdx: u8, resetMod: u8) -> u8 {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestantIdx)
+            .r())
+        .conditionMod()
+    ) == CONDITION_NO_CHANGE
     {
         return FALSE;
     }
     let contestantOffset: u8 = crate::gl!(gContestantTurnOrder[contestantIdx]) * 5 + 2;
-    let numStars: i32 =
-        ((*(*crate::gl!(gContestResources)).status.at(contestantIdx)).condition / 10) as i32;
-    if (*(*crate::gl!(gContestResources)).status.at(contestantIdx)).conditionMod() == CONDITION_GAIN
+    let numStars: i32 = (crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestantIdx)
+            .r())
+        .condition
+    ) / 10) as i32;
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestantIdx)
+            .r())
+        .conditionMod()
+    ) == CONDITION_GAIN
     {
         ContestBG_FillBoxWithTile(
             0,
@@ -3687,8 +4101,12 @@ unsafe fn UpdateConditionStars(contestantIdx: u8, resetMod: u8) -> u8 {
         );
         if resetMod != 0 {
             PlaySE(SE_EXP_MAX);
-            (*(*crate::gl!(gContestResources)).status.at(contestantIdx))
-                .set_conditionMod(CONDITION_NO_CHANGE);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestantIdx)
+                    .r())
+                .set_conditionMod(CONDITION_NO_CHANGE)
+            );
         }
     } else {
         ContestBG_FillBoxWithTile(
@@ -3702,18 +4120,23 @@ unsafe fn UpdateConditionStars(contestantIdx: u8, resetMod: u8) -> u8 {
         );
         if resetMod != 0 {
             PlaySE(SE_CONTEST_CONDITION_LOSE);
-            (*(*crate::gl!(gContestResources)).status.at(contestantIdx))
-                .set_conditionMod(CONDITION_NO_CHANGE);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestantIdx)
+                    .r())
+                .set_conditionMod(CONDITION_NO_CHANGE)
+            );
         }
     }
     TRUE
 }
-unsafe fn DrawConditionStars() {
+fn DrawConditionStars() {
     let mut numStars: i32 = 0;
     for i in 0..CONTESTANT_COUNT {
         let contestantOffset: u8 = crate::gl!(gContestantTurnOrder[i]) * 5 + 2;
         let starOffset: u16 = GetStarTileOffset();
-        numStars = ((*(*crate::gl!(gContestResources)).status.at(i)).condition / 10) as i32;
+        numStars = (crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).condition)
+            / 10) as i32;
         ContestBG_FillBoxWithTile(0, starOffset, 19, contestantOffset, 1, numStars as u8, 17);
         ContestBG_FillBoxWithTile(
             0,
@@ -3749,20 +4172,56 @@ fn GetStatusSymbolTileOffset(status: u8) -> u16 {
     offset += 0x9000;
     offset
 }
-unsafe fn DrawStatusSymbol(contestant: u8) -> u8 {
+fn DrawStatusSymbol(contestant: u8) -> u8 {
     let mut statused: u8 = TRUE;
     let mut symbolOffset: u16 = 0;
     let contestantOffset: u8 = crate::gl!(gContestantTurnOrder[contestant]) * 5 + 2;
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).resistant() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).immune() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).jamSafetyCount != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).jamReduction != 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .resistant()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .immune()
+        ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .jamSafetyCount
+        ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .jamReduction
+        ) != 0
     {
         symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_CIRCLE);
-    } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() != 0 {
+    } else if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .nervous()
+    ) != 0
+    {
         symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_WAVE);
-    } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).noMoreTurns() != 0
+    } else if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .numTurnsSkipped()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .noMoreTurns()
+        ) != 0
     {
         symbolOffset = GetStatusSymbolTileOffset(STAT_SYMBOL_X);
     } else {
@@ -3785,23 +4244,25 @@ unsafe fn DrawStatusSymbol(contestant: u8) -> u8 {
     }
     statused
 }
-unsafe fn DrawStatusSymbols() {
+fn DrawStatusSymbols() {
     for i in 0..CONTESTANT_COUNT {
         DrawStatusSymbol(i as u8);
     }
 }
-unsafe fn ContestClearGeneralTextWindow() {
+fn ContestClearGeneralTextWindow() {
     FillWindowPixelBuffer(WIN_GENERAL_TEXT, 0);
     CopyWindowToVram(WIN_GENERAL_TEXT, COPYWIN_GFX);
     Contest_SetBgCopyFlags(0);
 }
-unsafe fn GetChosenMove(contestant: u8) -> u16 {
+fn GetChosenMove(contestant: u8) -> u16 {
     if Contest_IsMonsTurnDisabled(contestant) != 0 {
         return MOVE_NONE;
     }
     if contestant == gContestPlayerMonIndex.get() {
-        return (*gContestMons.as_ptr())[contestant].moves
-            [(*(*crate::gl!(gContestResources)).contest).playerMoveChoice];
+        return crate::gl!(
+            gContestMons[contestant].moves
+                [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).playerMoveChoice)]
+        );
     } else {
         ContestAI_ResetAI(contestant);
         let moveChoice: u8 = ContestAI_GetActionToUse();
@@ -3812,18 +4273,23 @@ unsafe fn GetChosenMove(contestant: u8) -> u16 {
         0
     }
 }
-unsafe fn GetAllChosenMoves() {
+fn GetAllChosenMoves() {
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).currMove = GetChosenMove(i as u8);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).currMove =
+                GetChosenMove(i as u8)
+        );
     }
 }
-unsafe fn RankContestants() {
+fn RankContestants() {
     let mut j: i32 = 0;
     let mut arr: CArray<i16, 4> = zeroed();
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal +=
-            (*(*crate::gl!(gContestResources)).status.at(i)).appeal;
-        arr[i] = (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal +=
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal)
+        );
+        arr[i] = crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal);
     }
     let mut i: i32 = 0;
     while i < 3 {
@@ -3840,8 +4306,12 @@ unsafe fn RankContestants() {
     }
     for i in 0..CONTESTANT_COUNT {
         for j in 0..CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal == arr[j] {
-                (*(*crate::gl!(gContestResources)).status.at(i)).set_ranking(j as u8);
+            if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal)
+                == arr[j]
+            {
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r()).set_ranking(j as u8)
+                );
                 break;
             }
         }
@@ -3849,28 +4319,41 @@ unsafe fn RankContestants() {
     SortContestants(TRUE);
     ApplyNextTurnOrder();
 }
-unsafe fn SetAttentionLevels() {
+fn SetAttentionLevels() {
     for i in 0..CONTESTANT_COUNT {
         let mut attentionLevel: u8 = 0;
-        if (*(*crate::gl!(gContestResources)).status.at(i)).currMove == MOVE_NONE {
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove) == MOVE_NONE
+        {
             attentionLevel = 5;
-        } else if (*(*crate::gl!(gContestResources)).status.at(i)).appeal <= 0 {
+        } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) <= 0 {
             attentionLevel = 0;
-        } else if (*(*crate::gl!(gContestResources)).status.at(i)).appeal < 30 {
+        } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) < 30 {
             attentionLevel = 1;
-        } else if (*(*crate::gl!(gContestResources)).status.at(i)).appeal < 60 {
+        } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) < 60 {
             attentionLevel = 2;
-        } else if (*(*crate::gl!(gContestResources)).status.at(i)).appeal < 80 {
+        } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) < 80 {
             attentionLevel = 3;
         } else {
             attentionLevel = 4;
         }
-        (*(*crate::gl!(gContestResources)).status.at(i)).attentionLevel = attentionLevel;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).attentionLevel = attentionLevel
+        );
     }
 }
-unsafe fn ContestantCanUseTurn(contestant: u8) -> u8 {
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).noMoreTurns() != 0
+fn ContestantCanUseTurn(contestant: u8) -> u8 {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .numTurnsSkipped()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .noMoreTurns()
+        ) != 0
     {
         return FALSE;
     } else {
@@ -3881,60 +4364,111 @@ unsafe fn ContestantCanUseTurn(contestant: u8) -> u8 {
         0
     }
 }
-unsafe fn SetContestantStatusesForNextRound() {
+fn SetContestantStatusesForNextRound() {
     let mut i: i32 = 0;
     while i < CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).appeal = 0;
-        (*(*crate::gl!(gContestResources)).status.at(i)).baseAppeal = 0;
-        (*(*crate::gl!(gContestResources)).status.at(i)).jamSafetyCount = 0;
-        if (*(*crate::gl!(gContestResources)).status.at(i)).numTurnsSkipped() > 0 {
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_numTurnsSkipped(
-                (*(*crate::gl!(gContestResources)).status.at(i)).numTurnsSkipped() - 1,
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal = 0);
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).baseAppeal = 0);
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jamSafetyCount = 0);
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).numTurnsSkipped()) > 0
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).set_numTurnsSkipped(
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status).at(i).r()).numTurnsSkipped()
+                    ) - 1,
+                )
             );
         }
-        (*(*crate::gl!(gContestResources)).status.at(i)).jam = 0;
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_resistant(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).jamReduction = 0;
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_immune(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_moreEasilyStartled(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_usedRepeatableMove(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_nervous(FALSE);
-        (*(*crate::gl!(gContestResources)).status.at(i)).effectStringId = CONTEST_STRING_NONE;
-        (*(*crate::gl!(gContestResources)).status.at(i)).effectStringId2 = CONTEST_STRING_NONE;
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_conditionMod(CONDITION_NO_CHANGE);
-        (*(*crate::gl!(gContestResources)).status.at(i))
-            .set_repeatedPrevMove((*(*crate::gl!(gContestResources)).status.at(i)).repeatedMove());
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_repeatedMove(FALSE);
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_turnOrderModAction(0);
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_appealTripleCondition(0);
-        if (*(*crate::gl!(gContestResources)).status.at(i)).turnSkipped() != 0 {
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_numTurnsSkipped(1);
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_turnSkipped(0);
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam = 0);
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_resistant(0));
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jamReduction = 0);
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_immune(0));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).set_moreEasilyStartled(0)
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).set_usedRepeatableMove(0)
+        );
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_nervous(FALSE));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).effectStringId =
+                CONTEST_STRING_NONE
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).effectStringId2 =
+                CONTEST_STRING_NONE
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r())
+                .set_conditionMod(CONDITION_NO_CHANGE)
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).set_repeatedPrevMove(
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).repeatedMove()),
+            )
+        );
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_repeatedMove(FALSE));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).set_turnOrderModAction(0)
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).set_appealTripleCondition(0)
+        );
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).turnSkipped()) != 0 {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).set_numTurnsSkipped(1)
+            );
+            crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_turnSkipped(0));
         }
-        if (*(*crate::gl!(gContestResources)).status.at(i)).exploded() != 0 {
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_noMoreTurns(TRUE);
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_exploded(FALSE);
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).exploded()) != 0 {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).set_noMoreTurns(TRUE)
+            );
+            crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_exploded(FALSE));
         }
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_overrideCategoryExcitementMod(0);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r())
+                .set_overrideCategoryExcitementMod(0)
+        );
         i += 1;
     }
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).prevMove =
-            (*(*crate::gl!(gContestResources)).status.at(i)).currMove;
-        (*(*crate::gl!(gContestResources)).contest).moveHistory
-            [(*(*crate::gl!(gContestResources)).contest).appealNumber][i] =
-            (*(*crate::gl!(gContestResources)).status.at(i)).currMove;
-        (*(*crate::gl!(gContestResources)).contest).excitementHistory
-            [(*(*crate::gl!(gContestResources)).contest).appealNumber][i] =
-            Contest_GetMoveExcitement((*(*crate::gl!(gContestResources)).status.at(i)).currMove)
-                as u8;
-        (*(*crate::gl!(gContestResources)).status.at(i)).currMove = MOVE_NONE;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).prevMove =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)
+        );
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*crate::gl!((gContestResources.r()).contest).r().as_ptr()).moveHistory
+                [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)][i] =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)
+        };
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*crate::gl!((gContestResources.r()).contest).r().as_ptr()).excitementHistory
+                [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)][i] =
+                Contest_GetMoveExcitement(crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r()).currMove
+                )) as u8
+        };
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove = MOVE_NONE);
     }
-    (*(*crate::gl!(gContestResources)).excitement).set_frozen(FALSE);
+    crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).set_frozen(FALSE));
 }
-pub unsafe fn Contest_IsMonsTurnDisabled(contestant: u8) -> u8 {
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).noMoreTurns() != 0
+pub fn Contest_IsMonsTurnDisabled(contestant: u8) -> u8 {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .numTurnsSkipped()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .noMoreTurns()
+        ) != 0
     {
         return TRUE;
     } else {
@@ -3952,7 +4486,7 @@ fn CalculateTotalPointsForContestant(contestant: u8) {
             + crate::gl!(gContestMonRound2Points[contestant])
     );
 }
-unsafe fn CalculateFinalScores() {
+fn CalculateFinalScores() {
     for i in 0..CONTESTANT_COUNT {
         CalculateTotalPointsForContestant(i as u8);
     }
@@ -3961,7 +4495,7 @@ unsafe fn CalculateFinalScores() {
 fn GetContestantRound2Points(contestant: u8) -> i16 {
     crate::gl!(gContestMonAppealPointTotals[contestant]) * 2
 }
-unsafe fn DetermineFinalStandings() {
+fn DetermineFinalStandings() {
     let mut randomOrdering: CArray<u16, 4> = CArray([0, 0, 0, 0]);
     let mut standings: CArray<ContestFinalStandings, 4> = zeroed();
     let mut i: i32 = 0;
@@ -3987,7 +4521,7 @@ unsafe fn DetermineFinalStandings() {
     while i < 3 {
         let mut j: i32 = 3;
         while j > i {
-            if DidContestantPlaceHigher(j - 1, j, standings.as_mut_ptr()) != 0 {
+            if DidContestantPlaceHigher(j - 1, j, crate::global::Loan::items(&mut standings)) != 0 {
                 let mut temp: ContestFinalStandings = zeroed();
                 temp.totalPoints = standings[j - 1].totalPoints;
                 temp.round1Points = standings[j - 1].round1Points;
@@ -4014,30 +4548,41 @@ unsafe fn DetermineFinalStandings() {
         };
     }
 }
-pub unsafe fn SaveLinkContestResults() {
+pub fn SaveLinkContestResults() {
     if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-        (*crate::gl!(gSaveBlock2Ptr)).contestLinkResults[gSpecialVar_ContestCategory.get()][{
-            let gl_i34 = gContestPlayerMonIndex.get();
-            crate::gl!(gContestFinalStandings[gl_i34])
-        }] = (if (*crate::gl!(gSaveBlock2Ptr)).contestLinkResults[gSpecialVar_ContestCategory.get()]
-            [{
-                let gl_i35 = gContestPlayerMonIndex.get();
-                crate::gl!(gContestFinalStandings[gl_i35])
-            }] as i32
-            + 1
-            > 9999
-        {
-            9999
-        } else {
-            (*crate::gl!(gSaveBlock2Ptr)).contestLinkResults[gSpecialVar_ContestCategory.get()][{
-                let gl_i36 = gContestPlayerMonIndex.get();
-                crate::gl!(gContestFinalStandings[gl_i36])
-            }] as i32
+        crate::gl!(
+            (gSaveBlock2Ptr.r()).contestLinkResults[gSpecialVar_ContestCategory.get()][{
+                let gl_i34 = gContestPlayerMonIndex.get();
+                crate::gl!(gContestFinalStandings[gl_i34])
+            }] = (if crate::gl!(
+                (crate::save_blocks::save2()).contestLinkResults[gSpecialVar_ContestCategory.get()]
+                    [{
+                        let gl_i35 = gContestPlayerMonIndex.get();
+                        crate::gl!(gContestFinalStandings[gl_i35])
+                    }]
+            ) as i32
                 + 1
-        }) as u16;
+                > 9999
+            {
+                9999
+            } else {
+                crate::gl!(
+                    (crate::save_blocks::save2()).contestLinkResults
+                        [gSpecialVar_ContestCategory.get()][{
+                        let gl_i36 = gContestPlayerMonIndex.get();
+                        crate::gl!(gContestFinalStandings[gl_i36])
+                    }]
+                ) as i32
+                    + 1
+            }) as u16
+        );
     }
 }
-unsafe fn DidContestantPlaceHigher(a: i32, b: i32, standings: *mut ContestFinalStandings) -> u8 {
+fn DidContestantPlaceHigher(
+    a: i32,
+    b: i32,
+    standings: crate::global::Loan<'_, ContestFinalStandings>,
+) -> u8 {
     let mut retVal: u8 = 0;
     if (*standings.at(a)).totalPoints < (*standings.at(b)).totalPoints {
         retVal = TRUE;
@@ -4054,18 +4599,13 @@ unsafe fn DidContestantPlaceHigher(a: i32, b: i32, standings: *mut ContestFinalS
     }
     retVal
 }
-unsafe fn ContestPrintLinkStandby() {
+fn ContestPrintLinkStandby() {
     gBattle_BG0_Y.set(0);
     gBattle_BG2_Y.set(0);
     ContestClearGeneralTextWindow();
-    Contest_StartTextPrinter(
-        (*crate::asmdata::gText_LinkStandby4.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        FALSE as u32,
-    );
+    Contest_StartTextPrinter(crate::label!(gText_LinkStandby4).link(), FALSE as u32);
 }
-unsafe fn FillContestantWindowBgs() {
+fn FillContestantWindowBgs() {
     for i in 0..CONTESTANT_COUNT {
         ContestBG_FillBoxWithTile(0, 0, 0x16, 2 + i as u8 * 5, 8, 2, 0x11);
     }
@@ -4092,8 +4632,13 @@ fn GetNumHeartsFromAppealPoints(appeal: i16) -> i8 {
     }
     hearts
 }
-unsafe fn UpdateAppealHearts(startAppeal: i16, appealDelta: i16, contestant: u8) -> u8 {
-    (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).set_updatingAppealHearts(TRUE);
+fn UpdateAppealHearts(startAppeal: i16, appealDelta: i16, contestant: u8) -> u8 {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).gfxState)
+            .at(contestant)
+            .r())
+        .set_updatingAppealHearts(TRUE)
+    );
     let taskId: u8 = CreateTask(Some(Task_UpdateAppealHearts), 20);
     let startHearts: i8 = GetNumHeartsFromAppealPoints(startAppeal);
     let heartsDelta: i8 = GetNumHeartsFromAppealPoints(startAppeal + appealDelta) - startHearts;
@@ -4116,7 +4661,7 @@ unsafe fn UpdateAppealHearts(startAppeal: i16, appealDelta: i16, contestant: u8)
     task_set(taskId, tContestant, contestant as i16);
     taskId
 }
-pub(crate) unsafe fn Task_UpdateAppealHearts(taskId: u8) {
+pub(crate) fn Task_UpdateAppealHearts(taskId: u8) {
     let contestant: u8 = task_get(taskId, tContestant) as u8;
     let startHearts: i16 = task_get(taskId, tNumHearts);
     let heartsDelta: i16 = task_get(taskId, tHeartsDelta);
@@ -4130,8 +4675,12 @@ pub(crate) unsafe fn Task_UpdateAppealHearts(taskId: u8) {
         task_set(taskId, tDelayTimer, 0);
         if task_get(taskId, tHeartsDelta) == 0 {
             DestroyTask(taskId);
-            (*(*crate::gl!(gContestResources)).gfxState.at(contestant))
-                .set_updatingAppealHearts(FALSE);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState)
+                    .at(contestant)
+                    .r())
+                .set_updatingAppealHearts(FALSE)
+            );
             return;
         } else if startHearts == 0 {
             if heartsDelta < 0 {
@@ -4200,9 +4749,9 @@ pub(crate) unsafe fn Task_UpdateAppealHearts(taskId: u8) {
         );
         if heartsDelta > 0 {
             PlaySE(SE_CONTEST_HEART);
-            m4aMPlayImmInit(crate::gl!(&raw gMPlayInfo_SE1));
+            m4aMPlayImmInit(crate::gl!(&gMPlayInfo_SE1));
             m4aMPlayPitchControl(
-                crate::gl!(&raw gMPlayInfo_SE1),
+                crate::gl!(&gMPlayInfo_SE1),
                 TRACKS_ALL,
                 pitchMod as i16 * 256,
             );
@@ -4214,30 +4763,47 @@ pub(crate) unsafe fn Task_UpdateAppealHearts(taskId: u8) {
         }
     }
 }
-unsafe fn CreateSliderHeartSprites() {
-    LoadSpriteSheet((&raw const *sSpriteSheet_SliderHeart).cast_mut());
+fn CreateSliderHeartSprites() {
+    LoadSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_SliderHeart).link());
     for i in 0..CONTESTANT_COUNT {
         let y: u8 = sSliderHeartYPositions[crate::gl!(gContestantTurnOrder[i])];
-        (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_SliderHeart).cast_mut(),
-            180,
-            y as i16,
-            1,
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId =
+                CreateSprite(
+                    crate::global::Rom::of(&*sSpriteTemplate_SliderHeart),
+                    180,
+                    y as i16,
+                    1,
+                )
         );
     }
 }
-unsafe fn UpdateHeartSlider(contestant: u8) {
-    (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).set_sliderUpdating(TRUE);
-    let spriteId: u8 =
-        (*(*crate::gl!(gContestResources)).gfxState.at(contestant)).sliderHeartSpriteId;
-    let mut slideTarget: i16 =
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).pointTotal / 10 * 2;
+fn UpdateHeartSlider(contestant: u8) {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).gfxState)
+            .at(contestant)
+            .r())
+        .set_sliderUpdating(TRUE)
+    );
+    let spriteId: u8 = crate::gl!(
+        (crate::gl!((gContestResources.r()).gfxState)
+            .at(contestant)
+            .r())
+        .sliderHeartSpriteId
+    );
+    let mut slideTarget: i16 = crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .pointTotal
+    ) / 10
+        * 2;
     if slideTarget > 56 {
         slideTarget = 56;
     } else if slideTarget < 0 {
         slideTarget = 0;
     }
-    (*gSprites.as_ptr())[spriteId].set_invisible(FALSE as u16);
+    crate::gl!(gSprites[spriteId].set_invisible(FALSE as u16));
     {
         let gl_i2 = sContestant;
         crate::gl!(gSprites[spriteId].data[gl_i2] = contestant as i16)
@@ -4263,15 +4829,17 @@ unsafe fn UpdateHeartSlider(contestant: u8) {
     }
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_UpdateHeartSlider));
 }
-unsafe fn UpdateHeartSliders() {
+fn UpdateHeartSliders() {
     for i in 0..CONTESTANT_COUNT {
         UpdateHeartSlider(i as u8);
     }
 }
-unsafe fn SlidersDoneUpdating() -> u8 {
+fn SlidersDoneUpdating() -> u8 {
     let mut i: i32 = 0;
     while i < CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderUpdating() != 0 {
+        if crate::gl!((crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderUpdating())
+            != 0
+        {
             break;
         }
         i += 1;
@@ -4286,124 +4854,147 @@ unsafe fn SlidersDoneUpdating() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn SpriteCB_UpdateHeartSlider(sprite: *mut Sprite) {
-    if (*sprite).x2 == (*sprite).data[sTargetX] {
-        (*(*crate::gl!(gContestResources))
-            .gfxState
-            .at((*sprite).data[sContestant]))
-        .set_sliderUpdating(FALSE);
-        (*sprite).callback = Some(SpriteCallbackDummy);
+pub(crate) fn SpriteCB_UpdateHeartSlider(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x2) == crate::gl!(sprite.data[sTargetX]) {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).gfxState)
+                .at(crate::gl!(sprite.data[sContestant]))
+                .r())
+            .set_sliderUpdating(FALSE)
+        );
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     } else {
-        (*sprite).x2 += (*sprite).data[sMoveX];
+        crate::gl!(sprite.x2 += crate::gl!(sprite.data[sMoveX]));
     }
 }
-unsafe fn UpdateSliderHeartSpriteYPositions() {
+fn UpdateSliderHeartSpriteYPositions() {
     for i in 0..CONTESTANT_COUNT {
         {
             let gl_v = sSliderHeartYPositions[crate::gl!(gContestantTurnOrder[i])] as i16;
-            let gl_i7 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
+            let gl_i7 = crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+            );
             crate::gl!(gSprites[gl_i7].y = gl_v)
         };
     }
 }
-unsafe fn SetBottomSliderHeartsInvisibility(invisible: u8) {
+fn SetBottomSliderHeartsInvisibility(invisible: u8) {
     for i in 0..CONTESTANT_COUNT {
         if crate::gl!(gContestantTurnOrder[i]) > 1 {
             if invisible == 0 {
                 {
-                    let gl_i8 =
-                        (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
+                    let gl_i8 = crate::gl!(
+                        (crate::gl!((gContestResources.r()).gfxState).at(i).r())
+                            .sliderHeartSpriteId
+                    );
                     crate::gl!(gSprites[gl_i8].x = 180)
                 };
             } else {
                 {
-                    let gl_i9 =
-                        (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
+                    let gl_i9 = crate::gl!(
+                        (crate::gl!((gContestResources.r()).gfxState).at(i).r())
+                            .sliderHeartSpriteId
+                    );
                     crate::gl!(gSprites[gl_i9].x = 256)
                 };
             }
         }
     }
 }
-unsafe fn CreateNextTurnSprites() {
-    LoadSpritePalette((&raw const *sSpritePalette_NextTurn).cast_mut());
+fn CreateNextTurnSprites() {
+    LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_NextTurn).link());
     for i in 0..CONTESTANT_COUNT {
-        LoadCompressedSpriteSheet((&raw const sSpriteSheet_NextTurn[i]).cast_mut());
-        (*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId = CreateSprite(
-            (&raw const sSpriteTemplates_NextTurn[i]).cast_mut(),
-            204,
-            sNextTurnSpriteYPositions[crate::gl!(gContestantTurnOrder[i])] as i16,
-            0,
+        LoadCompressedSpriteSheet(crate::global::Rom::of(&sSpriteSheet_NextTurn[i]).link().r());
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId =
+                CreateSprite(
+                    crate::global::Rom::of(&sSpriteTemplates_NextTurn[i]),
+                    204,
+                    sNextTurnSpriteYPositions[crate::gl!(gContestantTurnOrder[i])] as i16,
+                    0,
+                )
         );
         SetSubspriteTables(
             {
-                let gl_i10 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId;
-                crate::gl!(&raw gSprites[gl_i10])
+                let gl_i10 = crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+                );
+                crate::gl!(&gSprites[gl_i10])
             },
-            sSubspriteTable_NextTurn.as_ptr().cast_mut(),
+            crate::global::Link::first(&sSubspriteTable_NextTurn),
         );
-        (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
-            .set_invisible(TRUE as u16);
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+            )]
+            .set_invisible(TRUE as u16)
+        );
     }
 }
-unsafe fn CreateApplauseMeterSprite() {
-    LoadCompressedSpriteSheet((&raw const *sSpriteSheet_ApplauseMeter).cast_mut());
-    LoadSpritePalette((&raw const *sSpritePalette_ApplauseMeter).cast_mut());
+fn CreateApplauseMeterSprite() {
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::of(&*sSpriteSheet_ApplauseMeter)
+            .link()
+            .r(),
+    );
+    LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_ApplauseMeter).link());
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_ApplauseMeter).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ApplauseMeter),
         30,
         44,
         1,
     );
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-    (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId = spriteId;
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId = spriteId);
 }
-unsafe fn CreateJudgeAttentionEyeTask() {
+fn CreateJudgeAttentionEyeTask() {
     let taskId: u8 = CreateTask(Some(Task_FlashJudgeAttentionEye), 30);
-    (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId = taskId;
+    crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId = taskId);
     for i in 0..(CONTESTANT_COUNT as u8) {
         task_set(taskId, i as i32 * 4, 0xFF);
     }
 }
-unsafe fn StartFlashJudgeAttentionEye(contestant: u8) {
+fn StartFlashJudgeAttentionEye(contestant: u8) {
     task_set(
-        (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
         contestant as i32 * 4,
         0,
     );
     task_set(
-        (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
         contestant as i32 * 4 + 1,
         0,
     );
 }
-unsafe fn StopFlashJudgeAttentionEye(contestant: u8) {
+fn StopFlashJudgeAttentionEye(contestant: u8) {
     let taskId: u8 = CreateTask(Some(Task_StopFlashJudgeAttentionEye), 31);
     task_set(taskId, 0, contestant as i16);
 }
-pub(crate) unsafe fn Task_StopFlashJudgeAttentionEye(taskId: u8) {
+pub(crate) fn Task_StopFlashJudgeAttentionEye(taskId: u8) {
     let contestant: u8 = task_get(taskId, 0) as u8;
     if task_get(
-        (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
         contestant as i32 * 4,
     ) == 0
         || task_get(
-            (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
             contestant as i32 * 4,
         ) == 0xFF
     {
         task_set(
-            (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
             contestant as i32 * 4,
             0xFF,
         );
         task_set(
-            (*(*crate::gl!(gContestResources)).contest).judgeAttentionTaskId,
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeAttentionTaskId),
             contestant as i32 * 4 + 1,
             0,
         );
         BlendPalette(
-            ((5 + (*(*crate::gl!(gContestResources)).contest).prevTurnOrder[contestant] as u16)
+            ((5 + crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).prevTurnOrder[contestant]
+            ) as u16)
                 * 16)
                 + 6,
             2,
@@ -4413,7 +5004,7 @@ pub(crate) unsafe fn Task_StopFlashJudgeAttentionEye(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_FlashJudgeAttentionEye(taskId: u8) {
+pub(crate) fn Task_FlashJudgeAttentionEye(taskId: u8) {
     for i in 0..(CONTESTANT_COUNT as u8) {
         let offset: u8 = i * 4;
         if task_get(taskId, offset as i32) != 0xFF {
@@ -4430,7 +5021,9 @@ pub(crate) unsafe fn Task_FlashJudgeAttentionEye(taskId: u8) {
                 );
             }
             BlendPalette(
-                ((5 + (*(*crate::gl!(gContestResources)).contest).prevTurnOrder[i] as u16) * 16)
+                ((5 + crate::gl!((crate::gl!((gContestResources.r()).contest).r()).prevTurnOrder[i])
+                    as u16)
+                    * 16)
                     + 6,
                 2,
                 task_get(taskId, offset as i32) as u8,
@@ -4439,50 +5032,53 @@ pub(crate) unsafe fn Task_FlashJudgeAttentionEye(taskId: u8) {
         }
     }
 }
-unsafe fn CreateUnusedBlendTask() {
-    (*(*crate::gl!(gContestResources)).contest).blendTaskId =
-        CreateTask(Some(Task_UnusedBlend), 30);
+fn CreateUnusedBlendTask() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).blendTaskId =
+            CreateTask(Some(Task_UnusedBlend), 30)
+    );
     for i in 0..CONTESTANT_COUNT {
         InitUnusedBlendTaskData(i as u8);
     }
 }
-unsafe fn InitUnusedBlendTaskData(contestant: u8) {
+fn InitUnusedBlendTaskData(contestant: u8) {
     task_set(
-        (*(*crate::gl!(gContestResources)).contest).blendTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).blendTaskId),
         contestant as i32 * 4,
         0xFF,
     );
     task_set(
-        (*(*crate::gl!(gContestResources)).contest).blendTaskId,
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).blendTaskId),
         contestant as i32 * 4 + 1,
         0,
     );
 }
-unsafe fn UpdateBlendTaskContestantsData() {
+fn UpdateBlendTaskContestantsData() {
     for i in 0..CONTESTANT_COUNT {
         UpdateBlendTaskContestantData(i as u8);
     }
 }
-unsafe fn UpdateBlendTaskContestantData(contestant: u8) {
+fn UpdateBlendTaskContestantData(contestant: u8) {
     InitUnusedBlendTaskData(contestant);
     let palOffset1: u32 = contestant as u32 + 5;
     {
-        let mut _src: *mut c_void =
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[palOffset1 * 16 + 10] as *mut c_void;
-        let mut _dest: *mut c_void =
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[palOffset1 * 16 + 10] as *mut c_void;
+        let mut _src: crate::global::Loan<'_, u8> = crate::global::Loan::to(
+            crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[palOffset1 * 16 + 10]),
+        )
+        .cast();
+        let mut _dest: crate::global::Loan<'_, u8> = crate::global::Loan::to(
+            crate::gl!(&@at crate::palette::gPlttBufferFaded;[palOffset1 * 16 + 10]),
+        )
+        .cast();
         let mut _size: u32 = 2;
         {
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, _src as usize as u32);
-                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x80000000 | (_size / 2));
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(_src.addr() as u32);
+                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                    (dmaRegs.at(2)).write_volatile(0x80000000 | (_size / 2));
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -4490,29 +5086,29 @@ unsafe fn UpdateBlendTaskContestantData(contestant: u8) {
     }
     let palOffset2: u32 = (contestant as u32 + 5) * 16 + 12 + contestant as u32;
     {
-        let mut _src: *mut c_void =
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[palOffset2] as *mut c_void;
-        let mut _dest: *mut c_void =
-            &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-                .cast::<CArray<u16, 512>>()
-                .cast_mut())[palOffset2] as *mut c_void;
+        let mut _src: crate::global::Loan<'_, u8> = crate::global::Loan::to(
+            crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[palOffset2]),
+        )
+        .cast();
+        let mut _dest: crate::global::Loan<'_, u8> =
+            crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[palOffset2]))
+                .cast();
         let mut _size: u32 = 2;
         {
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, _src as usize as u32);
-                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x80000000 | (_size / 2));
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(_src.addr() as u32);
+                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                    (dmaRegs.at(2)).write_volatile(0x80000000 | (_size / 2));
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
     }
 }
-pub(crate) unsafe fn Task_UnusedBlend(taskId: u8) {
+pub(crate) fn Task_UnusedBlend(taskId: u8) {
     for i in 0..(CONTESTANT_COUNT as u8) {
         let idx: u8 = i * 4;
         if task_get(taskId, idx) != 0xFF
@@ -4545,60 +5141,77 @@ pub(crate) unsafe fn Task_UnusedBlend(taskId: u8) {
         }
     }
 }
-unsafe fn StartStopFlashJudgeAttentionEye(contestant: u8) {
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).hasJudgesAttention() != 0 {
+fn StartStopFlashJudgeAttentionEye(contestant: u8) {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .hasJudgesAttention()
+    ) != 0
+    {
         StartFlashJudgeAttentionEye(contestant);
     } else {
         StopFlashJudgeAttentionEye(contestant);
     }
 }
-unsafe fn CreateContestantBoxBlinkSprites(contestant: u8) -> u8 {
+fn CreateContestantBoxBlinkSprites(contestant: u8) -> u8 {
     let x: u8 = crate::gl!(gContestantTurnOrder[contestant]) * 40 + 32;
     LoadCompressedSpriteSheet(
-        (&raw const sSpriteSheets_ContestantsTurnBlinkEffect[contestant]).cast_mut(),
+        crate::global::Rom::of(&sSpriteSheets_ContestantsTurnBlinkEffect[contestant])
+            .link()
+            .r(),
     );
     LoadSpritePalette(
-        (&raw const sSpritePalettes_ContestantsTurnBlinkEffect[contestant]).cast_mut(),
+        crate::global::Rom::of(&sSpritePalettes_ContestantsTurnBlinkEffect[contestant]).link(),
     );
     let spriteId1: u8 = CreateSprite(
-        (&raw const sSpriteTemplates_ContestantsTurnBlinkEffect[contestant]).cast_mut(),
+        crate::global::Rom::of(&sSpriteTemplates_ContestantsTurnBlinkEffect[contestant]),
         184,
         x as i16,
         29,
     );
     let spriteId2: u8 = CreateSprite(
-        (&raw const sSpriteTemplates_ContestantsTurnBlinkEffect[contestant]).cast_mut(),
+        crate::global::Rom::of(&sSpriteTemplates_ContestantsTurnBlinkEffect[contestant]),
         248,
         x as i16,
         29,
     );
-    (*gSprites.as_ptr())[spriteId2]
-        .oam
-        .set_tileNum((*gSprites.as_ptr())[spriteId2].oam.tileNum() + 64);
-    CopySpriteTiles(
-        0,
-        3,
-        VRAM as usize as *mut c_void as *mut u8,
-        (0x600e000 + crate::gl!(gContestantTurnOrder[contestant]) as i32 * 5 * 64 + 0x26) as usize
-            as *mut u16,
-        (*crate::gl!(gContestResources)).boxBlinkTiles1 as *mut u8,
+    crate::gl!(
+        gSprites[spriteId2]
+            .oam
+            .set_tileNum(crate::gl!(gSprites[spriteId2].oam.tileNum()) + 64)
     );
     CopySpriteTiles(
         0,
         3,
-        VRAM as usize as *mut c_void as *mut u8,
-        (0x600e000 + crate::gl!(gContestantTurnOrder[contestant]) as i32 * 5 * 64 + 0x36) as usize
-            as *mut u16,
-        (*crate::gl!(gContestResources)).boxBlinkTiles2 as *mut u8,
+        crate::global::Link::<u8>::video((VRAM as usize as *mut c_void) as usize),
+        crate::global::Link::<u16>::video(
+            (0x600e000 + crate::gl!(gContestantTurnOrder[contestant]) as i32 * 5 * 64 + 0x26)
+                as usize,
+        ),
+        crate::gl!((gContestResources.r()).boxBlinkTiles1).cast(),
+    );
+    CopySpriteTiles(
+        0,
+        3,
+        crate::global::Link::<u8>::video((VRAM as usize as *mut c_void) as usize),
+        crate::global::Link::<u16>::video(
+            (0x600e000 + crate::gl!(gContestantTurnOrder[contestant]) as i32 * 5 * 64 + 0x36)
+                as usize,
+        ),
+        crate::gl!((gContestResources.r()).boxBlinkTiles2).cast(),
     );
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                ((*crate::gl!(gContestResources)).boxBlinkTiles1 as *mut u8).at(1280)
-                    as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                {
+                    crate::gl!((gContestResources.r()).boxBlinkTiles1)
+                        .at(1280)
+                        .cast()
+                },
                 0x50000c0,
             );
         }
@@ -4606,26 +5219,39 @@ unsafe fn CreateContestantBoxBlinkSprites(contestant: u8) -> u8 {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                ((*crate::gl!(gContestResources)).boxBlinkTiles2 as *mut u8).at(1280)
-                    as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                {
+                    crate::gl!((gContestResources.r()).boxBlinkTiles2)
+                        .at(1280)
+                        .cast()
+                },
                 0x50000c0,
             );
         }
     }
     RequestDma3Copy(
-        (*crate::gl!(gContestResources)).boxBlinkTiles1,
-        (OBJ_VRAM0 + (*gSprites.as_ptr())[spriteId1].oam.tileNum() as i32 * 32) as usize as *mut u8
-            as *mut c_void,
+        crate::gl!((gContestResources.r()).boxBlinkTiles1),
+        {
+            crate::global::Link::<u8>::video(
+                ((OBJ_VRAM0 + crate::gl!(gSprites[spriteId1].oam.tileNum()) as i32 * 32) as usize
+                    as *mut u8) as usize,
+            )
+            .cast()
+        },
         0x800,
         1,
     );
     RequestDma3Copy(
-        (*crate::gl!(gContestResources)).boxBlinkTiles2,
-        (OBJ_VRAM0 + (*gSprites.as_ptr())[spriteId2].oam.tileNum() as i32 * 32) as usize as *mut u8
-            as *mut c_void,
+        crate::gl!((gContestResources.r()).boxBlinkTiles2),
+        {
+            crate::global::Link::<u8>::video(
+                ((OBJ_VRAM0 + crate::gl!(gSprites[spriteId2].oam.tileNum()) as i32 * 32) as usize
+                    as *mut u8) as usize,
+            )
+            .cast()
+        },
         0x800,
         1,
     );
@@ -4635,29 +5261,31 @@ unsafe fn CreateContestantBoxBlinkSprites(contestant: u8) -> u8 {
     crate::gl!(gSprites[spriteId2].data[1] = contestant as i16);
     spriteId1
 }
-unsafe fn DestroyContestantBoxBlinkSprites(spriteId: u8) {
+fn DestroyContestantBoxBlinkSprites(spriteId: u8) {
     let spriteId2: u8 = crate::gl!(gSprites[spriteId].data[0]) as u8;
-    FreeSpriteOamMatrix(crate::gl!(&raw gSprites[spriteId2]));
-    DestroySprite(crate::gl!(&raw gSprites[spriteId2]));
-    DestroySpriteAndFreeResources(crate::gl!(&raw gSprites[spriteId]));
+    FreeSpriteOamMatrix(crate::gl!(&gSprites[spriteId2]));
+    DestroySprite(crate::gl!(&gSprites[spriteId2]));
+    DestroySpriteAndFreeResources(crate::gl!(&gSprites[spriteId]));
 }
-unsafe fn SetBlendForContestantBoxBlink() {
+fn SetBlendForContestantBoxBlink() {
     SetGpuReg(REG_OFFSET_BLDCNT, 16192);
     SetGpuReg(REG_OFFSET_BLDALPHA, 2311);
 }
-unsafe fn ResetBlendForContestantBoxBlink() {
+fn ResetBlendForContestantBoxBlink() {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
 }
-unsafe fn BlinkContestantBox(spriteId: u8, b: u8) {
+fn BlinkContestantBox(spriteId: u8, b: u8) {
     SetBlendForContestantBoxBlink();
-    (*(*crate::gl!(gContestResources))
-        .gfxState
-        .at(crate::gl!(gSprites[spriteId].data[1])))
-    .set_boxBlinking(1);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).gfxState)
+            .at(crate::gl!(gSprites[spriteId].data[1]))
+            .r())
+        .set_boxBlinking(1)
+    );
     let spriteId2: u8 = crate::gl!(gSprites[spriteId].data[0]) as u8;
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), 1);
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId2]), 1);
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), 1);
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId2]), 1);
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_BlinkContestantBox));
     crate::gl!(gSprites[spriteId2].callback = Some(SpriteCallbackDummy));
     if b == FALSE {
@@ -4666,41 +5294,43 @@ unsafe fn BlinkContestantBox(spriteId: u8, b: u8) {
         PlaySE(SE_PC_LOGIN);
     }
 }
-pub(crate) unsafe fn SpriteCB_BlinkContestantBox(sprite: *mut Sprite) {
-    if (*sprite).affineAnimEnded() != 0 {
-        let spriteId2: u8 = (*sprite).data[0] as u8;
-        if (*gSprites.as_ptr())[spriteId2].affineAnimEnded() != 0 {
-            (*sprite).set_invisible(TRUE as u16);
-            (*gSprites.as_ptr())[spriteId2].set_invisible(TRUE as u16);
-            (*sprite).callback = Some(SpriteCB_EndBlinkContestantBox);
+pub(crate) fn SpriteCB_BlinkContestantBox(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.affineAnimEnded()) != 0 {
+        let spriteId2: u8 = crate::gl!(sprite.data[0]) as u8;
+        if crate::gl!(gSprites[spriteId2].affineAnimEnded()) != 0 {
+            crate::gl!(sprite.set_invisible(TRUE as u16));
+            crate::gl!(gSprites[spriteId2].set_invisible(TRUE as u16));
+            crate::gl!(sprite.callback = Some(SpriteCB_EndBlinkContestantBox));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_EndBlinkContestantBox(sprite: *mut Sprite) {
-    (*(*crate::gl!(gContestResources))
-        .gfxState
-        .at((*sprite).data[1]))
-    .set_boxBlinking(FALSE);
-    DestroyContestantBoxBlinkSprites((*sprite).data[0] as u8);
+pub(crate) fn SpriteCB_EndBlinkContestantBox(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).gfxState)
+            .at(crate::gl!(sprite.data[1]))
+            .r())
+        .set_boxBlinking(FALSE)
+    );
+    DestroyContestantBoxBlinkSprites(crate::gl!(sprite.data[0]) as u8);
     ResetBlendForContestantBoxBlink();
 }
-unsafe fn ContestDebugTogglePointTotal() {
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+fn ContestDebugTogglePointTotal() {
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         == CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL
     {
-        (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_OFF;
+        (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+            .cast::<u8>()
+            .at(0x1a000)) = CONTEST_DEBUG_MODE_OFF;
     } else {
-        (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL;
+        (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+            .cast::<u8>()
+            .at(0x1a000)) = CONTEST_DEBUG_MODE_PRINT_POINT_TOTAL;
     }
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         == CONTEST_DEBUG_MODE_OFF
     {
         DrawContestantWindowText();
@@ -4709,17 +5339,17 @@ unsafe fn ContestDebugTogglePointTotal() {
         ContestDebugDoPrint();
     }
 }
-unsafe fn ContestDebugDoPrint() {
+fn ContestDebugDoPrint() {
     let mut i: u8 = 0;
     let mut value: i16 = 0;
-    let mut txtPtr: *mut u8 = null_mut();
+    let mut txtPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut text: CArray<u8, 8> = zeroed();
     if gEnableContestDebugging.get() == 0 {
         return;
     }
-    match (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+    match *crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000)
     {
         CONTEST_DEBUG_MODE_OFF => {}
         CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS | CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS => {
@@ -4731,21 +5361,27 @@ unsafe fn ContestDebugDoPrint() {
             }
             i = 0;
             while i < CONTESTANT_COUNT as u8 {
-                value = (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal;
-                txtPtr = text.as_mut_ptr();
-                if (*(*crate::gl!(gContestResources)).status.at(i)).pointTotal < 0 {
+                value =
+                    crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal);
+                txtPtr = unsafe {
+                    /* SAFETY: a local, used only in this function. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                };
+                if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal) < 0
+                {
                     value *= -1;
                     txtPtr = StringCopy(
                         txtPtr,
-                        (*(&raw const crate::data::strings::gText_OneDash).cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Link::table(&crate::data::strings::gText_OneDash),
                     );
                 }
                 ConvertIntToDecimalStringN(txtPtr, value as i32, STR_CONV_MODE_LEFT_ALIGN, 4);
                 Contest_PrintTextToBg0WindowAt(
                     crate::gl!(gContestantTurnOrder[i]) as u32,
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     55,
                     1,
                     FONT_NARROW as i32,
@@ -4753,21 +5389,25 @@ unsafe fn ContestDebugDoPrint() {
                 i += 1;
             }
             for i in 0..(CONTESTANT_COUNT as u8) {
-                value = (*(*crate::gl!(gContestResources)).status.at(i)).appeal;
-                txtPtr = text.as_mut_ptr();
-                if (*(*crate::gl!(gContestResources)).status.at(i)).appeal < 0 {
+                value = crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal);
+                txtPtr = unsafe {
+                    /* SAFETY: a local, used only in this function. */
+                    crate::global::Link::new(text.as_mut_ptr())
+                };
+                if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) < 0 {
                     value *= -1;
                     txtPtr = StringCopy(
                         txtPtr,
-                        (*(&raw const crate::data::strings::gText_OneDash).cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Link::table(&crate::data::strings::gText_OneDash),
                     );
                 }
                 ConvertIntToDecimalStringN(txtPtr, value as i32, STR_CONV_MODE_LEFT_ALIGN, 4);
                 Contest_PrintTextToBg0WindowAt(
                     crate::gl!(gContestantTurnOrder[i]) as u32,
-                    text.as_mut_ptr(),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(text.as_mut_ptr())
+                    },
                     5,
                     1,
                     FONT_NARROW as i32,
@@ -4777,7 +5417,7 @@ unsafe fn ContestDebugDoPrint() {
         }
     }
 }
-pub unsafe fn SortContestants(useRanking: u8) {
+pub fn SortContestants(useRanking: u8) {
     let mut scratch: CArray<u8, 4> = zeroed();
     let mut randomOrdering: CArray<u16, 4> = CArray([0, 0, 0, 0]);
     let mut v3: i32 = 0;
@@ -4800,9 +5440,9 @@ pub unsafe fn SortContestants(useRanking: u8) {
             crate::gl!(gContestantTurnOrder[i] = i as u8);
             v3 = 0;
             while v3 < i {
-                if (*gContestMonRound1Points.as_ptr())[crate::gl!(gContestantTurnOrder[v3])]
+                if crate::gl!(gContestMonRound1Points[crate::gl!(gContestantTurnOrder[v3])])
                     < crate::gl!(gContestMonRound1Points[i])
-                    || (*gContestMonRound1Points.as_ptr())[crate::gl!(gContestantTurnOrder[v3])]
+                    || crate::gl!(gContestMonRound1Points[crate::gl!(gContestantTurnOrder[v3])])
                         == crate::gl!(gContestMonRound1Points[i])
                         && randomOrdering[crate::gl!(gContestantTurnOrder[v3])] < randomOrdering[i]
                 {
@@ -4826,9 +5466,9 @@ pub unsafe fn SortContestants(useRanking: u8) {
             }
             i += 1;
         }
-        memcpy(
-            scratch.as_mut_ptr(),
-            (*gContestantTurnOrder.as_ptr()).as_mut_ptr(),
+        crate::c::copy(
+            &mut scratch,
+            crate::global::Loan::to(crate::gl!(&gContestantTurnOrder[0])).cast::<u8>(),
             4,
         );
         for i in 0..CONTESTANT_COUNT {
@@ -4839,11 +5479,13 @@ pub unsafe fn SortContestants(useRanking: u8) {
             };
         }
     } else {
-        memset(scratch.as_mut_ptr(), CONTESTANT_NONE as i32, 4);
+        crate::c::fill(&mut scratch, CONTESTANT_NONE as i32, 4);
         for i in 0..CONTESTANT_COUNT {
-            let mut j: u8 = (*(*crate::gl!(gContestResources)).status.at(i)).ranking();
+            let mut j: u8 =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).ranking());
             loop {
-                let ptr: *mut u8 = &raw mut scratch[j];
+                let mut ptr: crate::global::Loan<'_, u8> =
+                    crate::global::Loan::items(&mut scratch).at(j);
                 if *ptr == CONTESTANT_NONE {
                     *ptr = i as u8;
                     crate::gl!(gContestantTurnOrder[i] = j);
@@ -4855,8 +5497,8 @@ pub unsafe fn SortContestants(useRanking: u8) {
         for i in 0..3i32 {
             v3 = 3;
             while v3 > i {
-                if (*(*crate::gl!(gContestResources)).status.at(v3 - 1)).ranking()
-                    == (*(*crate::gl!(gContestResources)).status.at(v3)).ranking()
+                if crate::gl!((crate::gl!((gContestResources.r()).status).at(v3 - 1).r()).ranking())
+                    == crate::gl!((crate::gl!((gContestResources.r()).status).at(v3).r()).ranking())
                     && {
                         let gl_i39 = v3 - 1;
                         crate::gl!(gContestantTurnOrder[gl_i39])
@@ -4881,150 +5523,422 @@ pub unsafe fn SortContestants(useRanking: u8) {
         }
     }
 }
-unsafe fn DrawContestantWindows() {
+fn DrawContestantWindows() {
     for i in 0..CONTESTANT_COUNT {
         let windowId: i32 = i + 5;
         LoadPalette(
-            (*((*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())
-            .as_mut_ptr()
-            .at(106500) as *mut ContestTempSave))
-                .cachedWindowPalettes[windowId]
-                .as_mut_ptr() as *mut c_void,
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                            .cast::<u8>()
+                            .ptr()
+                            .at(106500) as *mut ContestTempSave))
+                            .cachedWindowPalettes[windowId]
+                            .as_mut_ptr() as *mut c_void)
+                            .cast(),
+                    )
+                }
+            },
             (5 + crate::gl!(gContestantTurnOrder[i]) as u16) * 16,
             32,
         );
     }
     DrawContestantWindowText();
 }
-unsafe fn CalculateAppealMoveImpact(contestant: u8) {
+fn CalculateAppealMoveImpact(contestant: u8) {
     let mut effect: u8 = 0;
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal = 0;
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).baseAppeal = 0;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .appeal = 0
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .baseAppeal = 0
+    );
     if ContestantCanUseTurn(contestant) == 0 {
         return;
     }
-    let r#move: u16 = (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove;
-    effect = (*(&raw const crate::data::contest_effect::gContestMoves)
-        .cast::<CArray<ContestMove, 0>>())[r#move]
-        .effect;
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).moveCategory =
-        (*(&raw const crate::data::contest_effect::gContestMoves).cast::<CArray<ContestMove, 0>>())
-            [(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-            .contestCategory();
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove
-        == (*(*crate::gl!(gContestResources)).status.at(contestant)).prevMove
-        && (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove != MOVE_NONE
+    let r#move: u16 = crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .currMove
+    );
+    effect =
+        (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+            [r#move]
+            .effect;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .moveCategory = (*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves
+        ))[crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .currMove
+        )]
+        .contestCategory()
+    );
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .currMove
+    ) == crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .prevMove
+    ) && crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .currMove
+    ) != MOVE_NONE
     {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).set_repeatedMove(TRUE);
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).set_moveRepeatCount(
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).moveRepeatCount() + 1,
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .set_repeatedMove(TRUE)
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .set_moveRepeatCount(
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .moveRepeatCount()
+                ) + 1,
+            )
         );
     } else {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).set_moveRepeatCount(0);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .set_moveRepeatCount(0)
+        );
     }
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).baseAppeal =
-        (*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())[effect]
-            .appeal as i16;
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal =
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).baseAppeal;
-    (*(*crate::gl!(gContestResources)).appealResults).jam =
-        (*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())[effect]
-            .jam as i16;
-    (*(*crate::gl!(gContestResources)).appealResults).jam2 =
-        (*(*crate::gl!(gContestResources)).appealResults).jam;
-    (*(*crate::gl!(gContestResources)).appealResults).contestant = contestant;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .baseAppeal = (*crate::c::view::<CArray<ContestEffect, 0>, _>(
+            &crate::data::contest_effect::gContestEffects
+        ))[effect]
+            .appeal as i16
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .appeal = crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .baseAppeal
+        )
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).jam =
+            (*crate::c::view::<CArray<ContestEffect, 0>, _>(
+                &crate::data::contest_effect::gContestEffects
+            ))[effect]
+                .jam as i16
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).jam2 =
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam)
+    );
+    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant = contestant);
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).status.at(i)).jam = 0;
-        (*(*crate::gl!(gContestResources)).appealResults).unnervedPokes[i] = 0;
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam = 0);
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).unnervedPokes[i] = 0);
     }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).hasJudgesAttention() != 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .hasJudgesAttention()
+    ) != 0
         && AreMovesContestCombo(
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).prevMove,
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove,
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .prevMove
+            ),
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            ),
         ) == 0
     {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).set_hasJudgesAttention(FALSE);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .set_hasJudgesAttention(FALSE)
+        );
     }
-    (*(&raw const crate::data::contest_effect::gContestEffectFuncs)
-        .cast::<CArray<Option<unsafe fn()>, 0>>())[effect]
-        .unwrap_unchecked()();
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).conditionMod() == CONDITION_GAIN {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal +=
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).condition as i16 - 10;
-    } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).appealTripleCondition() != 0
+    (*crate::global::Rom::of(&crate::data::contest_effect::gContestEffectFuncs)
+        .cast::<CArray<Option<fn()>, 0>>())[effect]
+        .unwrap_or_else(|| crate::c::missing())();
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .conditionMod()
+    ) == CONDITION_GAIN
     {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal +=
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).condition as i16 * 3;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .appeal += crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .condition
+            ) as i16
+                - 10
+        );
+    } else if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .appealTripleCondition()
+    ) != 0
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .appeal += crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .condition
+            ) as i16
+                * 3
+        );
     } else {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal +=
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).condition as i16;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .appeal += crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .condition
+            ) as i16
+        );
     }
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo = FALSE;
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).set_usedComboMove(FALSE);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .completedCombo = FALSE
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .set_usedComboMove(FALSE)
+    );
     if IsContestantAllowedToCombo(contestant) != 0 {
         let completedCombo: u8 = AreMovesContestCombo(
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).prevMove,
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove,
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .prevMove
+            ),
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            ),
         );
         if completedCombo != 0
-            && (*(*crate::gl!(gContestResources)).status.at(contestant)).hasJudgesAttention() != 0
+            && crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .hasJudgesAttention()
+            ) != 0
         {
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo =
-                completedCombo;
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).set_usedComboMove(TRUE);
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).set_hasJudgesAttention(FALSE);
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).comboAppealBonus =
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).baseAppeal as u8
-                    * (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo;
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).set_completedComboFlag(TRUE);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .completedCombo = completedCombo
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .set_usedComboMove(TRUE)
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .set_hasJudgesAttention(FALSE)
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .comboAppealBonus = crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .baseAppeal
+                ) as u8
+                    * crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .completedCombo
+                    )
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .set_completedComboFlag(TRUE)
+            );
         } else {
-            if (*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())
-                [(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-                .comboStarterId
+            if (*crate::c::view::<CArray<ContestMove, 0>, _>(
+                &crate::data::contest_effect::gContestMoves,
+            ))[crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            )]
+            .comboStarterId
                 != 0
             {
-                (*(*crate::gl!(gContestResources)).status.at(contestant))
-                    .set_hasJudgesAttention(TRUE);
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).set_usedComboMove(TRUE);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .set_hasJudgesAttention(TRUE)
+                );
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .set_usedComboMove(TRUE)
+                );
             } else {
-                (*(*crate::gl!(gContestResources)).status.at(contestant))
-                    .set_hasJudgesAttention(FALSE);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .set_hasJudgesAttention(FALSE)
+                );
             }
         }
     }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() != 0 {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatJam =
-            ((*(*crate::gl!(gContestResources)).status.at(contestant)).moveRepeatCount() + 1) * 10;
-    }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() != 0 {
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).set_hasJudgesAttention(FALSE);
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).appeal = 0;
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).baseAppeal = 0;
-    }
-    (*(*crate::gl!(gContestResources)).excitement).moveExcitement = Contest_GetMoveExcitement(
-        (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove,
-    );
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).overrideCategoryExcitementMod()
-        != 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .repeatedMove()
+    ) != 0
     {
-        (*(*crate::gl!(gContestResources)).excitement).moveExcitement = 1;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .repeatJam = (crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .moveRepeatCount()
+            ) + 1)
+                * 10
+        );
     }
-    if (*(*crate::gl!(gContestResources)).excitement).moveExcitement > 0 {
-        if (*(*crate::gl!(gContestResources)).contest).applauseLevel as i32
-            + (*(*crate::gl!(gContestResources)).excitement).moveExcitement as i32
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .nervous()
+    ) != 0
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .set_hasJudgesAttention(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .appeal = 0
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .baseAppeal = 0
+        );
+    }
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).excitement).r()).moveExcitement =
+            Contest_GetMoveExcitement(crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            ),)
+    );
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .overrideCategoryExcitementMod()
+    ) != 0
+    {
+        crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement = 1);
+    }
+    if crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement) > 0 {
+        if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) as i32
+            + crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement) as i32
             > 4
         {
-            (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus = 60;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).excitement).r()).excitementAppealBonus = 60
+            );
         } else {
-            (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus = 10;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).excitement).r()).excitementAppealBonus = 10
+            );
         }
     } else {
-        (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus = 0;
+        crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).excitementAppealBonus = 0);
     }
     let mut rnd: u8 = (Random() as i32 % 3) as u8;
     let mut i: i32 = 0;
@@ -5037,15 +5951,30 @@ unsafe fn CalculateAppealMoveImpact(contestant: u8) {
         }
         i += 1;
     }
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).contestantAnimTarget = i as u8;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .contestantAnimTarget = i as u8
+    );
 }
-pub unsafe fn SetContestantEffectStringID(contestant: u8, effectStringId: u8) {
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId = effectStringId;
+pub fn SetContestantEffectStringID(contestant: u8, effectStringId: u8) {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .effectStringId = effectStringId
+    );
 }
-pub unsafe fn SetContestantEffectStringID2(contestant: u8, effectStringId: u8) {
-    (*(*crate::gl!(gContestResources)).status.at(contestant)).effectStringId2 = effectStringId;
+pub fn SetContestantEffectStringID2(contestant: u8, effectStringId: u8) {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .effectStringId2 = effectStringId
+    );
 }
-pub unsafe fn SetStartledString(contestant: u8, jam: u8) {
+pub fn SetStartledString(contestant: u8, jam: u8) {
     if jam >= 60 {
         SetContestantEffectStringID(contestant, CONTEST_STRING_TRIPPED_OVER);
     } else if jam >= 40 {
@@ -5058,91 +5987,86 @@ pub unsafe fn SetStartledString(contestant: u8, jam: u8) {
         SetContestantEffectStringID(contestant, CONTEST_STRING_LOOKED_DOWN);
     }
 }
-unsafe fn PrintAppealMoveResultText(contestant: u8, stringId: u8) {
+fn PrintAppealMoveResultText(contestant: u8, stringId: u8) {
     StringCopy(
-        gStringVar1.as_mut_ptr(),
-        (*gContestMons.as_ptr())[contestant].nickname.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::global::Loan::to(crate::gl!(&gContestMons[contestant].nickname[0])),
     );
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<CArray<u8, 13>, 355>>())
-            [(*(*crate::gl!(gContestResources)).status.at(contestant)).currMove]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                &crate::data::data_tables::gMoveNames,
+            ))[crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            )],
+        ),
     );
-    if (*(&raw const crate::data::contest_effect::gContestMoves).cast::<CArray<ContestMove, 0>>())
-        [(*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .currMove]
+    if (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))
+        [crate::gl!((crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)).r())
+        .currMove)]
         .contestCategory()
         == CONTEST_CATEGORY_COOL
     {
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
-            (*crate::asmdata::gText_Contest_Shyness.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+            crate::label!(gText_Contest_Shyness).link(),
         );
-    } else if (*(&raw const crate::data::contest_effect::gContestMoves)
-        .cast::<CArray<ContestMove, 0>>())[(*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .currMove]
+    } else if (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))[crate::gl!((crate::gl!((gContestResources.r()).status)
+        .at(crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)).r())
+    .currMove)]
         .contestCategory()
         == CONTEST_CATEGORY_BEAUTY
     {
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
-            (*crate::asmdata::gText_Contest_Anxiety.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+            crate::label!(gText_Contest_Anxiety).link(),
         );
-    } else if (*(&raw const crate::data::contest_effect::gContestMoves)
-        .cast::<CArray<ContestMove, 0>>())[(*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .currMove]
+    } else if (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))[crate::gl!((crate::gl!((gContestResources.r()).status)
+        .at(crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)).r())
+    .currMove)]
         .contestCategory()
         == CONTEST_CATEGORY_CUTE
     {
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
-            (*crate::asmdata::gText_Contest_Laziness.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+            crate::label!(gText_Contest_Laziness).link(),
         );
-    } else if (*(&raw const crate::data::contest_effect::gContestMoves)
-        .cast::<CArray<ContestMove, 0>>())[(*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .currMove]
+    } else if (*crate::c::view::<CArray<ContestMove, 0>, _>(&crate::data::contest_effect::gContestMoves))[crate::gl!((crate::gl!((gContestResources.r()).status)
+        .at(crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)).r())
+    .currMove)]
         .contestCategory()
         == CONTEST_CATEGORY_SMART
     {
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
-            (*crate::asmdata::gText_Contest_Hesitancy.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+            crate::label!(gText_Contest_Hesitancy).link(),
         );
     } else {
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
-            (*crate::asmdata::gText_Contest_Fear.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+            crate::label!(gText_Contest_Fear).link(),
         );
     }
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), sAppealResultTexts[stringId]);
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        sAppealResultTexts[stringId],
+    );
     ContestClearGeneralTextWindow();
-    Contest_StartTextPrinter(gStringVar4.as_mut_ptr(), TRUE as u32);
+    Contest_StartTextPrinter(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        TRUE as u32,
+    );
 }
-pub unsafe fn MakeContestantNervous(p: u8) {
-    (*(*crate::gl!(gContestResources)).status.at(p)).set_nervous(TRUE);
-    (*(*crate::gl!(gContestResources)).status.at(p)).currMove = MOVE_NONE;
+pub fn MakeContestantNervous(p: u8) {
+    crate::gl!((crate::gl!((gContestResources.r()).status).at(p).r()).set_nervous(TRUE));
+    crate::gl!((crate::gl!((gContestResources.r()).status).at(p).r()).currMove = MOVE_NONE);
 }
-unsafe fn ApplyNextTurnOrder() {
+fn ApplyNextTurnOrder() {
     let mut nextContestant: u8 = 0;
     let mut j: i32 = 0;
     let mut newTurnOrder: CArray<u8, 4> = zeroed();
@@ -5155,7 +6079,10 @@ unsafe fn ApplyNextTurnOrder() {
     while i < CONTESTANT_COUNT {
         j = 0;
         while j < CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).status.at(j)).nextTurnOrder as i32 == i {
+            if crate::gl!((crate::gl!((gContestResources.r()).status).at(j).r()).nextTurnOrder)
+                as i32
+                == i
+            {
                 newTurnOrder[j] = i as u8;
                 isContestantOrdered[j] = TRUE;
                 break;
@@ -5166,8 +6093,9 @@ unsafe fn ApplyNextTurnOrder() {
             j = 0;
             while j < CONTESTANT_COUNT {
                 if isContestantOrdered[j] == 0
-                    && (*(*crate::gl!(gContestResources)).status.at(j)).nextTurnOrder
-                        == CONTESTANT_NONE
+                    && crate::gl!(
+                        (crate::gl!((gContestResources.r()).status).at(j).r()).nextTurnOrder
+                    ) == CONTESTANT_NONE
                 {
                     nextContestant = j as u8;
                     j += 1;
@@ -5177,8 +6105,9 @@ unsafe fn ApplyNextTurnOrder() {
             }
             while j < CONTESTANT_COUNT {
                 if isContestantOrdered[j] == 0
-                    && (*(*crate::gl!(gContestResources)).status.at(j)).nextTurnOrder
-                        == CONTESTANT_NONE
+                    && crate::gl!(
+                        (crate::gl!((gContestResources.r()).status).at(j).r()).nextTurnOrder
+                    ) == CONTESTANT_NONE
                     && crate::gl!(gContestantTurnOrder[nextContestant])
                         > crate::gl!(gContestantTurnOrder[j])
                 {
@@ -5192,131 +6121,172 @@ unsafe fn ApplyNextTurnOrder() {
         i += 1;
     }
     for i in 0..CONTESTANT_COUNT {
-        (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] = newTurnOrder[i];
-        (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder = CONTESTANT_NONE;
-        (*(*crate::gl!(gContestResources)).status.at(i)).set_turnOrderMod(0);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i] = newTurnOrder[i]
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder = CONTESTANT_NONE
+        );
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_turnOrderMod(0));
         crate::gl!(gContestantTurnOrder[i] = newTurnOrder[i]);
     }
 }
-pub(crate) unsafe fn SpriteCB_JudgeSpeechBubble(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_JudgeSpeechBubble(sprite: &crate::global::Global<Sprite>) {
     if ({
-        let t1 = (*sprite).data[1];
-        (*sprite).data[1] += 1;
+        let t1 = crate::gl!(sprite.data[1]);
+        crate::gl!(sprite.data[1] += 1);
         t1
     }) > 84
     {
-        (*sprite).data[1] = 0;
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).callback = Some(SpriteCallbackDummy);
-        (*(*crate::gl!(gContestResources)).contest).set_waitForJudgeSpeechBubble(FALSE as u16);
+        crate::gl!(sprite.data[1] = 0);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_waitForJudgeSpeechBubble(FALSE as u16)
+        );
     }
 }
-unsafe fn DoJudgeSpeechBubble(symbolId: u8) {
-    let spriteId: u8 = (*(*crate::gl!(gContestResources)).contest).judgeSpeechBubbleSpriteId;
+fn DoJudgeSpeechBubble(symbolId: u8) {
+    let spriteId: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).judgeSpeechBubbleSpriteId);
     match symbolId {
         JUDGE_SYMBOL_SWIRL | JUDGE_SYMBOL_SWIRL_UNUSED => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16)
+            );
             PlaySE(SE_FAILURE);
         }
         JUDGE_SYMBOL_ONE_EXCLAMATION => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 4);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 4)
+            );
             PlaySE(SE_SUCCESS);
         }
         JUDGE_SYMBOL_TWO_EXCLAMATIONS => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 8);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 8)
+            );
             PlaySE(SE_SUCCESS);
         }
         JUDGE_SYMBOL_NUMBER_ONE_UNUSED => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 12);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 12)
+            );
             PlaySE(SE_WARP_IN);
         }
         JUDGE_SYMBOL_NUMBER_ONE => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 12);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 12)
+            );
             PlaySE(SE_WARP_IN);
         }
         JUDGE_SYMBOL_NUMBER_FOUR => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 16);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 16)
+            );
             PlaySE(SE_WARP_IN);
         }
         JUDGE_SYMBOL_STAR => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 24);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 24)
+            );
             PlaySE(SE_M_HEAL_BELL);
         }
         _ => {
-            (*gSprites.as_ptr())[spriteId]
-                .oam
-                .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 20);
+            crate::gl!(
+                gSprites[spriteId]
+                    .oam
+                    .set_tileNum(crate::gl!(gSprites[spriteId].data[0]) as u16 + 20)
+            );
             PlaySE(SE_WARP_IN);
         }
     }
     crate::gl!(gSprites[spriteId].data[1] = 0);
-    (*gSprites.as_ptr())[spriteId].set_invisible(FALSE as u16);
+    crate::gl!(gSprites[spriteId].set_invisible(FALSE as u16));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_JudgeSpeechBubble));
-    (*(*crate::gl!(gContestResources)).contest).set_waitForJudgeSpeechBubble(TRUE as u16);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_waitForJudgeSpeechBubble(TRUE as u16)
+    );
 }
-unsafe fn UpdateApplauseMeter() {
+fn UpdateApplauseMeter() {
     for i in 0..APPLAUSE_METER_SIZE {
-        let mut src: *mut u8 = null_mut();
-        if i < (*(*crate::gl!(gContestResources)).contest).applauseLevel as i32 {
-            src = (&raw const (*(&raw const crate::data::graphics::gContestApplauseMeterGfx)
-                .cast::<CArray<u8, 0>>())[64])
-                .cast_mut();
+        let mut src: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+        if i < crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) as i32 {
+            src = crate::global::Rom::of(
+                &(*crate::c::view::<CArray<u8, 0>, _>(
+                    &crate::data::graphics::gContestApplauseMeterGfx,
+                ))[64],
+            )
+            .link();
         } else {
-            src = (*(&raw const crate::data::graphics::gContestApplauseMeterGfx)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            src = crate::global::Link::table(&crate::data::graphics::gContestApplauseMeterGfx);
         }
         CpuSet(
-            src as *mut c_void,
-            (OBJ_VRAM0
-                + ((*gSprites.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
-                    .oam
-                    .tileNum() as i32
-                    + 17
-                    + i)
-                    * 32) as usize as *mut c_void,
+            src.cast(),
+            crate::global::Link::<u8>::video(
+                (OBJ_VRAM0
+                    + (crate::gl!(
+                        gSprites[crate::gl!(
+                            (crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId
+                        )]
+                        .oam
+                        .tileNum()
+                    ) as i32
+                        + 17
+                        + i)
+                        * 32) as usize,
+            )
+            .cast(),
             0x4000008,
         );
         CpuSet(
-            src.at(32) as *mut c_void,
-            (OBJ_VRAM0
-                + ((*gSprites.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
-                    .oam
-                    .tileNum() as i32
-                    + 25
-                    + i)
-                    * 32) as usize as *mut c_void,
+            (src.at(32)).cast(),
+            crate::global::Link::<u8>::video(
+                (OBJ_VRAM0
+                    + (crate::gl!(
+                        gSprites[crate::gl!(
+                            (crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId
+                        )]
+                        .oam
+                        .tileNum()
+                    ) as i32
+                        + 25
+                        + i)
+                        * 32) as usize,
+            )
+            .cast(),
             0x4000008,
         );
-        if (*(*crate::gl!(gContestResources)).contest).applauseLevel > 4 {
+        if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) > 4 {
             StartApplauseOverflowAnimation();
         }
     }
 }
-pub unsafe fn Contest_GetMoveExcitement(r#move: u16) -> i8 {
-    sContestExcitementTable[gSpecialVar_ContestCategory.get()]
-        [(*(&raw const crate::data::contest_effect::gContestMoves)
-            .cast::<CArray<ContestMove, 0>>())[r#move]
-            .contestCategory()]
+pub fn Contest_GetMoveExcitement(r#move: u16) -> i8 {
+    sContestExcitementTable[gSpecialVar_ContestCategory.get()][(*crate::c::view::<
+        CArray<ContestMove, 0>,
+        _,
+    >(
+        &crate::data::contest_effect::gContestMoves,
+    ))[r#move]
+        .contestCategory()]
 }
-unsafe fn StartApplauseOverflowAnimation() -> u8 {
+fn StartApplauseOverflowAnimation() -> u8 {
     let taskId: u8 = CreateTask(Some(Task_ApplauseOverflowAnimation), 10);
     task_set(taskId, 1, 1);
     task_set(
@@ -5326,7 +6296,7 @@ unsafe fn StartApplauseOverflowAnimation() -> u8 {
     );
     taskId
 }
-pub(crate) unsafe fn Task_ApplauseOverflowAnimation(taskId: u8) {
+pub(crate) fn Task_ApplauseOverflowAnimation(taskId: u8) {
     if ({
         task_set(taskId, 0, task_get(taskId, 0) + 1);
         task_get(taskId, 0)
@@ -5346,84 +6316,111 @@ pub(crate) unsafe fn Task_ApplauseOverflowAnimation(taskId: u8) {
         );
         if task_get(taskId, 4) == 0 || task_get(taskId, 4) == 16 {
             task_set(taskId, 3, task_get(taskId, 3) ^ 1);
-            if (*(*crate::gl!(gContestResources)).contest).applauseLevel < 5 {
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) < 5 {
                 BlendPalette(0x100 + task_get(taskId, 2) as u16 * 16 + 8, 1, 0, 31);
                 DestroyTask(taskId);
             }
         }
     }
 }
-unsafe fn SlideApplauseMeterIn() {
+fn SlideApplauseMeterIn() {
     CreateTask(Some(Task_SlideApplauseMeterIn), 10);
     {
-        let gl_i11 = (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId;
+        let gl_i11 =
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId);
         crate::gl!(gSprites[gl_i11].x2 = -70)
     };
-    (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
-        .set_invisible(FALSE as u16);
-    (*(*crate::gl!(gContestResources)).contest).set_applauseMeterIsMoving(TRUE as u16);
+    crate::gl!(
+        gSprites
+            [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId)]
+        .set_invisible(FALSE as u16)
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_applauseMeterIsMoving(TRUE as u16)
+    );
 }
-pub(crate) unsafe fn Task_SlideApplauseMeterIn(taskId: u8) {
-    let sprite: *mut Sprite = {
-        let gl_i12 = (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId;
-        crate::gl!(&raw gSprites[gl_i12])
+pub(crate) fn Task_SlideApplauseMeterIn(taskId: u8) {
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i12 =
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId);
+        crate::gl!(&gSprites[gl_i12])
     };
     task_set(taskId, 10, task_get(taskId, 10) + 1664);
-    (*sprite).x2 += task_get(taskId, 10) >> 8;
+    crate::gl!(sprite.x2 += task_get(taskId, 10) >> 8);
     task_set(taskId, 10, task_get(taskId, 10) & 0xFF);
-    if (*sprite).x2 > 0 {
-        (*sprite).x2 = 0;
+    if crate::gl!(sprite.x2) > 0 {
+        crate::gl!(sprite.x2 = 0);
     }
-    if (*sprite).x2 == 0 {
-        (*(*crate::gl!(gContestResources)).contest).set_applauseMeterIsMoving(FALSE as u16);
+    if crate::gl!(sprite.x2) == 0 {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_applauseMeterIsMoving(FALSE as u16)
+        );
         DestroyTask(taskId);
     }
 }
-unsafe fn SlideApplauseMeterOut() {
-    if (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
+fn SlideApplauseMeterOut() {
+    if crate::gl!(
+        gSprites
+            [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId)]
         .invisible()
-        == TRUE as u16
+    ) == TRUE as u16
     {
-        (*(*crate::gl!(gContestResources)).contest).set_applauseMeterIsMoving(FALSE as u16);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_applauseMeterIsMoving(FALSE as u16)
+        );
     } else {
         CreateTask(Some(Task_SlideApplauseMeterOut), 10);
         {
-            let gl_i13 = (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId;
+            let gl_i13 =
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId);
             crate::gl!(gSprites[gl_i13].x2 = 0)
         };
-        (*(*crate::gl!(gContestResources)).contest).set_applauseMeterIsMoving(TRUE as u16);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_applauseMeterIsMoving(TRUE as u16)
+        );
     }
 }
-pub(crate) unsafe fn Task_SlideApplauseMeterOut(taskId: u8) {
-    let sprite: *mut Sprite = {
-        let gl_i14 = (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId;
-        crate::gl!(&raw gSprites[gl_i14])
+pub(crate) fn Task_SlideApplauseMeterOut(taskId: u8) {
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i14 =
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId);
+        crate::gl!(&gSprites[gl_i14])
     };
     task_set(taskId, 10, task_get(taskId, 10) + 1664);
-    (*sprite).x2 -= task_get(taskId, 10) >> 8;
+    crate::gl!(sprite.x2 -= task_get(taskId, 10) >> 8);
     task_set(taskId, 10, task_get(taskId, 10) & 0xFF);
-    if (*sprite).x2 < -70 {
-        (*sprite).x2 = -70;
+    if crate::gl!(sprite.x2) < -70 {
+        crate::gl!(sprite.x2 = -70);
     }
-    if (*sprite).x2 == -70 {
-        (*sprite).set_invisible(TRUE as u16);
-        (*(*crate::gl!(gContestResources)).contest).set_applauseMeterIsMoving(FALSE as u16);
+    if crate::gl!(sprite.x2) == -70 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_applauseMeterIsMoving(FALSE as u16)
+        );
         DestroyTask(taskId);
     }
 }
-unsafe fn ShowAndUpdateApplauseMeter(unused: i8) {
+fn ShowAndUpdateApplauseMeter(unused: i8) {
     let taskId: u8 = CreateTask(Some(Task_ShowAndUpdateApplauseMeter), 5);
     task_set(taskId, 0, unused as i16);
-    (*(*crate::gl!(gContestResources)).contest).set_isShowingApplauseMeter(TRUE as u16);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_isShowingApplauseMeter(TRUE as u16)
+    );
 }
-pub(crate) unsafe fn Task_ShowAndUpdateApplauseMeter(taskId: u8) {
+pub(crate) fn Task_ShowAndUpdateApplauseMeter(taskId: u8) {
     match task_get(taskId, 10) {
         0 => {
             SlideApplauseMeterIn();
             task_set(taskId, 10, task_get(taskId, 10) + 1);
         }
         1 => {
-            if (*(*crate::gl!(gContestResources)).contest).applauseMeterIsMoving() == 0 {
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterIsMoving())
+                == 0
+            {
                 task_set(taskId, 10, task_get(taskId, 10) + 1);
             }
         }
@@ -5435,29 +6432,41 @@ pub(crate) unsafe fn Task_ShowAndUpdateApplauseMeter(taskId: u8) {
         {
             task_set(taskId, 11, 0);
             UpdateApplauseMeter();
-            (*(*crate::gl!(gContestResources)).contest).set_isShowingApplauseMeter(FALSE as u16);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r())
+                    .set_isShowingApplauseMeter(FALSE as u16)
+            );
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
-unsafe fn HideApplauseMeterNoAnim() {
+fn HideApplauseMeterNoAnim() {
     {
-        let gl_i15 = (*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId;
+        let gl_i15 =
+            crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId);
         crate::gl!(gSprites[gl_i15].x2 = 0)
     };
-    (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
-        .set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites
+            [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId)]
+        .set_invisible(FALSE as u16)
+    );
 }
-unsafe fn ShowApplauseMeterNoAnim() {
-    (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).contest).applauseMeterSpriteId]
-        .set_invisible(TRUE as u16);
+fn ShowApplauseMeterNoAnim() {
+    crate::gl!(
+        gSprites
+            [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseMeterSpriteId)]
+        .set_invisible(TRUE as u16)
+    );
 }
-unsafe fn AnimateAudience() {
+fn AnimateAudience() {
     CreateTask(Some(Task_AnimateAudience), 15);
-    (*(*crate::gl!(gContestResources)).contest).set_animatingAudience(TRUE as u16);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_animatingAudience(TRUE as u16)
+    );
 }
-pub(crate) unsafe fn Task_AnimateAudience(taskId: u8) {
+pub(crate) fn Task_AnimateAudience(taskId: u8) {
     if ({
         let t1 = task_get(taskId, tDelay);
         task_set(taskId, tDelay, task_get(taskId, tDelay) + 1);
@@ -5467,23 +6476,25 @@ pub(crate) unsafe fn Task_AnimateAudience(taskId: u8) {
         task_set(taskId, tDelay, 0);
         if task_get(taskId, tFrame) == 0 {
             RequestDma3Copy(
-                (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                    .cast::<CArray<u8, 114688>>()
-                    .cast_mut())
-                .as_mut_ptr()
-                .at(0x19000) as *mut c_void,
-                0x6002000_usize as *mut c_void,
+                {
+                    crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .at(0x19000)
+                        .cast()
+                },
+                crate::global::Link::<u8>::vram(0x6002000),
                 0x1000,
                 1,
             );
         } else {
             RequestDma3Copy(
-                (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                    .cast::<CArray<u8, 114688>>()
-                    .cast_mut())
-                .as_mut_ptr()
-                .at(0x18000) as *mut c_void,
-                0x6002000_usize as *mut c_void,
+                {
+                    crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                        .cast::<u8>()
+                        .at(0x18000)
+                        .cast()
+                },
+                crate::global::Link::<u8>::vram(0x6002000),
                 0x1000,
                 1,
             );
@@ -5491,12 +6502,15 @@ pub(crate) unsafe fn Task_AnimateAudience(taskId: u8) {
         }
         task_set(taskId, tFrame, task_get(taskId, tFrame) ^ 1);
         if task_get(taskId, tCycles) == 9 {
-            (*(*crate::gl!(gContestResources)).contest).set_animatingAudience(FALSE as u16);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r())
+                    .set_animatingAudience(FALSE as u16)
+            );
             DestroyTask(taskId);
         }
     }
 }
-unsafe fn BlendAudienceBackground(excitementDir: i8, blendDir: i8) {
+fn BlendAudienceBackground(excitementDir: i8, blendDir: i8) {
     let taskId: u8 = CreateTask(Some(Task_BlendAudienceBackground), 10);
     let mut blendColor: u16 = 0;
     let mut blendCoeff: u8 = 0;
@@ -5505,9 +6519,13 @@ unsafe fn BlendAudienceBackground(excitementDir: i8, blendDir: i8) {
         blendColor = 9086;
         if blendDir > 0 {
             blendCoeff = 0;
-            targetBlendCoeff = (*(*crate::gl!(gContestResources)).contest).applauseLevel as u8 * 3;
+            targetBlendCoeff =
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) as u8
+                    * 3;
         } else {
-            blendCoeff = (*(*crate::gl!(gContestResources)).contest).applauseLevel as u8 * 3;
+            blendCoeff = crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel)
+                as u8
+                * 3;
             targetBlendCoeff = 0;
         }
     } else {
@@ -5524,9 +6542,11 @@ unsafe fn BlendAudienceBackground(excitementDir: i8, blendDir: i8) {
     task_set(taskId, tBlendCoeff, blendCoeff as i16);
     task_set(taskId, tBlendDir, blendDir as i16);
     task_set(taskId, tTargetBlendCoeff, targetBlendCoeff as i16);
-    (*(*crate::gl!(gContestResources)).contest).set_waitForAudienceBlend(FALSE as u16);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_waitForAudienceBlend(FALSE as u16)
+    );
 }
-pub(crate) unsafe fn Task_BlendAudienceBackground(taskId: u8) {
+pub(crate) fn Task_BlendAudienceBackground(taskId: u8) {
     if ({
         let t1 = task_get(taskId, tBlendDelay);
         task_set(taskId, tBlendDelay, task_get(taskId, tBlendDelay) + 1);
@@ -5553,60 +6573,90 @@ pub(crate) unsafe fn Task_BlendAudienceBackground(taskId: u8) {
         );
         if task_get(taskId, tBlendCoeff) == task_get(taskId, tTargetBlendCoeff) {
             DestroyTask(taskId);
-            (*(*crate::gl!(gContestResources)).contest).set_waitForAudienceBlend(FALSE as u16);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r())
+                    .set_waitForAudienceBlend(FALSE as u16)
+            );
         }
     }
 }
-unsafe fn ShowHideNextTurnGfx(show: u8) {
+fn ShowHideNextTurnGfx(show: u8) {
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).status.at(i)).turnOrderMod() != 0 && show != 0 {
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).turnOrderMod()) != 0
+            && show != 0
+        {
             CpuSet(
-                GetTurnOrderNumberGfx(i as u8) as *mut c_void,
-                (OBJ_VRAM0
-                    + ((*gSprites.as_ptr())
-                        [(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
-                        .oam
-                        .tileNum() as i32
-                        + 6)
-                        * 32) as usize as *mut c_void,
+                (GetTurnOrderNumberGfx(i as u8)).cast(),
+                {
+                    crate::global::Link::<u8>::video(
+                        (OBJ_VRAM0
+                            + (crate::gl!(
+                                gSprites[crate::gl!(
+                                    (crate::gl!((gContestResources.r()).gfxState).at(i).r())
+                                        .nextTurnSpriteId
+                                )]
+                                .oam
+                                .tileNum()
+                            ) as i32
+                                + 6)
+                                * 32) as usize,
+                    )
+                    .cast()
+                },
                 0x4000008,
             );
             {
                 let gl_v = sNextTurnSpriteYPositions[crate::gl!(gContestantTurnOrder[i])] as i16;
-                let gl_i16 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId;
+                let gl_i16 = crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+                );
                 crate::gl!(gSprites[gl_i16].y = gl_v)
             };
-            (*gSprites.as_ptr())
-                [(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+                )]
+                .set_invisible(FALSE as u16)
+            );
         } else {
-            (*gSprites.as_ptr())
-                [(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
-                .set_invisible(TRUE as u16);
+            crate::gl!(
+                gSprites[crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+                )]
+                .set_invisible(TRUE as u16)
+            );
         }
     }
 }
-unsafe fn GetTurnOrderNumberGfx(contestant: u8) -> *mut u8 {
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).turnOrderMod() != 1 {
-        return (*(&raw const crate::data::graphics::gContestNextTurnRandomGfx)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+fn GetTurnOrderNumberGfx(contestant: u8) -> crate::global::Link<u8> {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .turnOrderMod()
+    ) != 1
+    {
+        return crate::global::Link::table(&crate::data::graphics::gContestNextTurnRandomGfx);
     } else {
-        return (*(&raw const crate::data::graphics::gContestNextTurnNumbersGfx)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut()
-        .at((*(*crate::gl!(gContestResources)).status.at(contestant)).nextTurnOrder as i32 * 32);
+        return crate::global::Link::<u8>::table(
+            &crate::data::graphics::gContestNextTurnNumbersGfx,
+        )
+        .at(crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .nextTurnOrder
+        ) as i32
+            * 32);
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-unsafe fn DrawUnnervedSymbols() {
+fn DrawUnnervedSymbols() {
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).unnervedPokes[i] != 0
+        if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).unnervedPokes[i]) != 0
             && Contest_IsMonsTurnDisabled(i as u8) == 0
         {
             let contestantOffset: u32 = crate::gl!(gContestantTurnOrder[i]) as u32 * 5 + 2;
@@ -5636,9 +6686,19 @@ unsafe fn DrawUnnervedSymbols() {
         }
     }
 }
-pub unsafe fn IsContestantAllowedToCombo(contestant: u8) -> u8 {
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() != 0
+pub fn IsContestantAllowedToCombo(contestant: u8) -> u8 {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .repeatedMove()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .nervous()
+        ) != 0
     {
         return FALSE;
     } else {
@@ -5649,17 +6709,17 @@ pub unsafe fn IsContestantAllowedToCombo(contestant: u8) -> u8 {
         0
     }
 }
-unsafe fn SetBgForCurtainDrop() {
+fn SetBgForCurtainDrop() {
     let mut bg1Cnt: u16 = GetGpuReg(REG_OFFSET_BG1CNT);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_priority(0);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_screenSize(2);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_areaOverflowMode(0);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_charBaseBlock(0);
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_priority(0));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_screenSize(2));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_areaOverflowMode(0));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_charBaseBlock(0));
     SetGpuReg(REG_OFFSET_BG1CNT, bg1Cnt);
     let mut bg0Cnt: u16 = GetGpuReg(REG_OFFSET_BG0CNT);
     let mut bg2Cnt: u16 = GetGpuReg(REG_OFFSET_BG2CNT);
-    (*(&raw mut bg0Cnt as *mut BgCnt)).set_priority(1);
-    (*(&raw mut bg2Cnt as *mut BgCnt)).set_priority(1);
+    crate::gl!((crate::global::Loan::of(&mut bg0Cnt).cast::<BgCnt>().r()).set_priority(1));
+    crate::gl!((crate::global::Loan::of(&mut bg2Cnt).cast::<BgCnt>().r()).set_priority(1));
     SetGpuReg(REG_OFFSET_BG0CNT, bg0Cnt);
     SetGpuReg(REG_OFFSET_BG2CNT, bg2Cnt);
     gBattle_BG1_X.set(DISPLAY_WIDTH);
@@ -5669,66 +6729,80 @@ unsafe fn SetBgForCurtainDrop() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*crate::gl!(gContestResources)).contestBgTilemaps[1] as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::gl!((gContestResources.r()).contestBgTilemaps[1]).cast(),
                 0x5000400,
             );
         }
     }
     CopyToBgTilemapBuffer(
         1,
-        (*(&raw const crate::data::graphics::gContestCurtainTilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        {
+            crate::global::Link::<u32>::table(&crate::data::graphics::gContestCurtainTilemap).cast()
+        },
         0,
         0,
     );
     Contest_SetBgCopyFlags(1);
     for i in 0..CONTESTANT_COUNT {
-        (*gSprites.as_ptr())
-            [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+            )]
             .oam
-            .set_priority(1);
-        (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
+            .set_priority(1)
+        );
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+            )]
             .oam
-            .set_priority(1);
+            .set_priority(1)
+        );
     }
 }
-unsafe fn UpdateContestantBoxOrder() {
-    RequestDma3Fill(0, 0x6008000_usize as *mut c_void, 0x2000, 1);
+fn UpdateContestantBoxOrder() {
+    RequestDma3Fill(0, crate::global::Link::<u8>::vram(0x6008000), 0x2000, 1);
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                (*crate::gl!(gContestResources)).contestBgTilemaps[1] as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::gl!((gContestResources.r()).contestBgTilemaps[1]).cast(),
                 0x5000400,
             );
         }
     }
     Contest_SetBgCopyFlags(1);
     let mut bg1Cnt: u16 = GetGpuReg(REG_OFFSET_BG1CNT);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_priority(1);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_screenSize(0);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_areaOverflowMode(0);
-    (*(&raw mut bg1Cnt as *mut BgCnt)).set_charBaseBlock(2);
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_priority(1));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_screenSize(0));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_areaOverflowMode(0));
+    crate::gl!((crate::global::Loan::of(&mut bg1Cnt).cast::<BgCnt>().r()).set_charBaseBlock(2));
     SetGpuReg(REG_OFFSET_BG1CNT, bg1Cnt);
     gBattle_BG1_X.set(0);
     gBattle_BG1_Y.set(0);
     for i in 0..CONTESTANT_COUNT {
-        (*gSprites.as_ptr())
-            [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+            )]
             .oam
-            .set_priority(0);
-        (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).gfxState.at(i)).nextTurnSpriteId]
+            .set_priority(0)
+        );
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).nextTurnSpriteId
+            )]
             .oam
-            .set_priority(0);
+            .set_priority(0)
+        );
     }
 }
-pub(crate) unsafe fn Task_StartDropCurtainAtRoundEnd(taskId: u8) {
+pub(crate) fn Task_StartDropCurtainAtRoundEnd(taskId: u8) {
     gBattle_BG1_X.set(0);
     gBattle_BG1_Y.set(DISPLAY_HEIGHT);
     PlaySE12WithPanning(SE_CONTEST_CURTAIN_FALL, 0);
@@ -5750,12 +6824,14 @@ pub(crate) fn Task_UpdateCurtainDropAtRoundEnd(taskId: u8) {
         task_set_func(taskId, Some(Task_ResetForNextRound));
     }
 }
-pub(crate) unsafe fn Task_ResetForNextRound(taskId: u8) {
+pub(crate) fn Task_ResetForNextRound(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             for i in 0..CONTESTANT_COUNT {
-                (*(*crate::gl!(gContestResources)).contest).prevTurnOrder[i] =
-                    crate::gl!(gContestantTurnOrder[i]);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).prevTurnOrder[i] =
+                        crate::gl!(gContestantTurnOrder[i])
+                );
             }
             FillContestantWindowBgs();
             UpdateBlendTaskContestantsData();
@@ -5767,7 +6843,9 @@ pub(crate) unsafe fn Task_ResetForNextRound(taskId: u8) {
         }
         1 => {
             if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-                (*(*crate::gl!(gContestResources)).contest).set_waitForLink(TRUE as u16);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).contest).r()).set_waitForLink(TRUE as u16)
+                );
                 if IsPlayerLinkLeader() != 0 {
                     SetContestantStatusesForNextRound();
                 }
@@ -5785,7 +6863,7 @@ pub(crate) unsafe fn Task_ResetForNextRound(taskId: u8) {
             }
         }
         2 => {
-            if (*(*crate::gl!(gContestResources)).contest).waitForLink() == 0 {
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).waitForLink()) == 0 {
                 task_set(taskId, 0, 3);
             }
         }
@@ -5829,7 +6907,7 @@ pub(crate) fn Task_WaitRaiseCurtainAtRoundEnd(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_StartRaiseCurtainAtRoundEnd(taskId: u8) {
+pub(crate) fn Task_StartRaiseCurtainAtRoundEnd(taskId: u8) {
     if task_get(taskId, 2) < 10 {
         task_set(taskId, 2, task_get(taskId, 2) + 1);
     } else {
@@ -5838,60 +6916,86 @@ pub(crate) unsafe fn Task_StartRaiseCurtainAtRoundEnd(taskId: u8) {
         task_set_func(taskId, Some(Task_UpdateRaiseCurtainAtRoundEnd));
     }
 }
-unsafe fn AnimateSliderHearts(animId: u8) {
+fn AnimateSliderHearts(animId: u8) {
     for i in 0..CONTESTANT_COUNT {
-        (*gSprites.as_ptr())
-            [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+            )]
             .oam
-            .set_matrixNum(AllocOamMatrix() as u32);
-        (*gSprites.as_ptr())
-            [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
+            .set_matrixNum(AllocOamMatrix() as u32)
+        );
+        crate::gl!(
+            gSprites[crate::gl!(
+                (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+            )]
             .oam
-            .set_affineMode(ST_OAM_AFFINE_NORMAL);
+            .set_affineMode(ST_OAM_AFFINE_NORMAL)
+        );
         StartSpriteAffineAnim(
             {
-                let gl_i17 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
-                crate::gl!(&raw gSprites[gl_i17])
+                let gl_i17 = crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+                );
+                crate::gl!(&gSprites[gl_i17])
             },
             animId,
         );
         if animId == SLIDER_HEART_ANIM_APPEAR {
             AnimateSprite({
-                let gl_i18 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
-                crate::gl!(&raw gSprites[gl_i18])
+                let gl_i18 = crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+                );
+                crate::gl!(&gSprites[gl_i18])
             });
-            (*gSprites.as_ptr())
-                [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+                )]
+                .set_invisible(FALSE as u16)
+            );
         }
     }
     let taskId: u8 = CreateTask(Some(Task_WaitForSliderHeartAnim), 5);
     task_set(taskId, tAnimId, animId as i16);
-    (*(*crate::gl!(gContestResources)).contest).set_sliderHeartsAnimating(TRUE as u16);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).contest).r()).set_sliderHeartsAnimating(TRUE as u16)
+    );
 }
-pub(crate) unsafe fn Task_WaitForSliderHeartAnim(taskId: u8) {
-    if (*gSprites.as_ptr())[(*(*crate::gl!(gContestResources)).gfxState).sliderHeartSpriteId]
+pub(crate) fn Task_WaitForSliderHeartAnim(taskId: u8) {
+    if crate::gl!(
+        gSprites
+            [crate::gl!((crate::gl!((gContestResources.r()).gfxState).r()).sliderHeartSpriteId)]
         .affineAnimEnded()
-        != 0
+    ) != 0
     {
         if task_get(taskId, tAnimId) as u8 == SLIDER_HEART_ANIM_DISAPPEAR {
             for i in 0..CONTESTANT_COUNT {
-                (*gSprites.as_ptr())
-                    [(*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId]
-                    .set_invisible(TRUE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!(
+                        (crate::gl!((gContestResources.r()).gfxState).at(i).r())
+                            .sliderHeartSpriteId
+                    )]
+                    .set_invisible(TRUE as u16)
+                );
             }
         }
         for i in 0..CONTESTANT_COUNT {
             FreeSpriteOamMatrix({
-                let gl_i19 = (*(*crate::gl!(gContestResources)).gfxState.at(i)).sliderHeartSpriteId;
-                crate::gl!(&raw gSprites[gl_i19])
+                let gl_i19 = crate::gl!(
+                    (crate::gl!((gContestResources.r()).gfxState).at(i).r()).sliderHeartSpriteId
+                );
+                crate::gl!(&gSprites[gl_i19])
             });
         }
-        (*(*crate::gl!(gContestResources)).contest).set_sliderHeartsAnimating(FALSE as u16);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).contest).r())
+                .set_sliderHeartsAnimating(FALSE as u16)
+        );
         DestroyTask(taskId);
     }
 }
-unsafe fn SanitizeMove(mut r#move: u16) -> u16 {
+fn SanitizeMove(mut r#move: u16) -> u16 {
     if r#move >= MOVES_COUNT {
         r#move = MOVE_POUND as u16;
     }
@@ -5903,13 +7007,20 @@ fn SanitizeSpecies(mut species: u16) -> u16 {
     }
     species
 }
-unsafe fn SetMoveSpecificAnimData(contestant: u8) {
-    let r#move: u16 =
-        SanitizeMove((*(*crate::gl!(gContestResources)).status.at(contestant)).currMove);
+fn SetMoveSpecificAnimData(contestant: u8) {
+    let r#move: u16 = SanitizeMove(crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .currMove
+    ));
     let species: u16 = SanitizeSpecies(crate::gl!(gContestMons[contestant].species));
     let mut targetContestant: u8 = 0;
-    memset(
-        &raw mut (*(*crate::gl!(gContestResources)).moveAnim).species as *mut u8,
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((gContestResources.r()).moveAnim).r()).species
+        ))
+        .cast::<u8>(),
         0,
         20,
     );
@@ -5919,12 +7030,13 @@ unsafe fn SetMoveSpecificAnimData(contestant: u8) {
     }
     match r#move {
         MOVE_CURSE => {
-            if (*(&raw const crate::data::pokemon::gSpeciesInfo).cast::<CArray<SpeciesInfo, 0>>())
+            if (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
                 [species]
                 .types[0]
                 == TYPE_GHOST
-                || (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+                || (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .types[1]
                     == TYPE_GHOST
             {
@@ -5934,13 +7046,21 @@ unsafe fn SetMoveSpecificAnimData(contestant: u8) {
             }
         }
         MOVE_TRANSFORM | MOVE_ROLE_PLAY => {
-            targetContestant =
-                (*(*crate::gl!(gContestResources)).status.at(contestant)).contestantAnimTarget;
-            (*(*crate::gl!(gContestResources)).moveAnim).targetSpecies =
-                SanitizeSpecies(crate::gl!(gContestMons[targetContestant].species));
-            (*(*crate::gl!(gContestResources)).moveAnim).targetPersonality =
-                crate::gl!(gContestMons[targetContestant].personality);
-            (*(*crate::gl!(gContestResources)).moveAnim).set_hasTargetAnim(TRUE);
+            targetContestant = crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .contestantAnimTarget
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).moveAnim).r()).targetSpecies =
+                    SanitizeSpecies(crate::gl!(gContestMons[targetContestant].species))
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).moveAnim).r()).targetPersonality =
+                    crate::gl!(gContestMons[targetContestant].personality)
+            );
+            crate::gl!((crate::gl!((gContestResources.r()).moveAnim).r()).set_hasTargetAnim(TRUE));
         }
         MOVE_RETURN => {
             gAnimFriendship.set(MAX_FRIENDSHIP);
@@ -5949,8 +7069,9 @@ unsafe fn SetMoveSpecificAnimData(contestant: u8) {
             gAnimFriendship.set(0);
         }
         MOVE_SOLAR_BEAM | MOVE_RAZOR_WIND | MOVE_SKULL_BASH | MOVE_SKY_ATTACK => {
-            if (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount == 0 {
-                (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount = 2;
+            if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount) == 0
+            {
+                crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount = 2);
                 gAnimMoveTurn.set(0);
             } else {
                 gAnimMoveTurn.set(1);
@@ -5960,40 +7081,48 @@ unsafe fn SetMoveSpecificAnimData(contestant: u8) {
     }
     SetBattleTargetSpritePosition();
 }
-unsafe fn ClearMoveAnimData(contestant: u8) {
-    memset((*crate::gl!(gContestResources)).moveAnim as *mut u8, 0, 20);
-    if (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount != 0 {
-        (*(*crate::gl!(gContestResources)).contest).moveAnimTurnCount -= 1;
+fn ClearMoveAnimData(contestant: u8) {
+    memset(crate::gl!((gContestResources.r()).moveAnim).cast(), 0, 20);
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount) != 0 {
+        crate::gl!((crate::gl!((gContestResources.r()).contest).r()).moveAnimTurnCount -= 1);
     }
 }
-unsafe fn SetMoveAnimAttackerData(contestant: u8) {
-    (*(*crate::gl!(gContestResources)).moveAnim).contestant = contestant;
-    (*(*crate::gl!(gContestResources)).moveAnim).species =
-        SanitizeSpecies(crate::gl!(gContestMons[contestant].species));
-    (*(*crate::gl!(gContestResources)).moveAnim).personality =
-        crate::gl!(gContestMons[contestant].personality);
-    (*(*crate::gl!(gContestResources)).moveAnim).otId = crate::gl!(gContestMons[contestant].otId);
+fn SetMoveAnimAttackerData(contestant: u8) {
+    crate::gl!((crate::gl!((gContestResources.r()).moveAnim).r()).contestant = contestant);
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).moveAnim).r()).species =
+            SanitizeSpecies(crate::gl!(gContestMons[contestant].species))
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).moveAnim).r()).personality =
+            crate::gl!(gContestMons[contestant].personality)
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).moveAnim).r()).otId =
+            crate::gl!(gContestMons[contestant].otId)
+    );
 }
-unsafe fn CreateInvisibleBattleTargetSprite() {
+fn CreateInvisibleBattleTargetSprite() {
     crate::gl!(gBattlerSpriteIds[3] = CreateInvisibleSpriteWithCallback(Some(SpriteCallbackDummy)));
-    InitSpriteAffineAnim(
-        &raw mut (*gSprites.as_ptr())[{
+    InitSpriteAffineAnim(crate::gl!(
+        &gSprites[{
             let gl_i20 = gBattlerTarget.get();
             crate::gl!(gBattlerSpriteIds[gl_i20])
-        }],
-    );
+        }]
+    ));
     SetBattleTargetSpritePosition();
 }
-unsafe fn SetBattleTargetSpritePosition() {
-    let sprite: *mut Sprite = &raw mut (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[3])];
-    (*sprite).x2 = 0;
-    (*sprite).y2 = 0;
-    (*sprite).x = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_X) as i16;
-    (*sprite).y = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_Y) as i16;
-    (*sprite).set_invisible(TRUE as u16);
+fn SetBattleTargetSpritePosition() {
+    let sprite: &crate::global::Global<Sprite> =
+        crate::gl!(&gSprites[crate::gl!(gBattlerSpriteIds[3])]);
+    crate::gl!(sprite.x2 = 0);
+    crate::gl!(sprite.y2 = 0);
+    crate::gl!(sprite.x = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_X) as i16);
+    crate::gl!(sprite.y = GetBattlerSpriteCoord(B_POSITION_OPPONENT_RIGHT, BATTLER_COORD_Y) as i16);
+    crate::gl!(sprite.set_invisible(TRUE as u16));
 }
-unsafe fn SetMoveTargetPosition(r#move: u16) {
-    match (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+fn SetMoveTargetPosition(r#move: u16) {
+    match (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
         .target
     {
         MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER => {
@@ -6004,9 +7133,9 @@ unsafe fn SetMoveTargetPosition(r#move: u16) {
         }
     }
 }
-unsafe fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: *mut u8) {
+fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: crate::global::Link<u8>) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
-    printerTemplate.currentChar = b;
+    printerTemplate.currentChar = b.rom();
     printerTemplate.windowId = windowId as u8;
     printerTemplate.fontId = FONT_NORMAL;
     printerTemplate.x = 0;
@@ -6019,19 +7148,19 @@ unsafe fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: *mut u8) {
     printerTemplate.set_fgColor(15);
     printerTemplate.set_bgColor(0);
     printerTemplate.set_shadowColor(8);
-    AddTextPrinter(&raw mut printerTemplate, 0, None);
+    AddTextPrinter(&printerTemplate, 0, None);
     PutWindowTilemap(windowId as u8);
     Contest_SetBgCopyFlags(0);
 }
-pub unsafe fn Contest_PrintTextToBg0WindowAt(
+pub fn Contest_PrintTextToBg0WindowAt(
     windowId: u32,
-    currChar: *mut u8,
+    currChar: crate::global::Link<u8>,
     x: i32,
     y: i32,
     fontId: i32,
 ) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
-    printerTemplate.currentChar = currChar;
+    printerTemplate.currentChar = currChar.rom();
     printerTemplate.windowId = windowId as u8;
     printerTemplate.fontId = fontId as u8;
     printerTemplate.x = x as u8;
@@ -6044,14 +7173,14 @@ pub unsafe fn Contest_PrintTextToBg0WindowAt(
     printerTemplate.set_fgColor(15);
     printerTemplate.set_bgColor(0);
     printerTemplate.set_shadowColor(8);
-    AddTextPrinter(&raw mut printerTemplate, 0, None);
+    AddTextPrinter(&printerTemplate, 0, None);
     PutWindowTilemap(windowId as u8);
     Contest_SetBgCopyFlags(0);
 }
-unsafe fn Contest_StartTextPrinter(currChar: *mut u8, b: u32) {
+fn Contest_StartTextPrinter(currChar: crate::global::Link<u8>, b: u32) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
     let mut speed: u8 = 0;
-    printerTemplate.currentChar = currChar;
+    printerTemplate.currentChar = currChar.rom();
     printerTemplate.windowId = WIN_GENERAL_TEXT;
     printerTemplate.fontId = FONT_NORMAL;
     printerTemplate.x = 0;
@@ -6065,19 +7194,19 @@ unsafe fn Contest_StartTextPrinter(currChar: *mut u8, b: u32) {
     printerTemplate.set_bgColor(0);
     printerTemplate.set_shadowColor(8);
     if b == 0 {
-        AddTextPrinter(&raw mut printerTemplate, 0, None);
+        AddTextPrinter(&printerTemplate, 0, None);
     } else {
         if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
             speed = 4;
         } else {
             speed = GetPlayerTextSpeedDelay();
         }
-        AddTextPrinter(&raw mut printerTemplate, speed, None);
+        AddTextPrinter(&printerTemplate, speed, None);
     }
     PutWindowTilemap(WIN_GENERAL_TEXT);
     Contest_SetBgCopyFlags(0);
 }
-unsafe fn ContestBG_FillBoxWithIncrementingTile(
+fn ContestBG_FillBoxWithIncrementingTile(
     bg: u8,
     firstTileNum: u16,
     x: u8,
@@ -6099,7 +7228,7 @@ unsafe fn ContestBG_FillBoxWithIncrementingTile(
     );
     Contest_SetBgCopyFlags(bg as u32);
 }
-unsafe fn ContestBG_FillBoxWithTile(
+fn ContestBG_FillBoxWithTile(
     bg: u8,
     firstTileNum: u16,
     x: u8,
@@ -6110,7 +7239,7 @@ unsafe fn ContestBG_FillBoxWithTile(
 ) {
     ContestBG_FillBoxWithIncrementingTile(bg, firstTileNum, x, y, width, height, paletteSlot, 0);
 }
-unsafe fn Contest_RunTextPrinters() -> u32 {
+fn Contest_RunTextPrinters() -> u32 {
     RunTextPrinters();
     IsTextPrinterActive(WIN_GENERAL_TEXT) as u32
 }
@@ -6121,14 +7250,14 @@ fn Contest_SetBgCopyFlags(flagIndex: u32) {
     };
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ResetContestLinkResults() {
+pub fn ResetContestLinkResults() {
     for i in 0..CONTEST_CATEGORIES_COUNT {
         for j in 0..CONTESTANT_COUNT {
-            (*crate::gl!(gSaveBlock2Ptr)).contestLinkResults[i][j] = 0;
+            crate::gl!((crate::save_blocks::save2()).contestLinkResults[i][j] = 0);
         }
     }
 }
-pub unsafe fn SaveContestWinner(rank: u8) -> u8 {
+pub fn SaveContestWinner(rank: u8) -> u8 {
     let mut captionId: u8 = (Random() as i32 % 3) as u8;
     let mut i: i32 = 0;
     while i < 3 {
@@ -6160,62 +7289,82 @@ pub unsafe fn SaveContestWinner(rank: u8) -> u8 {
     }
     if rank != CONTEST_SAVE_FOR_ARTIST as u8 {
         let id: u8 = GetContestWinnerSaveIdx(rank, TRUE);
-        (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].personality =
-            crate::gl!(gContestMons[i].personality);
-        (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].species =
-            crate::gl!(gContestMons[i].species);
-        (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].trainerId =
-            crate::gl!(gContestMons[i].otId);
-        StringCopy(
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id]
-                .monName
-                .as_mut_ptr(),
-            (*gContestMons.as_ptr())[i].nickname.as_mut_ptr(),
+        crate::gl!(
+            (crate::save_blocks::save1()).contestWinners[id].personality =
+                crate::gl!(gContestMons[i].personality)
+        );
+        crate::gl!(
+            (crate::save_blocks::save1()).contestWinners[id].species =
+                crate::gl!(gContestMons[i].species)
+        );
+        crate::gl!(
+            (crate::save_blocks::save1()).contestWinners[id].trainerId =
+                crate::gl!(gContestMons[i].otId)
         );
         StringCopy(
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id]
-                .trainerName
-                .as_mut_ptr(),
-            (*gContestMons.as_ptr())[i].trainerName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).contestWinners[id].monName[0]
+            )),
+            crate::global::Loan::to(crate::gl!(&gContestMons[i].nickname[0])),
+        );
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).contestWinners[id].trainerName[0]
+            )),
+            crate::global::Loan::to(crate::gl!(&gContestMons[i].trainerName[0])),
         );
         if gLinkContestFlags.get() as i32 & LINK_CONTEST_FLAG_IS_LINK != 0 {
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].contestRank = CONTEST_RANK_LINK;
+            crate::gl!(
+                (crate::save_blocks::save1()).contestWinners[id].contestRank = CONTEST_RANK_LINK
+            );
         } else {
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].contestRank =
-                gSpecialVar_ContestRank.get() as u8;
+            crate::gl!(
+                (crate::save_blocks::save1()).contestWinners[id].contestRank =
+                    gSpecialVar_ContestRank.get() as u8
+            );
         }
         if rank != CONTEST_SAVE_FOR_MUSEUM as u8 {
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].contestCategory =
-                gSpecialVar_ContestCategory.get() as u8;
+            crate::gl!(
+                (crate::save_blocks::save1()).contestWinners[id].contestCategory =
+                    gSpecialVar_ContestCategory.get() as u8
+            );
         } else {
-            (*crate::gl!(gSaveBlock1Ptr)).contestWinners[id].contestCategory = captionId;
+            crate::gl!(
+                (crate::save_blocks::save1()).contestWinners[id].contestCategory = captionId
+            );
         }
     } else {
         crate::gl!(gCurContestWinner.personality = crate::gl!(gContestMons[i].personality));
         crate::gl!(gCurContestWinner.trainerId = crate::gl!(gContestMons[i].otId));
         crate::gl!(gCurContestWinner.species = crate::gl!(gContestMons[i].species));
         StringCopy(
-            (*gCurContestWinner.as_ptr()).monName.as_mut_ptr(),
-            (*gContestMons.as_ptr())[i].nickname.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gCurContestWinner.monName[0])),
+            crate::global::Loan::to(crate::gl!(&gContestMons[i].nickname[0])),
         );
         StringCopy(
-            (*gCurContestWinner.as_ptr()).trainerName.as_mut_ptr(),
-            (*gContestMons.as_ptr())[i].trainerName.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gCurContestWinner.trainerName[0])),
+            crate::global::Loan::to(crate::gl!(&gContestMons[i].trainerName[0])),
         );
         crate::gl!(gCurContestWinner.contestCategory = captionId);
     }
     TRUE
 }
-pub unsafe fn GetContestWinnerSaveIdx(rank: u8, shift: u8) -> u8 {
+pub fn GetContestWinnerSaveIdx(rank: u8, shift: u8) -> u8 {
     let mut i: i32 = 0;
     match rank {
         CONTEST_RANK_NORMAL | CONTEST_RANK_SUPER | CONTEST_RANK_HYPER | CONTEST_RANK_MASTER => {
             if shift != 0 {
                 i = 5;
                 while i > 0 {
-                    memcpy(
-                        &raw mut (*crate::gl!(gSaveBlock1Ptr)).contestWinners[i] as *mut u8,
-                        &raw mut (*crate::gl!(gSaveBlock1Ptr)).contestWinners[i - 1] as *mut u8,
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::save_blocks::save1()).contestWinners[i]
+                        ))
+                        .cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::save_blocks::save1()).contestWinners[i - 1]
+                        ))
+                        .cast::<u8>(),
                         32,
                     );
                     i -= 1;
@@ -6247,71 +7396,152 @@ pub unsafe fn GetContestWinnerSaveIdx(rank: u8, shift: u8) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearContestWinnerPicsInContestHall() {
+pub fn ClearContestWinnerPicsInContestHall() {
     for i in 0..(MUSEUM_CONTEST_WINNERS_START as i32) {
-        (*crate::gl!(gSaveBlock1Ptr)).contestWinners[i] = gDefaultContestWinners[i];
+        crate::gl!((crate::save_blocks::save1()).contestWinners[i] = gDefaultContestWinners[i]);
     }
 }
-unsafe fn SetContestLiveUpdateFlags(contestant: u8) {
-    if (*(*crate::gl!(gContestResources)).excitement).frozen() == 0
-        && (*(*crate::gl!(gContestResources)).excitement).moveExcitement > 0
-        && (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() == 0
+fn SetContestLiveUpdateFlags(contestant: u8) {
+    if crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).frozen()) == 0
+        && crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement) > 0
+        && crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .repeatedMove()
+        ) == 0
     {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_EXCITING_APPEAL;
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).set_madeExcitingAppeal(TRUE);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_EXCITING_APPEAL
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r())
+                .set_madeExcitingAppeal(TRUE)
+        );
     }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() != 0 {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_GOT_NERVOUS;
-    }
-    if (*(*crate::gl!(gContestResources)).excitement).frozen() == 0
-        && (*(*crate::gl!(gContestResources)).excitement).moveExcitement != 0
-        && (*(*crate::gl!(gContestResources)).excitement).excitementAppealBonus == 60
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .nervous()
+    ) != 0
     {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_MAXED_EXCITEMENT;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_GOT_NERVOUS
+        );
     }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).usedComboMove() != 0
-        && (*(*crate::gl!(gContestResources)).status.at(contestant)).completedCombo != 0
+    if crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).frozen()) == 0
+        && crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement) != 0
+        && crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).excitementAppealBonus)
+            == 60
     {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_USED_COMBO;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_MAXED_EXCITEMENT
+        );
+    }
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .usedComboMove()
+    ) != 0
+        && crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .completedCombo
+        ) != 0
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_USED_COMBO
+        );
     }
     for i in 0..CONTESTANT_COUNT {
-        if i != contestant as i32 && (*(*crate::gl!(gContestResources)).status.at(i)).jam != 0 {
-            (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-                CONTESTLIVE_FLAG_STARTLED_OTHER;
-            (*(*crate::gl!(gContestResources)).tv.at(i)).winnerFlags |=
-                CONTESTLIVE_FLAG_GOT_STARTLED;
+        if i != contestant as i32
+            && crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam) != 0
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                    CONTESTLIVE_FLAG_STARTLED_OTHER
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).winnerFlags |=
+                    CONTESTLIVE_FLAG_GOT_STARTLED
+            );
         }
     }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).numTurnsSkipped() != 0
-        || (*(*crate::gl!(gContestResources)).status.at(contestant)).noMoreTurns() != 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .numTurnsSkipped()
+    ) != 0
+        || crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(contestant)
+                .r())
+            .noMoreTurns()
+        ) != 0
     {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_SKIPPED_TURN;
-    } else if (*(*crate::gl!(gContestResources)).status.at(contestant)).nervous() == 0 {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).winnerFlags |=
-            CONTESTLIVE_FLAG_MADE_APPEAL;
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).set_madeAppeal(TRUE);
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).appeals
-            [(*(*crate::gl!(gContestResources)).contest).appealNumber] =
-            (*(*crate::gl!(gContestResources)).status.at(contestant)).currMove;
-    }
-    if (*(*crate::gl!(gContestResources)).status.at(contestant)).repeatedMove() != 0 {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).loserFlags |=
-            CONTESTLIVE_FLAG_REPEATED_MOVE;
-    }
-    if (*(*crate::gl!(gContestResources)).contest).applauseLevel == 4
-        && (*(*crate::gl!(gContestResources)).excitement).frozen() == 0
-        && (*(*crate::gl!(gContestResources)).excitement).moveExcitement < 0
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_SKIPPED_TURN
+        );
+    } else if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .nervous()
+    ) == 0
     {
-        (*(*crate::gl!(gContestResources)).tv.at(contestant)).loserFlags |=
-            CONTESTLIVE_FLAG_MISSED_EXCITEMENT;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).winnerFlags |=
+                CONTESTLIVE_FLAG_MADE_APPEAL
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).set_madeAppeal(TRUE)
+        );
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*crate::gl!((gContestResources.r()).tv)
+                .at(contestant)
+                .r()
+                .as_ptr())
+            .appeals[crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)] = crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .currMove
+            )
+        };
+    }
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(contestant)
+            .r())
+        .repeatedMove()
+    ) != 0
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).loserFlags |=
+                CONTESTLIVE_FLAG_REPEATED_MOVE
+        );
+    }
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) == 4
+        && crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).frozen()) == 0
+        && crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).moveExcitement) < 0
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).tv).at(contestant).r()).loserFlags |=
+                CONTESTLIVE_FLAG_MISSED_EXCITEMENT
+        );
     }
 }
-unsafe fn CalculateContestLiveUpdateData() {
+fn CalculateContestLiveUpdateData() {
     let mut j: i32 = 0;
     let mut notLastInRound1: u32 = 0;
     let mut notLastInRound2: u32 = 0;
@@ -6327,7 +7557,9 @@ unsafe fn CalculateContestLiveUpdateData() {
             loser = i as u8;
         }
     }
-    (*(*crate::gl!(gContestResources)).tv.at(loser)).loserFlags |= CONTESTLIVE_FLAG_LOST;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).tv).at(loser).r()).loserFlags |= CONTESTLIVE_FLAG_LOST
+    );
     let mut i: i32 = 0;
     while i < CONTESTANT_COUNT {
         if i != winner as i32
@@ -6335,12 +7567,17 @@ unsafe fn CalculateContestLiveUpdateData() {
                 - crate::gl!(gContestMonTotalPoints[i]) as i32
                 <= 50
         {
-            (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags |=
-                CONTESTLIVE_FLAG_LOST_SMALL_MARGIN;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags |=
+                    CONTESTLIVE_FLAG_LOST_SMALL_MARGIN
+            );
         }
-        if (*(*crate::gl!(gContestResources)).tv.at(i)).madeExcitingAppeal() == 0 {
-            (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags |=
-                CONTESTLIVE_FLAG_NO_EXCITEMENT;
+        if crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).madeExcitingAppeal()) == 0
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags |=
+                    CONTESTLIVE_FLAG_NO_EXCITEMENT
+            );
         }
         j = 0;
         while j < CONTESTANT_COUNT {
@@ -6350,7 +7587,10 @@ unsafe fn CalculateContestLiveUpdateData() {
             j += 1;
         }
         if j == CONTESTANT_COUNT && crate::gl!(gContestFinalStandings[i]) != 0 {
-            (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags |= CONTESTLIVE_FLAG_BLEW_LEAD;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags |=
+                    CONTESTLIVE_FLAG_BLEW_LEAD
+            );
         }
         notLastInRound1 = FALSE as u32;
         notLastInRound2 = FALSE as u32;
@@ -6363,11 +7603,16 @@ unsafe fn CalculateContestLiveUpdateData() {
             }
         }
         if notLastInRound1 == 0 && notLastInRound2 == 0 {
-            (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags |=
-                CONTESTLIVE_FLAG_LAST_BOTH_ROUNDS;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags |=
+                    CONTESTLIVE_FLAG_LAST_BOTH_ROUNDS
+            );
         }
-        if (*(*crate::gl!(gContestResources)).tv.at(i)).madeAppeal() == 0 {
-            (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags |= CONTESTLIVE_FLAG_NO_APPEALS;
+        if crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).madeAppeal()) == 0 {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags |=
+                    CONTESTLIVE_FLAG_NO_APPEALS
+            );
         }
         i += 1;
     }
@@ -6378,12 +7623,17 @@ unsafe fn CalculateContestLiveUpdateData() {
     appealMoves[5] = APPEAL_MOVES_END;
     numMoveUses[5] = 0;
     for i in 0..CONTEST_NUM_APPEALS {
-        if (*(*crate::gl!(gContestResources)).tv.at(winner)).appeals[i] != MOVE_NONE {
+        if crate::gl!((crate::gl!((gContestResources.r()).tv).at(winner).r()).appeals[i])
+            != MOVE_NONE
+        {
             for j in 0..CONTEST_NUM_APPEALS {
-                if (*(*crate::gl!(gContestResources)).tv.at(winner)).appeals[i] != appealMoves[j] {
+                if crate::gl!((crate::gl!((gContestResources.r()).tv).at(winner).r()).appeals[i])
+                    != appealMoves[j]
+                {
                     if appealMoves[j] == MOVE_NONE {
-                        appealMoves[j] =
-                            (*(*crate::gl!(gContestResources)).tv.at(winner)).appeals[i];
+                        appealMoves[j] = crate::gl!(
+                            (crate::gl!((gContestResources.r()).tv).at(winner).r()).appeals[i]
+                        );
                         numMoveUses[j] += 1;
                     }
                 } else {
@@ -6407,10 +7657,12 @@ unsafe fn CalculateContestLiveUpdateData() {
         }
         i += 1;
     }
-    (*(*crate::gl!(gContestResources)).tv.at(winner)).r#move =
-        moveCandidates[rem_i32(Random() as i32, numMoveCandidates as i32)] as i16;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).tv).at(winner).r()).r#move =
+            moveCandidates[rem_i32(Random() as i32, numMoveCandidates as i32)] as i16
+    );
 }
-unsafe fn SetConestLiveUpdateTVData() {
+fn SetConestLiveUpdateTVData() {
     let mut loserFlag: u8 = 0;
     let mut loserCandidates: CArray<u8, 3> = zeroed();
     if {
@@ -6438,7 +7690,8 @@ unsafe fn SetConestLiveUpdateTVData() {
         }
         i += 1;
     }
-    let mut flags: u32 = (*(*crate::gl!(gContestResources)).tv.at(winner)).winnerFlags as u32;
+    let mut flags: u32 =
+        crate::gl!((crate::gl!((gContestResources.r()).tv).at(winner).r()).winnerFlags) as u32;
     let mut count: u8 = 0;
     for i in 0..8i32 {
         if flags & 1 != 0 {
@@ -6447,7 +7700,7 @@ unsafe fn SetConestLiveUpdateTVData() {
         flags >>= 1;
     }
     let randAction: u8 = rem_i32(Random() as i32, count as i32) as u8;
-    flags = (*(*crate::gl!(gContestResources)).tv.at(winner)).winnerFlags as u32;
+    flags = crate::gl!((crate::gl!((gContestResources.r()).tv).at(winner).r()).winnerFlags) as u32;
     count = 0;
     let mut flagId: u8 = 0;
     i = 0;
@@ -6468,21 +7721,25 @@ unsafe fn SetConestLiveUpdateTVData() {
     let winnerFlag: u16 = shl_i32(1, flagId as u32) as u16;
     if winner == 0 {
         loserCandidates[0] = 1;
-        loserFlag = (*(*crate::gl!(gContestResources)).tv.at(1)).loserFlags;
+        loserFlag = crate::gl!((crate::gl!((gContestResources.r()).tv).at(1).r()).loserFlags);
         i = 2;
     } else {
         loserCandidates[0] = 0;
-        loserFlag = (*(*crate::gl!(gContestResources)).tv).loserFlags;
+        loserFlag = crate::gl!((crate::gl!((gContestResources.r()).tv).r()).loserFlags);
         i = 1;
     }
     let mut numLoserCandidates: u8 = 1;
     while i < CONTESTANT_COUNT {
         if i != winner as i32 {
-            if loserFlag < (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags {
+            if loserFlag < crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags)
+            {
                 loserCandidates[0] = i as u8;
-                loserFlag = (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags;
+                loserFlag =
+                    crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags);
                 numLoserCandidates = 1;
-            } else if loserFlag == (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags {
+            } else if loserFlag
+                == crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags)
+            {
                 loserCandidates[numLoserCandidates] = i as u8;
                 numLoserCandidates += 1;
             }
@@ -6492,7 +7749,8 @@ unsafe fn SetConestLiveUpdateTVData() {
     let loser: u8 = loserCandidates[rem_i32(Random() as i32, numLoserCandidates as i32)];
     flagId = CONTESTLIVE_FLAG_NO_APPEALS;
     for i in 0..8i32 {
-        loserFlag = (*(*crate::gl!(gContestResources)).tv.at(loser)).loserFlags & flagId;
+        loserFlag =
+            crate::gl!((crate::gl!((gContestResources.r()).tv).at(loser).r()).loserFlags) & flagId;
         if loserFlag != 0 {
             break;
         }
@@ -6501,34 +7759,34 @@ unsafe fn SetConestLiveUpdateTVData() {
     ContestLiveUpdates_Init(round1Placing);
     ContestLiveUpdates_SetRound2Placing(round2Placing);
     ContestLiveUpdates_SetWinnerAppealFlag(winnerFlag as u8);
-    ContestLiveUpdates_SetWinnerMoveUsed(
-        (*(*crate::gl!(gContestResources)).tv.at(winner)).r#move as u16,
-    );
+    ContestLiveUpdates_SetWinnerMoveUsed(crate::gl!(
+        (crate::gl!((gContestResources.r()).tv).at(winner).r()).r#move
+    ) as u16);
     ContestLiveUpdates_SetLoserData(loserFlag, loser);
 }
-pub unsafe fn ContestDebugToggleBitfields(loserFlags: u8) {
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+pub fn ContestDebugToggleBitfields(loserFlags: u8) {
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         == CONTEST_DEBUG_MODE_OFF
     {
         if loserFlags == 0 {
-            (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS;
+            (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                .cast::<u8>()
+                .at(0x1a000)) = CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS;
         } else {
-            (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS;
+            (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+                .cast::<u8>()
+                .at(0x1a000)) = CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS;
         }
     } else {
-        (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())[0x1a000] = CONTEST_DEBUG_MODE_OFF;
+        (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+            .cast::<u8>()
+            .at(0x1a000)) = CONTEST_DEBUG_MODE_OFF;
     }
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         == CONTEST_DEBUG_MODE_OFF
     {
         DrawContestantWindowText();
@@ -6537,22 +7795,22 @@ pub unsafe fn ContestDebugToggleBitfields(loserFlags: u8) {
         ContestDebugPrintBitStrings();
     }
 }
-unsafe fn ContestDebugPrintBitStrings() {
+fn ContestDebugPrintBitStrings() {
     let mut j: i8 = 0;
     let mut text1: CArray<u8, 20> = zeroed();
     let mut text2: CArray<u8, 20> = zeroed();
-    let mut txtPtr: *mut u8 = null_mut();
+    let mut txtPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut bits: u32 = 0;
     if gEnableContestDebugging.get() == 0 {
         return;
     }
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         != CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS
-        && (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-            .cast::<CArray<u8, 114688>>()
-            .cast_mut())[0x1a000]
+        && (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+            .cast::<u8>()
+            .at(0x1a000))
             != CONTEST_DEBUG_MODE_PRINT_LOSER_FLAGS
     {
         return;
@@ -6562,26 +7820,31 @@ unsafe fn ContestDebugPrintBitStrings() {
         FillWindowPixelBuffer(i, 0);
         i += 1;
     }
-    if (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-        .cast::<CArray<u8, 114688>>()
-        .cast_mut())[0x1a000]
+    if (*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(0x1a000))
         == CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS
     {
         for i in 0..(CONTESTANT_COUNT as u8) {
             txtPtr = StringCopy(
-                text1.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_CDot).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                unsafe {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    crate::global::Link::new(text1.as_mut_ptr())
+                },
+                crate::global::Link::table(&crate::data::strings::gText_CDot),
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                text1.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text1.as_mut_ptr())
+                },
                 5,
                 1,
                 FONT_NARROW as i32,
             );
-            bits = (*(*crate::gl!(gContestResources)).tv.at(i)).winnerFlags as u32;
+            bits =
+                crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).winnerFlags) as u32;
             j = 7;
             while j > -1 {
                 txtPtr = ConvertIntToDecimalStringN(
@@ -6601,14 +7864,20 @@ unsafe fn ContestDebugPrintBitStrings() {
             text2[j] = EOS;
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                text2.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text2.as_mut_ptr())
+                },
                 5,
                 1,
                 7,
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                text1.as_mut_ptr().at(j),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text1.as_mut_ptr().at(j))
+                },
                 55,
                 1,
                 FONT_NARROW as i32,
@@ -6617,13 +7886,17 @@ unsafe fn ContestDebugPrintBitStrings() {
     } else {
         for i in 0..(CONTESTANT_COUNT as u8) {
             StringCopy(
-                text1.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_BDot).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                unsafe {
+                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                    crate::global::Link::new(text1.as_mut_ptr())
+                },
+                crate::global::Link::table(&crate::data::strings::gText_BDot),
             );
-            bits = (*(*crate::gl!(gContestResources)).tv.at(i)).loserFlags as u32;
-            txtPtr = &raw mut text1[2];
+            bits = crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags) as u32;
+            txtPtr = unsafe {
+                /* SAFETY: a local, used only in this function. */
+                crate::global::Link::new(&raw mut text1[2])
+            };
             j = 7;
             while j > -1 {
                 txtPtr = ConvertIntToDecimalStringN(
@@ -6643,14 +7916,20 @@ unsafe fn ContestDebugPrintBitStrings() {
             text2[j] = EOS;
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                text2.as_mut_ptr(),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text2.as_mut_ptr())
+                },
                 5,
                 1,
                 FONT_NARROW as i32,
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                text1.as_mut_ptr().at(j),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(text1.as_mut_ptr().at(j))
+                },
                 55,
                 1,
                 FONT_NARROW as i32,
@@ -6659,7 +7938,7 @@ unsafe fn ContestDebugPrintBitStrings() {
     }
     SwapMoveDescAndContestTilemaps();
 }
-unsafe fn GetMonNicknameLanguage(mut nickname: *mut u8) -> u8 {
+fn GetMonNicknameLanguage(mut nickname: crate::global::Loan<'_, u8>) -> u8 {
     let mut ret: u8 = GAME_LANGUAGE;
     if *nickname == EXT_CTRL_CODE_BEGIN && *nickname.at(1) == EXT_CTRL_CODE_JPN {
         return GAME_LANGUAGE;
@@ -6692,12 +7971,12 @@ unsafe fn GetMonNicknameLanguage(mut nickname: *mut u8) -> u8 {
     }
     ret
 }
-unsafe fn StripPlayerNameForLinkContest(playerName: *mut u8) {
+fn StripPlayerNameForLinkContest(playerName: crate::global::Loan<'_, u8>) {
     let chr: u8 = *playerName.at(5);
     *playerName.at(5) = EOS;
     *playerName.at(7) = chr;
 }
-unsafe fn StripMonNameForLinkContest(monName: *mut u8, language: i32) {
+fn StripMonNameForLinkContest(monName: crate::global::Loan<'_, u8>, language: i32) {
     let mut chr: u8 = 0;
     StripExtCtrlCodes(monName);
     if language == LANGUAGE_JAPANESE as i32 {
@@ -6709,8 +7988,12 @@ unsafe fn StripMonNameForLinkContest(monName: *mut u8, language: i32) {
         *monName.at(10) = chr;
     }
 }
-pub unsafe fn StripPlayerAndMonNamesForLinkContest(mon: *mut ContestPokemon, language: i32) {
-    let mut name: *mut u8 = (*mon).nickname.as_mut_ptr();
+pub fn StripPlayerAndMonNamesForLinkContest(
+    mon: &crate::global::Global<ContestPokemon>,
+    language: i32,
+) {
+    let mut name: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&mon.nickname[0]));
     if language == LANGUAGE_JAPANESE as i32 {
         ConvertInternationalString(name, GetMonNicknameLanguage(name));
     } else if *name.at(10) == EXT_CTRL_CODE_BEGIN {
@@ -6719,14 +8002,14 @@ pub unsafe fn StripPlayerAndMonNamesForLinkContest(mon: *mut ContestPokemon, lan
         *name.at(5) = *name.at(10);
         *name.at(10) = EOS;
     }
-    name = (*mon).trainerName.as_mut_ptr();
+    name = crate::global::Loan::to(crate::gl!(&mon.trainerName[0]));
     if language == LANGUAGE_JAPANESE as i32 {
         *name.at(7) = EOS;
         *name.at(6) = *name.at(4);
         *name.at(5) = *name.at(3);
         *name.at(4) = *name.at(2);
         *name.at(3) = *name.at(1);
-        *name.at(2) = (*mon).trainerName[0];
+        *name.at(2) = crate::gl!(mon.trainerName[0]);
         *name.at(1) = EXT_CTRL_CODE_JPN;
         *name = EXT_CTRL_CODE_BEGIN;
     } else {
@@ -6734,6 +8017,6 @@ pub unsafe fn StripPlayerAndMonNamesForLinkContest(mon: *mut ContestPokemon, lan
         *name.at(7) = EOS;
     }
 }
-pub(crate) unsafe fn SetBackdropFromColor(color: u16) {
+pub(crate) fn SetBackdropFromColor(color: u16) {
     FillPalette(color, 0, 2);
 }

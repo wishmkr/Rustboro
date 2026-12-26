@@ -14,6 +14,9 @@ pub struct WildPokemon {
     pub species: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WildPokemon {}
+
 unsafe impl Sync for WildPokemon {}
 
 /// `struct WildPokemonInfo`
@@ -21,8 +24,11 @@ unsafe impl Sync for WildPokemon {}
 #[derive(Clone, Copy)]
 pub struct WildPokemonInfo {
     pub encounterRate: u8,
-    pub wildPokemon: *mut WildPokemon,
+    pub wildPokemon: crate::global::Link<WildPokemon>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WildPokemonInfo {}
 
 unsafe impl Sync for WildPokemonInfo {}
 
@@ -32,11 +38,14 @@ unsafe impl Sync for WildPokemonInfo {}
 pub struct WildPokemonHeader {
     pub mapGroup: u8,
     pub mapNum: u8,
-    pub landMonsInfo: *mut WildPokemonInfo,
-    pub waterMonsInfo: *mut WildPokemonInfo,
-    pub rockSmashMonsInfo: *mut WildPokemonInfo,
-    pub fishingMonsInfo: *mut WildPokemonInfo,
+    pub landMonsInfo: crate::global::Link<WildPokemonInfo>,
+    pub waterMonsInfo: crate::global::Link<WildPokemonInfo>,
+    pub rockSmashMonsInfo: crate::global::Link<WildPokemonInfo>,
+    pub fishingMonsInfo: crate::global::Link<WildPokemonInfo>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WildPokemonHeader {}
 
 unsafe impl Sync for WildPokemonHeader {}
 

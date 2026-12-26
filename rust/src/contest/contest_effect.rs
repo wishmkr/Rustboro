@@ -13,6 +13,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -28,8 +30,6 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): gContestMoves gContestEffects gComboStarterLookupTable gContestEffectFuncs
 
@@ -40,7 +40,7 @@ static gContestEffects: Table<CArray<ContestEffect, 48>> =
 static gContestMoves: Table<CArray<ContestMove, 355>> =
     Table((&raw const crate::data::contest_effect::gContestMoves).cast());
 
-pub unsafe fn AreMovesContestCombo(lastMove: u16, nextMove: u16) -> u8 {
+pub fn AreMovesContestCombo(lastMove: u16, nextMove: u16) -> u8 {
     let mut nextMoveComboMoves: CArray<u8, 4> = zeroed();
     let lastMoveComboStarterId: u8 = gContestMoves[lastMove].comboStarterId;
     nextMoveComboMoves[0] = gContestMoves[nextMove].comboMoves[0];
@@ -64,139 +64,188 @@ pub unsafe fn AreMovesContestCombo(lastMove: u16, nextMove: u16) -> u8 {
     }
 }
 pub(crate) fn ContestEffect_HighlyAppealing() {}
-pub(crate) unsafe fn ContestEffect_UserMoreEasilyStartled() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_moreEasilyStartled(TRUE);
+pub(crate) fn ContestEffect_UserMoreEasilyStartled() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_moreEasilyStartled(TRUE)
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_MORE_CONSCIOUS,
     );
 }
-pub(crate) unsafe fn ContestEffect_GreatAppealButNoMoreMoves() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_exploded(TRUE);
+pub(crate) fn ContestEffect_GreatAppealButNoMoreMoves() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_exploded(TRUE)
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_NO_APPEAL,
     );
 }
-pub(crate) unsafe fn ContestEffect_RepetitionNotBoring() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_usedRepeatableMove(TRUE);
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_repeatedMove(FALSE);
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_moveRepeatCount(0);
+pub(crate) fn ContestEffect_RepetitionNotBoring() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_usedRepeatableMove(TRUE)
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_repeatedMove(FALSE)
+    );
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_moveRepeatCount(0)
+    );
 }
-pub(crate) unsafe fn ContestEffect_AvoidStartleOnce() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .jamSafetyCount = 1;
+pub(crate) fn ContestEffect_AvoidStartleOnce() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .jamSafetyCount = 1
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_SETTLE_DOWN,
     );
 }
-pub(crate) unsafe fn ContestEffect_AvoidStartle() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_immune(TRUE);
+pub(crate) fn ContestEffect_AvoidStartle() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_immune(TRUE)
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_OBLIVIOUS_TO_OTHERS,
     );
 }
-pub(crate) unsafe fn ContestEffect_AvoidStartleSlightly() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .jamReduction = 20;
+pub(crate) fn ContestEffect_AvoidStartleSlightly() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .jamReduction = 20
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_LESS_AWARE,
     );
 }
-pub(crate) unsafe fn ContestEffect_UserLessEasilyStartled() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_resistant(TRUE);
+pub(crate) fn ContestEffect_UserLessEasilyStartled() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_resistant(TRUE)
+    );
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_STOPPED_CARING,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleFrontMon() {
+pub(crate) fn ContestEffect_StartleFrontMon() {
     let mut idx: u8 = 0;
-    let a: u8 = (*(*crate::gl!(gContestResources)).appealResults).contestant;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[a] != 0 {
+    let a: u8 = crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant);
+    if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[a]) != 0 {
         let mut i: i32 = 0;
         while i < CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[a] as i32 - 1
-                == (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] as i32
+            if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[a])
+                as i32
+                - 1
+                == crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                    as i32
             {
                 break;
             }
             i += 1;
         }
-        (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-        (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] = CONTESTANT_NONE
+        );
         idx = WasAtLeastOneOpponentJammed();
     }
     if idx == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartlePrevMons() {
+pub(crate) fn ContestEffect_StartlePrevMons() {
     let mut idx: u8 = 0;
-    let contestant: u8 = (*(*crate::gl!(gContestResources)).appealResults).contestant;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant] != 0 {
+    let contestant: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant);
+    if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant])
+        != 0
+    {
         let mut j: i32 = 0;
         for i in 0..CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant]
-                > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant]
+            ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
             {
-                (*(*crate::gl!(gContestResources)).appealResults).jamQueue[{
-                    let t1 = j;
-                    j += 1;
-                    t1
-                }] = i as u8;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[{
+                        let t1 = j;
+                        j += 1;
+                        t1
+                    }] = i as u8
+                );
             }
         }
-        (*(*crate::gl!(gContestResources)).appealResults).jamQueue[j] = CONTESTANT_NONE;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[j] = CONTESTANT_NONE
+        );
         idx = WasAtLeastOneOpponentJammed();
     }
     if idx == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartlePrevMon2() {
+pub(crate) fn ContestEffect_StartlePrevMon2() {
     let rval: u8 = (Random() as i32 % 10) as u8;
     let mut jam: i32 = 0;
     if rval < 2 {
@@ -206,21 +255,29 @@ pub(crate) unsafe fn ContestEffect_StartlePrevMon2() {
     } else {
         jam = 60;
     }
-    (*(*crate::gl!(gContestResources)).appealResults).jam = jam as i16;
+    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = jam as i16);
     ContestEffect_StartleFrontMon();
 }
-pub(crate) unsafe fn ContestEffect_StartlePrevMons2() {
+pub(crate) fn ContestEffect_StartlePrevMons2() {
     let mut numStartled: u8 = 0;
-    let contestant: u8 = (*(*crate::gl!(gContestResources)).appealResults).contestant;
-    let turnOrder: u8 = (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant];
+    let contestant: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant);
+    let turnOrder: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant]);
     if turnOrder != 0 {
         for i in 0..4i32 {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant]
-                > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant]
+            ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
             {
                 let mut jam: u8 = 0;
-                (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-                (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8
+                );
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] =
+                        CONTESTANT_NONE
+                );
                 let rval: u8 = (Random() as i32 % 10) as u8;
                 if rval == 0 {
                     jam = 0;
@@ -235,7 +292,9 @@ pub(crate) unsafe fn ContestEffect_StartlePrevMons2() {
                 } else {
                     jam = 60;
                 }
-                (*(*crate::gl!(gContestResources)).appealResults).jam = jam as i16;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jam = jam as i16
+                );
                 if WasAtLeastOneOpponentJammed() != 0 {
                     numStartled += 1;
                 }
@@ -243,66 +302,87 @@ pub(crate) unsafe fn ContestEffect_StartlePrevMons2() {
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
     if numStartled == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_ShiftJudgeAttention() {
+pub(crate) fn ContestEffect_ShiftJudgeAttention() {
     let mut hitAny: u32 = FALSE as u32;
-    let contestant: u8 = (*(*crate::gl!(gContestResources)).appealResults).contestant;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 0
+    let contestant: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant);
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 0
     {
         for i in 0..4i32 {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant]
-                > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
-                && (*(*crate::gl!(gContestResources)).status.at(i)).hasJudgesAttention() != 0
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant]
+            ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                && crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r()).hasJudgesAttention()
+                ) != 0
                 && CanUnnerveContestant(i as u8) != 0
             {
-                (*(*crate::gl!(gContestResources)).status.at(i)).set_hasJudgesAttention(FALSE);
-                (*(*crate::gl!(gContestResources)).status.at(i))
-                    .set_judgesAttentionWasRemoved(TRUE);
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r())
+                        .set_hasJudgesAttention(FALSE)
+                );
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r())
+                        .set_judgesAttentionWasRemoved(TRUE)
+                );
                 SetContestantEffectStringID(i as u8, CONTEST_STRING_JUDGE_LOOK_AWAY2);
                 hitAny = TRUE as u32;
             }
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_DAZZLE_ATTEMPT,
     );
     if hitAny == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_StartleMonWithJudgesAttention() {
+pub(crate) fn ContestEffect_StartleMonWithJudgesAttention() {
     let mut numStartled: u8 = 0;
-    let contestant: u8 = (*(*crate::gl!(gContestResources)).appealResults).contestant;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 0
+    let contestant: u8 =
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant);
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 0
     {
         for i in 0..4i32 {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[contestant]
-                > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[contestant]
+            ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
             {
-                if (*(*crate::gl!(gContestResources)).status.at(i)).hasJudgesAttention() != 0 {
-                    (*(*crate::gl!(gContestResources)).appealResults).jam = 50;
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r()).hasJudgesAttention()
+                ) != 0
+                {
+                    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 50);
                 } else {
-                    (*(*crate::gl!(gContestResources)).appealResults).jam = 10;
+                    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 10);
                 }
-                (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-                (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8
+                );
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] =
+                        CONTESTANT_NONE
+                );
                 if WasAtLeastOneOpponentJammed() != 0 {
                     numStartled += 1;
                 }
@@ -310,85 +390,97 @@ pub(crate) unsafe fn ContestEffect_StartleMonWithJudgesAttention() {
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
     if numStartled == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_JamsOthersButMissOneTurn() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_turnSkipped(TRUE);
+pub(crate) fn ContestEffect_JamsOthersButMissOneTurn() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_turnSkipped(TRUE)
+    );
     ContestEffect_StartlePrevMons();
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsSameTypeAppeal() {
-    let r#move: u16 =
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .currMove;
+pub(crate) fn ContestEffect_StartleMonsSameTypeAppeal() {
+    let r#move: u16 = crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .currMove
+    );
     JamByMoveCategory(gContestMoves[r#move].contestCategory());
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsCoolAppeal() {
+pub(crate) fn ContestEffect_StartleMonsCoolAppeal() {
     JamByMoveCategory(CONTEST_CATEGORY_COOL);
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsBeautyAppeal() {
+pub(crate) fn ContestEffect_StartleMonsBeautyAppeal() {
     JamByMoveCategory(CONTEST_CATEGORY_BEAUTY);
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsCuteAppeal() {
+pub(crate) fn ContestEffect_StartleMonsCuteAppeal() {
     JamByMoveCategory(CONTEST_CATEGORY_CUTE);
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsSmartAppeal() {
+pub(crate) fn ContestEffect_StartleMonsSmartAppeal() {
     JamByMoveCategory(CONTEST_CATEGORY_SMART);
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_StartleMonsToughAppeal() {
+pub(crate) fn ContestEffect_StartleMonsToughAppeal() {
     JamByMoveCategory(CONTEST_CATEGORY_TOUGH);
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_MakeFollowingMonNervous() {
+pub(crate) fn ContestEffect_MakeFollowingMonNervous() {
     let mut hitAny: u32 = FALSE as u32;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 3
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 3
     {
         for i in 0..4i32 {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-                [(*(*crate::gl!(gContestResources)).appealResults).contestant] as i32
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                )]
+            ) as i32
                 + 1
-                == (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] as i32
+                == crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                    as i32
             {
                 if CanUnnerveContestant(i as u8) != 0 {
                     MakeContestantNervous(i as u8);
@@ -402,30 +494,31 @@ pub(crate) unsafe fn ContestEffect_MakeFollowingMonNervous() {
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_UNNERVE_ATTEMPT,
     );
     if hitAny == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_MakeFollowingMonsNervous() {
+pub(crate) fn ContestEffect_MakeFollowingMonsNervous() {
     let mut numUnnerved: u8 = 0;
     let mut contestantUnnerved: u32 = FALSE as u32;
     let mut contestantIds: CArray<u8, 5> = zeroed();
     let mut oddsMod: CArray<i16, 4> = zeroed();
     let mut odds: CArray<i16, 4> = zeroed();
-    memset(contestantIds.as_mut_ptr(), CONTESTANT_NONE as i32, 5);
+    crate::c::fill(&mut contestantIds, CONTESTANT_NONE as i32, 5);
     let mut i: i32 = 0;
     let mut numAfter: i32 = 0;
     while i < CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            < (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
-            && (*(*crate::gl!(gContestResources)).status.at(i)).nervous() == 0
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) < crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+            && crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).nervous()) == 0
             && Contest_IsMonsTurnDisabled(i as u8) == 0
         {
             contestantIds[{
@@ -452,17 +545,20 @@ pub(crate) unsafe fn ContestEffect_MakeFollowingMonsNervous() {
     }
     i = 0;
     while i < CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).status.at(i)).hasJudgesAttention() != 0
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).hasJudgesAttention())
+            != 0
             && IsContestantAllowedToCombo(i as u8) != 0
         {
             oddsMod[i] = gComboStarterLookupTable[gContestMoves
-                [(*(*crate::gl!(gContestResources)).status.at(i)).prevMove]
-                .comboStarterId] as i16
+                [crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).prevMove)]
+            .comboStarterId] as i16
                 * 10;
         } else {
             oddsMod[i] = 0;
         }
-        oddsMod[i] -= ((*(*crate::gl!(gContestResources)).status.at(i)).condition / 10) as i16 * 10;
+        oddsMod[i] -= (crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).condition)
+            / 10) as i16
+            * 10;
         i += 1;
     }
     if odds[0] != 0 {
@@ -484,274 +580,341 @@ pub(crate) unsafe fn ContestEffect_MakeFollowingMonsNervous() {
                 SetContestantEffectStringID(contestantIds[i], CONTEST_STRING_UNAFFECTED);
                 numUnnerved += 1;
             }
-            (*(*crate::gl!(gContestResources)).appealResults).unnervedPokes[contestantIds[i]] = 1;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).unnervedPokes
+                    [contestantIds[i]] = 1
+            );
             i += 1;
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_UNNERVE_WAITING,
     );
     if numUnnerved == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_WorsenConditionOfPrevMons() {
+pub(crate) fn ContestEffect_WorsenConditionOfPrevMons() {
     let mut numHit: u8 = 0;
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
-            && (*(*crate::gl!(gContestResources)).status.at(i)).condition > 0
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+            && crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).condition) > 0
             && CanUnnerveContestant(i as u8) != 0
         {
-            (*(*crate::gl!(gContestResources)).status.at(i)).condition = 0;
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_conditionMod(CONDITION_LOSE);
+            crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).condition = 0);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r())
+                    .set_conditionMod(CONDITION_LOSE)
+            );
             SetContestantEffectStringID(i as u8, CONTEST_STRING_REGAINED_FORM);
             numHit += 1;
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_TAUNT_WELL,
     );
     if numHit == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_IGNORED,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BadlyStartlesMonsInGoodCondition() {
+pub(crate) fn ContestEffect_BadlyStartlesMonsInGoodCondition() {
     let mut numHit: u8 = 0;
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
         {
-            if (*(*crate::gl!(gContestResources)).status.at(i)).condition > 0 {
-                (*(*crate::gl!(gContestResources)).appealResults).jam = 40;
+            if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).condition) > 0 {
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 40);
             } else {
-                (*(*crate::gl!(gContestResources)).appealResults).jam = 10;
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 10);
             }
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] =
+                    CONTESTANT_NONE
+            );
             if WasAtLeastOneOpponentJammed() != 0 {
                 numHit += 1;
             }
         }
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_JAM_WELL,
     );
     if numHit == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_IGNORED,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BetterIfFirst() {
-    if (*gContestantTurnOrder.as_ptr())
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        == 0
+pub(crate) fn ContestEffect_BetterIfFirst() {
+    if crate::gl!(
+        gContestantTurnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) == 0
     {
-        let r#move: u16 =
-            (*(*crate::gl!(gContestResources))
-                .status
-                .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-            .currMove;
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal += 2 * gContestEffects[gContestMoves[r#move].effect].appeal as i16;
+        let r#move: u16 = crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .currMove
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal += 2 * gContestEffects[gContestMoves[r#move].effect].appeal as i16
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_HUSTLE_STANDOUT,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BetterIfLast() {
-    if (*gContestantTurnOrder.as_ptr())
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        == 3
+pub(crate) fn ContestEffect_BetterIfLast() {
+    if crate::gl!(
+        gContestantTurnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) == 3
     {
-        let r#move: u16 =
-            (*(*crate::gl!(gContestResources))
-                .status
-                .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-            .currMove;
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal += 2 * gContestEffects[gContestMoves[r#move].effect].appeal as i16;
+        let r#move: u16 = crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .currMove
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal += 2 * gContestEffects[gContestMoves[r#move].effect].appeal as i16
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_WORK_HARD_UNNOTICED,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_AppealAsGoodAsPrevOnes() {
+pub(crate) fn ContestEffect_AppealAsGoodAsPrevOnes() {
     let mut appealSum: i32 = 0;
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
         {
-            appealSum += (*(*crate::gl!(gContestResources)).status.at(i)).appeal as i32;
+            appealSum +=
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) as i32;
         }
     }
     if appealSum < 0 {
         appealSum = 0;
     }
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        == 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) == 0
         || appealSum == 0
     {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_NOT_WELL,
         );
     } else {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal += (appealSum / 2) as i16;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal += (appealSum / 2) as i16
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_WORK_BEFORE,
         );
     }
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .appeal = RoundTowardsZero(
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal,
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .appeal = RoundTowardsZero(crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal
+        ),)
     );
 }
-pub(crate) unsafe fn ContestEffect_AppealAsGoodAsPrevOne() {
+pub(crate) fn ContestEffect_AppealAsGoodAsPrevOne() {
     let mut appeal: i16 = 0;
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 0
     {
         for i in 0..CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-                [(*(*crate::gl!(gContestResources)).appealResults).contestant] as i32
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                )]
+            ) as i32
                 - 1
-                == (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] as i32
+                == crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                    as i32
             {
-                appeal = (*(*crate::gl!(gContestResources)).status.at(i)).appeal;
+                appeal = crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal);
             }
         }
     }
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        == 0
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) == 0
         || appeal <= 0
     {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_NOT_WELL2,
         );
     } else {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal += appeal;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal += appeal
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_WORK_PRECEDING,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BetterWhenLater() {
-    let whichTurn: u8 = (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant];
+pub(crate) fn ContestEffect_BetterWhenLater() {
+    let whichTurn: u8 = crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    );
     if whichTurn == 0 {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal = 10;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal = 10
+        );
     } else {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal = 20 * whichTurn as i16;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal = 20 * whichTurn as i16
+        );
     }
     if whichTurn == 0 {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_NOT_SHOWN_WELL,
         );
     } else if whichTurn == 1 {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_SLIGHTLY_WELL,
         );
     } else if whichTurn == 2 {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_PRETTY_WELL,
         );
     } else {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_EXCELLENTLY,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_QualityDependsOnTiming() {
+pub(crate) fn ContestEffect_QualityDependsOnTiming() {
     let rval: u8 = (Random() as i32 % 10) as u8;
     let mut appeal: i16 = 0;
     if rval < 3 {
         appeal = 10;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_NOT_VERY_WELL,
         );
     } else if rval < 6 {
         appeal = 20;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_SLIGHTLY_WELL2,
         );
     } else if rval < 8 {
         appeal = 40;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_PRETTY_WELL2,
         );
     } else if rval < 9 {
         appeal = 60;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_VERY_WELL,
         );
     } else {
         appeal = 80;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_EXCELLENTLY2,
         );
     }
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .appeal = appeal;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .appeal = appeal
+    );
 }
-pub(crate) unsafe fn ContestEffect_BetterIfSameType() {
-    let turnOrder: i8 = (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        as i8;
+pub(crate) fn ContestEffect_BetterIfSameType() {
+    let turnOrder: i8 = crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) as i8;
     let mut i: i8 = turnOrder - 1;
     let mut j: i8 = 0;
     if turnOrder == 0 {
@@ -760,14 +923,18 @@ pub(crate) unsafe fn ContestEffect_BetterIfSameType() {
     loop {
         j = 0;
         while j < CONTESTANT_COUNT as i8 {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder[j] as i32 == i as i32 {
+            if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[j])
+                as i32
+                == i as i32
+            {
                 break;
             }
             j += 1;
         }
-        if (*(*crate::gl!(gContestResources)).status.at(j)).noMoreTurns() != 0
-            || (*(*crate::gl!(gContestResources)).status.at(j)).nervous() != 0
-            || (*(*crate::gl!(gContestResources)).status.at(j)).numTurnsSkipped() != 0
+        if crate::gl!((crate::gl!((gContestResources.r()).status).at(j).r()).noMoreTurns()) != 0
+            || crate::gl!((crate::gl!((gContestResources.r()).status).at(j).r()).nervous()) != 0
+            || crate::gl!((crate::gl!((gContestResources.r()).status).at(j).r()).numTurnsSkipped())
+                != 0
         {
             if ({
                 i -= 1;
@@ -780,52 +947,72 @@ pub(crate) unsafe fn ContestEffect_BetterIfSameType() {
             break;
         }
     }
-    let r#move: u16 =
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .currMove;
+    let r#move: u16 = crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .currMove
+    );
     if gContestMoves[r#move].contestCategory()
-        == gContestMoves[(*(*crate::gl!(gContestResources)).status.at(j)).currMove]
-            .contestCategory()
+        == gContestMoves
+            [crate::gl!((crate::gl!((gContestResources.r()).status).at(j).r()).currMove)]
+        .contestCategory()
     {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .appeal += gContestEffects[gContestMoves[r#move].effect].appeal as i16 * 2;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .appeal += gContestEffects[gContestMoves[r#move].effect].appeal as i16 * 2
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_SAME_TYPE_GOOD,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BetterIfDiffType() {
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 0
+pub(crate) fn ContestEffect_BetterIfDiffType() {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 0
     {
-        let r#move: u16 =
-            (*(*crate::gl!(gContestResources))
-                .status
-                .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-            .currMove;
-        for i in 0..CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-                [(*(*crate::gl!(gContestResources)).appealResults).contestant] as i32
-                - 1
-                == (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] as i32
-                && gContestMoves[r#move].contestCategory()
-                    != gContestMoves[(*(*crate::gl!(gContestResources)).status.at(i)).currMove]
-                        .contestCategory()
-            {
-                (*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-                    gContestResources
+        let r#move: u16 = crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
                 ))
-                .appealResults)
-                    .contestant))
-                .appeal += gContestEffects[gContestMoves[r#move].effect].appeal as i16 * 2;
+                .r())
+            .currMove
+        );
+        for i in 0..CONTESTANT_COUNT {
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                )]
+            ) as i32
+                - 1
+                == crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                    as i32
+                && gContestMoves[r#move].contestCategory()
+                    != gContestMoves[crate::gl!(
+                        (crate::gl!((gContestResources.r()).status).at(i).r()).currMove
+                    )]
+                    .contestCategory()
+            {
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(crate::gl!(
+                            (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                        ))
+                        .r())
+                    .appeal += gContestEffects[gContestMoves[r#move].effect].appeal as i16 * 2
+                );
                 SetContestantEffectStringID(
-                    (*(*crate::gl!(gContestResources)).appealResults).contestant,
+                    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
                     CONTEST_STRING_DIFF_TYPE_GOOD,
                 );
                 break;
@@ -833,51 +1020,67 @@ pub(crate) unsafe fn ContestEffect_BetterIfDiffType() {
         }
     }
 }
-pub(crate) unsafe fn ContestEffect_AffectedByPrevAppeal() {
-    if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-        [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-        != 0
+pub(crate) fn ContestEffect_AffectedByPrevAppeal() {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+            [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+    ) != 0
     {
         for i in 0..CONTESTANT_COUNT {
-            if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-                [(*(*crate::gl!(gContestResources)).appealResults).contestant] as i32
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                )]
+            ) as i32
                 - 1
-                == (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i] as i32
+                == crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
+                    as i32
             {
-                if (*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-                    gContestResources
-                ))
-                .appealResults)
-                    .contestant))
-                .appeal
-                    > (*(*crate::gl!(gContestResources)).status.at(i)).appeal
+                if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(crate::gl!(
+                            (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                        ))
+                        .r())
+                    .appeal
+                ) > crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal)
                 {
-                    (*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-                        gContestResources
-                    ))
-                    .appealResults)
-                        .contestant))
-                    .appeal *= 2;
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(crate::gl!(
+                                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                            ))
+                            .r())
+                        .appeal *= 2
+                    );
                     SetContestantEffectStringID(
-                        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                        ),
                         CONTEST_STRING_STOOD_OUT_AS_MUCH,
                     );
-                } else if (*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-                    gContestResources
-                ))
-                .appealResults)
-                    .contestant))
-                .appeal
-                    < (*(*crate::gl!(gContestResources)).status.at(i)).appeal
-                {
-                    (*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-                        gContestResources
-                    ))
-                    .appealResults)
-                        .contestant))
-                    .appeal = 0;
+                } else if crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(crate::gl!(
+                            (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                        ))
+                        .r())
+                    .appeal
+                ) < crate::gl!(
+                    (crate::gl!((gContestResources.r()).status).at(i).r()).appeal
+                ) {
+                    crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(crate::gl!(
+                                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                            ))
+                            .r())
+                        .appeal = 0
+                    );
                     SetContestantEffectStringID(
-                        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+                        crate::gl!(
+                            (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                        ),
                         CONTEST_STRING_NOT_AS_WELL,
                     );
                 }
@@ -885,71 +1088,98 @@ pub(crate) unsafe fn ContestEffect_AffectedByPrevAppeal() {
         }
     }
 }
-pub(crate) unsafe fn ContestEffect_ImproveConditionPreventNervousness() {
-    if (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .condition
-        < 30
+pub(crate) fn ContestEffect_ImproveConditionPreventNervousness() {
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .condition
+    ) < 30
     {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .condition += 10;
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_conditionMod(CONDITION_GAIN);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .condition += 10
+        );
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_conditionMod(CONDITION_GAIN)
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_CONDITION_ROSE,
         );
     } else {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_NO_CONDITION_IMPROVE,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_BetterWithGoodCondition() {
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .set_appealTripleCondition(TRUE);
-    if (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .condition
-        != 0
+pub(crate) fn ContestEffect_BetterWithGoodCondition() {
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .set_appealTripleCondition(TRUE)
+    );
+    if crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .condition
+    ) != 0
     {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_HOT_STATUS,
         );
     } else {
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_BAD_CONDITION_WEAK_APPEAL,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_NextAppealEarlier() {
+pub(crate) fn ContestEffect_NextAppealEarlier() {
     let mut i: i8 = 0;
     let mut j: i8 = 0;
     let mut turnOrder: CArray<u8, 4> = zeroed();
-    if (*(*crate::gl!(gContestResources)).contest).appealNumber != CONTEST_LAST_APPEAL {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)
+        != CONTEST_LAST_APPEAL
+    {
         for i in 0..(CONTESTANT_COUNT as i8) {
-            turnOrder[i] = (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder;
+            turnOrder[i] =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder);
         }
-        turnOrder[(*(*crate::gl!(gContestResources)).appealResults).contestant] = CONTESTANT_NONE;
+        turnOrder[crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)] =
+            CONTESTANT_NONE;
         i = 0;
         while i < CONTESTANT_COUNT as i8 {
             j = 0;
             while j < CONTESTANT_COUNT as i8 {
-                if j as i32 != (*(*crate::gl!(gContestResources)).appealResults).contestant as i32
+                if j as i32
+                    != crate::gl!(
+                        (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                    ) as i32
                     && i as i32 == turnOrder[j] as i32
                     && turnOrder[j]
-                        == (*(*crate::gl!(gContestResources)).status.at(j)).nextTurnOrder
+                        == crate::gl!(
+                            (crate::gl!((gContestResources.r()).status).at(j).r()).nextTurnOrder
+                        )
                 {
                     turnOrder[j] += 1;
                     break;
@@ -961,41 +1191,61 @@ pub(crate) unsafe fn ContestEffect_NextAppealEarlier() {
             }
             i += 1;
         }
-        turnOrder[(*(*crate::gl!(gContestResources)).appealResults).contestant] = 0;
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_turnOrderMod(1);
+        turnOrder[crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)] =
+            0;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_turnOrderMod(1)
+        );
         for i in 0..(CONTESTANT_COUNT as i8) {
-            (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder = turnOrder[i];
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder = turnOrder[i]
+            );
         }
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_turnOrderModAction(1);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_turnOrderModAction(1)
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MOVE_UP_LINE,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_NextAppealLater() {
+pub(crate) fn ContestEffect_NextAppealLater() {
     let mut i: i8 = 0;
     let mut j: i8 = 0;
     let mut turnOrder: CArray<u8, 4> = zeroed();
-    if (*(*crate::gl!(gContestResources)).contest).appealNumber != CONTEST_LAST_APPEAL {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)
+        != CONTEST_LAST_APPEAL
+    {
         for i in 0..(CONTESTANT_COUNT as i8) {
-            turnOrder[i] = (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder;
+            turnOrder[i] =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder);
         }
-        turnOrder[(*(*crate::gl!(gContestResources)).appealResults).contestant] = CONTESTANT_NONE;
+        turnOrder[crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)] =
+            CONTESTANT_NONE;
         i = 3;
         while i > -1 {
             j = 0;
             while j < CONTESTANT_COUNT as i8 {
-                if j as i32 != (*(*crate::gl!(gContestResources)).appealResults).contestant as i32
+                if j as i32
+                    != crate::gl!(
+                        (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                    ) as i32
                     && i as i32 == turnOrder[j] as i32
                     && turnOrder[j]
-                        == (*(*crate::gl!(gContestResources)).status.at(j)).nextTurnOrder
+                        == crate::gl!(
+                            (crate::gl!((gContestResources.r()).status).at(j).r()).nextTurnOrder
+                        )
                 {
                     turnOrder[j] -= 1;
                     break;
@@ -1007,32 +1257,46 @@ pub(crate) unsafe fn ContestEffect_NextAppealLater() {
             }
             i -= 1;
         }
-        turnOrder[(*(*crate::gl!(gContestResources)).appealResults).contestant] = 3;
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_turnOrderMod(1);
+        turnOrder[crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)] =
+            3;
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_turnOrderMod(1)
+        );
         for i in 0..(CONTESTANT_COUNT as i8) {
-            (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder = turnOrder[i];
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder = turnOrder[i]
+            );
         }
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_turnOrderModAction(2);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_turnOrderModAction(2)
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MOVE_BACK_LINE,
         );
     }
 }
 pub(crate) fn ContestEffect_MakeScramblingTurnOrderEasier() {}
-pub(crate) unsafe fn ContestEffect_ScrambleNextTurnOrder() {
+pub(crate) fn ContestEffect_ScrambleNextTurnOrder() {
     let mut i: i8 = 0;
     let mut turnOrder: CArray<u8, 4> = zeroed();
     let mut unselectedContestants: CArray<u8, 4> = zeroed();
-    if (*(*crate::gl!(gContestResources)).contest).appealNumber != CONTEST_LAST_APPEAL {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)
+        != CONTEST_LAST_APPEAL
+    {
         for i in 0..(CONTESTANT_COUNT as i8) {
-            turnOrder[i] = (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder;
+            turnOrder[i] =
+                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder);
             unselectedContestants[i] = i as u8;
         }
         i = 0;
@@ -1052,52 +1316,76 @@ pub(crate) unsafe fn ContestEffect_ScrambleNextTurnOrder() {
             i += 1;
         }
         for i in 0..(CONTESTANT_COUNT as i8) {
-            (*(*crate::gl!(gContestResources)).status.at(i)).nextTurnOrder = turnOrder[i];
-            (*(*crate::gl!(gContestResources)).status.at(i)).set_turnOrderMod(2);
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).status).at(i).r()).nextTurnOrder = turnOrder[i]
+            );
+            crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).set_turnOrderMod(2));
         }
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_turnOrderModAction(3);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_turnOrderModAction(3)
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_SCRAMBLE_ORDER,
         );
     }
 }
-pub(crate) unsafe fn ContestEffect_ExciteAudienceInAnyContest() {
-    if gContestMoves[(*(*crate::gl!(gContestResources)).status.at((*(*crate::gl!(
-        gContestResources
-    ))
-    .appealResults)
-        .contestant))
-    .currMove]
-        .contestCategory() as u16
+pub(crate) fn ContestEffect_ExciteAudienceInAnyContest() {
+    if gContestMoves[crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .currMove
+    )]
+    .contestCategory() as u16
         != gSpecialVar_ContestCategory.get()
     {
-        (*(*crate::gl!(gContestResources))
-            .status
-            .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-        .set_overrideCategoryExcitementMod(TRUE);
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).status)
+                .at(crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+                ))
+                .r())
+            .set_overrideCategoryExcitementMod(TRUE)
+        );
     }
 }
-pub(crate) unsafe fn ContestEffect_BadlyStartleMonsWithGoodAppeals() {
+pub(crate) fn ContestEffect_BadlyStartleMonsWithGoodAppeals() {
     let mut numJammed: u8 = 0;
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
         {
-            if (*(*crate::gl!(gContestResources)).status.at(i)).appeal > 0 {
-                (*(*crate::gl!(gContestResources)).appealResults).jam =
-                    (*(*crate::gl!(gContestResources)).status.at(i)).appeal / 2;
-                (*(*crate::gl!(gContestResources)).appealResults).jam =
-                    RoundUp((*(*crate::gl!(gContestResources)).appealResults).jam);
+            if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) > 0 {
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jam =
+                        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal)
+                            / 2
+                );
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jam = RoundUp(
+                        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam)
+                    )
+                );
             } else {
-                (*(*crate::gl!(gContestResources)).appealResults).jam = 10;
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 10);
             }
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] =
+                    CONTESTANT_NONE
+            );
             if WasAtLeastOneOpponentJammed() != 0 {
                 numJammed += 1;
             }
@@ -1105,81 +1393,95 @@ pub(crate) unsafe fn ContestEffect_BadlyStartleMonsWithGoodAppeals() {
     }
     if numJammed == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
     SetContestantEffectStringID(
-        (*(*crate::gl!(gContestResources)).appealResults).contestant,
+        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
         CONTEST_STRING_ATTEMPT_STARTLE,
     );
 }
-pub(crate) unsafe fn ContestEffect_BetterWhenAudienceExcited() {
+pub(crate) fn ContestEffect_BetterWhenAudienceExcited() {
     let mut appeal: i16 = 0;
-    if (*(*crate::gl!(gContestResources)).contest).applauseLevel == 0 {
+    if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) == 0 {
         appeal = 10;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_NOT_VERY_WELL,
         );
-    } else if (*(*crate::gl!(gContestResources)).contest).applauseLevel == 1 {
+    } else if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) == 1 {
         appeal = 20;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_SLIGHTLY_WELL2,
         );
-    } else if (*(*crate::gl!(gContestResources)).contest).applauseLevel == 2 {
+    } else if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) == 2 {
         appeal = 30;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_PRETTY_WELL2,
         );
-    } else if (*(*crate::gl!(gContestResources)).contest).applauseLevel == 3 {
+    } else if crate::gl!((crate::gl!((gContestResources.r()).contest).r()).applauseLevel) == 3 {
         appeal = 50;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_VERY_WELL,
         );
     } else {
         appeal = 60;
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_APPEAL_EXCELLENTLY2,
         );
     }
-    (*(*crate::gl!(gContestResources))
-        .status
-        .at((*(*crate::gl!(gContestResources)).appealResults).contestant))
-    .appeal = appeal;
+    crate::gl!(
+        (crate::gl!((gContestResources.r()).status)
+            .at(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+            .r())
+        .appeal = appeal
+    );
 }
-pub(crate) unsafe fn ContestEffect_DontExciteAudience() {
-    if (*(*crate::gl!(gContestResources)).excitement).frozen() == 0 {
-        (*(*crate::gl!(gContestResources)).excitement).set_frozen(TRUE);
-        (*(*crate::gl!(gContestResources)).excitement)
-            .set_freezer((*(*crate::gl!(gContestResources)).appealResults).contestant);
+pub(crate) fn ContestEffect_DontExciteAudience() {
+    if crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).frozen()) == 0 {
+        crate::gl!((crate::gl!((gContestResources.r()).excitement).r()).set_frozen(TRUE));
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).excitement).r()).set_freezer(crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).contestant
+            ))
+        );
         SetContestantEffectStringID(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_ATTRACTED_ATTENTION,
         );
     }
 }
-unsafe fn JamByMoveCategory(category: u8) {
+fn JamByMoveCategory(category: u8) {
     let mut numJammed: i32 = 0;
     for i in 0..CONTESTANT_COUNT {
-        if (*(*crate::gl!(gContestResources)).appealResults).turnOrder
-            [(*(*crate::gl!(gContestResources)).appealResults).contestant]
-            > (*(*crate::gl!(gContestResources)).appealResults).turnOrder[i]
+        if crate::gl!(
+            (crate::gl!((gContestResources.r()).appealResults).r()).turnOrder
+                [crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant)]
+        ) > crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).turnOrder[i])
         {
             if category
-                == gContestMoves[(*(*crate::gl!(gContestResources)).status.at(i)).currMove]
-                    .contestCategory()
+                == gContestMoves
+                    [crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)]
+                .contestCategory()
             {
-                (*(*crate::gl!(gContestResources)).appealResults).jam = 40;
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 40);
             } else {
-                (*(*crate::gl!(gContestResources)).appealResults).jam = 10;
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam = 10);
             }
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[0] = i as u8;
-            (*(*crate::gl!(gContestResources)).appealResults).jamQueue[1] = CONTESTANT_NONE;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[0] = i as u8
+            );
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[1] =
+                    CONTESTANT_NONE
+            );
             if WasAtLeastOneOpponentJammed() != 0 {
                 numJammed += 1;
             }
@@ -1187,22 +1489,23 @@ unsafe fn JamByMoveCategory(category: u8) {
     }
     if numJammed == 0 {
         SetContestantEffectStringID2(
-            (*(*crate::gl!(gContestResources)).appealResults).contestant,
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).contestant),
             CONTEST_STRING_MESSED_UP2,
         );
     }
 }
-unsafe fn CanUnnerveContestant(i: u8) -> u8 {
-    (*(*crate::gl!(gContestResources)).appealResults).unnervedPokes[i] = 1;
-    if (*(*crate::gl!(gContestResources)).status.at(i)).immune() != 0 {
+fn CanUnnerveContestant(i: u8) -> u8 {
+    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).unnervedPokes[i] = 1);
+    if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).immune()) != 0 {
         SetContestantEffectStringID(i, CONTEST_STRING_AVOID_SEEING);
         return FALSE;
-    } else if (*(*crate::gl!(gContestResources)).status.at(i)).jamSafetyCount != 0 {
-        (*(*crate::gl!(gContestResources)).status.at(i)).jamSafetyCount -= 1;
+    } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jamSafetyCount) != 0
+    {
+        crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jamSafetyCount -= 1);
         SetContestantEffectStringID(i, CONTEST_STRING_AVERT_GAZE);
         return FALSE;
-    } else if (*(*crate::gl!(gContestResources)).status.at(i)).noMoreTurns() == 0
-        && (*(*crate::gl!(gContestResources)).status.at(i)).numTurnsSkipped() == 0
+    } else if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).noMoreTurns()) == 0
+        && crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).numTurnsSkipped()) == 0
     {
         return TRUE;
     } else {
@@ -1213,36 +1516,63 @@ unsafe fn CanUnnerveContestant(i: u8) -> u8 {
         0
     }
 }
-unsafe fn WasAtLeastOneOpponentJammed() -> u8 {
+fn WasAtLeastOneOpponentJammed() -> u8 {
     let mut jamBuffer: CArray<i16, 4> = CArray([0, 0, 0, 0]);
     let mut i: i32 = 0;
-    while (*(*crate::gl!(gContestResources)).appealResults).jamQueue[i] != CONTESTANT_NONE {
-        let contestant: u8 = (*(*crate::gl!(gContestResources)).appealResults).jamQueue[i];
+    while crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[i])
+        != CONTESTANT_NONE
+    {
+        let contestant: u8 =
+            crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jamQueue[i]);
         if CanUnnerveContestant(contestant) != 0 {
-            (*(*crate::gl!(gContestResources)).appealResults).jam2 =
-                (*(*crate::gl!(gContestResources)).appealResults).jam;
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).moreEasilyStartled() != 0 {
-                (*(*crate::gl!(gContestResources)).appealResults).jam2 *= 2;
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).appealResults).r()).jam2 =
+                    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam)
+            );
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .moreEasilyStartled()
+            ) != 0
+            {
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2 *= 2);
             }
-            if (*(*crate::gl!(gContestResources)).status.at(contestant)).resistant() != 0 {
-                (*(*crate::gl!(gContestResources)).appealResults).jam2 = 10;
+            if crate::gl!(
+                (crate::gl!((gContestResources.r()).status)
+                    .at(contestant)
+                    .r())
+                .resistant()
+            ) != 0
+            {
+                crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2 = 10);
                 SetContestantEffectStringID(contestant, CONTEST_STRING_LITTLE_DISTRACTED);
             } else {
-                (*(*crate::gl!(gContestResources)).appealResults).jam2 -=
-                    (*(*crate::gl!(gContestResources)).status.at(contestant)).jamReduction as i16;
-                if (*(*crate::gl!(gContestResources)).appealResults).jam2 <= 0 {
-                    (*(*crate::gl!(gContestResources)).appealResults).jam2 = 0;
+                crate::gl!(
+                    (crate::gl!((gContestResources.r()).appealResults).r()).jam2 -= crate::gl!(
+                        (crate::gl!((gContestResources.r()).status)
+                            .at(contestant)
+                            .r())
+                        .jamReduction
+                    )
+                        as i16
+                );
+                if crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2) <= 0 {
+                    crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2 = 0);
                     SetContestantEffectStringID(contestant, CONTEST_STRING_NOT_FAZED);
                 } else {
                     JamContestant(
                         contestant,
-                        (*(*crate::gl!(gContestResources)).appealResults).jam2 as u8,
+                        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2)
+                            as u8,
                     );
                     SetStartledString(
                         contestant,
-                        (*(*crate::gl!(gContestResources)).appealResults).jam2 as u8,
+                        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2)
+                            as u8,
                     );
-                    jamBuffer[contestant] = (*(*crate::gl!(gContestResources)).appealResults).jam2;
+                    jamBuffer[contestant] =
+                        crate::gl!((crate::gl!((gContestResources.r()).appealResults).r()).jam2);
                 }
             }
         }
@@ -1255,9 +1585,9 @@ unsafe fn WasAtLeastOneOpponentJammed() -> u8 {
     }
     FALSE
 }
-unsafe fn JamContestant(i: u8, jam: u8) {
-    (*(*crate::gl!(gContestResources)).status.at(i)).appeal -= jam as i16;
-    (*(*crate::gl!(gContestResources)).status.at(i)).jam += jam;
+fn JamContestant(i: u8, jam: u8) {
+    crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal -= jam as i16);
+    crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).jam += jam);
 }
 fn RoundTowardsZero(mut score: i16) -> i16 {
     let absScore: i16 = ((if score < 0 {
@@ -1274,7 +1604,7 @@ fn RoundTowardsZero(mut score: i16) -> i16 {
     }
     score
 }
-unsafe fn RoundUp(mut score: i16) -> i16 {
+fn RoundUp(mut score: i16) -> i16 {
     let absScore: i16 = ((if score < 0 {
         -(score as i32)
     } else {

@@ -6,9 +6,13 @@
 //! two vars and advances once a day.
 
 use crate::event_data::{flag_clear, flag_set, var_get, var_set};
+use crate::field_weather::IsWeatherChangeComplete;
+use crate::overworld::GetLastUsedWarpMapType;
+use crate::overworld::IsMapTypeOutdoors;
 use crate::party::player_party;
 use crate::random::random;
 use crate::rtc::{RtcCalcLocalTime, gLocalTime};
+use crate::script::ScriptContext_Enable;
 use crate::task::{create_task, destroy_task};
 
 const VAR_MIRAGE_RND_H: u16 = 0x4024;
@@ -17,29 +21,6 @@ const VAR_BIRCH_STATE: u16 = 0x4049;
 const FLAG_SYS_SHOAL_TIDE: u16 = 0x89a;
 /// Birch's schedule repeats every week.
 const BIRCH_STATES: u16 = 7;
-
-/// `GetLastUsedWarpMapType` with this module's view of its types.
-#[inline]
-unsafe fn GetLastUsedWarpMapType() -> u8 {
-    unsafe { crate::overworld::GetLastUsedWarpMapType() }
-}
-/// `IsMapTypeOutdoors` with this module's view of its types.
-#[inline]
-unsafe fn IsMapTypeOutdoors(a0: u8) -> u8 {
-    unsafe { crate::overworld::IsMapTypeOutdoors(a0) }
-}
-/// `IsWeatherChangeComplete` with this module's view of its types.
-#[inline]
-unsafe fn IsWeatherChangeComplete() -> u8 {
-    unsafe { crate::field_weather::IsWeatherChangeComplete() }
-}
-/// `ScriptContext_Enable` with this module's view of its types.
-#[inline]
-unsafe fn ScriptContext_Enable() {
-    unsafe {
-        crate::script::ScriptContext_Enable();
-    }
-}
 
 fn mirage_random() -> u32 {
     u32::from(var_get(VAR_MIRAGE_RND_H)) << 16 | u32::from(var_get(VAR_MIRAGE_RND_L))
@@ -73,7 +54,7 @@ pub fn update_mirage_random(days: u16) {
 pub fn is_mirage_island_present() -> bool {
     let target = (mirage_random() >> 16) as u16;
     // SAFETY: the party isn't borrowed elsewhere; the borrow ends here.
-    let party = unsafe { player_party() };
+    let mut party = { player_party() };
     party
         .0
         .iter_mut()
@@ -82,7 +63,7 @@ pub fn is_mirage_island_present() -> bool {
 
 pub fn update_shoal_tide_flag() {
     // SAFETY: plain C functions without preconditions.
-    if unsafe { IsMapTypeOutdoors(GetLastUsedWarpMapType()) } == 0 {
+    if { IsMapTypeOutdoors(GetLastUsedWarpMapType()) } == 0 {
         return;
     }
     // SAFETY: as above; gLocalTime is only written by the RTC code.
@@ -99,8 +80,10 @@ pub fn update_shoal_tide_flag() {
 
 fn task_wait_weather(task_id: u8) {
     // SAFETY: plain C functions without preconditions.
-    if unsafe { IsWeatherChangeComplete() } != 0 {
-        unsafe { ScriptContext_Enable() };
+    if { IsWeatherChangeComplete() } != 0 {
+        {
+            ScriptContext_Enable()
+        };
         destroy_task(task_id);
     }
 }

@@ -16,18 +16,21 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_gfx_sfx_util::{AllocateMonSpritesGfx, FreeMonSpritesGfx};
 use crate::battle_main::gMonSpritesGfxPtr;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::gpu_regs::SetGpuReg;
 use crate::item_menu::gSpecialVar_ItemId;
-use crate::load_save::gSaveBlock1Ptr;
 use crate::m4a::{gMPlayInfo_BGM, m4aMPlayVolumeControl};
 use crate::menu::{
     AddTextPrinterParameterized2, ClearScheduledBgCopiesToVram, DecompressAndCopyTileDataToVram,
@@ -52,6 +55,13 @@ use crate::pokemon::{
     SetMultiuseSpriteTemplateToPokemon, gMultiuseSpriteTemplate, gPlayerParty,
 };
 use crate::sound::PlayCry_Normal;
+use crate::sprite::CalcCenterToCornerVec;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::InitSpriteAffineAnim;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAffineAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, LoadOam,
@@ -66,121 +76,66 @@ use crate::trig::{Cos, Sin};
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::use_pokeblock::{gPokeblockGain, gPokeblockMonId};
+use crate::window::InitWindows;
 use crate::window::{FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CalcCenterToCornerVec` with this module's view of its types.
-#[inline]
-unsafe fn CalcCenterToCornerVec(a0: *mut Sprite, a1: u8, a2: u8, a3: u8) {
-    unsafe {
-        crate::sprite::CalcCenterToCornerVec(a0 as _, a1, a2, a3);
-    }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
-    }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `HandleLoadSpecialPokePic_2` with this module's view of its types.
 #[inline]
-fn HandleLoadSpecialPokePic_2(a0: *mut CompressedSpriteSheet, a1: *mut c_void, a2: i32, a3: u32) {
-    unsafe {
-        crate::decompress::HandleLoadSpecialPokePic_2(a0 as _, a1 as _, a2, a3);
-    }
+fn HandleLoadSpecialPokePic_2(
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+    a3: u32,
+) {
+    crate::decompress::HandleLoadSpecialPokePic_2(
+        crate::global::View::of_cell(a0).cast(),
+        a1,
+        a2,
+        a3,
+    );
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn InitSpriteAffineAnim(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::InitSpriteAffineAnim(a0 as _);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LZDecompressWram` with this module's view of its types.
 #[inline]
-fn LZDecompressWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressWram(a0 as _, a1 as _);
-    }
+fn LZDecompressWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressWram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sSpeed: usize = 0;
@@ -194,7 +149,7 @@ const sSpecies: usize = 2;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PokeblockFeed {
-    pub monSpritePtr: *mut Sprite,
+    pub monSpritePtr: crate::global::Link<Sprite>,
     pub savedMonSprite: Sprite,
     pub tilemapBuffer: CArray<u8, 2048>,
     pub unused1: CArray<u8, 8>,
@@ -222,6 +177,9 @@ pub struct PokeblockFeed {
     pub loadGfxState: i16,
     pub unused4: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokeblockFeed {}
 
 unsafe impl Sync for PokeblockFeed {}
 
@@ -279,14 +237,18 @@ const STATE_SPAWN_PBLOCK: i16 = 269;
 const STATE_START_JUMP: i16 = 281;
 const STATE_START_THROW: i16 = 255;
 
-static sAffineAnims_Mon: Table<CArray<*mut AffineAnimCmd, 21>> =
+static sAffineAnims_Mon: Table<CArray<crate::global::Rom<AffineAnimCmd>, 21>> =
     Table((&raw const crate::data::pokeblock_feed::sAffineAnims_Mon).cast());
-static sAffineAnims_PokeblockCase_Still: Table<CArray<*mut AffineAnimCmd, 1>> =
+static sAffineAnims_PokeblockCase_Still: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
     Table((&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_Still).cast());
-static sAffineAnims_PokeblockCase_ThrowFromHorizontal: Table<CArray<*mut AffineAnimCmd, 1>> = Table(
+static sAffineAnims_PokeblockCase_ThrowFromHorizontal: Table<
+    CArray<crate::global::Rom<AffineAnimCmd>, 1>,
+> = Table(
     (&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromHorizontal).cast(),
 );
-static sAffineAnims_PokeblockCase_ThrowFromVertical: Table<CArray<*mut AffineAnimCmd, 1>> = Table(
+static sAffineAnims_PokeblockCase_ThrowFromVertical: Table<
+    CArray<crate::global::Rom<AffineAnimCmd>, 1>,
+> = Table(
     (&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromVertical).cast(),
 );
 static sBackgroundTemplates: Table<CArray<BgTemplate, 2>> =
@@ -295,9 +257,9 @@ static sMonPokeblockAnims: Table<CArray<CArray<i16, 10>, 55>> =
     Table((&raw const crate::data::pokeblock_feed::sMonPokeblockAnims).cast());
 static sNatureToMonPokeblockAnim: Table<CArray<CArray<u8, 2>, 25>> =
     Table((&raw const crate::data::pokeblock_feed::sNatureToMonPokeblockAnim).cast());
-static sPokeblocksPals: Table<CArray<*mut u32, 14>> =
+static sPokeblocksPals: Table<CArray<crate::global::Link<u32>, 14>> =
     Table((&raw const crate::data::pokeblock_feed::sPokeblocksPals).cast());
-static sSpriteAffineAnimTable_MonNoFlip: Table<CArray<*mut AffineAnimCmd, 1>> =
+static sSpriteAffineAnimTable_MonNoFlip: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
     Table((&raw const crate::data::pokeblock_feed::sSpriteAffineAnimTable_MonNoFlip).cast());
 static sSpriteSheet_Pokeblock: Table<CompressedSpriteSheet> =
     Table((&raw const crate::data::pokeblock_feed::sSpriteSheet_Pokeblock).cast());
@@ -307,48 +269,40 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
     Table((&raw const crate::data::pokeblock_feed::sWindowTemplates).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sPokeblockFeed: crate::global::Global<*mut PokeblockFeed> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sPokeblockFeed: crate::global::Slot<PokeblockFeed> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokeblockSpritePal: crate::global::Global<CompressedSpritePalette> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-pub(crate) unsafe fn CB2_PokeblockFeed() {
+pub(crate) fn CB2_PokeblockFeed() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB_PokeblockFeed() {
+pub(crate) fn VBlankCB_PokeblockFeed() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-unsafe fn LoadPokeblockFeedScene() -> u8 {
+fn LoadPokeblockFeedScene() -> u8 {
     match crate::gl!(gMain.state) {
         0 => {
-            crate::gl!(sPokeblockFeed = AllocZeroed(4228) as *mut PokeblockFeed);
+            sPokeblockFeed.alloc_zeroed(4228);
             SetVBlankHBlankCallbacksToNull();
             ClearScheduledBgCopiesToVram();
             crate::gl!(gMain.state += 1);
         }
         1 => {
             ResetPaletteFade();
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(TRUE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(TRUE as u16));
             crate::gl!(gMain.state += 1);
         }
         2 => {
@@ -374,22 +328,25 @@ unsafe fn LoadPokeblockFeedScene() -> u8 {
         7 => {
             if LoadMonAndSceneGfx({
                 let gl_i0 = gPokeblockMonId.get();
-                crate::gl!(&raw gPlayerParty[gl_i0])
+                crate::gl!(&gPlayerParty[gl_i0])
             }) != 0
             {
                 crate::gl!(gMain.state += 1);
             }
         }
         8 => {
-            (*crate::gl!(sPokeblockFeed)).pokeblockCaseSpriteId =
-                CreatePokeblockCaseSpriteForFeeding();
+            crate::gl!(
+                (sPokeblockFeed.r()).pokeblockCaseSpriteId = CreatePokeblockCaseSpriteForFeeding()
+            );
             crate::gl!(gMain.state += 1);
         }
         9 => {
-            (*crate::gl!(sPokeblockFeed)).monSpriteId = CreateMonSprite({
-                let gl_i1 = gPokeblockMonId.get();
-                crate::gl!(&raw gPlayerParty[gl_i1])
-            });
+            crate::gl!(
+                (sPokeblockFeed.r()).monSpriteId = CreateMonSprite({
+                    let gl_i1 = gPokeblockMonId.get();
+                    crate::gl!(&gPlayerParty[gl_i1])
+                })
+            );
             crate::gl!(gMain.state += 1);
         }
         10 => {
@@ -406,7 +363,7 @@ unsafe fn LoadPokeblockFeedScene() -> u8 {
         }
         13 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*gPaletteFade.as_ptr()).set_bufferTransferDisabled(FALSE as u16);
+            crate::gl!(gPaletteFade.set_bufferTransferDisabled(FALSE as u16));
             crate::gl!(gMain.state += 1);
         }
         _ => {
@@ -417,7 +374,7 @@ unsafe fn LoadPokeblockFeedScene() -> u8 {
     }
     FALSE
 }
-pub unsafe fn PreparePokeblockFeedScene() {
+pub fn PreparePokeblockFeedScene() {
     loop {
         if MenuHelpers_ShouldWaitForLinkRecv() == TRUE {
             break;
@@ -430,13 +387,13 @@ pub unsafe fn PreparePokeblockFeedScene() {
         }
     }
 }
-pub(crate) unsafe fn HandleInitBackgrounds() {
+pub(crate) fn HandleInitBackgrounds() {
     ResetVramOamAndBgCntRegs();
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBackgroundTemplates.as_ptr().cast_mut(), 2);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBackgroundTemplates), 2);
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sPokeblockFeed)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sPokeblockFeed.r()).tilemapBuffer[0])).cast(),
     );
     ResetAllBgsCoordinates();
     ScheduleBgCopyTilemapToVram(1);
@@ -445,109 +402,119 @@ pub(crate) unsafe fn HandleInitBackgrounds() {
     ShowBg(1);
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
-unsafe fn LoadMonAndSceneGfx(mon: *mut Pokemon) -> u8 {
+fn LoadMonAndSceneGfx(mon: &crate::global::Global<Pokemon>) -> u8 {
     let mut species: u16 = 0;
     let mut personality: u32 = 0;
     let mut trainerId: u32 = 0;
-    let mut palette: *mut CompressedSpritePalette = null_mut();
-    match (*crate::gl!(sPokeblockFeed)).loadGfxState {
+    let mut palette: &crate::global::Global<CompressedSpritePalette> = crate::global::nothing();
+    match crate::gl!((sPokeblockFeed.r()).loadGfxState) {
         0 => {
             species = GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) as u16;
             personality = GetMonData2(mon, MON_DATA_PERSONALITY);
             HandleLoadSpecialPokePic_2(
-                (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-                    .cast::<CArray<CompressedSpriteSheet, 0>>())[species])
-                    .cast_mut(),
-                (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[1],
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::data_tables::gMonFrontPicTable,
+                    ))[species],
+                )
+                .link()
+                .r(),
+                crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[1]),
                 species as i32,
                 personality,
             );
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         1 => {
             species = GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) as u16;
             personality = GetMonData2(mon, MON_DATA_PERSONALITY);
             trainerId = GetMonData2(mon, MON_DATA_OT_ID);
-            palette = GetMonSpritePalStructFromOtIdPersonality(species, trainerId, personality);
+            palette =
+                (GetMonSpritePalStructFromOtIdPersonality(species, trainerId, personality)).r();
             LoadCompressedSpritePalette(palette);
-            SetMultiuseSpriteTemplateToPokemon((*palette).tag, B_POSITION_OPPONENT_LEFT);
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            SetMultiuseSpriteTemplateToPokemon(crate::gl!(palette.tag), B_POSITION_OPPONENT_LEFT);
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         2 => {
             LoadCompressedSpriteSheet(
-                (&raw const (*(&raw const crate::data::pokeblock::gPokeblockCase_SpriteSheet)
-                    .cast::<CompressedSpriteSheet>()))
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CompressedSpriteSheet, _>(
+                        &crate::data::pokeblock::gPokeblockCase_SpriteSheet,
+                    )),
+                )
+                .link()
+                .r(),
             );
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         3 => {
             LoadCompressedSpritePalette(
-                (&raw const (*(&raw const crate::data::pokeblock::gPokeblockCase_SpritePal)
-                    .cast::<CompressedSpritePalette>()))
-                    .cast_mut(),
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CompressedSpritePalette, _>(
+                        &crate::data::pokeblock::gPokeblockCase_SpritePal,
+                    )),
+                )
+                .link()
+                .r(),
             );
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         4 => {
-            LoadCompressedSpriteSheet((&raw const *sSpriteSheet_Pokeblock).cast_mut());
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            LoadCompressedSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Pokeblock).link().r());
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         5 => {
             SetPokeblockSpritePal(gSpecialVar_ItemId.get() as u8);
-            LoadCompressedSpritePalette(crate::gl!(&raw sPokeblockSpritePal));
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            LoadCompressedSpritePalette(crate::gl!(&sPokeblockSpritePal));
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         6 => {
             ResetTempTileDataBuffers();
             DecompressAndCopyTileDataToVram(
                 1,
-                (*(&raw const crate::data::graphics::gBattleEnvironmentTiles_Building)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gBattleEnvironmentTiles_Building,
+                    )
+                    .cast()
+                },
                 0,
                 0,
                 0,
             );
-            (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+            crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
         }
         7 => {
             if FreeTempTileDataBuffersIfPossible() != TRUE {
                 LZDecompressWram(
-                    (*(&raw const crate::data::graphics::gPokeblockFeedBg_Tilemap)
-                        .cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                    (*crate::gl!(sPokeblockFeed)).tilemapBuffer.as_mut_ptr() as *mut c_void,
+                    crate::global::Link::table(&crate::data::graphics::gPokeblockFeedBg_Tilemap),
+                    crate::global::Loan::to(crate::gl!(&(sPokeblockFeed.r()).tilemapBuffer[0]))
+                        .cast(),
                 );
-                (*crate::gl!(sPokeblockFeed)).loadGfxState += 1;
+                crate::gl!((sPokeblockFeed.r()).loadGfxState += 1);
             }
         }
         8 => {
             LoadCompressedPalette(
-                (*(&raw const crate::data::graphics::gBattleEnvironmentPalette_Frontier)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleEnvironmentPalette_Frontier,
+                ),
                 32,
                 96,
             );
-            (*crate::gl!(sPokeblockFeed)).loadGfxState = 0;
+            crate::gl!((sPokeblockFeed.r()).loadGfxState = 0);
             return TRUE;
         }
         _ => {}
     }
     FALSE
 }
-pub(crate) unsafe fn HandleInitWindows() {
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+pub(crate) fn HandleInitWindows() {
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 1, 224);
     LoadPalette(
-        (*(&raw const crate::data::menu::gStandardMenuPalette).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::menu::gStandardMenuPalette).cast(),
         240,
         32,
     );
@@ -555,33 +522,33 @@ pub(crate) unsafe fn HandleInitWindows() {
     PutWindowTilemap(0);
     ScheduleBgCopyTilemapToVram(0);
 }
-unsafe fn SetPokeblockSpritePal(pokeblockCaseId: u8) {
+fn SetPokeblockSpritePal(pokeblockCaseId: u8) {
     let colorId: u8 = GetPokeblockData(
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[pokeblockCaseId],
+        crate::gl!(&(crate::save_blocks::save1()).pokeblocks[pokeblockCaseId]),
         PBLOCK_COLOR,
     ) as u8;
-    crate::gl!(sPokeblockSpritePal.data = sPokeblocksPals[colorId as i32 - 1]);
+    crate::gl!(sPokeblockSpritePal.data = (sPokeblocksPals[colorId as i32 - 1]).cast());
     crate::gl!(sPokeblockSpritePal.tag = TAG_POKEBLOCK);
 }
-pub(crate) unsafe fn Task_HandlePokeblockFeed(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_HandlePokeblockFeed(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         match task_get(taskId, tState) {
             0 => {
-                (*crate::gl!(sPokeblockFeed)).animRunState = 0;
-                (*crate::gl!(sPokeblockFeed)).timer = 0;
+                crate::gl!((sPokeblockFeed.r()).animRunState = 0);
+                crate::gl!((sPokeblockFeed.r()).timer = 0);
                 CalculateMonAnimLength();
             }
             STATE_START_THROW => {
                 DoPokeblockCaseThrowEffect(
-                    (*crate::gl!(sPokeblockFeed)).pokeblockCaseSpriteId,
+                    crate::gl!((sPokeblockFeed.r()).pokeblockCaseSpriteId),
                     task_get(taskId, tHorizontalThrow) as u8,
                 );
             }
             STATE_SPAWN_PBLOCK => {
-                (*crate::gl!(sPokeblockFeed)).pokeblockSpriteId = CreatePokeblockSprite();
+                crate::gl!((sPokeblockFeed.r()).pokeblockSpriteId = CreatePokeblockSprite());
             }
             STATE_START_JUMP => {
-                StartMonJumpForPokeblock((*crate::gl!(sPokeblockFeed)).monSpriteId);
+                StartMonJumpForPokeblock(crate::gl!((sPokeblockFeed.r()).monSpriteId));
             }
             STATE_PRINT_MSG => {
                 task_set_func(taskId, Some(Task_PrintAtePokeblockMessage));
@@ -589,67 +556,62 @@ pub(crate) unsafe fn Task_HandlePokeblockFeed(taskId: u8) {
             }
             _ => {}
         }
-        if (*crate::gl!(sPokeblockFeed)).timer < (*crate::gl!(sPokeblockFeed)).monAnimLength {
+        if crate::gl!((sPokeblockFeed.r()).timer) < crate::gl!((sPokeblockFeed.r()).monAnimLength) {
             UpdateMonAnim();
-        } else if (*crate::gl!(sPokeblockFeed)).timer == (*crate::gl!(sPokeblockFeed)).monAnimLength
+        } else if crate::gl!((sPokeblockFeed.r()).timer)
+            == crate::gl!((sPokeblockFeed.r()).monAnimLength)
         {
             task_set(taskId, tState, 254);
         }
-        (*crate::gl!(sPokeblockFeed)).timer += 1;
+        crate::gl!((sPokeblockFeed.r()).timer += 1);
         task_set(taskId, tState, task_get(taskId, tState) + 1);
     }
 }
-unsafe fn LaunchPokeblockFeedTask() {
+fn LaunchPokeblockFeedTask() {
     let taskId: u8 = CreateTask(Some(Task_HandlePokeblockFeed), 0);
     task_set(taskId, tState, 0);
     task_set(taskId, tHorizontalThrow, TRUE as i16);
 }
-pub(crate) unsafe fn Task_WaitForAtePokeblockMessage(taskId: u8) {
+pub(crate) fn Task_WaitForAtePokeblockMessage(taskId: u8) {
     if RunTextPrintersRetIsActive(0) != TRUE as u16 {
         task_set_func(taskId, Some(Task_FadeOutPokeblockFeed));
     }
 }
-pub(crate) unsafe fn Task_PrintAtePokeblockMessage(taskId: u8) {
-    let mon: *mut Pokemon = {
+pub(crate) fn Task_PrintAtePokeblockMessage(taskId: u8) {
+    let mon: &crate::global::Global<Pokemon> = {
         let gl_i2 = gPokeblockMonId.get();
-        crate::gl!(&raw gPlayerParty[gl_i2])
+        crate::gl!(&gPlayerParty[gl_i2])
     };
-    let pokeblock: *mut Pokeblock =
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).pokeblocks[gSpecialVar_ItemId.get()];
+    let pokeblock: &crate::global::Global<Pokeblock> =
+        crate::gl!(&(crate::save_blocks::save1()).pokeblocks[gSpecialVar_ItemId.get()]);
     gPokeblockGain.set(PokeblockGetGain(GetNature(mon), pokeblock));
-    GetMonNickname(mon, gStringVar1.as_mut_ptr());
-    PokeblockCopyName(pokeblock, (*gStringVar2.as_ptr()).as_mut_ptr());
+    GetMonNickname(mon, crate::global::Loan::to(crate::gl!(&gStringVar1[0])));
+    PokeblockCopyName(
+        pokeblock,
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+    );
     if gPokeblockGain.get() == 0 {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Var1AteTheVar2).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_Var1AteTheVar2),
         );
     } else if gPokeblockGain.get() > 0 {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Var1HappilyAteVar2).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_Var1HappilyAteVar2),
         );
     } else {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_Var1DisdainfullyAteVar2)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_Var1DisdainfullyAteVar2),
         );
     }
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(TRUE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(TRUE);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         GetPlayerTextSpeedDelay(),
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -658,52 +620,56 @@ pub(crate) unsafe fn Task_PrintAtePokeblockMessage(taskId: u8) {
     );
     task_set_func(taskId, Some(Task_WaitForAtePokeblockMessage));
 }
-pub(crate) unsafe fn Task_ExitPokeblockFeed(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ExitPokeblockFeed(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         ResetSpriteData();
         FreeAllSpritePalettes();
-        m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+        m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
         SetMainCallback2(crate::gl!(gMain.savedCallback));
         DestroyTask(taskId);
         FreeAllWindowBuffers();
-        Free(crate::gl!(sPokeblockFeed) as *mut c_void);
+        Free(sPokeblockFeed.link().cast());
         FreeMonSpritesGfx();
     }
 }
-pub(crate) unsafe fn Task_FadeOutPokeblockFeed(taskId: u8) {
+pub(crate) fn Task_FadeOutPokeblockFeed(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_ExitPokeblockFeed));
 }
-pub(crate) unsafe fn CreateMonSprite(mon: *mut Pokemon) -> u8 {
+pub(crate) fn CreateMonSprite(mon: &crate::global::Global<Pokemon>) -> u8 {
     let species: u16 = GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) as u16;
-    let spriteId: u8 = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), MON_X, MON_Y, 2);
-    (*crate::gl!(sPokeblockFeed)).species = species;
-    (*crate::gl!(sPokeblockFeed)).monSpriteId_ = spriteId;
-    (*crate::gl!(sPokeblockFeed)).nature = GetNature(mon);
+    let spriteId: u8 = CreateSprite(
+        crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+        MON_X,
+        MON_Y,
+        2,
+    );
+    crate::gl!((sPokeblockFeed.r()).species = species);
+    crate::gl!((sPokeblockFeed.r()).monSpriteId_ = spriteId);
+    crate::gl!((sPokeblockFeed.r()).nature = GetNature(mon));
     {
         let gl_i3 = sSpecies;
         crate::gl!(gSprites[spriteId].data[gl_i3] = species as i16)
     };
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-    (*crate::gl!(sPokeblockFeed)).noMonFlip = TRUE;
+    crate::gl!((sPokeblockFeed.r()).noMonFlip = TRUE);
     if IsMonSpriteNotFlipped(species) == 0 {
         crate::gl!(
-            gSprites[spriteId].affineAnims = sSpriteAffineAnimTable_MonNoFlip.as_ptr().cast_mut()
+            gSprites[spriteId].affineAnims =
+                crate::global::Rom::of(&sSpriteAffineAnimTable_MonNoFlip[0])
         );
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_affineMode(ST_OAM_AFFINE_DOUBLE);
+        crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
         CalcCenterToCornerVec(
-            crate::gl!(&raw gSprites[spriteId]),
-            (*gSprites.as_ptr())[spriteId].oam.shape() as u8,
-            (*gSprites.as_ptr())[spriteId].oam.size() as u8,
-            (*gSprites.as_ptr())[spriteId].oam.affineMode() as u8,
+            crate::gl!(&gSprites[spriteId]),
+            crate::gl!(gSprites[spriteId].oam.shape()) as u8,
+            crate::gl!(gSprites[spriteId].oam.size()) as u8,
+            crate::gl!(gSprites[spriteId].oam.affineMode()) as u8,
         );
-        (*crate::gl!(sPokeblockFeed)).noMonFlip = FALSE;
+        crate::gl!((sPokeblockFeed.r()).noMonFlip = FALSE);
     }
     spriteId
 }
-unsafe fn StartMonJumpForPokeblock(spriteId: u8) {
+fn StartMonJumpForPokeblock(spriteId: u8) {
     crate::gl!(gSprites[spriteId].x = MON_X);
     crate::gl!(gSprites[spriteId].y = MON_Y);
     {
@@ -716,52 +682,47 @@ unsafe fn StartMonJumpForPokeblock(spriteId: u8) {
     };
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_MonJumpForPokeblock));
 }
-pub(crate) unsafe fn SpriteCB_MonJumpForPokeblock(sprite: *mut Sprite) {
-    (*sprite).x += 4;
-    (*sprite).y += (*sprite).data[sSpeed];
-    (*sprite).data[sSpeed] += (*sprite).data[sAccel];
-    if (*sprite).data[sSpeed] == 0 {
-        PlayCry_Normal((*sprite).data[sSpecies] as u16, 0);
+pub(crate) fn SpriteCB_MonJumpForPokeblock(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x += 4);
+    crate::gl!(sprite.y += crate::gl!(sprite.data[sSpeed]));
+    crate::gl!(sprite.data[sSpeed] += crate::gl!(sprite.data[sAccel]));
+    if crate::gl!(sprite.data[sSpeed]) == 0 {
+        PlayCry_Normal(crate::gl!(sprite.data[sSpecies]) as u16, 0);
     }
-    if (*sprite).data[sSpeed] == 9 {
-        (*sprite).callback = Some(SpriteCallbackDummy);
+    if crate::gl!(sprite.data[sSpeed]) == 9 {
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-unsafe fn CreatePokeblockCaseSpriteForFeeding() -> u8 {
+fn CreatePokeblockCaseSpriteForFeeding() -> u8 {
     let spriteId: u8 = CreatePokeblockCaseSprite(188, 100, 2);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
     crate::gl!(
-        gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_Still.as_ptr().cast_mut()
+        gSprites[spriteId].affineAnims =
+            crate::global::Rom::of(&sAffineAnims_PokeblockCase_Still[0])
     );
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-    InitSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]));
+    InitSpriteAffineAnim(crate::gl!(&gSprites[spriteId]));
     spriteId
 }
-unsafe fn DoPokeblockCaseThrowEffect(spriteId: u8, horizontalThrow: u8) {
-    FreeOamMatrix((*gSprites.as_ptr())[spriteId].oam.matrixNum() as u8);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_DOUBLE);
+fn DoPokeblockCaseThrowEffect(spriteId: u8, horizontalThrow: u8) {
+    FreeOamMatrix(crate::gl!(gSprites[spriteId].oam.matrixNum()) as u8);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
     if horizontalThrow == 0 {
         crate::gl!(
-            gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_ThrowFromVertical
-                .as_ptr()
-                .cast_mut()
+            gSprites[spriteId].affineAnims =
+                crate::global::Rom::of(&sAffineAnims_PokeblockCase_ThrowFromVertical[0])
         );
     } else {
         crate::gl!(
-            gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_ThrowFromHorizontal
-                .as_ptr()
-                .cast_mut()
+            gSprites[spriteId].affineAnims =
+                crate::global::Rom::of(&sAffineAnims_PokeblockCase_ThrowFromHorizontal[0])
         );
     }
-    InitSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]));
+    InitSpriteAffineAnim(crate::gl!(&gSprites[spriteId]));
 }
-unsafe fn CreatePokeblockSprite() -> u8 {
+fn CreatePokeblockSprite() -> u8 {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_Pokeblock).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Pokeblock),
         174,
         84,
         1,
@@ -776,21 +737,21 @@ unsafe fn CreatePokeblockSprite() -> u8 {
     };
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_ThrownPokeblock(sprite: *mut Sprite) {
-    (*sprite).x -= 4;
-    (*sprite).y += (*sprite).data[sSpeed];
-    (*sprite).data[sSpeed] += (*sprite).data[sAccel];
-    if (*sprite).data[sSpeed] == 10 {
+pub(crate) fn SpriteCB_ThrownPokeblock(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x -= 4);
+    crate::gl!(sprite.y += crate::gl!(sprite.data[sSpeed]));
+    crate::gl!(sprite.data[sSpeed] += crate::gl!(sprite.data[sAccel]));
+    if crate::gl!(sprite.data[sSpeed]) == 10 {
         DestroySprite(sprite);
     }
 }
-unsafe fn CalculateMonAnimLength() {
-    let pokeblockFeed: *mut PokeblockFeed = crate::gl!(sPokeblockFeed);
-    (*pokeblockFeed).monAnimLength = 1;
-    let mut animId: u8 = sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][0];
+fn CalculateMonAnimLength() {
+    let pokeblockFeed: &crate::global::Global<PokeblockFeed> = sPokeblockFeed.r();
+    crate::gl!(pokeblockFeed.monAnimLength = 1);
+    let mut animId: u8 = sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][0];
     let mut i: u8 = 0;
     while i < 8 {
-        (*pokeblockFeed).monAnimLength += sMonPokeblockAnims[animId][4] as u16;
+        crate::gl!(pokeblockFeed.monAnimLength += sMonPokeblockAnims[animId][4] as u16);
         if sMonPokeblockAnims[animId][9] == TRUE as i16 {
             break;
         }
@@ -798,19 +759,24 @@ unsafe fn CalculateMonAnimLength() {
         animId += 1;
     }
 }
-unsafe fn UpdateMonAnim() {
-    let pokeblockFeed: *mut PokeblockFeed = crate::gl!(sPokeblockFeed);
+fn UpdateMonAnim() {
+    let pokeblockFeed: &crate::global::Global<PokeblockFeed> = sPokeblockFeed.r();
     'l1: {
-        let sw1: u8 = (*pokeblockFeed).animRunState;
+        let sw1: u8 = crate::gl!(pokeblockFeed.animRunState);
         let mut fall = false;
         if sw1 == 0 {
-            (*pokeblockFeed).animId = sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][0];
-            (*pokeblockFeed).monSpritePtr = {
-                let gl_i8 = (*pokeblockFeed).monSpriteId_;
-                crate::gl!(&raw gSprites[gl_i8])
-            };
-            (*pokeblockFeed).savedMonSprite = *(*pokeblockFeed).monSpritePtr;
-            (*pokeblockFeed).animRunState = 10;
+            crate::gl!(
+                pokeblockFeed.animId =
+                    sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][0]
+            );
+            crate::gl!(
+                pokeblockFeed.monSpritePtr = {
+                    let gl_i8 = crate::gl!(pokeblockFeed.monSpriteId_);
+                    crate::global::Loan::to(crate::gl!(&gSprites[gl_i8]))
+                }
+            );
+            crate::gl!(pokeblockFeed.savedMonSprite = *crate::gl!(pokeblockFeed.monSpritePtr));
+            crate::gl!(pokeblockFeed.animRunState = 10);
             break 'l1;
         }
         if (1..=9).contains(&sw1) {
@@ -819,50 +785,54 @@ unsafe fn UpdateMonAnim() {
         if sw1 == 10 {
             fall = true;
             InitMonAnimStage();
-            if sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][1] != AFFINE_NONE {
-                (*(*pokeblockFeed).monSpritePtr)
+            if sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][1] != AFFINE_NONE {
+                (*crate::gl!(pokeblockFeed.monSpritePtr))
                     .oam
                     .set_affineMode(ST_OAM_AFFINE_DOUBLE);
-                (*(*pokeblockFeed).monSpritePtr).oam.set_matrixNum(0);
-                (*(*pokeblockFeed).monSpritePtr).affineAnims = sAffineAnims_Mon.as_ptr().cast_mut();
-                InitSpriteAffineAnim((*pokeblockFeed).monSpritePtr);
+                (*crate::gl!(pokeblockFeed.monSpritePtr))
+                    .oam
+                    .set_matrixNum(0);
+                (*crate::gl!(pokeblockFeed.monSpritePtr)).affineAnims =
+                    crate::global::Rom::of(&sAffineAnims_Mon[0]);
+                InitSpriteAffineAnim(crate::gl!(pokeblockFeed.monSpritePtr).r());
             }
-            (*pokeblockFeed).animRunState = 50;
+            crate::gl!(pokeblockFeed.animRunState = 50);
         }
         if fall || sw1 == 50 {
-            if sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][1] != AFFINE_NONE {
-                if (*pokeblockFeed).noMonFlip == 0 {
+            if sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][1] != AFFINE_NONE {
+                if crate::gl!(pokeblockFeed.noMonFlip) == 0 {
                     StartSpriteAffineAnim(
-                        (*pokeblockFeed).monSpritePtr,
-                        sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][1] + NUM_MON_AFFINES,
+                        crate::gl!(pokeblockFeed.monSpritePtr).r(),
+                        sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][1]
+                            + NUM_MON_AFFINES,
                     );
                 } else {
                     StartSpriteAffineAnim(
-                        (*pokeblockFeed).monSpritePtr,
-                        sNatureToMonPokeblockAnim[(*pokeblockFeed).nature][1],
+                        crate::gl!(pokeblockFeed.monSpritePtr).r(),
+                        sNatureToMonPokeblockAnim[crate::gl!(pokeblockFeed.nature)][1],
                     );
                 }
             }
-            (*pokeblockFeed).animRunState = 60;
+            crate::gl!(pokeblockFeed.animRunState = 60);
             break 'l1;
         }
         if sw1 == 60 {
             if DoMonAnimStep() == TRUE {
-                if (*pokeblockFeed).animData[9] == 0 {
-                    (*pokeblockFeed).animId += 1;
+                if crate::gl!(pokeblockFeed.animData[9]) == 0 {
+                    crate::gl!(pokeblockFeed.animId += 1);
                     InitMonAnimStage();
-                    (*pokeblockFeed).animRunState = 60;
+                    crate::gl!(pokeblockFeed.animRunState = 60);
                 } else {
-                    FreeOamMatrix((*(*pokeblockFeed).monSpritePtr).oam.matrixNum() as u8);
-                    (*pokeblockFeed).animRunState = 70;
+                    FreeOamMatrix((*crate::gl!(pokeblockFeed.monSpritePtr)).oam.matrixNum() as u8);
+                    crate::gl!(pokeblockFeed.animRunState = 70);
                 }
             }
             break 'l1;
         }
         if sw1 == 70 {
             FreeMonSpriteOamMatrix();
-            (*pokeblockFeed).animId = 0;
-            (*pokeblockFeed).animRunState = 0;
+            crate::gl!(pokeblockFeed.animId = 0);
+            crate::gl!(pokeblockFeed.animRunState = 0);
             break 'l1;
         }
         if (71..=90).contains(&sw1) {
@@ -870,23 +840,35 @@ unsafe fn UpdateMonAnim() {
         }
     }
 }
-unsafe fn InitMonAnimStage() -> u8 {
-    let pokeblockFeed: *mut PokeblockFeed = crate::gl!(sPokeblockFeed);
+fn InitMonAnimStage() -> u8 {
+    let pokeblockFeed: &crate::global::Global<PokeblockFeed> = sPokeblockFeed.r();
     for i in 0..NUM_ANIMDATA {
-        (*pokeblockFeed).animData[i] = sMonPokeblockAnims[(*pokeblockFeed).animId][i];
+        crate::gl!(
+            pokeblockFeed.animData[i] = sMonPokeblockAnims[crate::gl!(pokeblockFeed.animId)][i]
+        );
     }
-    if (*pokeblockFeed).animData[4] == 0 {
+    if crate::gl!(pokeblockFeed.animData[4]) == 0 {
         return TRUE;
     } else {
-        (*pokeblockFeed).monInitX = Sin((*pokeblockFeed).animData[0], (*pokeblockFeed).animData[2]);
-        (*pokeblockFeed).monInitY = Cos((*pokeblockFeed).animData[0], (*pokeblockFeed).animData[3]);
-        (*pokeblockFeed).maxAnimStageTime = (*pokeblockFeed).animData[4];
-        (*pokeblockFeed).monX = (*(*pokeblockFeed).monSpritePtr).x2;
-        (*pokeblockFeed).monY = (*(*pokeblockFeed).monSpritePtr).y2;
+        crate::gl!(
+            pokeblockFeed.monInitX = Sin(
+                crate::gl!(pokeblockFeed.animData[0]),
+                crate::gl!(pokeblockFeed.animData[2])
+            )
+        );
+        crate::gl!(
+            pokeblockFeed.monInitY = Cos(
+                crate::gl!(pokeblockFeed.animData[0]),
+                crate::gl!(pokeblockFeed.animData[3])
+            )
+        );
+        crate::gl!(pokeblockFeed.maxAnimStageTime = crate::gl!(pokeblockFeed.animData[4]));
+        crate::gl!(pokeblockFeed.monX = (*crate::gl!(pokeblockFeed.monSpritePtr)).x2);
+        crate::gl!(pokeblockFeed.monY = (*crate::gl!(pokeblockFeed.monSpritePtr)).y2);
         CalculateMonAnimMovement();
-        (*pokeblockFeed).animData[4] = (*pokeblockFeed).maxAnimStageTime;
+        crate::gl!(pokeblockFeed.animData[4] = crate::gl!(pokeblockFeed.maxAnimStageTime));
         CalculateMonAnimMovementEnd();
-        (*pokeblockFeed).animData[4] = (*pokeblockFeed).maxAnimStageTime;
+        crate::gl!(pokeblockFeed.animData[4] = crate::gl!(pokeblockFeed.maxAnimStageTime));
         return FALSE;
     }
     #[allow(unreachable_code)]
@@ -894,14 +876,16 @@ unsafe fn InitMonAnimStage() -> u8 {
         0
     }
 }
-unsafe fn DoMonAnimStep() -> u8 {
-    let time: u16 = (*crate::gl!(sPokeblockFeed)).maxAnimStageTime as u16
-        - (*crate::gl!(sPokeblockFeed)).animData[4] as u16;
-    (*(*crate::gl!(sPokeblockFeed)).monSpritePtr).x2 = (*crate::gl!(sPokeblockFeed)).monAnimX[time];
-    (*(*crate::gl!(sPokeblockFeed)).monSpritePtr).y2 = (*crate::gl!(sPokeblockFeed)).monAnimY[time];
+fn DoMonAnimStep() -> u8 {
+    let time: u16 = crate::gl!((sPokeblockFeed.r()).maxAnimStageTime) as u16
+        - crate::gl!((sPokeblockFeed.r()).animData[4]) as u16;
+    (*crate::gl!((sPokeblockFeed.r()).monSpritePtr)).x2 =
+        crate::gl!((sPokeblockFeed.r()).monAnimX[time]);
+    (*crate::gl!((sPokeblockFeed.r()).monSpritePtr)).y2 =
+        crate::gl!((sPokeblockFeed.r()).monAnimY[time]);
     if ({
-        (*crate::gl!(sPokeblockFeed)).animData[4] -= 1;
-        (*crate::gl!(sPokeblockFeed)).animData[4]
+        crate::gl!((sPokeblockFeed.r()).animData[4] -= 1);
+        crate::gl!((sPokeblockFeed.r()).animData[4])
     }) == 0
     {
         return TRUE;
@@ -913,71 +897,83 @@ unsafe fn DoMonAnimStep() -> u8 {
         0
     }
 }
-unsafe fn FreeMonSpriteOamMatrix() -> u8 {
-    FreeSpriteOamMatrix((*crate::gl!(sPokeblockFeed)).monSpritePtr);
+fn FreeMonSpriteOamMatrix() -> u8 {
+    FreeSpriteOamMatrix(crate::gl!((sPokeblockFeed.r()).monSpritePtr).r());
     FALSE
 }
-unsafe fn CalculateMonAnimMovementEnd() {
-    let pokeblockFeed: *mut PokeblockFeed = crate::gl!(sPokeblockFeed);
-    let approachTime: u16 = (*pokeblockFeed).animData[8] as u16;
-    let time: u16 = (*pokeblockFeed).maxAnimStageTime as u16 - approachTime;
-    let x: i16 = (*pokeblockFeed).monX + (*pokeblockFeed).animData[6];
-    let y: i16 = (*pokeblockFeed).monY + (*pokeblockFeed).animData[7];
+fn CalculateMonAnimMovementEnd() {
+    let pokeblockFeed: &crate::global::Global<PokeblockFeed> = sPokeblockFeed.r();
+    let approachTime: u16 = crate::gl!(pokeblockFeed.animData[8]) as u16;
+    let time: u16 = crate::gl!(pokeblockFeed.maxAnimStageTime) as u16 - approachTime;
+    let x: i16 = crate::gl!(pokeblockFeed.monX) + crate::gl!(pokeblockFeed.animData[6]);
+    let y: i16 = crate::gl!(pokeblockFeed.monY) + crate::gl!(pokeblockFeed.animData[7]);
     let mut i: u16 = 0;
     while (i as i32) < time as i32 - 1 {
-        let xOffset: i16 = (*pokeblockFeed).monAnimX[approachTime as i32 + i as i32] - x;
-        let yOffset: i16 = (*pokeblockFeed).monAnimY[approachTime as i32 + i as i32] - y;
-        (*pokeblockFeed).monAnimX[approachTime as i32 + i as i32] -=
-            div_i32(xOffset as i32 * (i as i32 + 1), time as i32) as i16;
-        (*pokeblockFeed).monAnimY[approachTime as i32 + i as i32] -=
-            div_i32(yOffset as i32 * (i as i32 + 1), time as i32) as i16;
+        let xOffset: i16 = crate::gl!(pokeblockFeed.monAnimX[approachTime as i32 + i as i32]) - x;
+        let yOffset: i16 = crate::gl!(pokeblockFeed.monAnimY[approachTime as i32 + i as i32]) - y;
+        crate::gl!(
+            pokeblockFeed.monAnimX[approachTime as i32 + i as i32] -=
+                div_i32(xOffset as i32 * (i as i32 + 1), time as i32) as i16
+        );
+        crate::gl!(
+            pokeblockFeed.monAnimY[approachTime as i32 + i as i32] -=
+                div_i32(yOffset as i32 * (i as i32 + 1), time as i32) as i16
+        );
         i += 1;
     }
-    (*pokeblockFeed).monAnimX[approachTime as i32 + time as i32 - 1] = x;
-    (*pokeblockFeed).monAnimY[approachTime as i32 + time as i32 - 1] = y;
+    crate::gl!(pokeblockFeed.monAnimX[approachTime as i32 + time as i32 - 1] = x);
+    crate::gl!(pokeblockFeed.monAnimY[approachTime as i32 + time as i32 - 1] = y);
 }
-unsafe fn CalculateMonAnimMovement() {
-    let pokeblockFeed: *mut PokeblockFeed = crate::gl!(sPokeblockFeed);
+fn CalculateMonAnimMovement() {
+    let pokeblockFeed: &crate::global::Global<PokeblockFeed> = sPokeblockFeed.r();
     let mut negative: u8 = FALSE;
-    let x: i16 = (*pokeblockFeed).monX - (*pokeblockFeed).monInitX;
-    let y: i16 = (*pokeblockFeed).monY - (*pokeblockFeed).monInitY;
+    let x: i16 = crate::gl!(pokeblockFeed.monX) - crate::gl!(pokeblockFeed.monInitX);
+    let y: i16 = crate::gl!(pokeblockFeed.monY) - crate::gl!(pokeblockFeed.monInitY);
     loop {
-        let acceleration: u16 = (if (*pokeblockFeed).animData[5] < 0 {
-            -((*pokeblockFeed).animData[5] as i32)
+        let acceleration: u16 = (if crate::gl!(pokeblockFeed.animData[5]) < 0 {
+            -(crate::gl!(pokeblockFeed.animData[5]) as i32)
         } else {
-            (*pokeblockFeed).animData[5] as i32
+            crate::gl!(pokeblockFeed.animData[5]) as i32
         }) as u16;
-        let amplitude: u16 = acceleration + (*pokeblockFeed).animData[3] as u16;
-        (*pokeblockFeed).animData[3] = amplitude as i16;
-        if (*pokeblockFeed).animData[2] < 0 {
+        let amplitude: u16 = acceleration + crate::gl!(pokeblockFeed.animData[3]) as u16;
+        crate::gl!(pokeblockFeed.animData[3] = amplitude as i16);
+        if crate::gl!(pokeblockFeed.animData[2]) < 0 {
             negative = TRUE;
         }
-        let time: u16 =
-            (*pokeblockFeed).maxAnimStageTime as u16 - (*pokeblockFeed).animData[4] as u16;
-        if (*pokeblockFeed).animData[4] == 0 {
+        let time: u16 = crate::gl!(pokeblockFeed.maxAnimStageTime) as u16
+            - crate::gl!(pokeblockFeed.animData[4]) as u16;
+        if crate::gl!(pokeblockFeed.animData[4]) == 0 {
             break;
         }
         if negative == 0 {
-            (*pokeblockFeed).monAnimX[time] = Sin(
-                (*pokeblockFeed).animData[0],
-                (*pokeblockFeed).animData[2] + (amplitude as i32 / 256) as i16,
-            ) + x;
-            (*pokeblockFeed).monAnimY[time] = Cos(
-                (*pokeblockFeed).animData[0],
-                (*pokeblockFeed).animData[3] + (amplitude as i32 / 256) as i16,
-            ) + y;
+            crate::gl!(
+                pokeblockFeed.monAnimX[time] = Sin(
+                    crate::gl!(pokeblockFeed.animData[0]),
+                    crate::gl!(pokeblockFeed.animData[2]) + (amplitude as i32 / 256) as i16,
+                ) + x
+            );
+            crate::gl!(
+                pokeblockFeed.monAnimY[time] = Cos(
+                    crate::gl!(pokeblockFeed.animData[0]),
+                    crate::gl!(pokeblockFeed.animData[3]) + (amplitude as i32 / 256) as i16,
+                ) + y
+            );
         } else {
-            (*pokeblockFeed).monAnimX[time] = Sin(
-                (*pokeblockFeed).animData[0],
-                (*pokeblockFeed).animData[2] - (amplitude as i32 / 256) as i16,
-            ) + x;
-            (*pokeblockFeed).monAnimY[time] = Cos(
-                (*pokeblockFeed).animData[0],
-                (*pokeblockFeed).animData[3] - (amplitude as i32 / 256) as i16,
-            ) + y;
+            crate::gl!(
+                pokeblockFeed.monAnimX[time] = Sin(
+                    crate::gl!(pokeblockFeed.animData[0]),
+                    crate::gl!(pokeblockFeed.animData[2]) - (amplitude as i32 / 256) as i16,
+                ) + x
+            );
+            crate::gl!(
+                pokeblockFeed.monAnimY[time] = Cos(
+                    crate::gl!(pokeblockFeed.animData[0]),
+                    crate::gl!(pokeblockFeed.animData[3]) - (amplitude as i32 / 256) as i16,
+                ) + y
+            );
         }
-        (*pokeblockFeed).animData[0] += (*pokeblockFeed).animData[1];
-        (*pokeblockFeed).animData[0] &= 0xFF;
-        (*pokeblockFeed).animData[4] -= 1;
+        crate::gl!(pokeblockFeed.animData[0] += crate::gl!(pokeblockFeed.animData[1]));
+        crate::gl!(pokeblockFeed.animData[0] &= 0xFF);
+        crate::gl!(pokeblockFeed.animData[4] -= 1);
     }
 }

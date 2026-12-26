@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ListMenuItem {
-    pub name: *mut u8,
+    pub name: crate::global::Link<u8>,
     pub id: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListMenuItem {}
 
 unsafe impl Sync for ListMenuItem {}
 
@@ -19,9 +22,9 @@ unsafe impl Sync for ListMenuItem {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ListMenuTemplate {
-    pub items: *mut ListMenuItem,
-    pub moveCursorFunc: Option<unsafe fn(i32, u8, *mut ListMenu)>,
-    pub itemPrintFunc: Option<unsafe fn(u8, u32, u8)>,
+    pub items: crate::global::Link<ListMenuItem>,
+    pub moveCursorFunc: Option<fn(i32, u8, crate::global::Ref<ListMenu>)>,
+    pub itemPrintFunc: Option<fn(u8, u32, u8)>,
     pub totalItems: u16,
     pub maxShowed: u16,
     pub windowId: u8,
@@ -33,6 +36,9 @@ pub struct ListMenuTemplate {
     bits_22: u8,
     bits_23: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListMenuTemplate {}
 
 impl ListMenuTemplate {
     #[inline(always)]
@@ -109,6 +115,9 @@ impl ListMenuTemplate {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ListMenuTemplate {}
+
 unsafe impl Sync for ListMenuTemplate {}
 
 /// `struct ListMenu`
@@ -124,6 +133,9 @@ pub struct ListMenu {
     pub unk_1F: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListMenu {}
+
 unsafe impl Sync for ListMenu {}
 
 /// `struct ListMenuWindowRect`
@@ -136,6 +148,9 @@ pub struct ListMenuWindowRect {
     pub height: u8,
     pub palNum: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ListMenuWindowRect {}
 
 unsafe impl Sync for ListMenuWindowRect {}
 
@@ -156,6 +171,9 @@ pub struct ScrollArrowsTemplate {
     pub palNum: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScrollArrowsTemplate {}
+
 unsafe impl Sync for ScrollArrowsTemplate {}
 
 /// `struct CursorStruct`
@@ -170,6 +188,9 @@ pub struct CursorStruct {
     pub palTag: u16,
     pub palNum: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CursorStruct {}
 
 unsafe impl Sync for CursorStruct {}
 

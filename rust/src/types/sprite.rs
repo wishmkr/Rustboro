@@ -9,10 +9,13 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SpriteSheet {
-    pub data: *mut core::ffi::c_void,
+    pub data: crate::global::Link<u8>,
     pub size: u16,
     pub tag: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpriteSheet {}
 
 unsafe impl Sync for SpriteSheet {}
 
@@ -20,10 +23,13 @@ unsafe impl Sync for SpriteSheet {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct CompressedSpriteSheet {
-    pub data: *mut u32,
+    pub data: crate::global::Link<u32>,
     pub size: u16,
     pub tag: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CompressedSpriteSheet {}
 
 unsafe impl Sync for CompressedSpriteSheet {}
 
@@ -31,9 +37,12 @@ unsafe impl Sync for CompressedSpriteSheet {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SpriteFrameImage {
-    pub data: *mut core::ffi::c_void,
+    pub data: crate::global::Link<u8>,
     pub size: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpriteFrameImage {}
 
 unsafe impl Sync for SpriteFrameImage {}
 
@@ -41,9 +50,12 @@ unsafe impl Sync for SpriteFrameImage {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SpritePalette {
-    pub data: *mut u16,
+    pub data: crate::global::Link<u16>,
     pub tag: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpritePalette {}
 
 unsafe impl Sync for SpritePalette {}
 
@@ -51,9 +63,12 @@ unsafe impl Sync for SpritePalette {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct CompressedSpritePalette {
-    pub data: *mut u32,
+    pub data: crate::global::Link<u32>,
     pub tag: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CompressedSpritePalette {}
 
 unsafe impl Sync for CompressedSpritePalette {}
 
@@ -64,6 +79,9 @@ pub struct AnimFrameCmd {
     bits_0: u16,
     bits_2: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AnimFrameCmd {}
 
 impl AnimFrameCmd {
     #[inline(always)]
@@ -100,6 +118,9 @@ impl AnimFrameCmd {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for AnimFrameCmd {}
+
 unsafe impl Sync for AnimFrameCmd {}
 
 /// `struct AnimLoopCmd`
@@ -109,6 +130,9 @@ pub struct AnimLoopCmd {
     bits_0: u16,
     bits_2: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AnimLoopCmd {}
 
 impl AnimLoopCmd {
     #[inline(always)]
@@ -129,6 +153,9 @@ impl AnimLoopCmd {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for AnimLoopCmd {}
+
 unsafe impl Sync for AnimLoopCmd {}
 
 /// `struct AnimJumpCmd`
@@ -138,6 +165,9 @@ pub struct AnimJumpCmd {
     bits_0: u16,
     bits_2: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AnimJumpCmd {}
 
 impl AnimJumpCmd {
     #[inline(always)]
@@ -158,6 +188,9 @@ impl AnimJumpCmd {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for AnimJumpCmd {}
+
 unsafe impl Sync for AnimJumpCmd {}
 
 /// `union AnimCmd`
@@ -170,7 +203,34 @@ pub union AnimCmd {
     pub jump: AnimJumpCmd,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AnimCmd {}
+
 unsafe impl Sync for AnimCmd {}
+
+#[allow(non_snake_case, dead_code)]
+impl AnimCmd {
+    #[inline(always)]
+    pub fn r#type(&self) -> i16 {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { self.r#type }
+    }
+    #[inline(always)]
+    pub fn frame(&self) -> &AnimFrameCmd {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.frame }
+    }
+    #[inline(always)]
+    pub fn r#loop(&self) -> &AnimLoopCmd {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.r#loop }
+    }
+    #[inline(always)]
+    pub fn jump(&self) -> &AnimJumpCmd {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.jump }
+    }
+}
 
 /// `struct AffineAnimFrameCmd`
 #[repr(C, align(4))]
@@ -182,6 +242,9 @@ pub struct AffineAnimFrameCmd {
     pub duration: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimFrameCmd {}
+
 unsafe impl Sync for AffineAnimFrameCmd {}
 
 /// `struct AffineAnimLoopCmd`
@@ -191,6 +254,9 @@ pub struct AffineAnimLoopCmd {
     pub r#type: i16,
     pub count: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimLoopCmd {}
 
 unsafe impl Sync for AffineAnimLoopCmd {}
 
@@ -202,6 +268,9 @@ pub struct AffineAnimJumpCmd {
     pub target: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimJumpCmd {}
+
 unsafe impl Sync for AffineAnimJumpCmd {}
 
 /// `struct AffineAnimEndCmdAlt`
@@ -211,6 +280,9 @@ pub struct AffineAnimEndCmdAlt {
     pub r#type: i16,
     pub val: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimEndCmdAlt {}
 
 unsafe impl Sync for AffineAnimEndCmdAlt {}
 
@@ -224,6 +296,9 @@ pub union AffineAnimCmd {
     pub jump: AffineAnimJumpCmd,
     pub end: AffineAnimEndCmdAlt,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimCmd {}
 
 unsafe impl Sync for AffineAnimCmd {}
 
@@ -240,6 +315,9 @@ pub struct AffineAnimState {
     pub rotation: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AffineAnimState {}
+
 unsafe impl Sync for AffineAnimState {}
 
 /// `struct Subsprite`
@@ -250,6 +328,9 @@ pub struct Subsprite {
     pub y: i8,
     bits_2: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Subsprite {}
 
 impl Subsprite {
     #[inline(always)]
@@ -286,6 +367,9 @@ impl Subsprite {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Subsprite {}
+
 unsafe impl Sync for Subsprite {}
 
 /// `struct SubspriteTable`
@@ -293,8 +377,11 @@ unsafe impl Sync for Subsprite {}
 #[derive(Clone, Copy)]
 pub struct SubspriteTable {
     pub subspriteCount: u8,
-    pub subsprites: *mut Subsprite,
+    pub subsprites: crate::global::Rom<Subsprite>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SubspriteTable {}
 
 unsafe impl Sync for SubspriteTable {}
 
@@ -304,12 +391,15 @@ unsafe impl Sync for SubspriteTable {}
 pub struct SpriteTemplate {
     pub tileTag: u16,
     pub paletteTag: u16,
-    pub oam: *mut OamData,
-    pub anims: *mut *mut AnimCmd,
-    pub images: *mut SpriteFrameImage,
-    pub affineAnims: *mut *mut AffineAnimCmd,
-    pub callback: Option<unsafe fn(*mut Sprite)>,
+    pub oam: crate::global::Rom<OamData>,
+    pub anims: crate::global::Rom<crate::global::Rom<AnimCmd>>,
+    pub images: crate::global::Rom<SpriteFrameImage>,
+    pub affineAnims: crate::global::Rom<crate::global::Rom<AffineAnimCmd>>,
+    pub callback: Option<fn(crate::global::Ref<Sprite>)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpriteTemplate {}
 
 unsafe impl Sync for SpriteTemplate {}
 
@@ -318,12 +408,12 @@ unsafe impl Sync for SpriteTemplate {}
 #[derive(Clone, Copy)]
 pub struct Sprite {
     pub oam: OamData,
-    pub anims: *mut *mut AnimCmd,
-    pub images: *mut SpriteFrameImage,
-    pub affineAnims: *mut *mut AffineAnimCmd,
-    pub template: *mut SpriteTemplate,
-    pub subspriteTables: *mut SubspriteTable,
-    pub callback: Option<unsafe fn(*mut Sprite)>,
+    pub anims: crate::global::Rom<crate::global::Rom<AnimCmd>>,
+    pub images: crate::global::Rom<SpriteFrameImage>,
+    pub affineAnims: crate::global::Rom<crate::global::Rom<AffineAnimCmd>>,
+    pub template: crate::global::Rom<SpriteTemplate>,
+    pub subspriteTables: crate::global::Rom<SubspriteTable>,
+    pub callback: Option<fn(crate::global::Ref<Sprite>)>,
     pub x: i16,
     pub y: i16,
     pub x2: i16,
@@ -341,6 +431,9 @@ pub struct Sprite {
     bits_66: u8,
     pub subpriority: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Sprite {}
 
 impl Sprite {
     #[inline(always)]
@@ -513,6 +606,9 @@ impl Sprite {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Sprite {}
+
 unsafe impl Sync for Sprite {}
 
 /// `struct OamMatrix`
@@ -524,6 +620,11 @@ pub struct OamMatrix {
     pub c: i16,
     pub d: i16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for OamMatrix {}
+// SAFETY: four numbers.
+unsafe impl crate::c::AnyBits for OamMatrix {}
 
 unsafe impl Sync for OamMatrix {}
 

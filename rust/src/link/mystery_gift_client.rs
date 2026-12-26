@@ -2,6 +2,7 @@
 //! the server sends over the link, and reports back to the UI through its
 //! return value.
 
+use crate::battle_tower::ValidateEReaderTrainer;
 use crate::ffi::{AllocZeroed, CpuSet, Free};
 use crate::mystery_event_script::{
     InitMysteryEventScriptContext, RunMysteryEventScriptContextCommand,
@@ -10,6 +11,7 @@ use crate::mystery_gift_link::{
     MysteryGiftLink_Init, MysteryGiftLink_InitRecv, MysteryGiftLink_InitSend, MysteryGiftLink_Recv,
     MysteryGiftLink_Send,
 };
+use crate::overworld::GetGameStat;
 
 const MG_LINK_BUFFER_SIZE: u32 = 0x400;
 const CLIENT_MAX_MSG_SIZE: u32 = 0x40;
@@ -85,228 +87,311 @@ const C_IS_WONDER_NEWS: usize = 0x4c;
 const CMD_SIZE: usize = 8;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static CLIENT: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static CLIENT: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
-/// `GetGameStat` with this module's view of its types.
-#[inline]
-unsafe fn GetGameStat(a0: u8) -> u32 {
-    unsafe { crate::overworld::GetGameStat(a0) }
-}
 /// `MysteryGift_LoadLinkGameData` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_LoadLinkGameData(a0: *mut u8, a1: u32) {
-    unsafe {
-        crate::mystery_gift::MysteryGift_LoadLinkGameData(a0 as _, a1);
+fn MysteryGift_LoadLinkGameData(a0: crate::global::Loan<'_, u8>, a1: u32) {
+    {
+        crate::mystery_gift::MysteryGift_LoadLinkGameData(a0.cast(), a1);
     }
 }
 /// `SaveWonderCard` with this module's view of its types.
 #[inline]
-unsafe fn SaveWonderCard(a0: *const u8) -> u32 {
-    unsafe { crate::mystery_gift::SaveWonderCard(a0 as _) }
+fn SaveWonderCard(a0: crate::global::View<'_, u8>) -> u32 {
+    crate::mystery_gift::SaveWonderCard(a0.link().cast())
 }
 /// `SaveWonderNews` with this module's view of its types.
 #[inline]
-unsafe fn SaveWonderNews(a0: *const u8) -> u32 {
-    unsafe { crate::mystery_gift::SaveWonderNews(a0 as _) }
+fn SaveWonderNews(a0: crate::global::View<'_, u8>) -> u32 {
+    crate::mystery_gift::SaveWonderNews(crate::global::cell(a0.as_ptr().cast()))
 }
 /// `IsWonderNewsSameAsSaved` with this module's view of its types.
 #[inline]
-unsafe fn IsWonderNewsSameAsSaved(a0: *const u8) -> u32 {
-    unsafe { crate::mystery_gift::IsWonderNewsSameAsSaved(a0 as _) }
+fn IsWonderNewsSameAsSaved(a0: crate::global::View<'_, u8>) -> u32 {
+    crate::mystery_gift::IsWonderNewsSameAsSaved(a0.link().cast())
 }
 /// `MysteryGift_TrySaveStamp` with this module's view of its types.
 #[inline]
-unsafe fn MysteryGift_TrySaveStamp(a0: *const u16) -> u32 {
-    unsafe { crate::mystery_gift::MysteryGift_TrySaveStamp(a0 as _) }
+fn MysteryGift_TrySaveStamp(a0: crate::global::View<'_, u16>) -> u32 {
+    crate::mystery_gift::MysteryGift_TrySaveStamp(a0.link().cast())
 }
 /// `InitRamScript_NoObjectEvent` with this module's view of its types.
 #[inline]
-unsafe fn InitRamScript_NoObjectEvent(a0: *mut u8, a1: u16) {
-    unsafe {
-        crate::script::InitRamScript_NoObjectEvent(a0 as _, a1);
-    }
-}
-/// `ValidateEReaderTrainer` with this module's view of its types.
-#[inline]
-unsafe fn ValidateEReaderTrainer() {
-    unsafe {
-        crate::battle_tower::ValidateEReaderTrainer();
+fn InitRamScript_NoObjectEvent(a0: crate::global::Loan<'_, u8>, a1: u16) {
+    {
+        crate::script::InitRamScript_NoObjectEvent(a0.rom().cast(), a1);
     }
 }
 
 #[inline]
-unsafe fn field(client: *mut u8, offset: usize) -> u32 {
-    unsafe { client.add(offset).cast::<u32>().read_volatile() }
+fn field(client: crate::global::Loan<'_, u8>, offset: usize) -> u32 {
+    client.add(offset).cast::<u32>().read_volatile()
 }
 
 #[inline]
-unsafe fn set_field(client: *mut u8, offset: usize, value: u32) {
-    unsafe { client.add(offset).cast::<u32>().write_volatile(value) };
+fn set_field(client: crate::global::Loan<'_, u8>, offset: usize, value: u32) {
+    {
+        client.add(offset).cast::<u32>().write_volatile(value)
+    };
 }
 
 #[inline]
-unsafe fn buffer(client: *mut u8, offset: usize) -> *mut u8 {
-    unsafe { client.add(offset).cast::<*mut u8>().read() }
+fn buffer(client: crate::global::Loan<'_, u8>, offset: usize) -> crate::global::Link<u8> {
+    client.add(offset).cast::<crate::global::Link<u8>>().read()
 }
 
 #[inline]
-unsafe fn link(client: *mut u8) -> *mut u8 {
-    unsafe { client.add(C_LINK) }
+fn link(client: crate::global::Link<u8>) -> crate::global::Link<u8> {
+    client.at(C_LINK)
 }
 
 #[inline]
-unsafe fn go_to(client: *mut u8, func_id: u32) {
-    unsafe { set_field(client, C_FUNC_ID, func_id) };
-    unsafe { set_field(client, C_FUNC_STATE, 0) };
+fn go_to(client: crate::global::Loan<'_, u8>, func_id: u32) {
+    {
+        set_field(client, C_FUNC_ID, func_id)
+    };
+    {
+        set_field(client, C_FUNC_STATE, 0)
+    };
 }
 
 #[inline]
-unsafe fn copy(src: *const u8, dest: *mut u8, size: u32) {
-    unsafe { core::ptr::copy_nonoverlapping(src, dest, size as usize) };
+fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size as usize)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysteryGiftClient_Create(is_wonder_news: u32) {
-    let client = unsafe { AllocZeroed(C_SIZE) };
-    unsafe { (crate::gl!(&raw CLIENT)).write(client) };
-    unsafe { client_init(client, 1, 0) };
-    unsafe { set_field(client, C_IS_WONDER_NEWS, is_wonder_news) };
+pub fn MysteryGiftClient_Create(is_wonder_news: u32) {
+    let client = { AllocZeroed(C_SIZE) };
+    {
+        crate::global::Loan::to(crate::gl!(&CLIENT)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(client)
+        })
+    };
+    {
+        client_init(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(client)
+            },
+            1,
+            0,
+        )
+    };
+    {
+        set_field(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(client)
+            },
+            C_IS_WONDER_NEWS,
+            is_wonder_news,
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysteryGiftClient_Run(end_val: *mut u16) -> u32 {
-    let client = unsafe { (crate::gl!(&raw CLIENT).cast_const()).read() };
+pub fn MysteryGiftClient_Run(mut end_val: crate::global::Loan<'_, u16>) -> u32 {
+    let client = { crate::global::Loan::to(crate::gl!(&CLIENT)).read() };
     if client.is_null() {
         return CLI_RET_END;
     }
 
-    let result = unsafe { call_func(client) };
+    let result = { call_func(client) };
     if result == CLI_RET_END {
-        unsafe { end_val.write(field(client, C_PARAM) as u16) };
-        unsafe { client_free(client) };
-        unsafe { Free(client) };
-        unsafe { (crate::gl!(&raw CLIENT)).write(core::ptr::null_mut()) };
+        {
+            *end_val = field(client, C_PARAM) as u16
+        };
+        {
+            client_free(client)
+        };
+        {
+            Free(client.ptr())
+        };
+        {
+            crate::global::Loan::to(crate::gl!(&CLIENT)).write(crate::global::Link::NULL)
+        };
     }
     result
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysteryGiftClient_AdvanceState() {
-    let client = unsafe { (crate::gl!(&raw CLIENT).cast_const()).read() };
-    let state = unsafe { field(client, C_FUNC_STATE) };
-    unsafe { set_field(client, C_FUNC_STATE, state.wrapping_add(1)) };
+pub fn MysteryGiftClient_AdvanceState() {
+    let client = { crate::global::Loan::to(crate::gl!(&CLIENT)).read() };
+    let state = { field(client, C_FUNC_STATE) };
+    {
+        set_field(client, C_FUNC_STATE, state.wrapping_add(1))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysteryGiftClient_GetMsg() -> *mut u8 {
-    unsafe { buffer((crate::gl!(&raw CLIENT).cast_const()).read(), C_MSG) }
+pub fn MysteryGiftClient_GetMsg() -> crate::global::Link<u8> {
+    buffer(crate::global::Loan::to(crate::gl!(&CLIENT)).read(), C_MSG)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MysteryGiftClient_SetParam(value: u32) {
-    unsafe {
+pub fn MysteryGiftClient_SetParam(value: u32) {
+    {
         set_field(
-            (crate::gl!(&raw CLIENT).cast_const()).read(),
+            crate::global::Loan::to(crate::gl!(&CLIENT)).read(),
             C_PARAM,
             value,
         )
     };
 }
 
-unsafe fn client_init(client: *mut u8, send_player_id: u32, recv_player_id: u32) {
-    unsafe { set_field(client, C_UNUSED, 0) };
-    unsafe { go_to(client, FUNC_INIT) };
+fn client_init(client: crate::global::Link<u8>, send_player_id: u32, recv_player_id: u32) {
+    {
+        set_field(client, C_UNUSED, 0)
+    };
+    {
+        go_to(client, FUNC_INIT)
+    };
     for (offset, size) in [
         (C_SEND_BUFFER, MG_LINK_BUFFER_SIZE),
         (C_RECV_BUFFER, MG_LINK_BUFFER_SIZE),
         (C_SCRIPT, MG_LINK_BUFFER_SIZE),
         (C_MSG, CLIENT_MAX_MSG_SIZE),
     ] {
-        let allocation = unsafe { AllocZeroed(size) };
-        unsafe { client.add(offset).cast::<*mut u8>().write(allocation) };
+        let allocation = { AllocZeroed(size) };
+        {
+            client.add(offset).cast::<crate::global::Link<u8>>().write({
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(allocation)
+                }
+            })
+        };
     }
-    unsafe { MysteryGiftLink_Init(link(client), send_player_id, recv_player_id) };
+    {
+        MysteryGiftLink_Init(link(client), send_player_id, recv_player_id)
+    };
 }
 
-unsafe fn client_free(client: *mut u8) {
+fn client_free(client: crate::global::Loan<'_, u8>) {
     for offset in [C_SEND_BUFFER, C_RECV_BUFFER, C_SCRIPT, C_MSG] {
-        unsafe { Free(buffer(client, offset)) };
+        {
+            Free((buffer(client, offset)).ptr())
+        };
     }
 }
 
-unsafe fn copy_recv_script(client: *mut u8) {
-    unsafe {
+fn copy_recv_script(client: crate::global::Loan<'_, u8>) {
+    {
         copy(
-            buffer(client, C_RECV_BUFFER),
+            buffer(client, C_RECV_BUFFER).rom(),
             buffer(client, C_SCRIPT),
             MG_LINK_BUFFER_SIZE,
         )
     };
-    unsafe { set_field(client, C_CMDIDX, 0) };
+    {
+        set_field(client, C_CMDIDX, 0)
+    };
 }
 
-unsafe fn init_send_word(client: *mut u8, ident: u32, word: u32) {
-    let send = unsafe { buffer(client, C_SEND_BUFFER) };
+fn init_send_word(client: crate::global::Link<u8>, ident: u32, word: u32) {
+    let send = { buffer(client, C_SEND_BUFFER) };
     // CpuFill32(0, sendBuffer, MG_LINK_BUFFER_SIZE)
     let zero = 0u32;
-    unsafe {
-        CpuSet(
-            (&raw const zero).cast(),
-            send.cast(),
-            0x0500_0000 | (MG_LINK_BUFFER_SIZE / 4),
-        )
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            CpuSet(
+                (&raw const zero).cast(),
+                send.ptr().cast(),
+                0x0500_0000 | (MG_LINK_BUFFER_SIZE / 4),
+            )
+        }
     };
-    unsafe { send.cast::<u32>().write(word) };
-    unsafe { MysteryGiftLink_InitSend(link(client), ident, send, 4) };
+    {
+        send.cast::<u32>().write(word)
+    };
+    {
+        MysteryGiftLink_InitSend(link(client), ident, send.rom(), 4)
+    };
 }
 
-unsafe fn client_run(client: *mut u8) -> u32 {
-    let index = unsafe { field(client, C_CMDIDX) };
-    let cmd = unsafe { buffer(client, C_SCRIPT).add(index as usize * CMD_SIZE) };
-    unsafe { set_field(client, C_CMDIDX, index.wrapping_add(1)) };
-    let instr = unsafe { cmd.cast::<u32>().read() };
-    let parameter = unsafe { cmd.add(4).cast::<u32>().read() };
+fn client_run(client: crate::global::Link<u8>) -> u32 {
+    let index = { field(client, C_CMDIDX) };
+    let cmd = { buffer(client, C_SCRIPT).add(index as usize * CMD_SIZE) };
+    {
+        set_field(client, C_CMDIDX, index.wrapping_add(1))
+    };
+    let instr = { cmd.cast::<u32>().read() };
+    let parameter = { cmd.add(4).cast::<u32>().read() };
 
-    let recv = unsafe { buffer(client, C_RECV_BUFFER) };
-    let send = unsafe { buffer(client, C_SEND_BUFFER) };
-    let param = unsafe { field(client, C_PARAM) };
+    let recv = { buffer(client, C_RECV_BUFFER) };
+    let send = { buffer(client, C_SEND_BUFFER) };
+    let param = { field(client, C_PARAM) };
 
     match instr {
         CLI_NONE => {}
         CLI_RETURN => {
             // Becomes the endVal handed back by MysteryGiftClient_Run.
-            unsafe { set_field(client, C_PARAM, parameter) };
-            unsafe { go_to(client, FUNC_DONE) };
+            {
+                set_field(client, C_PARAM, parameter)
+            };
+            {
+                go_to(client, FUNC_DONE)
+            };
         }
         CLI_RECV => {
-            unsafe { MysteryGiftLink_InitRecv(link(client), parameter, recv) };
-            unsafe { go_to(client, FUNC_RECV) };
+            {
+                MysteryGiftLink_InitRecv(link(client), parameter, recv)
+            };
+            {
+                go_to(client, FUNC_RECV)
+            };
         }
         // Sends whatever has already been loaded.
-        CLI_SEND_LOADED => unsafe { go_to(client, FUNC_SEND) },
+        CLI_SEND_LOADED => go_to(client, FUNC_SEND),
         CLI_SEND_READY_END => {
-            unsafe { MysteryGiftLink_InitSend(link(client), MG_LINKID_READY_END, send, 0) };
-            unsafe { go_to(client, FUNC_SEND) };
+            {
+                MysteryGiftLink_InitSend(link(client), MG_LINKID_READY_END, send.rom(), 0)
+            };
+            {
+                go_to(client, FUNC_SEND)
+            };
         }
         CLI_SEND_STAT => {
-            let stat = unsafe { GetGameStat(parameter as u8) };
-            unsafe { init_send_word(client, MG_LINKID_GAME_STAT, stat) };
-            unsafe { go_to(client, FUNC_SEND) };
+            let stat = { GetGameStat(parameter as u8) };
+            {
+                init_send_word(client, MG_LINKID_GAME_STAT, stat)
+            };
+            {
+                go_to(client, FUNC_SEND)
+            };
         }
         CLI_COPY_RECV_IF_N => {
             if param == 0 {
-                unsafe { copy_recv_script(client) };
+                {
+                    copy_recv_script(client)
+                };
             }
         }
         CLI_COPY_RECV_IF => {
             if param == 1 {
-                unsafe { copy_recv_script(client) };
+                {
+                    copy_recv_script(client)
+                };
             }
         }
-        CLI_COPY_RECV => unsafe { copy_recv_script(client) },
+        CLI_COPY_RECV => copy_recv_script(client),
         CLI_YES_NO | CLI_PRINT_MSG | CLI_COPY_MSG => {
-            unsafe { copy(recv, buffer(client, C_MSG), CLIENT_MAX_MSG_SIZE) };
-            unsafe { go_to(client, FUNC_WAIT) };
+            {
+                copy(recv.rom(), buffer(client, C_MSG), CLIENT_MAX_MSG_SIZE)
+            };
+            {
+                go_to(client, FUNC_WAIT)
+            };
             return match instr {
                 CLI_YES_NO => CLI_RET_YES_NO,
                 CLI_PRINT_MSG => CLI_RET_PRINT_MSG,
@@ -314,69 +399,89 @@ unsafe fn client_run(client: *mut u8) -> u32 {
             };
         }
         CLI_ASK_TOSS => {
-            unsafe { go_to(client, FUNC_WAIT) };
+            {
+                go_to(client, FUNC_WAIT)
+            };
             return CLI_RET_ASK_TOSS;
         }
         CLI_LOAD_GAME_DATA => {
-            unsafe { MysteryGift_LoadLinkGameData(send, field(client, C_IS_WONDER_NEWS)) };
-            unsafe {
+            {
+                MysteryGift_LoadLinkGameData(send, field(client, C_IS_WONDER_NEWS))
+            };
+            {
                 MysteryGiftLink_InitSend(
                     link(client),
                     MG_LINKID_GAME_DATA,
-                    send,
+                    send.rom(),
                     LINK_GAME_DATA_SIZE,
                 )
             };
         }
         // param was set by the toss prompt.
-        CLI_LOAD_TOSS_RESPONSE => unsafe { init_send_word(client, MG_LINKID_RESPONSE, param) },
+        CLI_LOAD_TOSS_RESPONSE => init_send_word(client, MG_LINKID_RESPONSE, param),
         CLI_SAVE_CARD => {
-            unsafe { SaveWonderCard(recv) };
+            {
+                SaveWonderCard(recv.rom())
+            };
         }
         CLI_SAVE_NEWS => {
             // Answers FALSE when saved, TRUE when it was a duplicate or invalid.
-            if unsafe { IsWonderNewsSameAsSaved(recv) } == 0 {
-                unsafe { SaveWonderNews(recv) };
-                unsafe { init_send_word(client, MG_LINKID_RESPONSE, 0) };
+            if { IsWonderNewsSameAsSaved(recv.rom()) } == 0 {
+                {
+                    SaveWonderNews(recv.rom())
+                };
+                {
+                    init_send_word(client, MG_LINKID_RESPONSE, 0)
+                };
             } else {
-                unsafe { init_send_word(client, MG_LINKID_RESPONSE, 1) };
+                {
+                    init_send_word(client, MG_LINKID_RESPONSE, 1)
+                };
             }
         }
-        CLI_RUN_MEVENT_SCRIPT => unsafe { go_to(client, FUNC_RUN_MEVENT) },
+        CLI_RUN_MEVENT_SCRIPT => go_to(client, FUNC_RUN_MEVENT),
         CLI_SAVE_STAMP => {
-            unsafe { MysteryGift_TrySaveStamp(recv.cast()) };
-        }
-        CLI_SAVE_RAM_SCRIPT => unsafe { InitRamScript_NoObjectEvent(recv, RAM_SCRIPT_DATA_SIZE) },
-        CLI_RECV_EREADER_TRAINER => {
-            let save2 = unsafe {
-                (&raw const (*(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;)
-                    .cast_const())
-                .cast::<*mut u8>()
-                .cast_mut()))
-                    .read()
+            {
+                MysteryGift_TrySaveStamp(recv.rom().cast())
             };
-            unsafe {
+        }
+        CLI_SAVE_RAM_SCRIPT => InitRamScript_NoObjectEvent(recv, RAM_SCRIPT_DATA_SIZE),
+        CLI_RECV_EREADER_TRAINER => {
+            let save2 = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    (&raw const (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
+                        .cast::<crate::global::Link<u8>>()
+                        .cast_mut()))
+                        .read()
+                }
+            };
+            {
                 copy(
-                    recv,
+                    recv.rom(),
                     save2.add(SAVE2_EREADER_TRAINER),
                     EREADER_TRAINER_SIZE as u32,
                 )
             };
-            unsafe { ValidateEReaderTrainer() };
+            {
+                ValidateEReaderTrainer()
+            };
         }
         CLI_RUN_BUFFER_SCRIPT => {
-            unsafe {
+            {
                 copy(
-                    recv,
-                    (&raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
+                    recv.rom(),
+                    crate::global::Loan::to(
+                        crate::gl!(&@at crate::decompress::gDecompressionBuffer;),
+                    )
                     .cast::<u8>()
-                    .cast_mut()))
-                        .cast(),
+                    .cast(),
                     MG_LINK_BUFFER_SIZE,
                 )
             };
-            unsafe { go_to(client, FUNC_RUN_BUFFER) };
+            {
+                go_to(client, FUNC_RUN_BUFFER)
+            };
         }
         _ => {}
     }
@@ -384,51 +489,69 @@ unsafe fn client_run(client: *mut u8) -> u32 {
     CLI_RET_ACTIVE
 }
 
-unsafe fn call_func(client: *mut u8) -> u32 {
-    match unsafe { field(client, C_FUNC_ID) } {
+fn call_func(client: crate::global::Link<u8>) -> u32 {
+    match { field(client, C_FUNC_ID) } {
         FUNC_INIT => {
-            unsafe {
+            {
                 copy(
-                    &raw const (*(&raw const crate::data::mystery_gift_scripts::gMysteryGiftClientScript_Init).cast::<u8>()),
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::mystery_gift_scripts::gMysteryGiftClientScript_Init,
+                    )),
                     buffer(client, C_SCRIPT),
                     MG_LINK_BUFFER_SIZE,
                 )
             };
-            unsafe { set_field(client, C_CMDIDX, 0) };
-            unsafe { go_to(client, FUNC_RUN) };
+            {
+                set_field(client, C_CMDIDX, 0)
+            };
+            {
+                go_to(client, FUNC_RUN)
+            };
             CLI_RET_INIT
         }
         FUNC_DONE => CLI_RET_END,
         FUNC_RECV => {
-            if unsafe { MysteryGiftLink_Recv(link(client)) } != 0 {
-                unsafe { go_to(client, FUNC_RUN) };
+            if { MysteryGiftLink_Recv(link(client)) } != 0 {
+                {
+                    go_to(client, FUNC_RUN)
+                };
             }
             CLI_RET_ACTIVE
         }
         FUNC_SEND => {
-            if unsafe { MysteryGiftLink_Send(link(client)) } != 0 {
-                unsafe { go_to(client, FUNC_RUN) };
+            if { MysteryGiftLink_Send(link(client)) } != 0 {
+                {
+                    go_to(client, FUNC_RUN)
+                };
             }
             CLI_RET_ACTIVE
         }
-        FUNC_RUN => unsafe { client_run(client) },
+        FUNC_RUN => client_run(client),
         FUNC_WAIT => {
             // The UI advances funcState once the player has responded.
-            if unsafe { field(client, C_FUNC_STATE) } != 0 {
-                unsafe { go_to(client, FUNC_RUN) };
+            if { field(client, C_FUNC_STATE) } != 0 {
+                {
+                    go_to(client, FUNC_RUN)
+                };
             }
             CLI_RET_ACTIVE
         }
         FUNC_RUN_MEVENT => {
-            match unsafe { field(client, C_FUNC_STATE) } {
+            match { field(client, C_FUNC_STATE) } {
                 0 => {
-                    unsafe { InitMysteryEventScriptContext(buffer(client, C_RECV_BUFFER)) };
-                    unsafe { set_field(client, C_FUNC_STATE, 1) };
+                    {
+                        InitMysteryEventScriptContext(buffer(client, C_RECV_BUFFER))
+                    };
+                    {
+                        set_field(client, C_FUNC_STATE, 1)
+                    };
                 }
                 1 => {
-                    let status = unsafe { client.add(C_PARAM).cast::<u32>() };
-                    if unsafe { RunMysteryEventScriptContextCommand(status) } == 0 {
-                        unsafe { go_to(client, FUNC_RUN) };
+                    let status = { client.add(C_PARAM).cast::<u32>() };
+                    if { RunMysteryEventScriptContextCommand(status) } == 0 {
+                        {
+                            go_to(client, FUNC_RUN)
+                        };
                     }
                 }
                 _ => {}
@@ -438,30 +561,43 @@ unsafe fn call_func(client: *mut u8) -> u32 {
         FUNC_RUN_BUFFER => {
             // Executes code the server sent. This is how the original works:
             // the received buffer is jumped into as a Thumb function.
-            type BufferScript = unsafe fn(*mut u32, *mut u8, *mut u8) -> u32;
+            type BufferScript = fn(
+                crate::global::Link<u32>,
+                crate::global::Link<u8>,
+                crate::global::Link<u8>,
+            ) -> u32;
             let entry =
-                (&raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                    .cast_const())
-                .cast::<u8>()
-                .cast_mut())) as usize;
-            let func: BufferScript = unsafe { core::mem::transmute::<usize, BufferScript>(entry) };
-            let status = unsafe { client.add(C_PARAM).cast::<u32>() };
-            let save1 = unsafe {
-                (&raw const (*(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;)
-                    .cast_const())
-                .cast::<*mut u8>()
-                .cast_mut()))
-                    .read()
+                crate::global::Loan::to(crate::gl!(&@at crate::decompress::gDecompressionBuffer;))
+                    .addr();
+            let func: BufferScript = {
+                unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<usize, BufferScript>(entry)
+                }
             };
-            let save2 = unsafe {
-                (&raw const (*(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;)
-                    .cast_const())
-                .cast::<*mut u8>()
-                .cast_mut()))
-                    .read()
+            let status = { client.add(C_PARAM).cast::<u32>() };
+            let save1 = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    (&raw const (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
+                        .cast::<crate::global::Link<u8>>()
+                        .cast_mut()))
+                        .read()
+                }
             };
-            if unsafe { func(status, save2, save1) } == 1 {
-                unsafe { go_to(client, FUNC_RUN) };
+            let save2 = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    (&raw const (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
+                        .cast::<crate::global::Link<u8>>()
+                        .cast_mut()))
+                        .read()
+                }
+            };
+            if { func(status, save2, save1) } == 1 {
+                {
+                    go_to(client, FUNC_RUN)
+                };
             }
             CLI_RET_ACTIVE
         }

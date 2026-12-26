@@ -16,6 +16,7 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gGameVersion;
 use crate::agb_main::gMain;
 use crate::battle_main::{CB2_InitBattle, gBattleOutcome, gBattleTypeFlags};
@@ -28,6 +29,8 @@ use crate::battle_tower::{FillFrontierTrainerParty, FillFrontierTrainersParties}
 use crate::battle_transition::{
     BattleTransition_Start, BattleTransition_StartOnField, IsBattleTransitionDone,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -51,7 +54,6 @@ use crate::field_weather_effect::GetSavedWeather;
 use crate::fieldmap::{MapGridGetMetatileBehaviorAt, gMapHeader};
 use crate::fldeff_misc::FldEffPoison_IsActive;
 use crate::gym_leader_rematch::UpdateGymLeaderRematch;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::metatile_behavior::{
     MetatileBehavior_GetBridgeType, MetatileBehavior_IsBridgeOverWater,
     MetatileBehavior_IsDeepOrOceanWater, MetatileBehavior_IsIndoorEncounter,
@@ -98,13 +100,11 @@ use crate::window::FreeAllWindowBuffers;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 // The C's names for task and sprite data slots.
 const tTransition: usize = 1;
@@ -114,9 +114,12 @@ const tTransition: usize = 1;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TrainerBattleParameter {
-    pub varPtr: *mut core::ffi::c_void,
+    pub varPtr: crate::global::Link<u8>,
     pub ptrType: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerBattleParameter {}
 
 unsafe impl Sync for TrainerBattleParameter {}
 
@@ -184,32 +187,32 @@ pub static gPartnerTrainerId: crate::global::Global<u16> = crate::global::Global
 pub(crate) static sTrainerObjectEventLocalId: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerAIntroSpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerAIntroSpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerBIntroSpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerBIntroSpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerADefeatSpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerADefeatSpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerBDefeatSpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerBDefeatSpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerVictorySpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerVictorySpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerCannotBattleSpeech: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerCannotBattleSpeech: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerBattleEndScript: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerBattleEndScript: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerABattleScriptRetAddr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerABattleScriptRetAddr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTrainerBBattleScriptRetAddr: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTrainerBBattleScriptRetAddr: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sShouldCheckTrainerBScript: crate::global::Global<u8> =
     crate::global::Global::new(0);
@@ -219,21 +222,13 @@ pub(crate) static sNoOfPossibleTrainerRetScripts: crate::global::Global<u8> =
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub(crate) unsafe fn Task_BattleStart(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_BattleStart(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             if FldEffPoison_IsActive() == 0 {
@@ -252,22 +247,22 @@ pub(crate) unsafe fn Task_BattleStart(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn CreateBattleStartTask(transition: u8, song: u16) {
+fn CreateBattleStartTask(transition: u8, song: u16) {
     let taskId: u8 = CreateTask(Some(Task_BattleStart), 1);
     task_set(taskId, tTransition, transition as i16);
     PlayMapChosenOrBattleBGM(song);
 }
-pub unsafe fn BattleSetup_StartWildBattle() {
+pub fn BattleSetup_StartWildBattle() {
     if GetSafariZoneFlag() != 0 {
         DoSafariBattle();
     } else {
         DoStandardWildBattle();
     }
 }
-pub unsafe fn BattleSetup_StartBattlePikeWildBattle() {
+pub fn BattleSetup_StartBattlePikeWildBattle() {
     DoBattlePikeWildBattle();
 }
-unsafe fn DoStandardWildBattle() {
+fn DoStandardWildBattle() {
     LockPlayerFieldControls();
     FreezeObjectEvents();
     StopPlayerAvatar();
@@ -283,7 +278,7 @@ unsafe fn DoStandardWildBattle() {
     IncrementDailyWildBattles();
     TryUpdateGymLeaderRematchFromWild();
 }
-pub unsafe fn BattleSetup_StartRoamerBattle() {
+pub fn BattleSetup_StartRoamerBattle() {
     LockPlayerFieldControls();
     FreezeObjectEvents();
     StopPlayerAvatar();
@@ -295,7 +290,7 @@ pub unsafe fn BattleSetup_StartRoamerBattle() {
     IncrementDailyWildBattles();
     TryUpdateGymLeaderRematchFromWild();
 }
-unsafe fn DoSafariBattle() {
+fn DoSafariBattle() {
     LockPlayerFieldControls();
     FreezeObjectEvents();
     StopPlayerAvatar();
@@ -303,7 +298,7 @@ unsafe fn DoSafariBattle() {
     gBattleTypeFlags.set(BATTLE_TYPE_SAFARI);
     CreateBattleStartTask(GetWildBattleTransition(), 0);
 }
-unsafe fn DoBattlePikeWildBattle() {
+fn DoBattlePikeWildBattle() {
     LockPlayerFieldControls();
     FreezeObjectEvents();
     StopPlayerAvatar();
@@ -315,13 +310,13 @@ unsafe fn DoBattlePikeWildBattle() {
     IncrementDailyWildBattles();
     TryUpdateGymLeaderRematchFromWild();
 }
-unsafe fn DoTrainerBattle() {
+fn DoTrainerBattle() {
     CreateBattleStartTask(GetTrainerBattleTransition(), 0);
     IncrementGameStat(GAME_STAT_TOTAL_BATTLES);
     IncrementGameStat(GAME_STAT_TRAINER_BATTLES);
     TryUpdateGymLeaderRematchFromTrainer();
 }
-unsafe fn DoBattlePyramidTrainerHillBattle() {
+fn DoBattlePyramidTrainerHillBattle() {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         CreateBattleStartTask(GetSpecialBattleTransition(B_TRANSITION_GROUP_B_PYRAMID), 0);
     } else {
@@ -335,14 +330,14 @@ unsafe fn DoBattlePyramidTrainerHillBattle() {
     TryUpdateGymLeaderRematchFromTrainer();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StartWallyTutorialBattle() {
-    CreateMaleMon(crate::gl!(&raw gEnemyParty[0]), SPECIES_RALTS, 5);
+pub fn StartWallyTutorialBattle() {
+    CreateMaleMon(crate::gl!(&gEnemyParty[0]), SPECIES_RALTS, 5);
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
     gBattleTypeFlags.set(BATTLE_TYPE_WALLY_TUTORIAL);
     CreateBattleStartTask(B_TRANSITION_SLICE, 0);
 }
-pub unsafe fn BattleSetup_StartScriptedWildBattle() {
+pub fn BattleSetup_StartScriptedWildBattle() {
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_EndScriptedWildBattle));
     gBattleTypeFlags.set(0);
@@ -353,7 +348,7 @@ pub unsafe fn BattleSetup_StartScriptedWildBattle() {
     TryUpdateGymLeaderRematchFromWild();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BattleSetup_StartLatiBattle() {
+pub fn BattleSetup_StartLatiBattle() {
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_EndScriptedWildBattle));
     gBattleTypeFlags.set(BATTLE_TYPE_LEGENDARY);
@@ -364,14 +359,14 @@ pub unsafe fn BattleSetup_StartLatiBattle() {
     TryUpdateGymLeaderRematchFromWild();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BattleSetup_StartLegendaryBattle() {
+pub fn BattleSetup_StartLegendaryBattle() {
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_EndScriptedWildBattle));
     gBattleTypeFlags.set(BATTLE_TYPE_LEGENDARY);
     match GetMonData3(
-        crate::gl!(&raw gEnemyParty[0]),
+        crate::gl!(&gEnemyParty[0]),
         MON_DATA_SPECIES,
-        null_mut(),
+        crate::global::Link::NULL,
     ) {
         SPECIES_KYOGRE => {
             gBattleTypeFlags.set(gBattleTypeFlags.get() | (BATTLE_TYPE_KYOGRE));
@@ -401,7 +396,7 @@ pub unsafe fn BattleSetup_StartLegendaryBattle() {
     TryUpdateGymLeaderRematchFromWild();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StartGroudonKyogreBattle() {
+pub fn StartGroudonKyogreBattle() {
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_EndScriptedWildBattle));
     gBattleTypeFlags.set(12288);
@@ -416,12 +411,12 @@ pub unsafe fn StartGroudonKyogreBattle() {
     TryUpdateGymLeaderRematchFromWild();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StartRegiBattle() {
+pub fn StartRegiBattle() {
     let mut transitionId: u8 = 0;
     LockPlayerFieldControls();
     crate::gl!(gMain.savedCallback = Some(CB2_EndScriptedWildBattle));
     gBattleTypeFlags.set(24576);
-    let species: u16 = GetMonData2(crate::gl!(&raw gEnemyParty[0]), MON_DATA_SPECIES) as u16;
+    let species: u16 = GetMonData2(crate::gl!(&gEnemyParty[0]), MON_DATA_SPECIES) as u16;
     match species {
         SPECIES_REGIROCK => {
             transitionId = B_TRANSITION_REGIROCK;
@@ -442,14 +437,14 @@ pub unsafe fn StartRegiBattle() {
     IncrementDailyWildBattles();
     TryUpdateGymLeaderRematchFromWild();
 }
-pub(crate) unsafe fn CB2_EndWildBattle() {
+pub(crate) fn CB2_EndWildBattle() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                BG_PLTT as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(BG_PLTT as usize).cast(),
                 0x1000100,
             );
         }
@@ -465,14 +460,14 @@ pub(crate) unsafe fn CB2_EndWildBattle() {
         crate::gl!(gFieldCallback = Some(FieldCB_ReturnToFieldNoScriptCheckMusic));
     }
 }
-pub(crate) unsafe fn CB2_EndScriptedWildBattle() {
+pub(crate) fn CB2_EndScriptedWildBattle() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                BG_PLTT as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(BG_PLTT as usize).cast(),
                 0x1000100,
             );
         }
@@ -488,10 +483,13 @@ pub(crate) unsafe fn CB2_EndScriptedWildBattle() {
         SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
     }
 }
-pub unsafe fn BattleSetup_GetEnvironmentId() -> u8 {
+pub fn BattleSetup_GetEnvironmentId() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let tileBehavior: u16 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16;
     if MetatileBehavior_IsTallGrass(tileBehavior as u8) != 0 {
         return BATTLE_ENVIRONMENT_GRASS;
@@ -544,8 +542,8 @@ pub unsafe fn BattleSetup_GetEnvironmentId() -> u8 {
             return BATTLE_ENVIRONMENT_WATER;
         }
     }
-    if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 0
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 28
+    if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 0
+        && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 28
     {
         return BATTLE_ENVIRONMENT_SAND;
     }
@@ -554,10 +552,13 @@ pub unsafe fn BattleSetup_GetEnvironmentId() -> u8 {
     }
     BATTLE_ENVIRONMENT_PLAIN
 }
-unsafe fn GetBattleTransitionTypeByMap() -> u8 {
+fn GetBattleTransitionTypeByMap() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let tileBehavior: u16 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16;
     if GetFlashLevel() != 0 {
         return TRANSITION_TYPE_FLASH;
@@ -581,15 +582,15 @@ unsafe fn GetBattleTransitionTypeByMap() -> u8 {
         0
     }
 }
-unsafe fn GetSumOfPlayerPartyLevel(mut numMons: u8) -> u16 {
+fn GetSumOfPlayerPartyLevel(mut numMons: u8) -> u16 {
     let mut sum: u8 = 0;
     for i in 0..PARTY_SIZE {
-        let species: u32 = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
+        let species: u32 = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
         if species != SPECIES_EGG
             && species != 0
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_HP) != 0
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_HP) != 0
         {
-            sum += GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_LEVEL) as u8;
+            sum += GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_LEVEL) as u8;
             if ({
                 numMons -= 1;
                 numMons
@@ -601,28 +602,32 @@ unsafe fn GetSumOfPlayerPartyLevel(mut numMons: u8) -> u16 {
     }
     sum as u16
 }
-unsafe fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
+fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
     let mut i: u8 = 0;
     let mut count: u32 = numMons as u32;
-    if ((*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())[opponentId]
+    if ((*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))[opponentId]
         .partySize as u32)
         < count
     {
-        count = (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        count = (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [opponentId]
             .partySize as u32;
     }
     let mut sum: u8 = 0;
-    match (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    match (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [opponentId]
         .partyFlags
     {
         0 => {
-            let mut party: *mut TrainerMonNoItemDefaultMoves = null_mut();
-            party = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[opponentId]
-                .party
-                .NoItemDefaultMoves;
+            let mut party: crate::global::Loan<'_, TrainerMonNoItemDefaultMoves> =
+                crate::global::Link::NULL;
+            party = {
+                /* SAFETY: the game is the only user, as in C. */
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [opponentId]
+                    .party
+                    .NoItemDefaultMoves()
+            };
             i = 0;
             while (i as u32) < count {
                 sum += (*party.at(i)).lvl;
@@ -630,11 +635,15 @@ unsafe fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
             }
         }
         F_TRAINER_PARTY_CUSTOM_MOVESET => {
-            let mut party: *mut TrainerMonNoItemCustomMoves = null_mut();
-            party = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[opponentId]
-                .party
-                .NoItemCustomMoves;
+            let mut party: crate::global::Loan<'_, TrainerMonNoItemCustomMoves> =
+                crate::global::Link::NULL;
+            party = {
+                /* SAFETY: the game is the only user, as in C. */
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [opponentId]
+                    .party
+                    .NoItemCustomMoves()
+            };
             i = 0;
             while (i as u32) < count {
                 sum += (*party.at(i)).lvl;
@@ -642,11 +651,15 @@ unsafe fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
             }
         }
         F_TRAINER_PARTY_HELD_ITEM => {
-            let mut party: *mut TrainerMonItemDefaultMoves = null_mut();
-            party = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[opponentId]
-                .party
-                .ItemDefaultMoves;
+            let mut party: crate::global::Loan<'_, TrainerMonItemDefaultMoves> =
+                crate::global::Link::NULL;
+            party = {
+                /* SAFETY: the game is the only user, as in C. */
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [opponentId]
+                    .party
+                    .ItemDefaultMoves()
+            };
             i = 0;
             while (i as u32) < count {
                 sum += (*party.at(i)).lvl;
@@ -654,11 +667,15 @@ unsafe fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
             }
         }
         3 => {
-            let mut party: *mut TrainerMonItemCustomMoves = null_mut();
-            party = (*(&raw const crate::data::data_tables::gTrainers)
-                .cast::<CArray<Trainer, 0>>())[opponentId]
-                .party
-                .ItemCustomMoves;
+            let mut party: crate::global::Loan<'_, TrainerMonItemCustomMoves> =
+                crate::global::Link::NULL;
+            party = {
+                /* SAFETY: the game is the only user, as in C. */
+                (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+                    [opponentId]
+                    .party
+                    .ItemCustomMoves()
+            };
             i = 0;
             while (i as u32) < count {
                 sum += (*party.at(i)).lvl;
@@ -669,9 +686,9 @@ unsafe fn GetSumOfEnemyPartyLevel(opponentId: u16, numMons: u8) -> u8 {
     }
     sum
 }
-unsafe fn GetWildBattleTransition() -> u8 {
+fn GetWildBattleTransition() -> u8 {
     let transitionType: u8 = GetBattleTransitionTypeByMap();
-    let enemyLevel: u8 = GetMonData2(crate::gl!(&raw gEnemyParty[0]), MON_DATA_LEVEL) as u8;
+    let enemyLevel: u8 = GetMonData2(crate::gl!(&gEnemyParty[0]), MON_DATA_LEVEL) as u8;
     let playerLevel: u8 = GetSumOfPlayerPartyLevel(1) as u8;
     if enemyLevel < playerLevel {
         if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
@@ -691,12 +708,12 @@ unsafe fn GetWildBattleTransition() -> u8 {
         0
     }
 }
-unsafe fn GetTrainerBattleTransition() -> u8 {
+fn GetTrainerBattleTransition() -> u8 {
     let mut minPartyCount: u8 = 0;
     if gTrainerBattleOpponent_A.get() == TRAINER_SECRET_BASE {
         return B_TRANSITION_CHAMPION;
     }
-    if (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    if (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [gTrainerBattleOpponent_A.get()]
     .trainerClass
         == TRAINER_CLASS_ELITE_FOUR
@@ -715,44 +732,44 @@ unsafe fn GetTrainerBattleTransition() -> u8 {
         }
         return B_TRANSITION_CHAMPION;
     }
-    if (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    if (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [gTrainerBattleOpponent_A.get()]
     .trainerClass
         == TRAINER_CLASS_CHAMPION
     {
         return B_TRANSITION_CHAMPION;
     }
-    if (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    if (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [gTrainerBattleOpponent_A.get()]
     .trainerClass
         == TRAINER_CLASS_TEAM_MAGMA
-        || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [gTrainerBattleOpponent_A.get()]
         .trainerClass
             == TRAINER_CLASS_MAGMA_LEADER
-        || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [gTrainerBattleOpponent_A.get()]
         .trainerClass
             == TRAINER_CLASS_MAGMA_ADMIN
     {
         return B_TRANSITION_MAGMA;
     }
-    if (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    if (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [gTrainerBattleOpponent_A.get()]
     .trainerClass
         == TRAINER_CLASS_TEAM_AQUA
-        || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [gTrainerBattleOpponent_A.get()]
         .trainerClass
             == TRAINER_CLASS_AQUA_LEADER
-        || (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+        || (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
             [gTrainerBattleOpponent_A.get()]
         .trainerClass
             == TRAINER_CLASS_AQUA_ADMIN
     {
         return B_TRANSITION_AQUA;
     }
-    if (*(&raw const crate::data::data_tables::gTrainers).cast::<CArray<Trainer, 0>>())
+    if (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
         [gTrainerBattleOpponent_A.get()]
     .doubleBattle
         == TRUE
@@ -774,8 +791,8 @@ unsafe fn GetTrainerBattleTransition() -> u8 {
         0
     }
 }
-pub unsafe fn GetSpecialBattleTransition(id: i32) -> u8 {
-    let enemyLevel: u8 = GetMonData2(crate::gl!(&raw gEnemyParty[0]), MON_DATA_LEVEL) as u8;
+pub fn GetSpecialBattleTransition(id: i32) -> u8 {
+    let enemyLevel: u8 = GetMonData2(crate::gl!(&gEnemyParty[0]), MON_DATA_LEVEL) as u8;
     let playerLevel: u8 = GetSumOfPlayerPartyLevel(1) as u8;
     if enemyLevel < playerLevel {
         match id {
@@ -814,33 +831,33 @@ pub unsafe fn GetSpecialBattleTransition(id: i32) -> u8 {
             return sBattleTransitionTable_BattleFrontier[Random() % 12];
         }
     }
-    let var: u16 = (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds
-        [(*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as i32 * 2]
-        + (*crate::gl!(gSaveBlock2Ptr)).frontier.trainerIds
-            [(*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum as i32 * 2 + 1];
+    let var: u16 = crate::gl!(
+        (crate::save_blocks::save2()).frontier.trainerIds
+            [crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum) as i32 * 2]
+    ) + crate::gl!(
+        (crate::save_blocks::save2()).frontier.trainerIds[crate::gl!(
+            (crate::save_blocks::save2()).frontier.curChallengeBattleNum
+        ) as i32
+            * 2
+            + 1]
+    );
     sBattleTransitionTable_BattleFrontier[var % 12]
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ChooseStarter() {
+pub fn ChooseStarter() {
     SetMainCallback2(Some(CB2_ChooseStarter));
     crate::gl!(gMain.savedCallback = Some(CB2_GiveStarter));
 }
-pub(crate) unsafe fn CB2_GiveStarter() {
-    *GetVarPointer(VAR_STARTER_MON) = *(&raw const crate::ffi::gSpecialVar_Result)
-        .cast::<u16>()
-        .cast_mut();
-    let starterMon: u16 = GetStarterPokemon(
-        *(&raw const crate::ffi::gSpecialVar_Result)
-            .cast::<u16>()
-            .cast_mut(),
-    );
+pub(crate) fn CB2_GiveStarter() {
+    *GetVarPointer(VAR_STARTER_MON) = crate::ffi::gSpecialVar_Result.get();
+    let starterMon: u16 = GetStarterPokemon(crate::ffi::gSpecialVar_Result.get());
     ScriptGiveMon(starterMon, 5, ITEM_NONE, 0, 0, 0);
     ResetTasks();
     PlayBattleBGM();
     SetMainCallback2(Some(CB2_StartFirstBattle));
     BattleTransition_Start(B_TRANSITION_BLUR);
 }
-pub(crate) unsafe fn CB2_StartFirstBattle() {
+pub(crate) fn CB2_StartFirstBattle() {
     UpdatePaletteFade();
     RunTasks();
     if IsBattleTransitionDone() == TRUE {
@@ -856,33 +873,33 @@ pub(crate) unsafe fn CB2_StartFirstBattle() {
         TryUpdateGymLeaderRematchFromWild();
     }
 }
-pub(crate) unsafe fn CB2_EndFirstBattle() {
+pub(crate) fn CB2_EndFirstBattle() {
     Overworld_ClearSavedMusic();
     SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
 }
-unsafe fn TryUpdateGymLeaderRematchFromWild() {
+fn TryUpdateGymLeaderRematchFromWild() {
     if GetGameStat(GAME_STAT_WILD_BATTLES) % 60 == 0 {
         UpdateGymLeaderRematch();
     }
 }
-unsafe fn TryUpdateGymLeaderRematchFromTrainer() {
+fn TryUpdateGymLeaderRematchFromTrainer() {
     if GetGameStat(GAME_STAT_TRAINER_BATTLES) % 20 == 0 {
         UpdateGymLeaderRematch();
     }
 }
-unsafe fn TrainerBattleLoadArg32(ptr: *mut u8) -> u32 {
+fn TrainerBattleLoadArg32(ptr: crate::global::Loan<'_, u8>) -> u32 {
     *ptr as u32 | (*ptr.at(1) as u32) << 8 | (*ptr.at(2) as u32) << 16 | (*ptr.at(3) as u32) << 24
 }
-unsafe fn TrainerBattleLoadArg16(ptr: *mut u8) -> u16 {
+fn TrainerBattleLoadArg16(ptr: crate::global::Loan<'_, u8>) -> u16 {
     *ptr as u16 | (*ptr.at(1) as u16) << 8
 }
-unsafe fn TrainerBattleLoadArg8(ptr: *mut u8) -> u8 {
+fn TrainerBattleLoadArg8(ptr: crate::global::Loan<'_, u8>) -> u8 {
     *ptr
 }
-unsafe fn GetTrainerAFlag() -> u16 {
+fn GetTrainerAFlag() -> u16 {
     TRAINER_FLAGS_START + gTrainerBattleOpponent_A.get()
 }
-unsafe fn GetTrainerBFlag() -> u16 {
+fn GetTrainerBFlag() -> u16 {
     TRAINER_FLAGS_START + gTrainerBattleOpponent_B.get()
 }
 fn IsPlayerDefeated(battleOutcome: u32) -> u32 {
@@ -909,32 +926,35 @@ pub fn ResetTrainerOpponentIds() {
 fn InitTrainerBattleVariables() {
     sTrainerBattleMode.set(0);
     if gApproachingTrainerId.get() == 0 {
-        crate::gl!(sTrainerAIntroSpeech = null_mut());
-        crate::gl!(sTrainerADefeatSpeech = null_mut());
-        crate::gl!(sTrainerABattleScriptRetAddr = null_mut());
+        crate::gl!(sTrainerAIntroSpeech = crate::global::Link::NULL);
+        crate::gl!(sTrainerADefeatSpeech = crate::global::Link::NULL);
+        crate::gl!(sTrainerABattleScriptRetAddr = crate::global::Link::NULL);
     } else {
-        crate::gl!(sTrainerBIntroSpeech = null_mut());
-        crate::gl!(sTrainerBDefeatSpeech = null_mut());
-        crate::gl!(sTrainerBBattleScriptRetAddr = null_mut());
+        crate::gl!(sTrainerBIntroSpeech = crate::global::Link::NULL);
+        crate::gl!(sTrainerBDefeatSpeech = crate::global::Link::NULL);
+        crate::gl!(sTrainerBBattleScriptRetAddr = crate::global::Link::NULL);
     }
     sTrainerObjectEventLocalId.set(0);
-    crate::gl!(sTrainerVictorySpeech = null_mut());
-    crate::gl!(sTrainerCannotBattleSpeech = null_mut());
-    crate::gl!(sTrainerBattleEndScript = null_mut());
+    crate::gl!(sTrainerVictorySpeech = crate::global::Link::NULL);
+    crate::gl!(sTrainerCannotBattleSpeech = crate::global::Link::NULL);
+    crate::gl!(sTrainerBattleEndScript = crate::global::Link::NULL);
 }
-unsafe fn SetU8(ptr: *mut c_void, value: u8) {
-    *(ptr as *mut u8) = value;
+fn SetU8(ptr: crate::global::Loan<'_, u8>, value: u8) {
+    *ptr.cast::<u8>() = value;
 }
-unsafe fn SetU16(ptr: *mut c_void, value: u16) {
-    *(ptr as *mut u16) = value;
+fn SetU16(ptr: crate::global::Loan<'_, u8>, value: u16) {
+    *ptr.cast::<u16>() = value;
 }
-unsafe fn SetU32(ptr: *mut c_void, value: u32) {
-    *(ptr as *mut u32) = value;
+fn SetU32(ptr: crate::global::Loan<'_, u8>, value: u32) {
+    *ptr.cast::<u32>() = value;
 }
-unsafe fn SetPtr(ptr: *mut c_void, value: *mut c_void) {
-    *(ptr as *mut *mut c_void) = value;
+fn SetPtr(ptr: crate::global::Link<u8>, value: crate::global::Link<u8>) {
+    *ptr.cast::<crate::global::Link<u8>>() = value;
 }
-unsafe fn TrainerBattleLoadArgs(mut specs: *mut TrainerBattleParameter, mut data: *mut u8) {
+fn TrainerBattleLoadArgs(
+    mut specs: crate::global::Link<TrainerBattleParameter>,
+    mut data: crate::global::Link<u8>,
+) {
     loop {
         match (*specs).ptrType {
             TRAINER_PARAM_LOAD_VAL_8BIT => {
@@ -959,7 +979,7 @@ unsafe fn TrainerBattleLoadArgs(mut specs: *mut TrainerBattleParameter, mut data
                 SetU32((*specs).varPtr, 0);
             }
             TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR => {
-                SetPtr((*specs).varPtr, data as *mut c_void);
+                SetPtr((*specs).varPtr, data.cast());
                 return;
             }
             _ => {}
@@ -967,169 +987,172 @@ unsafe fn TrainerBattleLoadArgs(mut specs: *mut TrainerBattleParameter, mut data
         specs = specs.at(1);
     }
 }
-pub unsafe fn SetMapVarsToTrainer() {
+pub fn SetMapVarsToTrainer() {
     if sTrainerObjectEventLocalId.get() != LOCALID_NONE as u16 {
-        gSpecialVar_LastTalked = sTrainerObjectEventLocalId.get();
+        gSpecialVar_LastTalked.set(sTrainerObjectEventLocalId.get());
         crate::gl!(
             gSelectedObjectEvent = GetObjectEventIdByLocalIdAndMap(
                 sTrainerObjectEventLocalId.get() as u8,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u8,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u8,
+                crate::gl!((crate::save_blocks::save1()).location.mapNum) as u8,
+                crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u8,
             )
         );
     }
 }
-pub unsafe fn BattleSetup_ConfigureTrainerBattle(data: *mut u8) -> *mut u8 {
+pub fn BattleSetup_ConfigureTrainerBattle(
+    data: crate::global::Link<u8>,
+) -> crate::global::Link<u8> {
     InitTrainerBattleVariables();
     sTrainerBattleMode.set(TrainerBattleLoadArg8(data) as u16);
     match sTrainerBattleMode.get() {
         TRAINER_BATTLE_SINGLE_NO_INTRO_TEXT => {
-            TrainerBattleLoadArgs(sOrdinaryNoIntroBattleParams.as_ptr().cast_mut(), data);
-            return (*crate::asmdata::EventScript_DoNoIntroTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            TrainerBattleLoadArgs(
+                crate::global::Link::first(&sOrdinaryNoIntroBattleParams),
+                data,
+            );
+            return crate::label!(EventScript_DoNoIntroTrainerBattle).link();
         }
         TRAINER_BATTLE_DOUBLE => {
-            TrainerBattleLoadArgs(sDoubleBattleParams.as_ptr().cast_mut(), data);
+            TrainerBattleLoadArgs(crate::global::Link::first(&sDoubleBattleParams), data);
             SetMapVarsToTrainer();
-            return (*crate::asmdata::EventScript_TryDoDoubleTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoDoubleTrainerBattle).link();
         }
         TRAINER_BATTLE_CONTINUE_SCRIPT => {
             if gApproachingTrainerId.get() == 0 {
-                TrainerBattleLoadArgs(sContinueScriptBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(
+                    crate::global::Link::first(&sContinueScriptBattleParams),
+                    data,
+                );
                 SetMapVarsToTrainer();
             } else {
                 TrainerBattleLoadArgs(
-                    sTrainerBContinueScriptBattleParams.as_ptr().cast_mut(),
+                    crate::global::Link::first(&sTrainerBContinueScriptBattleParams),
                     data,
                 );
             }
-            return (*crate::asmdata::EventScript_TryDoNormalTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoNormalTrainerBattle).link();
         }
         TRAINER_BATTLE_CONTINUE_SCRIPT_NO_MUSIC => {
-            TrainerBattleLoadArgs(sContinueScriptBattleParams.as_ptr().cast_mut(), data);
+            TrainerBattleLoadArgs(
+                crate::global::Link::first(&sContinueScriptBattleParams),
+                data,
+            );
             SetMapVarsToTrainer();
-            return (*crate::asmdata::EventScript_TryDoNormalTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoNormalTrainerBattle).link();
         }
         TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE | TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE_NO_MUSIC => {
-            TrainerBattleLoadArgs(sContinueScriptDoubleBattleParams.as_ptr().cast_mut(), data);
+            TrainerBattleLoadArgs(
+                crate::global::Link::first(&sContinueScriptDoubleBattleParams),
+                data,
+            );
             SetMapVarsToTrainer();
-            return (*crate::asmdata::EventScript_TryDoDoubleTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoDoubleTrainerBattle).link();
         }
         TRAINER_BATTLE_REMATCH_DOUBLE => {
-            TrainerBattleLoadArgs(sDoubleBattleParams.as_ptr().cast_mut(), data);
+            TrainerBattleLoadArgs(crate::global::Link::first(&sDoubleBattleParams), data);
             SetMapVarsToTrainer();
             gTrainerBattleOpponent_A.set(GetRematchTrainerId(gTrainerBattleOpponent_A.get()));
-            return (*crate::asmdata::EventScript_TryDoDoubleRematchBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoDoubleRematchBattle).link();
         }
         TRAINER_BATTLE_REMATCH => {
-            TrainerBattleLoadArgs(sOrdinaryBattleParams.as_ptr().cast_mut(), data);
+            TrainerBattleLoadArgs(crate::global::Link::first(&sOrdinaryBattleParams), data);
             SetMapVarsToTrainer();
             gTrainerBattleOpponent_A.set(GetRematchTrainerId(gTrainerBattleOpponent_A.get()));
-            return (*crate::asmdata::EventScript_TryDoRematchBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoRematchBattle).link();
         }
         TRAINER_BATTLE_PYRAMID => {
             if gApproachingTrainerId.get() == 0 {
-                TrainerBattleLoadArgs(sOrdinaryBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(crate::global::Link::first(&sOrdinaryBattleParams), data);
                 SetMapVarsToTrainer();
                 gTrainerBattleOpponent_A
-                    .set(LocalIdToPyramidTrainerId(gSpecialVar_LastTalked as u8));
+                    .set(LocalIdToPyramidTrainerId(gSpecialVar_LastTalked.get() as u8));
             } else {
-                TrainerBattleLoadArgs(sTrainerBOrdinaryBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(
+                    crate::global::Link::first(&sTrainerBOrdinaryBattleParams),
+                    data,
+                );
                 gTrainerBattleOpponent_B
-                    .set(LocalIdToPyramidTrainerId(gSpecialVar_LastTalked as u8));
+                    .set(LocalIdToPyramidTrainerId(gSpecialVar_LastTalked.get() as u8));
             }
-            return (*crate::asmdata::EventScript_TryDoNormalTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoNormalTrainerBattle).link();
         }
         TRAINER_BATTLE_SET_TRAINER_A => {
-            TrainerBattleLoadArgs(sOrdinaryBattleParams.as_ptr().cast_mut(), data);
-            return null_mut();
+            TrainerBattleLoadArgs(crate::global::Link::first(&sOrdinaryBattleParams), data);
+            return crate::global::Link::NULL;
         }
         TRAINER_BATTLE_SET_TRAINER_B => {
-            TrainerBattleLoadArgs(sTrainerBOrdinaryBattleParams.as_ptr().cast_mut(), data);
-            return null_mut();
+            TrainerBattleLoadArgs(
+                crate::global::Link::first(&sTrainerBOrdinaryBattleParams),
+                data,
+            );
+            return crate::global::Link::NULL;
         }
         TRAINER_BATTLE_HILL => {
             if gApproachingTrainerId.get() == 0 {
-                TrainerBattleLoadArgs(sOrdinaryBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(crate::global::Link::first(&sOrdinaryBattleParams), data);
                 SetMapVarsToTrainer();
-                gTrainerBattleOpponent_A.set(LocalIdToHillTrainerId(gSpecialVar_LastTalked as u8));
+                gTrainerBattleOpponent_A
+                    .set(LocalIdToHillTrainerId(gSpecialVar_LastTalked.get() as u8));
             } else {
-                TrainerBattleLoadArgs(sTrainerBOrdinaryBattleParams.as_ptr().cast_mut(), data);
-                gTrainerBattleOpponent_B.set(LocalIdToHillTrainerId(gSpecialVar_LastTalked as u8));
+                TrainerBattleLoadArgs(
+                    crate::global::Link::first(&sTrainerBOrdinaryBattleParams),
+                    data,
+                );
+                gTrainerBattleOpponent_B
+                    .set(LocalIdToHillTrainerId(gSpecialVar_LastTalked.get() as u8));
             }
-            return (*crate::asmdata::EventScript_TryDoNormalTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoNormalTrainerBattle).link();
         }
         _ => {
             if gApproachingTrainerId.get() == 0 {
-                TrainerBattleLoadArgs(sOrdinaryBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(crate::global::Link::first(&sOrdinaryBattleParams), data);
                 SetMapVarsToTrainer();
             } else {
-                TrainerBattleLoadArgs(sTrainerBOrdinaryBattleParams.as_ptr().cast_mut(), data);
+                TrainerBattleLoadArgs(
+                    crate::global::Link::first(&sTrainerBOrdinaryBattleParams),
+                    data,
+                );
             }
-            return (*crate::asmdata::EventScript_TryDoNormalTrainerBattle.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_TryDoNormalTrainerBattle).link();
         }
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn ConfigureAndSetUpOneTrainerBattle(trainerObjEventId: u8, trainerScript: *mut u8) {
+pub fn ConfigureAndSetUpOneTrainerBattle(
+    trainerObjEventId: u8,
+    trainerScript: crate::global::Link<u8>,
+) {
     crate::gl!(gSelectedObjectEvent = trainerObjEventId);
-    gSpecialVar_LastTalked = crate::gl!(gObjectEvents[trainerObjEventId].localId) as u16;
+    gSpecialVar_LastTalked.set(crate::gl!(gObjectEvents[trainerObjEventId].localId) as u16);
     BattleSetup_ConfigureTrainerBattle(trainerScript.at(1));
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_StartTrainerApproach.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(EventScript_StartTrainerApproach));
     LockPlayerFieldControls();
 }
-pub unsafe fn ConfigureTwoTrainersBattle(trainerObjEventId: u8, trainerScript: *mut u8) {
+pub fn ConfigureTwoTrainersBattle(trainerObjEventId: u8, trainerScript: crate::global::Link<u8>) {
     crate::gl!(gSelectedObjectEvent = trainerObjEventId);
-    gSpecialVar_LastTalked = crate::gl!(gObjectEvents[trainerObjEventId].localId) as u16;
+    gSpecialVar_LastTalked.set(crate::gl!(gObjectEvents[trainerObjEventId].localId) as u16);
     BattleSetup_ConfigureTrainerBattle(trainerScript.at(1));
 }
-pub unsafe fn SetUpTwoTrainersBattle() {
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_StartTrainerApproach.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+pub fn SetUpTwoTrainersBattle() {
+    ScriptContext_SetupScript(crate::label!(EventScript_StartTrainerApproach));
     LockPlayerFieldControls();
 }
-pub unsafe fn GetTrainerFlagFromScriptPointer(data: *mut u8) -> u32 {
+pub fn GetTrainerFlagFromScriptPointer(data: crate::global::Loan<'_, u8>) -> u32 {
     let flag: u32 = TrainerBattleLoadArg16(data.at(2)) as u32;
     FlagGet(TRAINER_FLAGS_START + flag as u16) as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetTrainerFacingDirection() {
-    let objectEvent: *mut ObjectEvent = {
+pub fn SetTrainerFacingDirection() {
+    let objectEvent: &crate::global::Global<ObjectEvent> = {
         let gl_s0 = crate::gl!(gSelectedObjectEvent);
-        crate::gl!(&raw gObjectEvents[gl_s0])
+        crate::gl!(&gObjectEvents[gl_s0])
     };
     SetTrainerMovementType(
         objectEvent,
-        GetTrainerFacingDirectionMovementType((*objectEvent).facingDirection() as u8),
+        GetTrainerFacingDirectionMovementType(crate::gl!(objectEvent.facingDirection()) as u8),
     );
 }
 #[unsafe(no_mangle)]
@@ -1137,7 +1160,7 @@ pub fn GetTrainerBattleMode() -> u8 {
     sTrainerBattleMode.get() as u8
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetTrainerFlag() -> u8 {
+pub fn GetTrainerFlag() -> u8 {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         return GetBattlePyramidTrainerFlag(crate::gl!(gSelectedObjectEvent));
     } else if InTrainerHill() != 0 {
@@ -1150,26 +1173,26 @@ pub unsafe fn GetTrainerFlag() -> u8 {
         0
     }
 }
-unsafe fn SetBattledTrainersFlags() {
+fn SetBattledTrainersFlags() {
     if gTrainerBattleOpponent_B.get() != 0 {
         FlagSet(GetTrainerBFlag());
     }
     FlagSet(GetTrainerAFlag());
 }
-unsafe fn SetBattledTrainerFlag() {
+fn SetBattledTrainerFlag() {
     FlagSet(GetTrainerAFlag());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HasTrainerBeenFought(trainerId: u16) -> u8 {
+pub fn HasTrainerBeenFought(trainerId: u16) -> u8 {
     FlagGet(TRAINER_FLAGS_START + trainerId)
 }
-pub unsafe fn SetTrainerFlag(trainerId: u16) {
+pub fn SetTrainerFlag(trainerId: u16) {
     FlagSet(TRAINER_FLAGS_START + trainerId);
 }
-pub unsafe fn ClearTrainerFlag(trainerId: u16) {
+pub fn ClearTrainerFlag(trainerId: u16) {
     FlagClear(TRAINER_FLAGS_START + trainerId);
 }
-pub unsafe fn BattleSetup_StartTrainerBattle() {
+pub fn BattleSetup_StartTrainerBattle() {
     if crate::gl!(gNoOfApproachingTrainers) == 2 {
         gBattleTypeFlags.set(32777);
     } else {
@@ -1180,14 +1203,14 @@ pub unsafe fn BattleSetup_StartTrainerBattle() {
         gBattleTypeFlags.set(gBattleTypeFlags.get() | (BATTLE_TYPE_PYRAMID));
         if crate::gl!(gNoOfApproachingTrainers) == 2 {
             FillFrontierTrainersParties(1);
-            ZeroMonData(crate::gl!(&raw gEnemyParty[1]));
-            ZeroMonData(crate::gl!(&raw gEnemyParty[2]));
-            ZeroMonData(crate::gl!(&raw gEnemyParty[4]));
-            ZeroMonData(crate::gl!(&raw gEnemyParty[5]));
+            ZeroMonData(crate::gl!(&gEnemyParty[1]));
+            ZeroMonData(crate::gl!(&gEnemyParty[2]));
+            ZeroMonData(crate::gl!(&gEnemyParty[4]));
+            ZeroMonData(crate::gl!(&gEnemyParty[5]));
         } else {
             FillFrontierTrainerParty(1);
-            ZeroMonData(crate::gl!(&raw gEnemyParty[1]));
-            ZeroMonData(crate::gl!(&raw gEnemyParty[2]));
+            ZeroMonData(crate::gl!(&gEnemyParty[1]));
+            ZeroMonData(crate::gl!(&gEnemyParty[2]));
         }
         MarkApproachingPyramidTrainersAsBattled();
     } else if InTrainerHillChallenge() != 0 {
@@ -1211,7 +1234,7 @@ pub unsafe fn BattleSetup_StartTrainerBattle() {
     }
     ScriptContext_Stop();
 }
-pub(crate) unsafe fn CB2_EndTrainerBattle() {
+pub(crate) fn CB2_EndTrainerBattle() {
     if gTrainerBattleOpponent_A.get() == TRAINER_SECRET_BASE {
         SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
     } else if IsPlayerDefeated(gBattleOutcome.get() as u32) == TRUE as u32 {
@@ -1230,7 +1253,7 @@ pub(crate) unsafe fn CB2_EndTrainerBattle() {
         }
     }
 }
-pub(crate) unsafe fn CB2_EndRematchBattle() {
+pub(crate) fn CB2_EndRematchBattle() {
     if gTrainerBattleOpponent_A.get() == TRAINER_SECRET_BASE {
         SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
     } else if IsPlayerDefeated(gBattleOutcome.get() as u32) == TRUE as u32 {
@@ -1243,86 +1266,84 @@ pub(crate) unsafe fn CB2_EndRematchBattle() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BattleSetup_StartRematchBattle() {
+pub fn BattleSetup_StartRematchBattle() {
     gBattleTypeFlags.set(BATTLE_TYPE_TRAINER);
     crate::gl!(gMain.savedCallback = Some(CB2_EndRematchBattle));
     DoTrainerBattle();
     ScriptContext_Stop();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowTrainerIntroSpeech() {
+pub fn ShowTrainerIntroSpeech() {
     if CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE {
         if crate::gl!(gNoOfApproachingTrainers) == 0 || crate::gl!(gNoOfApproachingTrainers) == 1 {
-            CopyPyramidTrainerSpeechBefore(LocalIdToPyramidTrainerId(gSpecialVar_LastTalked as u8));
-        } else {
             CopyPyramidTrainerSpeechBefore(LocalIdToPyramidTrainerId(
-                (*gObjectEvents.as_ptr())[{
+                gSpecialVar_LastTalked.get() as u8
+            ));
+        } else {
+            CopyPyramidTrainerSpeechBefore(LocalIdToPyramidTrainerId(crate::gl!(
+                gObjectEvents[{
                     let gl_i0 = gApproachingTrainerId.get();
                     crate::gl!(gApproachingTrainers[gl_i0].objectEventId)
                 }]
-                .localId,
-            ));
+                .localId
+            )));
         }
         ShowFieldMessageFromBuffer();
     } else if InTrainerHillChallenge() != 0 {
         if crate::gl!(gNoOfApproachingTrainers) == 0 || crate::gl!(gNoOfApproachingTrainers) == 1 {
             CopyTrainerHillTrainerText(
                 TRAINER_HILL_TEXT_INTRO,
-                LocalIdToHillTrainerId(gSpecialVar_LastTalked as u8),
+                LocalIdToHillTrainerId(gSpecialVar_LastTalked.get() as u8),
             );
         } else {
             CopyTrainerHillTrainerText(
                 TRAINER_HILL_TEXT_INTRO,
-                LocalIdToHillTrainerId(
-                    (*gObjectEvents.as_ptr())[{
+                LocalIdToHillTrainerId(crate::gl!(
+                    gObjectEvents[{
                         let gl_i1 = gApproachingTrainerId.get();
                         crate::gl!(gApproachingTrainers[gl_i1].objectEventId)
                     }]
-                    .localId,
-                ),
+                    .localId
+                )),
             );
         }
         ShowFieldMessageFromBuffer();
     } else {
-        ShowFieldMessage(GetIntroSpeechOfApproachingTrainer());
+        ShowFieldMessage(GetIntroSpeechOfApproachingTrainer().rom());
     }
 }
-pub unsafe fn BattleSetup_GetScriptAddrAfterBattle() -> *mut u8 {
-    if !(*sTrainerBattleEndScript.as_ptr()).is_null() {
+pub fn BattleSetup_GetScriptAddrAfterBattle() -> crate::global::Link<u8> {
+    if !sTrainerBattleEndScript.get().is_null() {
         return crate::gl!(sTrainerBattleEndScript);
     } else {
-        return (*crate::asmdata::EventScript_TestSignpostMsg.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_TestSignpostMsg).link();
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn BattleSetup_GetTrainerPostBattleScript() -> *mut u8 {
+pub fn BattleSetup_GetTrainerPostBattleScript() -> crate::global::Link<u8> {
     if sShouldCheckTrainerBScript.get() != 0 {
         sShouldCheckTrainerBScript.set(FALSE);
-        if !(*sTrainerBBattleScriptRetAddr.as_ptr()).is_null() {
+        if !sTrainerBBattleScriptRetAddr.get().is_null() {
             gWhichTrainerToFaceAfterBattle.set(1);
             return crate::gl!(sTrainerBBattleScriptRetAddr);
         }
     } else {
-        if !(*sTrainerABattleScriptRetAddr.as_ptr()).is_null() {
+        if !sTrainerABattleScriptRetAddr.get().is_null() {
             gWhichTrainerToFaceAfterBattle.set(0);
             return crate::gl!(sTrainerABattleScriptRetAddr);
         }
     }
-    (*crate::asmdata::EventScript_TryGetTrainerScript.cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut()
+    crate::label!(EventScript_TryGetTrainerScript).link()
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowTrainerCantBattleSpeech() {
-    ShowFieldMessage(GetTrainerCantBattleSpeech());
+pub fn ShowTrainerCantBattleSpeech() {
+    ShowFieldMessage(GetTrainerCantBattleSpeech().rom());
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PlayTrainerEncounterMusic() {
+pub fn PlayTrainerEncounterMusic() {
     let mut trainerId: u16 = 0;
     let mut music: u16 = 0;
     if gApproachingTrainerId.get() == 0 {
@@ -1380,20 +1401,18 @@ pub unsafe fn PlayTrainerEncounterMusic() {
         PlayNewMapMusic(music);
     }
 }
-unsafe fn ReturnEmptyStringIfNull(string: *mut u8) -> *mut u8 {
+fn ReturnEmptyStringIfNull(string: crate::global::Link<u8>) -> crate::global::Link<u8> {
     if string.is_null() {
-        return (*(&raw const crate::data::strings::gText_EmptyString2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::global::Link::table(&crate::data::strings::gText_EmptyString2);
     } else {
         return string;
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-unsafe fn GetIntroSpeechOfApproachingTrainer() -> *mut u8 {
+fn GetIntroSpeechOfApproachingTrainer() -> crate::global::Link<u8> {
     if gApproachingTrainerId.get() == 0 {
         return ReturnEmptyStringIfNull(crate::gl!(sTrainerAIntroSpeech));
     } else {
@@ -1401,33 +1420,39 @@ unsafe fn GetIntroSpeechOfApproachingTrainer() -> *mut u8 {
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn GetTrainerALoseText() -> *mut u8 {
-    let mut string: *mut u8 = null_mut();
+pub fn GetTrainerALoseText() -> crate::global::Link<u8> {
+    let mut string: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if gTrainerBattleOpponent_A.get() == TRAINER_SECRET_BASE {
         string = GetSecretBaseTrainerLoseText();
     } else {
         string = crate::gl!(sTrainerADefeatSpeech);
     }
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), ReturnEmptyStringIfNull(string));
-    gStringVar4.as_mut_ptr()
-}
-pub unsafe fn GetTrainerBLoseText() -> *mut u8 {
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        ReturnEmptyStringIfNull(crate::gl!(sTrainerBDefeatSpeech)),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        (ReturnEmptyStringIfNull(string)).rom(),
     );
-    gStringVar4.as_mut_ptr()
+    crate::global::Loan::to(crate::gl!(&gStringVar4[0]))
 }
-pub unsafe fn GetTrainerWonSpeech() -> *mut u8 {
+pub fn GetTrainerBLoseText() -> crate::global::Link<u8> {
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        ReturnEmptyStringIfNull(crate::gl!(sTrainerBDefeatSpeech)).rom(),
+    );
+    crate::global::Loan::to(crate::gl!(&gStringVar4[0]))
+}
+pub fn GetTrainerWonSpeech() -> crate::global::Link<u8> {
     ReturnEmptyStringIfNull(crate::gl!(sTrainerVictorySpeech))
 }
-unsafe fn GetTrainerCantBattleSpeech() -> *mut u8 {
+fn GetTrainerCantBattleSpeech() -> crate::global::Link<u8> {
     ReturnEmptyStringIfNull(crate::gl!(sTrainerCannotBattleSpeech))
 }
-unsafe fn FirstBattleTrainerIdToRematchTableId(table: *mut RematchTrainer, trainerId: u16) -> i32 {
+fn FirstBattleTrainerIdToRematchTableId(
+    table: crate::global::Loan<'_, RematchTrainer>,
+    trainerId: u16,
+) -> i32 {
     for i in 0..REMATCH_TABLE_ENTRIES {
         if (*table.at(i)).trainerIds[0] == trainerId {
             return i;
@@ -1435,7 +1460,10 @@ unsafe fn FirstBattleTrainerIdToRematchTableId(table: *mut RematchTrainer, train
     }
     -1
 }
-unsafe fn TrainerIdToRematchTableId(table: *mut RematchTrainer, trainerId: u16) -> i32 {
+fn TrainerIdToRematchTableId(
+    table: crate::global::Loan<'_, RematchTrainer>,
+    trainerId: u16,
+) -> i32 {
     for i in 0..REMATCH_TABLE_ENTRIES {
         for j in 0..REMATCHES_COUNT {
             if (*table.at(i)).trainerIds[j] == 0 {
@@ -1448,7 +1476,7 @@ unsafe fn TrainerIdToRematchTableId(table: *mut RematchTrainer, trainerId: u16) 
     }
     -1
 }
-unsafe fn IsRematchForbidden(rematchTableId: i32) -> u32 {
+fn IsRematchForbidden(rematchTableId: i32) -> u32 {
     if rematchTableId >= REMATCH_SIDNEY {
         return TRUE as u32;
     } else if rematchTableId == REMATCH_WALLY_VR as i32 {
@@ -1461,7 +1489,7 @@ unsafe fn IsRematchForbidden(rematchTableId: i32) -> u32 {
         0
     }
 }
-unsafe fn SetRematchIdForTrainer(table: *mut RematchTrainer, tableId: u32) {
+fn SetRematchIdForTrainer(table: crate::global::Loan<'_, RematchTrainer>, tableId: u32) {
     let mut i: i32 = 1;
     while i < REMATCHES_COUNT {
         let trainerId: u16 = (*table.at(tableId)).trainerIds[i];
@@ -1473,10 +1501,10 @@ unsafe fn SetRematchIdForTrainer(table: *mut RematchTrainer, tableId: u32) {
         }
         i += 1;
     }
-    (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[tableId] = i as u8;
+    crate::gl!((crate::save_blocks::save1()).trainerRematches[tableId] = i as u8);
 }
-unsafe fn UpdateRandomTrainerRematches(
-    table: *mut RematchTrainer,
+fn UpdateRandomTrainerRematches(
+    table: crate::global::Loan<'_, RematchTrainer>,
     mapGroup: u16,
     mapNum: u16,
 ) -> u32 {
@@ -1487,7 +1515,7 @@ unsafe fn UpdateRandomTrainerRematches(
             && (*table.at(i)).mapNum == mapNum
             && IsRematchForbidden(i) == 0
         {
-            if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[i] != 0 {
+            if crate::gl!((crate::save_blocks::save1()).trainerRematches[i]) != 0 {
                 ret = TRUE as u32;
             } else if FlagGet(TRAINER_REGISTERED_FLAGS_START + i as u16) != 0
                 && Random() as i32 % 100 <= 30
@@ -1500,23 +1528,34 @@ unsafe fn UpdateRandomTrainerRematches(
     }
     ret
 }
-pub unsafe fn UpdateRematchIfDefeated(rematchTableId: i32) {
+pub fn UpdateRematchIfDefeated(rematchTableId: i32) {
     if HasTrainerBeenFought(gRematchTable[rematchTableId].trainerIds[0]) == TRUE {
-        SetRematchIdForTrainer(gRematchTable.as_ptr().cast_mut(), rematchTableId as u32);
+        SetRematchIdForTrainer(
+            crate::global::Link::first(&gRematchTable),
+            rematchTableId as u32,
+        );
     }
 }
-unsafe fn DoesSomeoneWantRematchIn_(table: *mut RematchTrainer, mapGroup: u16, mapNum: u16) -> u32 {
+fn DoesSomeoneWantRematchIn_(
+    table: crate::global::Loan<'_, RematchTrainer>,
+    mapGroup: u16,
+    mapNum: u16,
+) -> u32 {
     for i in 0..REMATCH_TABLE_ENTRIES {
         if (*table.at(i)).mapGroup == mapGroup
             && (*table.at(i)).mapNum == mapNum
-            && (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[i] != 0
+            && crate::gl!((crate::save_blocks::save1()).trainerRematches[i]) != 0
         {
             return TRUE as u32;
         }
     }
     FALSE as u32
 }
-unsafe fn IsRematchTrainerIn_(table: *mut RematchTrainer, mapGroup: u16, mapNum: u16) -> u32 {
+fn IsRematchTrainerIn_(
+    table: crate::global::Loan<'_, RematchTrainer>,
+    mapGroup: u16,
+    mapNum: u16,
+) -> u32 {
     for i in 0..REMATCH_TABLE_ENTRIES {
         if (*table.at(i)).mapGroup == mapGroup && (*table.at(i)).mapNum == mapNum {
             return TRUE as u32;
@@ -1524,77 +1563,82 @@ unsafe fn IsRematchTrainerIn_(table: *mut RematchTrainer, mapGroup: u16, mapNum:
     }
     FALSE as u32
 }
-unsafe fn IsFirstTrainerIdReadyForRematch(
-    table: *mut RematchTrainer,
+fn IsFirstTrainerIdReadyForRematch(
+    table: &crate::global::Global<RematchTrainer>,
     firstBattleTrainerId: u16,
 ) -> u8 {
-    let tableId: i32 = FirstBattleTrainerIdToRematchTableId(table, firstBattleTrainerId);
+    let tableId: i32 =
+        FirstBattleTrainerIdToRematchTableId(crate::global::Loan::to(table), firstBattleTrainerId);
     if tableId == -1 {
         return FALSE;
     }
     if tableId >= MAX_REMATCH_ENTRIES {
         return FALSE;
     }
-    if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[tableId] == 0 {
+    if crate::gl!((crate::save_blocks::save1()).trainerRematches[tableId]) == 0 {
         return FALSE;
     }
     TRUE
 }
-unsafe fn IsTrainerReadyForRematch_(table: *mut RematchTrainer, trainerId: u16) -> u8 {
-    let tableId: i32 = TrainerIdToRematchTableId(table, trainerId);
+fn IsTrainerReadyForRematch_(table: &crate::global::Global<RematchTrainer>, trainerId: u16) -> u8 {
+    let tableId: i32 = TrainerIdToRematchTableId(crate::global::Loan::to(table), trainerId);
     if tableId == -1 {
         return FALSE;
     }
     if tableId >= MAX_REMATCH_ENTRIES {
         return FALSE;
     }
-    if (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[tableId] == 0 {
+    if crate::gl!((crate::save_blocks::save1()).trainerRematches[tableId]) == 0 {
         return FALSE;
     }
     TRUE
 }
-unsafe fn GetRematchTrainerIdFromTable(
-    table: *mut RematchTrainer,
+fn GetRematchTrainerIdFromTable(
+    table: crate::global::Loan<'_, RematchTrainer>,
     firstBattleTrainerId: u16,
 ) -> u16 {
     let tableId: i32 = FirstBattleTrainerIdToRematchTableId(table, firstBattleTrainerId);
     if tableId == -1 {
         return FALSE as u16;
     }
-    let trainerEntry: *mut RematchTrainer = table.at(tableId);
+    let trainerEntry: &crate::global::Global<RematchTrainer> = (table.at(tableId)).r();
     for i in 1..REMATCHES_COUNT {
-        if (*trainerEntry).trainerIds[i] == 0 {
-            return (*trainerEntry).trainerIds[i - 1];
+        if crate::gl!(trainerEntry.trainerIds[i]) == 0 {
+            return crate::gl!(trainerEntry.trainerIds[i - 1]);
         }
-        if HasTrainerBeenFought((*trainerEntry).trainerIds[i]) == 0 {
-            return (*trainerEntry).trainerIds[i];
+        if HasTrainerBeenFought(crate::gl!(trainerEntry.trainerIds[i])) == 0 {
+            return crate::gl!(trainerEntry.trainerIds[i]);
         }
     }
-    (*trainerEntry).trainerIds[4]
+    crate::gl!(trainerEntry.trainerIds[4])
 }
-unsafe fn GetLastBeatenRematchTrainerIdFromTable(
-    table: *mut RematchTrainer,
+fn GetLastBeatenRematchTrainerIdFromTable(
+    table: crate::global::Loan<'_, RematchTrainer>,
     firstBattleTrainerId: u16,
 ) -> u16 {
     let tableId: i32 = FirstBattleTrainerIdToRematchTableId(table, firstBattleTrainerId);
     if tableId == -1 {
         return FALSE as u16;
     }
-    let trainerEntry: *mut RematchTrainer = table.at(tableId);
+    let trainerEntry: &crate::global::Global<RematchTrainer> = (table.at(tableId)).r();
     for i in 1..REMATCHES_COUNT {
-        if (*trainerEntry).trainerIds[i] == 0 {
-            return (*trainerEntry).trainerIds[i - 1];
+        if crate::gl!(trainerEntry.trainerIds[i]) == 0 {
+            return crate::gl!(trainerEntry.trainerIds[i - 1]);
         }
-        if HasTrainerBeenFought((*trainerEntry).trainerIds[i]) == 0 {
-            return (*trainerEntry).trainerIds[i - 1];
+        if HasTrainerBeenFought(crate::gl!(trainerEntry.trainerIds[i])) == 0 {
+            return crate::gl!(trainerEntry.trainerIds[i - 1]);
         }
     }
-    (*trainerEntry).trainerIds[4]
+    crate::gl!(trainerEntry.trainerIds[4])
 }
-unsafe fn ClearTrainerWantRematchState(table: *mut RematchTrainer, firstBattleTrainerId: u16) {
-    let tableId: i32 = TrainerIdToRematchTableId(table, firstBattleTrainerId);
+fn ClearTrainerWantRematchState(
+    table: &crate::global::Global<RematchTrainer>,
+    firstBattleTrainerId: u16,
+) {
+    let tableId: i32 =
+        TrainerIdToRematchTableId(crate::global::Loan::to(table), firstBattleTrainerId);
     if tableId != -1 {
-        (*crate::gl!(gSaveBlock1Ptr)).trainerRematches[tableId] = 0;
+        crate::gl!((crate::save_blocks::save1()).trainerRematches[tableId] = 0);
     }
 }
 fn GetTrainerMatchCallFlag(trainerId: u32) -> u32 {
@@ -1605,7 +1649,7 @@ fn GetTrainerMatchCallFlag(trainerId: u32) -> u32 {
     }
     0xFFFF
 }
-unsafe fn RegisterTrainerInMatchCall() {
+fn RegisterTrainerInMatchCall() {
     if FlagGet(FLAG_HAS_MATCH_CALL) != 0 {
         let matchCallFlagId: u32 = GetTrainerMatchCallFlag(gTrainerBattleOpponent_A.get() as u32);
         if matchCallFlagId != 0xFFFF {
@@ -1613,7 +1657,10 @@ unsafe fn RegisterTrainerInMatchCall() {
         }
     }
 }
-unsafe fn WasSecondRematchWon(table: *mut RematchTrainer, firstBattleTrainerId: u16) -> u8 {
+fn WasSecondRematchWon(
+    table: crate::global::Loan<'_, RematchTrainer>,
+    firstBattleTrainerId: u16,
+) -> u8 {
     let tableId: i32 = FirstBattleTrainerIdToRematchTableId(table, firstBattleTrainerId);
     if tableId == -1 {
         return FALSE;
@@ -1623,7 +1670,7 @@ unsafe fn WasSecondRematchWon(table: *mut RematchTrainer, firstBattleTrainerId: 
     }
     TRUE
 }
-unsafe fn HasAtLeastFiveBadges() -> u32 {
+fn HasAtLeastFiveBadges() -> u32 {
     let mut count: i32 = 0;
     for i in 0..8i32 {
         if FlagGet(sBadgeFlags[i]) == TRUE
@@ -1637,18 +1684,18 @@ unsafe fn HasAtLeastFiveBadges() -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn IncrementRematchStepCounter() {
+pub fn IncrementRematchStepCounter() {
     if HasAtLeastFiveBadges() != 0 {
-        if (*crate::gl!(gSaveBlock1Ptr)).trainerRematchStepCounter >= STEP_COUNTER_MAX {
-            (*crate::gl!(gSaveBlock1Ptr)).trainerRematchStepCounter = STEP_COUNTER_MAX;
+        if crate::gl!((crate::save_blocks::save1()).trainerRematchStepCounter) >= STEP_COUNTER_MAX {
+            crate::gl!((crate::save_blocks::save1()).trainerRematchStepCounter = STEP_COUNTER_MAX);
         } else {
-            (*crate::gl!(gSaveBlock1Ptr)).trainerRematchStepCounter += 1;
+            crate::gl!((crate::save_blocks::save1()).trainerRematchStepCounter += 1);
         }
     }
 }
-unsafe fn IsRematchStepCounterMaxed() -> u32 {
+fn IsRematchStepCounterMaxed() -> u32 {
     if HasAtLeastFiveBadges() != 0
-        && (*crate::gl!(gSaveBlock1Ptr)).trainerRematchStepCounter >= STEP_COUNTER_MAX
+        && crate::gl!((crate::save_blocks::save1()).trainerRematchStepCounter) >= STEP_COUNTER_MAX
     {
         return TRUE as u32;
     } else {
@@ -1659,66 +1706,69 @@ unsafe fn IsRematchStepCounterMaxed() -> u32 {
         0
     }
 }
-pub unsafe fn TryUpdateRandomTrainerRematches(mapGroup: u16, mapNum: u16) {
+pub fn TryUpdateRandomTrainerRematches(mapGroup: u16, mapNum: u16) {
     if IsRematchStepCounterMaxed() != 0
-        && UpdateRandomTrainerRematches(gRematchTable.as_ptr().cast_mut(), mapGroup, mapNum)
-            == TRUE as u32
+        && UpdateRandomTrainerRematches(
+            crate::global::Link::first(&gRematchTable),
+            mapGroup,
+            mapNum,
+        ) == TRUE as u32
     {
-        (*crate::gl!(gSaveBlock1Ptr)).trainerRematchStepCounter = 0;
+        crate::gl!((crate::save_blocks::save1()).trainerRematchStepCounter = 0);
     }
 }
-pub unsafe fn DoesSomeoneWantRematchIn(mapGroup: u16, mapNum: u16) -> u32 {
-    DoesSomeoneWantRematchIn_(gRematchTable.as_ptr().cast_mut(), mapGroup, mapNum)
+pub fn DoesSomeoneWantRematchIn(mapGroup: u16, mapNum: u16) -> u32 {
+    DoesSomeoneWantRematchIn_(crate::global::Link::first(&gRematchTable), mapGroup, mapNum)
 }
-pub unsafe fn IsRematchTrainerIn(mapGroup: u16, mapNum: u16) -> u32 {
-    IsRematchTrainerIn_(gRematchTable.as_ptr().cast_mut(), mapGroup, mapNum)
+pub fn IsRematchTrainerIn(mapGroup: u16, mapNum: u16) -> u32 {
+    IsRematchTrainerIn_(crate::global::Link::first(&gRematchTable), mapGroup, mapNum)
 }
-unsafe fn GetRematchTrainerId(trainerId: u16) -> u16 {
-    GetRematchTrainerIdFromTable(gRematchTable.as_ptr().cast_mut(), trainerId)
+fn GetRematchTrainerId(trainerId: u16) -> u16 {
+    GetRematchTrainerIdFromTable(crate::global::Link::first(&gRematchTable), trainerId)
 }
-pub unsafe fn GetLastBeatenRematchTrainerId(trainerId: u16) -> u16 {
-    GetLastBeatenRematchTrainerIdFromTable(gRematchTable.as_ptr().cast_mut(), trainerId)
+pub fn GetLastBeatenRematchTrainerId(trainerId: u16) -> u16 {
+    GetLastBeatenRematchTrainerIdFromTable(crate::global::Link::first(&gRematchTable), trainerId)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShouldTryRematchBattle() -> u8 {
+pub fn ShouldTryRematchBattle() -> u8 {
     if IsFirstTrainerIdReadyForRematch(
-        gRematchTable.as_ptr().cast_mut(),
+        crate::global::Rom::first(&gRematchTable).link().r(),
         gTrainerBattleOpponent_A.get(),
     ) != 0
     {
         return TRUE;
     }
     WasSecondRematchWon(
-        gRematchTable.as_ptr().cast_mut(),
+        crate::global::Link::first(&gRematchTable),
         gTrainerBattleOpponent_A.get(),
     )
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsTrainerReadyForRematch() -> u8 {
+pub fn IsTrainerReadyForRematch() -> u8 {
     IsTrainerReadyForRematch_(
-        gRematchTable.as_ptr().cast_mut(),
+        crate::global::Rom::first(&gRematchTable).link().r(),
         gTrainerBattleOpponent_A.get(),
     )
 }
-unsafe fn HandleRematchVarsOnBattleEnd() {
+fn HandleRematchVarsOnBattleEnd() {
     ClearTrainerWantRematchState(
-        gRematchTable.as_ptr().cast_mut(),
+        crate::global::Rom::first(&gRematchTable).link().r(),
         gTrainerBattleOpponent_A.get(),
     );
     SetBattledTrainersFlags();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShouldTryGetTrainerScript() {
+pub fn ShouldTryGetTrainerScript() {
     if sNoOfPossibleTrainerRetScripts.get() > 1 {
         sNoOfPossibleTrainerRetScripts.set(0);
         sShouldCheckTrainerBScript.set(TRUE);
-        gSpecialVar_Result = TRUE as u16;
+        gSpecialVar_Result.set(TRUE as u16);
     } else {
         sShouldCheckTrainerBScript.set(FALSE);
-        gSpecialVar_Result = FALSE as u16;
+        gSpecialVar_Result.set(FALSE as u16);
     }
 }
-pub unsafe fn CountBattledRematchTeams(trainerId: u16) -> u16 {
+pub fn CountBattledRematchTeams(trainerId: u16) -> u16 {
     if HasTrainerBeenFought(gRematchTable[trainerId].trainerIds[0]) != TRUE {
         return 0;
     }

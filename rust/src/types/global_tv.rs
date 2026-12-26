@@ -45,6 +45,9 @@ pub union TVShow {
     pub massOutbreak: TVShow_massOutbreak,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow {}
+
 unsafe impl Sync for TVShow {}
 
 /// `PokeNews`
@@ -55,6 +58,9 @@ pub struct PokeNews {
     pub state: u8,
     pub dayCountdown: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokeNews {}
 
 unsafe impl Sync for PokeNews {}
 
@@ -71,6 +77,9 @@ pub struct GabbyAndTyData {
     bits_10: u8,
     bits_11: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for GabbyAndTyData {}
 
 impl GabbyAndTyData {
     #[inline(always)]
@@ -163,6 +172,9 @@ impl GabbyAndTyData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for GabbyAndTyData {}
+
 unsafe impl Sync for GabbyAndTyData {}
 
 /// The anonymous type of `TVShow::common`.
@@ -182,6 +194,9 @@ pub struct TVShow_common {
     pub trainerIdHi: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_common {}
+
 unsafe impl Sync for TVShow_common {}
 
 /// The anonymous type of `TVShow::commonInit`.
@@ -192,6 +207,9 @@ pub struct TVShow_commonInit {
     pub active: u8,
     pub data: CArray<u8, 34>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_commonInit {}
 
 unsafe impl Sync for TVShow_commonInit {}
 
@@ -207,6 +225,9 @@ pub struct TVShow_fanclubLetter {
     pub language: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_fanclubLetter {}
+
 unsafe impl Sync for TVShow_fanclubLetter {}
 
 /// The anonymous type of `TVShow::recentHappenings`.
@@ -220,6 +241,9 @@ pub struct TVShow_recentHappenings {
     pub playerName: CArray<u8, 8>,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_recentHappenings {}
 
 unsafe impl Sync for TVShow_recentHappenings {}
 
@@ -240,6 +264,9 @@ pub struct TVShow_fanclubOpinions {
     pub words: CArray<u16, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_fanclubOpinions {}
+
 impl TVShow_fanclubOpinions {
     #[inline(always)]
     pub fn friendshipHighNybble(&self) -> u8 {
@@ -259,6 +286,9 @@ impl TVShow_fanclubOpinions {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TVShow_fanclubOpinions {}
+
 unsafe impl Sync for TVShow_fanclubOpinions {}
 
 /// The anonymous type of `TVShow::dummy`.
@@ -273,6 +303,9 @@ pub struct TVShow_dummy {
     pub name: CArray<u8, 12>,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_dummy {}
 
 unsafe impl Sync for TVShow_dummy {}
 
@@ -293,6 +326,9 @@ pub struct TVShow_nameRaterShow {
     pub pokemonNameLanguage: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_nameRaterShow {}
+
 unsafe impl Sync for TVShow_nameRaterShow {}
 
 /// The anonymous type of `TVShow::bravoTrainer`.
@@ -310,6 +346,9 @@ pub struct TVShow_bravoTrainer {
     pub language: u8,
     pub pokemonNameLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_bravoTrainer {}
 
 impl TVShow_bravoTrainer {
     #[inline(always)]
@@ -338,6 +377,9 @@ impl TVShow_bravoTrainer {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TVShow_bravoTrainer {}
+
 unsafe impl Sync for TVShow_bravoTrainer {}
 
 /// The anonymous type of `TVShow::bravoTrainerTower`.
@@ -358,6 +400,9 @@ pub struct TVShow_bravoTrainerTower {
     pub playerLanguage: u8,
     pub opponentLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_bravoTrainerTower {}
 
 unsafe impl Sync for TVShow_bravoTrainerTower {}
 
@@ -381,6 +426,9 @@ pub struct TVShow_contestLiveUpdates {
     pub losingTrainerLanguage: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_contestLiveUpdates {}
+
 unsafe impl Sync for TVShow_contestLiveUpdates {}
 
 /// The anonymous type of `TVShow::threeCheers`.
@@ -396,6 +444,9 @@ pub struct TVShow_threeCheers {
     pub language: u8,
     pub worstBlenderLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_threeCheers {}
 
 impl TVShow_threeCheers {
     #[inline(always)]
@@ -416,6 +467,9 @@ impl TVShow_threeCheers {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TVShow_threeCheers {}
+
 unsafe impl Sync for TVShow_threeCheers {}
 
 /// The anonymous type of `TVShow::battleUpdate`.
@@ -433,6 +487,9 @@ pub struct TVShow_battleUpdate {
     pub language: u8,
     pub linkOpponentLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_battleUpdate {}
 
 unsafe impl Sync for TVShow_battleUpdate {}
 
@@ -452,6 +509,9 @@ pub struct TVShow_fanClubSpecial {
     pub idolNameLanguage: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_fanClubSpecial {}
+
 unsafe impl Sync for TVShow_fanClubSpecial {}
 
 /// The anonymous type of `TVShow::contestLady`.
@@ -467,6 +527,9 @@ pub struct TVShow_contestLady {
     pub language: u8,
     pub pokemonNameLanguage: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_contestLady {}
 
 unsafe impl Sync for TVShow_contestLady {}
 
@@ -485,6 +548,9 @@ pub struct TVShow_pokemonToday {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_pokemonToday {}
+
 unsafe impl Sync for TVShow_pokemonToday {}
 
 /// The anonymous type of `TVShow::smartshopperShow`.
@@ -501,6 +567,9 @@ pub struct TVShow_smartshopperShow {
     pub shopLocation: u8,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_smartshopperShow {}
 
 unsafe impl Sync for TVShow_smartshopperShow {}
 
@@ -520,6 +589,9 @@ pub struct TVShow_pokemonTodayFailed {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_pokemonTodayFailed {}
+
 unsafe impl Sync for TVShow_pokemonTodayFailed {}
 
 /// The anonymous type of `TVShow::pokemonAngler`.
@@ -535,6 +607,9 @@ pub struct TVShow_pokemonAngler {
     pub filler_07: CArray<u8, 12>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_pokemonAngler {}
 
 unsafe impl Sync for TVShow_pokemonAngler {}
 
@@ -553,6 +628,9 @@ pub struct TVShow_worldOfMasters {
     pub filler_0C: CArray<u8, 7>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_worldOfMasters {}
 
 unsafe impl Sync for TVShow_worldOfMasters {}
 
@@ -574,6 +652,9 @@ pub struct TVShow_rivalTrainer {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_rivalTrainer {}
+
 unsafe impl Sync for TVShow_rivalTrainer {}
 
 /// The anonymous type of `TVShow::trendWatcher`.
@@ -589,6 +670,9 @@ pub struct TVShow_trendWatcher {
     pub filler_0a: CArray<u8, 9>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_trendWatcher {}
 
 unsafe impl Sync for TVShow_trendWatcher {}
 
@@ -606,6 +690,9 @@ pub struct TVShow_treasureInvestigators {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_treasureInvestigators {}
+
 unsafe impl Sync for TVShow_treasureInvestigators {}
 
 /// The anonymous type of `TVShow::findThatGamer`.
@@ -622,6 +709,9 @@ pub struct TVShow_findThatGamer {
     pub filler_09: CArray<u8, 10>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_findThatGamer {}
 
 unsafe impl Sync for TVShow_findThatGamer {}
 
@@ -643,6 +733,9 @@ pub struct TVShow_breakingNews {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_breakingNews {}
+
 unsafe impl Sync for TVShow_breakingNews {}
 
 /// The anonymous type of `TVShow::secretBaseVisit`.
@@ -661,6 +754,9 @@ pub struct TVShow_secretBaseVisit {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_secretBaseVisit {}
+
 unsafe impl Sync for TVShow_secretBaseVisit {}
 
 /// The anonymous type of `TVShow::lottoWinner`.
@@ -675,6 +771,9 @@ pub struct TVShow_lottoWinner {
     pub filler_06: CArray<u8, 13>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_lottoWinner {}
 
 unsafe impl Sync for TVShow_lottoWinner {}
 
@@ -695,6 +794,9 @@ pub struct TVShow_battleSeminar {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_battleSeminar {}
+
 unsafe impl Sync for TVShow_battleSeminar {}
 
 /// The anonymous type of `TVShow::trainerFanClub`.
@@ -709,6 +811,9 @@ pub struct TVShow_trainerFanClub {
     pub filler_09: CArray<u8, 10>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_trainerFanClub {}
 
 unsafe impl Sync for TVShow_trainerFanClub {}
 
@@ -726,6 +831,9 @@ pub struct TVShow_cuties {
     pub filler_12: CArray<u8, 2>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_cuties {}
 
 unsafe impl Sync for TVShow_cuties {}
 
@@ -746,6 +854,9 @@ pub struct TVShow_frontier {
     pub playerName: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_frontier {}
+
 unsafe impl Sync for TVShow_frontier {}
 
 /// The anonymous type of `TVShow::numberOne`.
@@ -760,6 +871,9 @@ pub struct TVShow_numberOne {
     pub filler_06: CArray<u8, 13>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_numberOne {}
 
 unsafe impl Sync for TVShow_numberOne {}
 
@@ -779,6 +893,9 @@ pub struct TVShow_secretBaseSecrets {
     pub baseOwnersNameLanguage: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_secretBaseSecrets {}
+
 unsafe impl Sync for TVShow_secretBaseSecrets {}
 
 /// The anonymous type of `TVShow::safariFanClub`.
@@ -793,6 +910,9 @@ pub struct TVShow_safariFanClub {
     pub filler_05: CArray<u8, 14>,
     pub playerName: CArray<u8, 8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_safariFanClub {}
 
 unsafe impl Sync for TVShow_safariFanClub {}
 
@@ -816,6 +936,9 @@ pub struct TVShow_massOutbreak {
     pub daysBeforeOutbreak: u16,
     pub language: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TVShow_massOutbreak {}
 
 unsafe impl Sync for TVShow_massOutbreak {}
 
@@ -1187,3 +1310,56 @@ const _: () = {
     assert!(offset_of!(TVShow_massOutbreak, daysBeforeOutbreak) == 22);
     assert!(offset_of!(TVShow_massOutbreak, language) == 24);
 };
+
+// SAFETY: every field of these structs is a number or an array of numbers
+// (checked when this was written), so any bytes are a value of them.
+macro_rules! variants {
+    ($($name:ident: $t:ty,)*) => {
+        $(unsafe impl crate::c::AnyBits for $t {})*
+        /// A show seen as one of its kinds, like a C union member.
+        impl crate::global::Link<TVShow> {
+            $(#[inline(always)]
+            pub fn $name(self) -> crate::global::Link<$t> {
+                const fn plain<T: crate::c::AnyBits>() {}
+                const { plain::<$t>() };
+                self.cast()
+            })*
+        }
+    };
+}
+variants! {
+    common: TVShow_common,
+    commonInit: TVShow_commonInit,
+    fanclubLetter: TVShow_fanclubLetter,
+    recentHappenings: TVShow_recentHappenings,
+    fanclubOpinions: TVShow_fanclubOpinions,
+    dummy: TVShow_dummy,
+    nameRaterShow: TVShow_nameRaterShow,
+    bravoTrainer: TVShow_bravoTrainer,
+    bravoTrainerTower: TVShow_bravoTrainerTower,
+    contestLiveUpdates: TVShow_contestLiveUpdates,
+    threeCheers: TVShow_threeCheers,
+    battleUpdate: TVShow_battleUpdate,
+    fanClubSpecial: TVShow_fanClubSpecial,
+    contestLady: TVShow_contestLady,
+    pokemonToday: TVShow_pokemonToday,
+    smartshopperShow: TVShow_smartshopperShow,
+    pokemonTodayFailed: TVShow_pokemonTodayFailed,
+    pokemonAngler: TVShow_pokemonAngler,
+    worldOfMasters: TVShow_worldOfMasters,
+    rivalTrainer: TVShow_rivalTrainer,
+    trendWatcher: TVShow_trendWatcher,
+    treasureInvestigators: TVShow_treasureInvestigators,
+    findThatGamer: TVShow_findThatGamer,
+    breakingNews: TVShow_breakingNews,
+    secretBaseVisit: TVShow_secretBaseVisit,
+    lottoWinner: TVShow_lottoWinner,
+    battleSeminar: TVShow_battleSeminar,
+    trainerFanClub: TVShow_trainerFanClub,
+    cuties: TVShow_cuties,
+    frontier: TVShow_frontier,
+    numberOne: TVShow_numberOne,
+    secretBaseSecrets: TVShow_secretBaseSecrets,
+    safariFanClub: TVShow_safariFanClub,
+    massOutbreak: TVShow_massOutbreak,
+}

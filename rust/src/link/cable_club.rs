@@ -17,10 +17,13 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::battle_main::{CB2_InitBattle, gBattleOutcome, gBattleTypeFlags};
 use crate::battle_records::UpdatePlayerLinkBattleRecords;
 use crate::battle_setup::gTrainerBattleOpponent_A;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -48,7 +51,6 @@ use crate::link::{
 };
 use crate::link::{gBlockRecvBuffer, gBlockSendBuffer};
 use crate::link_rfu_2::ClearLinkRfuCallback;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::load_save::{LoadPlayerParty, SavePlayerBag};
 use crate::m4a::m4aMPlayAllStop;
 use crate::menu::{ClearStdWindowAndFrame, EraseFieldMessageBox, SetStandardWindowBorderStyle};
@@ -81,43 +83,35 @@ use crate::trainer_card::{
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::union_room::{CreateTask_CreateTradeMenu, InUnionRoom};
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `SetTaskFuncWithFollowupFunc` with this module's view of its types.
 #[inline]
-fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<unsafe fn(u8)>, a2: Option<unsafe fn(u8)>) {
-    unsafe {
-        crate::task::SetTaskFuncWithFollowupFunc(
-            a0,
-            core::mem::transmute(a1),
-            core::mem::transmute(a2),
-        );
-    }
+fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
+    crate::task::SetTaskFuncWithFollowupFunc(
+        a0,
+        a1.unwrap_or_else(|| crate::c::missing()),
+        a2.unwrap_or_else(|| crate::c::missing()),
+    );
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -127,69 +121,53 @@ const tNumPlayers: usize = 3;
 const tWindowId: usize = 5;
 // Data tables (translate with cdata.py): sWindowTemplate_LinkPlayerCount sTrainerCardColorNames
 
-static sTrainerCardColorNames: Table<CArray<*mut u8, 4>> =
+static sTrainerCardColorNames: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::cable_club::sTrainerCardColorNames).cast());
 static sWindowTemplate_LinkPlayerCount: Table<WindowTemplate> =
     Table((&raw const crate::data::cable_club::sWindowTemplate_LinkPlayerCount).cast());
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-unsafe fn CreateLinkupTask(minPlayers: u8, maxPlayers: u8) {
+fn CreateLinkupTask(minPlayers: u8, maxPlayers: u8) {
     if FindTaskIdByFunc(Some(Task_LinkupStart)) == TASK_NONE {
         let taskId1: u8 = CreateTask(Some(Task_LinkupStart), 80);
         task_set(taskId1, tMinPlayers, minPlayers as i16);
         task_set(taskId1, tMaxPlayers, maxPlayers as i16);
     }
 }
-unsafe fn PrintNumPlayersInLink(windowId: u16, numPlayers: u32) {
+fn PrintNumPlayersInLink(windowId: u16, numPlayers: u32) {
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         numPlayers as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         1,
     );
     SetStandardWindowBorderStyle(windowId as u8, FALSE);
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_NumPlayerLink).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_NumPlayerLink),
     );
-    let xPos: u8 =
-        GetStringCenterAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 88) as u8;
+    let xPos: u8 = GetStringCenterAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        88,
+    ) as u8;
     AddTextPrinterParameterized(
         windowId as u8,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         xPos,
         1,
         TEXT_SKIP_DRAW,
@@ -197,12 +175,13 @@ unsafe fn PrintNumPlayersInLink(windowId: u16, numPlayers: u32) {
     );
     CopyWindowToVram(windowId as u8, COPYWIN_FULL);
 }
-unsafe fn ClearLinkPlayerCountWindow(windowId: u16) {
+fn ClearLinkPlayerCountWindow(windowId: u16) {
     ClearStdWindowAndFrame(windowId as u8, FALSE);
     CopyWindowToVram(windowId as u8, COPYWIN_FULL);
 }
-unsafe fn UpdateLinkPlayerCountDisplay(taskId: u8, numPlayers: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn UpdateLinkPlayerCountDisplay(taskId: u8, numPlayers: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if numPlayers as i16 != *data.at(3) {
         if numPlayers <= 1 {
             ClearLinkPlayerCountWindow(*data.at(5) as u16);
@@ -212,7 +191,7 @@ unsafe fn UpdateLinkPlayerCountDisplay(taskId: u8, numPlayers: u8) {
         *data.at(3) = numPlayers as i16;
     }
 }
-unsafe fn ExchangeDataAndGetLinkupStatus(minPlayers: u8, maxPlayers: u8) -> u32 {
+fn ExchangeDataAndGetLinkupStatus(minPlayers: u8, maxPlayers: u8) -> u32 {
     match GetLinkPlayerDataExchangeStatusTimed(minPlayers as i32, maxPlayers as i32) {
         1 => {
             return LINKUP_SUCCESS as u32;
@@ -228,7 +207,7 @@ unsafe fn ExchangeDataAndGetLinkupStatus(minPlayers: u8, maxPlayers: u8) -> u32 
         }
         EXCHANGE_WRONG_NUM_PLAYERS => {
             ConvertIntToDecimalStringN(
-                gStringVar1.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
                 GetLinkPlayerCount_2() as i32,
                 STR_CONV_MODE_LEFT_ALIGN,
                 1,
@@ -273,33 +252,34 @@ fn CheckLinkCanceled(taskId: u8) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn CheckSioErrored(taskId: u8) -> u32 {
+fn CheckSioErrored(taskId: u8) -> u32 {
     if GetSioMultiSI() == TRUE {
         task_set_func(taskId, Some(Task_LinkupConnectionError));
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn Task_DelayedBlockRequest(taskId: u8) {
+fn Task_DelayedBlockRequest(taskId: u8) {
     task_set(taskId, 0, task_get(taskId, 0) + 1);
     if task_get(taskId, 0) == 10 {
         SendBlockRequest(BLOCK_REQ_SIZE_100);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_LinkupStart(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_LinkupStart(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if *data == 0 {
         OpenLinkTimed();
         ResetLinkPlayerCount();
         ResetLinkPlayers();
-        *data.at(5) = AddWindow((&raw const *sWindowTemplate_LinkPlayerCount).cast_mut()) as i16;
+        *data.at(5) = AddWindow(&*sWindowTemplate_LinkPlayerCount) as i16;
     } else if *data > 9 {
         task_set_func(taskId, Some(Task_LinkupAwaitConnection));
     }
     *data += 1;
 }
-pub(crate) unsafe fn Task_LinkupAwaitConnection(taskId: u8) {
+pub(crate) fn Task_LinkupAwaitConnection(taskId: u8) {
     let playerCount: u32 = GetLinkPlayerCount_2() as u32;
     if CheckLinkCanceledBeforeConnection(taskId) == TRUE as u32
         || CheckLinkCanceled(taskId) == TRUE as u32
@@ -311,23 +291,15 @@ pub(crate) unsafe fn Task_LinkupAwaitConnection(taskId: u8) {
     task_set(taskId, 3, 0);
     if IsLinkMaster() == TRUE {
         PlaySE(SE_PIN);
-        ShowFieldAutoScrollMessage(
-            (*crate::asmdata::gText_ConfirmLinkWhenPlayersReady.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ShowFieldAutoScrollMessage(crate::label!(gText_ConfirmLinkWhenPlayersReady));
         task_set_func(taskId, Some(Task_LinkupConfirmWhenReady));
     } else {
         PlaySE(SE_BOO);
-        ShowFieldAutoScrollMessage(
-            (*crate::asmdata::gText_AwaitingLinkup.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ShowFieldAutoScrollMessage(crate::label!(gText_AwaitingLinkup));
         task_set_func(taskId, Some(Task_LinkupExchangeDataWithLeader));
     }
 }
-pub(crate) unsafe fn Task_LinkupConfirmWhenReady(taskId: u8) {
+pub(crate) fn Task_LinkupConfirmWhenReady(taskId: u8) {
     if CheckLinkCanceledBeforeConnection(taskId) == TRUE as u32
         || CheckSioErrored(taskId) == TRUE as u32
         || CheckLinkErrored(taskId) == TRUE as u32
@@ -339,8 +311,9 @@ pub(crate) unsafe fn Task_LinkupConfirmWhenReady(taskId: u8) {
         task_set_func(taskId, Some(Task_LinkupAwaitConfirmation));
     }
 }
-pub(crate) unsafe fn Task_LinkupAwaitConfirmation(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_LinkupAwaitConfirmation(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let linkPlayerCount: i32 = GetLinkPlayerCount_2() as i32;
     if CheckLinkCanceledBeforeConnection(taskId) == TRUE as u32
         || CheckSioErrored(taskId) == TRUE as u32
@@ -358,19 +331,15 @@ pub(crate) unsafe fn Task_LinkupAwaitConfirmation(taskId: u8) {
     SaveLinkPlayers(linkPlayerCount as u8);
     ClearLinkPlayerCountWindow(*data.at(5) as u16);
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         linkPlayerCount,
         STR_CONV_MODE_LEFT_ALIGN,
         1,
     );
-    ShowFieldAutoScrollMessage(
-        (*crate::asmdata::gText_ConfirmStartLinkWithXPlayers.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ShowFieldAutoScrollMessage(crate::label!(gText_ConfirmStartLinkWithXPlayers));
     task_set_func(taskId, Some(Task_LinkupTryConfirmation));
 }
-pub(crate) unsafe fn Task_LinkupTryConfirmation(taskId: u8) {
+pub(crate) fn Task_LinkupTryConfirmation(taskId: u8) {
     if CheckLinkCanceledBeforeConnection(taskId) == TRUE as u32
         || CheckSioErrored(taskId) == TRUE as u32
         || CheckLinkErrored(taskId) == TRUE as u32
@@ -379,18 +348,10 @@ pub(crate) unsafe fn Task_LinkupTryConfirmation(taskId: u8) {
     }
     if GetFieldMessageBoxMode() == FIELD_MESSAGE_BOX_HIDDEN {
         if GetSavedPlayerCount() != GetLinkPlayerCount_2() {
-            ShowFieldAutoScrollMessage(
-                (*crate::asmdata::gText_ConfirmLinkWhenPlayersReady.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ShowFieldAutoScrollMessage(crate::label!(gText_ConfirmLinkWhenPlayersReady));
             task_set_func(taskId, Some(Task_LinkupConfirmWhenReady));
         } else if crate::gl!(gMain.heldKeys) as i32 & B_BUTTON != 0 {
-            ShowFieldAutoScrollMessage(
-                (*crate::asmdata::gText_ConfirmLinkWhenPlayersReady.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ShowFieldAutoScrollMessage(crate::label!(gText_ConfirmLinkWhenPlayersReady));
             task_set_func(taskId, Some(Task_LinkupConfirmWhenReady));
         } else if crate::gl!(gMain.heldKeys) as i32 & A_BUTTON != 0 {
             PlaySE(SE_SELECT);
@@ -399,7 +360,7 @@ pub(crate) unsafe fn Task_LinkupTryConfirmation(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LinkupConfirm(taskId: u8) {
+pub(crate) fn Task_LinkupConfirm(taskId: u8) {
     let minPlayers: u8 = task_get(taskId, tMinPlayers) as u8;
     let maxPlayers: u8 = task_get(taskId, tMaxPlayers) as u8;
     if CheckLinkErrored(taskId) == TRUE as u32 || TryLinkTimeout(taskId) == TRUE {
@@ -408,14 +369,14 @@ pub(crate) unsafe fn Task_LinkupConfirm(taskId: u8) {
     if GetLinkPlayerCount_2() != GetSavedPlayerCount() {
         task_set_func(taskId, Some(Task_LinkupConnectionError));
     } else {
-        gSpecialVar_Result = ExchangeDataAndGetLinkupStatus(minPlayers, maxPlayers) as u16;
-        if gSpecialVar_Result != LINKUP_ONGOING {
+        gSpecialVar_Result.set(ExchangeDataAndGetLinkupStatus(minPlayers, maxPlayers) as u16);
+        if gSpecialVar_Result.get() != LINKUP_ONGOING {
             task_set_func(taskId, Some(Task_LinkupCheckStatusAfterConfirm));
         }
     }
 }
-pub(crate) unsafe fn Task_LinkupExchangeDataWithLeader(taskId: u8) {
-    let mut card: *mut TrainerCard = null_mut();
+pub(crate) fn Task_LinkupExchangeDataWithLeader(taskId: u8) {
+    let mut card: &crate::global::Global<TrainerCard> = crate::global::nothing();
     let minPlayers: u8 = task_get(taskId, tMinPlayers) as u8;
     let maxPlayers: u8 = task_get(taskId, tMaxPlayers) as u8;
     if CheckLinkCanceledBeforeConnection(taskId) == TRUE as u32
@@ -423,18 +384,18 @@ pub(crate) unsafe fn Task_LinkupExchangeDataWithLeader(taskId: u8) {
     {
         return;
     }
-    gSpecialVar_Result = ExchangeDataAndGetLinkupStatus(minPlayers, maxPlayers) as u16;
-    if gSpecialVar_Result == LINKUP_ONGOING {
+    gSpecialVar_Result.set(ExchangeDataAndGetLinkupStatus(minPlayers, maxPlayers) as u16);
+    if gSpecialVar_Result.get() == LINKUP_ONGOING {
         return;
     }
-    if gSpecialVar_Result == LINKUP_DIFF_SELECTIONS
-        || gSpecialVar_Result == LINKUP_WRONG_NUM_PLAYERS
+    if gSpecialVar_Result.get() == LINKUP_DIFF_SELECTIONS
+        || gSpecialVar_Result.get() == LINKUP_WRONG_NUM_PLAYERS
     {
         SetCloseLinkCallback();
         HideFieldMessageBox();
         task_set_func(taskId, Some(Task_StopLinkup));
-    } else if gSpecialVar_Result == LINKUP_PLAYER_NOT_READY
-        || gSpecialVar_Result == LINKUP_PARTNER_NOT_READY
+    } else if gSpecialVar_Result.get() == LINKUP_PLAYER_NOT_READY
+        || gSpecialVar_Result.get() == LINKUP_PARTNER_NOT_READY
     {
         CloseLink();
         HideFieldMessageBox();
@@ -443,33 +404,37 @@ pub(crate) unsafe fn Task_LinkupExchangeDataWithLeader(taskId: u8) {
         gFieldLinkPlayerCount.set(GetLinkPlayerCount_2());
         gLocalLinkPlayerId.set(GetMultiplayerId());
         SaveLinkPlayers(gFieldLinkPlayerCount.get());
-        card = (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut TrainerCard;
-        TrainerCard_GenerateCardForLinkPlayer(card);
-        (*card).monSpecies[0] = GetMonData3(
-            {
-                let gl_i0 = crate::gl!(gSelectedOrderFromParty[0]) as i32 - 1;
-                crate::gl!(&raw gPlayerParty[gl_i0])
-            },
-            MON_DATA_SPECIES,
-            null_mut(),
-        ) as u16;
-        (*card).monSpecies[1] = GetMonData3(
-            {
-                let gl_i1 = crate::gl!(gSelectedOrderFromParty[1]) as i32 - 1;
-                crate::gl!(&raw gPlayerParty[gl_i1])
-            },
-            MON_DATA_SPECIES,
-            null_mut(),
-        ) as u16;
+        card = crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).seen();
+        TrainerCard_GenerateCardForLinkPlayer(crate::global::Loan::to(card));
+        crate::gl!(
+            card.monSpecies[0] = GetMonData3(
+                {
+                    let gl_i0 = crate::gl!(gSelectedOrderFromParty[0]) as i32 - 1;
+                    crate::gl!(&gPlayerParty[gl_i0])
+                },
+                MON_DATA_SPECIES,
+                crate::global::Link::NULL,
+            ) as u16
+        );
+        crate::gl!(
+            card.monSpecies[1] = GetMonData3(
+                {
+                    let gl_i1 = crate::gl!(gSelectedOrderFromParty[1]) as i32 - 1;
+                    crate::gl!(&gPlayerParty[gl_i1])
+                },
+                MON_DATA_SPECIES,
+                crate::global::Link::NULL,
+            ) as u16
+        );
         task_set_func(taskId, Some(Task_LinkupAwaitTrainerCardData));
     }
 }
-pub(crate) unsafe fn Task_LinkupCheckStatusAfterConfirm(taskId: u8) {
-    let mut card: *mut TrainerCard = null_mut();
+pub(crate) fn Task_LinkupCheckStatusAfterConfirm(taskId: u8) {
+    let mut card: &crate::global::Global<TrainerCard> = crate::global::nothing();
     if CheckLinkErrored(taskId) == TRUE as u32 {
         return;
     }
-    if gSpecialVar_Result == LINKUP_WRONG_NUM_PLAYERS {
+    if gSpecialVar_Result.get() == LINKUP_WRONG_NUM_PLAYERS {
         if Link_AnyPartnersPlayingRubyOrSapphire() == 0 {
             SetCloseLinkCallback();
             HideFieldMessageBox();
@@ -479,12 +444,12 @@ pub(crate) unsafe fn Task_LinkupCheckStatusAfterConfirm(taskId: u8) {
             HideFieldMessageBox();
             task_set_func(taskId, Some(Task_StopLinkup));
         }
-    } else if gSpecialVar_Result == LINKUP_DIFF_SELECTIONS {
+    } else if gSpecialVar_Result.get() == LINKUP_DIFF_SELECTIONS {
         SetCloseLinkCallback();
         HideFieldMessageBox();
         task_set_func(taskId, Some(Task_StopLinkup));
-    } else if gSpecialVar_Result == LINKUP_PLAYER_NOT_READY
-        || gSpecialVar_Result == LINKUP_PARTNER_NOT_READY
+    } else if gSpecialVar_Result.get() == LINKUP_PLAYER_NOT_READY
+        || gSpecialVar_Result.get() == LINKUP_PARTNER_NOT_READY
     {
         CloseLink();
         HideFieldMessageBox();
@@ -493,59 +458,62 @@ pub(crate) unsafe fn Task_LinkupCheckStatusAfterConfirm(taskId: u8) {
         gFieldLinkPlayerCount.set(GetLinkPlayerCount_2());
         gLocalLinkPlayerId.set(GetMultiplayerId());
         SaveLinkPlayers(gFieldLinkPlayerCount.get());
-        card = (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut TrainerCard;
-        TrainerCard_GenerateCardForLinkPlayer(card);
-        (*card).monSpecies[0] = GetMonData3(
-            {
-                let gl_i2 = crate::gl!(gSelectedOrderFromParty[0]) as i32 - 1;
-                crate::gl!(&raw gPlayerParty[gl_i2])
-            },
-            MON_DATA_SPECIES,
-            null_mut(),
-        ) as u16;
-        (*card).monSpecies[1] = GetMonData3(
-            {
-                let gl_i3 = crate::gl!(gSelectedOrderFromParty[1]) as i32 - 1;
-                crate::gl!(&raw gPlayerParty[gl_i3])
-            },
-            MON_DATA_SPECIES,
-            null_mut(),
-        ) as u16;
+        card = crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).seen();
+        TrainerCard_GenerateCardForLinkPlayer(crate::global::Loan::to(card));
+        crate::gl!(
+            card.monSpecies[0] = GetMonData3(
+                {
+                    let gl_i2 = crate::gl!(gSelectedOrderFromParty[0]) as i32 - 1;
+                    crate::gl!(&gPlayerParty[gl_i2])
+                },
+                MON_DATA_SPECIES,
+                crate::global::Link::NULL,
+            ) as u16
+        );
+        crate::gl!(
+            card.monSpecies[1] = GetMonData3(
+                {
+                    let gl_i3 = crate::gl!(gSelectedOrderFromParty[1]) as i32 - 1;
+                    crate::gl!(&gPlayerParty[gl_i3])
+                },
+                MON_DATA_SPECIES,
+                crate::global::Link::NULL,
+            ) as u16
+        );
         task_set_func(taskId, Some(Task_LinkupAwaitTrainerCardData));
         SendBlockRequest(BLOCK_REQ_SIZE_100);
     }
 }
-pub unsafe fn AreBattleTowerLinkSpeciesSame(speciesList1: *mut u16, speciesList2: *mut u16) -> u32 {
+pub fn AreBattleTowerLinkSpeciesSame(
+    speciesList1: crate::global::Loan<'_, u16>,
+    speciesList2: crate::global::Loan<'_, u16>,
+) -> u32 {
     let mut haveSameSpecies: u32 = FALSE as u32;
     let mut numSameSpecies: i32 = 0;
-    gStringVar1[0] = EOS;
+    crate::gl!(gStringVar1[0] = EOS);
     crate::gl!(gStringVar2[0] = EOS);
     for i in 0..FRONTIER_MULTI_PARTY_SIZE {
         for j in 0..FRONTIER_MULTI_PARTY_SIZE {
             if *speciesList1.at(i) == *speciesList2.at(j) {
                 if numSameSpecies == 0 {
                     StringCopy(
-                        gStringVar1.as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<
-                            CArray<u8, 11>,
-                            0,
-                        >>(
-                        ))[*speciesList1.at(i)]
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                        crate::global::Rom::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                                &crate::data::data_tables::gSpeciesNames,
+                            ))[*speciesList1.at(i)],
+                        ),
                     );
                     haveSameSpecies = TRUE as u32;
                 }
                 if numSameSpecies == 1 {
                     StringCopy(
-                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<
-                            CArray<u8, 11>,
-                            0,
-                        >>(
-                        ))[*speciesList1.at(i)]
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                        crate::global::Rom::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                                &crate::data::data_tables::gSpeciesNames,
+                            ))[*speciesList1.at(i)],
+                        ),
                     );
                     haveSameSpecies = TRUE as u32;
                 }
@@ -553,18 +521,19 @@ pub unsafe fn AreBattleTowerLinkSpeciesSame(speciesList1: *mut u16, speciesList2
             }
         }
     }
-    gSpecialVar_0x8005 = numSameSpecies as u16;
+    gSpecialVar_0x8005.set(numSameSpecies as u16);
     haveSameSpecies
 }
-unsafe fn FinishLinkup(linkupStatus: *mut u16, taskId: u32) {
-    let trainerCards: *mut TrainerCard = (*gTrainerCards.as_ptr()).as_mut_ptr();
+fn FinishLinkup(mut linkupStatus: crate::global::Loan<'_, u16>, taskId: u32) {
+    let trainerCards: crate::global::Loan<'_, TrainerCard> =
+        crate::global::Loan::to(crate::gl!(&gTrainerCards[0]));
     if *linkupStatus == LINKUP_SUCCESS {
         if gLinkType.get() == LINKTYPE_BATTLE_TOWER_50
             || gLinkType.get() == LINKTYPE_BATTLE_TOWER_OPEN
         {
             if AreBattleTowerLinkSpeciesSame(
-                (*trainerCards).monSpecies.as_mut_ptr(),
-                (*trainerCards.at(1)).monSpecies.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(trainerCards.r()).monSpecies[0])),
+                crate::global::Loan::to(crate::gl!(&(trainerCards.at(1).r()).monSpecies[0])),
             ) != 0
             {
                 *linkupStatus = LINKUP_FAILED_BATTLE_TOWER;
@@ -585,7 +554,7 @@ unsafe fn FinishLinkup(linkupStatus: *mut u16, taskId: u32) {
         task_set_func(taskId, Some(Task_StopLinkup));
     }
 }
-pub(crate) unsafe fn Task_LinkupAwaitTrainerCardData(taskId: u8) {
+pub(crate) fn Task_LinkupAwaitTrainerCardData(taskId: u8) {
     if CheckLinkErrored(taskId) == TRUE as u32 {
         return;
     }
@@ -595,17 +564,17 @@ pub(crate) unsafe fn Task_LinkupAwaitTrainerCardData(taskId: u8) {
     let mut index: u8 = 0;
     while index < GetLinkPlayerCount() {
         CopyTrainerCardData(
-            crate::gl!(&raw gTrainerCards[index]),
-            (*gBlockRecvBuffer.as_ptr())[index].as_mut_ptr() as *mut TrainerCard,
+            crate::global::Loan::to(crate::gl!(&gTrainerCards[index])),
+            crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[index][0])).cast(),
             crate::gl!(gLinkPlayers[index].version) as u8,
         );
         index += 1;
     }
     SetSuppressLinkErrorMessage(FALSE);
     ResetBlockReceivedFlags();
-    FinishLinkup(&raw mut gSpecialVar_Result, taskId as u32);
+    FinishLinkup(crate::global::Loan::to(&gSpecialVar_Result), taskId as u32);
 }
-pub(crate) unsafe fn Task_StopLinkup(taskId: u8) {
+pub(crate) fn Task_StopLinkup(taskId: u8) {
     if gReceivedRemoteLinkPlayers.get() == 0 {
         ClearLinkPlayerCountWindow(task_get(taskId, tWindowId) as u16);
         ScriptContext_Enable();
@@ -613,16 +582,16 @@ pub(crate) unsafe fn Task_StopLinkup(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_LinkupFailed(taskId: u8) {
-    gSpecialVar_Result = LINKUP_FAILED;
+pub(crate) fn Task_LinkupFailed(taskId: u8) {
+    gSpecialVar_Result.set(LINKUP_FAILED);
     ClearLinkPlayerCountWindow(task_get(taskId, tWindowId) as u16);
     StopFieldMessage();
     RemoveWindow(task_get(taskId, tWindowId) as u8);
     ScriptContext_Enable();
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn Task_LinkupConnectionError(taskId: u8) {
-    gSpecialVar_Result = LINKUP_CONNECTION_ERROR;
+pub(crate) fn Task_LinkupConnectionError(taskId: u8) {
+    gSpecialVar_Result.set(LINKUP_CONNECTION_ERROR);
     ClearLinkPlayerCountWindow(task_get(taskId, tWindowId) as u16);
     RemoveWindow(task_get(taskId, tWindowId) as u8);
     HideFieldMessageBox();
@@ -638,13 +607,10 @@ fn TryLinkTimeout(taskId: u8) -> u8 {
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryBattleLinkup() {
+pub fn TryBattleLinkup() {
     let mut minPlayers: u8 = 2;
     let mut maxPlayers: u8 = 2;
-    match *(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()
-    {
+    match crate::ffi::gSpecialVar_0x8004.get() {
         USING_SINGLE_BATTLE => {
             minPlayers = 2;
             gLinkType.set(LINKTYPE_SINGLE_BATTLE);
@@ -660,7 +626,7 @@ pub unsafe fn TryBattleLinkup() {
         }
         USING_BATTLE_TOWER => {
             minPlayers = 2;
-            if (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() == FRONTIER_LVL_50 {
+            if crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) == FRONTIER_LVL_50 {
                 gLinkType.set(LINKTYPE_BATTLE_TOWER_50);
             } else {
                 gLinkType.set(LINKTYPE_BATTLE_TOWER_OPEN);
@@ -671,31 +637,31 @@ pub unsafe fn TryBattleLinkup() {
     CreateLinkupTask(minPlayers, maxPlayers);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryTradeLinkup() {
+pub fn TryTradeLinkup() {
     gLinkType.set(LINKTYPE_TRADE_SETUP);
     gBattleTypeFlags.set(0);
     CreateLinkupTask(2, 2);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryRecordMixLinkup() {
-    gSpecialVar_Result = LINKUP_ONGOING;
+pub fn TryRecordMixLinkup() {
+    gSpecialVar_Result.set(LINKUP_ONGOING);
     gLinkType.set(LINKTYPE_RECORD_MIX_BEFORE);
     gBattleTypeFlags.set(0);
     CreateLinkupTask(2, 4);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ValidateMixingGameLanguage() {
+pub fn ValidateMixingGameLanguage() {
     let mut taskId: u32 = FindTaskIdByFunc(Some(Task_ValidateMixingGameLanguage)) as u32;
     if taskId == TASK_NONE as u32 {
         taskId = CreateTask(Some(Task_ValidateMixingGameLanguage), 80) as u32;
         task_set(taskId, tState, 0);
     }
 }
-pub(crate) unsafe fn Task_ValidateMixingGameLanguage(taskId: u8) {
+pub(crate) fn Task_ValidateMixingGameLanguage(taskId: u8) {
     let mut playerCount: i32 = 0;
     match task_get(taskId, tState) {
         0 => {
-            if gSpecialVar_Result == LINKUP_SUCCESS {
+            if gSpecialVar_Result.get() == LINKUP_SUCCESS {
                 let mut mixingForeignGames: u32 = FALSE as u32;
                 let mut isEnglishRSLinked: u32 = FALSE as u32;
                 let mut isJapaneseEmeraldLinked: u32 = FALSE as u32;
@@ -720,7 +686,7 @@ pub(crate) unsafe fn Task_ValidateMixingGameLanguage(taskId: u8) {
                     mixingForeignGames = TRUE as u32;
                 }
                 if mixingForeignGames != 0 {
-                    gSpecialVar_Result = LINKUP_FOREIGN_GAME;
+                    gSpecialVar_Result.set(LINKUP_FOREIGN_GAME);
                     SetCloseLinkCallbackHandleJP();
                     task_set(taskId, tState, 1);
                     return;
@@ -737,31 +703,28 @@ pub(crate) unsafe fn Task_ValidateMixingGameLanguage(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryBerryBlenderLinkup() {
+pub fn TryBerryBlenderLinkup() {
     gLinkType.set(LINKTYPE_BERRY_BLENDER_SETUP);
     gBattleTypeFlags.set(0);
     CreateLinkupTask(2, 4);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryContestGModeLinkup() {
+pub fn TryContestGModeLinkup() {
     gLinkType.set(LINKTYPE_CONTEST_GMODE);
     gBattleTypeFlags.set(0);
     CreateLinkupTask(4, 4);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryContestEModeLinkup() {
+pub fn TryContestEModeLinkup() {
     gLinkType.set(LINKTYPE_CONTEST_EMODE);
     gBattleTypeFlags.set(0);
     CreateLinkupTask(2, 4);
 }
-pub unsafe fn CreateTask_ReestablishCableClubLink() -> u8 {
+pub fn CreateTask_ReestablishCableClubLink() -> u8 {
     if FuncIsActiveTask(Some(Task_ReestablishLink)) != FALSE {
         return TASK_NONE;
     }
-    match *(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()
-    {
+    match crate::ffi::gSpecialVar_0x8004.get() {
         USING_SINGLE_BATTLE => {
             gLinkType.set(LINKTYPE_SINGLE_BATTLE);
         }
@@ -772,7 +735,7 @@ pub unsafe fn CreateTask_ReestablishCableClubLink() -> u8 {
             gLinkType.set(LINKTYPE_MULTI_BATTLE);
         }
         USING_BATTLE_TOWER => {
-            if (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() == FRONTIER_LVL_50 {
+            if crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) == FRONTIER_LVL_50 {
                 gLinkType.set(LINKTYPE_BATTLE_TOWER_50);
             } else {
                 gLinkType.set(LINKTYPE_BATTLE_TOWER_OPEN);
@@ -788,8 +751,9 @@ pub unsafe fn CreateTask_ReestablishCableClubLink() -> u8 {
     }
     CreateTask(Some(Task_ReestablishLink), 80)
 }
-pub(crate) unsafe fn Task_ReestablishLink(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ReestablishLink(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if *data == 0 {
         OpenLink();
         ResetLinkPlayers();
@@ -799,7 +763,7 @@ pub(crate) unsafe fn Task_ReestablishLink(taskId: u8) {
     }
     *data += 1;
 }
-pub(crate) unsafe fn Task_ReestablishLinkAwaitConnection(taskId: u8) {
+pub(crate) fn Task_ReestablishLinkAwaitConnection(taskId: u8) {
     if GetLinkPlayerCount_2() >= 2 {
         if IsLinkMaster() == TRUE {
             task_set_func(taskId, Some(Task_ReestablishLinkLeader));
@@ -808,13 +772,13 @@ pub(crate) unsafe fn Task_ReestablishLinkAwaitConnection(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_ReestablishLinkLeader(taskId: u8) {
+pub(crate) fn Task_ReestablishLinkLeader(taskId: u8) {
     if GetSavedPlayerCount() == GetLinkPlayerCount_2() {
         CheckShouldAdvanceLinkState();
         task_set_func(taskId, Some(Task_ReestablishLinkAwaitConfirmation));
     }
 }
-pub(crate) unsafe fn Task_ReestablishLinkAwaitConfirmation(taskId: u8) {
+pub(crate) fn Task_ReestablishLinkAwaitConfirmation(taskId: u8) {
     if gReceivedRemoteLinkPlayers.get() == TRUE && IsLinkPlayerDataExchangeComplete() == TRUE {
         CheckLinkPlayersMatchSaved();
         StartSendingKeysToLink();
@@ -822,10 +786,10 @@ pub(crate) unsafe fn Task_ReestablishLinkAwaitConfirmation(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CableClubSaveGame() {
+pub fn CableClubSaveGame() {
     SaveGame();
 }
-unsafe fn SetLinkBattleTypeFlags(linkService: i32) {
+fn SetLinkBattleTypeFlags(linkService: i32) {
     match linkService {
         1 => {
             gBattleTypeFlags.set(10);
@@ -843,33 +807,33 @@ unsafe fn SetLinkBattleTypeFlags(linkService: i32) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_StartWiredCableClubBattle(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_StartWiredCableClubBattle(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             FadeScreen(FADE_TO_BLACK, 0);
             gLinkType.set(LINKTYPE_BATTLE);
             ClearLinkCallback_2();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*task).data[tState] += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
-            (*task).data[1] += 1;
-            if (*task).data[1] > 20 {
-                (*task).data[tState] += 1;
+            crate::gl!(task.data[1] += 1);
+            if crate::gl!(task.data[1]) > 20 {
+                crate::gl!(task.data[tState] += 1);
             }
         }
         3 => {
             SetCloseLinkCallback();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         4 => {
             if gReceivedRemoteLinkPlayers.get() == 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         5 => {
@@ -878,7 +842,7 @@ pub(crate) unsafe fn Task_StartWiredCableClubBattle(taskId: u8) {
             } else {
                 PlayMapChosenOrBattleBGM(MUS_VS_TRAINER);
             }
-            SetLinkBattleTypeFlags(gSpecialVar_0x8004 as i32);
+            SetLinkBattleTypeFlags(gSpecialVar_0x8004.get() as i32);
             CleanupOverworldWindowsAndTilemaps();
             gTrainerBattleOpponent_A.set(TRAINER_LINK_OPPONENT);
             SetMainCallback2(Some(CB2_InitBattle));
@@ -888,9 +852,10 @@ pub(crate) unsafe fn Task_StartWiredCableClubBattle(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_StartWirelessCableClubBattle(taskId: u8) {
+pub(crate) fn Task_StartWirelessCableClubBattle(taskId: u8) {
     let mut i: i32 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             FadeScreen(FADE_TO_BLACK, 0);
@@ -899,22 +864,26 @@ pub(crate) unsafe fn Task_StartWirelessCableClubBattle(taskId: u8) {
             *data = 1;
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 *data = 2;
             }
         }
         2 => {
-            SendBlock(0, crate::gl!(&raw gLocalLinkPlayer) as *mut c_void, 28);
+            SendBlock(
+                0,
+                crate::global::Loan::to(crate::gl!(&gLocalLinkPlayer)).cast(),
+                28,
+            );
             *data = 3;
         }
         3 => {
             if GetBlockReceivedStatus() == GetLinkPlayerCountAsBitFlags() {
                 i = 0;
                 while i < GetLinkPlayerCount() as i32 {
-                    let player: *mut LinkPlayer =
-                        (*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr() as *mut LinkPlayer;
-                    crate::gl!(gLinkPlayers[i] = *player);
-                    ConvertLinkPlayerName(crate::gl!(&raw gLinkPlayers[i]));
+                    let player: &crate::global::Global<LinkPlayer> =
+                        crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0])).seen();
+                    crate::gl!(gLinkPlayers[i] = player.get());
+                    ConvertLinkPlayerName(crate::gl!(&gLinkPlayers[i]));
                     ResetBlockReceivedFlag(i as u8);
                     i += 1;
                 }
@@ -943,7 +912,7 @@ pub(crate) unsafe fn Task_StartWirelessCableClubBattle(taskId: u8) {
                 PlayMapChosenOrBattleBGM(MUS_VS_TRAINER);
             }
             crate::gl!(gLinkPlayers[0].linkType = LINKTYPE_BATTLE as u32);
-            SetLinkBattleTypeFlags(gSpecialVar_0x8004 as i32);
+            SetLinkBattleTypeFlags(gSpecialVar_0x8004.get() as i32);
             CleanupOverworldWindowsAndTilemaps();
             gTrainerBattleOpponent_A.set(TRAINER_LINK_OPPONENT);
             SetMainCallback2(Some(CB2_InitBattle));
@@ -953,7 +922,7 @@ pub(crate) unsafe fn Task_StartWirelessCableClubBattle(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn CB2_ReturnFromUnionRoomBattle() {
+pub(crate) fn CB2_ReturnFromUnionRoomBattle() {
     let mut playerCount: u8 = 0;
     let mut linkedWithFRLG: u32 = 0;
     match crate::gl!(gMain.state) {
@@ -986,13 +955,15 @@ pub(crate) unsafe fn CB2_ReturnFromUnionRoomBattle() {
     }
     RunTasks();
 }
-pub unsafe fn CB2_ReturnFromCableClubBattle() {
+pub fn CB2_ReturnFromCableClubBattle() {
     gBattleTypeFlags.set(gBattleTypeFlags.get() & (0xffffffdf));
     Overworld_ResetMapMusic();
     LoadPlayerParty();
     SavePlayerBag();
     UpdateTrainerFansAfterLinkBattle();
-    if gSpecialVar_0x8004 == USING_SINGLE_BATTLE || gSpecialVar_0x8004 == USING_DOUBLE_BATTLE {
+    if gSpecialVar_0x8004.get() == USING_SINGLE_BATTLE
+        || gSpecialVar_0x8004.get() == USING_DOUBLE_BATTLE
+    {
         UpdatePlayerLinkBattleRecords(gLocalLinkPlayerId.get() as i32 ^ 1);
         if gWirelessCommType.get() != 0 {
             match gBattleOutcome.get() {
@@ -1020,11 +991,11 @@ pub unsafe fn CB2_ReturnFromCableClubBattle() {
     SetMainCallback2(Some(CB2_SetUpSaveAfterLinkBattle));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CleanupLinkRoomState() {
-    if gSpecialVar_0x8004 == USING_SINGLE_BATTLE
-        || gSpecialVar_0x8004 == USING_DOUBLE_BATTLE
-        || gSpecialVar_0x8004 == USING_MULTI_BATTLE
-        || gSpecialVar_0x8004 == USING_BATTLE_TOWER
+pub fn CleanupLinkRoomState() {
+    if gSpecialVar_0x8004.get() == USING_SINGLE_BATTLE
+        || gSpecialVar_0x8004.get() == USING_DOUBLE_BATTLE
+        || gSpecialVar_0x8004.get() == USING_MULTI_BATTLE
+        || gSpecialVar_0x8004.get() == USING_BATTLE_TOWER
     {
         LoadPlayerParty();
         SavePlayerBag();
@@ -1035,34 +1006,30 @@ pub unsafe fn CleanupLinkRoomState() {
 pub fn ExitLinkRoom() {
     QueueExitLinkRoomKey();
 }
-pub(crate) unsafe fn Task_EnterCableClubSeat(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_EnterCableClubSeat(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            ShowFieldMessage(
-                (*crate::asmdata::gText_PleaseWaitForLink.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
-            (*task).data[tState] = 1;
+            ShowFieldMessage(crate::label!(gText_PleaseWaitForLink));
+            crate::gl!(task.data[tState] = 1);
         }
         1 => {
             if IsFieldMessageBoxHidden() != 0 {
                 SetInCableClubSeat();
-                SetLocalLinkPlayerId(gSpecialVar_0x8005 as u8);
-                (*task).data[tState] = 2;
+                SetLocalLinkPlayerId(gSpecialVar_0x8005.get() as u8);
+                crate::gl!(task.data[tState] = 2);
             }
         }
         2 => match GetCableClubPartnersReady() {
             CABLE_SEAT_WAITING => {}
             CABLE_SEAT_SUCCESS => {
                 HideFieldMessageBox();
-                (*task).data[tState] = 0;
+                crate::gl!(task.data[tState] = 0);
                 SetStartedCableClubActivity();
                 SwitchTaskToFollowupFunc(taskId);
             }
             CABLE_SEAT_FAILED => {
-                (*task).data[tState] = 3;
+                crate::gl!(task.data[tState] = 3);
             }
             _ => {}
         },
@@ -1075,23 +1042,23 @@ pub(crate) unsafe fn Task_EnterCableClubSeat(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn CreateTask_EnterCableClubSeat(followupFunc: Option<unsafe fn(u8)>) {
+pub fn CreateTask_EnterCableClubSeat(followupFunc: Option<fn(u8)>) {
     let taskId: u8 = CreateTask(Some(Task_EnterCableClubSeat), 80);
     SetTaskFuncWithFollowupFunc(taskId, Some(Task_EnterCableClubSeat), followupFunc);
     ScriptContext_Stop();
 }
-pub(crate) unsafe fn Task_StartWiredTrade(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_StartWiredTrade(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             LockPlayerFieldControls();
             FadeScreen(FADE_TO_BLACK, 0);
             ClearLinkCallback_2();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*task).data[tState] += 1;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
@@ -1099,7 +1066,7 @@ pub(crate) unsafe fn Task_StartWiredTrade(taskId: u8) {
             crate::gl!(gSelectedTradeMonPositions[1] = 0);
             m4aMPlayAllStop();
             SetCloseLinkCallback();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         3 if gReceivedRemoteLinkPlayers.get() == 0 => {
             SetMainCallback2(Some(CB2_StartCreateTradeMenu));
@@ -1108,8 +1075,9 @@ pub(crate) unsafe fn Task_StartWiredTrade(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_StartWirelessTrade(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_StartWirelessTrade(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             LockPlayerFieldControls();
@@ -1118,7 +1086,7 @@ pub(crate) unsafe fn Task_StartWirelessTrade(taskId: u8) {
             *data += 1;
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 *data += 1;
             }
         }
@@ -1137,20 +1105,20 @@ pub(crate) unsafe fn Task_StartWirelessTrade(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PlayerEnteredTradeSeat() {
+pub fn PlayerEnteredTradeSeat() {
     if gWirelessCommType.get() != 0 {
         CreateTask_EnterCableClubSeat(Some(Task_StartWirelessTrade));
     } else {
         CreateTask_EnterCableClubSeat(Some(Task_StartWiredTrade));
     }
 }
-unsafe fn CreateTask_StartWiredTrade() {
+fn CreateTask_StartWiredTrade() {
     CreateTask(Some(Task_StartWiredTrade), 80);
 }
 #[unsafe(no_mangle)]
 pub fn Script_StartWiredTrade() {}
 #[unsafe(no_mangle)]
-pub unsafe fn ColosseumPlayerSpotTriggered() {
+pub fn ColosseumPlayerSpotTriggered() {
     gLinkType.set(LINKTYPE_BATTLE);
     if gWirelessCommType.get() != 0 {
         CreateTask_EnterCableClubSeat(Some(Task_StartWirelessCableClubBattle));
@@ -1158,37 +1126,37 @@ pub unsafe fn ColosseumPlayerSpotTriggered() {
         CreateTask_EnterCableClubSeat(Some(Task_StartWiredCableClubBattle));
     }
 }
-unsafe fn CreateTask_EnterCableClubSeatNoFollowup() {
+fn CreateTask_EnterCableClubSeatNoFollowup() {
     let taskId: u8 = CreateTask(Some(Task_EnterCableClubSeat), 80);
     ScriptContext_Stop();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_ShowLinkTrainerCard() {
+pub fn Script_ShowLinkTrainerCard() {
     ShowTrainerCardInLink(
-        gSpecialVar_0x8006 as u8,
+        gSpecialVar_0x8006.get() as u8,
         Some(CB2_ReturnToFieldContinueScriptPlayMapMusic),
     );
 }
-pub unsafe fn GetLinkTrainerCardColor(linkPlayerIndex: u8) -> u32 {
-    gSpecialVar_0x8006 = linkPlayerIndex as u16;
+pub fn GetLinkTrainerCardColor(linkPlayerIndex: u8) -> u32 {
+    gSpecialVar_0x8006.set(linkPlayerIndex as u16);
     StringCopy(
-        gStringVar1.as_mut_ptr(),
-        (*gLinkPlayers.as_ptr())[linkPlayerIndex].name.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::global::View::of_cell(crate::gl!(&gLinkPlayers[linkPlayerIndex].name[0])),
     );
     let numStars: u32 = GetTrainerCardStars(linkPlayerIndex) as u32;
     if numStars == 0 {
         return FALSE as u32;
     }
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        sTrainerCardColorNames[numStars - 1],
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        sTrainerCardColorNames[numStars - 1].rom(),
     );
     TRUE as u32
 }
-pub unsafe fn Task_WaitForLinkPlayerConnection(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    (*task).data[0] += 1;
-    if (*task).data[0] > 300 {
+pub fn Task_WaitForLinkPlayerConnection(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    crate::gl!(task.data[0] += 1);
+    if crate::gl!(task.data[0]) > 300 {
         CloseLink();
         SetMainCallback2(Some(CB2_LinkError));
         DestroyTask(taskId);
@@ -1205,18 +1173,19 @@ pub unsafe fn Task_WaitForLinkPlayerConnection(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_WaitExitToScript(taskId: u8) {
+pub(crate) fn Task_WaitExitToScript(taskId: u8) {
     if gReceivedRemoteLinkPlayers.get() == 0 {
         ScriptContext_Enable();
         DestroyTask(taskId);
     }
 }
-unsafe fn ExitLinkToScript(taskId: u8) {
+fn ExitLinkToScript(taskId: u8) {
     SetCloseLinkCallback();
     task_set_func(taskId, Some(Task_WaitExitToScript));
 }
-pub unsafe fn Task_ReconnectWithLinkPlayers(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub fn Task_ReconnectWithLinkPlayers(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             if gWirelessCommType.get() != 0 {

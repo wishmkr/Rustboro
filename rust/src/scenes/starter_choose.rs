@@ -14,9 +14,12 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::{ChangeBgX, ChangeBgY, ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -35,6 +38,9 @@ use crate::palette::{
 use crate::pokemon::SpeciesToNationalPokedexNum;
 use crate::scanline_effect::ScanlineEffect_Stop;
 use crate::sound::{PlayCry_Normal, PlaySE};
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, LoadOam,
@@ -50,65 +56,32 @@ use crate::trainer_pokemon_sprites::{
 use crate::trig::Sin;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{ClearWindowTilemap, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const tStarterSelection: usize = 0;
@@ -166,59 +139,43 @@ pub(crate) static sStarterLabelWindowId: crate::global::Global<u16> = crate::glo
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `GetOverworldTextboxPalettePtr` with this module's view of its types.
 #[inline]
-fn GetOverworldTextboxPalettePtr() -> *mut u16 {
-    unsafe { crate::text_window::GetOverworldTextboxPalettePtr() as *mut u16 }
+fn GetOverworldTextboxPalettePtr() -> crate::global::Link<u16> {
+    // SAFETY: a table in ROM.
+    crate::text_window::GetOverworldTextboxPalettePtr()
+        .link()
+        .cast()
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn GetStarterPokemon(mut chosenStarterId: u16) -> u16 {
+pub fn GetStarterPokemon(mut chosenStarterId: u16) -> u16 {
     if chosenStarterId > STARTER_MON_COUNT {
         chosenStarterId = 0;
     }
     sStarterMon[chosenStarterId]
 }
-pub(crate) unsafe fn VblankCB_StarterChoose() {
+pub(crate) fn VblankCB_StarterChoose() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub unsafe fn CB2_ChooseStarter() {
+pub fn CB2_ChooseStarter() {
     SetVBlankCallback(None);
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG3CNT, 0);
@@ -236,13 +193,14 @@ pub unsafe fn CB2_ChooseStarter() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), VRAM as u32);
-                    volatile_write(dmaRegs.at(2), 0x8100c000);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(VRAM as u32);
+                    dmaRegs.at(2).write_volatile(0x8100c000);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -251,13 +209,14 @@ pub unsafe fn CB2_ChooseStarter() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), OAM);
-                    volatile_write(dmaRegs.at(2), 0x85000100);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(OAM);
+                    dmaRegs.at(2).write_volatile(0x85000100);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -266,33 +225,33 @@ pub unsafe fn CB2_ChooseStarter() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), PLTT);
-                    volatile_write(dmaRegs.at(2), 0x81000200);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(PLTT);
+                    dmaRegs.at(2).write_volatile(0x81000200);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
     }
+    LZ77UnCompVram(crate::global::Link::first(&gBirchBagGrass_Gfx), {
+        crate::global::Link::<u8>::vram(VRAM as usize).cast()
+    });
     LZ77UnCompVram(
-        gBirchBagGrass_Gfx.as_ptr().cast_mut(),
-        VRAM as usize as *mut c_void,
+        crate::global::Link::first(&gBirchBagTilemap),
+        crate::global::Link::<u8>::vram(0x6003000),
     );
     LZ77UnCompVram(
-        gBirchBagTilemap.as_ptr().cast_mut(),
-        0x6003000_usize as *mut c_void,
-    );
-    LZ77UnCompVram(
-        gBirchGrassTilemap.as_ptr().cast_mut(),
-        0x6003800_usize as *mut c_void,
+        crate::global::Link::first(&gBirchGrassTilemap),
+        crate::global::Link::<u8>::vram(0x6003800),
     );
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 3);
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 3);
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     DeactivateAllTextPrinters();
     LoadUserWindowBorderGfx(0, 0x2A8, 208);
     ClearScheduledBgCopiesToVram();
@@ -302,11 +261,23 @@ pub unsafe fn CB2_ChooseStarter() {
     ResetPaletteFade();
     FreeAllSpritePalettes();
     ResetAllPicSprites();
-    LoadPalette(GetOverworldTextboxPalettePtr() as *mut c_void, 224, 32);
-    LoadPalette(gBirchBagGrass_Pal.as_ptr().cast_mut() as *mut c_void, 0, 64);
-    LoadCompressedSpriteSheet((&raw const sSpriteSheet_PokeballSelect[0]).cast_mut());
-    LoadCompressedSpriteSheet((&raw const sSpriteSheet_StarterCircle[0]).cast_mut());
-    LoadSpritePalettes(sSpritePalettes_StarterChoose.as_ptr().cast_mut());
+    LoadPalette(GetOverworldTextboxPalettePtr().cast(), 224, 32);
+    LoadPalette(
+        crate::global::Link::first(&*gBirchBagGrass_Pal).cast(),
+        0,
+        64,
+    );
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::of(&sSpriteSheet_PokeballSelect[0])
+            .link()
+            .r(),
+    );
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::of(&sSpriteSheet_StarterCircle[0])
+            .link()
+            .r(),
+    );
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes_StarterChoose));
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
     EnableInterrupts(DISPSTAT_VBLANK);
     SetVBlankCallback(Some(VblankCB_StarterChoose));
@@ -324,10 +295,10 @@ pub unsafe fn CB2_ChooseStarter() {
     ShowBg(3);
     let taskId: u8 = CreateTask(Some(Task_StarterChoose), 0);
     task_set(taskId, 0, 1);
-    let mut spriteId: u8 = CreateSprite((&raw const *sSpriteTemplate_Hand).cast_mut(), 120, 56, 2);
+    let mut spriteId: u8 = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Hand), 120, 56, 2);
     crate::gl!(gSprites[spriteId].data[0] = taskId as i16);
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Pokeball).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Pokeball),
         sPokeballCoords[0][0] as i16,
         sPokeballCoords[0][1] as i16,
         2,
@@ -338,7 +309,7 @@ pub unsafe fn CB2_ChooseStarter() {
         crate::gl!(gSprites[spriteId].data[gl_i0] = 0)
     };
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Pokeball).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Pokeball),
         sPokeballCoords[1][0] as i16,
         sPokeballCoords[1][1] as i16,
         2,
@@ -349,7 +320,7 @@ pub unsafe fn CB2_ChooseStarter() {
         crate::gl!(gSprites[spriteId].data[gl_i1] = 1)
     };
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_Pokeball).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Pokeball),
         sPokeballCoords[2][0] as i16,
         sPokeballCoords[2][1] as i16,
         2,
@@ -361,22 +332,20 @@ pub unsafe fn CB2_ChooseStarter() {
     };
     sStarterLabelWindowId.set(WINDOW_NONE as u16);
 }
-pub(crate) unsafe fn CB2_StarterChoose() {
+pub(crate) fn CB2_StarterChoose() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn Task_StarterChoose(taskId: u8) {
+pub(crate) fn Task_StarterChoose(taskId: u8) {
     CreateStarterPokemonLabel(task_get(taskId, tStarterSelection) as u8);
     DrawStdFrameWithCustomTileAndPalette(0, 0, 0x2A8, 0xD);
     AddTextPrinterParameterized(
         0,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_BirchInTrouble).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BirchInTrouble),
         0,
         1,
         0,
@@ -386,12 +355,12 @@ pub(crate) unsafe fn Task_StarterChoose(taskId: u8) {
     ScheduleBgCopyTilemapToVram(0);
     task_set_func(taskId, Some(Task_HandleStarterChooseInput));
 }
-pub(crate) unsafe fn Task_HandleStarterChooseInput(taskId: u8) {
+pub(crate) fn Task_HandleStarterChooseInput(taskId: u8) {
     let selection: u8 = task_get(taskId, tStarterSelection) as u8;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         ClearStarterLabel();
         let mut spriteId: u8 = CreateSprite(
-            (&raw const *sSpriteTemplate_StarterCircle).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_StarterCircle),
             sPokeballCoords[selection][0] as i16,
             sPokeballCoords[selection][1] as i16,
             1,
@@ -403,7 +372,10 @@ pub(crate) unsafe fn Task_HandleStarterChooseInput(taskId: u8) {
             sPokeballCoords[selection][1],
         );
         crate::gl!(
-            gSprites[spriteId].affineAnims = (&raw const *sAffineAnims_StarterPokemon).cast_mut()
+            gSprites[spriteId].affineAnims = unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((&raw const *sAffineAnims_StarterPokemon).cast())
+            }
         );
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_StarterPokemon));
         task_set(taskId, tPkmnSpriteId, spriteId as i16);
@@ -424,8 +396,8 @@ pub(crate) unsafe fn Task_HandleStarterChooseInput(taskId: u8) {
         task_set_func(taskId, Some(Task_MoveStarterChooseCursor));
     }
 }
-pub(crate) unsafe fn Task_WaitForStarterSprite(taskId: u8) {
-    if (*gSprites.as_ptr())[task_get(taskId, tCircleSpriteId)].affineAnimEnded() != 0
+pub(crate) fn Task_WaitForStarterSprite(taskId: u8) {
+    if crate::gl!(gSprites[task_get(taskId, tCircleSpriteId)].affineAnimEnded()) != 0
         && ({
             let gl_i3 = task_get(taskId, tCircleSpriteId);
             crate::gl!(gSprites[gl_i3].x)
@@ -438,7 +410,7 @@ pub(crate) unsafe fn Task_WaitForStarterSprite(taskId: u8) {
         task_set_func(taskId, Some(Task_AskConfirmStarter));
     }
 }
-pub(crate) unsafe fn Task_AskConfirmStarter(taskId: u8) {
+pub(crate) fn Task_AskConfirmStarter(taskId: u8) {
     PlayCry_Normal(
         GetStarterPokemon(task_get(taskId, tStarterSelection) as u16),
         0,
@@ -447,9 +419,7 @@ pub(crate) unsafe fn Task_AskConfirmStarter(taskId: u8) {
     AddTextPrinterParameterized(
         0,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_ConfirmStarterChoice).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_ConfirmStarterChoice),
         0,
         1,
         0,
@@ -457,29 +427,31 @@ pub(crate) unsafe fn Task_AskConfirmStarter(taskId: u8) {
     );
     ScheduleBgCopyTilemapToVram(0);
     CreateYesNoMenu(
-        (&raw const *sWindowTemplate_ConfirmStarter).cast_mut(),
+        crate::global::Rom::of(&*sWindowTemplate_ConfirmStarter)
+            .link()
+            .r(),
         0x2A8,
         0xD,
         0,
     );
     task_set_func(taskId, Some(Task_HandleConfirmStarterInput));
 }
-pub(crate) unsafe fn Task_HandleConfirmStarterInput(taskId: u8) {
+pub(crate) fn Task_HandleConfirmStarterInput(taskId: u8) {
     let mut spriteId: u8 = 0;
     match Menu_ProcessInputNoWrapClearOnChoose() {
         0 => {
-            gSpecialVar_Result = task_get(taskId, tStarterSelection) as u16;
+            gSpecialVar_Result.set(task_get(taskId, tStarterSelection) as u16);
             ResetAllPicSprites();
             SetMainCallback2(crate::gl!(gMain.savedCallback));
         }
         1 | MENU_B_PRESSED => {
             PlaySE(SE_SELECT);
             spriteId = task_get(taskId, tPkmnSpriteId) as u8;
-            FreeOamMatrix((*gSprites.as_ptr())[spriteId].oam.matrixNum() as u8);
+            FreeOamMatrix(crate::gl!(gSprites[spriteId].oam.matrixNum()) as u8);
             FreeAndDestroyMonPicSprite(spriteId as u16);
             spriteId = task_get(taskId, tCircleSpriteId) as u8;
-            FreeOamMatrix((*gSprites.as_ptr())[spriteId].oam.matrixNum() as u8);
-            DestroySprite(crate::gl!(&raw gSprites[spriteId]));
+            FreeOamMatrix(crate::gl!(gSprites[spriteId].oam.matrixNum()) as u8);
+            DestroySprite(crate::gl!(&gSprites[spriteId]));
             task_set_func(taskId, Some(Task_DeclineStarter));
         }
         _ => {}
@@ -488,40 +460,49 @@ pub(crate) unsafe fn Task_HandleConfirmStarterInput(taskId: u8) {
 pub(crate) fn Task_DeclineStarter(taskId: u8) {
     task_set_func(taskId, Some(Task_StarterChoose));
 }
-unsafe fn CreateStarterPokemonLabel(selection: u8) {
+fn CreateStarterPokemonLabel(selection: u8) {
     let mut categoryText: CArray<u8, 32> = zeroed();
     let species: u16 = GetStarterPokemon(selection as u16);
     CopyMonCategoryText(
         SpeciesToNationalPokedexNum(species) as i32,
-        categoryText.as_mut_ptr(),
+        crate::global::Loan::items(&mut categoryText),
     );
-    let speciesName: *mut u8 = (*(&raw const crate::data::data_tables::gSpeciesNames)
-        .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-        .as_ptr()
-        .cast_mut();
+    let speciesName: crate::global::Loan<'_, u8> = {
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[species],
+        )
+    };
     let mut winTemplate: WindowTemplate = *sWindowTemplate_StarterLabel;
     winTemplate.tilemapLeft = sStarterLabelCoords[selection][0];
     winTemplate.tilemapTop = sStarterLabelCoords[selection][1];
-    sStarterLabelWindowId.set(AddWindow(&raw mut winTemplate));
+    sStarterLabelWindowId.set(AddWindow(&winTemplate));
     FillWindowPixelBuffer(sStarterLabelWindowId.get() as u8, 0);
-    let mut width: i32 =
-        GetStringCenterAlignXOffset(FONT_NARROW as i32, categoryText.as_mut_ptr(), 0x68);
+    let mut width: i32 = GetStringCenterAlignXOffset(
+        FONT_NARROW as i32,
+        crate::global::Loan::items(&mut categoryText).rom(),
+        0x68,
+    );
     AddTextPrinterParameterized3(
         sStarterLabelWindowId.get() as u8,
         FONT_NARROW,
         width as u8,
         1,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
-        categoryText.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(categoryText.as_mut_ptr())
+        },
     );
-    width = GetStringCenterAlignXOffset(FONT_NORMAL as i32, speciesName, 0x68);
+    width = GetStringCenterAlignXOffset(FONT_NORMAL as i32, speciesName.rom(), 0x68);
     AddTextPrinterParameterized3(
         sStarterLabelWindowId.get() as u8,
         FONT_NORMAL,
         width as u8,
         17,
-        sTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sTextColors),
         0,
         speciesName,
     );
@@ -540,7 +521,7 @@ unsafe fn CreateStarterPokemonLabel(selection: u8) {
         (labelTop as u16) << 8 | labelBottom as u16,
     );
 }
-unsafe fn ClearStarterLabel() {
+fn ClearStarterLabel() {
     FillWindowPixelBuffer(sStarterLabelWindowId.get() as u8, 0);
     ClearWindowTilemap(sStarterLabelWindowId.get() as u8);
     RemoveWindow(sStarterLabelWindowId.get() as u8);
@@ -549,15 +530,15 @@ unsafe fn ClearStarterLabel() {
     SetGpuReg(REG_OFFSET_WIN0V, 0);
     ScheduleBgCopyTilemapToVram(0);
 }
-pub(crate) unsafe fn Task_MoveStarterChooseCursor(taskId: u8) {
+pub(crate) fn Task_MoveStarterChooseCursor(taskId: u8) {
     ClearStarterLabel();
     task_set_func(taskId, Some(Task_CreateStarterLabel));
 }
-pub(crate) unsafe fn Task_CreateStarterLabel(taskId: u8) {
+pub(crate) fn Task_CreateStarterLabel(taskId: u8) {
     CreateStarterPokemonLabel(task_get(taskId, tStarterSelection) as u8);
     task_set_func(taskId, Some(Task_HandleStarterChooseInput));
 }
-unsafe fn CreatePokemonFrontSprite(species: u16, x: u8, y: u8) -> u8 {
+fn CreatePokemonFrontSprite(species: u16, x: u8, y: u8) -> u8 {
     let spriteId: u8 = CreateMonPicSprite_Affine(
         species,
         SHINY_ODDS,
@@ -568,33 +549,33 @@ unsafe fn CreatePokemonFrontSprite(species: u16, x: u8, y: u8) -> u8 {
         14,
         TAG_NONE,
     ) as u8;
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+    crate::gl!(gSprites[spriteId].oam.set_priority(0));
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_SelectionHand(sprite: *mut Sprite) {
-    (*sprite).x = sCursorCoords[task_get((*sprite).data[0], 0)][0] as i16;
-    (*sprite).y = sCursorCoords[task_get((*sprite).data[0], 0)][1] as i16;
-    (*sprite).y2 = Sin((*sprite).data[1], 8);
-    (*sprite).data[1] = (*sprite).data[1] as u8 as i16 + 4;
+pub(crate) fn SpriteCB_SelectionHand(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x = sCursorCoords[task_get(crate::gl!(sprite.data[0]), 0)][0] as i16);
+    crate::gl!(sprite.y = sCursorCoords[task_get(crate::gl!(sprite.data[0]), 0)][1] as i16);
+    crate::gl!(sprite.y2 = Sin(crate::gl!(sprite.data[1]), 8));
+    crate::gl!(sprite.data[1] = crate::gl!(sprite.data[1]) as u8 as i16 + 4);
 }
-pub(crate) unsafe fn SpriteCB_Pokeball(sprite: *mut Sprite) {
-    if task_get((*sprite).data[0], 0) == (*sprite).data[sBallId] {
+pub(crate) fn SpriteCB_Pokeball(sprite: &crate::global::Global<Sprite>) {
+    if task_get(crate::gl!(sprite.data[0]), 0) == crate::gl!(sprite.data[sBallId]) {
         StartSpriteAnimIfDifferent(sprite, 1);
     } else {
         StartSpriteAnimIfDifferent(sprite, 0);
     }
 }
-pub(crate) unsafe fn SpriteCB_StarterPokemon(sprite: *mut Sprite) {
-    if (*sprite).x > STARTER_PKMN_POS_X {
-        (*sprite).x -= 4;
+pub(crate) fn SpriteCB_StarterPokemon(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) > STARTER_PKMN_POS_X {
+        crate::gl!(sprite.x -= 4);
     }
-    if (*sprite).x < STARTER_PKMN_POS_X {
-        (*sprite).x += 4;
+    if crate::gl!(sprite.x) < STARTER_PKMN_POS_X {
+        crate::gl!(sprite.x += 4);
     }
-    if (*sprite).y > STARTER_PKMN_POS_Y {
-        (*sprite).y -= 2;
+    if crate::gl!(sprite.y) > STARTER_PKMN_POS_Y {
+        crate::gl!(sprite.y -= 2);
     }
-    if (*sprite).y < STARTER_PKMN_POS_Y {
-        (*sprite).y += 2;
+    if crate::gl!(sprite.y) < STARTER_PKMN_POS_Y {
+        crate::gl!(sprite.y += 2);
     }
 }

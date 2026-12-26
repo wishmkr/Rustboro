@@ -18,10 +18,13 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::battle_main::gBattleTypeFlags;
 use crate::berry_crush::StartBerryCrush;
 use crate::bg::{CopyBgTilemapBufferToVram, FillBgTilemapBufferRect};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 use crate::cable_club::{AreBattleTowerLinkSpeciesSame, CB2_ReturnFromCableClubBattle};
@@ -74,7 +77,6 @@ use crate::list_menu::{
     gMultiuseListMenuTemplate,
 };
 use crate::load_save::{LoadPlayerBag, SavePlayerParty};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::menu::{
     AddTextPrinterForMessage_2, AddTextPrinterWithCustomSpeedForMessage, BlitMenuInfoIcon,
     ClearStdWindowAndFrame, DisplayYesNoMenuDefaultYes, DrawDialogueFrame, DrawStdWindowFrame,
@@ -122,6 +124,7 @@ use crate::string_util::{gStringVar1, gStringVar2, gStringVar4};
 use crate::task::gTasks;
 use crate::task::{DestroyTask, RunTasks};
 use crate::task::{task_get, task_set};
+use crate::text::AddTextPrinter;
 use crate::text::RunTextPrinters;
 use crate::trade::gSelectedTradeMonPositions;
 use crate::trade::{CB2_LinkTrade, CB2_StartCreateTradeMenu, gTradeMail};
@@ -139,41 +142,35 @@ use crate::union_room_player_avatar::{
     SetTilesAroundUnionRoomPlayersPassable, TryInteractWithUnionRoomMember,
     UpdateUnionRoomMemberFacing,
 };
+use crate::window::AddWindow;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `Intl_GetListMenuWidth` with this module's view of its types.
 #[inline]
-fn Intl_GetListMenuWidth(a0: *mut ListMenuTemplate) -> i32 {
-    unsafe { crate::international_string_util::Intl_GetListMenuWidth(a0 as _) }
+fn Intl_GetListMenuWidth(a0: crate::global::Loan<'_, ListMenuTemplate>) -> i32 {
+    crate::international_string_util::Intl_GetListMenuWidth(a0.rom().cast())
 }
 // Data tables (translate with cdata.py): sText_EmptyString sText_Colon sText_ID sText_PleaseStartOver sText_WirelessSearchCanceled sText_AwaitingCommunucation2 sText_AwaitingCommunication sText_AwaitingLinkPressStart sJPText_SingleBattle sJPText_DoubleBattle sJPText_MultiBattle sJPText_TradePokemon sJPText_Chat sJPText_DistWonderCard sJPText_DistWonderNews sJPText_DistMysteryEvent sJPText_HoldPokemonJump sJPText_HoldBerryCrush sJPText_HoldBerryPicking sJPText_HoldSpinTrade sJPText_HoldSpinShop sJPLinkGroupActionTexts sText_1PlayerNeeded sText_2PlayersNeeded sText_3PlayersNeeded sText_4PlayersNeeded sText_2PlayerMode sText_3PlayerMode sText_4PlayerMode sText_5PlayerMode sPlayersNeededOrModeTexts sText_BButtonCancel sJPText_SearchingForParticipants sText_PlayerContactedYouForXAccept sText_PlayerContactedYouShareX sText_PlayerContactedYouAddToMembers sText_AreTheseMembersOK sText_CancelModeWithTheseMembers sText_AnOKWasSentToPlayer sText_OtherTrainerUnavailableNow sText_CantTransmitTrainerTooFar sText_TrainersNotReadyYet sCantTransmitToTrainerTexts sText_ModeWithTheseMembersWillBeCanceled sText_MemberNoLongerAvailable sPlayerUnavailableTexts sText_TrainerAppearsUnavailable sText_PlayerSentBackOK sText_PlayerOKdRegistration sText_PlayerRepliedNo sText_AwaitingOtherMembers sText_QuitBeingMember sText_StoppedBeingMember sPlayerDisconnectedTexts sText_WirelessLinkEstablished sText_WirelessLinkDropped sText_LinkWithFriendDropped sText_PlayerRepliedNo2 sLinkDroppedTexts sText_DoYouWantXMode sText_DoYouWantXMode2 sDoYouWantModeTexts sText_CommunicatingPleaseWait sText_AwaitingPlayersResponseAboutTrade sText_Communicating sText_CommunicatingWithPlayer sText_PleaseWaitAWhile sCommunicatingWaitTexts sText_HiDoSomethingMale sText_HiDoSomethingFemale sText_HiDoSomethingAgainMale sText_HiDoSomethingAgainFemale sHiDoSomethingTexts sText_DoSomethingMale sText_DoSomethingFemale sText_DoSomethingAgainMale sText_DoSomethingAgainFemale sDoSomethingTexts sText_SomebodyHasContactedYou sText_PlayerHasContactedYou sPlayerContactedYouTexts sText_AwaitingResponseFromTrainer sText_AwaitingResponseFromPlayer sAwaitingResponseTexts sText_ShowTrainerCard sText_BattleChallenge sText_ChatInvitation sText_OfferToTradeMon sText_OfferToTradeEgg sText_ChatDropped sText_OfferDeclined1 sText_OfferDeclined2 sText_ChatEnded sInvitationTexts sText_JoinChatMale sText_PlayerJoinChatMale sText_JoinChatFemale sText_PlayerJoinChatFemale sJoinChatTexts sText_TrainerAppearsBusy sText_WaitForBattleMale sText_WaitForChatMale sText_ShowTrainerCardMale sText_WaitForBattleFemale sText_WaitForChatFemale sText_ShowTrainerCardFemale sText_WaitOrShowCardTexts sText_WaitForChatMale2 sText_DoneWaitingBattleMale sText_DoneWaitingChatMale sText_DoneWaitingBattleFemale sText_DoneWaitingChatFemale sText_TradeWillBeStarted sText_BattleWillBeStarted sText_EnteringChat sStartActivityTexts sText_BattleDeclinedMale sText_BattleDeclinedFemale sBattleDeclinedTexts sText_ShowTrainerCardDeclinedMale sText_ShowTrainerCardDeclinedFemale sShowTrainerCardDeclinedTexts sText_IfYouWantToDoSomethingMale sText_IfYouWantToDoSomethingFemale sIfYouWantToDoSomethingTexts sText_TrainerBattleBusy sText_NeedTwoMonsOfLevel30OrLower1 sText_NeedTwoMonsOfLevel30OrLower2 sText_DeclineChatMale stext_DeclineChatFemale sDeclineChatTexts sText_ChatDeclinedMale sText_ChatDeclinedFemale sChatDeclinedTexts sText_YoureToughMale sText_UsedGoodMoveMale sText_BattleSurpriseMale sText_SwitchedMonsMale sText_YoureToughFemale sText_UsedGoodMoveFemale sText_BattleSurpriseFemale sText_SwitchedMonsFemale sBattleReactionTexts sText_LearnedSomethingMale sText_ThatsFunnyMale sText_RandomChatMale1 sText_RandomChatMale2 sText_LearnedSomethingFemale sText_ThatsFunnyFemale sText_RandomChatFemale1 sText_RandomChatFemale2 sChatReactionTexts sText_ShowedTrainerCardMale1 sText_ShowedTrainerCardMale2 sText_ShowedTrainerCardFemale1 sText_ShowedTrainerCardFemale2 sTrainerCardReactionTexts sText_MaleTraded1 sText_MaleTraded2 sText_FemaleTraded1 sText_FemaleTraded2 sTradeReactionTexts sText_XCheckedTradingBoard sText_RegisterMonAtTradingBoard sText_TradingBoardInfo sText_ThankYouForRegistering sText_NobodyHasRegistered sText_ChooseRequestedMonType sText_WhichMonWillYouOffer sText_RegistrationCanceled sText_RegistrationCompleted sText_TradeCanceled sText_CancelRegistrationOfMon sText_CancelRegistrationOfEgg sText_RegistrationCanceled2 sText_TradeTrainersWillBeListed sText_ChooseTrainerToTradeWith2 sText_AskTrainerToMakeTrade sText_AwaitingResponseFromTrainer2 sText_NotRegisteredAMonForTrade sText_DontHaveTypeTrainerWants sText_DontHaveEggTrainerWants sText_PlayerCantTradeForYourMon sText_CantTradeForPartnersMon sCantTradeMonTexts sText_TradeOfferRejected sText_EggTrade sText_ChooseJoinCancel sText_ChooseTrainer sText_ChooseTrainerSingleBattle sText_ChooseTrainerDoubleBattle sText_ChooseLeaderMultiBattle sText_ChooseTrainerToTradeWith sText_ChooseTrainerToShareWonderCards sText_ChooseTrainerToShareWonderNews sText_ChooseLeaderPokemonJump sText_ChooseLeaderBerryCrush sText_ChooseLeaderBerryPicking sText_ChooseLeaderBerryBlender sText_ChooseLeaderRecordCorner sText_ChooseLeaderCoolContest sText_ChooseLeaderBeautyContest sText_ChooseLeaderCuteContest sText_ChooseLeaderSmartContest sText_ChooseLeaderToughContest sText_ChooseLeaderBattleTowerLv50 sText_ChooseLeaderBattleTowerOpenLv sChooseTrainerTexts sText_SearchingForWirelessSystemWait sText_MustHaveTwoMonsForDoubleBattle sText_AwaitingPlayersResponse sText_PlayerHasBeenAskedToRegisterYouPleaseWait sText_AwaitingResponseFromWirelessSystem sText_PleaseWaitForOtherTrainersToGather sText_NoCardsSharedRightNow sText_NoNewsSharedRightNow sNoWonderSharedTexts sText_Battle sText_Chat2 sText_Greetings sText_Exit sText_Exit2 sText_Info sText_NameWantedOfferLv sText_SingleBattle sText_DoubleBattle sText_MultiBattle sText_PokemonTrades sText_Chat sText_Cards sText_WonderCards sText_WonderNews sText_PokemonJump sText_BerryCrush sText_BerryPicking sText_Search sText_BerryBlender sText_RecordCorner sText_CoolContest sText_BeautyContest sText_CuteContest sText_SmartContest sText_ToughContest sText_BattleTowerLv50 sText_BattleTowerOpenLv sText_ItsNormalCard sText_ItsBronzeCard sText_ItsCopperCard sText_ItsSilverCard sText_ItsGoldCard sCardColorTexts sText_TrainerCardInfoPage1 sText_TrainerCardInfoPage2 sText_GladToMeetYouMale sText_GladToMeetYouFemale sGladToMeetYouTexts sText_FinishedCheckingPlayersTrainerCard sLinkGroupActivityNameTexts sWindowTemplate_BButtonCancel sLinkGroupToActivityAndCapacity sWindowTemplate_PlayerList sWindowTemplate_5PlayerList sWindowTemplate_NumPlayerMode sPossibleGroupMembersListMenuItems sListMenuTemplate_PossibleGroupMembers sWindowTemplate_GroupList sWindowTemplate_PlayerNameAndId sUnionRoomGroupsMenuItems sListMenuTemplate_UnionRoomGroups sWindowTemplate_InviteToActivity sInviteToActivityMenuItems sListMenuTemplate_InviteToActivity sWindowTemplate_RegisterForTrade sRegisterForTradeListMenuItems sListMenuTemplate_RegisterForTrade sWindowTemplate_TradingBoardRequestType sTradingBoardTypes sMenuTemplate_TradingBoardRequestType sWindowTemplate_TradingBoardHeader sWindowTemplate_TradingBoardMain sTradeBoardListMenuItems sTradeBoardListMenuTemplate sWindowTemplate_Unused sEmptyListMenuItems sEmptyListMenuTemplate sUnionRoomPlayer_DummyRfu sAcceptedActivityIds_SingleBattle sAcceptedActivityIds_DoubleBattle sAcceptedActivityIds_MultiBattle sAcceptedActivityIds_Trade sAcceptedActivityIds_PokemonJump sAcceptedActivityIds_BerryCrush sAcceptedActivityIds_BerryPicking sAcceptedActivityIds_WonderCard sAcceptedActivityIds_WonderNews sAcceptedActivityIds_Resume sAcceptedActivityIds_Init sAcceptedActivityIds_Unk11 sAcceptedActivityIds_RecordCorner sAcceptedActivityIds_BerryBlender sAcceptedActivityIds_CoolContest sAcceptedActivityIds_BeautyContest sAcceptedActivityIds_CuteContest sAcceptedActivityIds_SmartContest sAcceptedActivityIds_ToughContest sAcceptedActivityIds_BattleTower sAcceptedActivityIds_BattleTowerOpen sAcceptedActivityIds sLinkGroupToURoomActivity
 
@@ -181,10 +178,13 @@ fn Intl_GetListMenuWidth(a0: *mut ListMenuTemplate) -> i32 {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union sWirelessLinkMain_t {
-    pub leader: *mut WirelessLink_Leader,
-    pub group: *mut WirelessLink_Group,
-    pub uRoom: *mut WirelessLink_URoom,
+    pub leader: crate::global::Link<WirelessLink_Leader>,
+    pub group: crate::global::Link<WirelessLink_Group>,
+    pub uRoom: crate::global::Link<WirelessLink_URoom>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sWirelessLinkMain_t {}
 
 unsafe impl Sync for sWirelessLinkMain_t {}
 
@@ -313,39 +313,39 @@ const UR_STATE_WAIT_FOR_CONTACT_DATA: u8 = 39;
 const UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST: u8 = 29;
 const UR_STATE_WAIT_FOR_START_MENU: u8 = 23;
 
-static sAcceptedActivityIds: Table<CArray<*mut u8, 22>> =
+static sAcceptedActivityIds: Table<CArray<crate::global::Link<u8>, 22>> =
     Table((&raw const crate::data::union_room::sAcceptedActivityIds).cast());
-static sAwaitingResponseTexts: Table<CArray<*mut u8, 2>> =
+static sAwaitingResponseTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sAwaitingResponseTexts).cast());
-static sBattleDeclinedTexts: Table<CArray<*mut u8, 2>> =
+static sBattleDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sBattleDeclinedTexts).cast());
-static sBattleReactionTexts: Table<CArray<CArray<*mut u8, 4>, 2>> =
+static sBattleReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
     Table((&raw const crate::data::union_room::sBattleReactionTexts).cast());
-static sCantTransmitToTrainerTexts: Table<CArray<*mut u8, 2>> =
+static sCantTransmitToTrainerTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sCantTransmitToTrainerTexts).cast());
-static sCardColorTexts: Table<CArray<*mut u8, 5>> =
+static sCardColorTexts: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::union_room::sCardColorTexts).cast());
-static sChatDeclinedTexts: Table<CArray<*mut u8, 2>> =
+static sChatDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sChatDeclinedTexts).cast());
-static sChatReactionTexts: Table<CArray<CArray<*mut u8, 4>, 2>> =
+static sChatReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
     Table((&raw const crate::data::union_room::sChatReactionTexts).cast());
-static sChooseTrainerTexts: Table<CArray<*mut u8, 22>> =
+static sChooseTrainerTexts: Table<CArray<crate::global::Link<u8>, 22>> =
     Table((&raw const crate::data::union_room::sChooseTrainerTexts).cast());
-static sCommunicatingWaitTexts: Table<CArray<*mut u8, 3>> =
+static sCommunicatingWaitTexts: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::union_room::sCommunicatingWaitTexts).cast());
-static sDeclineChatTexts: Table<CArray<*mut u8, 2>> =
+static sDeclineChatTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sDeclineChatTexts).cast());
-static sGladToMeetYouTexts: Table<CArray<*mut u8, 2>> =
+static sGladToMeetYouTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sGladToMeetYouTexts).cast());
-static sHiDoSomethingTexts: Table<CArray<CArray<*mut u8, 2>, 2>> =
+static sHiDoSomethingTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
     Table((&raw const crate::data::union_room::sHiDoSomethingTexts).cast());
-static sIfYouWantToDoSomethingTexts: Table<CArray<*mut u8, 2>> =
+static sIfYouWantToDoSomethingTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sIfYouWantToDoSomethingTexts).cast());
-static sJoinChatTexts: Table<CArray<CArray<*mut u8, 2>, 2>> =
+static sJoinChatTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
     Table((&raw const crate::data::union_room::sJoinChatTexts).cast());
-static sLinkDroppedTexts: Table<CArray<*mut u8, 10>> =
+static sLinkDroppedTexts: Table<CArray<crate::global::Link<u8>, 10>> =
     Table((&raw const crate::data::union_room::sLinkDroppedTexts).cast());
-static sLinkGroupActivityNameTexts: Table<CArray<*mut u8, 29>> =
+static sLinkGroupActivityNameTexts: Table<CArray<crate::global::Link<u8>, 29>> =
     Table((&raw const crate::data::union_room::sLinkGroupActivityNameTexts).cast());
 static sLinkGroupToActivityAndCapacity: Table<CArray<u32, 22>> =
     Table((&raw const crate::data::union_room::sLinkGroupToActivityAndCapacity).cast());
@@ -361,19 +361,19 @@ static sListMenuTemplate_UnionRoomGroups: Table<ListMenuTemplate> =
     Table((&raw const crate::data::union_room::sListMenuTemplate_UnionRoomGroups).cast());
 static sMenuTemplate_TradingBoardRequestType: Table<ListMenuTemplate> =
     Table((&raw const crate::data::union_room::sMenuTemplate_TradingBoardRequestType).cast());
-static sNoWonderSharedTexts: Table<CArray<*mut u8, 2>> =
+static sNoWonderSharedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sNoWonderSharedTexts).cast());
-static sPlayerContactedYouTexts: Table<CArray<*mut u8, 2>> =
+static sPlayerContactedYouTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sPlayerContactedYouTexts).cast());
-static sPlayerDisconnectedTexts: Table<CArray<*mut u8, 10>> =
+static sPlayerDisconnectedTexts: Table<CArray<crate::global::Link<u8>, 10>> =
     Table((&raw const crate::data::union_room::sPlayerDisconnectedTexts).cast());
-static sPlayerUnavailableTexts: Table<CArray<*mut u8, 2>> =
+static sPlayerUnavailableTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sPlayerUnavailableTexts).cast());
-static sPlayersNeededOrModeTexts: Table<CArray<CArray<*mut u8, 5>, 5>> =
+static sPlayersNeededOrModeTexts: Table<CArray<CArray<crate::global::Link<u8>, 5>, 5>> =
     Table((&raw const crate::data::union_room::sPlayersNeededOrModeTexts).cast());
-static sShowTrainerCardDeclinedTexts: Table<CArray<*mut u8, 2>> =
+static sShowTrainerCardDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
     Table((&raw const crate::data::union_room::sShowTrainerCardDeclinedTexts).cast());
-static sStartActivityTexts: Table<CArray<CArray<CArray<*mut u8, 3>, 2>, 2>> =
+static sStartActivityTexts: Table<CArray<CArray<CArray<crate::global::Link<u8>, 3>, 2>, 2>> =
     Table((&raw const crate::data::union_room::sStartActivityTexts).cast());
 static sText_AnOKWasSentToPlayer: Table<CArray<u8, 24>> =
     Table((&raw const crate::data::union_room::sText_AnOKWasSentToPlayer).cast());
@@ -488,7 +488,7 @@ static sText_TrainerCardInfoPage1: Table<CArray<u8, 61>> =
     Table((&raw const crate::data::union_room::sText_TrainerCardInfoPage1).cast());
 static sText_TrainerCardInfoPage2: Table<CArray<u8, 56>> =
     Table((&raw const crate::data::union_room::sText_TrainerCardInfoPage2).cast());
-static sText_WaitOrShowCardTexts: Table<CArray<CArray<*mut u8, 4>, 2>> =
+static sText_WaitOrShowCardTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
     Table((&raw const crate::data::union_room::sText_WaitOrShowCardTexts).cast());
 static sText_WhichMonWillYouOffer: Table<CArray<u8, 54>> =
     Table((&raw const crate::data::union_room::sText_WhichMonWillYouOffer).cast());
@@ -502,9 +502,9 @@ static sText_XCheckedTradingBoard: Table<CArray<u8, 31>> =
     Table((&raw const crate::data::union_room::sText_XCheckedTradingBoard).cast());
 static sTradeBoardListMenuTemplate: Table<ListMenuTemplate> =
     Table((&raw const crate::data::union_room::sTradeBoardListMenuTemplate).cast());
-static sTradeReactionTexts: Table<CArray<CArray<*mut u8, 4>, 2>> =
+static sTradeReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
     Table((&raw const crate::data::union_room::sTradeReactionTexts).cast());
-static sTrainerCardReactionTexts: Table<CArray<CArray<*mut u8, 2>, 2>> =
+static sTrainerCardReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
     Table((&raw const crate::data::union_room::sTrainerCardReactionTexts).cast());
 static sUnionRoomPlayer_DummyRfu: Table<RfuPlayerData> =
     Table((&raw const crate::data::union_room::sUnionRoomPlayer_DummyRfu).cast());
@@ -533,56 +533,37 @@ static sWindowTemplate_TradingBoardRequestType: Table<WindowTemplate> =
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnionRoomPlayerName: crate::global::Global<Aligned<CArray<u8, 12>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPlayerCurrActivity: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPlayerActivityGroupSize: crate::global::Global<u8> =
     crate::global::Global::new(0);
 pub(crate) static sWirelessLinkMain: crate::global::Global<sWirelessLinkMain_t> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnused: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gRfuPartnerCompatibilityData: crate::global::Global<RfuGameCompatibilityData> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gUnionRoomOfferedSpecies: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gUnionRoomRequestedMonType: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnionRoomTrade: crate::global::Global<UnionRoomTrade> =
-    crate::global::Global::new(unsafe { zeroed() });
-pub(crate) static sLeader: crate::global::Global<*mut WirelessLink_Leader> =
-    crate::global::Global::new(null_mut());
-pub(crate) static sGroup: crate::global::Global<*mut WirelessLink_Group> =
-    crate::global::Global::new(null_mut());
-pub(crate) static sURoom: crate::global::Global<*mut WirelessLink_URoom> =
-    crate::global::Global::new(null_mut());
+    crate::global::Global::new(zeroed());
+pub(crate) static sLeader: crate::global::Slot<WirelessLink_Leader> = crate::global::Slot::new();
+pub(crate) static sGroup: crate::global::Slot<WirelessLink_Group> = crate::global::Slot::new();
+pub(crate) static sURoom: crate::global::Slot<WirelessLink_URoom> = crate::global::Slot::new();
 
-/// `AddTextPrinter` with this module's view of its types.
-#[inline]
-fn AddTextPrinter(
-    a0: *mut TextPrinterTemplate,
-    a1: u8,
-    a2: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
-) -> u16 {
-    unsafe { crate::text::AddTextPrinter(a0 as _, a1, core::mem::transmute(a2)) }
-}
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-unsafe fn PrintNumPlayersWaitingForMsg(windowId: u8, capacityCode: u8, stringId: u8) {
+fn PrintNumPlayersWaitingForMsg(windowId: u8, capacityCode: u8, stringId: u8) {
     FillWindowPixelBuffer(windowId, 17);
     match (capacityCode as i32) << 8 {
         512 => {
@@ -639,33 +620,41 @@ unsafe fn PrintNumPlayersWaitingForMsg(windowId: u8, capacityCode: u8, stringId:
     }
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
-unsafe fn PrintPlayerNameAndIdOnWindow(windowId: u8) {
+fn PrintPlayerNameAndIdOnWindow(windowId: u8) {
     let mut text: CArray<u8, 30> = zeroed();
     PrintUnionRoomText(
         windowId,
         FONT_NORMAL,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
         0,
         1,
         UR_COLOR_DEFAULT,
     );
-    let txtPtr: *mut u8 = StringCopy(text.as_mut_ptr(), sText_ID.as_ptr().cast_mut());
+    let txtPtr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::items(&mut text),
+        crate::global::Rom::first(&sText_ID),
+    );
     ConvertIntToDecimalStringN(
         txtPtr,
-        ReadAsU16((*crate::gl!(gSaveBlock2Ptr)).playerTrainerId.as_mut_ptr()) as i32,
+        ReadAsU16(crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save2()).playerTrainerId[0]
+        ))) as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         5,
     );
     PrintUnionRoomText(
         windowId,
         FONT_NORMAL,
-        text.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(text.as_mut_ptr())
+        },
         0,
         17,
         UR_COLOR_DEFAULT,
     );
 }
-unsafe fn GetAwaitingCommunicationText(dst: *mut u8, activity: u8) {
+fn GetAwaitingCommunicationText(dst: crate::global::Loan<'_, u8>, activity: u8) {
     match activity {
         ACTIVITY_BATTLE_SINGLE
         | ACTIVITY_BATTLE_DOUBLE
@@ -686,8 +675,8 @@ unsafe fn GetAwaitingCommunicationText(dst: *mut u8, activity: u8) {
         | ACTIVITY_CONTEST_SMART
         | ACTIVITY_CONTEST_TOUGH => {
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                sText_AwaitingCommunication.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::global::Rom::first(&sText_AwaitingCommunication),
             );
         }
         _ => {}
@@ -708,137 +697,150 @@ fn IsActivityWithVariableGroupSize(activity: u32) -> u32 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryBecomeLinkLeader() {
-    let mut data: *mut WirelessLink_Leader = null_mut();
+pub fn TryBecomeLinkLeader() {
+    let mut data: &crate::global::Global<WirelessLink_Leader> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_TryBecomeLinkLeader), 0);
     crate::gl!(
         sWirelessLinkMain.leader = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Leader;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    crate::gl!(sLeader = data);
-    (*data).state = LL_STATE_INIT;
-    (*data).textState = 0;
-    gSpecialVar_Result = LINKUP_ONGOING;
+    sLeader.follow(crate::global::Loan::to(data));
+    crate::gl!(data.state = LL_STATE_INIT);
+    crate::gl!(data.textState = 0);
+    gSpecialVar_Result.set(LINKUP_ONGOING);
 }
-pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
+pub(crate) fn Task_TryBecomeLinkLeader(taskId: u8) {
     let mut id: u32 = 0;
     let mut val: u32 = 0;
-    let data: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
-    match (*data).state {
+    let data: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
+    match crate::gl!(data.state) {
         LL_STATE_INIT => {
-            if gSpecialVar_0x8004 == LINK_GROUP_BATTLE_TOWER
-                && (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() == FRONTIER_LVL_OPEN
+            if gSpecialVar_0x8004.get() == LINK_GROUP_BATTLE_TOWER
+                && crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) == FRONTIER_LVL_OPEN
             {
-                gSpecialVar_0x8004 += 1;
+                gSpecialVar_0x8004.set(gSpecialVar_0x8004.get() + (1));
             }
-            gPlayerCurrActivity.set(
-                sLinkGroupToActivityAndCapacity[*(&raw const crate::ffi::gSpecialVar_0x8004)
-                    .cast::<u16>()
-                    .cast_mut()] as u8,
-            );
+            gPlayerCurrActivity
+                .set(sLinkGroupToActivityAndCapacity[crate::ffi::gSpecialVar_0x8004.get()] as u8);
             sPlayerActivityGroupSize.set(
-                (sLinkGroupToActivityAndCapacity[*(&raw const crate::ffi::gSpecialVar_0x8004)
-                    .cast::<u16>()
-                    .cast_mut()]
-                    >> 8) as u8,
+                (sLinkGroupToActivityAndCapacity[crate::ffi::gSpecialVar_0x8004.get()] >> 8) as u8,
             );
             SetHostRfuGameData(gPlayerCurrActivity.get(), 0, 0);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_LinkLeader(sPlayerActivityGroupSize.get() as u32 & 0x0F);
-            (*data).state = LL_STATE_INIT2;
+            crate::gl!(data.state = LL_STATE_INIT2);
         }
         LL_STATE_INIT2 => {
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(160) as *mut RfuPlayerList;
-            (*data).playerListBackup = AllocZeroed(160) as *mut RfuPlayerList;
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(160));
+            crate::gl!(data.playerListBackup = crate::global::Link::alloc_zeroed(160));
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYERS as u8,
             );
             CopyHostRfuGameDataAndUsername(
-                &raw mut (*(*data).playerList).players[0].rfu.data,
-                (*(*data).playerList).players[0].rfu.name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[0].rfu.data
+                )),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[0].rfu.name[0]
+                )),
             );
-            (*(*data).playerList).players[0].timeoutCounter = 0;
-            (*(*data).playerList).players[0].set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
-            (*(*data).playerList).players[0].set_useRedText(0);
-            (*(*data).playerList).players[0].newPlayerCountdown = 0;
-            (*data).listenTaskId =
-                CreateTask_ListenForCompatiblePartners((*data).incomingPlayerList, 0xFF);
-            (*data).bButtonCancelWindowId =
-                AddWindow((&raw const *sWindowTemplate_BButtonCancel).cast_mut()) as u8;
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].timeoutCounter = 0);
+            crate::gl!(
+                (crate::gl!(data.playerList).r()).players[0]
+                    .set_groupScheduledAnim(UNION_ROOM_SPAWN_IN)
+            );
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].set_useRedText(0));
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].newPlayerCountdown = 0);
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForCompatiblePartners(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    0xFF
+                )
+            );
+            crate::gl!(
+                data.bButtonCancelWindowId = AddWindow(&*sWindowTemplate_BButtonCancel) as u8
+            );
             match sPlayerActivityGroupSize.get() as i32 & 0x0F {
                 2..=4 => {
-                    (*data).listWindowId =
-                        AddWindow((&raw const *sWindowTemplate_PlayerList).cast_mut()) as u8;
+                    crate::gl!(data.listWindowId = AddWindow(&*sWindowTemplate_PlayerList) as u8);
                 }
                 5 => {
-                    (*data).listWindowId =
-                        AddWindow((&raw const *sWindowTemplate_5PlayerList).cast_mut()) as u8;
+                    crate::gl!(data.listWindowId = AddWindow(&*sWindowTemplate_5PlayerList) as u8);
                 }
                 _ => {}
             }
-            (*data).nPlayerModeWindowId =
-                AddWindow((&raw const *sWindowTemplate_NumPlayerMode).cast_mut()) as u8;
-            FillWindowPixelBuffer((*data).bButtonCancelWindowId, 34);
+            crate::gl!(data.nPlayerModeWindowId = AddWindow(&*sWindowTemplate_NumPlayerMode) as u8);
+            FillWindowPixelBuffer(crate::gl!(data.bButtonCancelWindowId), 34);
             PrintUnionRoomText(
-                (*data).bButtonCancelWindowId,
+                crate::gl!(data.bButtonCancelWindowId),
                 FONT_SMALL,
-                sText_BButtonCancel.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_BButtonCancel),
                 8,
                 1,
                 UR_COLOR_CANCEL,
             );
-            PutWindowTilemap((*data).bButtonCancelWindowId);
-            CopyWindowToVram((*data).bButtonCancelWindowId, COPYWIN_GFX);
-            DrawStdWindowFrame((*data).listWindowId, FALSE);
+            PutWindowTilemap(crate::gl!(data.bButtonCancelWindowId));
+            CopyWindowToVram(crate::gl!(data.bButtonCancelWindowId), COPYWIN_GFX);
+            DrawStdWindowFrame(crate::gl!(data.listWindowId), FALSE);
             crate::gl!(gMultiuseListMenuTemplate = *sListMenuTemplate_PossibleGroupMembers);
-            crate::gl!(gMultiuseListMenuTemplate.windowId = (*data).listWindowId);
-            (*data).listTaskId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
-            DrawStdWindowFrame((*data).nPlayerModeWindowId, FALSE);
-            PutWindowTilemap((*data).nPlayerModeWindowId);
-            CopyWindowToVram((*data).nPlayerModeWindowId, COPYWIN_GFX);
+            crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(data.listWindowId));
+            crate::gl!(
+                data.listTaskId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
+            );
+            DrawStdWindowFrame(crate::gl!(data.nPlayerModeWindowId), FALSE);
+            PutWindowTilemap(crate::gl!(data.nPlayerModeWindowId));
+            CopyWindowToVram(crate::gl!(data.nPlayerModeWindowId), COPYWIN_GFX);
             CopyBgTilemapBufferToVram(0);
-            (*data).playerCount = 1;
-            (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+            crate::gl!(data.playerCount = 1);
+            crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
         }
         LL_STATE_GET_AWAITING_PLAYERS_TEXT => {
             StringCopy(
-                gStringVar1.as_mut_ptr(),
-                sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()],
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                (sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()]).rom(),
             );
             if sPlayerActivityGroupSize.get() >> 4 != 0 {
-                if (*data).playerCount as i32 > (sPlayerActivityGroupSize.get() >> 4) as i32 - 1
+                if crate::gl!(data.playerCount) as i32
+                    > (sPlayerActivityGroupSize.get() >> 4) as i32 - 1
                     && sPlayerActivityGroupSize.get() as i32 & 0x0F != 0
                 {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        sText_AwaitingLinkPressStart.as_ptr().cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::first(&sText_AwaitingLinkPressStart),
                     );
                 } else {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        sText_AwaitingCommunication.as_ptr().cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::first(&sText_AwaitingCommunication),
                     );
                 }
             } else {
-                GetAwaitingCommunicationText(gStringVar4.as_mut_ptr(), gPlayerCurrActivity.get());
+                GetAwaitingCommunicationText(
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    gPlayerCurrActivity.get(),
+                );
             }
             PrintNumPlayersWaitingForMsg(
-                (*data).nPlayerModeWindowId,
+                crate::gl!(data.nPlayerModeWindowId),
                 sPlayerActivityGroupSize.get(),
-                (*data).playerCount,
+                crate::gl!(data.playerCount),
             );
-            (*data).state = LL_STATE_PRINT_AWAITING_PLAYERS;
+            crate::gl!(data.state = LL_STATE_PRINT_AWAITING_PLAYERS);
         }
         LL_STATE_PRINT_AWAITING_PLAYERS => {
-            if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
-                (*data).state = LL_STATE_AWAIT_PLAYERS;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            ) != 0
+            {
+                crate::gl!(data.state = LL_STATE_AWAIT_PLAYERS);
             }
         }
         LL_STATE_AWAIT_PLAYERS => {
@@ -848,31 +850,36 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
                 LL_STATE_MEMBER_LEFT,
             );
             if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                if (*data).playerCount == 1 {
-                    (*data).state = LL_STATE_SHUTDOWN_AND_FAIL;
+                if crate::gl!(data.playerCount) == 1 {
+                    crate::gl!(data.state = LL_STATE_SHUTDOWN_AND_FAIL);
                 } else if sPlayerActivityGroupSize.get() as i32 & 0xF0 != 0 {
-                    (*data).state = LL_STATE_CANCEL_WITH_MSG;
+                    crate::gl!(data.state = LL_STATE_CANCEL_WITH_MSG);
                 } else {
-                    (*data).state = LL_STATE_CANCEL_PROMPT;
+                    crate::gl!(data.state = LL_STATE_CANCEL_PROMPT);
                 }
             }
             if sPlayerActivityGroupSize.get() >> 4 != 0
-                && (*data).playerCount as i32 > (sPlayerActivityGroupSize.get() >> 4) as i32 - 1
+                && crate::gl!(data.playerCount) as i32
+                    > (sPlayerActivityGroupSize.get() >> 4) as i32 - 1
                 && sPlayerActivityGroupSize.get() as i32 & 0x0F != 0
                 && IsRfuCommunicatingWithAllChildren() != 0
                 && crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0
             {
-                (*data).state = LL_STATE_MEMBERS_OK_PROMPT;
+                crate::gl!(data.state = LL_STATE_MEMBERS_OK_PROMPT);
                 LinkRfu_StopManagerAndFinalizeSlots();
             }
-            if (*data).state == LL_STATE_AWAIT_PLAYERS && RfuTryDisconnectLeavingChildren() != 0 {
-                (*data).state = LL_STATE_WAIT_DISCONNECT_CHILD;
+            if crate::gl!(data.state) == LL_STATE_AWAIT_PLAYERS
+                && RfuTryDisconnectLeavingChildren() != 0
+            {
+                crate::gl!(data.state = LL_STATE_WAIT_DISCONNECT_CHILD);
             }
         }
         LL_STATE_WAIT_DISCONNECT_CHILD => {
             if RfuTryDisconnectLeavingChildren() == 0 {
-                (*data).state = LL_STATE_AWAIT_PLAYERS;
-                (*data).playerCount = LeaderPrunePlayerList((*data).playerList);
+                crate::gl!(data.state = LL_STATE_AWAIT_PLAYERS);
+                crate::gl!(
+                    data.playerCount = LeaderPrunePlayerList(crate::gl!(data.playerList).r())
+                );
             }
         }
         10 => {
@@ -881,10 +888,16 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
             } else {
                 0
             }) as u32;
-            if PrintOnTextbox(&raw mut (*data).textState, sPlayerUnavailableTexts[id]) != 0 {
-                (*data).playerCount = LeaderPrunePlayerList((*data).playerList);
-                RedrawListMenu((*data).listTaskId);
-                (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                sPlayerUnavailableTexts[id],
+            ) != 0
+            {
+                crate::gl!(
+                    data.playerCount = LeaderPrunePlayerList(crate::gl!(data.playerList).r())
+                );
+                RedrawListMenu(crate::gl!(data.listTaskId));
+                crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
             }
         }
         LL_STATE_MEMBER_DISCONNECTED => {
@@ -893,185 +906,215 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
             } else {
                 1
             }) as u32;
-            if PrintOnTextbox(&raw mut (*data).textState, sPlayerUnavailableTexts[id]) != 0 {
-                (*data).state = LL_STATE_SHUTDOWN_AND_RETRY;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                sPlayerUnavailableTexts[id],
+            ) != 0
+            {
+                crate::gl!(data.state = LL_STATE_SHUTDOWN_AND_RETRY);
             }
         }
         7 => {
-            if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
-                (*data).state = LL_STATE_ACCEPT_NEW_MEMBER_PROMPT_HANDLE_INPUT;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            ) != 0
+            {
+                crate::gl!(data.state = LL_STATE_ACCEPT_NEW_MEMBER_PROMPT_HANDLE_INPUT);
             }
         }
         LL_STATE_ACCEPT_NEW_MEMBER_PROMPT_HANDLE_INPUT => {
             match UnionRoomHandleYesNo(
-                &raw mut (*data).textState,
+                crate::global::Loan::to(crate::gl!(&data.textState)),
                 HasTrainerLeftPartnersList(
-                    ReadAsU16(
-                        (*(*data).playerList).players[(*data).playerCount]
+                    ReadAsU16(crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
                             .rfu
                             .data
                             .compatibility
-                            .playerTrainerId
-                            .as_mut_ptr(),
-                    ),
-                    (*(*data).playerList).players[(*data).playerCount]
-                        .rfu
-                        .name
-                        .as_mut_ptr(),
+                            .playerTrainerId[0]
+                    ))),
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .rfu
+                            .name[0]
+                    )),
                 ),
             ) {
                 0 => {
                     LoadWirelessStatusIndicatorSpriteGfx();
                     CreateWirelessStatusIndicatorSprite(0, 0);
-                    (*data).joinRequestAnswer = RFU_STATUS_JOIN_GROUP_OK;
+                    crate::gl!(data.joinRequestAnswer = RFU_STATUS_JOIN_GROUP_OK);
                     SendRfuStatusToPartner(
-                        (*data).joinRequestAnswer,
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
-                        (*(*data).playerList).players[(*data).playerCount]
+                        crate::gl!(data.joinRequestAnswer),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
                             .rfu
-                            .name
-                            .as_mut_ptr(),
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .name[0]
+                        )),
                     );
-                    (*data).state = LL_STATE_UPDATE_AFTER_JOIN_REQUEST;
+                    crate::gl!(data.state = LL_STATE_UPDATE_AFTER_JOIN_REQUEST);
                 }
                 1 | MENU_B_PRESSED => {
-                    (*data).joinRequestAnswer = RFU_STATUS_JOIN_GROUP_NO;
+                    crate::gl!(data.joinRequestAnswer = RFU_STATUS_JOIN_GROUP_NO);
                     SendRfuStatusToPartner(
-                        (*data).joinRequestAnswer,
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
-                        (*(*data).playerList).players[(*data).playerCount]
+                        crate::gl!(data.joinRequestAnswer),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
                             .rfu
-                            .name
-                            .as_mut_ptr(),
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .name[0]
+                        )),
                     );
-                    (*data).state = LL_STATE_UPDATE_AFTER_JOIN_REQUEST;
+                    crate::gl!(data.state = LL_STATE_UPDATE_AFTER_JOIN_REQUEST);
                 }
                 -3 => {
-                    (*data).state = LL_STATE_WAIT_DISCONNECT_CHILD;
+                    crate::gl!(data.state = LL_STATE_WAIT_DISCONNECT_CHILD);
                 }
                 _ => {}
             }
         }
         LL_STATE_UPDATE_AFTER_JOIN_REQUEST => {
             val = WaitSendRfuStatusToPartner(
-                ReadAsU16(
-                    (*(*data).playerList).players[(*data).playerCount]
+                ReadAsU16(crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
                         .rfu
                         .data
                         .compatibility
-                        .playerTrainerId
-                        .as_mut_ptr(),
-                ),
-                (*(*data).playerList).players[(*data).playerCount]
-                    .rfu
-                    .name
-                    .as_mut_ptr(),
+                        .playerTrainerId[0]
+                ))),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                        .rfu
+                        .name[0]
+                )),
             );
             if val == 1 {
-                if (*data).joinRequestAnswer == RFU_STATUS_JOIN_GROUP_OK {
-                    (*(*data).playerList).players[(*data).playerCount].newPlayerCountdown = 0;
-                    RedrawListMenu((*data).listTaskId);
-                    (*data).playerCount += 1;
-                    if (*data).playerCount as i32 == sPlayerActivityGroupSize.get() as i32 & 0x0F {
+                if crate::gl!(data.joinRequestAnswer) == RFU_STATUS_JOIN_GROUP_OK {
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .newPlayerCountdown = 0
+                    );
+                    RedrawListMenu(crate::gl!(data.listTaskId));
+                    crate::gl!(data.playerCount += 1);
+                    if crate::gl!(data.playerCount) as i32
+                        == sPlayerActivityGroupSize.get() as i32 & 0x0F
+                    {
                         if sPlayerActivityGroupSize.get() as i32 & 0xF0 != 0
-                            || (*data).playerCount == RFU_CHILD_MAX
+                            || crate::gl!(data.playerCount) == RFU_CHILD_MAX
                         {
-                            (*data).state = LL_STATE_MEMBERS_OK_PROMPT;
+                            crate::gl!(data.state = LL_STATE_MEMBERS_OK_PROMPT);
                         } else {
                             CopyAndTranslatePlayerName(
-                                gStringVar1.as_mut_ptr(),
-                                &raw mut (*(*data).playerList).players
-                                    [(*data).playerCount as i32 - 1],
+                                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                crate::gl!(
+                                    &(crate::gl!(data.playerList).r()).players
+                                        [crate::gl!(data.playerCount) as i32 - 1]
+                                ),
                             );
                             StringExpandPlaceholders(
-                                gStringVar4.as_mut_ptr(),
-                                sText_AnOKWasSentToPlayer.as_ptr().cast_mut(),
+                                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                crate::global::Rom::first(&sText_AnOKWasSentToPlayer),
                             );
-                            (*data).state = LL_STATE_ACCEPTED_FINAL_MEMBER;
+                            crate::gl!(data.state = LL_STATE_ACCEPTED_FINAL_MEMBER);
                         }
                         LinkRfu_StopManagerAndFinalizeSlots();
                         PrintNumPlayersWaitingForMsg(
-                            (*data).nPlayerModeWindowId,
+                            crate::gl!(data.nPlayerModeWindowId),
                             sPlayerActivityGroupSize.get(),
-                            (*data).playerCount,
+                            crate::gl!(data.playerCount),
                         );
                     } else {
-                        (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+                        crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
                     }
                 } else {
                     RequestDisconnectSlotByTrainerNameAndId(
-                        (*(*data).playerList).players[(*data).playerCount]
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
                             .rfu
-                            .name
-                            .as_mut_ptr(),
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
+                            .name[0]
+                        )),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
                     );
-                    (*(*data).playerList).players[(*data).playerCount]
-                        .set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE);
-                    LeaderPrunePlayerList((*data).playerList);
-                    RedrawListMenu((*data).listTaskId);
-                    (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE)
+                    );
+                    LeaderPrunePlayerList(crate::gl!(data.playerList).r());
+                    RedrawListMenu(crate::gl!(data.listTaskId));
+                    crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
                 }
-                (*data).joinRequestAnswer = 0;
+                crate::gl!(data.joinRequestAnswer = 0);
             } else if val == 2 {
                 RfuSetStatus(0, 0);
-                (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+                crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
             }
         }
         LL_STATE_ACCEPTED_FINAL_MEMBER => {
-            if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
-                (*data).state = LL_STATE_WAIT_AND_CONFIRM_MEMBERS;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            ) != 0
+            {
+                crate::gl!(data.state = LL_STATE_WAIT_AND_CONFIRM_MEMBERS);
             }
         }
         LL_STATE_WAIT_AND_CONFIRM_MEMBERS => {
             if ({
-                (*data).delayTimerAfterOk += 1;
-                (*data).delayTimerAfterOk
+                crate::gl!(data.delayTimerAfterOk += 1);
+                crate::gl!(data.delayTimerAfterOk)
             }) > 120
             {
-                (*data).state = LL_STATE_CONFIRMED_MEMBERS;
+                crate::gl!(data.state = LL_STATE_CONFIRMED_MEMBERS);
             }
         }
         LL_STATE_MEMBERS_OK_PROMPT => {
             if PrintOnTextbox(
-                &raw mut (*data).textState,
-                sText_AreTheseMembersOK.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_AreTheseMembersOK),
             ) != 0
             {
-                (*data).state = LL_STATE_MEMBERS_OK_PROMPT_HANDLE_INPUT;
+                crate::gl!(data.state = LL_STATE_MEMBERS_OK_PROMPT_HANDLE_INPUT);
             }
         }
         LL_STATE_MEMBERS_OK_PROMPT_HANDLE_INPUT => {
-            match UnionRoomHandleYesNo(&raw mut (*data).textState, FALSE as u32) {
+            match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
-                    (*data).state = LL_STATE_CONFIRMED_MEMBERS;
+                    crate::gl!(data.state = LL_STATE_CONFIRMED_MEMBERS);
                 }
                 1 | MENU_B_PRESSED => {
                     if sPlayerActivityGroupSize.get() as i32 & 0xF0 != 0 {
-                        (*data).state = LL_STATE_CANCEL_WITH_MSG;
+                        crate::gl!(data.state = LL_STATE_CANCEL_WITH_MSG);
                     } else {
-                        (*data).state = LL_STATE_CANCEL_PROMPT;
+                        crate::gl!(data.state = LL_STATE_CANCEL_PROMPT);
                     }
                 }
                 _ => {}
@@ -1079,27 +1122,30 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
         }
         LL_STATE_CANCEL_PROMPT => {
             if PrintOnTextbox(
-                &raw mut (*data).textState,
-                sText_CancelModeWithTheseMembers.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_CancelModeWithTheseMembers),
             ) != 0
             {
-                (*data).state = LL_STATE_CANCEL_PROMPT_HANDLE_INPUT;
+                crate::gl!(data.state = LL_STATE_CANCEL_PROMPT_HANDLE_INPUT);
             }
         }
         LL_STATE_CANCEL_PROMPT_HANDLE_INPUT => {
-            match UnionRoomHandleYesNo(&raw mut (*data).textState, FALSE as u32) {
+            match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
-                    (*data).state = LL_STATE_SHUTDOWN_AND_FAIL;
+                    crate::gl!(data.state = LL_STATE_SHUTDOWN_AND_FAIL);
                 }
                 1 | MENU_B_PRESSED => {
                     if sPlayerActivityGroupSize.get() as i32 & 0xF0 != 0 {
-                        (*data).state = LL_STATE_MEMBERS_OK_PROMPT;
-                    } else if (*data).playerCount as i32
+                        crate::gl!(data.state = LL_STATE_MEMBERS_OK_PROMPT);
+                    } else if crate::gl!(data.playerCount) as i32
                         == sPlayerActivityGroupSize.get() as i32 & 0x0F
                     {
-                        (*data).state = LL_STATE_MEMBERS_OK_PROMPT;
+                        crate::gl!(data.state = LL_STATE_MEMBERS_OK_PROMPT);
                     } else {
-                        (*data).state = LL_STATE_GET_AWAITING_PLAYERS_TEXT;
+                        crate::gl!(data.state = LL_STATE_GET_AWAITING_PLAYERS_TEXT);
                     }
                 }
                 _ => {}
@@ -1112,56 +1158,56 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
                 LL_STATE_MEMBER_DISCONNECTED as u32,
             ) == 0
             {
-                (*data).state = LL_STATE_FINAL_MEMBER_CHECK;
+                crate::gl!(data.state = LL_STATE_FINAL_MEMBER_CHECK);
             }
         }
         LL_STATE_FINAL_MEMBER_CHECK => {
             if LmanAcceptSlotFlagIsNotZero() != 0 {
                 if WaitRfuState(FALSE as u32) != 0 {
-                    (*data).state = LL_STATE_TRY_START_ACTIVITY;
+                    crate::gl!(data.state = LL_STATE_TRY_START_ACTIVITY);
                 } else {
                     if ({
-                        (*data).memberConfirmTimeout += 1;
-                        (*data).memberConfirmTimeout
+                        crate::gl!(data.memberConfirmTimeout += 1);
+                        crate::gl!(data.memberConfirmTimeout)
                     }) > 300
                     {
-                        (*data).state = LL_STATE_MEMBER_DISCONNECTED;
-                        (*data).textState = 0;
+                        crate::gl!(data.state = LL_STATE_MEMBER_DISCONNECTED);
+                        crate::gl!(data.textState = 0);
                     }
                 }
             } else {
-                (*data).state = LL_STATE_MEMBER_DISCONNECTED;
-                (*data).textState = 0;
+                crate::gl!(data.state = LL_STATE_MEMBER_DISCONNECTED);
+                crate::gl!(data.textState = 0);
             }
         }
         LL_STATE_CANCEL_WITH_MSG => {
             if PrintOnTextbox(
-                &raw mut (*data).textState,
-                sText_ModeWithTheseMembersWillBeCanceled.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_ModeWithTheseMembersWillBeCanceled),
             ) != 0
             {
-                (*data).state = LL_STATE_SHUTDOWN_AND_FAIL;
+                crate::gl!(data.state = LL_STATE_SHUTDOWN_AND_FAIL);
             }
         }
         LL_STATE_SHUTDOWN_AND_RETRY | LL_STATE_SHUTDOWN_AND_FAIL => {
             DestroyWirelessStatusIndicatorSprite();
             LinkRfu_Shutdown();
             Leader_DestroyResources(data);
-            (*data).state += 1;
+            crate::gl!(data.state += 1);
         }
         LL_STATE_FAILED => {
             ScriptContext_Enable();
             DestroyTask(taskId);
-            gSpecialVar_Result = LINKUP_FAILED;
+            gSpecialVar_Result.set(LINKUP_FAILED);
         }
         LL_STATE_RETRY => {
             ScriptContext_Enable();
             DestroyTask(taskId);
-            gSpecialVar_Result = LINKUP_RETRY_ROLE_ASSIGN;
+            gSpecialVar_Result.set(LINKUP_RETRY_ROLE_ASSIGN);
         }
         LL_STATE_TRY_START_ACTIVITY => {
             if RfuHasErrored() != 0 {
-                (*data).state = LL_STATE_MEMBER_DISCONNECTED;
+                crate::gl!(data.state = LL_STATE_MEMBER_DISCONNECTED);
             } else {
                 if gReceivedRemoteLinkPlayers.get() != 0 {
                     if IsActivityWithVariableGroupSize(gPlayerCurrActivity.get() as u32) != 0 {
@@ -1177,32 +1223,42 @@ pub(crate) unsafe fn Task_TryBecomeLinkLeader(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn Leader_DestroyResources(data: *mut WirelessLink_Leader) {
-    ClearWindowTilemap((*data).nPlayerModeWindowId);
-    ClearStdWindowAndFrame((*data).nPlayerModeWindowId, FALSE);
-    DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
-    ClearWindowTilemap((*data).bButtonCancelWindowId);
-    ClearStdWindowAndFrame((*data).listWindowId, FALSE);
+fn Leader_DestroyResources(data: &crate::global::Global<WirelessLink_Leader>) {
+    ClearWindowTilemap(crate::gl!(data.nPlayerModeWindowId));
+    ClearStdWindowAndFrame(crate::gl!(data.nPlayerModeWindowId), FALSE);
+    DestroyListMenuTask(
+        crate::gl!(data.listTaskId),
+        crate::global::Link::NULL,
+        crate::global::Link::NULL,
+    );
+    ClearWindowTilemap(crate::gl!(data.bButtonCancelWindowId));
+    ClearStdWindowAndFrame(crate::gl!(data.listWindowId), FALSE);
     CopyBgTilemapBufferToVram(0);
-    RemoveWindow((*data).nPlayerModeWindowId);
-    RemoveWindow((*data).listWindowId);
-    RemoveWindow((*data).bButtonCancelWindowId);
-    DestroyTask((*data).listenTaskId);
-    Free((*data).playerListBackup as *mut c_void);
-    Free((*data).playerList as *mut c_void);
-    Free((*data).incomingPlayerList as *mut c_void);
+    RemoveWindow(crate::gl!(data.nPlayerModeWindowId));
+    RemoveWindow(crate::gl!(data.listWindowId));
+    RemoveWindow(crate::gl!(data.bButtonCancelWindowId));
+    DestroyTask(crate::gl!(data.listenTaskId));
+    Free(crate::gl!(data.playerListBackup).cast());
+    Free(crate::gl!(data.playerList).cast());
+    Free(crate::gl!(data.incomingPlayerList).cast());
 }
-unsafe fn Leader_GetAcceptNewMemberPrompt(dst: *mut u8, activity: u8) {
+fn Leader_GetAcceptNewMemberPrompt(dst: crate::global::Loan<'_, u8>, activity: u8) {
     match activity {
         ACTIVITY_BATTLE_SINGLE
         | ACTIVITY_BATTLE_DOUBLE
         | ACTIVITY_TRADE
         | ACTIVITY_BATTLE_TOWER_OPEN
         | ACTIVITY_BATTLE_TOWER => {
-            StringExpandPlaceholders(dst, sText_PlayerContactedYouForXAccept.as_ptr().cast_mut());
+            StringExpandPlaceholders(
+                dst,
+                crate::global::Rom::first(&sText_PlayerContactedYouForXAccept),
+            );
         }
         ACTIVITY_WONDER_CARD | ACTIVITY_WONDER_NEWS => {
-            StringExpandPlaceholders(dst, sText_PlayerContactedYouShareX.as_ptr().cast_mut());
+            StringExpandPlaceholders(
+                dst,
+                crate::global::Rom::first(&sText_PlayerContactedYouShareX),
+            );
         }
         ACTIVITY_BATTLE_MULTI
         | ACTIVITY_POKEMON_JUMP
@@ -1217,24 +1273,24 @@ unsafe fn Leader_GetAcceptNewMemberPrompt(dst: *mut u8, activity: u8) {
         | ACTIVITY_CONTEST_TOUGH => {
             StringExpandPlaceholders(
                 dst,
-                sText_PlayerContactedYouAddToMembers.as_ptr().cast_mut(),
+                crate::global::Rom::first(&sText_PlayerContactedYouAddToMembers),
             );
         }
         _ => {}
     }
 }
-unsafe fn GetYouDeclinedTheOfferMessage(dst: *mut u8, activity: u8) {
+fn GetYouDeclinedTheOfferMessage(dst: crate::global::Loan<'_, u8>, activity: u8) {
     match activity {
         65 | 68 => {
-            StringExpandPlaceholders(dst, sText_OfferDeclined1.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_OfferDeclined1));
         }
         69 | 72 => {
-            StringExpandPlaceholders(dst, sText_OfferDeclined2.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_OfferDeclined2));
         }
         _ => {}
     }
 }
-unsafe fn GetYouAskedToJoinGroupPleaseWaitMessage(dst: *mut u8, activity: u8) {
+fn GetYouAskedToJoinGroupPleaseWaitMessage(dst: crate::global::Loan<'_, u8>, activity: u8) {
     match activity {
         ACTIVITY_BATTLE_SINGLE
         | ACTIVITY_BATTLE_DOUBLE
@@ -1243,7 +1299,10 @@ unsafe fn GetYouAskedToJoinGroupPleaseWaitMessage(dst: *mut u8, activity: u8) {
         | ACTIVITY_BATTLE_TOWER_OPEN
         | ACTIVITY_WONDER_CARD
         | ACTIVITY_WONDER_NEWS => {
-            StringExpandPlaceholders(dst, sText_AwaitingPlayersResponse.as_ptr().cast_mut());
+            StringExpandPlaceholders(
+                dst,
+                crate::global::Rom::first(&sText_AwaitingPlayersResponse),
+            );
         }
         ACTIVITY_BATTLE_MULTI
         | ACTIVITY_POKEMON_JUMP
@@ -1258,15 +1317,13 @@ unsafe fn GetYouAskedToJoinGroupPleaseWaitMessage(dst: *mut u8, activity: u8) {
         | ACTIVITY_CONTEST_TOUGH => {
             StringExpandPlaceholders(
                 dst,
-                sText_PlayerHasBeenAskedToRegisterYouPleaseWait
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Rom::first(&sText_PlayerHasBeenAskedToRegisterYouPleaseWait),
             );
         }
         _ => {}
     }
 }
-unsafe fn GetGroupLeaderSentAnOKMessage(dst: *mut u8, activity: u8) {
+fn GetGroupLeaderSentAnOKMessage(dst: crate::global::Loan<'_, u8>, activity: u8) {
     match activity {
         ACTIVITY_BATTLE_SINGLE
         | ACTIVITY_BATTLE_DOUBLE
@@ -1275,7 +1332,7 @@ unsafe fn GetGroupLeaderSentAnOKMessage(dst: *mut u8, activity: u8) {
         | ACTIVITY_BATTLE_TOWER_OPEN
         | ACTIVITY_WONDER_CARD
         | ACTIVITY_WONDER_NEWS => {
-            StringExpandPlaceholders(dst, sText_PlayerSentBackOK.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_PlayerSentBackOK));
         }
         ACTIVITY_BATTLE_MULTI
         | ACTIVITY_POKEMON_JUMP
@@ -1288,43 +1345,49 @@ unsafe fn GetGroupLeaderSentAnOKMessage(dst: *mut u8, activity: u8) {
         | ACTIVITY_CONTEST_CUTE
         | ACTIVITY_CONTEST_SMART
         | ACTIVITY_CONTEST_TOUGH => {
-            StringExpandPlaceholders(dst, sText_PlayerOKdRegistration.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_PlayerOKdRegistration));
         }
         _ => {}
     }
 }
-unsafe fn Leader_SetStateIfMemberListChanged(
-    data: *mut WirelessLink_Leader,
+fn Leader_SetStateIfMemberListChanged(
+    data: &crate::global::Global<WirelessLink_Leader>,
     joinedState: u32,
     droppedState: u32,
 ) -> u8 {
-    match LeaderUpdateGroupMembership((*data).playerList) {
+    match LeaderUpdateGroupMembership(crate::gl!(data.playerList).r()) {
         UNION_ROOM_SPAWN_IN => {
             PlaySE(SE_PC_LOGIN);
-            RedrawListMenu((*data).listTaskId);
+            RedrawListMenu(crate::gl!(data.listTaskId));
             CopyAndTranslatePlayerName(
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
-                &raw mut (*(*data).playerList).players[(*data).playerCount],
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                ),
             );
-            Leader_GetAcceptNewMemberPrompt(gStringVar4.as_mut_ptr(), gPlayerCurrActivity.get());
-            (*data).state = joinedState as u8;
+            Leader_GetAcceptNewMemberPrompt(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                gPlayerCurrActivity.get(),
+            );
+            crate::gl!(data.state = joinedState as u8);
         }
         UNION_ROOM_SPAWN_OUT => {
             RfuSetStatus(0, 0);
-            RedrawListMenu((*data).listTaskId);
-            (*data).state = droppedState as u8;
+            RedrawListMenu(crate::gl!(data.listTaskId));
+            crate::gl!(data.state = droppedState as u8);
             return TRUE;
         }
         _ => {}
     }
     FALSE
 }
-pub(crate) unsafe fn ItemPrintFunc_PossibleGroupMembers(windowId: u8, id: u32, y: u8) {
-    let data: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
+pub(crate) fn ItemPrintFunc_PossibleGroupMembers(windowId: u8, id: u32, y: u8) {
+    let data: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
     let mut colorIdx: u8 = UR_COLOR_DEFAULT;
-    match (*(*data).playerList).players[id].groupScheduledAnim() {
+    match crate::gl!((crate::gl!(data.playerList).r()).players[id].groupScheduledAnim()) {
         UNION_ROOM_SPAWN_IN => {
-            if (*(*data).playerList).players[id].newPlayerCountdown != 0 {
+            if crate::gl!((crate::gl!(data.playerList).r()).players[id].newPlayerCountdown) != 0 {
                 colorIdx = UR_COLOR_GREEN;
             }
         }
@@ -1337,28 +1400,37 @@ pub(crate) unsafe fn ItemPrintFunc_PossibleGroupMembers(windowId: u8, id: u32, y
         windowId,
         0,
         y,
-        &raw mut (*(*data).playerList).players[id],
+        crate::gl!(&(crate::gl!(data.playerList).r()).players[id]),
         colorIdx,
         id as u8,
     );
 }
-unsafe fn LeaderUpdateGroupMembership(list: *mut RfuPlayerList) -> u8 {
-    let data: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
+fn LeaderUpdateGroupMembership(list: &crate::global::Global<RfuPlayerList>) -> u8 {
+    let data: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
     let mut ret: u8 = UNION_ROOM_SPAWN_NONE;
     let mut id: i32 = 0;
     for i in 1..(MAX_RFU_PLAYERS as u8) {
-        let var: u16 = (*(*data).playerList).players[i].groupScheduledAnim() as u16;
+        let var: u16 =
+            crate::gl!((crate::gl!(data.playerList).r()).players[i].groupScheduledAnim()) as u16;
         if var == UNION_ROOM_SPAWN_IN as u16 {
             id = GetNewIncomingPlayerId(
-                &raw mut (*(*data).playerList).players[i],
-                (*(*data).incomingPlayerList).players.as_mut_ptr(),
+                crate::gl!(&(crate::gl!(data.playerList).r()).players[i]),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.incomingPlayerList).r()).players[0]
+                )),
             ) as i32;
             if id != 0xFF {
-                (*(*data).playerList).players[i].rfu =
-                    (*(*data).incomingPlayerList).players[id].rfu;
-                (*(*data).playerList).players[i].timeoutCounter = 1;
+                crate::gl!(
+                    (crate::gl!(data.playerList).r()).players[i].rfu =
+                        crate::gl!((crate::gl!(data.incomingPlayerList).r()).players[id].rfu)
+                );
+                crate::gl!((crate::gl!(data.playerList).r()).players[i].timeoutCounter = 1);
             } else {
-                (*(*data).playerList).players[i].set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT);
+                crate::gl!(
+                    (crate::gl!(data.playerList).r()).players[i]
+                        .set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT)
+                );
                 ret = UNION_ROOM_SPAWN_OUT;
             }
         }
@@ -1366,50 +1438,66 @@ unsafe fn LeaderUpdateGroupMembership(list: *mut RfuPlayerList) -> u8 {
     id = 0;
     while id < RFU_CHILD_MAX as i32 {
         TryAddIncomingPlayerToList(
-            (*(*data).playerList).players.as_mut_ptr(),
-            &raw mut (*(*data).incomingPlayerList).players[id],
+            crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
+            crate::gl!(&(crate::gl!(data.incomingPlayerList).r()).players[id]),
             MAX_RFU_PLAYERS as u8,
         );
         id += 1;
     }
     if ret != UNION_ROOM_SPAWN_OUT {
         for id in 0..MAX_RFU_PLAYERS {
-            if (*(*data).playerList).players[id].newPlayerCountdown != 0 {
+            if crate::gl!((crate::gl!(data.playerList).r()).players[id].newPlayerCountdown) != 0 {
                 ret = UNION_ROOM_SPAWN_IN;
             }
         }
     }
     ret
 }
-unsafe fn LeaderPrunePlayerList(list: *mut RfuPlayerList) -> u8 {
-    let data: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
+fn LeaderPrunePlayerList(list: &crate::global::Global<RfuPlayerList>) -> u8 {
+    let data: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
     for i in 0..MAX_RFU_PLAYERS {
-        (*(*data).playerListBackup).players[i] = (*(*data).playerList).players[i];
+        crate::gl!(
+            (crate::gl!(data.playerListBackup).r()).players[i] =
+                crate::gl!((crate::gl!(data.playerList).r()).players[i])
+        );
     }
     let mut copiedCount: u8 = 0;
     let mut i: i32 = 0;
     while i < MAX_RFU_PLAYERS {
-        if (*(*data).playerListBackup).players[i].groupScheduledAnim() == UNION_ROOM_SPAWN_IN {
-            (*(*data).playerList).players[copiedCount] = (*(*data).playerListBackup).players[i];
+        if crate::gl!((crate::gl!(data.playerListBackup).r()).players[i].groupScheduledAnim())
+            == UNION_ROOM_SPAWN_IN
+        {
+            crate::gl!(
+                (crate::gl!(data.playerList).r()).players[copiedCount] =
+                    crate::gl!((crate::gl!(data.playerListBackup).r()).players[i])
+            );
             copiedCount += 1;
         }
         i += 1;
     }
     let mut playerCount: u8 = copiedCount;
     while copiedCount < MAX_RFU_PLAYERS as u8 {
-        (*(*data).playerList).players[copiedCount].rfu = *sUnionRoomPlayer_DummyRfu;
-        (*(*data).playerList).players[copiedCount].timeoutCounter = 0;
-        (*(*data).playerList).players[copiedCount].set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE);
-        (*(*data).playerList).players[copiedCount].set_useRedText(FALSE);
-        (*(*data).playerList).players[copiedCount].newPlayerCountdown = 0;
+        crate::gl!(
+            (crate::gl!(data.playerList).r()).players[copiedCount].rfu = *sUnionRoomPlayer_DummyRfu
+        );
+        crate::gl!((crate::gl!(data.playerList).r()).players[copiedCount].timeoutCounter = 0);
+        crate::gl!(
+            (crate::gl!(data.playerList).r()).players[copiedCount]
+                .set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE)
+        );
+        crate::gl!((crate::gl!(data.playerList).r()).players[copiedCount].set_useRedText(FALSE));
+        crate::gl!((crate::gl!(data.playerList).r()).players[copiedCount].newPlayerCountdown = 0);
         copiedCount += 1;
     }
     'l5: for i in 0..MAX_RFU_PLAYERS {
         'l4: {
-            if (*(*data).playerList).players[i].groupScheduledAnim() != UNION_ROOM_SPAWN_IN {
+            if crate::gl!((crate::gl!(data.playerList).r()).players[i].groupScheduledAnim())
+                != UNION_ROOM_SPAWN_IN
+            {
                 break 'l4;
             }
-            if (*(*data).playerList).players[i].newPlayerCountdown != 64 {
+            if crate::gl!((crate::gl!(data.playerList).r()).players[i].newPlayerCountdown) != 64 {
                 break 'l4;
             }
             playerCount = i as u8;
@@ -1419,157 +1507,172 @@ unsafe fn LeaderPrunePlayerList(list: *mut RfuPlayerList) -> u8 {
     playerCount
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TryJoinLinkGroup() {
-    let mut data: *mut WirelessLink_Group = null_mut();
+pub fn TryJoinLinkGroup() {
+    let mut data: &crate::global::Global<WirelessLink_Group> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_TryJoinLinkGroup), 0);
     crate::gl!(
         sWirelessLinkMain.group = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Group;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    crate::gl!(sGroup = data);
-    (*data).state = LG_STATE_INIT;
-    (*data).textState = 0;
-    gSpecialVar_Result = LINKUP_ONGOING;
+    sGroup.follow(crate::global::Loan::to(data));
+    crate::gl!(data.state = LG_STATE_INIT);
+    crate::gl!(data.textState = 0);
+    gSpecialVar_Result.set(LINKUP_ONGOING);
 }
-pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
+pub(crate) fn Task_TryJoinLinkGroup(taskId: u8) {
     let mut id: i32 = 0;
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
-    match (*data).state {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
+    match crate::gl!(data.state) {
         LG_STATE_INIT => {
-            if gSpecialVar_0x8004 == LINK_GROUP_BATTLE_TOWER
-                && (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() == FRONTIER_LVL_OPEN
+            if gSpecialVar_0x8004.get() == LINK_GROUP_BATTLE_TOWER
+                && crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) == FRONTIER_LVL_OPEN
             {
-                gSpecialVar_0x8004 += 1;
+                gSpecialVar_0x8004.set(gSpecialVar_0x8004.get() + (1));
             }
-            gPlayerCurrActivity.set(
-                sLinkGroupToURoomActivity[*(&raw const crate::ffi::gSpecialVar_0x8004)
-                    .cast::<u16>()
-                    .cast_mut()],
-            );
+            gPlayerCurrActivity
+                .set(sLinkGroupToURoomActivity[crate::ffi::gSpecialVar_0x8004.get()]);
             SetHostRfuGameData(gPlayerCurrActivity.get(), 0, 0);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_JoinGroup();
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(512) as *mut RfuPlayerList;
-            (*data).state = LG_STATE_CHOOSE_LEADER_MSG;
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(512));
+            crate::gl!(data.state = LG_STATE_CHOOSE_LEADER_MSG);
         }
         LG_STATE_CHOOSE_LEADER_MSG => {
             if PrintOnTextbox(
-                &raw mut (*data).textState,
-                sChooseTrainerTexts[*(&raw const crate::ffi::gSpecialVar_0x8004)
-                    .cast::<u16>()
-                    .cast_mut()],
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                sChooseTrainerTexts[crate::ffi::gSpecialVar_0x8004.get()],
             ) != 0
             {
-                (*data).state = LG_STATE_INIT_WINDOWS;
+                crate::gl!(data.state = LG_STATE_INIT_WINDOWS);
             }
         }
         LG_STATE_INIT_WINDOWS => {
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYER_LIST_SIZE,
             );
-            (*data).listenTaskId = CreateTask_ListenForCompatiblePartners(
-                (*data).incomingPlayerList,
-                gSpecialVar_0x8004 as u32,
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForCompatiblePartners(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    gSpecialVar_0x8004.get() as u32,
+                )
             );
-            (*data).bButtonCancelWindowId =
-                AddWindow((&raw const *sWindowTemplate_BButtonCancel).cast_mut()) as u8;
-            (*data).listWindowId =
-                AddWindow((&raw const *sWindowTemplate_GroupList).cast_mut()) as u8;
-            (*data).playerNameAndIdWindowId =
-                AddWindow((&raw const *sWindowTemplate_PlayerNameAndId).cast_mut()) as u8;
-            FillWindowPixelBuffer((*data).bButtonCancelWindowId, 34);
+            crate::gl!(
+                data.bButtonCancelWindowId = AddWindow(&*sWindowTemplate_BButtonCancel) as u8
+            );
+            crate::gl!(data.listWindowId = AddWindow(&*sWindowTemplate_GroupList) as u8);
+            crate::gl!(
+                data.playerNameAndIdWindowId = AddWindow(&*sWindowTemplate_PlayerNameAndId) as u8
+            );
+            FillWindowPixelBuffer(crate::gl!(data.bButtonCancelWindowId), 34);
             PrintUnionRoomText(
-                (*data).bButtonCancelWindowId,
+                crate::gl!(data.bButtonCancelWindowId),
                 FONT_SMALL,
-                sText_ChooseJoinCancel.as_ptr().cast_mut(),
+                crate::global::Link::first(&sText_ChooseJoinCancel),
                 8,
                 1,
                 UR_COLOR_CANCEL,
             );
-            PutWindowTilemap((*data).bButtonCancelWindowId);
-            CopyWindowToVram((*data).bButtonCancelWindowId, COPYWIN_GFX);
-            DrawStdWindowFrame((*data).listWindowId, FALSE);
+            PutWindowTilemap(crate::gl!(data.bButtonCancelWindowId));
+            CopyWindowToVram(crate::gl!(data.bButtonCancelWindowId), COPYWIN_GFX);
+            DrawStdWindowFrame(crate::gl!(data.listWindowId), FALSE);
             crate::gl!(gMultiuseListMenuTemplate = *sListMenuTemplate_UnionRoomGroups);
-            crate::gl!(gMultiuseListMenuTemplate.windowId = (*data).listWindowId);
-            (*data).listTaskId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
-            DrawStdWindowFrame((*data).playerNameAndIdWindowId, FALSE);
-            PutWindowTilemap((*data).playerNameAndIdWindowId);
-            PrintPlayerNameAndIdOnWindow((*data).playerNameAndIdWindowId);
-            CopyWindowToVram((*data).playerNameAndIdWindowId, COPYWIN_GFX);
+            crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(data.listWindowId));
+            crate::gl!(
+                data.listTaskId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
+            );
+            DrawStdWindowFrame(crate::gl!(data.playerNameAndIdWindowId), FALSE);
+            PutWindowTilemap(crate::gl!(data.playerNameAndIdWindowId));
+            PrintPlayerNameAndIdOnWindow(crate::gl!(data.playerNameAndIdWindowId));
+            CopyWindowToVram(crate::gl!(data.playerNameAndIdWindowId), COPYWIN_GFX);
             CopyBgTilemapBufferToVram(0);
-            (*data).leaderId = 0;
-            (*data).state = LG_STATE_CHOOSE_LEADER_HANDLE_INPUT;
+            crate::gl!(data.leaderId = 0);
+            crate::gl!(data.state = LG_STATE_CHOOSE_LEADER_HANDLE_INPUT);
         }
         LG_STATE_CHOOSE_LEADER_HANDLE_INPUT => {
             id = GetNewLeaderCandidate() as i32;
             match id {
                 1 => {
                     PlaySE(SE_PC_LOGIN);
-                    RedrawListMenu((*data).listTaskId);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                 }
                 0 => {
-                    id = ListMenu_ProcessInput((*data).listTaskId);
+                    id = ListMenu_ProcessInput(crate::gl!(data.listTaskId));
                     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 && id != LIST_NOTHING_CHOSEN
                     {
-                        let activity: u32 =
-                            (*(*data).playerList).players[id].rfu.data.activity() as u32;
-                        if (*(*data).playerList).players[id].groupScheduledAnim()
-                            == UNION_ROOM_SPAWN_IN
-                            && (*(*data).playerList).players[id].rfu.data.startedActivity() == 0
+                        let activity: u32 = crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[id]
+                                .rfu
+                                .data
+                                .activity()
+                        ) as u32;
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[id].groupScheduledAnim()
+                        ) == UNION_ROOM_SPAWN_IN
+                            && crate::gl!(
+                                (crate::gl!(data.playerList).r()).players[id]
+                                    .rfu
+                                    .data
+                                    .startedActivity()
+                            ) == 0
                         {
                             let readyStatus: u32 = IsTryingToTradeAcrossVersionTooSoon(data, id);
                             if readyStatus == UR_TRADE_READY {
                                 AskToJoinRfuGroup(data, id);
-                                (*data).state = LG_STATE_ASK_JOIN_GROUP;
+                                crate::gl!(data.state = LG_STATE_ASK_JOIN_GROUP);
                                 PlaySE(SE_POKENAV_ON);
                             } else {
                                 StringCopy(
-                                    gStringVar4.as_mut_ptr(),
-                                    sCantTransmitToTrainerTexts[readyStatus - 1],
+                                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                    sCantTransmitToTrainerTexts[readyStatus - 1].rom(),
                                 );
-                                (*data).state = LG_STATE_TRADE_NOT_READY;
+                                crate::gl!(data.state = LG_STATE_TRADE_NOT_READY);
                                 PlaySE(SE_POKENAV_ON);
                             }
                         } else {
                             PlaySE(SE_WALL_HIT);
                         }
                     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                        (*data).state = LG_STATE_CANCEL_CHOOSE_LEADER;
+                        crate::gl!(data.state = LG_STATE_CANCEL_CHOOSE_LEADER);
                     }
                 }
                 _ => {
-                    RedrawListMenu((*data).listTaskId);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                 }
             }
         }
         LG_STATE_ASK_JOIN_GROUP => {
             GetYouAskedToJoinGroupPleaseWaitMessage(
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 gPlayerCurrActivity.get(),
             );
-            if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            ) != 0
+            {
                 CopyAndTranslatePlayerName(
-                    gStringVar1.as_mut_ptr(),
-                    &raw mut (*(*data).playerList).players[(*data).leaderId],
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::gl!(
+                        &(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
+                    ),
                 );
-                (*data).state = LG_STATE_MAIN;
+                crate::gl!(data.state = LG_STATE_MAIN);
             }
         }
         LG_STATE_MAIN => {
             if gReceivedRemoteLinkPlayers.get() != 0 {
-                gPlayerCurrActivity.set(
-                    (*(*data).playerList).players[(*data).leaderId]
+                gPlayerCurrActivity.set(crate::gl!(
+                    (crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
                         .rfu
                         .data
-                        .activity(),
-                );
+                        .activity()
+                ));
                 RfuSetStatus(0, 0);
                 match gPlayerCurrActivity.get() {
                     ACTIVITY_BATTLE_SINGLE
@@ -1592,7 +1695,7 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
                     | ACTIVITY_CONTEST_CUTE
                     | ACTIVITY_CONTEST_SMART
                     | ACTIVITY_CONTEST_TOUGH => {
-                        (*data).state = LG_STATE_READY_START_ACTIVITY;
+                        crate::gl!(data.state = LG_STATE_READY_START_ACTIVITY);
                         return;
                     }
                     _ => {}
@@ -1600,17 +1703,21 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
             }
             match RfuGetStatus() {
                 RFU_STATUS_FATAL_ERROR => {
-                    (*data).state = LG_STATE_RFU_ERROR;
+                    crate::gl!(data.state = LG_STATE_RFU_ERROR);
                 }
                 RFU_STATUS_CONNECTION_ERROR | RFU_STATUS_JOIN_GROUP_NO | RFU_STATUS_LEAVE_GROUP => {
-                    (*data).state = LG_STATE_DISCONNECTED;
+                    crate::gl!(data.state = LG_STATE_DISCONNECTED);
                 }
                 RFU_STATUS_JOIN_GROUP_OK => {
                     GetGroupLeaderSentAnOKMessage(
-                        gStringVar4.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                         gPlayerCurrActivity.get(),
                     );
-                    if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
+                    if PrintOnTextbox(
+                        crate::global::Loan::to(crate::gl!(&data.textState)),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    ) != 0
+                    {
                         if gPlayerCurrActivity.get() == ACTIVITY_BATTLE_TOWER
                             || gPlayerCurrActivity.get() == ACTIVITY_BATTLE_TOWER_OPEN
                         {
@@ -1618,22 +1725,25 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
                         } else {
                             RfuSetStatus(RFU_STATUS_WAIT_ACK_JOIN_GROUP, 0);
                             StringCopy(
-                                gStringVar1.as_mut_ptr(),
-                                sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()],
+                                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                (sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()]).rom(),
                             );
                             StringExpandPlaceholders(
-                                gStringVar4.as_mut_ptr(),
-                                sText_AwaitingOtherMembers.as_ptr().cast_mut(),
+                                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                crate::global::Rom::first(&sText_AwaitingOtherMembers),
                             );
                         }
                     }
                 }
                 RFU_STATUS_WAIT_ACK_JOIN_GROUP => {
-                    if (*data).delayBeforePrint > 240 {
-                        if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0
+                    if crate::gl!(data.delayBeforePrint) > 240 {
+                        if PrintOnTextbox(
+                            crate::global::Loan::to(crate::gl!(&data.textState)),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        ) != 0
                         {
                             RfuSetStatus(RFU_STATUS_ACK_JOIN_GROUP, 0);
-                            (*data).delayBeforePrint = 0;
+                            crate::gl!(data.delayBeforePrint = 0);
                         }
                     } else {
                         match gPlayerCurrActivity.get() {
@@ -1643,7 +1753,7 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
                             | ACTIVITY_BATTLE_TOWER
                             | ACTIVITY_BATTLE_TOWER_OPEN => {}
                             _ => {
-                                (*data).delayBeforePrint += 1;
+                                crate::gl!(data.delayBeforePrint += 1);
                             }
                         }
                     }
@@ -1651,39 +1761,42 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
                 _ => {}
             }
             if RfuGetStatus() == RFU_STATUS_OK && crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                (*data).state = LG_STATE_ASK_LEAVE_GROUP;
+                crate::gl!(data.state = LG_STATE_ASK_LEAVE_GROUP);
             }
         }
         LG_STATE_ASK_LEAVE_GROUP => {
             if PrintOnTextbox(
-                &raw mut (*data).textState,
-                sText_QuitBeingMember.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_QuitBeingMember),
             ) != 0
             {
-                (*data).state = LG_STATE_ASK_LEAVE_GROUP_HANDLE_INPUT;
+                crate::gl!(data.state = LG_STATE_ASK_LEAVE_GROUP_HANDLE_INPUT);
             }
         }
         LG_STATE_ASK_LEAVE_GROUP_HANDLE_INPUT => {
-            match UnionRoomHandleYesNo(&raw mut (*data).textState, RfuGetStatus() as u32) {
+            match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                RfuGetStatus() as u32,
+            ) {
                 0 => {
                     SendLeaveGroupNotice();
-                    (*data).state = LG_STATE_WAIT_LEAVE_GROUP;
-                    RedrawListMenu((*data).listTaskId);
+                    crate::gl!(data.state = LG_STATE_WAIT_LEAVE_GROUP);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                 }
                 1 | MENU_B_PRESSED => {
-                    (*data).state = LG_STATE_ASK_JOIN_GROUP;
-                    RedrawListMenu((*data).listTaskId);
+                    crate::gl!(data.state = LG_STATE_ASK_JOIN_GROUP);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                 }
                 -3 => {
-                    (*data).state = LG_STATE_MAIN;
-                    RedrawListMenu((*data).listTaskId);
+                    crate::gl!(data.state = LG_STATE_MAIN);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                 }
                 _ => {}
             }
         }
         LG_STATE_WAIT_LEAVE_GROUP => {
             if RfuGetStatus() != 0 {
-                (*data).state = LG_STATE_MAIN;
+                crate::gl!(data.state = LG_STATE_MAIN);
             }
         }
         LG_STATE_CANCEL_CHOOSE_LEADER
@@ -1691,51 +1804,59 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
         | LG_STATE_DISCONNECTED
         | LG_STATE_TRADE_NOT_READY
         | LG_STATE_READY_START_ACTIVITY => {
-            ClearWindowTilemap((*data).playerNameAndIdWindowId);
-            ClearStdWindowAndFrame((*data).playerNameAndIdWindowId, FALSE);
-            DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
-            ClearWindowTilemap((*data).bButtonCancelWindowId);
-            ClearStdWindowAndFrame((*data).listWindowId, FALSE);
+            ClearWindowTilemap(crate::gl!(data.playerNameAndIdWindowId));
+            ClearStdWindowAndFrame(crate::gl!(data.playerNameAndIdWindowId), FALSE);
+            DestroyListMenuTask(
+                crate::gl!(data.listTaskId),
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
+            );
+            ClearWindowTilemap(crate::gl!(data.bButtonCancelWindowId));
+            ClearStdWindowAndFrame(crate::gl!(data.listWindowId), FALSE);
             CopyBgTilemapBufferToVram(0);
-            RemoveWindow((*data).playerNameAndIdWindowId);
-            RemoveWindow((*data).listWindowId);
-            RemoveWindow((*data).bButtonCancelWindowId);
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
-            (*data).state += 1;
+            RemoveWindow(crate::gl!(data.playerNameAndIdWindowId));
+            RemoveWindow(crate::gl!(data.listWindowId));
+            RemoveWindow(crate::gl!(data.bButtonCancelWindowId));
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
+            crate::gl!(data.state += 1);
         }
         LG_STATE_RFU_ERROR_SHUTDOWN => {
             DestroyWirelessStatusIndicatorSprite();
             if PrintOnTextbox(
-                &raw mut (*data).textState,
+                crate::global::Loan::to(crate::gl!(&data.textState)),
                 sPlayerDisconnectedTexts[RfuGetStatus()],
             ) != 0
             {
-                gSpecialVar_Result = LINKUP_CONNECTION_ERROR;
-                (*data).state = LG_STATE_SHUTDOWN;
+                gSpecialVar_Result.set(LINKUP_CONNECTION_ERROR);
+                crate::gl!(data.state = LG_STATE_SHUTDOWN);
             }
         }
         LG_STATE_CANCELED => {
             DestroyWirelessStatusIndicatorSprite();
-            gSpecialVar_Result = LINKUP_FAILED;
-            (*data).state = LG_STATE_SHUTDOWN;
+            gSpecialVar_Result.set(LINKUP_FAILED);
+            crate::gl!(data.state = LG_STATE_SHUTDOWN);
         }
         LG_STATE_RETRY_CONNECTION => {
             DestroyWirelessStatusIndicatorSprite();
             if PrintOnTextbox(
-                &raw mut (*data).textState,
+                crate::global::Loan::to(crate::gl!(&data.textState)),
                 sPlayerDisconnectedTexts[RfuGetStatus()],
             ) != 0
             {
-                gSpecialVar_Result = LINKUP_RETRY_ROLE_ASSIGN;
-                (*data).state = LG_STATE_SHUTDOWN;
+                gSpecialVar_Result.set(LINKUP_RETRY_ROLE_ASSIGN);
+                crate::gl!(data.state = LG_STATE_SHUTDOWN);
             }
         }
         LG_STATE_TRADE_NOT_READY_RETRY => {
-            if PrintOnTextbox(&raw mut (*data).textState, gStringVar4.as_mut_ptr()) != 0 {
-                gSpecialVar_Result = LINKUP_RETRY_ROLE_ASSIGN;
-                (*data).state = LG_STATE_SHUTDOWN;
+            if PrintOnTextbox(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            ) != 0
+            {
+                gSpecialVar_Result.set(LINKUP_RETRY_ROLE_ASSIGN);
+                crate::gl!(data.state = LG_STATE_SHUTDOWN);
             }
         }
         LG_STATE_SHUTDOWN => {
@@ -1750,14 +1871,20 @@ pub(crate) unsafe fn Task_TryJoinLinkGroup(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn IsTryingToTradeAcrossVersionTooSoon(data: *mut WirelessLink_Group, id: i32) -> u32 {
-    let partner: *mut RfuPlayer = &raw mut (*(*data).playerList).players[id];
+fn IsTryingToTradeAcrossVersionTooSoon(
+    data: &crate::global::Global<WirelessLink_Group>,
+    id: i32,
+) -> u32 {
+    let partner: &crate::global::Global<RfuPlayer> =
+        crate::gl!(&(crate::gl!(data.playerList).r()).players[id]);
     if gPlayerCurrActivity.get() == ACTIVITY_TRADE
-        && (*partner).rfu.data.compatibility.version() != VERSION_EMERALD as u16
+        && crate::gl!(partner.rfu.data.compatibility.version()) != VERSION_EMERALD as u16
     {
-        if (*crate::gl!(gSaveBlock2Ptr)).specialSaveWarpFlags as i32 & CHAMPION_SAVEWARP == 0 {
+        if crate::gl!((crate::save_blocks::save2()).specialSaveWarpFlags) as i32 & CHAMPION_SAVEWARP
+            == 0
+        {
             return UR_TRADE_PLAYER_NOT_READY;
-        } else if (*partner).rfu.data.compatibility.canLinkNationally() != 0 {
+        } else if crate::gl!(partner.rfu.data.compatibility.canLinkNationally()) != 0 {
             return UR_TRADE_READY;
         }
     } else {
@@ -1765,90 +1892,91 @@ unsafe fn IsTryingToTradeAcrossVersionTooSoon(data: *mut WirelessLink_Group, id:
     }
     UR_TRADE_PARTNER_NOT_READY
 }
-unsafe fn AskToJoinRfuGroup(data: *mut WirelessLink_Group, id: i32) {
-    (*data).leaderId = id as u8;
+fn AskToJoinRfuGroup(data: &crate::global::Global<WirelessLink_Group>, id: i32) {
+    crate::gl!(data.leaderId = id as u8);
     LoadWirelessStatusIndicatorSpriteGfx();
     CreateWirelessStatusIndicatorSprite(0, 0);
-    RedrawListMenu((*data).listTaskId);
+    RedrawListMenu(crate::gl!(data.listTaskId));
     CopyAndTranslatePlayerName(
-        gStringVar1.as_mut_ptr(),
-        &raw mut (*(*data).playerList).players[(*data).leaderId],
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::gl!(&(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]),
     );
     UpdateGameData_SetActivity(
-        sLinkGroupToURoomActivity[*(&raw const crate::ffi::gSpecialVar_0x8004)
-            .cast::<u16>()
-            .cast_mut()],
+        sLinkGroupToURoomActivity[crate::ffi::gSpecialVar_0x8004.get()],
         0,
         TRUE as u32,
     );
     CreateTask_RfuReconnectWithParent(
-        (*(*data).playerList).players[(*data).leaderId]
-            .rfu
-            .name
-            .as_mut_ptr(),
-        ReadAsU16(
-            (*(*data).playerList).players[(*data).leaderId]
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
+                .rfu
+                .name[0]
+        )),
+        ReadAsU16(crate::global::Loan::to(crate::gl!(
+            &(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
                 .rfu
                 .data
                 .compatibility
-                .playerTrainerId
-                .as_mut_ptr(),
-        ),
+                .playerTrainerId[0]
+        ))),
     );
 }
-pub unsafe fn CreateTask_ListenToWireless() -> u8 {
-    let mut data: *mut WirelessLink_Group = null_mut();
+pub fn CreateTask_ListenToWireless() -> u8 {
+    let mut data: &crate::global::Global<WirelessLink_Group> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_ListenToWireless), 0);
     crate::gl!(
         sWirelessLinkMain.group = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Group;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    (*data).state = 0;
-    (*data).textState = 0;
-    crate::gl!(sGroup = data);
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    sGroup.follow(crate::global::Loan::to(data));
     taskId
 }
-pub(crate) unsafe fn Task_ListenToWireless(taskId: u8) {
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
-    match (*data).state {
+pub(crate) fn Task_ListenToWireless(taskId: u8) {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
+    match crate::gl!(data.state) {
         0 => {
             SetHostRfuGameData(0, 0, 0);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_JoinGroup();
             RfuSetIgnoreError(TRUE as u32);
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(512) as *mut RfuPlayerList;
-            (*data).state = 2;
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(512));
+            crate::gl!(data.state = 2);
         }
         2 => {
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYER_LIST_SIZE,
             );
-            (*data).listenTaskId =
-                CreateTask_ListenForCompatiblePartners((*data).incomingPlayerList, 0xFF);
-            (*data).leaderId = 0;
-            (*data).state = 3;
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForCompatiblePartners(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    0xFF
+                )
+            );
+            crate::gl!(data.leaderId = 0);
+            crate::gl!(data.state = 3);
         }
         3 => {
             if GetNewLeaderCandidate() == 1 {
                 PlaySE(SE_PC_LOGIN);
             }
             if task_get(taskId, 15) == 0xFF {
-                (*data).state = 10;
+                crate::gl!(data.state = 10);
             }
         }
         10 => {
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
             LinkRfu_Shutdown();
-            (*data).state += 1;
+            crate::gl!(data.state += 1);
         }
         11 => {
             LinkRfu_Shutdown();
@@ -1857,12 +1985,12 @@ pub(crate) unsafe fn Task_ListenToWireless(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn IsPartnerActivityAcceptable(activity: u32, linkGroup: u32) -> u32 {
+fn IsPartnerActivityAcceptable(activity: u32, linkGroup: u32) -> u32 {
     if linkGroup == 0xFF {
         return TRUE as u32;
     }
     if linkGroup < 22 {
-        let mut bytes: *mut u8 = sAcceptedActivityIds[linkGroup];
+        let mut bytes: crate::global::Loan<'_, u8> = sAcceptedActivityIds[linkGroup];
         while *bytes != 0xFF {
             if *bytes as u32 == activity {
                 return TRUE as u32;
@@ -1872,71 +2000,111 @@ unsafe fn IsPartnerActivityAcceptable(activity: u32, linkGroup: u32) -> u32 {
     }
     FALSE as u32
 }
-unsafe fn GetGroupListTextColor(data: *mut WirelessLink_Group, id: u32) -> u8 {
-    if (*(*data).playerList).players[id].groupScheduledAnim() == UNION_ROOM_SPAWN_IN {
-        if (*(*data).playerList).players[id].rfu.data.startedActivity() != 0 {
+fn GetGroupListTextColor(data: &crate::global::Global<WirelessLink_Group>, id: u32) -> u8 {
+    if crate::gl!((crate::gl!(data.playerList).r()).players[id].groupScheduledAnim())
+        == UNION_ROOM_SPAWN_IN
+    {
+        if crate::gl!(
+            (crate::gl!(data.playerList).r()).players[id]
+                .rfu
+                .data
+                .startedActivity()
+        ) != 0
+        {
             return UR_COLOR_WHITE;
-        } else if (*(*data).playerList).players[id].useRedText() != 0 {
+        } else if crate::gl!((crate::gl!(data.playerList).r()).players[id].useRedText()) != 0 {
             return UR_COLOR_RED;
-        } else if (*(*data).playerList).players[id].newPlayerCountdown != 0 {
+        } else if crate::gl!((crate::gl!(data.playerList).r()).players[id].newPlayerCountdown) != 0
+        {
             return UR_COLOR_GREEN;
         }
     }
     UR_COLOR_DEFAULT
 }
-pub(crate) unsafe fn ListMenuItemPrintFunc_UnionRoomGroups(windowId: u8, id: u32, y: u8) {
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
+pub(crate) fn ListMenuItemPrintFunc_UnionRoomGroups(windowId: u8, id: u32, y: u8) {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
     let colorId: u8 = GetGroupListTextColor(data, id);
     PrintGroupMemberOnWindow(
         windowId,
         8,
         y,
-        &raw mut (*(*data).playerList).players[id],
+        crate::gl!(&(crate::gl!(data.playerList).r()).players[id]),
         colorId,
         id as u8,
     );
 }
-unsafe fn GetNewLeaderCandidate() -> u8 {
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
+fn GetNewLeaderCandidate() -> u8 {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
     let mut ret: u8 = 0;
     let mut id: i32 = 0;
     for i in 0..MAX_RFU_PLAYER_LIST_SIZE {
-        if (*(*data).playerList).players[i].groupScheduledAnim() != UNION_ROOM_SPAWN_NONE {
+        if crate::gl!((crate::gl!(data.playerList).r()).players[i].groupScheduledAnim())
+            != UNION_ROOM_SPAWN_NONE
+        {
             id = GetNewIncomingPlayerId(
-                &raw mut (*(*data).playerList).players[i],
-                (*(*data).incomingPlayerList).players.as_mut_ptr(),
+                crate::gl!(&(crate::gl!(data.playerList).r()).players[i]),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.incomingPlayerList).r()).players[0]
+                )),
             ) as i32;
             if id != 0xFF {
-                if (*(*data).playerList).players[i].groupScheduledAnim() == UNION_ROOM_SPAWN_IN {
+                if crate::gl!((crate::gl!(data.playerList).r()).players[i].groupScheduledAnim())
+                    == UNION_ROOM_SPAWN_IN
+                {
                     if ArePlayerDataDifferent(
-                        &raw mut (*(*data).playerList).players[i].rfu,
-                        &raw mut (*(*data).incomingPlayerList).players[id].rfu,
+                        crate::gl!(&(crate::gl!(data.playerList).r()).players[i].rfu),
+                        crate::gl!(&(crate::gl!(data.incomingPlayerList).r()).players[id].rfu),
                     ) != 0
                     {
-                        (*(*data).playerList).players[i].rfu =
-                            (*(*data).incomingPlayerList).players[id].rfu;
-                        (*(*data).playerList).players[i].newPlayerCountdown = 64;
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[i].rfu = crate::gl!(
+                                (crate::gl!(data.incomingPlayerList).r()).players[id].rfu
+                            )
+                        );
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[i].newPlayerCountdown = 64
+                        );
                         ret = 1;
                     } else {
-                        if (*(*data).playerList).players[i].newPlayerCountdown != 0 {
-                            (*(*data).playerList).players[i].newPlayerCountdown -= 1;
-                            if (*(*data).playerList).players[i].newPlayerCountdown == 0 {
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[i].newPlayerCountdown
+                        ) != 0
+                        {
+                            crate::gl!(
+                                (crate::gl!(data.playerList).r()).players[i].newPlayerCountdown -=
+                                    1
+                            );
+                            if crate::gl!(
+                                (crate::gl!(data.playerList).r()).players[i].newPlayerCountdown
+                            ) == 0
+                            {
                                 ret = 2;
                             }
                         }
                     }
                 } else {
-                    (*(*data).playerList).players[i].set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
-                    (*(*data).playerList).players[i].newPlayerCountdown = 64;
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[i]
+                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_IN)
+                    );
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[i].newPlayerCountdown = 64
+                    );
                     ret = 1;
                 }
-                (*(*data).playerList).players[i].timeoutCounter = 0;
+                crate::gl!((crate::gl!(data.playerList).r()).players[i].timeoutCounter = 0);
             } else {
-                if (*(*data).playerList).players[i].groupScheduledAnim() != UNION_ROOM_SPAWN_OUT {
-                    (*(*data).playerList).players[i].timeoutCounter += 1;
-                    if (*(*data).playerList).players[i].timeoutCounter >= 300 {
-                        (*(*data).playerList).players[i]
-                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT);
+                if crate::gl!((crate::gl!(data.playerList).r()).players[i].groupScheduledAnim())
+                    != UNION_ROOM_SPAWN_OUT
+                {
+                    crate::gl!((crate::gl!(data.playerList).r()).players[i].timeoutCounter += 1);
+                    if crate::gl!((crate::gl!(data.playerList).r()).players[i].timeoutCounter)
+                        >= 300
+                    {
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[i]
+                                .set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT)
+                        );
                         ret = 2;
                     }
                 }
@@ -1945,8 +2113,8 @@ unsafe fn GetNewLeaderCandidate() -> u8 {
     }
     for id in 0..(RFU_CHILD_MAX as i32) {
         if TryAddIncomingPlayerToList(
-            (*(*data).playerList).players.as_mut_ptr(),
-            &raw mut (*(*data).incomingPlayerList).players[id],
+            crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
+            crate::gl!(&(crate::gl!(data.incomingPlayerList).r()).players[id]),
             MAX_RFU_PLAYER_LIST_SIZE,
         ) != 0xFF
         {
@@ -1955,26 +2123,33 @@ unsafe fn GetNewLeaderCandidate() -> u8 {
     }
     ret
 }
-pub(crate) unsafe fn Task_CreateTradeMenu(taskId: u8) {
+pub(crate) fn Task_CreateTradeMenu(taskId: u8) {
     CB2_StartCreateTradeMenu();
     DestroyTask(taskId);
 }
-pub unsafe fn CreateTask_CreateTradeMenu() -> u8 {
+pub fn CreateTask_CreateTradeMenu() -> u8 {
     CreateTask(Some(Task_CreateTradeMenu), 0)
 }
-pub(crate) unsafe fn Task_StartUnionRoomTrade(taskId: u8) {
+pub(crate) fn Task_StartUnionRoomTrade(taskId: u8) {
     let monId: u32 =
-        GetPartyPositionOfRegisteredMon(crate::gl!(&raw sUnionRoomTrade), GetMultiplayerId());
+        GetPartyPositionOfRegisteredMon(crate::gl!(&sUnionRoomTrade), GetMultiplayerId());
     match task_get(taskId, 0) {
         0 => {
             task_set(taskId, 0, task_get(taskId, 0) + 1);
-            SendBlock(0, crate::gl!(&raw gPlayerParty[monId]) as *mut c_void, 100);
+            SendBlock(
+                0,
+                crate::global::Loan::to(crate::gl!(&gPlayerParty[monId])).cast(),
+                100,
+            );
         }
         1 => {
             if GetBlockReceivedStatus() == 3 {
                 crate::gl!(
-                    gEnemyParty[0] = *((*gBlockRecvBuffer.as_ptr())[GetMultiplayerId() as i32 ^ 1]
-                        .as_mut_ptr() as *mut Pokemon)
+                    gEnemyParty[0] = crate::global::Loan::to(crate::gl!(
+                        &gBlockRecvBuffer[GetMultiplayerId() as i32 ^ 1][0]
+                    ))
+                    .cast::<Pokemon>()
+                    .read()
                 );
                 IncrementGameStat(GAME_STAT_NUM_UNION_ROOM_BATTLES);
                 ResetBlockReceivedFlags();
@@ -1982,14 +2157,15 @@ pub(crate) unsafe fn Task_StartUnionRoomTrade(taskId: u8) {
             }
         }
         2 => {
-            memcpy(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr(),
-                (*crate::gl!(gSaveBlock1Ptr)).mail.as_mut_ptr() as *mut u8,
+            crate::c::copy(
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).mail[0]))
+                    .cast::<u8>(),
                 220,
             );
             if SendBlock(
                 0,
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 220,
             ) != 0
             {
@@ -1997,9 +2173,12 @@ pub(crate) unsafe fn Task_StartUnionRoomTrade(taskId: u8) {
             }
         }
         3 if GetBlockReceivedStatus() == 3 => {
-            memcpy(
-                (*gTradeMail.as_ptr()).as_mut_ptr() as *mut u8,
-                (*gBlockRecvBuffer.as_ptr())[GetMultiplayerId() as i32 ^ 1].as_mut_ptr() as *mut u8,
+            crate::c::copy(
+                crate::global::Loan::to(crate::gl!(&gTradeMail[0])).cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(
+                    &gBlockRecvBuffer[GetMultiplayerId() as i32 ^ 1][0]
+                ))
+                .cast::<u8>(),
                 216,
             );
             ResetBlockReceivedFlags();
@@ -2007,13 +2186,13 @@ pub(crate) unsafe fn Task_StartUnionRoomTrade(taskId: u8) {
             crate::gl!(gSelectedTradeMonPositions[1] = PARTY_SIZE as u8);
             crate::gl!(gMain.savedCallback = Some(CB2_ReturnToField));
             SetMainCallback2(Some(CB2_LinkTrade));
-            ResetUnionRoomTrade(crate::gl!(&raw sUnionRoomTrade));
+            ResetUnionRoomTrade(crate::gl!(&sUnionRoomTrade));
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ExchangeCards(taskId: u8) {
+pub(crate) fn Task_ExchangeCards(taskId: u8) {
     match task_get(taskId, 0) {
         0 => {
             if GetMultiplayerId() == 0 {
@@ -2022,22 +2201,25 @@ pub(crate) unsafe fn Task_ExchangeCards(taskId: u8) {
             task_set(taskId, 0, task_get(taskId, 0) + 1);
         }
         1 if GetBlockReceivedStatus() == GetLinkPlayerCountAsBitFlags() => {
-            let mut recvBuff: *mut u16 = null_mut();
+            let mut recvBuff: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
             let mut i: i32 = 0;
             while i < GetLinkPlayerCount() as i32 {
-                recvBuff = (*gBlockRecvBuffer.as_ptr())[i].as_mut_ptr();
+                recvBuff = crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0]));
                 CopyTrainerCardData(
-                    crate::gl!(&raw gTrainerCards[i]),
-                    recvBuff as *mut TrainerCard,
+                    crate::global::Loan::to(crate::gl!(&gTrainerCards[i])),
+                    recvBuff.cast(),
                     crate::gl!(gLinkPlayers[i].version) as u8,
                 );
                 i += 1;
             }
             if GetLinkPlayerCount() == 2 {
-                recvBuff = (*gBlockRecvBuffer.as_ptr())[GetMultiplayerId() as i32 ^ 1].as_mut_ptr();
-                MysteryGift_TryEnableStatsByFlagId(
-                    (*(recvBuff as *mut TrainerCard)).hasAllFrontierSymbols,
-                );
+                recvBuff = crate::global::Loan::to(crate::gl!(
+                    &gBlockRecvBuffer[GetMultiplayerId() as i32 ^ 1][0]
+                ));
+                MysteryGift_TryEnableStatsByFlagId(unsafe {
+                    /* SAFETY: a pointer the game made itself, as in C. */
+                    (*(recvBuff.ptr() as *mut TrainerCard)).hasAllFrontierSymbols
+                });
             } else {
                 MysteryGift_DisableStats();
             }
@@ -2047,7 +2229,7 @@ pub(crate) unsafe fn Task_ExchangeCards(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn CB2_ShowCard() {
+pub(crate) fn CB2_ShowCard() {
     match crate::gl!(gMain.state) {
         0 => {
             CreateTask(Some(Task_ExchangeCards), 5);
@@ -2064,7 +2246,7 @@ pub(crate) unsafe fn CB2_ShowCard() {
     BuildOamBuffer();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn StartUnionRoomBattle(battleFlags: u16) {
+pub fn StartUnionRoomBattle(battleFlags: u16) {
     HealPlayerParty();
     SavePlayerParty();
     LoadPlayerBag();
@@ -2083,27 +2265,27 @@ pub unsafe fn StartUnionRoomBattle(battleFlags: u16) {
     gBattleTypeFlags.set(battleFlags as u32);
     PlayBattleBGM();
 }
-unsafe fn WarpForWirelessMinigame(linkService: u16, x: u16, y: u16) {
+fn WarpForWirelessMinigame(linkService: u16, x: u16, y: u16) {
     VarSet(VAR_CABLE_CLUB_STATE, linkService);
     SetWarpDestination(
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
         x as i8,
         y as i8,
     );
     SetDynamicWarpWithCoords(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
         x as i8,
         y as i8,
     );
     WarpIntoMap();
 }
-unsafe fn WarpForCableClubActivity(mapGroup: i8, mapNum: i8, x: i32, y: i32, linkService: u16) {
-    gSpecialVar_0x8004 = linkService;
+fn WarpForCableClubActivity(mapGroup: i8, mapNum: i8, x: i32, y: i32, linkService: u16) {
+    gSpecialVar_0x8004.set(linkService);
     VarSet(VAR_CABLE_CLUB_STATE, linkService);
     gFieldLinkPlayerCount.set(GetLinkPlayerCount());
     gLocalLinkPlayerId.set(GetMultiplayerId());
@@ -2111,7 +2293,7 @@ unsafe fn WarpForCableClubActivity(mapGroup: i8, mapNum: i8, x: i32, y: i32, lin
     SetWarpDestination(mapGroup, mapNum, WARP_ID_NONE, x as i8, y as i8);
     WarpIntoMap();
 }
-pub(crate) unsafe fn CB2_TransitionToCableClub() {
+pub(crate) fn CB2_TransitionToCableClub() {
     match crate::gl!(gMain.state) {
         0 => {
             CreateTask(Some(Task_ExchangeCards), 5);
@@ -2127,16 +2309,16 @@ pub(crate) unsafe fn CB2_TransitionToCableClub() {
     AnimateSprites();
     BuildOamBuffer();
 }
-unsafe fn CreateTrainerCardInBuffer(dest: *mut c_void, setWonderCard: u32) {
-    let card: *mut TrainerCard = dest as *mut TrainerCard;
-    TrainerCard_GenerateCardForLinkPlayer(card);
+fn CreateTrainerCardInBuffer(dest: crate::global::Loan<'_, u8>, setWonderCard: u32) {
+    let card: &crate::global::Global<TrainerCard> = dest.seen();
+    TrainerCard_GenerateCardForLinkPlayer(crate::global::Loan::to(card));
     if setWonderCard != 0 {
-        (*card).hasAllFrontierSymbols = GetWonderCardFlagID();
+        crate::gl!(card.hasAllFrontierSymbols = GetWonderCardFlagID());
     } else {
-        (*card).hasAllFrontierSymbols = 0;
+        crate::gl!(card.hasAllFrontierSymbols = 0);
     }
 }
-pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
+pub(crate) fn Task_StartActivity(taskId: u8) {
     MysteryGift_DisableStats();
     match gPlayerCurrActivity.get() {
         ACTIVITY_BATTLE_SINGLE
@@ -2161,7 +2343,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
         ACTIVITY_BATTLE_SINGLE => {
             CleanupOverworldWindowsAndTilemaps();
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 TRUE as u32,
             );
             HealPlayerParty();
@@ -2176,7 +2358,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
             SavePlayerParty();
             LoadPlayerBag();
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 TRUE as u32,
             );
             WarpForCableClubActivity(25, 24, 6, 8, USING_DOUBLE_BATTLE);
@@ -2188,7 +2370,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
             SavePlayerParty();
             LoadPlayerBag();
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 TRUE as u32,
             );
             WarpForCableClubActivity(25, 27, 5, 8, 5);
@@ -2196,7 +2378,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
         }
         ACTIVITY_TRADE => {
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 TRUE as u32,
             );
             CleanupOverworldWindowsAndTilemaps();
@@ -2205,7 +2387,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
         }
         ACTIVITY_RECORD_CORNER => {
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 TRUE as u32,
             );
             CleanupOverworldWindowsAndTilemaps();
@@ -2227,7 +2409,7 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
         }
         ACTIVITY_CARD | 72 => {
             CreateTrainerCardInBuffer(
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 FALSE as u32,
             );
             SetMainCallback2(Some(CB2_ShowCard));
@@ -2247,17 +2429,19 @@ pub(crate) unsafe fn Task_StartActivity(taskId: u8) {
         _ => {}
     }
     DestroyTask(taskId);
-    gSpecialVar_Result = LINKUP_SUCCESS;
+    gSpecialVar_Result.set(LINKUP_SUCCESS);
     if gPlayerCurrActivity.get() != 68 {
         UnlockPlayerFieldControls();
     }
 }
-pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    let sendBuff: *mut u16 = (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut u16;
+pub(crate) fn Task_RunScriptAndFadeToActivity(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    let mut sendBuff: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast();
     match *data {
         0 => {
-            gSpecialVar_Result = LINKUP_SUCCESS;
+            gSpecialVar_Result.set(LINKUP_SUCCESS);
             'l2: {
                 let sw1: u8 = gPlayerCurrActivity.get();
                 let matched = sw1 == ACTIVITY_BATTLE_TOWER
@@ -2276,17 +2460,17 @@ pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
                     *sendBuff = GetMonData2(
                         {
                             let gl_i2 = crate::gl!(gSelectedOrderFromParty[0]) as i32 - 1;
-                            crate::gl!(&raw gPlayerParty[gl_i2])
+                            crate::gl!(&gPlayerParty[gl_i2])
                         },
                         MON_DATA_SPECIES,
                     ) as u16;
                     *sendBuff.at(1) = GetMonData3(
                         {
                             let gl_i3 = crate::gl!(gSelectedOrderFromParty[1]) as i32 - 1;
-                            crate::gl!(&raw gPlayerParty[gl_i3])
+                            crate::gl!(&gPlayerParty[gl_i3])
                         },
                         MON_DATA_SPECIES,
-                        null_mut(),
+                        crate::global::Link::NULL,
                     ) as u16;
                     crate::gl!(gMain.savedCallback = None);
                     *data = 4;
@@ -2319,7 +2503,7 @@ pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
             }
         }
         2 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 if gPlayerCurrActivity.get() == ACTIVITY_29 {
                     DestroyTask(taskId);
                     SetMainCallback2(Some(CB2_StartCreateTradeMenu));
@@ -2338,7 +2522,7 @@ pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
         4 => {
             if SendBlock(
                 0,
-                (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                 0xE,
             ) != 0
             {
@@ -2349,11 +2533,11 @@ pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
             if GetBlockReceivedStatus() == 3 {
                 ResetBlockReceivedFlags();
                 if AreBattleTowerLinkSpeciesSame(
-                    (*gBlockRecvBuffer.as_ptr())[0].as_mut_ptr(),
-                    (*gBlockRecvBuffer.as_ptr())[1].as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0][0])),
+                    crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[1][0])),
                 ) != 0
                 {
-                    gSpecialVar_Result = LINKUP_FAILED_BATTLE_TOWER;
+                    gSpecialVar_Result.set(LINKUP_FAILED_BATTLE_TOWER);
                     *data = 7;
                 } else {
                     *data = 6;
@@ -2376,284 +2560,327 @@ pub(crate) unsafe fn Task_RunScriptAndFadeToActivity(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn CreateTask_RunScriptAndFadeToActivity() {
+fn CreateTask_RunScriptAndFadeToActivity() {
     CreateTask(Some(Task_RunScriptAndFadeToActivity), 0);
 }
-unsafe fn CreateTask_StartActivity() {
+fn CreateTask_StartActivity() {
     let taskId: u8 = CreateTask(Some(Task_StartActivity), 0);
     task_set(taskId, 0, 0);
 }
-pub unsafe fn CreateTask_SendMysteryGift(activity: u32) {
-    let mut data: *mut WirelessLink_Leader = null_mut();
+pub fn CreateTask_SendMysteryGift(activity: u32) {
+    let mut data: &crate::global::Global<WirelessLink_Leader> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_SendMysteryGift), 0);
     crate::gl!(
         sWirelessLinkMain.leader = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Leader;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    (*data).state = 0;
-    (*data).textState = 0;
-    (*data).activity = activity as u8;
-    gSpecialVar_Result = LINKUP_ONGOING;
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    crate::gl!(data.activity = activity as u8);
+    gSpecialVar_Result.set(LINKUP_ONGOING);
 }
-pub(crate) unsafe fn Task_SendMysteryGift(taskId: u8) {
-    let data: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
+pub(crate) fn Task_SendMysteryGift(taskId: u8) {
+    let data: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
     let mut winTemplate: WindowTemplate = zeroed();
     let mut val: i32 = 0;
-    match (*data).state {
+    match crate::gl!(data.state) {
         0 => {
-            gPlayerCurrActivity.set((*data).activity);
+            gPlayerCurrActivity.set(crate::gl!(data.activity));
             sPlayerActivityGroupSize.set(2);
-            SetHostRfuGameData((*data).activity, 0, 0);
+            SetHostRfuGameData(crate::gl!(data.activity), 0, 0);
             SetHostRfuWonderFlags(FALSE as u32, FALSE as u32);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_LinkLeader(2);
-            (*data).state = 1;
+            crate::gl!(data.state = 1);
         }
         1 => {
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(160) as *mut RfuPlayerList;
-            (*data).playerListBackup = AllocZeroed(160) as *mut RfuPlayerList;
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(160));
+            crate::gl!(data.playerListBackup = crate::global::Link::alloc_zeroed(160));
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYERS as u8,
             );
             CopyHostRfuGameDataAndUsername(
-                &raw mut (*(*data).playerList).players[0].rfu.data,
-                (*(*data).playerList).players[0].rfu.name.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[0].rfu.data
+                )),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[0].rfu.name[0]
+                )),
             );
-            (*(*data).playerList).players[0].timeoutCounter = 0;
-            (*(*data).playerList).players[0].set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
-            (*(*data).playerList).players[0].set_useRedText(0);
-            (*(*data).playerList).players[0].newPlayerCountdown = 0;
-            (*data).listenTaskId =
-                CreateTask_ListenForCompatiblePartners((*data).incomingPlayerList, 0xFF);
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].timeoutCounter = 0);
+            crate::gl!(
+                (crate::gl!(data.playerList).r()).players[0]
+                    .set_groupScheduledAnim(UNION_ROOM_SPAWN_IN)
+            );
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].set_useRedText(0));
+            crate::gl!((crate::gl!(data.playerList).r()).players[0].newPlayerCountdown = 0);
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForCompatiblePartners(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    0xFF
+                )
+            );
             winTemplate = *sWindowTemplate_PlayerList;
             winTemplate.baseBlock = GetMysteryGiftBaseBlock();
             winTemplate.paletteNum = 12;
-            (*data).listWindowId = AddWindow(&raw mut winTemplate) as u8;
-            MG_DrawTextBorder((*data).listWindowId);
+            crate::gl!(data.listWindowId = AddWindow(&winTemplate) as u8);
+            MG_DrawTextBorder(crate::gl!(data.listWindowId));
             crate::gl!(gMultiuseListMenuTemplate = *sListMenuTemplate_PossibleGroupMembers);
-            crate::gl!(gMultiuseListMenuTemplate.windowId = (*data).listWindowId);
-            (*data).listTaskId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
+            crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(data.listWindowId));
+            crate::gl!(
+                data.listTaskId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
+            );
             CopyBgTilemapBufferToVram(0);
-            (*data).playerCount = 1;
-            (*data).state = 2;
+            crate::gl!(data.playerCount = 1);
+            crate::gl!(data.state = 2);
         }
         2 => {
             StringCopy(
-                gStringVar1.as_mut_ptr(),
-                sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()],
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                (sLinkGroupActivityNameTexts[gPlayerCurrActivity.get()]).rom(),
             );
-            GetAwaitingCommunicationText(gStringVar4.as_mut_ptr(), gPlayerCurrActivity.get());
-            (*data).state = 3;
+            GetAwaitingCommunicationText(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                gPlayerCurrActivity.get(),
+            );
+            crate::gl!(data.state = 3);
         }
         3 => {
-            MG_AddMessageTextPrinter(gStringVar4.as_mut_ptr());
-            (*data).state = 4;
+            MG_AddMessageTextPrinter(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
+            crate::gl!(data.state = 4);
         }
         4 => {
             Leader_SetStateIfMemberListChanged(data, 5, 6);
             if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                (*data).state = 13;
+                crate::gl!(data.state = 13);
                 DestroyWirelessStatusIndicatorSprite();
             }
         }
         6 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                sText_LinkWithFriendDropped.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_LinkWithFriendDropped),
             ) != 0
             {
-                (*data).playerCount = LeaderPrunePlayerList((*data).playerList);
-                RedrawListMenu((*data).listTaskId);
-                (*data).state = 2;
+                crate::gl!(
+                    data.playerCount = LeaderPrunePlayerList(crate::gl!(data.playerList).r())
+                );
+                RedrawListMenu(crate::gl!(data.listTaskId));
+                crate::gl!(data.state = 2);
             }
         }
         5 => {
-            (*data).state = 7;
+            crate::gl!(data.state = 7);
         }
         7 => {
             match DoMysteryGiftYesNo(
-                &raw mut (*data).textState,
-                &raw mut (*data).yesNoWindowId,
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&data.yesNoWindowId)),
                 FALSE,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             ) {
                 0 => {
                     LoadWirelessStatusIndicatorSpriteGfx();
                     CreateWirelessStatusIndicatorSprite(0, 0);
-                    (*(*data).playerList).players[(*data).playerCount].newPlayerCountdown = 0;
-                    RedrawListMenu((*data).listTaskId);
-                    (*data).joinRequestAnswer = RFU_STATUS_JOIN_GROUP_OK;
-                    SendRfuStatusToPartner(
-                        (*data).joinRequestAnswer,
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
-                        (*(*data).playerList).players[(*data).playerCount]
-                            .rfu
-                            .name
-                            .as_mut_ptr(),
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .newPlayerCountdown = 0
                     );
-                    (*data).state = 8;
+                    RedrawListMenu(crate::gl!(data.listTaskId));
+                    crate::gl!(data.joinRequestAnswer = RFU_STATUS_JOIN_GROUP_OK);
+                    SendRfuStatusToPartner(
+                        crate::gl!(data.joinRequestAnswer),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .name[0]
+                        )),
+                    );
+                    crate::gl!(data.state = 8);
                 }
                 1 | MENU_B_PRESSED => {
-                    (*data).joinRequestAnswer = RFU_STATUS_JOIN_GROUP_NO;
+                    crate::gl!(data.joinRequestAnswer = RFU_STATUS_JOIN_GROUP_NO);
                     SendRfuStatusToPartner(
-                        (*data).joinRequestAnswer,
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
-                        (*(*data).playerList).players[(*data).playerCount]
+                        crate::gl!(data.joinRequestAnswer),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
                             .rfu
-                            .name
-                            .as_mut_ptr(),
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .name[0]
+                        )),
                     );
-                    (*data).state = 8;
+                    crate::gl!(data.state = 8);
                 }
                 _ => {}
             }
         }
         8 => {
             val = WaitSendRfuStatusToPartner(
-                ReadAsU16(
-                    (*(*data).playerList).players[(*data).playerCount]
+                ReadAsU16(crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
                         .rfu
                         .data
                         .compatibility
-                        .playerTrainerId
-                        .as_mut_ptr(),
-                ),
-                (*(*data).playerList).players[(*data).playerCount]
-                    .rfu
-                    .name
-                    .as_mut_ptr(),
+                        .playerTrainerId[0]
+                ))),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                        .rfu
+                        .name[0]
+                )),
             ) as i32;
             if val == 1 {
-                if (*data).joinRequestAnswer == RFU_STATUS_JOIN_GROUP_OK {
-                    (*(*data).playerList).players[(*data).playerCount].newPlayerCountdown = 0;
-                    RedrawListMenu((*data).listTaskId);
-                    (*data).playerCount += 1;
+                if crate::gl!(data.joinRequestAnswer) == RFU_STATUS_JOIN_GROUP_OK {
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .newPlayerCountdown = 0
+                    );
+                    RedrawListMenu(crate::gl!(data.listTaskId));
+                    crate::gl!(data.playerCount += 1);
                     CopyAndTranslatePlayerName(
-                        gStringVar1.as_mut_ptr(),
-                        &raw mut (*(*data).playerList).players[(*data).playerCount as i32 - 1],
+                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                        crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount) as i32 - 1]
+                        ),
                     );
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        sText_AnOKWasSentToPlayer.as_ptr().cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::first(&sText_AnOKWasSentToPlayer),
                     );
-                    (*data).state = 9;
+                    crate::gl!(data.state = 9);
                     LinkRfu_StopManagerAndFinalizeSlots();
                 } else {
                     RequestDisconnectSlotByTrainerNameAndId(
-                        (*(*data).playerList).players[(*data).playerCount]
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
                             .rfu
-                            .name
-                            .as_mut_ptr(),
-                        ReadAsU16(
-                            (*(*data).playerList).players[(*data).playerCount]
-                                .rfu
-                                .data
-                                .compatibility
-                                .playerTrainerId
-                                .as_mut_ptr(),
-                        ),
+                            .name[0]
+                        )),
+                        ReadAsU16(crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players
+                                [crate::gl!(data.playerCount)]
+                            .rfu
+                            .data
+                            .compatibility
+                            .playerTrainerId[0]
+                        ))),
                     );
-                    (*(*data).playerList).players[(*data).playerCount]
-                        .set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE);
-                    LeaderPrunePlayerList((*data).playerList);
-                    RedrawListMenu((*data).listTaskId);
-                    (*data).state = 2;
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[crate::gl!(data.playerCount)]
+                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_NONE)
+                    );
+                    LeaderPrunePlayerList(crate::gl!(data.playerList).r());
+                    RedrawListMenu(crate::gl!(data.listTaskId));
+                    crate::gl!(data.state = 2);
                 }
-                (*data).joinRequestAnswer = 0;
+                crate::gl!(data.joinRequestAnswer = 0);
             } else if val == 2 {
                 RfuSetStatus(0, 0);
-                (*data).state = 2;
+                crate::gl!(data.state = 2);
             }
         }
         9 => {
-            MG_AddMessageTextPrinter(gStringVar4.as_mut_ptr());
-            (*data).state = 10;
+            MG_AddMessageTextPrinter(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
+            crate::gl!(data.state = 10);
         }
         10 => {
             if ({
-                (*data).delayTimerAfterOk += 1;
-                (*data).delayTimerAfterOk
+                crate::gl!(data.delayTimerAfterOk += 1);
+                crate::gl!(data.delayTimerAfterOk)
             }) > 120
             {
-                (*data).state = 11;
+                crate::gl!(data.state = 11);
             }
         }
         11 => {
             if Leader_SetStateIfMemberListChanged(data, 5, 6) == 0 {
-                (*data).state = 12;
+                crate::gl!(data.state = 12);
             }
         }
         12 => {
             if LmanAcceptSlotFlagIsNotZero() != 0 {
                 WaitRfuState(FALSE as u32);
-                (*data).state = 15;
+                crate::gl!(data.state = 15);
             } else {
-                (*data).state = 6;
+                crate::gl!(data.state = 6);
             }
         }
         13 => {
             DestroyWirelessStatusIndicatorSprite();
             LinkRfu_Shutdown();
-            DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
+            DestroyListMenuTask(
+                crate::gl!(data.listTaskId),
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
+            );
             CopyBgTilemapBufferToVram(0);
-            RemoveWindow((*data).listWindowId);
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerListBackup as *mut c_void);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
-            (*data).state += 1;
+            RemoveWindow(crate::gl!(data.listWindowId));
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerListBackup).cast());
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
+            crate::gl!(data.state += 1);
         }
         14 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                sText_PleaseStartOver.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_PleaseStartOver),
             ) != 0
             {
                 DestroyTask(taskId);
-                gSpecialVar_Result = LINKUP_FAILED;
+                gSpecialVar_Result.set(LINKUP_FAILED);
             }
         }
         15 => {
             if RfuGetStatus() == RFU_STATUS_FATAL_ERROR
                 || RfuGetStatus() == RFU_STATUS_CONNECTION_ERROR
             {
-                (*data).state = 13;
+                crate::gl!(data.state = 13);
             } else if gReceivedRemoteLinkPlayers.get() != 0 {
                 UpdateGameData_GroupLockedIn(TRUE);
-                (*data).state += 1;
+                crate::gl!(data.state += 1);
             }
         }
         16 => {
-            DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
+            DestroyListMenuTask(
+                crate::gl!(data.listTaskId),
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
+            );
             CopyBgTilemapBufferToVram(0);
-            RemoveWindow((*data).listWindowId);
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerListBackup as *mut c_void);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
+            RemoveWindow(crate::gl!(data.listWindowId));
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerListBackup).cast());
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
             SetLinkStandbyCallback();
-            (*data).state += 1;
+            crate::gl!(data.state += 1);
         }
         17 if IsLinkTaskFinished() != 0 => {
             DestroyTask(taskId);
@@ -2661,70 +2888,73 @@ pub(crate) unsafe fn Task_SendMysteryGift(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn CreateTask_LinkMysteryGiftWithFriend(activity: u32) {
-    let mut data: *mut WirelessLink_Group = null_mut();
+pub fn CreateTask_LinkMysteryGiftWithFriend(activity: u32) {
+    let mut data: &crate::global::Global<WirelessLink_Group> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_CardOrNewsWithFriend), 0);
     crate::gl!(
         sWirelessLinkMain.group = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Group;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    crate::gl!(sGroup = data);
-    (*data).state = 0;
-    (*data).textState = 0;
-    (*data).isWonderNews = activity as u8 - ACTIVITY_WONDER_CARD;
-    gSpecialVar_Result = LINKUP_ONGOING;
+    sGroup.follow(crate::global::Loan::to(data));
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    crate::gl!(data.isWonderNews = activity as u8 - ACTIVITY_WONDER_CARD);
+    gSpecialVar_Result.set(LINKUP_ONGOING);
 }
-pub(crate) unsafe fn Task_CardOrNewsWithFriend(taskId: u8) {
+pub(crate) fn Task_CardOrNewsWithFriend(taskId: u8) {
     let mut id: i32 = 0;
     let mut listWinTemplate: WindowTemplate = zeroed();
     let mut playerNameWinTemplate: WindowTemplate = zeroed();
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
-    match (*data).state {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
+    match crate::gl!(data.state) {
         0 => {
-            SetHostRfuGameData((*data).isWonderNews + ACTIVITY_WONDER_CARD, 0, 0);
+            SetHostRfuGameData(crate::gl!(data.isWonderNews) + ACTIVITY_WONDER_CARD, 0, 0);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_JoinGroup();
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(512) as *mut RfuPlayerList;
-            (*data).state = 1;
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(512));
+            crate::gl!(data.state = 1);
         }
         1 => {
-            MG_AddMessageTextPrinter(sText_ChooseTrainer.as_ptr().cast_mut());
-            (*data).state = 2;
+            MG_AddMessageTextPrinter(crate::global::Link::first(&sText_ChooseTrainer));
+            crate::gl!(data.state = 2);
         }
         2 => {
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYER_LIST_SIZE,
             );
-            (*data).listenTaskId = CreateTask_ListenForCompatiblePartners(
-                (*data).incomingPlayerList,
-                (*data).isWonderNews as u32 + LINK_GROUP_WONDER_CARD,
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForCompatiblePartners(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    crate::gl!(data.isWonderNews) as u32 + LINK_GROUP_WONDER_CARD,
+                )
             );
             listWinTemplate = *sWindowTemplate_GroupList;
             listWinTemplate.baseBlock = GetMysteryGiftBaseBlock();
             listWinTemplate.paletteNum = 12;
-            (*data).listWindowId = AddWindow(&raw mut listWinTemplate) as u8;
+            crate::gl!(data.listWindowId = AddWindow(&listWinTemplate) as u8);
             playerNameWinTemplate = *sWindowTemplate_PlayerNameAndId;
             playerNameWinTemplate.paletteNum = 12;
-            (*data).playerNameAndIdWindowId = AddWindow(&raw mut playerNameWinTemplate) as u8;
-            MG_DrawTextBorder((*data).listWindowId);
+            crate::gl!(data.playerNameAndIdWindowId = AddWindow(&playerNameWinTemplate) as u8);
+            MG_DrawTextBorder(crate::gl!(data.listWindowId));
             crate::gl!(gMultiuseListMenuTemplate = *sListMenuTemplate_UnionRoomGroups);
-            crate::gl!(gMultiuseListMenuTemplate.windowId = (*data).listWindowId);
-            (*data).listTaskId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
-            MG_DrawTextBorder((*data).playerNameAndIdWindowId);
-            FillWindowPixelBuffer((*data).playerNameAndIdWindowId, 17);
-            PutWindowTilemap((*data).playerNameAndIdWindowId);
-            PrintPlayerNameAndIdOnWindow((*data).playerNameAndIdWindowId);
-            CopyWindowToVram((*data).playerNameAndIdWindowId, COPYWIN_GFX);
+            crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(data.listWindowId));
+            crate::gl!(
+                data.listTaskId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
+            );
+            MG_DrawTextBorder(crate::gl!(data.playerNameAndIdWindowId));
+            FillWindowPixelBuffer(crate::gl!(data.playerNameAndIdWindowId), 17);
+            PutWindowTilemap(crate::gl!(data.playerNameAndIdWindowId));
+            PrintPlayerNameAndIdOnWindow(crate::gl!(data.playerNameAndIdWindowId));
+            CopyWindowToVram(crate::gl!(data.playerNameAndIdWindowId), COPYWIN_GFX);
             CopyBgTilemapBufferToVram(0);
-            (*data).leaderId = 0;
-            (*data).state = 3;
+            crate::gl!(data.leaderId = 0);
+            crate::gl!(data.state = 3);
         }
         3 => {
             id = GetNewLeaderCandidate() as i32;
@@ -2737,113 +2967,132 @@ pub(crate) unsafe fn Task_CardOrNewsWithFriend(taskId: u8) {
                     PlaySE(SE_PC_LOGIN);
                 }
                 if fall || !matched {
-                    RedrawListMenu((*data).listTaskId);
+                    RedrawListMenu(crate::gl!(data.listTaskId));
                     break 'l2;
                 }
                 if sw1 == 0 {
-                    id = ListMenu_ProcessInput((*data).listTaskId);
+                    id = ListMenu_ProcessInput(crate::gl!(data.listTaskId));
                     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 && id != LIST_NOTHING_CHOSEN
                     {
-                        let activity: u32 =
-                            (*(*data).playerList).players[id].rfu.data.activity() as u32;
-                        if (*(*data).playerList).players[id].groupScheduledAnim()
-                            == UNION_ROOM_SPAWN_IN
-                            && (*(*data).playerList).players[id].rfu.data.startedActivity() == 0
+                        let activity: u32 = crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[id]
+                                .rfu
+                                .data
+                                .activity()
+                        ) as u32;
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[id].groupScheduledAnim()
+                        ) == UNION_ROOM_SPAWN_IN
+                            && crate::gl!(
+                                (crate::gl!(data.playerList).r()).players[id]
+                                    .rfu
+                                    .data
+                                    .startedActivity()
+                            ) == 0
                         {
-                            (*data).leaderId = id as u8;
+                            crate::gl!(data.leaderId = id as u8);
                             LoadWirelessStatusIndicatorSpriteGfx();
                             CreateWirelessStatusIndicatorSprite(0, 0);
-                            RedrawListMenu((*data).listTaskId);
+                            RedrawListMenu(crate::gl!(data.listTaskId));
                             CopyAndTranslatePlayerName(
-                                gStringVar1.as_mut_ptr(),
-                                &raw mut (*(*data).playerList).players[(*data).leaderId],
-                            );
-                            CreateTask_RfuReconnectWithParent(
-                                (*(*data).playerList).players[(*data).leaderId]
-                                    .rfu
-                                    .name
-                                    .as_mut_ptr(),
-                                ReadAsU16(
-                                    (*(*data).playerList).players[(*data).leaderId]
-                                        .rfu
-                                        .data
-                                        .compatibility
-                                        .playerTrainerId
-                                        .as_mut_ptr(),
+                                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                crate::gl!(
+                                    &(crate::gl!(data.playerList).r()).players
+                                        [crate::gl!(data.leaderId)]
                                 ),
                             );
+                            CreateTask_RfuReconnectWithParent(
+                                crate::global::Loan::to(crate::gl!(
+                                    &(crate::gl!(data.playerList).r()).players
+                                        [crate::gl!(data.leaderId)]
+                                    .rfu
+                                    .name[0]
+                                )),
+                                ReadAsU16(crate::global::Loan::to(crate::gl!(
+                                    &(crate::gl!(data.playerList).r()).players
+                                        [crate::gl!(data.leaderId)]
+                                    .rfu
+                                    .data
+                                    .compatibility
+                                    .playerTrainerId[0]
+                                ))),
+                            );
                             PlaySE(SE_POKENAV_ON);
-                            (*data).state = 4;
+                            crate::gl!(data.state = 4);
                         } else {
                             PlaySE(SE_WALL_HIT);
                         }
                     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                        (*data).state = 6;
+                        crate::gl!(data.state = 6);
                     }
                     break 'l2;
                 }
             }
         }
         4 => {
-            MG_AddMessageTextPrinter(sText_AwaitingPlayersResponse.as_ptr().cast_mut());
+            MG_AddMessageTextPrinter(crate::global::Link::first(&sText_AwaitingPlayersResponse));
             CopyAndTranslatePlayerName(
-                gStringVar1.as_mut_ptr(),
-                &raw mut (*(*data).playerList).players[(*data).leaderId],
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                crate::gl!(&(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]),
             );
-            (*data).state = 5;
+            crate::gl!(data.state = 5);
         }
         5 => {
             if gReceivedRemoteLinkPlayers.get() != 0 {
-                gPlayerCurrActivity.set(
-                    (*(*data).playerList).players[(*data).leaderId]
+                gPlayerCurrActivity.set(crate::gl!(
+                    (crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
                         .rfu
                         .data
-                        .activity(),
-                );
-                (*data).state = 10;
+                        .activity()
+                ));
+                crate::gl!(data.state = 10);
             }
             match RfuGetStatus() {
                 RFU_STATUS_FATAL_ERROR | RFU_STATUS_CONNECTION_ERROR | RFU_STATUS_JOIN_GROUP_NO => {
-                    (*data).state = 8;
+                    crate::gl!(data.state = 8);
                 }
                 RFU_STATUS_JOIN_GROUP_OK => {
-                    MG_AddMessageTextPrinter(sText_PlayerSentBackOK.as_ptr().cast_mut());
+                    MG_AddMessageTextPrinter(crate::global::Link::first(&sText_PlayerSentBackOK));
                     RfuSetStatus(0, 0);
                 }
                 _ => {}
             }
         }
         6 | 8 | 10 => {
-            DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
+            DestroyListMenuTask(
+                crate::gl!(data.listTaskId),
+                crate::global::Link::NULL,
+                crate::global::Link::NULL,
+            );
             CopyBgTilemapBufferToVram(0);
-            RemoveWindow((*data).playerNameAndIdWindowId);
-            RemoveWindow((*data).listWindowId);
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
-            (*data).state += 1;
+            RemoveWindow(crate::gl!(data.playerNameAndIdWindowId));
+            RemoveWindow(crate::gl!(data.listWindowId));
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
+            crate::gl!(data.state += 1);
         }
         9 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
+                crate::global::Loan::to(crate::gl!(&data.textState)),
                 sLinkDroppedTexts[RfuGetStatus()],
             ) != 0
             {
                 DestroyWirelessStatusIndicatorSprite();
                 DestroyTask(taskId);
                 LinkRfu_Shutdown();
-                gSpecialVar_Result = LINKUP_FAILED;
+                gSpecialVar_Result.set(LINKUP_FAILED);
             }
         }
         7 => {
             DestroyWirelessStatusIndicatorSprite();
-            MG_AddMessageTextPrinter(sText_PleaseStartOver.as_ptr().cast_mut());
+            MG_AddMessageTextPrinter(crate::global::Link::first(&sText_PleaseStartOver));
             DestroyTask(taskId);
             LinkRfu_Shutdown();
-            gSpecialVar_Result = LINKUP_FAILED;
+            gSpecialVar_Result.set(LINKUP_FAILED);
         }
         11 => {
-            (*data).state += 1;
+            crate::gl!(data.state += 1);
             SetLinkStandbyCallback();
         }
         12 if IsLinkTaskFinished() != 0 => {
@@ -2852,62 +3101,67 @@ pub(crate) unsafe fn Task_CardOrNewsWithFriend(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn CreateTask_LinkMysteryGiftOverWireless(activity: u32) {
-    let mut data: *mut WirelessLink_Group = null_mut();
+pub fn CreateTask_LinkMysteryGiftOverWireless(activity: u32) {
+    let mut data: &crate::global::Global<WirelessLink_Group> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_CardOrNewsOverWireless), 0);
     crate::gl!(
         sWirelessLinkMain.group = {
-            data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut c_void
-                as *mut WirelessLink_Group;
-            data
+            data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+            crate::global::Loan::to(data)
         }
     );
-    crate::gl!(sGroup = data);
-    (*data).state = 0;
-    (*data).textState = 0;
-    (*data).isWonderNews = activity as u8 - ACTIVITY_WONDER_CARD;
-    gSpecialVar_Result = LINKUP_ONGOING;
+    sGroup.follow(crate::global::Loan::to(data));
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    crate::gl!(data.isWonderNews = activity as u8 - ACTIVITY_WONDER_CARD);
+    gSpecialVar_Result.set(LINKUP_ONGOING);
 }
-pub(crate) unsafe fn Task_CardOrNewsOverWireless(taskId: u8) {
+pub(crate) fn Task_CardOrNewsOverWireless(taskId: u8) {
     let mut id: i32 = 0;
     let mut winTemplate: WindowTemplate = zeroed();
-    let data: *mut WirelessLink_Group = crate::gl!(sWirelessLinkMain.group);
-    match (*data).state {
+    let data: &crate::global::Global<WirelessLink_Group> = crate::gl!(sWirelessLinkMain.group).r();
+    match crate::gl!(data.state) {
         0 => {
             SetHostRfuGameData(0, 0, 0);
             SetWirelessCommType1();
             OpenLink();
             InitializeRfuLinkManager_JoinGroup();
-            (*data).incomingPlayerList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            (*data).playerList = AllocZeroed(512) as *mut RfuPlayerList;
-            (*data).state = 1;
+            crate::gl!(data.incomingPlayerList = crate::global::Link::alloc_zeroed(112));
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(512));
+            crate::gl!(data.state = 1);
         }
         1 => {
-            MG_AddMessageTextPrinter(sText_SearchingForWirelessSystemWait.as_ptr().cast_mut());
-            (*data).state = 2;
+            MG_AddMessageTextPrinter(crate::global::Link::first(
+                &sText_SearchingForWirelessSystemWait,
+            ));
+            crate::gl!(data.state = 2);
         }
         2 => {
-            ClearIncomingPlayerList((*data).incomingPlayerList, RFU_CHILD_MAX);
+            ClearIncomingPlayerList(crate::gl!(data.incomingPlayerList).r(), RFU_CHILD_MAX);
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_RFU_PLAYER_LIST_SIZE,
             );
-            (*data).listenTaskId = CreateTask_ListenForWonderDistributor(
-                (*data).incomingPlayerList,
-                (*data).isWonderNews as u32 + LINK_GROUP_WONDER_CARD,
+            crate::gl!(
+                data.listenTaskId = CreateTask_ListenForWonderDistributor(
+                    crate::gl!(data.incomingPlayerList).r(),
+                    crate::gl!(data.isWonderNews) as u32 + LINK_GROUP_WONDER_CARD,
+                )
             );
-            if (*data).showListMenu != 0 {
+            if crate::gl!(data.showListMenu) != 0 {
                 winTemplate = *sWindowTemplate_GroupList;
                 winTemplate.baseBlock = GetMysteryGiftBaseBlock();
-                (*data).listWindowId = AddWindow(&raw mut winTemplate) as u8;
-                MG_DrawTextBorder((*data).listWindowId);
+                crate::gl!(data.listWindowId = AddWindow(&winTemplate) as u8);
+                MG_DrawTextBorder(crate::gl!(data.listWindowId));
                 crate::gl!(gMultiuseListMenuTemplate = *sListMenuTemplate_UnionRoomGroups);
-                crate::gl!(gMultiuseListMenuTemplate.windowId = (*data).listWindowId);
-                (*data).listTaskId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
+                crate::gl!(gMultiuseListMenuTemplate.windowId = crate::gl!(data.listWindowId));
+                crate::gl!(
+                    data.listTaskId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0)
+                );
                 CopyBgTilemapBufferToVram(0);
             }
-            (*data).leaderId = 0;
-            (*data).state = 3;
+            crate::gl!(data.leaderId = 0);
+            crate::gl!(data.state = 3);
         }
         3 => {
             id = GetNewLeaderCandidate() as i32;
@@ -2920,134 +3174,150 @@ pub(crate) unsafe fn Task_CardOrNewsOverWireless(taskId: u8) {
                     PlaySE(SE_PC_LOGIN);
                 }
                 if fall || !matched {
-                    if (*data).showListMenu != 0 {
-                        RedrawListMenu((*data).listTaskId);
+                    if crate::gl!(data.showListMenu) != 0 {
+                        RedrawListMenu(crate::gl!(data.listTaskId));
                     }
                     break 'l2;
                 }
                 if sw1 == 0 {
-                    if (*data).showListMenu != 0 {
-                        id = ListMenu_ProcessInput((*data).listTaskId);
+                    if crate::gl!(data.showListMenu) != 0 {
+                        id = ListMenu_ProcessInput(crate::gl!(data.listTaskId));
                     }
-                    if (*data).refreshTimer > 120 {
-                        if (*(*data).playerList).players[0].groupScheduledAnim()
-                            == UNION_ROOM_SPAWN_IN
-                            && (*(*data).playerList).players[0].rfu.data.startedActivity() == 0
+                    if crate::gl!(data.refreshTimer) > 120 {
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[0].groupScheduledAnim()
+                        ) == UNION_ROOM_SPAWN_IN
+                            && crate::gl!(
+                                (crate::gl!(data.playerList).r()).players[0]
+                                    .rfu
+                                    .data
+                                    .startedActivity()
+                            ) == 0
                         {
                             if HasWonderCardOrNewsByLinkGroup(
-                                &raw mut (*(*data).playerList).players[0].rfu.data,
-                                (*data).isWonderNews as i16 + LINK_GROUP_WONDER_CARD as i16,
+                                crate::gl!(&(crate::gl!(data.playerList).r()).players[0].rfu.data),
+                                crate::gl!(data.isWonderNews) as i16
+                                    + LINK_GROUP_WONDER_CARD as i16,
                             ) != 0
                             {
-                                (*data).leaderId = 0;
-                                (*data).refreshTimer = 0;
+                                crate::gl!(data.leaderId = 0);
+                                crate::gl!(data.refreshTimer = 0);
                                 LoadWirelessStatusIndicatorSpriteGfx();
                                 CreateWirelessStatusIndicatorSprite(0, 0);
                                 CreateTask_RfuReconnectWithParent(
-                                    (*(*data).playerList).players[0].rfu.name.as_mut_ptr(),
-                                    ReadAsU16(
-                                        (*(*data).playerList).players[0]
+                                    crate::global::Loan::to(crate::gl!(
+                                        &(crate::gl!(data.playerList).r()).players[0].rfu.name[0]
+                                    )),
+                                    ReadAsU16(crate::global::Loan::to(crate::gl!(
+                                        &(crate::gl!(data.playerList).r()).players[0]
                                             .rfu
                                             .data
                                             .compatibility
-                                            .playerTrainerId
-                                            .as_mut_ptr(),
-                                    ),
+                                            .playerTrainerId[0]
+                                    ))),
                                 );
                                 PlaySE(SE_POKENAV_ON);
-                                (*data).state = 4;
+                                crate::gl!(data.state = 4);
                             } else {
                                 PlaySE(SE_BOO);
-                                (*data).state = 10;
+                                crate::gl!(data.state = 10);
                             }
                         }
                     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                        (*data).state = 6;
-                        (*data).refreshTimer = 0;
+                        crate::gl!(data.state = 6);
+                        crate::gl!(data.refreshTimer = 0);
                     }
-                    (*data).refreshTimer += 1;
+                    crate::gl!(data.refreshTimer += 1);
                     break 'l2;
                 }
             }
         }
         4 => {
-            MG_AddMessageTextPrinter(sText_AwaitingResponseFromWirelessSystem.as_ptr().cast_mut());
+            MG_AddMessageTextPrinter(crate::global::Link::first(
+                &sText_AwaitingResponseFromWirelessSystem,
+            ));
             CopyAndTranslatePlayerName(
-                gStringVar1.as_mut_ptr(),
-                &raw mut (*(*data).playerList).players[(*data).leaderId],
+                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                crate::gl!(&(crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]),
             );
-            (*data).state = 5;
+            crate::gl!(data.state = 5);
         }
         5 => {
             if gReceivedRemoteLinkPlayers.get() != 0 {
-                gPlayerCurrActivity.set(
-                    (*(*data).playerList).players[(*data).leaderId]
+                gPlayerCurrActivity.set(crate::gl!(
+                    (crate::gl!(data.playerList).r()).players[crate::gl!(data.leaderId)]
                         .rfu
                         .data
-                        .activity(),
-                );
-                (*data).state = 12;
+                        .activity()
+                ));
+                crate::gl!(data.state = 12);
             }
             match RfuGetStatus() {
                 RFU_STATUS_FATAL_ERROR | RFU_STATUS_CONNECTION_ERROR | RFU_STATUS_JOIN_GROUP_NO => {
-                    (*data).state = 8;
+                    crate::gl!(data.state = 8);
                 }
                 RFU_STATUS_JOIN_GROUP_OK => {
-                    MG_AddMessageTextPrinter(sText_WirelessLinkEstablished.as_ptr().cast_mut());
+                    MG_AddMessageTextPrinter(crate::global::Link::first(
+                        &sText_WirelessLinkEstablished,
+                    ));
                     RfuSetStatus(0, 0);
                 }
                 _ => {}
             }
         }
         6 | 8 | 10 | 12 => {
-            if (*data).showListMenu != 0 {
-                DestroyListMenuTask((*data).listTaskId, null_mut(), null_mut());
+            if crate::gl!(data.showListMenu) != 0 {
+                DestroyListMenuTask(
+                    crate::gl!(data.listTaskId),
+                    crate::global::Link::NULL,
+                    crate::global::Link::NULL,
+                );
                 CopyBgTilemapBufferToVram(0);
-                RemoveWindow((*data).listWindowId);
+                RemoveWindow(crate::gl!(data.listWindowId));
             }
-            DestroyTask((*data).listenTaskId);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingPlayerList as *mut c_void);
-            (*data).state += 1;
+            DestroyTask(crate::gl!(data.listenTaskId));
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingPlayerList).cast());
+            crate::gl!(data.state += 1);
         }
         9 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                sText_WirelessLinkDropped.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_WirelessLinkDropped),
             ) != 0
             {
                 DestroyWirelessStatusIndicatorSprite();
                 DestroyTask(taskId);
                 LinkRfu_Shutdown();
-                gSpecialVar_Result = LINKUP_FAILED;
+                gSpecialVar_Result.set(LINKUP_FAILED);
             }
         }
         7 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                sText_WirelessSearchCanceled.as_ptr().cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::first(&sText_WirelessSearchCanceled),
             ) != 0
             {
                 DestroyWirelessStatusIndicatorSprite();
                 DestroyTask(taskId);
                 LinkRfu_Shutdown();
-                gSpecialVar_Result = LINKUP_FAILED;
+                gSpecialVar_Result.set(LINKUP_FAILED);
             }
         }
         11 => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                sNoWonderSharedTexts[(*data).isWonderNews],
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                sNoWonderSharedTexts[crate::gl!(data.isWonderNews)],
             ) != 0
             {
                 DestroyWirelessStatusIndicatorSprite();
                 DestroyTask(taskId);
                 LinkRfu_Shutdown();
-                gSpecialVar_Result = LINKUP_FAILED;
+                gSpecialVar_Result.set(LINKUP_FAILED);
             }
         }
         13 => {
-            (*data).state += 1;
+            crate::gl!(data.state += 1);
             SetLinkStandbyCallback();
         }
         14 if IsLinkTaskFinished() != 0 => {
@@ -3057,91 +3327,101 @@ pub(crate) unsafe fn Task_CardOrNewsOverWireless(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn RunUnionRoom() {
+pub fn RunUnionRoom() {
     ResetHostRfuGameData();
     CreateTask(Some(Task_RunUnionRoom), 10);
     crate::gl!(sWirelessLinkMain.uRoom = crate::gl!(sWirelessLinkMain.uRoom));
-    let uroom: *mut WirelessLink_URoom = AllocZeroed(620) as *mut WirelessLink_URoom;
-    crate::gl!(sWirelessLinkMain.uRoom = uroom);
-    crate::gl!(sURoom = uroom);
-    (*uroom).state = UR_STATE_INIT;
-    (*uroom).textState = 0;
-    (*uroom).unknown = 0;
-    (*uroom).unreadPlayerId = 0;
-    gSpecialVar_Result = 0;
+    let uroom: &crate::global::Global<WirelessLink_URoom> = AllocZeroed(620).seen();
+    crate::gl!(sWirelessLinkMain.uRoom = crate::global::Loan::to(uroom));
+    sURoom.follow(crate::global::Loan::to(uroom));
+    crate::gl!(uroom.state = UR_STATE_INIT);
+    crate::gl!(uroom.textState = 0);
+    crate::gl!(uroom.unknown = 0);
+    crate::gl!(uroom.unreadPlayerId = 0);
+    gSpecialVar_Result.set(0);
     ListMenuLoadStdPalAt(208, 1);
 }
-unsafe fn ReadAsU16(ptr: *mut u8) -> u16 {
+fn ReadAsU16(ptr: crate::global::Loan<'_, u8>) -> u16 {
     (*ptr.at(1) as u16) << 8 | *ptr as u16
 }
-unsafe fn ScheduleFieldMessageWithFollowupState(nextState: u32, src: *mut u8) {
-    let uroom: *mut WirelessLink_URoom = crate::gl!(sWirelessLinkMain.uRoom);
-    (*uroom).state = UR_STATE_PRINT_MSG;
-    (*uroom).stateAfterPrint = nextState as u8;
-    if src != gStringVar4.as_mut_ptr() {
-        StringExpandPlaceholders(gStringVar4.as_mut_ptr(), src);
+fn ScheduleFieldMessageWithFollowupState(nextState: u32, src: crate::global::Loan<'_, u8>) {
+    let uroom: &crate::global::Global<WirelessLink_URoom> = crate::gl!(sWirelessLinkMain.uRoom).r();
+    crate::gl!(uroom.state = UR_STATE_PRINT_MSG);
+    crate::gl!(uroom.stateAfterPrint = nextState as u8);
+    if src != crate::global::Loan::to(crate::gl!(&gStringVar4[0])) {
+        StringExpandPlaceholders(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            src.rom(),
+        );
     }
 }
-unsafe fn ScheduleFieldMessageAndExit(src: *mut u8) {
-    let uroom: *mut WirelessLink_URoom = crate::gl!(sWirelessLinkMain.uRoom);
-    (*uroom).state = UR_STATE_PRINT_AND_EXIT;
-    if src != gStringVar4.as_mut_ptr() {
-        StringExpandPlaceholders(gStringVar4.as_mut_ptr(), src);
+fn ScheduleFieldMessageAndExit(src: crate::global::Loan<'_, u8>) {
+    let uroom: &crate::global::Global<WirelessLink_URoom> = crate::gl!(sWirelessLinkMain.uRoom).r();
+    crate::gl!(uroom.state = UR_STATE_PRINT_AND_EXIT);
+    if src != crate::global::Loan::to(crate::gl!(&gStringVar4[0])) {
+        StringExpandPlaceholders(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            src.rom(),
+        );
     }
 }
-unsafe fn CopyPlayerListToBuffer(uroom: *mut WirelessLink_URoom) {
+fn CopyPlayerListToBuffer(uroom: &crate::global::Global<WirelessLink_URoom>) {
     memcpy(
-        &raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())[16128],
-        (*uroom).playerList as *mut u8,
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[16128])).cast(),
+        crate::gl!(uroom.playerList).cast(),
         256,
     );
 }
-unsafe fn CopyPlayerListFromBuffer(uroom: *mut WirelessLink_URoom) {
+fn CopyPlayerListFromBuffer(uroom: &crate::global::Global<WirelessLink_URoom>) {
     memcpy(
-        (*uroom).playerList as *mut u8,
-        &raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())[16128],
+        crate::gl!(uroom.playerList).cast(),
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[16128])).cast(),
         256,
     );
 }
-pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
+pub(crate) fn Task_RunUnionRoom(taskId: u8) {
     let mut id: u32 = 0;
     let mut input: i32 = 0;
     let mut playerGender: i32 = MALE as i32;
-    let uroom: *mut WirelessLink_URoom = crate::gl!(sWirelessLinkMain.uRoom);
-    let taskData: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let uroom: &crate::global::Global<WirelessLink_URoom> = crate::gl!(sWirelessLinkMain.uRoom).r();
+    let mut taskData: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     'l1: {
-        match (*uroom).state {
+        match crate::gl!(uroom.state) {
             UR_STATE_INIT => {
-                (*uroom).incomingChildList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-                (*uroom).incomingParentList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-                (*uroom).playerList = AllocZeroed(256) as *mut RfuPlayerList;
-                (*uroom).spawnPlayer = AllocZeroed(32) as *mut RfuPlayerList;
+                crate::gl!(uroom.incomingChildList = crate::global::Link::alloc_zeroed(112));
+                crate::gl!(uroom.incomingParentList = crate::global::Link::alloc_zeroed(112));
+                crate::gl!(uroom.playerList = crate::global::Link::alloc_zeroed(256));
+                crate::gl!(uroom.spawnPlayer = crate::global::Link::alloc_zeroed(32));
                 ClearRfuPlayerList(
-                    (*(*uroom).playerList).players.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(uroom.playerList).r()).players[0]
+                    )),
                     MAX_UNION_ROOM_LEADERS as u8,
                 );
                 gPlayerCurrActivity.set(IN_UNION_ROOM);
-                (*uroom).searchTaskId = CreateTask_SearchForChildOrParent(
-                    (*uroom).incomingParentList,
-                    (*uroom).incomingChildList,
-                    LINK_GROUP_UNION_ROOM_RESUME,
+                crate::gl!(
+                    uroom.searchTaskId = CreateTask_SearchForChildOrParent(
+                        crate::gl!(uroom.incomingParentList).r(),
+                        crate::gl!(uroom.incomingChildList).r(),
+                        LINK_GROUP_UNION_ROOM_RESUME,
+                    )
                 );
-                InitUnionRoomPlayerObjects((*uroom).objects.as_mut_ptr());
+                InitUnionRoomPlayerObjects(crate::global::Loan::to(crate::gl!(&uroom.objects[0])));
                 SetTilesAroundUnionRoomPlayersPassable();
-                (*uroom).state = UR_STATE_INIT_OBJECTS;
+                crate::gl!(uroom.state = UR_STATE_INIT_OBJECTS);
             }
             UR_STATE_INIT_OBJECTS => {
-                CreateUnionRoomPlayerSprites((*uroom).spriteIds.as_mut_ptr(), *taskData as i32);
+                CreateUnionRoomPlayerSprites(
+                    crate::global::Loan::to(crate::gl!(&uroom.spriteIds[0])),
+                    *taskData as i32,
+                );
                 if ({
                     *taskData += 1;
                     *taskData
                 }) == MAX_UNION_ROOM_LEADERS as i16
                 {
-                    (*uroom).state = UR_STATE_INIT_LINK;
+                    crate::gl!(uroom.state = UR_STATE_INIT_LINK);
                 }
             }
             UR_STATE_INIT_LINK => {
@@ -3154,11 +3434,16 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 SetWirelessCommType1();
                 OpenLink();
                 InitializeRfuLinkManager_EnterUnionRoom();
-                ClearRfuPlayerList(&raw mut (*(*uroom).spawnPlayer).players[0], 1);
-                ClearIncomingPlayerList((*uroom).incomingChildList, RFU_CHILD_MAX);
-                ClearIncomingPlayerList((*uroom).incomingParentList, RFU_CHILD_MAX);
-                gSpecialVar_Result = 0;
-                (*uroom).state = UR_STATE_CHECK_SELECTING_MON;
+                ClearRfuPlayerList(
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(uroom.spawnPlayer).r()).players[0]
+                    )),
+                    1,
+                );
+                ClearIncomingPlayerList(crate::gl!(uroom.incomingChildList).r(), RFU_CHILD_MAX);
+                ClearIncomingPlayerList(crate::gl!(uroom.incomingParentList).r(), RFU_CHILD_MAX);
+                gSpecialVar_Result.set(0);
+                crate::gl!(uroom.state = UR_STATE_CHECK_SELECTING_MON);
             }
             UR_STATE_CHECK_SELECTING_MON => {
                 if (GetPartyMenuType() == PARTY_MENU_TYPE_UNION_ROOM_REGISTER
@@ -3170,91 +3455,95 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                         URTRADE_STATE_REGISTERING => {
                             UpdateGameData_SetActivity(84, 0, TRUE as u32);
                             if id >= PARTY_SIZE as u32 {
-                                ResetUnionRoomTrade(crate::gl!(&raw sUnionRoomTrade));
+                                ResetUnionRoomTrade(crate::gl!(&sUnionRoomTrade));
                                 SetTradeBoardRegisteredMonInfo(0, 0, 0);
-                                ScheduleFieldMessageAndExit(
-                                    sText_RegistrationCanceled.as_ptr().cast_mut(),
-                                );
+                                ScheduleFieldMessageAndExit(crate::global::Link::first(
+                                    &sText_RegistrationCanceled,
+                                ));
                             } else if RegisterTradeMonAndGetIsEgg(
                                 GetCursorSelectionMonId() as u32,
-                                crate::gl!(&raw sUnionRoomTrade),
+                                crate::gl!(&sUnionRoomTrade),
                             ) == 0
                             {
                                 ScheduleFieldMessageWithFollowupState(
                                     UR_STATE_REGISTER_REQUEST_TYPE,
-                                    sText_ChooseRequestedMonType.as_ptr().cast_mut(),
+                                    crate::global::Link::first(&sText_ChooseRequestedMonType),
                                 );
                             } else {
-                                (*uroom).state = UR_STATE_REGISTER_COMPLETE;
+                                crate::gl!(uroom.state = UR_STATE_REGISTER_COMPLETE);
                             }
                         }
                         URTRADE_STATE_OFFERING => {
                             CopyPlayerListFromBuffer(uroom);
                             *taskData.at(1) = crate::gl!(sUnionRoomTrade.offerPlayerId) as i16;
                             if id >= PARTY_SIZE as u32 {
-                                ScheduleFieldMessageAndExit(
-                                    sText_TradeCanceled.as_ptr().cast_mut(),
-                                );
+                                ScheduleFieldMessageAndExit(crate::global::Link::first(
+                                    &sText_TradeCanceled,
+                                ));
                             } else {
                                 UpdateGameData_SetActivity(84, 0, TRUE as u32);
                                 gPlayerCurrActivity.set(68);
                                 RegisterTradeMon(
                                     GetCursorSelectionMonId() as u32,
-                                    crate::gl!(&raw sUnionRoomTrade),
+                                    crate::gl!(&sUnionRoomTrade),
                                 );
-                                (*uroom).state = UR_STATE_TRADE_OFFER_MON;
+                                crate::gl!(uroom.state = UR_STATE_TRADE_OFFER_MON);
                             }
                         }
                         _ => {}
                     }
                     crate::gl!(sUnionRoomTrade.state = URTRADE_STATE_NONE);
                 } else {
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
             }
             UR_STATE_MAIN => {
-                if gSpecialVar_Result != 0 {
-                    if gSpecialVar_Result == UR_INTERACT_ATTENDANT {
+                if gSpecialVar_Result.get() != 0 {
+                    if gSpecialVar_Result.get() == UR_INTERACT_ATTENDANT {
                         UpdateGameData_SetActivity(84, 0, TRUE as u32);
                         PlaySE(SE_PC_LOGIN);
                         StringCopy(
-                            gStringVar1.as_mut_ptr(),
-                            (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                            crate::global::View::of_cell(crate::gl!(
+                                &(crate::save_blocks::save2()).playerName[0]
+                            )),
                         );
-                        (*uroom).state = UR_STATE_INTERACT_WITH_ATTENDANT;
-                        gSpecialVar_Result = 0;
-                    } else if gSpecialVar_Result == UR_INTERACT_START_MENU {
+                        crate::gl!(uroom.state = UR_STATE_INTERACT_WITH_ATTENDANT);
+                        gSpecialVar_Result.set(0);
+                    } else if gSpecialVar_Result.get() == UR_INTERACT_START_MENU {
                         UpdateGameData_SetActivity(84, 0, TRUE as u32);
-                        (*uroom).state = UR_STATE_WAIT_FOR_START_MENU;
-                        gSpecialVar_Result = 0;
+                        crate::gl!(uroom.state = UR_STATE_WAIT_FOR_START_MENU);
+                        gSpecialVar_Result.set(0);
                     } else {
                         *taskData = 0;
-                        *taskData.at(1) = gSpecialVar_Result as i16 - 1;
-                        (*uroom).state = UR_STATE_INTERACT_WITH_PLAYER;
-                        gSpecialVar_Result = 0;
+                        *taskData.at(1) = gSpecialVar_Result.get() as i16 - 1;
+                        crate::gl!(uroom.state = UR_STATE_INTERACT_WITH_PLAYER);
+                        gSpecialVar_Result.set(0);
                     }
                 } else if ArePlayerFieldControlsLocked() != TRUE {
                     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
                         if TryInteractWithUnionRoomMember(
-                            (*uroom).playerList,
+                            crate::gl!(uroom.playerList).r(),
                             taskData,
                             taskData.at(1),
-                            (*uroom).spriteIds.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&uroom.spriteIds[0])),
                         ) != 0
                         {
                             PlaySE(SE_SELECT);
                             StartScriptInteraction();
-                            (*uroom).state = UR_STATE_INTERACT_WITH_PLAYER;
+                            crate::gl!(uroom.state = UR_STATE_INTERACT_WITH_PLAYER);
                             break 'l1;
                         } else if IsPlayerFacingTradingBoard() != 0 {
                             UpdateGameData_SetActivity(84, 0, TRUE as u32);
                             PlaySE(SE_PC_LOGIN);
                             StartScriptInteraction();
                             StringCopy(
-                                gStringVar1.as_mut_ptr(),
-                                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                                crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                crate::global::View::of_cell(crate::gl!(
+                                    &(crate::save_blocks::save2()).playerName[0]
+                                )),
                             );
-                            (*uroom).state = UR_STATE_CHECK_TRADING_BOARD;
+                            crate::gl!(uroom.state = UR_STATE_CHECK_TRADING_BOARD);
                             break 'l1;
                         }
                     }
@@ -3270,7 +3559,7 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                             break 'l3;
                         }
                         if sw2 == PLIST_CONTACTED {
-                            (*uroom).state = UR_STATE_PLAYER_CONTACTED_YOU;
+                            crate::gl!(uroom.state = UR_STATE_PLAYER_CONTACTED_YOU);
                             StartScriptInteraction();
                             SetTradeBoardRegisteredMonInfo(0, 0, 0);
                             UpdateGameData_SetActivity(
@@ -3287,39 +3576,46 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             UR_STATE_WAIT_FOR_START_MENU => {
                 if FuncIsActiveTask(Some(Task_ShowStartMenu)) == 0 {
                     UpdateGameData_SetActivity(IN_UNION_ROOM, 0, 0);
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
             }
             UR_STATE_INTERACT_WITH_PLAYER => {
                 UR_RunTextPrinters();
-                playerGender =
-                    GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                playerGender = GetUnionRoomPlayerGender(
+                    *taskData.at(1) as i32,
+                    crate::gl!(uroom.playerList).r(),
+                );
                 UpdateGameData_SetActivity(84, 0, TRUE as u32);
                 match UnionRoomGetPlayerInteractionResponse(
-                    (*uroom).playerList,
+                    crate::gl!(uroom.playerList).r(),
                     *taskData as u8,
                     *taskData.at(1) as u8,
                     playerGender as u32,
                 ) {
                     0 => {
-                        (*uroom).state = UR_STATE_PRINT_AND_EXIT;
+                        crate::gl!(uroom.state = UR_STATE_PRINT_AND_EXIT);
                     }
                     1 => {
                         TryConnectToUnionRoomParent(
-                            (*(*uroom).playerList).players[*taskData.at(1)]
-                                .rfu
-                                .name
-                                .as_mut_ptr(),
-                            &raw mut (*(*uroom).playerList).players[*taskData.at(1)].rfu.data,
+                            crate::global::Loan::to(crate::gl!(
+                                &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                                    .rfu
+                                    .name[0]
+                            )),
+                            crate::global::Loan::to(crate::gl!(
+                                &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                                    .rfu
+                                    .data
+                            )),
                             gPlayerCurrActivity.get(),
                         );
-                        (*uroom).unreadPlayerId = id as u16;
-                        (*uroom).state = UR_STATE_TRY_COMMUNICATING;
+                        crate::gl!(uroom.unreadPlayerId = id as u16);
+                        crate::gl!(uroom.state = UR_STATE_TRY_COMMUNICATING);
                     }
                     2 => {
                         ScheduleFieldMessageWithFollowupState(
                             UR_STATE_RECV_JOIN_CHAT_REQUEST,
-                            gStringVar4.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                         );
                     }
                     _ => {}
@@ -3330,17 +3626,17 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 match RfuGetStatus() {
                     RFU_STATUS_NEW_CHILD_DETECTED => {
                         HandleCancelActivity(TRUE as u32);
-                        (*uroom).state = UR_STATE_MAIN;
+                        crate::gl!(uroom.state = UR_STATE_MAIN);
                     }
                     RFU_STATUS_FATAL_ERROR | RFU_STATUS_CONNECTION_ERROR => {
                         if IsUnionRoomListenTaskActive() == TRUE as u32 {
-                            ScheduleFieldMessageAndExit(
-                                sText_TrainerAppearsBusy.as_ptr().cast_mut(),
-                            );
+                            ScheduleFieldMessageAndExit(crate::global::Link::first(
+                                &sText_TrainerAppearsBusy,
+                            ));
                         } else {
                             ScheduleFieldMessageWithFollowupState(
                                 UR_STATE_CANCEL_ACTIVITY_LINK_ERROR,
-                                sText_TrainerAppearsBusy.as_ptr().cast_mut(),
+                                crate::global::Link::first(&sText_TrainerAppearsBusy),
                             );
                         }
                         gPlayerCurrActivity.set(IN_UNION_ROOM);
@@ -3349,11 +3645,11 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 }
                 if gReceivedRemoteLinkPlayers.get() != 0 {
                     CreateTrainerCardInBuffer(
-                        (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                        crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                         TRUE as u32,
                     );
                     CreateTask(Some(Task_ExchangeCards), 5);
-                    (*uroom).state = UR_STATE_COMMUNICATING_WAIT_FOR_DATA;
+                    crate::gl!(uroom.state = UR_STATE_COMMUNICATING_WAIT_FOR_DATA);
                 }
             }
             UR_STATE_COMMUNICATING_WAIT_FOR_DATA => {
@@ -3361,10 +3657,10 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     if gPlayerCurrActivity.get() == 68 {
                         ScheduleFieldMessageWithFollowupState(
                             UR_STATE_SEND_TRADE_REQUST,
-                            sText_AwaitingPlayersResponseAboutTrade.as_ptr().cast_mut(),
+                            crate::global::Link::first(&sText_AwaitingPlayersResponseAboutTrade),
                         );
                     } else {
-                        (*uroom).state = UR_STATE_DO_SOMETHING_PROMPT;
+                        crate::gl!(uroom.state = UR_STATE_DO_SOMETHING_PROMPT);
                     }
                 }
             }
@@ -3374,17 +3670,19 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     UpdateUnionRoomMemberFacing(
                         *taskData as u32,
                         *taskData.at(1) as u32,
-                        (*uroom).playerList,
+                        crate::gl!(uroom.playerList).r(),
                     );
-                    (*uroom).state = UR_STATE_INIT_LINK;
+                    crate::gl!(uroom.state = UR_STATE_INIT_LINK);
                 }
             }
             UR_STATE_DO_SOMETHING_PROMPT => {
-                id = ConvPartnerUnameAndGetWhetherMetAlready(
-                    &raw mut (*(*uroom).playerList).players[*taskData.at(1)],
+                id = ConvPartnerUnameAndGetWhetherMetAlready(crate::gl!(
+                    &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                ));
+                playerGender = GetUnionRoomPlayerGender(
+                    *taskData.at(1) as i32,
+                    crate::gl!(uroom.playerList).r(),
                 );
-                playerGender =
-                    GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
                 ScheduleFieldMessageWithFollowupState(
                     UR_STATE_HANDLE_DO_SOMETHING_PROMPT_INPUT,
                     sHiDoSomethingTexts[id][playerGender],
@@ -3392,27 +3690,37 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             }
             6 => {
                 input = ListMenuHandler_AllItemsAvailable(
-                    &raw mut (*uroom).textState,
-                    &raw mut (*uroom).topListMenuWindowId,
-                    &raw mut (*uroom).topListMenuId,
-                    (&raw const *sWindowTemplate_InviteToActivity).cast_mut(),
-                    (&raw const *sListMenuTemplate_InviteToActivity).cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&uroom.topListMenuWindowId)),
+                    crate::global::Loan::to(crate::gl!(&uroom.topListMenuId)),
+                    crate::global::Rom::of(&*sWindowTemplate_InviteToActivity)
+                        .link()
+                        .r(),
+                    crate::global::Rom::of(&*sListMenuTemplate_InviteToActivity)
+                        .link()
+                        .r(),
                 );
                 if input != LIST_NOTHING_CHOSEN {
                     if gReceivedRemoteLinkPlayers.get() == 0 {
-                        (*uroom).state = UR_STATE_TRAINER_APPEARS_BUSY;
+                        crate::gl!(uroom.state = UR_STATE_TRAINER_APPEARS_BUSY);
                     } else {
-                        (*uroom).partnerYesNoResponse = 0;
-                        playerGender =
-                            GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                        crate::gl!(uroom.partnerYesNoResponse = 0);
+                        playerGender = GetUnionRoomPlayerGender(
+                            *taskData.at(1) as i32,
+                            crate::gl!(uroom.playerList).r(),
+                        );
                         if input == LIST_CANCEL || input == IN_UNION_ROOM as i32 {
-                            (*uroom).playerSendBuffer[0] = IN_UNION_ROOM as u16;
-                            Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                            StringCopy(
-                                gStringVar4.as_mut_ptr(),
-                                sIfYouWantToDoSomethingTexts[crate::gl!(gLinkPlayers[0].gender)],
+                            crate::gl!(uroom.playerSendBuffer[0] = IN_UNION_ROOM as u16);
+                            Rfu_SendPacket(
+                                crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0]))
+                                    .cast(),
                             );
-                            (*uroom).state = UR_STATE_REQUEST_DECLINED;
+                            StringCopy(
+                                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                sIfYouWantToDoSomethingTexts[crate::gl!(gLinkPlayers[0].gender)]
+                                    .rom(),
+                            );
+                            crate::gl!(uroom.state = UR_STATE_REQUEST_DECLINED);
                         } else {
                             gPlayerCurrActivity.set(input as u8);
                             sPlayerActivityGroupSize.set((input as u32 >> 8) as u8);
@@ -3421,15 +3729,18 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                             {
                                 ScheduleFieldMessageWithFollowupState(
                                     UR_STATE_DO_SOMETHING_PROMPT as u32,
-                                    sText_NeedTwoMonsOfLevel30OrLower1.as_ptr().cast_mut(),
+                                    crate::global::Link::first(&sText_NeedTwoMonsOfLevel30OrLower1),
                                 );
                             } else {
-                                (*uroom).playerSendBuffer[0] =
-                                    gPlayerCurrActivity.get() as u16 | IN_UNION_ROOM as u16;
-                                Rfu_SendPacket(
-                                    (*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void
+                                crate::gl!(
+                                    uroom.playerSendBuffer[0] =
+                                        gPlayerCurrActivity.get() as u16 | IN_UNION_ROOM as u16
                                 );
-                                (*uroom).state = UR_STATE_SEND_ACTIVITY_REQUEST;
+                                Rfu_SendPacket(
+                                    crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0]))
+                                        .cast(),
+                                );
+                                crate::gl!(uroom.state = UR_STATE_SEND_ACTIVITY_REQUEST);
                             }
                         }
                     }
@@ -3437,58 +3748,66 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             }
             UR_STATE_TRAINER_APPEARS_BUSY => {
                 StringCopy(
-                    gStringVar4.as_mut_ptr(),
-                    sText_TrainerBattleBusy.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Rom::first(&sText_TrainerBattleBusy),
                 );
-                (*uroom).state = UR_STATE_CANCEL_REQUEST_PRINT_MSG;
+                crate::gl!(uroom.state = UR_STATE_CANCEL_REQUEST_PRINT_MSG);
             }
             UR_STATE_SEND_ACTIVITY_REQUEST => {
                 PollPartnerYesNoResponse(uroom);
-                playerGender =
-                    GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                playerGender = GetUnionRoomPlayerGender(
+                    *taskData.at(1) as i32,
+                    crate::gl!(uroom.playerList).r(),
+                );
                 id = GetResponseIdx_InviteToURoomActivity(
-                    (*uroom).playerSendBuffer[0] as i32 & 0x3F,
+                    crate::gl!(uroom.playerSendBuffer[0]) as i32 & 0x3F,
                 );
                 if PrintOnTextbox(
-                    &raw mut (*uroom).textState,
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
                     sText_WaitOrShowCardTexts[playerGender][id],
                 ) != 0
                 {
                     *taskData.at(3) = 0;
-                    (*uroom).state = UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST;
+                    crate::gl!(uroom.state = UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST);
                 }
             }
             UR_STATE_REQUEST_DECLINED => {
                 SetCloseLinkCallback();
-                (*uroom).state = UR_STATE_CANCEL_REQUEST_PRINT_MSG;
+                crate::gl!(uroom.state = UR_STATE_CANCEL_REQUEST_PRINT_MSG);
             }
             31 => {
-                (*uroom).playerSendBuffer[0] = 68;
-                (*uroom).playerSendBuffer[1] = crate::gl!(sUnionRoomTrade.species);
-                (*uroom).playerSendBuffer[2] = crate::gl!(sUnionRoomTrade.level);
-                Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                (*uroom).state = UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST;
+                crate::gl!(uroom.playerSendBuffer[0] = 68);
+                crate::gl!(uroom.playerSendBuffer[1] = crate::gl!(sUnionRoomTrade.species));
+                crate::gl!(uroom.playerSendBuffer[2] = crate::gl!(sUnionRoomTrade.level));
+                Rfu_SendPacket(
+                    crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0])).cast(),
+                );
+                crate::gl!(uroom.state = UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST);
             }
             UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST => {
                 if gReceivedRemoteLinkPlayers.get() == 0 {
                     StringCopy(
-                        gStringVar4.as_mut_ptr(),
-                        sText_TrainerBattleBusy.as_ptr().cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::first(&sText_TrainerBattleBusy),
                     );
-                    (*uroom).state = UR_STATE_TRAINER_APPEARS_BUSY;
+                    crate::gl!(uroom.state = UR_STATE_TRAINER_APPEARS_BUSY);
                 } else {
                     PollPartnerYesNoResponse(uroom);
-                    if (*uroom).partnerYesNoResponse == 81 {
+                    if crate::gl!(uroom.partnerYesNoResponse) == 81 {
                         if gPlayerCurrActivity.get() == ACTIVITY_CARD {
-                            ViewURoomPartnerTrainerCard(gStringVar4.as_mut_ptr(), uroom, FALSE);
-                            (*uroom).state = UR_STATE_PRINT_CARD_INFO;
+                            ViewURoomPartnerTrainerCard(
+                                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                uroom,
+                                FALSE,
+                            );
+                            crate::gl!(uroom.state = UR_STATE_PRINT_CARD_INFO);
                         } else {
-                            (*uroom).state = UR_STATE_PRINT_START_ACTIVITY_MSG;
+                            crate::gl!(uroom.state = UR_STATE_PRINT_START_ACTIVITY_MSG);
                         }
-                    } else if (*uroom).partnerYesNoResponse == 82 {
-                        (*uroom).state = UR_STATE_REQUEST_DECLINED;
+                    } else if crate::gl!(uroom.partnerYesNoResponse) == 82 {
+                        crate::gl!(uroom.state = UR_STATE_REQUEST_DECLINED);
                         GetURoomActivityRejectMsg(
-                            gStringVar4.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                             gPlayerCurrActivity.get() as i32 | IN_UNION_ROOM as i32,
                             crate::gl!(gLinkPlayers[0].gender) as u32,
                         );
@@ -3497,67 +3816,83 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 }
             }
             UR_STATE_DO_SOMETHING_PROMPT_2 => {
-                id = ConvPartnerUnameAndGetWhetherMetAlready(
-                    &raw mut (*(*uroom).playerList).players[*taskData.at(1)],
+                id = ConvPartnerUnameAndGetWhetherMetAlready(crate::gl!(
+                    &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                ));
+                playerGender = GetUnionRoomPlayerGender(
+                    *taskData.at(1) as i32,
+                    crate::gl!(uroom.playerList).r(),
                 );
-                playerGender =
-                    GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
                 ScheduleFieldMessageWithFollowupState(
                     UR_STATE_HANDLE_DO_SOMETHING_PROMPT_INPUT,
                     sHiDoSomethingTexts[id][playerGender],
                 );
             }
             UR_STATE_PRINT_CARD_INFO => {
-                if PrintOnTextbox(&raw mut (*uroom).textState, gStringVar4.as_mut_ptr()) != 0 {
-                    (*uroom).state = UR_STATE_WAIT_FINISH_READING_CARD;
+                if PrintOnTextbox(
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                ) != 0
+                {
+                    crate::gl!(uroom.state = UR_STATE_WAIT_FINISH_READING_CARD);
                     SetLinkStandbyCallback();
-                    (*uroom).partnerYesNoResponse = 0;
-                    (*uroom).recvActivityRequest[0] = 0;
+                    crate::gl!(uroom.partnerYesNoResponse = 0);
+                    crate::gl!(uroom.recvActivityRequest[0] = 0);
                 }
             }
             UR_STATE_WAIT_FINISH_READING_CARD => {
                 if IsLinkTaskFinished() != 0 {
                     if GetMultiplayerId() == 0 {
                         StringCopy(
-                            gStringVar1.as_mut_ptr(),
-                            (*gLinkPlayers.as_ptr())[GetMultiplayerId() as i32 ^ 1]
-                                .name
-                                .as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                            crate::global::View::of_cell(crate::gl!(
+                                &gLinkPlayers[GetMultiplayerId() as i32 ^ 1].name[0]
+                            )),
                         );
                         id = PlayerHasMetTrainerBefore(
                             crate::gl!(gLinkPlayers[1].trainerId) as u16,
-                            (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                         );
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            sAwaitingResponseTexts[id],
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            sAwaitingResponseTexts[id].rom(),
                         );
-                        (*uroom).state = UR_STATE_PRINT_CONTACT_MSG;
+                        crate::gl!(uroom.state = UR_STATE_PRINT_CONTACT_MSG);
                     } else {
-                        (*uroom).state = UR_STATE_DO_SOMETHING_PROMPT_2;
+                        crate::gl!(uroom.state = UR_STATE_DO_SOMETHING_PROMPT_2);
                     }
                 }
             }
-            19 => match UnionRoomHandleYesNo(&raw mut (*uroom).textState, FALSE as u32) {
+            19 => match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
                     CopyBgTilemapBufferToVram(0);
                     gPlayerCurrActivity.set(69);
                     UpdateGameData_SetActivity(69, 0, TRUE as u32);
                     TryConnectToUnionRoomParent(
-                        (*(*uroom).playerList).players[*taskData.at(1)]
-                            .rfu
-                            .name
-                            .as_mut_ptr(),
-                        &raw mut (*(*uroom).playerList).players[*taskData.at(1)].rfu.data,
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                                .rfu
+                                .name[0]
+                        )),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                                .rfu
+                                .data
+                        )),
                         gPlayerCurrActivity.get(),
                     );
-                    (*uroom).unreadPlayerId = *taskData.at(1) as u16;
-                    (*uroom).state = UR_STATE_TRY_ACCEPT_CHAT_REQUEST_DELAY;
+                    crate::gl!(uroom.unreadPlayerId = *taskData.at(1) as u16);
+                    crate::gl!(uroom.state = UR_STATE_TRY_ACCEPT_CHAT_REQUEST_DELAY);
                     *taskData.at(3) = 0;
                 }
                 1 | MENU_B_PRESSED => {
-                    playerGender =
-                        GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                    playerGender = GetUnionRoomPlayerGender(
+                        *taskData.at(1) as i32,
+                        crate::gl!(uroom.playerList).r(),
+                    );
                     ScheduleFieldMessageAndExit(sDeclineChatTexts[playerGender]);
                 }
                 _ => {}
@@ -3568,7 +3903,7 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     *taskData.at(2)
                 }) > 60
                 {
-                    (*uroom).state = UR_STATE_TRY_ACCEPT_CHAT_REQUEST;
+                    crate::gl!(uroom.state = UR_STATE_TRY_ACCEPT_CHAT_REQUEST);
                     *taskData.at(2) = 0;
                 }
             }
@@ -3576,11 +3911,13 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 match RfuGetStatus() {
                     RFU_STATUS_NEW_CHILD_DETECTED => {
                         HandleCancelActivity(TRUE as u32);
-                        (*uroom).state = UR_STATE_MAIN;
+                        crate::gl!(uroom.state = UR_STATE_MAIN);
                     }
                     RFU_STATUS_FATAL_ERROR | RFU_STATUS_CONNECTION_ERROR => {
-                        playerGender =
-                            GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                        playerGender = GetUnionRoomPlayerGender(
+                            *taskData.at(1) as i32,
+                            crate::gl!(uroom.playerList).r(),
+                        );
                         UpdateGameData_SetActivity(84, 0, TRUE as u32);
                         if IsUnionRoomListenTaskActive() == TRUE as u32 {
                             ScheduleFieldMessageAndExit(sChatDeclinedTexts[playerGender]);
@@ -3592,7 +3929,7 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                         }
                     }
                     RFU_STATUS_CHILD_SEND_COMPLETE => {
-                        (*uroom).state = UR_STATE_ACCEPT_CHAT_REQUEST;
+                        crate::gl!(uroom.state = UR_STATE_ACCEPT_CHAT_REQUEST);
                     }
                     _ => {}
                 }
@@ -3600,8 +3937,10 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             }
             UR_STATE_ACCEPT_CHAT_REQUEST => {
                 if RfuHasErrored() != 0 {
-                    playerGender =
-                        GetUnionRoomPlayerGender(*taskData.at(1) as i32, (*uroom).playerList);
+                    playerGender = GetUnionRoomPlayerGender(
+                        *taskData.at(1) as i32,
+                        crate::gl!(uroom.playerList).r(),
+                    );
                     UpdateGameData_SetActivity(84, 0, TRUE as u32);
                     if IsUnionRoomListenTaskActive() == TRUE as u32 {
                         ScheduleFieldMessageAndExit(sChatDeclinedTexts[playerGender]);
@@ -3613,50 +3952,54 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     }
                 }
                 if gReceivedRemoteLinkPlayers.get() != 0 {
-                    (*uroom).state = UR_STATE_START_ACTIVITY_FREE_UROOM;
+                    crate::gl!(uroom.state = UR_STATE_START_ACTIVITY_FREE_UROOM);
                 }
             }
             UR_STATE_PLAYER_CONTACTED_YOU => {
                 PlaySE(SE_DING_DONG);
                 StopUnionRoomLinkManager();
-                (*uroom).state = UR_STATE_RECV_CONTACT_DATA;
-                (*uroom).recvActivityRequest[0] = 0;
+                crate::gl!(uroom.state = UR_STATE_RECV_CONTACT_DATA);
+                crate::gl!(uroom.recvActivityRequest[0] = 0);
             }
             UR_STATE_RECV_CONTACT_DATA => {
                 if RfuHasErrored() != 0 {
                     HandleCancelActivity(FALSE as u32);
-                    (*uroom).state = UR_STATE_INIT_LINK;
+                    crate::gl!(uroom.state = UR_STATE_INIT_LINK);
                 } else if gReceivedRemoteLinkPlayers.get() != 0 {
                     CreateTrainerCardInBuffer(
-                        (*gBlockSendBuffer.as_ptr()).as_mut_ptr() as *mut c_void,
+                        crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])).cast(),
                         TRUE as u32,
                     );
                     CreateTask(Some(Task_ExchangeCards), 5);
-                    (*uroom).state = UR_STATE_WAIT_FOR_CONTACT_DATA;
+                    crate::gl!(uroom.state = UR_STATE_WAIT_FOR_CONTACT_DATA);
                 }
             }
             UR_STATE_WAIT_FOR_CONTACT_DATA => {
                 ReceiveUnionRoomActivityPacket(uroom);
                 if FuncIsActiveTask(Some(Task_ExchangeCards)) == 0 {
-                    (*uroom).state = UR_STATE_PRINT_CONTACT_MSG;
+                    crate::gl!(uroom.state = UR_STATE_PRINT_CONTACT_MSG);
                     StringCopy(
-                        gStringVar1.as_mut_ptr(),
-                        (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                        crate::global::View::of_cell(crate::gl!(&gLinkPlayers[1].name[0])),
                     );
                     id = PlayerHasMetTrainerBefore(
                         crate::gl!(gLinkPlayers[1].trainerId) as u16,
-                        (*gLinkPlayers.as_ptr())[1].name.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gLinkPlayers[1].name[0])),
                     );
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        sPlayerContactedYouTexts[id],
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        sPlayerContactedYouTexts[id].rom(),
                     );
                 }
             }
             UR_STATE_PRINT_CONTACT_MSG => {
                 ReceiveUnionRoomActivityPacket(uroom);
-                if PrintOnTextbox(&raw mut (*uroom).textState, gStringVar4.as_mut_ptr()) != 0 {
-                    (*uroom).state = UR_STATE_HANDLE_CONTACT_DATA;
+                if PrintOnTextbox(
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                ) != 0
+                {
+                    crate::gl!(uroom.state = UR_STATE_HANDLE_CONTACT_DATA);
                 }
             }
             UR_STATE_HANDLE_CONTACT_DATA => {
@@ -3666,21 +4009,24 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                 {
                     Rfu_DisconnectPlayerById(1);
                     StringCopy(
-                        gStringVar4.as_mut_ptr(),
-                        sText_ChatEnded.as_ptr().cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::first(&sText_ChatEnded),
                     );
-                    (*uroom).state = UR_STATE_CANCEL_REQUEST_PRINT_MSG;
+                    crate::gl!(uroom.state = UR_STATE_CANCEL_REQUEST_PRINT_MSG);
                 }
             }
             UR_STATE_RECV_ACTIVITY_REQUEST => {
                 ScheduleFieldMessageWithFollowupState(
                     UR_STATE_HANDLE_ACTIVITY_REQUEST,
-                    gStringVar4.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 );
             }
-            9 => match UnionRoomHandleYesNo(&raw mut (*uroom).textState, FALSE as u32) {
+            9 => match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
-                    (*uroom).playerSendBuffer[0] = 81;
+                    crate::gl!(uroom.playerSendBuffer[0] = 81);
                     if gPlayerCurrActivity.get() == 69 {
                         UpdateGameData_SetActivity(
                             gPlayerCurrActivity.get() | IN_UNION_ROOM,
@@ -3694,36 +4040,54 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                             1,
                         );
                     }
-                    (*(*uroom).spawnPlayer).players[0].newPlayerCountdown = 0;
+                    crate::gl!(
+                        (crate::gl!(uroom.spawnPlayer).r()).players[0].newPlayerCountdown = 0
+                    );
                     *taskData.at(3) = 0;
                     if gPlayerCurrActivity.get() == 65 {
                         if HasAtLeastTwoMonsOfLevel30OrLower() == 0 {
-                            (*uroom).playerSendBuffer[0] = 82;
-                            Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                            (*uroom).state = UR_STATE_DECLINE_ACTIVITY_REQUEST;
+                            crate::gl!(uroom.playerSendBuffer[0] = 82);
+                            Rfu_SendPacket(
+                                crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0]))
+                                    .cast(),
+                            );
+                            crate::gl!(uroom.state = UR_STATE_DECLINE_ACTIVITY_REQUEST);
                             StringCopy(
-                                gStringVar4.as_mut_ptr(),
-                                sText_NeedTwoMonsOfLevel30OrLower2.as_ptr().cast_mut(),
+                                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                                crate::global::Rom::first(&sText_NeedTwoMonsOfLevel30OrLower2),
                             );
                         } else {
-                            Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                            (*uroom).state = UR_STATE_PRINT_START_ACTIVITY_MSG;
+                            Rfu_SendPacket(
+                                crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0]))
+                                    .cast(),
+                            );
+                            crate::gl!(uroom.state = UR_STATE_PRINT_START_ACTIVITY_MSG);
                         }
                     } else if gPlayerCurrActivity.get() == 72 {
-                        Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                        ViewURoomPartnerTrainerCard(gStringVar4.as_mut_ptr(), uroom, TRUE);
-                        (*uroom).state = UR_STATE_PRINT_CARD_INFO;
+                        Rfu_SendPacket(
+                            crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0])).cast(),
+                        );
+                        ViewURoomPartnerTrainerCard(
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            uroom,
+                            TRUE,
+                        );
+                        crate::gl!(uroom.state = UR_STATE_PRINT_CARD_INFO);
                     } else {
-                        Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                        (*uroom).state = UR_STATE_PRINT_START_ACTIVITY_MSG;
+                        Rfu_SendPacket(
+                            crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0])).cast(),
+                        );
+                        crate::gl!(uroom.state = UR_STATE_PRINT_START_ACTIVITY_MSG);
                     }
                 }
                 1 | MENU_B_PRESSED => {
-                    (*uroom).playerSendBuffer[0] = 82;
-                    Rfu_SendPacket((*uroom).playerSendBuffer.as_mut_ptr() as *mut c_void);
-                    (*uroom).state = UR_STATE_DECLINE_ACTIVITY_REQUEST;
+                    crate::gl!(uroom.playerSendBuffer[0] = 82);
+                    Rfu_SendPacket(
+                        crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0])).cast(),
+                    );
+                    crate::gl!(uroom.state = UR_STATE_DECLINE_ACTIVITY_REQUEST);
                     GetYouDeclinedTheOfferMessage(
-                        gStringVar4.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                         gPlayerCurrActivity.get(),
                     );
                 }
@@ -3731,134 +4095,143 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             },
             UR_STATE_DECLINE_ACTIVITY_REQUEST => {
                 SetCloseLinkCallback();
-                (*uroom).state = UR_STATE_CANCEL_REQUEST_PRINT_MSG;
+                crate::gl!(uroom.state = UR_STATE_CANCEL_REQUEST_PRINT_MSG);
             }
             UR_STATE_CANCEL_REQUEST_PRINT_MSG => {
                 if gReceivedRemoteLinkPlayers.get() == 0 {
                     gPlayerCurrActivity.set(IN_UNION_ROOM);
                     ScheduleFieldMessageWithFollowupState(
                         UR_STATE_CANCEL_REQUEST_RESTART_LINK,
-                        gStringVar4.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                     );
-                    memset((*uroom).playerSendBuffer.as_mut_ptr() as *mut u8, 0, 12);
-                    (*uroom).recvActivityRequest[0] = 0;
-                    (*uroom).partnerYesNoResponse = 0;
+                    crate::c::fill(
+                        crate::global::Loan::to(crate::gl!(&uroom.playerSendBuffer[0]))
+                            .cast::<u8>(),
+                        0,
+                        12,
+                    );
+                    crate::gl!(uroom.recvActivityRequest[0] = 0);
+                    crate::gl!(uroom.partnerYesNoResponse = 0);
                 }
             }
             37 => {
-                (*uroom).state = UR_STATE_INIT_LINK;
+                crate::gl!(uroom.state = UR_STATE_INIT_LINK);
                 HandleCancelActivity(FALSE as u32);
             }
             UR_STATE_PRINT_START_ACTIVITY_MSG => {
                 GetURoomActivityStartMsg(
-                    gStringVar4.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                     gPlayerCurrActivity.get() | IN_UNION_ROOM,
                 );
                 ScheduleFieldMessageWithFollowupState(
                     UR_STATE_START_ACTIVITY_LINK,
-                    gStringVar4.as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 );
             }
             14 => {
                 SetLinkStandbyCallback();
-                (*uroom).state = UR_STATE_START_ACTIVITY_WAIT_FOR_LINK;
+                crate::gl!(uroom.state = UR_STATE_START_ACTIVITY_WAIT_FOR_LINK);
             }
             UR_STATE_START_ACTIVITY_WAIT_FOR_LINK => {
                 if IsLinkTaskFinished() != 0 {
-                    (*uroom).state = UR_STATE_START_ACTIVITY_FREE_UROOM;
+                    crate::gl!(uroom.state = UR_STATE_START_ACTIVITY_FREE_UROOM);
                 }
             }
             UR_STATE_START_ACTIVITY_FREE_UROOM => {
-                Free((*uroom).spawnPlayer as *mut c_void);
-                Free((*uroom).playerList as *mut c_void);
-                Free((*uroom).incomingParentList as *mut c_void);
-                Free((*uroom).incomingChildList as *mut c_void);
-                DestroyTask((*uroom).searchTaskId);
-                DestroyUnionRoomPlayerSprites((*uroom).spriteIds.as_mut_ptr());
-                (*uroom).state = UR_STATE_START_ACTIVITY_FADE;
+                Free(crate::gl!(uroom.spawnPlayer).cast());
+                Free(crate::gl!(uroom.playerList).cast());
+                Free(crate::gl!(uroom.incomingParentList).cast());
+                Free(crate::gl!(uroom.incomingChildList).cast());
+                DestroyTask(crate::gl!(uroom.searchTaskId));
+                DestroyUnionRoomPlayerSprites(crate::global::Loan::to(crate::gl!(
+                    &uroom.spriteIds[0]
+                )));
+                crate::gl!(uroom.state = UR_STATE_START_ACTIVITY_FADE);
             }
             UR_STATE_START_ACTIVITY_FADE => {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-                (*uroom).state = UR_STATE_START_ACTIVITY;
+                crate::gl!(uroom.state = UR_STATE_START_ACTIVITY);
             }
             UR_STATE_START_ACTIVITY => {
                 if UpdatePaletteFade() == 0 {
                     DestroyUnionRoomPlayerObjects();
                     DestroyTask(taskId);
-                    Free(crate::gl!(sWirelessLinkMain.uRoom) as *mut c_void);
+                    Free(crate::gl!(sWirelessLinkMain.uRoom).cast());
                     CreateTask_StartActivity();
                 }
             }
             UR_STATE_INTERACT_WITH_ATTENDANT => {
                 if (*GetHostRfuGameData()).tradeSpecies() == SPECIES_NONE {
-                    (*uroom).state = UR_STATE_REGISTER_PROMPT;
+                    crate::gl!(uroom.state = UR_STATE_REGISTER_PROMPT);
                 } else {
                     if (*GetHostRfuGameData()).tradeSpecies() == SPECIES_EGG as u16 {
                         StringCopy(
-                            gStringVar4.as_mut_ptr(),
-                            sText_CancelRegistrationOfEgg.as_ptr().cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::global::Rom::first(&sText_CancelRegistrationOfEgg),
                         );
                     } else {
                         StringCopy(
-                            gStringVar1.as_mut_ptr(),
-                            (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<
-                                CArray<u8, 11>,
-                                0,
-                            >>(
-                            ))[(*GetHostRfuGameData()).tradeSpecies()]
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                            crate::global::Rom::first(
+                                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                                    &crate::data::data_tables::gSpeciesNames,
+                                ))[(*GetHostRfuGameData()).tradeSpecies()],
+                            ),
                         );
                         ConvertIntToDecimalStringN(
-                            (*gStringVar2.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
                             (*GetHostRfuGameData()).tradeLevel() as i32,
                             STR_CONV_MODE_LEFT_ALIGN,
                             3,
                         );
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            sText_CancelRegistrationOfMon.as_ptr().cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::global::Rom::first(&sText_CancelRegistrationOfMon),
                         );
                     }
                     ScheduleFieldMessageWithFollowupState(
                         UR_STATE_CANCEL_REGISTRATION_PROMPT,
-                        gStringVar4.as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                     );
                 }
             }
             UR_STATE_REGISTER_PROMPT => {
                 if PrintOnTextbox(
-                    &raw mut (*uroom).textState,
-                    sText_RegisterMonAtTradingBoard.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Link::first(&sText_RegisterMonAtTradingBoard),
                 ) != 0
                 {
-                    (*uroom).state = UR_STATE_REGISTER_PROMPT_HANDLE_INPUT;
+                    crate::gl!(uroom.state = UR_STATE_REGISTER_PROMPT_HANDLE_INPUT);
                 }
             }
             UR_STATE_REGISTER_PROMPT_HANDLE_INPUT => {
                 input = ListMenuHandler_AllItemsAvailable(
-                    &raw mut (*uroom).textState,
-                    &raw mut (*uroom).tradeBoardMainWindowId,
-                    &raw mut (*uroom).tradeBoardHeaderWindowId,
-                    (&raw const *sWindowTemplate_RegisterForTrade).cast_mut(),
-                    (&raw const *sListMenuTemplate_RegisterForTrade).cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardMainWindowId)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardHeaderWindowId)),
+                    crate::global::Rom::of(&*sWindowTemplate_RegisterForTrade)
+                        .link()
+                        .r(),
+                    crate::global::Rom::of(&*sListMenuTemplate_RegisterForTrade)
+                        .link()
+                        .r(),
                 );
                 if input != LIST_NOTHING_CHOSEN {
                     if input == LIST_CANCEL || input == 3 {
-                        (*uroom).state = UR_STATE_MAIN;
+                        crate::gl!(uroom.state = UR_STATE_MAIN);
                         HandleCancelActivity(TRUE as u32);
                     } else {
                         match input {
                             1 => {
                                 ScheduleFieldMessageWithFollowupState(
                                     UR_STATE_REGISTER_SELECT_MON_FADE,
-                                    sText_WhichMonWillYouOffer.as_ptr().cast_mut(),
+                                    crate::global::Link::first(&sText_WhichMonWillYouOffer),
                                 );
                             }
                             2 => {
                                 ScheduleFieldMessageWithFollowupState(
                                     UR_STATE_REGISTER_PROMPT_HANDLE_INPUT as u32,
-                                    sText_TradingBoardInfo.as_ptr().cast_mut(),
+                                    crate::global::Link::first(&sText_TradingBoardInfo),
                                 );
                             }
                             _ => {}
@@ -3868,10 +4241,10 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             }
             53 => {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-                (*uroom).state = UR_STATE_REGISTER_SELECT_MON;
+                crate::gl!(uroom.state = UR_STATE_REGISTER_SELECT_MON);
             }
             UR_STATE_REGISTER_SELECT_MON => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     crate::gl!(sUnionRoomTrade.state = URTRADE_STATE_REGISTERING);
                     crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptUnionRoom));
                     ChooseMonForTradingBoard(
@@ -3882,24 +4255,28 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             }
             52 => {
                 input = ListMenuHandler_AllItemsAvailable(
-                    &raw mut (*uroom).textState,
-                    &raw mut (*uroom).tradeBoardMainWindowId,
-                    &raw mut (*uroom).tradeBoardHeaderWindowId,
-                    (&raw const *sWindowTemplate_TradingBoardRequestType).cast_mut(),
-                    (&raw const *sMenuTemplate_TradingBoardRequestType).cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardMainWindowId)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardHeaderWindowId)),
+                    crate::global::Rom::of(&*sWindowTemplate_TradingBoardRequestType)
+                        .link()
+                        .r(),
+                    crate::global::Rom::of(&*sMenuTemplate_TradingBoardRequestType)
+                        .link()
+                        .r(),
                 );
                 if input != LIST_NOTHING_CHOSEN {
                     match input {
                         LIST_CANCEL | 18 => {
-                            ResetUnionRoomTrade(crate::gl!(&raw sUnionRoomTrade));
+                            ResetUnionRoomTrade(crate::gl!(&sUnionRoomTrade));
                             SetTradeBoardRegisteredMonInfo(0, 0, 0);
-                            ScheduleFieldMessageAndExit(
-                                sText_RegistrationCanceled.as_ptr().cast_mut(),
-                            );
+                            ScheduleFieldMessageAndExit(crate::global::Link::first(
+                                &sText_RegistrationCanceled,
+                            ));
                         }
                         _ => {
                             crate::gl!(sUnionRoomTrade.r#type = input as u16);
-                            (*uroom).state = UR_STATE_REGISTER_COMPLETE;
+                            crate::gl!(uroom.state = UR_STATE_REGISTER_COMPLETE);
                         }
                     }
                 }
@@ -3910,121 +4287,145 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     crate::gl!(sUnionRoomTrade.playerSpecies) as u32,
                     crate::gl!(sUnionRoomTrade.playerLevel) as u32,
                 );
-                ScheduleFieldMessageAndExit(sText_RegistrationCompleted.as_ptr().cast_mut());
+                ScheduleFieldMessageAndExit(crate::global::Link::first(
+                    &sText_RegistrationCompleted,
+                ));
             }
-            44 => match UnionRoomHandleYesNo(&raw mut (*uroom).textState, FALSE as u32) {
+            44 => match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
-                    (*uroom).state = UR_STATE_CANCEL_REGISTRATION;
+                    crate::gl!(uroom.state = UR_STATE_CANCEL_REGISTRATION);
                 }
                 1 | MENU_B_PRESSED => {
                     HandleCancelActivity(TRUE as u32);
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
                 _ => {}
             },
             UR_STATE_CANCEL_REGISTRATION => {
                 if PrintOnTextbox(
-                    &raw mut (*uroom).textState,
-                    sText_RegistrationCanceled2.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Link::first(&sText_RegistrationCanceled2),
                 ) != 0
                 {
                     SetTradeBoardRegisteredMonInfo(0, 0, 0);
-                    ResetUnionRoomTrade(crate::gl!(&raw sUnionRoomTrade));
+                    ResetUnionRoomTrade(crate::gl!(&sUnionRoomTrade));
                     HandleCancelActivity(TRUE as u32);
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
             }
             UR_STATE_CHECK_TRADING_BOARD => {
                 if PrintOnTextbox(
-                    &raw mut (*uroom).textState,
-                    sText_XCheckedTradingBoard.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Link::first(&sText_XCheckedTradingBoard),
                 ) != 0
                 {
-                    (*uroom).state = UR_STATE_TRADING_BOARD_LOAD;
+                    crate::gl!(uroom.state = UR_STATE_TRADING_BOARD_LOAD);
                 }
             }
             UR_STATE_TRADING_BOARD_LOAD => {
                 UR_ClearBg0();
-                (*uroom).state = UR_STATE_TRADING_BOARD_HANDLE_INPUT;
+                crate::gl!(uroom.state = UR_STATE_TRADING_BOARD_HANDLE_INPUT);
             }
             UR_STATE_TRADING_BOARD_HANDLE_INPUT => {
                 input = TradeBoardMenuHandler(
-                    &raw mut (*uroom).textState,
-                    &raw mut (*uroom).tradeBoardMainWindowId,
-                    &raw mut (*uroom).tradeBoardListMenuId,
-                    &raw mut (*uroom).tradeBoardHeaderWindowId,
-                    (&raw const *sWindowTemplate_TradingBoardMain).cast_mut(),
-                    (&raw const *sTradeBoardListMenuTemplate).cast_mut(),
-                    (*uroom).playerList,
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardMainWindowId)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardListMenuId)),
+                    crate::global::Loan::to(crate::gl!(&uroom.tradeBoardHeaderWindowId)),
+                    crate::global::Rom::of(&*sWindowTemplate_TradingBoardMain)
+                        .link()
+                        .r(),
+                    crate::global::Rom::of(&*sTradeBoardListMenuTemplate)
+                        .link()
+                        .r(),
+                    crate::gl!(uroom.playerList).r(),
                 );
                 if input != LIST_NOTHING_CHOSEN {
                     match input {
                         LIST_CANCEL | 8 => {
                             HandleCancelActivity(TRUE as u32);
-                            (*uroom).state = UR_STATE_MAIN;
+                            crate::gl!(uroom.state = UR_STATE_MAIN);
                         }
                         _ => {
                             UR_ClearBg0();
                             match IsRequestedTradeInPlayerParty(
-                                (*(*uroom).playerList).players[input].rfu.data.tradeType() as u32,
-                                (*(*uroom).playerList).players[input]
-                                    .rfu
-                                    .data
-                                    .tradeSpecies() as u32,
+                                crate::gl!(
+                                    (crate::gl!(uroom.playerList).r()).players[input]
+                                        .rfu
+                                        .data
+                                        .tradeType()
+                                ) as u32,
+                                crate::gl!(
+                                    (crate::gl!(uroom.playerList).r()).players[input]
+                                        .rfu
+                                        .data
+                                        .tradeSpecies()
+                                ) as u32,
                             ) {
                                 UR_TRADE_MATCH => {
                                     CopyAndTranslatePlayerName(
-                                        gStringVar1.as_mut_ptr(),
-                                        &raw mut (*(*uroom).playerList).players[input],
+                                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                        crate::gl!(
+                                            &(crate::gl!(uroom.playerList).r()).players[input]
+                                        ),
                                     );
                                     ScheduleFieldMessageWithFollowupState(
                                         UR_STATE_TRADE_PROMPT,
-                                        sText_AskTrainerToMakeTrade.as_ptr().cast_mut(),
+                                        crate::global::Link::first(&sText_AskTrainerToMakeTrade),
                                     );
                                     *taskData.at(1) = input as i16;
                                 }
                                 UR_TRADE_NOTYPE => {
                                     CopyAndTranslatePlayerName(
-                                        gStringVar1.as_mut_ptr(),
-                                        &raw mut (*(*uroom).playerList).players[input],
+                                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                        crate::gl!(
+                                            &(crate::gl!(uroom.playerList).r()).players[input]
+                                        ),
                                     );
                                     StringCopy(
-                                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                                        (*(&raw const crate::data::battle_main::gTypeNames)
-                                            .cast::<CArray<CArray<u8, 7>, 18>>())[(*(*uroom)
-                                            .playerList)
-                                            .players[input]
-                                            .rfu
-                                            .data
-                                            .tradeType()]
-                                        .as_ptr()
-                                        .cast_mut(),
+                                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                                        crate::global::Rom::first(
+                                            &(*crate::c::view::<CArray<CArray<u8, 7>, 18>, _>(
+                                                &crate::data::battle_main::gTypeNames,
+                                            ))[crate::gl!(
+                                                (crate::gl!(uroom.playerList).r()).players[input]
+                                                    .rfu
+                                                    .data
+                                                    .tradeType()
+                                            )],
+                                        ),
                                     );
                                     ScheduleFieldMessageWithFollowupState(
                                         UR_STATE_TRADING_BOARD_LOAD as u32,
-                                        sText_DontHaveTypeTrainerWants.as_ptr().cast_mut(),
+                                        crate::global::Link::first(&sText_DontHaveTypeTrainerWants),
                                     );
                                 }
                                 UR_TRADE_NOEGG => {
                                     CopyAndTranslatePlayerName(
-                                        gStringVar1.as_mut_ptr(),
-                                        &raw mut (*(*uroom).playerList).players[input],
+                                        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                                        crate::gl!(
+                                            &(crate::gl!(uroom.playerList).r()).players[input]
+                                        ),
                                     );
                                     StringCopy(
-                                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                                        (*(&raw const crate::data::battle_main::gTypeNames)
-                                            .cast::<CArray<CArray<u8, 7>, 18>>())[(*(*uroom)
-                                            .playerList)
-                                            .players[input]
-                                            .rfu
-                                            .data
-                                            .tradeType()]
-                                        .as_ptr()
-                                        .cast_mut(),
+                                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                                        crate::global::Rom::first(
+                                            &(*crate::c::view::<CArray<CArray<u8, 7>, 18>, _>(
+                                                &crate::data::battle_main::gTypeNames,
+                                            ))[crate::gl!(
+                                                (crate::gl!(uroom.playerList).r()).players[input]
+                                                    .rfu
+                                                    .data
+                                                    .tradeType()
+                                            )],
+                                        ),
                                     );
                                     ScheduleFieldMessageWithFollowupState(
                                         UR_STATE_TRADING_BOARD_LOAD as u32,
-                                        sText_DontHaveEggTrainerWants.as_ptr().cast_mut(),
+                                        crate::global::Link::first(&sText_DontHaveEggTrainerWants),
                                     );
                                 }
                                 _ => {}
@@ -4033,43 +4434,50 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
                     }
                 }
             }
-            49 => match UnionRoomHandleYesNo(&raw mut (*uroom).textState, FALSE as u32) {
+            49 => match UnionRoomHandleYesNo(
+                crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                FALSE as u32,
+            ) {
                 0 => {
-                    (*uroom).state = UR_STATE_TRADE_SELECT_MON;
+                    crate::gl!(uroom.state = UR_STATE_TRADE_SELECT_MON);
                 }
                 MENU_B_PRESSED | 1 => {
                     HandleCancelActivity(TRUE as u32);
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
                 _ => {}
             },
             UR_STATE_TRADE_SELECT_MON => {
                 if PrintOnTextbox(
-                    &raw mut (*uroom).textState,
-                    sText_WhichMonWillYouOffer.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Link::first(&sText_WhichMonWillYouOffer),
                 ) != 0
                 {
                     crate::gl!(sUnionRoomTrade.state = URTRADE_STATE_OFFERING);
-                    memcpy(
-                        crate::gl!(&raw gRfuPartnerCompatibilityData) as *mut u8,
-                        &raw mut (*(*uroom).playerList).players[*taskData.at(1)]
-                            .rfu
-                            .data
-                            .compatibility as *mut u8,
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(&gRfuPartnerCompatibilityData))
+                            .cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                                .rfu
+                                .data
+                                .compatibility
+                        ))
+                        .cast::<u8>(),
                         4,
                     );
-                    gUnionRoomRequestedMonType.set(
-                        (*(*uroom).playerList).players[*taskData.at(1)]
+                    gUnionRoomRequestedMonType.set(crate::gl!(
+                        (crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
                             .rfu
                             .data
-                            .tradeType() as u8,
-                    );
-                    gUnionRoomOfferedSpecies.set(
-                        (*(*uroom).playerList).players[*taskData.at(1)]
+                            .tradeType()
+                    ) as u8);
+                    gUnionRoomOfferedSpecies.set(crate::gl!(
+                        (crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
                             .rfu
                             .data
-                            .tradeSpecies(),
-                    );
+                            .tradeSpecies()
+                    ));
                     crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptUnionRoom));
                     ChooseMonForTradingBoard(
                         PARTY_MENU_TYPE_UNION_ROOM_TRADE,
@@ -4082,72 +4490,84 @@ pub(crate) unsafe fn Task_RunUnionRoom(taskId: u8) {
             UR_STATE_TRADE_OFFER_MON => {
                 gPlayerCurrActivity.set(68);
                 TryConnectToUnionRoomParent(
-                    (*(*uroom).playerList).players[*taskData.at(1)]
-                        .rfu
-                        .name
-                        .as_mut_ptr(),
-                    &raw mut (*(*uroom).playerList).players[*taskData.at(1)].rfu.data,
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                            .rfu
+                            .name[0]
+                    )),
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]
+                            .rfu
+                            .data
+                    )),
                     gPlayerCurrActivity.get(),
                 );
                 CopyAndTranslatePlayerName(
-                    gStringVar1.as_mut_ptr(),
-                    &raw mut (*(*uroom).playerList).players[*taskData.at(1)],
+                    crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+                    crate::gl!(&(crate::gl!(uroom.playerList).r()).players[*taskData.at(1)]),
                 );
                 UR_PrintFieldMessage(sCommunicatingWaitTexts[2]);
-                (*uroom).state = UR_STATE_TRY_COMMUNICATING;
+                crate::gl!(uroom.state = UR_STATE_TRY_COMMUNICATING);
             }
             UR_STATE_PRINT_AND_EXIT => {
-                if PrintOnTextbox(&raw mut (*uroom).textState, gStringVar4.as_mut_ptr()) != 0 {
+                if PrintOnTextbox(
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                ) != 0
+                {
                     HandleCancelActivity(TRUE as u32);
                     UpdateUnionRoomMemberFacing(
                         *taskData as u32,
                         *taskData.at(1) as u32,
-                        (*uroom).playerList,
+                        crate::gl!(uroom.playerList).r(),
                     );
-                    (*uroom).state = UR_STATE_MAIN;
+                    crate::gl!(uroom.state = UR_STATE_MAIN);
                 }
             }
             UR_STATE_PRINT_MSG
-                if PrintOnTextbox(&raw mut (*uroom).textState, gStringVar4.as_mut_ptr()) != 0 =>
+                if PrintOnTextbox(
+                    crate::global::Loan::to(crate::gl!(&uroom.textState)),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                ) != 0 =>
             {
-                (*uroom).state = (*uroom).stateAfterPrint;
+                crate::gl!(uroom.state = crate::gl!(uroom.stateAfterPrint));
             }
             _ => {}
         }
     }
 }
-pub unsafe fn SetUsingUnionRoomStartMenu() {
+pub fn SetUsingUnionRoomStartMenu() {
     if InUnionRoom() == TRUE as u32 {
-        gSpecialVar_Result = UR_INTERACT_START_MENU;
+        gSpecialVar_Result.set(UR_INTERACT_START_MENU);
     }
 }
-unsafe fn ReceiveUnionRoomActivityPacket(data: *mut WirelessLink_URoom) {
+fn ReceiveUnionRoomActivityPacket(data: &crate::global::Global<WirelessLink_URoom>) {
     if crate::gl!(gRecvCmds[1][1]) != 0
         && crate::gl!(gRecvCmds[1][0]) as i32 & RFUCMD_MASK == RFUCMD_SEND_PACKET
     {
-        (*data).recvActivityRequest[0] = crate::gl!(gRecvCmds[1][1]);
+        crate::gl!(data.recvActivityRequest[0] = crate::gl!(gRecvCmds[1][1]));
         if crate::gl!(gRecvCmds[1][1]) == 68 {
-            (*data).recvActivityRequest[1] = crate::gl!(gRecvCmds[1][2]);
-            (*data).recvActivityRequest[2] = crate::gl!(gRecvCmds[1][3]);
+            crate::gl!(data.recvActivityRequest[1] = crate::gl!(gRecvCmds[1][2]));
+            crate::gl!(data.recvActivityRequest[2] = crate::gl!(gRecvCmds[1][3]));
         }
     }
 }
-unsafe fn HandleContactFromOtherPlayer(uroom: *mut WirelessLink_URoom) -> u32 {
-    if (*uroom).recvActivityRequest[0] != 0 {
+fn HandleContactFromOtherPlayer(uroom: crate::global::Ref<WirelessLink_URoom>) -> u32 {
+    if crate::gl!(uroom.recvActivityRequest[0]) != 0 {
         let id: i32 = GetChatLeaderActionRequestMessage(
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             crate::gl!(gLinkPlayers[1].gender) as u32,
-            &raw mut (*uroom).recvActivityRequest[0],
+            crate::global::Loan::to(crate::gl!(&uroom.recvActivityRequest[0])),
             uroom,
         );
         if id == 0 {
             return TRUE as u32;
         } else if id == 1 {
-            (*uroom).state = UR_STATE_RECV_ACTIVITY_REQUEST;
-            gPlayerCurrActivity.set((*uroom).recvActivityRequest[0] as u8);
+            crate::gl!(uroom.state = UR_STATE_RECV_ACTIVITY_REQUEST);
+            gPlayerCurrActivity.set(crate::gl!(uroom.recvActivityRequest[0]) as u8);
             return FALSE as u32;
         } else if id == 2 {
-            (*uroom).state = UR_STATE_CANCEL_REQUEST_PRINT_MSG;
+            crate::gl!(uroom.state = UR_STATE_CANCEL_REQUEST_PRINT_MSG);
             SetCloseLinkCallback();
             return FALSE as u32;
         }
@@ -4155,30 +4575,30 @@ unsafe fn HandleContactFromOtherPlayer(uroom: *mut WirelessLink_URoom) -> u32 {
     TRUE as u32
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitUnionRoom() {
-    let mut data: *mut WirelessLink_URoom = null_mut();
+pub fn InitUnionRoom() {
+    let mut data: &crate::global::Global<WirelessLink_URoom> = crate::global::nothing();
     crate::gl!(sUnionRoomPlayerName[0] = EOS);
     CreateTask(Some(Task_InitUnionRoom), 0);
     crate::gl!(sWirelessLinkMain.uRoom = crate::gl!(sWirelessLinkMain.uRoom));
     crate::gl!(
         sWirelessLinkMain.uRoom = {
-            data = AllocZeroed(620) as *mut WirelessLink_URoom;
-            data
+            data = AllocZeroed(620).seen();
+            crate::global::Loan::to(data)
         }
     );
-    crate::gl!(sURoom = crate::gl!(sWirelessLinkMain.uRoom));
-    (*data).state = 0;
-    (*data).textState = 0;
-    (*data).unknown = 0;
-    (*data).unreadPlayerId = 0;
+    sURoom.follow(crate::gl!(sWirelessLinkMain.uRoom));
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    crate::gl!(data.unknown = 0);
+    crate::gl!(data.unreadPlayerId = 0);
     crate::gl!(sUnionRoomPlayerName[0] = EOS);
 }
-pub(crate) unsafe fn Task_InitUnionRoom(taskId: u8) {
+pub(crate) fn Task_InitUnionRoom(taskId: u8) {
     let mut text: CArray<u8, 32> = zeroed();
-    let data: *mut WirelessLink_URoom = crate::gl!(sWirelessLinkMain.uRoom);
-    match (*data).state {
+    let data: &crate::global::Global<WirelessLink_URoom> = crate::gl!(sWirelessLinkMain.uRoom).r();
+    match crate::gl!(data.state) {
         0 => {
-            (*data).state = 1;
+            crate::gl!(data.state = 1);
         }
         1 => {
             SetHostRfuGameData(ACTIVITY_SEARCH, 0, 0);
@@ -4186,53 +4606,58 @@ pub(crate) unsafe fn Task_InitUnionRoom(taskId: u8) {
             OpenLink();
             InitializeRfuLinkManager_EnterUnionRoom();
             RfuSetIgnoreError(TRUE as u32);
-            (*data).state = 2;
+            crate::gl!(data.state = 2);
         }
         2 => {
-            (*data).incomingChildList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            ClearIncomingPlayerList((*data).incomingChildList, RFU_CHILD_MAX);
-            (*data).incomingParentList = AllocZeroed(112) as *mut RfuIncomingPlayerList;
-            ClearIncomingPlayerList((*data).incomingParentList, RFU_CHILD_MAX);
-            (*data).playerList = AllocZeroed(256) as *mut RfuPlayerList;
+            crate::gl!(data.incomingChildList = crate::global::Link::alloc_zeroed(112));
+            ClearIncomingPlayerList(crate::gl!(data.incomingChildList).r(), RFU_CHILD_MAX);
+            crate::gl!(data.incomingParentList = crate::global::Link::alloc_zeroed(112));
+            ClearIncomingPlayerList(crate::gl!(data.incomingParentList).r(), RFU_CHILD_MAX);
+            crate::gl!(data.playerList = crate::global::Link::alloc_zeroed(256));
             ClearRfuPlayerList(
-                (*(*data).playerList).players.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
                 MAX_UNION_ROOM_LEADERS as u8,
             );
-            (*data).spawnPlayer = AllocZeroed(32) as *mut RfuPlayerList;
-            ClearRfuPlayerList(&raw mut (*(*data).spawnPlayer).players[0], 1);
-            (*data).searchTaskId = CreateTask_SearchForChildOrParent(
-                (*data).incomingParentList,
-                (*data).incomingChildList,
-                LINK_GROUP_UNION_ROOM_INIT,
+            crate::gl!(data.spawnPlayer = crate::global::Link::alloc_zeroed(32));
+            ClearRfuPlayerList(
+                crate::global::Loan::to(crate::gl!(&(crate::gl!(data.spawnPlayer).r()).players[0])),
+                1,
             );
-            (*data).state = 3;
+            crate::gl!(
+                data.searchTaskId = CreateTask_SearchForChildOrParent(
+                    crate::gl!(data.incomingParentList).r(),
+                    crate::gl!(data.incomingChildList).r(),
+                    LINK_GROUP_UNION_ROOM_INIT,
+                )
+            );
+            crate::gl!(data.state = 3);
         }
         3 => match HandlePlayerListUpdate() {
             PLIST_NEW_PLAYER | 2 => {
                 if crate::gl!(sUnionRoomPlayerName[0]) == EOS {
                     for i in 0..MAX_UNION_ROOM_LEADERS {
-                        if (*(*data).playerList).players[i].groupScheduledAnim()
-                            == UNION_ROOM_SPAWN_IN
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[i].groupScheduledAnim()
+                        ) == UNION_ROOM_SPAWN_IN
                         {
                             CopyAndTranslatePlayerName(
-                                text.as_mut_ptr(),
-                                &raw mut (*(*data).playerList).players[i],
+                                crate::global::Loan::items(&mut text),
+                                crate::gl!(&(crate::gl!(data.playerList).r()).players[i]),
                             );
                             if PlayerHasMetTrainerBefore(
-                                ReadAsU16(
-                                    (*(*data).playerList).players[i]
+                                ReadAsU16(crate::global::Loan::to(crate::gl!(
+                                    &(crate::gl!(data.playerList).r()).players[i]
                                         .rfu
                                         .data
                                         .compatibility
-                                        .playerTrainerId
-                                        .as_mut_ptr(),
-                                ),
-                                text.as_mut_ptr(),
+                                        .playerTrainerId[0]
+                                ))),
+                                crate::global::Loan::items(&mut text),
                             ) != 0
                             {
                                 StringCopy(
-                                    (*sUnionRoomPlayerName.as_ptr()).as_mut_ptr(),
-                                    text.as_mut_ptr(),
+                                    crate::global::Loan::to(crate::gl!(&sUnionRoomPlayerName[0])),
+                                    crate::global::Loan::items(&mut text).rom(),
                                 );
                                 break;
                             }
@@ -4244,12 +4669,12 @@ pub(crate) unsafe fn Task_InitUnionRoom(taskId: u8) {
             _ => {}
         },
         4 => {
-            Free((*data).spawnPlayer as *mut c_void);
-            Free((*data).playerList as *mut c_void);
-            Free((*data).incomingParentList as *mut c_void);
-            Free((*data).incomingChildList as *mut c_void);
-            DestroyTask((*data).searchTaskId);
-            Free(crate::gl!(sWirelessLinkMain.uRoom) as *mut c_void);
+            Free(crate::gl!(data.spawnPlayer).cast());
+            Free(crate::gl!(data.playerList).cast());
+            Free(crate::gl!(data.incomingParentList).cast());
+            Free(crate::gl!(data.incomingChildList).cast());
+            DestroyTask(crate::gl!(data.searchTaskId));
+            Free(crate::gl!(sWirelessLinkMain.uRoom).cast());
             LinkRfu_Shutdown();
             DestroyTask(taskId);
         }
@@ -4257,11 +4682,11 @@ pub(crate) unsafe fn Task_InitUnionRoom(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BufferUnionRoomPlayerName() -> u16 {
+pub fn BufferUnionRoomPlayerName() -> u16 {
     if crate::gl!(sUnionRoomPlayerName[0]) != EOS {
         StringCopy(
-            gStringVar1.as_mut_ptr(),
-            (*sUnionRoomPlayerName.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::global::View::of_cell(crate::gl!(&sUnionRoomPlayerName[0])),
         );
         crate::gl!(sUnionRoomPlayerName[0] = EOS);
         return TRUE as u16;
@@ -4273,73 +4698,112 @@ pub unsafe fn BufferUnionRoomPlayerName() -> u16 {
         0
     }
 }
-unsafe fn HandlePlayerListUpdate() -> u8 {
-    let data: *mut WirelessLink_URoom = crate::gl!(sWirelessLinkMain.uRoom);
+fn HandlePlayerListUpdate() -> u8 {
+    let data: &crate::global::Global<WirelessLink_URoom> = crate::gl!(sWirelessLinkMain.uRoom).r();
     let mut retVal: i32 = PLIST_NONE;
     let mut i: i32 = 0;
     while i < RFU_CHILD_MAX as i32 {
         if ArePlayersDifferent(
-            &raw mut (*(*data).incomingParentList).players[i].rfu,
-            (&raw const *sUnionRoomPlayer_DummyRfu).cast_mut(),
+            crate::gl!(&(crate::gl!(data.incomingParentList).r()).players[i].rfu),
+            crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
+                .link()
+                .r(),
         ) == TRUE
         {
-            (*(*data).spawnPlayer).players[0].rfu = (*(*data).incomingParentList).players[i].rfu;
-            (*(*data).spawnPlayer).players[0].timeoutCounter = 0;
-            (*(*data).spawnPlayer).players[0].set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
-            (*(*data).spawnPlayer).players[0].newPlayerCountdown = 1;
+            crate::gl!(
+                (crate::gl!(data.spawnPlayer).r()).players[0].rfu =
+                    crate::gl!((crate::gl!(data.incomingParentList).r()).players[i].rfu)
+            );
+            crate::gl!((crate::gl!(data.spawnPlayer).r()).players[0].timeoutCounter = 0);
+            crate::gl!(
+                (crate::gl!(data.spawnPlayer).r()).players[0]
+                    .set_groupScheduledAnim(UNION_ROOM_SPAWN_IN)
+            );
+            crate::gl!((crate::gl!(data.spawnPlayer).r()).players[0].newPlayerCountdown = 1);
             return PLIST_CONTACTED;
         }
         i += 1;
     }
     for j in 0..(MAX_UNION_ROOM_LEADERS as u8) {
-        if (*(*data).playerList).players[j].groupScheduledAnim() != UNION_ROOM_SPAWN_NONE {
+        if crate::gl!((crate::gl!(data.playerList).r()).players[j].groupScheduledAnim())
+            != UNION_ROOM_SPAWN_NONE
+        {
             i = GetNewIncomingPlayerId(
-                &raw mut (*(*data).playerList).players[j],
-                &raw mut (*(*data).incomingChildList).players[0],
+                crate::gl!(&(crate::gl!(data.playerList).r()).players[j]),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(data.incomingChildList).r()).players[0]
+                )),
             ) as i32;
             if i != 0xFF {
-                if (*(*data).playerList).players[j].groupScheduledAnim() == UNION_ROOM_SPAWN_IN {
+                if crate::gl!((crate::gl!(data.playerList).r()).players[j].groupScheduledAnim())
+                    == UNION_ROOM_SPAWN_IN
+                {
                     if ArePlayerDataDifferent(
-                        &raw mut (*(*data).playerList).players[j].rfu,
-                        &raw mut (*(*data).incomingChildList).players[i].rfu,
+                        crate::gl!(&(crate::gl!(data.playerList).r()).players[j].rfu),
+                        crate::gl!(&(crate::gl!(data.incomingChildList).r()).players[i].rfu),
                     ) != 0
                     {
-                        (*(*data).playerList).players[j].rfu =
-                            (*(*data).incomingChildList).players[i].rfu;
-                        (*(*data).playerList).players[j].newPlayerCountdown = 64;
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[j].rfu =
+                                crate::gl!((crate::gl!(data.incomingChildList).r()).players[i].rfu)
+                        );
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[j].newPlayerCountdown = 64
+                        );
                         retVal = PLIST_NEW_PLAYER as i32;
-                    } else if (*(*data).playerList).players[j].newPlayerCountdown != 0 {
-                        (*(*data).playerList).players[j].newPlayerCountdown -= 1;
-                        if (*(*data).playerList).players[j].newPlayerCountdown == 0 {
+                    } else if crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[j].newPlayerCountdown
+                    ) != 0
+                    {
+                        crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[j].newPlayerCountdown -= 1
+                        );
+                        if crate::gl!(
+                            (crate::gl!(data.playerList).r()).players[j].newPlayerCountdown
+                        ) == 0
+                        {
                             retVal = PLIST_RECENT_UPDATE;
                         }
                     }
                 } else {
-                    (*(*data).playerList).players[j].set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
-                    (*(*data).playerList).players[j].newPlayerCountdown = 0;
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[j]
+                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_IN)
+                    );
+                    crate::gl!((crate::gl!(data.playerList).r()).players[j].newPlayerCountdown = 0);
                     retVal = PLIST_RECENT_UPDATE;
                 }
-                (*(*data).playerList).players[j].timeoutCounter = 0;
-            } else if (*(*data).playerList).players[j].groupScheduledAnim() != UNION_ROOM_SPAWN_OUT
+                crate::gl!((crate::gl!(data.playerList).r()).players[j].timeoutCounter = 0);
+            } else if crate::gl!((crate::gl!(data.playerList).r()).players[j].groupScheduledAnim())
+                != UNION_ROOM_SPAWN_OUT
             {
-                (*(*data).playerList).players[j].timeoutCounter += 1;
-                if (*(*data).playerList).players[j].timeoutCounter >= 600 {
-                    (*(*data).playerList).players[j].set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT);
+                crate::gl!((crate::gl!(data.playerList).r()).players[j].timeoutCounter += 1);
+                if crate::gl!((crate::gl!(data.playerList).r()).players[j].timeoutCounter) >= 600 {
+                    crate::gl!(
+                        (crate::gl!(data.playerList).r()).players[j]
+                            .set_groupScheduledAnim(UNION_ROOM_SPAWN_OUT)
+                    );
                     retVal = PLIST_RECENT_UPDATE;
                 }
-            } else if (*(*data).playerList).players[j].groupScheduledAnim() == UNION_ROOM_SPAWN_OUT
+            } else if crate::gl!((crate::gl!(data.playerList).r()).players[j].groupScheduledAnim())
+                == UNION_ROOM_SPAWN_OUT
             {
-                (*(*data).playerList).players[j].timeoutCounter += 1;
-                if (*(*data).playerList).players[j].timeoutCounter >= 900 {
-                    ClearRfuPlayerList(&raw mut (*(*data).playerList).players[j], 1);
+                crate::gl!((crate::gl!(data.playerList).r()).players[j].timeoutCounter += 1);
+                if crate::gl!((crate::gl!(data.playerList).r()).players[j].timeoutCounter) >= 900 {
+                    ClearRfuPlayerList(
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(data.playerList).r()).players[j]
+                        )),
+                        1,
+                    );
                 }
             }
         }
     }
     for i in 0..(RFU_CHILD_MAX as i32) {
         if TryAddIncomingPlayerToList(
-            &raw mut (*(*data).playerList).players[0],
-            &raw mut (*(*data).incomingChildList).players[i],
+            crate::global::Loan::to(crate::gl!(&(crate::gl!(data.playerList).r()).players[0])),
+            crate::gl!(&(crate::gl!(data.incomingChildList).r()).players[i]),
             MAX_UNION_ROOM_LEADERS as u8,
         ) != 0xFF
         {
@@ -4348,14 +4812,23 @@ unsafe fn HandlePlayerListUpdate() -> u8 {
     }
     retVal as u8
 }
-pub(crate) unsafe fn Task_SearchForChildOrParent(taskId: u8) {
+pub(crate) fn Task_SearchForChildOrParent(taskId: u8) {
     let mut rfu: RfuPlayerData = zeroed();
-    let list: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
     let mut isParent: u8 = 0;
     for i in 0..(RFU_CHILD_MAX as i32) {
-        isParent = Rfu_GetCompatiblePlayerData(&raw mut rfu.data, rfu.name.as_mut_ptr(), i as u8);
+        isParent = Rfu_GetCompatiblePlayerData(
+            crate::global::Loan::of(&mut rfu.data),
+            crate::global::Loan::items(&mut rfu.name),
+            i as u8,
+        );
         if IsPartnerActivityAcceptable(rfu.data.activity() as u32, task_get(taskId, 4) as u32) == 0
         {
             rfu = *sUnionRoomPlayer_DummyRfu;
@@ -4365,47 +4838,71 @@ pub(crate) unsafe fn Task_SearchForChildOrParent(taskId: u8) {
         }
         if isParent == 0 {
             for j in 0..i {
-                if ArePlayersDifferent(&raw mut (*(*list.at(1))).players[j].rfu, &raw mut rfu) == 0
+                if ArePlayersDifferent(
+                    crate::global::cell(&raw mut (*(*list.at(1))).players[j].rfu),
+                    crate::global::lend(&mut rfu),
+                ) == 0
                 {
                     rfu = *sUnionRoomPlayer_DummyRfu;
                 }
             }
             (*(*list.at(1))).players[i].rfu = rfu;
             (*(*list.at(1))).players[i].set_active(ArePlayersDifferent(
-                &raw mut (*(*list.at(1))).players[i].rfu,
-                (&raw const *sUnionRoomPlayer_DummyRfu).cast_mut(),
+                crate::global::cell(&raw mut (*(*list.at(1))).players[i].rfu),
+                crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
+                    .link()
+                    .r(),
             ));
         } else {
             (*(*list)).players[i].rfu = rfu;
-            (*(*list)).players[i].set_active(ArePlayersDifferent(
-                &raw mut (*(*list)).players[i].rfu,
-                (&raw const *sUnionRoomPlayer_DummyRfu).cast_mut(),
-            ));
+            let different = ArePlayersDifferent(
+                crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+                crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
+                    .link()
+                    .r(),
+            );
+            (*(*list)).players[i].set_active(different);
         }
     }
 }
-unsafe fn CreateTask_SearchForChildOrParent(
-    parentList: *mut RfuIncomingPlayerList,
-    childList: *mut RfuIncomingPlayerList,
+fn CreateTask_SearchForChildOrParent(
+    parentList: crate::global::Ref<RfuIncomingPlayerList>,
+    childList: crate::global::Ref<RfuIncomingPlayerList>,
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_SearchForChildOrParent), 0);
-    let data: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
-    *data = parentList;
-    *data.at(1) = childList;
+    let mut data: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
+    *data = crate::global::Loan::to(parentList);
+    *data.at(1) = crate::global::Loan::to(childList);
     task_set(taskId, 4, linkGroup as i16);
     taskId
 }
-pub(crate) unsafe fn Task_ListenForCompatiblePartners(taskId: u8) {
-    let list: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
+pub(crate) fn Task_ListenForCompatiblePartners(taskId: u8) {
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
     for i in 0..(RFU_CHILD_MAX as i32) {
         Rfu_GetCompatiblePlayerData(
-            &raw mut (*(*list)).players[i].rfu.data,
-            (*(*list)).players[i].rfu.name.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(&raw mut (*(*list)).players[i].rfu.data)
+            },
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((*(*list)).players[i].rfu.name.as_mut_ptr())
+            },
             i as u8,
         );
         if IsPartnerActivityAcceptable(
@@ -4417,28 +4914,34 @@ pub(crate) unsafe fn Task_ListenForCompatiblePartners(taskId: u8) {
         }
         for j in 0..i {
             if ArePlayersDifferent(
-                &raw mut (*(*list)).players[j].rfu,
-                &raw mut (*(*list)).players[i].rfu,
+                crate::global::cell(&raw mut (*(*list)).players[j].rfu),
+                crate::global::cell(&raw mut (*(*list)).players[i].rfu),
             ) == 0
             {
                 (*(*list)).players[i].rfu = *sUnionRoomPlayer_DummyRfu;
             }
         }
-        (*(*list)).players[i].set_active(ArePlayersDifferent(
-            &raw mut (*(*list)).players[i].rfu,
-            (&raw const *sUnionRoomPlayer_DummyRfu).cast_mut(),
-        ));
+        let different = ArePlayersDifferent(
+            crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+            crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
+                .link()
+                .r(),
+        );
+        (*(*list)).players[i].set_active(different);
     }
 }
-unsafe fn HasWonderCardOrNewsByLinkGroup(data: *mut RfuGameData, linkGroup: i16) -> u32 {
+fn HasWonderCardOrNewsByLinkGroup(
+    data: &crate::global::Global<RfuGameData>,
+    linkGroup: i16,
+) -> u32 {
     if linkGroup == LINK_GROUP_WONDER_CARD as i16 {
-        if (*data).compatibility.hasCard() == 0 {
+        if crate::gl!(data.compatibility.hasCard()) == 0 {
             return FALSE as u32;
         } else {
             return TRUE as u32;
         }
     } else if linkGroup == LINK_GROUP_WONDER_NEWS {
-        if (*data).compatibility.hasNews() == 0 {
+        if crate::gl!(data.compatibility.hasNews()) == 0 {
             return FALSE as u32;
         } else {
             return TRUE as u32;
@@ -4451,60 +4954,87 @@ unsafe fn HasWonderCardOrNewsByLinkGroup(data: *mut RfuGameData, linkGroup: i16)
         0
     }
 }
-pub(crate) unsafe fn Task_ListenForWonderDistributor(taskId: u8) {
-    let list: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
+pub(crate) fn Task_ListenForWonderDistributor(taskId: u8) {
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
     for i in 0..(RFU_CHILD_MAX as i32) {
         if Rfu_GetWonderDistributorPlayerData(
-            &raw mut (*(*list)).players[i].rfu.data,
-            (*(*list)).players[i].rfu.name.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(&raw mut (*(*list)).players[i].rfu.data)
+            },
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((*(*list)).players[i].rfu.name.as_mut_ptr())
+            },
             i as u8,
         ) != 0
         {
             HasWonderCardOrNewsByLinkGroup(
-                &raw mut (*(*list)).players[i].rfu.data,
+                crate::global::cell(&raw mut (*(*list)).players[i].rfu.data),
                 task_get(taskId, 2),
             );
         }
-        (*(*list)).players[i].set_active(ArePlayersDifferent(
-            &raw mut (*(*list)).players[i].rfu,
-            (&raw const *sUnionRoomPlayer_DummyRfu).cast_mut(),
-        ));
+        let different = ArePlayersDifferent(
+            crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+            crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
+                .link()
+                .r(),
+        );
+        (*(*list)).players[i].set_active(different);
     }
 }
-unsafe fn CreateTask_ListenForCompatiblePartners(
-    list: *mut RfuIncomingPlayerList,
+fn CreateTask_ListenForCompatiblePartners(
+    list: crate::global::Ref<RfuIncomingPlayerList>,
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_ListenForCompatiblePartners), 0);
-    let oldList: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
-    *oldList = list;
+    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
+    *oldList = crate::global::Loan::to(list);
     task_set(taskId, 2, linkGroup as i16);
     taskId
 }
-unsafe fn CreateTask_ListenForWonderDistributor(
-    list: *mut RfuIncomingPlayerList,
+fn CreateTask_ListenForWonderDistributor(
+    list: crate::global::Ref<RfuIncomingPlayerList>,
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_ListenForWonderDistributor), 0);
-    let oldList: *mut *mut RfuIncomingPlayerList = (*gTasks.as_ptr())[taskId].data.as_mut_ptr()
-        as *mut c_void
-        as *mut *mut RfuIncomingPlayerList;
-    *oldList = list;
+    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new(
+            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
+                as *mut *mut RfuIncomingPlayerList)
+                .cast(),
+        )
+    };
+    *oldList = crate::global::Loan::to(list);
     task_set(taskId, 2, linkGroup as i16);
     taskId
 }
-unsafe fn UR_PrintFieldMessage(src: *mut u8) -> u32 {
+fn UR_PrintFieldMessage(src: crate::global::Loan<'_, u8>) -> u32 {
     LoadMessageBoxAndBorderGfx();
     DrawDialogueFrame(0, TRUE);
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), src);
+    StringExpandPlaceholders(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        src.rom(),
+    );
     AddTextPrinterWithCustomSpeedForMessage(FALSE, 1);
     FALSE as u32
 }
-unsafe fn UR_RunTextPrinters() -> u32 {
+fn UR_RunTextPrinters() -> u32 {
     if RunTextPrintersAndIsPrinter0Active() == 0 {
         return TRUE as u32;
     } else {
@@ -4515,12 +5045,18 @@ unsafe fn UR_RunTextPrinters() -> u32 {
         0
     }
 }
-unsafe fn PrintOnTextbox(textState: *mut u8, str: *mut u8) -> u8 {
+fn PrintOnTextbox(
+    mut textState: crate::global::Loan<'_, u8>,
+    str: crate::global::Loan<'_, u8>,
+) -> u8 {
     match *textState {
         0 => {
             LoadMessageBoxAndBorderGfx();
             DrawDialogueFrame(0, TRUE);
-            StringExpandPlaceholders(gStringVar4.as_mut_ptr(), str);
+            StringExpandPlaceholders(
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                str.rom(),
+            );
             AddTextPrinterForMessage_2(TRUE);
             *textState += 1;
         }
@@ -4532,7 +5068,7 @@ unsafe fn PrintOnTextbox(textState: *mut u8, str: *mut u8) -> u8 {
     }
     FALSE
 }
-unsafe fn UnionRoomHandleYesNo(state: *mut u8, noDraw: u32) -> i8 {
+fn UnionRoomHandleYesNo(mut state: crate::global::Loan<'_, u8>, noDraw: u32) -> i8 {
     let mut input: i8 = 0;
     match *state {
         0 => {
@@ -4558,14 +5094,14 @@ unsafe fn UnionRoomHandleYesNo(state: *mut u8, noDraw: u32) -> i8 {
     }
     MENU_NOTHING_CHOSEN
 }
-unsafe fn CreateTradeBoardWindow(template: *mut WindowTemplate) -> u8 {
-    let windowId: u8 = AddWindow(template) as u8;
+fn CreateTradeBoardWindow(template: &crate::global::Global<WindowTemplate>) -> u8 {
+    let windowId: u8 = AddWindow(&template.get()) as u8;
     DrawStdWindowFrame(windowId, FALSE);
     FillWindowPixelBuffer(windowId, 255);
     PrintUnionRoomText(
         windowId,
         FONT_NORMAL,
-        sText_NameWantedOfferLv.as_ptr().cast_mut(),
+        crate::global::Link::first(&sText_NameWantedOfferLv),
         8,
         1,
         UR_COLOR_TRADE_BOARD_OTHER,
@@ -4574,23 +5110,23 @@ unsafe fn CreateTradeBoardWindow(template: *mut WindowTemplate) -> u8 {
     PutWindowTilemap(windowId);
     windowId
 }
-unsafe fn DeleteTradeBoardWindow(windowId: u8) {
+fn DeleteTradeBoardWindow(windowId: u8) {
     RemoveWindow(windowId);
 }
-unsafe fn ListMenuHandler_AllItemsAvailable(
-    state: *mut u8,
-    windowId: *mut u8,
-    listMenuId: *mut u8,
-    winTemplate: *mut WindowTemplate,
-    menuTemplate: *mut ListMenuTemplate,
+fn ListMenuHandler_AllItemsAvailable(
+    mut state: crate::global::Loan<'_, u8>,
+    mut windowId: crate::global::Loan<'_, u8>,
+    mut listMenuId: crate::global::Loan<'_, u8>,
+    winTemplate: &crate::global::Global<WindowTemplate>,
+    menuTemplate: &crate::global::Global<ListMenuTemplate>,
 ) -> i32 {
     let mut maxWidth: i32 = 0;
     let mut input: i32 = 0;
     let mut winTemplateCopy: WindowTemplate = zeroed();
     match *state {
         0 => {
-            winTemplateCopy = *winTemplate;
-            maxWidth = Intl_GetListMenuWidth(menuTemplate);
+            winTemplateCopy = winTemplate.get();
+            maxWidth = Intl_GetListMenuWidth(crate::global::Loan::to(menuTemplate));
             if winTemplateCopy.width as i32 > maxWidth {
                 winTemplateCopy.width = maxWidth as u8;
             }
@@ -4603,24 +5139,32 @@ unsafe fn ListMenuHandler_AllItemsAvailable(
                     0
                 }) as u8;
             }
-            *windowId = AddWindow(&raw mut winTemplateCopy) as u8;
+            *windowId = AddWindow(&winTemplateCopy) as u8;
             DrawStdWindowFrame(*windowId, FALSE);
-            crate::gl!(gMultiuseListMenuTemplate = *menuTemplate);
+            crate::gl!(gMultiuseListMenuTemplate = menuTemplate.get());
             crate::gl!(gMultiuseListMenuTemplate.windowId = *windowId);
-            *listMenuId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 0);
+            *listMenuId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 0);
             CopyWindowToVram(*windowId, COPYWIN_MAP);
             *state += 1;
         }
         1 => {
             input = ListMenu_ProcessInput(*listMenuId);
             if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-                DestroyListMenuTask(*listMenuId, null_mut(), null_mut());
+                DestroyListMenuTask(
+                    *listMenuId,
+                    crate::global::Link::NULL,
+                    crate::global::Link::NULL,
+                );
                 ClearStdWindowAndFrame(*windowId, TRUE);
                 RemoveWindow(*windowId);
                 *state = 0;
                 return input;
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                DestroyListMenuTask(*listMenuId, null_mut(), null_mut());
+                DestroyListMenuTask(
+                    *listMenuId,
+                    crate::global::Link::NULL,
+                    crate::global::Link::NULL,
+                );
                 ClearStdWindowAndFrame(*windowId, TRUE);
                 RemoveWindow(*windowId);
                 *state = 0;
@@ -4631,26 +5175,29 @@ unsafe fn ListMenuHandler_AllItemsAvailable(
     }
     LIST_NOTHING_CHOSEN
 }
-unsafe fn TradeBoardMenuHandler(
-    state: *mut u8,
-    mainWindowId: *mut u8,
-    listMenuId: *mut u8,
-    headerWindowId: *mut u8,
-    winTemplate: *mut WindowTemplate,
-    menuTemplate: *mut ListMenuTemplate,
-    list: *mut RfuPlayerList,
+fn TradeBoardMenuHandler(
+    mut state: crate::global::Loan<'_, u8>,
+    mut mainWindowId: crate::global::Loan<'_, u8>,
+    mut listMenuId: crate::global::Loan<'_, u8>,
+    mut headerWindowId: crate::global::Loan<'_, u8>,
+    winTemplate: &crate::global::Global<WindowTemplate>,
+    menuTemplate: &crate::global::Global<ListMenuTemplate>,
+    list: &crate::global::Global<RfuPlayerList>,
 ) -> i32 {
     let mut input: i32 = 0;
     let mut idx: i32 = 0;
     match *state {
         0 => {
-            *headerWindowId =
-                CreateTradeBoardWindow((&raw const *sWindowTemplate_TradingBoardHeader).cast_mut());
-            *mainWindowId = AddWindow(winTemplate) as u8;
+            *headerWindowId = CreateTradeBoardWindow(
+                crate::global::Rom::of(&*sWindowTemplate_TradingBoardHeader)
+                    .link()
+                    .r(),
+            );
+            *mainWindowId = AddWindow(&winTemplate.get()) as u8;
             DrawStdWindowFrame(*mainWindowId, FALSE);
-            crate::gl!(gMultiuseListMenuTemplate = *menuTemplate);
+            crate::gl!(gMultiuseListMenuTemplate = menuTemplate.get());
             crate::gl!(gMultiuseListMenuTemplate.windowId = *mainWindowId);
-            *listMenuId = ListMenuInit(crate::gl!(&raw gMultiuseListMenuTemplate), 0, 1);
+            *listMenuId = ListMenuInit(crate::gl!(&gMultiuseListMenuTemplate), 0, 1);
             *state += 1;
         }
         1 => {
@@ -4661,15 +5208,26 @@ unsafe fn TradeBoardMenuHandler(
             input = ListMenu_ProcessInput(*listMenuId);
             if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
                 if input == 8 || crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                    DestroyListMenuTask(*listMenuId, null_mut(), null_mut());
+                    DestroyListMenuTask(
+                        *listMenuId,
+                        crate::global::Link::NULL,
+                        crate::global::Link::NULL,
+                    );
                     RemoveWindow(*mainWindowId);
                     DeleteTradeBoardWindow(*headerWindowId);
                     *state = 0;
                     return LIST_CANCEL;
                 } else {
-                    idx = GetIndexOfNthTradeBoardOffer((*list).players.as_mut_ptr(), input);
+                    idx = GetIndexOfNthTradeBoardOffer(
+                        crate::global::Loan::to(crate::gl!(&list.players[0])),
+                        input,
+                    );
                     if idx >= 0 {
-                        DestroyListMenuTask(*listMenuId, null_mut(), null_mut());
+                        DestroyListMenuTask(
+                            *listMenuId,
+                            crate::global::Link::NULL,
+                            crate::global::Link::NULL,
+                        );
                         RemoveWindow(*mainWindowId);
                         DeleteTradeBoardWindow(*headerWindowId);
                         *state = 0;
@@ -4684,16 +5242,23 @@ unsafe fn TradeBoardMenuHandler(
     }
     LIST_NOTHING_CHOSEN
 }
-unsafe fn UR_ClearBg0() {
+fn UR_ClearBg0() {
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 32, 0);
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn JoinGroup_EnableScriptContexts() {
+fn JoinGroup_EnableScriptContexts() {
     ScriptContext_Enable();
 }
-unsafe fn PrintUnionRoomText(windowId: u8, fontId: u8, str: *mut u8, x: u8, y: u8, colorIdx: u8) {
+fn PrintUnionRoomText(
+    windowId: u8,
+    fontId: u8,
+    str: crate::global::Link<u8>,
+    x: u8,
+    y: u8,
+    colorIdx: u8,
+) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
-    printerTemplate.currentChar = str;
+    printerTemplate.currentChar = str.rom();
     printerTemplate.windowId = windowId;
     printerTemplate.fontId = fontId;
     printerTemplate.x = x;
@@ -4701,10 +5266,8 @@ unsafe fn PrintUnionRoomText(windowId: u8, fontId: u8, str: *mut u8, x: u8, y: u
     printerTemplate.currentX = x;
     printerTemplate.currentY = y;
     printerTemplate.set_unk(0);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_useAlternateDownArrow(FALSE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_useAlternateDownArrow(FALSE);
     match colorIdx {
         UR_COLOR_DEFAULT => {
             printerTemplate.letterSpacing = 0;
@@ -4757,9 +5320,9 @@ unsafe fn PrintUnionRoomText(windowId: u8, fontId: u8, str: *mut u8, x: u8, y: u
         }
         _ => {}
     }
-    AddTextPrinter(&raw mut printerTemplate, TEXT_SKIP_DRAW, None);
+    AddTextPrinter(&printerTemplate, TEXT_SKIP_DRAW, None);
 }
-unsafe fn ClearRfuPlayerList(players: *mut RfuPlayer, count: u8) {
+fn ClearRfuPlayerList(players: crate::global::Loan<'_, RfuPlayer>, count: u8) {
     for i in 0..(count as i32) {
         (*players.at(i)).rfu = *sUnionRoomPlayer_DummyRfu;
         (*players.at(i)).timeoutCounter = 255;
@@ -4768,56 +5331,64 @@ unsafe fn ClearRfuPlayerList(players: *mut RfuPlayer, count: u8) {
         (*players.at(i)).newPlayerCountdown = 0;
     }
 }
-unsafe fn ClearIncomingPlayerList(list: *mut RfuIncomingPlayerList, count: u8) {
+fn ClearIncomingPlayerList(list: &crate::global::Global<RfuIncomingPlayerList>, count: u8) {
     for i in 0..(RFU_CHILD_MAX as i32) {
-        (*list).players[i].rfu = *sUnionRoomPlayer_DummyRfu;
-        (*list).players[i].set_active(FALSE);
+        crate::gl!(list.players[i].rfu = *sUnionRoomPlayer_DummyRfu);
+        crate::gl!(list.players[i].set_active(FALSE));
     }
 }
-unsafe fn ArePlayersDifferent(player1: *mut RfuPlayerData, player2: *mut RfuPlayerData) -> u8 {
+fn ArePlayersDifferent(
+    player1: &crate::global::Global<RfuPlayerData>,
+    player2: &crate::global::Global<RfuPlayerData>,
+) -> u8 {
     for i in 0..2i32 {
-        if (*player1).data.compatibility.playerTrainerId[i]
-            != (*player2).data.compatibility.playerTrainerId[i]
+        if crate::gl!(player1.data.compatibility.playerTrainerId[i])
+            != crate::gl!(player2.data.compatibility.playerTrainerId[i])
         {
             return TRUE;
         }
     }
     for i in 0..8i32 {
-        if (*player1).name[i] != (*player2).name[i] {
+        if crate::gl!(player1.name[i]) != crate::gl!(player2.name[i]) {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn ArePlayerDataDifferent(player1: *mut RfuPlayerData, player2: *mut RfuPlayerData) -> u32 {
-    if (*player1).data.activity() != (*player2).data.activity() {
+fn ArePlayerDataDifferent(
+    player1: &crate::global::Global<RfuPlayerData>,
+    player2: &crate::global::Global<RfuPlayerData>,
+) -> u32 {
+    if crate::gl!(player1.data.activity()) != crate::gl!(player2.data.activity()) {
         return TRUE as u32;
     }
-    if (*player1).data.startedActivity() != (*player2).data.startedActivity() {
+    if crate::gl!(player1.data.startedActivity()) != crate::gl!(player2.data.startedActivity()) {
         return TRUE as u32;
     }
     for i in 0..(RFU_CHILD_MAX as i32) {
-        if (*player1).data.partnerInfo[i] != (*player2).data.partnerInfo[i] {
+        if crate::gl!(player1.data.partnerInfo[i]) != crate::gl!(player2.data.partnerInfo[i]) {
             return TRUE as u32;
         }
     }
-    if (*player1).data.tradeSpecies() != (*player2).data.tradeSpecies() {
+    if crate::gl!(player1.data.tradeSpecies()) != crate::gl!(player2.data.tradeSpecies()) {
         return TRUE as u32;
     }
-    if (*player1).data.tradeType() != (*player2).data.tradeType() {
+    if crate::gl!(player1.data.tradeType()) != crate::gl!(player2.data.tradeType()) {
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn GetNewIncomingPlayerId(
-    player: *mut RfuPlayer,
-    incomingPlayer: *mut RfuIncomingPlayer,
+fn GetNewIncomingPlayerId(
+    player: &crate::global::Global<RfuPlayer>,
+    incomingPlayer: crate::global::Loan<'_, RfuIncomingPlayer>,
 ) -> u32 {
     let mut result: u8 = 0xFF;
     for i in 0..(RFU_CHILD_MAX as i32) {
         if (*incomingPlayer.at(i)).active() != 0
-            && ArePlayersDifferent(&raw mut (*player).rfu, &raw mut (*incomingPlayer.at(i)).rfu)
-                == 0
+            && ArePlayersDifferent(
+                crate::gl!(&player.rfu),
+                crate::gl!(&(incomingPlayer.at(i).r()).rfu),
+            ) == 0
         {
             result = i as u8;
             (*incomingPlayer.at(i)).set_active(FALSE);
@@ -4825,125 +5396,151 @@ unsafe fn GetNewIncomingPlayerId(
     }
     result as u32
 }
-unsafe fn TryAddIncomingPlayerToList(
-    players: *mut RfuPlayer,
-    incomingPlayer: *mut RfuIncomingPlayer,
+fn TryAddIncomingPlayerToList(
+    players: crate::global::Loan<'_, RfuPlayer>,
+    incomingPlayer: &crate::global::Global<RfuIncomingPlayer>,
     max: u8,
 ) -> u8 {
-    if (*incomingPlayer).active() != 0 {
+    if crate::gl!(incomingPlayer.active()) != 0 {
         for i in 0..(max as i32) {
             if (*players.at(i)).groupScheduledAnim() == UNION_ROOM_SPAWN_NONE {
-                (*players.at(i)).rfu = (*incomingPlayer).rfu;
+                (*players.at(i)).rfu = crate::gl!(incomingPlayer.rfu);
                 (*players.at(i)).timeoutCounter = 0;
                 (*players.at(i)).set_groupScheduledAnim(UNION_ROOM_SPAWN_IN);
                 (*players.at(i)).newPlayerCountdown = 64;
-                (*incomingPlayer).set_active(FALSE);
+                crate::gl!(incomingPlayer.set_active(FALSE));
                 return i as u8;
             }
         }
     }
     0xFF
 }
-unsafe fn PrintGroupMemberOnWindow(
+fn PrintGroupMemberOnWindow(
     windowId: u8,
     mut x: u8,
     y: u8,
-    player: *mut RfuPlayer,
+    player: &crate::global::Global<RfuPlayer>,
     colorIdx: u8,
     id: u8,
 ) {
     let mut activity: u8 = 0;
     let mut trainerId: CArray<u8, 6> = zeroed();
     ConvertIntToDecimalStringN(
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         id as i32 + 1,
         STR_CONV_MODE_LEADING_ZEROS,
         2,
     );
-    StringAppend(gStringVar4.as_mut_ptr(), sText_Colon.as_ptr().cast_mut());
+    StringAppend(
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::first(&sText_Colon),
+    );
     PrintUnionRoomText(
         windowId,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         x,
         y,
         UR_COLOR_DEFAULT,
     );
     x += 18;
-    activity = (*player).rfu.data.activity();
-    if (*player).groupScheduledAnim() == UNION_ROOM_SPAWN_IN
+    activity = crate::gl!(player.rfu.data.activity());
+    if crate::gl!(player.groupScheduledAnim()) == UNION_ROOM_SPAWN_IN
         && activity as i32 & IN_UNION_ROOM as i32 == 0
     {
-        CopyAndTranslatePlayerName(gStringVar4.as_mut_ptr(), player);
+        CopyAndTranslatePlayerName(crate::global::Loan::to(crate::gl!(&gStringVar4[0])), player);
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             x,
             y,
             colorIdx,
         );
         ConvertIntToDecimalStringN(
-            trainerId.as_mut_ptr(),
-            (*player).rfu.data.compatibility.playerTrainerId[0] as i32
-                | ((*player).rfu.data.compatibility.playerTrainerId[1] as i32) << 8,
+            crate::global::Loan::items(&mut trainerId),
+            crate::gl!(player.rfu.data.compatibility.playerTrainerId[0]) as i32
+                | (crate::gl!(player.rfu.data.compatibility.playerTrainerId[1]) as i32) << 8,
             STR_CONV_MODE_LEADING_ZEROS,
             5,
         );
-        StringCopy(gStringVar4.as_mut_ptr(), sText_ID.as_ptr().cast_mut());
-        StringAppend(gStringVar4.as_mut_ptr(), trainerId.as_mut_ptr());
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Rom::first(&sText_ID),
+        );
+        StringAppend(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Loan::items(&mut trainerId).rom(),
+        );
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
-            GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x88) as u8,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            GetStringRightAlignXOffset(
+                FONT_NORMAL as i32,
+                crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+                0x88,
+            ) as u8,
             y,
             colorIdx,
         );
     }
 }
-unsafe fn PrintGroupCandidateOnWindow(
+fn PrintGroupCandidateOnWindow(
     windowId: u8,
     x: u8,
     y: u8,
-    player: *mut RfuPlayer,
+    player: &crate::global::Global<RfuPlayer>,
     colorIdx: u8,
     id: u8,
 ) {
     let mut trainerId: CArray<u8, 6> = zeroed();
-    if (*player).groupScheduledAnim() == UNION_ROOM_SPAWN_IN {
-        CopyAndTranslatePlayerName(gStringVar4.as_mut_ptr(), player);
+    if crate::gl!(player.groupScheduledAnim()) == UNION_ROOM_SPAWN_IN {
+        CopyAndTranslatePlayerName(crate::global::Loan::to(crate::gl!(&gStringVar4[0])), player);
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             x,
             y,
             colorIdx,
         );
         ConvertIntToDecimalStringN(
-            trainerId.as_mut_ptr(),
-            (*player).rfu.data.compatibility.playerTrainerId[0] as i32
-                | ((*player).rfu.data.compatibility.playerTrainerId[1] as i32) << 8,
+            crate::global::Loan::items(&mut trainerId),
+            crate::gl!(player.rfu.data.compatibility.playerTrainerId[0]) as i32
+                | (crate::gl!(player.rfu.data.compatibility.playerTrainerId[1]) as i32) << 8,
             STR_CONV_MODE_LEADING_ZEROS,
             5,
         );
-        StringCopy(gStringVar4.as_mut_ptr(), sText_ID.as_ptr().cast_mut());
-        StringAppend(gStringVar4.as_mut_ptr(), trainerId.as_mut_ptr());
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Rom::first(&sText_ID),
+        );
+        StringAppend(
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Loan::items(&mut trainerId).rom(),
+        );
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
-            GetStringRightAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0x68) as u8,
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            GetStringRightAlignXOffset(
+                FONT_NORMAL as i32,
+                crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+                0x68,
+            ) as u8,
             y,
             colorIdx,
         );
     }
 }
-unsafe fn IsPlayerFacingTradingBoard() -> u32 {
+fn IsPlayerFacingTradingBoard() -> u32 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     if x != 9 {
         return FALSE as u32;
     }
@@ -4977,46 +5574,36 @@ fn GetResponseIdx_InviteToURoomActivity(activity: i32) -> u32 {
         0
     }
 }
-unsafe fn ConvPartnerUnameAndGetWhetherMetAlready(player: *mut RfuPlayer) -> u32 {
+fn ConvPartnerUnameAndGetWhetherMetAlready(player: &crate::global::Global<RfuPlayer>) -> u32 {
     let mut name: CArray<u8, 30> = zeroed();
-    CopyAndTranslatePlayerName(name.as_mut_ptr(), player);
+    CopyAndTranslatePlayerName(crate::global::Loan::items(&mut name), player);
     PlayerHasMetTrainerBefore(
-        ReadAsU16(
-            (*player)
-                .rfu
-                .data
-                .compatibility
-                .playerTrainerId
-                .as_mut_ptr(),
-        ),
-        name.as_mut_ptr(),
+        ReadAsU16(crate::global::Loan::to(crate::gl!(
+            &player.rfu.data.compatibility.playerTrainerId[0]
+        ))),
+        crate::global::Loan::items(&mut name),
     )
 }
-unsafe fn UnionRoomGetPlayerInteractionResponse(
-    list: *mut RfuPlayerList,
+fn UnionRoomGetPlayerInteractionResponse(
+    list: &crate::global::Global<RfuPlayerList>,
     overrideGender: u8,
     playerIdx: u8,
     mut playerGender: u32,
 ) -> i32 {
     let mut metBefore: u32 = 0;
-    let player: *mut RfuPlayer = &raw mut (*list).players[playerIdx];
-    if (*player).rfu.data.startedActivity() == 0 && overrideGender == 0 {
-        CopyAndTranslatePlayerName(gStringVar1.as_mut_ptr(), player);
+    let player: &crate::global::Global<RfuPlayer> = crate::gl!(&list.players[playerIdx]);
+    if crate::gl!(player.rfu.data.startedActivity()) == 0 && overrideGender == 0 {
+        CopyAndTranslatePlayerName(crate::global::Loan::to(crate::gl!(&gStringVar1[0])), player);
         metBefore = PlayerHasMetTrainerBefore(
-            ReadAsU16(
-                (*player)
-                    .rfu
-                    .data
-                    .compatibility
-                    .playerTrainerId
-                    .as_mut_ptr(),
-            ),
-            gStringVar1.as_mut_ptr(),
+            ReadAsU16(crate::global::Loan::to(crate::gl!(
+                &player.rfu.data.compatibility.playerTrainerId[0]
+            ))),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         );
-        if (*player).rfu.data.activity() == 69 {
+        if crate::gl!(player.rfu.data.activity()) == 69 {
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                sJoinChatTexts[metBefore][playerGender],
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                sJoinChatTexts[metBefore][playerGender].rom(),
             );
             return 2;
         } else {
@@ -5024,42 +5611,42 @@ unsafe fn UnionRoomGetPlayerInteractionResponse(
             return 1;
         }
     } else {
-        CopyAndTranslatePlayerName(gStringVar1.as_mut_ptr(), player);
+        CopyAndTranslatePlayerName(crate::global::Loan::to(crate::gl!(&gStringVar1[0])), player);
         if overrideGender != 0 {
-            playerGender = ((*player).rfu.data.compatibility.playerTrainerId
-                [overrideGender as i32 + 1]
-                >> 3) as u32
+            playerGender = (crate::gl!(
+                player.rfu.data.compatibility.playerTrainerId[overrideGender as i32 + 1]
+            ) >> 3) as u32
                 & 1;
         }
-        match (*player).rfu.data.activity() as i32 & 0x3F {
+        match crate::gl!(player.rfu.data.activity()) as i32 & 0x3F {
             1 => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    sBattleReactionTexts[playerGender][Random() % 4],
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    sBattleReactionTexts[playerGender][Random() % 4].rom(),
                 );
             }
             4 => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    sTradeReactionTexts[playerGender][Random() as i32 % 2],
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    sTradeReactionTexts[playerGender][Random() as i32 % 2].rom(),
                 );
             }
             5 => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    sChatReactionTexts[playerGender][Random() % 4],
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    sChatReactionTexts[playerGender][Random() % 4].rom(),
                 );
             }
             8 => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    sTrainerCardReactionTexts[playerGender][Random() % 2],
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    sTrainerCardReactionTexts[playerGender][Random() % 2].rom(),
                 );
             }
             _ => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    sText_TrainerAppearsBusy.as_ptr().cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Rom::first(&sText_TrainerAppearsBusy),
                 );
             }
         }
@@ -5071,23 +5658,23 @@ unsafe fn UnionRoomGetPlayerInteractionResponse(
     }
 }
 pub(crate) fn ItemPrintFunc_EmptyList(windowId: u8, itemId: u32, y: u8) {}
-unsafe fn TradeBoardPrintItemInfo(
+fn TradeBoardPrintItemInfo(
     windowId: u8,
     y: u8,
-    data: *mut RfuGameData,
-    playerName: *mut u8,
+    data: &crate::global::Global<RfuGameData>,
+    playerName: crate::global::Link<u8>,
     colorIdx: u8,
 ) {
     let mut levelStr: CArray<u8, 4> = zeroed();
-    let species: u16 = (*data).tradeSpecies();
-    let r#type: u8 = (*data).tradeType() as u8;
-    let level: u8 = (*data).tradeLevel();
+    let species: u16 = crate::gl!(data.tradeSpecies());
+    let r#type: u8 = crate::gl!(data.tradeType()) as u8;
+    let level: u8 = crate::gl!(data.tradeLevel());
     PrintUnionRoomText(windowId, FONT_NORMAL, playerName, 8, y, colorIdx);
     if species == SPECIES_EGG as u16 {
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            sText_EggTrade.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_EggTrade),
             68,
             y,
             colorIdx,
@@ -5097,16 +5684,17 @@ unsafe fn TradeBoardPrintItemInfo(
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[species]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[species],
+            ),
             118,
             y,
             colorIdx,
         );
         ConvertIntToDecimalStringN(
-            levelStr.as_mut_ptr(),
+            crate::global::Loan::items(&mut levelStr),
             level as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             3,
@@ -5114,47 +5702,60 @@ unsafe fn TradeBoardPrintItemInfo(
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            levelStr.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(levelStr.as_mut_ptr())
+            },
             198,
             y,
             colorIdx,
         );
     }
 }
-pub(crate) unsafe fn TradeBoardListMenuItemPrintFunc(windowId: u8, itemId: u32, y: u8) {
-    let leader: *mut WirelessLink_Leader = crate::gl!(sWirelessLinkMain.leader);
-    let mut gameData: *mut RfuGameData = null_mut();
+pub(crate) fn TradeBoardListMenuItemPrintFunc(windowId: u8, itemId: u32, y: u8) {
+    let leader: &crate::global::Global<WirelessLink_Leader> =
+        crate::gl!(sWirelessLinkMain.leader).r();
+    let mut gameData: &crate::global::Global<RfuGameData> = crate::global::nothing();
     let mut j: i32 = 0;
     let mut playerName: CArray<u8, 9> = zeroed();
     if itemId == LIST_HEADER as u32 && y == (*sTradeBoardListMenuTemplate).upText_Y() {
-        gameData = GetHostRfuGameData();
-        if (*gameData).tradeSpecies() != SPECIES_NONE {
+        gameData = GetHostRfuGameData().r();
+        if crate::gl!(gameData.tradeSpecies()) != SPECIES_NONE {
             TradeBoardPrintItemInfo(
                 windowId,
                 y,
                 gameData,
-                (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
                 UR_COLOR_TRADE_BOARD_SELF,
             );
         }
     } else {
         j = 0;
         for i in 0..MAX_UNION_ROOM_LEADERS {
-            if (*(*leader).playerList).players[i].groupScheduledAnim() == UNION_ROOM_SPAWN_IN
-                && (*(*leader).playerList).players[i].rfu.data.tradeSpecies() != SPECIES_NONE
+            if crate::gl!((crate::gl!(leader.playerList).r()).players[i].groupScheduledAnim())
+                == UNION_ROOM_SPAWN_IN
+                && crate::gl!(
+                    (crate::gl!(leader.playerList).r()).players[i]
+                        .rfu
+                        .data
+                        .tradeSpecies()
+                ) != SPECIES_NONE
             {
                 j += 1;
             }
             if j as u32 == itemId + 1 {
                 CopyAndTranslatePlayerName(
-                    playerName.as_mut_ptr(),
-                    &raw mut (*(*leader).playerList).players[i],
+                    crate::global::Loan::items(&mut playerName),
+                    crate::gl!(&(crate::gl!(leader.playerList).r()).players[i]),
                 );
                 TradeBoardPrintItemInfo(
                     windowId,
                     y,
-                    &raw mut (*(*leader).playerList).players[i].rfu.data,
-                    playerName.as_mut_ptr(),
+                    crate::gl!(&(crate::gl!(leader.playerList).r()).players[i].rfu.data),
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(playerName.as_mut_ptr())
+                    },
                     UR_COLOR_TRADE_BOARD_OTHER,
                 );
                 break;
@@ -5162,7 +5763,7 @@ pub(crate) unsafe fn TradeBoardListMenuItemPrintFunc(windowId: u8, itemId: u32, 
         }
     }
 }
-unsafe fn GetIndexOfNthTradeBoardOffer(players: *mut RfuPlayer, n: i32) -> i32 {
+fn GetIndexOfNthTradeBoardOffer(players: crate::global::Loan<'_, RfuPlayer>, n: i32) -> i32 {
     let mut j: i32 = 0;
     for i in 0..MAX_UNION_ROOM_LEADERS {
         if (*players.at(i)).groupScheduledAnim() == UNION_ROOM_SPAWN_IN
@@ -5176,15 +5777,15 @@ unsafe fn GetIndexOfNthTradeBoardOffer(players: *mut RfuPlayer, n: i32) -> i32 {
     }
     -1
 }
-unsafe fn GetUnionRoomPlayerGender(playerIdx: i32, list: *mut RfuPlayerList) -> i32 {
-    (*list).players[playerIdx].rfu.data.playerGender() as i32
+fn GetUnionRoomPlayerGender(playerIdx: i32, list: &crate::global::Global<RfuPlayerList>) -> i32 {
+    crate::gl!(list.players[playerIdx].rfu.data.playerGender()) as i32
 }
-unsafe fn IsRequestedTradeInPlayerParty(r#type: u32, mut species: u32) -> i32 {
+fn IsRequestedTradeInPlayerParty(r#type: u32, mut species: u32) -> i32 {
     let mut i: i32 = 0;
     if species == SPECIES_EGG {
         i = 0;
         while i < gPlayerPartyCount.get() as i32 {
-            species = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
+            species = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
             if species == SPECIES_EGG {
                 return UR_TRADE_MATCH;
             }
@@ -5194,13 +5795,14 @@ unsafe fn IsRequestedTradeInPlayerParty(r#type: u32, mut species: u32) -> i32 {
     } else {
         i = 0;
         while i < gPlayerPartyCount.get() as i32 {
-            species = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
-            if (*(&raw const crate::data::pokemon::gSpeciesInfo).cast::<CArray<SpeciesInfo, 0>>())
+            species = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG);
+            if (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
                 [species]
                 .types[0] as u32
                 == r#type
-                || (*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
+                || (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                    &crate::data::pokemon::gSpeciesInfo,
+                ))[species]
                     .types[1] as u32
                     == r#type
             {
@@ -5215,24 +5817,24 @@ unsafe fn IsRequestedTradeInPlayerParty(r#type: u32, mut species: u32) -> i32 {
         0
     }
 }
-unsafe fn GetURoomActivityRejectMsg(dst: *mut u8, acitivty: i32, playerGender: u32) {
+fn GetURoomActivityRejectMsg(dst: crate::global::Loan<'_, u8>, acitivty: i32, playerGender: u32) {
     match acitivty {
         65 => {
-            StringExpandPlaceholders(dst, sBattleDeclinedTexts[playerGender]);
+            StringExpandPlaceholders(dst, sBattleDeclinedTexts[playerGender].rom());
         }
         69 => {
-            StringExpandPlaceholders(dst, sChatDeclinedTexts[playerGender]);
+            StringExpandPlaceholders(dst, sChatDeclinedTexts[playerGender].rom());
         }
         68 => {
-            StringExpandPlaceholders(dst, sText_TradeOfferRejected.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_TradeOfferRejected));
         }
         72 => {
-            StringExpandPlaceholders(dst, sShowTrainerCardDeclinedTexts[playerGender]);
+            StringExpandPlaceholders(dst, sShowTrainerCardDeclinedTexts[playerGender].rom());
         }
         _ => {}
     }
 }
-unsafe fn GetURoomActivityStartMsg(dst: *mut u8, acitivty: u8) {
+fn GetURoomActivityStartMsg(dst: crate::global::Loan<'_, u8>, acitivty: u8) {
     let mpId: u8 = GetMultiplayerId();
     let gender: u8 = {
         let gl_i4 = mpId as i32 ^ 1;
@@ -5240,68 +5842,66 @@ unsafe fn GetURoomActivityStartMsg(dst: *mut u8, acitivty: u8) {
     };
     match acitivty {
         65 => {
-            StringCopy(dst, sStartActivityTexts[mpId][gender][0]);
+            StringCopy(dst, sStartActivityTexts[mpId][gender][0].rom());
         }
         68 => {
-            StringCopy(dst, sStartActivityTexts[mpId][gender][2]);
+            StringCopy(dst, sStartActivityTexts[mpId][gender][2].rom());
         }
         69 => {
-            StringCopy(dst, sStartActivityTexts[mpId][gender][1]);
+            StringCopy(dst, sStartActivityTexts[mpId][gender][1].rom());
         }
         _ => {}
     }
 }
-unsafe fn GetChatLeaderActionRequestMessage(
-    dst: *mut u8,
+fn GetChatLeaderActionRequestMessage(
+    dst: crate::global::Link<u8>,
     gender: u32,
-    activityData: *mut u16,
-    uroom: *mut WirelessLink_URoom,
+    activityData: crate::global::Loan<'_, u16>,
+    uroom: crate::global::Ref<WirelessLink_URoom>,
 ) -> i32 {
     let mut result: i32 = 0;
     let mut species: u16 = SPECIES_NONE;
     let mut i: i32 = 0;
     match *activityData {
         65 => {
-            StringExpandPlaceholders(dst, sText_BattleChallenge.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_BattleChallenge));
             result = 1;
         }
         69 => {
-            StringExpandPlaceholders(dst, sText_ChatInvitation.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_ChatInvitation));
             result = 1;
         }
         68 => {
             ConvertIntToDecimalStringN(
-                (*uroom).activityRequestStrbufs[0].as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&uroom.activityRequestStrbufs[0][0])),
                 crate::gl!(sUnionRoomTrade.playerLevel) as i32,
                 STR_CONV_MODE_LEFT_ALIGN,
                 3,
             );
             StringCopy(
-                (*uroom).activityRequestStrbufs[1].as_mut_ptr(),
-                (*(&raw const crate::data::data_tables::gSpeciesNames)
-                    .cast::<CArray<CArray<u8, 11>, 0>>())
-                    [crate::gl!(sUnionRoomTrade.playerSpecies)]
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&uroom.activityRequestStrbufs[1][0])),
+                crate::global::Rom::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                        &crate::data::data_tables::gSpeciesNames,
+                    ))[crate::gl!(sUnionRoomTrade.playerSpecies)],
+                ),
             );
             i = 0;
             while i < RFU_CHILD_MAX as i32 {
-                if (*crate::gl!(gRfuLinkStatus)).partner[i].serialNo == RFU_SERIAL_GAME {
+                if crate::gl!((gRfuLinkStatus.r()).partner[i].serialNo) == RFU_SERIAL_GAME {
                     ConvertIntToDecimalStringN(
-                        (*uroom).activityRequestStrbufs[2].as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&uroom.activityRequestStrbufs[2][0])),
                         *activityData.at(2) as i32,
                         STR_CONV_MODE_LEFT_ALIGN,
                         3,
                     );
                     StringCopy(
-                        (*uroom).activityRequestStrbufs[3].as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<
-                            CArray<u8, 11>,
-                            0,
-                        >>(
-                        ))[*activityData.at(1)]
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&uroom.activityRequestStrbufs[3][0])),
+                        crate::global::Rom::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                                &crate::data::data_tables::gSpeciesNames,
+                            ))[*activityData.at(1)],
+                        ),
                     );
                     species = *activityData.at(1);
                     break;
@@ -5309,61 +5909,62 @@ unsafe fn GetChatLeaderActionRequestMessage(
                 i += 1;
             }
             if species == SPECIES_EGG as u16 {
-                StringCopy(dst, sText_OfferToTradeEgg.as_ptr().cast_mut());
+                StringCopy(dst, crate::global::Rom::first(&sText_OfferToTradeEgg));
             } else {
                 for i in 0..(RFU_CHILD_MAX as i32) {
                     DynamicPlaceholderTextUtil_SetPlaceholderPtr(
                         i as u8,
-                        (*uroom).activityRequestStrbufs[i].as_mut_ptr(),
+                        crate::global::View::of_cell(crate::gl!(
+                            &uroom.activityRequestStrbufs[i][0]
+                        )),
                     );
                 }
                 DynamicPlaceholderTextUtil_ExpandPlaceholders(
                     dst,
-                    sText_OfferToTradeMon.as_ptr().cast_mut(),
+                    crate::global::Rom::first(&sText_OfferToTradeMon),
                 );
             }
             result = 1;
         }
         72 => {
-            StringExpandPlaceholders(dst, sText_ShowTrainerCard.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_ShowTrainerCard));
             result = 1;
         }
         64 => {
-            StringExpandPlaceholders(dst, sText_ChatDropped.as_ptr().cast_mut());
+            StringExpandPlaceholders(dst, crate::global::Rom::first(&sText_ChatDropped));
             result = 2;
         }
         _ => {}
     }
     result
 }
-unsafe fn PollPartnerYesNoResponse(data: *mut WirelessLink_URoom) -> u32 {
+fn PollPartnerYesNoResponse(data: &crate::global::Global<WirelessLink_URoom>) -> u32 {
     if crate::gl!(gRecvCmds[0][1]) != 0 {
         if crate::gl!(gRecvCmds[0][1]) == 81 {
-            (*data).partnerYesNoResponse = 81;
+            crate::gl!(data.partnerYesNoResponse = 81);
             return TRUE as u32;
         } else if crate::gl!(gRecvCmds[0][1]) == 82 {
-            (*data).partnerYesNoResponse = 82;
+            crate::gl!(data.partnerYesNoResponse = 82);
             return TRUE as u32;
         }
     }
     FALSE as u32
 }
-pub unsafe fn InUnionRoom() -> u32 {
-    (if (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 25
-        && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 60
+pub fn InUnionRoom() -> u32 {
+    (if crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 25
+        && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 60
     {
         TRUE as i32
     } else {
         FALSE as i32
     }) as u32
 }
-unsafe fn HasAtLeastTwoMonsOfLevel30OrLower() -> u32 {
+fn HasAtLeastTwoMonsOfLevel30OrLower() -> u32 {
     let mut count: i32 = 0;
     let mut i: i32 = 0;
     while i < gPlayerPartyCount.get() as i32 {
-        if GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_LEVEL)
-            <= UNION_ROOM_MAX_LEVEL as u32
-            && GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
+        if GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_LEVEL) <= UNION_ROOM_MAX_LEVEL as u32
+            && GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
         {
             count += 1;
         }
@@ -5379,29 +5980,33 @@ unsafe fn HasAtLeastTwoMonsOfLevel30OrLower() -> u32 {
         0
     }
 }
-unsafe fn ResetUnionRoomTrade(trade: *mut UnionRoomTrade) {
-    (*trade).state = URTRADE_STATE_NONE;
-    (*trade).r#type = 0;
-    (*trade).playerPersonality = 0;
-    (*trade).playerSpecies = SPECIES_NONE;
-    (*trade).playerLevel = 0;
-    (*trade).species = SPECIES_NONE;
-    (*trade).level = 0;
-    (*trade).personality = 0;
+fn ResetUnionRoomTrade(trade: &crate::global::Global<UnionRoomTrade>) {
+    crate::gl!(trade.state = URTRADE_STATE_NONE);
+    crate::gl!(trade.r#type = 0);
+    crate::gl!(trade.playerPersonality = 0);
+    crate::gl!(trade.playerSpecies = SPECIES_NONE);
+    crate::gl!(trade.playerLevel = 0);
+    crate::gl!(trade.species = SPECIES_NONE);
+    crate::gl!(trade.level = 0);
+    crate::gl!(trade.personality = 0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_ResetUnionRoomTrade() {
-    ResetUnionRoomTrade(crate::gl!(&raw sUnionRoomTrade));
+pub fn Script_ResetUnionRoomTrade() {
+    ResetUnionRoomTrade(crate::gl!(&sUnionRoomTrade));
 }
-unsafe fn RegisterTradeMonAndGetIsEgg(monId: u32, trade: *mut UnionRoomTrade) -> u32 {
-    (*trade).playerSpecies = GetMonData2(
-        crate::gl!(&raw gPlayerParty[monId]),
-        MON_DATA_SPECIES_OR_EGG,
-    ) as u16;
-    (*trade).playerLevel = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) as u16;
-    (*trade).playerPersonality =
-        GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PERSONALITY);
-    if (*trade).playerSpecies == SPECIES_EGG as u16 {
+fn RegisterTradeMonAndGetIsEgg(monId: u32, trade: &crate::global::Global<UnionRoomTrade>) -> u32 {
+    crate::gl!(
+        trade.playerSpecies =
+            GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES_OR_EGG,) as u16
+    );
+    crate::gl!(
+        trade.playerLevel = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) as u16
+    );
+    crate::gl!(
+        trade.playerPersonality =
+            GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PERSONALITY)
+    );
+    if crate::gl!(trade.playerSpecies) == SPECIES_EGG as u16 {
         return TRUE as u32;
     } else {
         return FALSE as u32;
@@ -5411,36 +6016,40 @@ unsafe fn RegisterTradeMonAndGetIsEgg(monId: u32, trade: *mut UnionRoomTrade) ->
         0
     }
 }
-unsafe fn RegisterTradeMon(monId: u32, trade: *mut UnionRoomTrade) {
-    (*trade).species = GetMonData2(
-        crate::gl!(&raw gPlayerParty[monId]),
-        MON_DATA_SPECIES_OR_EGG,
-    ) as u16;
-    (*trade).level = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) as u16;
-    (*trade).personality = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PERSONALITY);
+fn RegisterTradeMon(monId: u32, trade: &crate::global::Global<UnionRoomTrade>) {
+    crate::gl!(
+        trade.species =
+            GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES_OR_EGG,) as u16
+    );
+    crate::gl!(trade.level = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) as u16);
+    crate::gl!(
+        trade.personality = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PERSONALITY)
+    );
 }
-unsafe fn GetPartyPositionOfRegisteredMon(trade: *mut UnionRoomTrade, multiplayerId: u8) -> u32 {
+fn GetPartyPositionOfRegisteredMon(
+    trade: &crate::global::Global<UnionRoomTrade>,
+    multiplayerId: u8,
+) -> u32 {
     let mut response: u16 = 0;
     let mut species: u16 = 0;
     let mut personality: u32 = 0;
     let mut cur_personality: u32 = 0;
     let mut cur_species: u16 = 0;
     if multiplayerId == 0 {
-        species = (*trade).playerSpecies;
-        personality = (*trade).playerPersonality;
+        species = crate::gl!(trade.playerSpecies);
+        personality = crate::gl!(trade.playerPersonality);
     } else {
-        species = (*trade).species;
-        personality = (*trade).personality;
+        species = crate::gl!(trade.species);
+        personality = crate::gl!(trade.personality);
     }
     let mut i: i32 = 0;
     'l2: while i < gPlayerPartyCount.get() as i32 {
         'l1: {
-            cur_personality = GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_PERSONALITY);
+            cur_personality = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_PERSONALITY);
             if cur_personality != personality {
                 break 'l1;
             }
-            cur_species =
-                GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16;
+            cur_species = GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) as u16;
             if cur_species != species {
                 break 'l1;
             }
@@ -5451,7 +6060,7 @@ unsafe fn GetPartyPositionOfRegisteredMon(trade: *mut UnionRoomTrade, multiplaye
     }
     response as u32
 }
-unsafe fn HandleCancelActivity(setData: u32) {
+fn HandleCancelActivity(setData: u32) {
     UR_ClearBg0();
     UnlockPlayerFieldControls();
     UnionRoom_UnlockPlayerAndChatPartner();
@@ -5465,151 +6074,190 @@ unsafe fn HandleCancelActivity(setData: u32) {
         UpdateGameData_SetActivity(IN_UNION_ROOM, 0, 0);
     }
 }
-unsafe fn StartScriptInteraction() {
+fn StartScriptInteraction() {
     LockPlayerFieldControls();
     FreezeObjects_WaitForPlayer();
 }
-unsafe fn GetActivePartnersInfo(data: *mut WirelessLink_URoom) -> u8 {
+fn GetActivePartnersInfo(data: &crate::global::Global<WirelessLink_URoom>) -> u8 {
     let mut retVal: u8 = PINFO_ACTIVE_FLAG;
     for i in 0..RFU_CHILD_MAX {
-        if (*(*data).incomingParentList).players[i].active() != 0 {
-            retVal |= (*(*data).incomingParentList).players[i]
-                .rfu
-                .data
-                .playerGender()
-                << 3;
-            retVal |= (*(*data).incomingParentList).players[i]
-                .rfu
-                .data
-                .compatibility
-                .playerTrainerId[0]
-                & PINFO_TID_MASK;
+        if crate::gl!((crate::gl!(data.incomingParentList).r()).players[i].active()) != 0 {
+            retVal |= crate::gl!(
+                (crate::gl!(data.incomingParentList).r()).players[i]
+                    .rfu
+                    .data
+                    .playerGender()
+            ) << 3;
+            retVal |= crate::gl!(
+                (crate::gl!(data.incomingParentList).r()).players[i]
+                    .rfu
+                    .data
+                    .compatibility
+                    .playerTrainerId[0]
+            ) & PINFO_TID_MASK;
             break;
         }
     }
     retVal
 }
-unsafe fn ViewURoomPartnerTrainerCard(
-    unused: *mut u8,
-    data: *mut WirelessLink_URoom,
+fn ViewURoomPartnerTrainerCard(
+    unused: crate::global::Loan<'_, u8>,
+    data: crate::global::Ref<WirelessLink_URoom>,
     isParent: u8,
 ) {
-    let trainerCard: *mut TrainerCard = {
+    let trainerCard: &crate::global::Global<TrainerCard> = {
         let gl_i0 = GetMultiplayerId() as i32 ^ 1;
-        crate::gl!(&raw gTrainerCards[gl_i0])
+        crate::gl!(&gTrainerCards[gl_i0])
     };
     DynamicPlaceholderTextUtil_Reset();
     StringCopy(
-        (*data).trainerCardStrBuffer[0].as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gTrainerClassNames)
-            .cast::<CArray<CArray<u8, 13>, 0>>())[GetUnionRoomTrainerClass()]
-        .as_ptr()
-        .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[0][0])),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 13>, 0>, _>(
+                &crate::data::data_tables::gTrainerClassNames,
+            ))[GetUnionRoomTrainerClass()],
+        ),
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, (*data).trainerCardStrBuffer[0].as_mut_ptr());
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(1, (*trainerCard).playerName.as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        0,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[0][0])),
+    );
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        1,
+        crate::global::View::of_cell(crate::gl!(&trainerCard.playerName[0])),
+    );
     StringCopy(
-        (*data).trainerCardColorStrBuffer.as_mut_ptr(),
-        sCardColorTexts[(*trainerCard).stars],
+        crate::global::Loan::to(crate::gl!(&data.trainerCardColorStrBuffer[0])),
+        sCardColorTexts[crate::gl!(trainerCard.stars)].rom(),
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(2, (*data).trainerCardColorStrBuffer.as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        2,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardColorStrBuffer[0])),
+    );
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[2].as_mut_ptr(),
-        (*trainerCard).caughtMonsCount as i32,
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[2][0])),
+        crate::gl!(trainerCard.caughtMonsCount) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(3, (*data).trainerCardStrBuffer[2].as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        3,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[2][0])),
+    );
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[3].as_mut_ptr(),
-        (*trainerCard).playTimeHours as i32,
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[3][0])),
+        crate::gl!(trainerCard.playTimeHours) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[4].as_mut_ptr(),
-        (*trainerCard).playTimeMinutes as i32,
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[4][0])),
+        crate::gl!(trainerCard.playTimeMinutes) as i32,
         STR_CONV_MODE_LEADING_ZEROS,
         2,
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(4, (*data).trainerCardStrBuffer[3].as_mut_ptr());
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(5, (*data).trainerCardStrBuffer[4].as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        4,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[3][0])),
+    );
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        5,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[4][0])),
+    );
     DynamicPlaceholderTextUtil_ExpandPlaceholders(
-        (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
-        sText_TrainerCardInfoPage1.as_ptr().cast_mut(),
+        crate::global::Loan::to(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
+        crate::global::Rom::first(&sText_TrainerCardInfoPage1),
     );
     StringCopy(
-        gStringVar4.as_mut_ptr(),
-        (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
     );
-    let mut n: i32 = (*trainerCard).linkBattleWins as i32;
+    let mut n: i32 = crate::gl!(trainerCard.linkBattleWins) as i32;
     if n > 9999 {
         n = 9999;
     }
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[0].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[0][0])),
         n,
         STR_CONV_MODE_LEFT_ALIGN,
         4,
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, (*data).trainerCardStrBuffer[0].as_mut_ptr());
-    n = (*trainerCard).linkBattleLosses as i32;
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        0,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[0][0])),
+    );
+    n = crate::gl!(trainerCard.linkBattleLosses) as i32;
     if n > 9999 {
         n = 9999;
     }
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[1].as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[1][0])),
         n,
         STR_CONV_MODE_LEFT_ALIGN,
         4,
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(2, (*data).trainerCardStrBuffer[1].as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        2,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[1][0])),
+    );
     ConvertIntToDecimalStringN(
-        (*data).trainerCardStrBuffer[2].as_mut_ptr(),
-        (*trainerCard).pokemonTrades as i32,
+        crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[2][0])),
+        crate::gl!(trainerCard.pokemonTrades) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         5,
     );
-    DynamicPlaceholderTextUtil_SetPlaceholderPtr(3, (*data).trainerCardStrBuffer[2].as_mut_ptr());
+    DynamicPlaceholderTextUtil_SetPlaceholderPtr(
+        3,
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[2][0])),
+    );
     for i in 0..(TRAINER_CARD_PROFILE_LENGTH as i32) {
         CopyEasyChatWord(
-            (*data).trainerCardStrBuffer[i + 3].as_mut_ptr(),
-            (*trainerCard).easyChatProfile[i],
+            crate::global::Loan::to(crate::gl!(&data.trainerCardStrBuffer[i + 3][0])),
+            crate::gl!(trainerCard.easyChatProfile[i]),
         );
         DynamicPlaceholderTextUtil_SetPlaceholderPtr(
             i as u8 + 4,
-            (*data).trainerCardStrBuffer[i + 3].as_mut_ptr(),
+            crate::global::View::of_cell(crate::gl!(&data.trainerCardStrBuffer[i + 3][0])),
         );
     }
     DynamicPlaceholderTextUtil_ExpandPlaceholders(
-        (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
-        sText_TrainerCardInfoPage2.as_ptr().cast_mut(),
+        crate::global::Loan::to(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
+        crate::global::Rom::first(&sText_TrainerCardInfoPage2),
     );
     StringAppend(
-        gStringVar4.as_mut_ptr(),
-        (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::View::of_cell(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
     );
     if isParent == TRUE {
         DynamicPlaceholderTextUtil_ExpandPlaceholders(
-            (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
-            sText_FinishedCheckingPlayersTrainerCard.as_ptr().cast_mut(),
+            crate::global::Loan::to(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
+            crate::global::Rom::first(&sText_FinishedCheckingPlayersTrainerCard),
         );
         StringAppend(
-            gStringVar4.as_mut_ptr(),
-            (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::View::of_cell(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
         );
     } else if isParent == FALSE {
         DynamicPlaceholderTextUtil_ExpandPlaceholders(
-            (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
-            sGladToMeetYouTexts[(*trainerCard).gender],
+            crate::global::Loan::to(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
+            sGladToMeetYouTexts[crate::gl!(trainerCard.gender)].rom(),
         );
         StringAppend(
-            gStringVar4.as_mut_ptr(),
-            (*data).trainerCardMsgStrBuffer.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::View::of_cell(crate::gl!(&data.trainerCardMsgStrBuffer[0])),
         );
     }
 }
-unsafe fn CopyAndTranslatePlayerName(dest: *mut u8, player: *mut RfuPlayer) {
-    StringCopy_PlayerName(dest, (*player).rfu.name.as_mut_ptr());
-    ConvertInternationalString(dest, (*player).rfu.data.compatibility.language() as u8);
+fn CopyAndTranslatePlayerName(
+    dest: crate::global::Loan<'_, u8>,
+    player: &crate::global::Global<RfuPlayer>,
+) {
+    StringCopy_PlayerName(
+        dest,
+        crate::global::View::of_cell(crate::gl!(&player.rfu.name[0])),
+    );
+    ConvertInternationalString(
+        dest,
+        crate::gl!(player.rfu.data.compatibility.language()) as u8,
+    );
 }

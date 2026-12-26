@@ -14,6 +14,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -21,8 +23,6 @@ use crate::consts::*;
 use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sTileBitAttributes
@@ -91,7 +91,7 @@ pub fn MetatileBehavior_IsJumpSouth(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsPokeGrass(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsPokeGrass(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_TALL_GRASS || metatileBehavior == MB_LONG_GRASS {
         return TRUE;
     } else {
@@ -102,7 +102,7 @@ pub unsafe fn MetatileBehavior_IsPokeGrass(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsSandOrDeepSand(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsSandOrDeepSand(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_SAND || metatileBehavior == MB_DEEP_SAND {
         return TRUE;
     } else {
@@ -113,7 +113,7 @@ pub unsafe fn MetatileBehavior_IsSandOrDeepSand(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsDeepSand(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsDeepSand(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_DEEP_SAND {
         return TRUE;
     } else {
@@ -124,7 +124,7 @@ pub unsafe fn MetatileBehavior_IsDeepSand(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsReflective(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsReflective(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_POND_WATER
         || metatileBehavior == MB_PUDDLE
         || metatileBehavior == MB_UNUSED_SOOTOPOLIS_DEEP_WATER_2
@@ -163,7 +163,7 @@ pub fn MetatileBehavior_IsWarpDoor(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsDoor(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsDoor(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_PETALBURG_GYM_DOOR || metatileBehavior == MB_ANIMATED_DOOR {
         return TRUE;
     } else {
@@ -232,7 +232,7 @@ pub fn MetatileBehavior_IsDeepSouthWarp(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior: u8) -> u8 {
     if sTileBitAttributes[metatileBehavior] as i32 & TILE_FLAG_SURFABLE != 0 {
         return TRUE;
     } else {
@@ -278,7 +278,7 @@ pub fn MetatileBehavior_IsNorthArrowWarp(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsSouthArrowWarp(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsSouthArrowWarp(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_SOUTH_ARROW_WARP
         || metatileBehavior == MB_WATER_SOUTH_ARROW_WARP
         || metatileBehavior == MB_SHOAL_CAVE_ENTRANCE
@@ -292,7 +292,7 @@ pub unsafe fn MetatileBehavior_IsSouthArrowWarp(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn Unref_MetatileBehavior_IsArrowWarp(metatileBehavior: u8) -> u8 {
+pub fn Unref_MetatileBehavior_IsArrowWarp(metatileBehavior: u8) -> u8 {
     let mut isArrowWarp: u8 = FALSE;
     if MetatileBehavior_IsEastArrowWarp(metatileBehavior) != 0
         || MetatileBehavior_IsWestArrowWarp(metatileBehavior) != 0
@@ -810,7 +810,7 @@ pub fn MetatileBehavior_IsPlayerRoomPCOn(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_HasRipples(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_HasRipples(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_POND_WATER
         || metatileBehavior == MB_PUDDLE
         || metatileBehavior == MB_SOOTOPOLIS_DEEP_WATER
@@ -824,7 +824,7 @@ pub unsafe fn MetatileBehavior_HasRipples(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsPuddle(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsPuddle(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_PUDDLE {
         return TRUE;
     } else {
@@ -835,7 +835,7 @@ pub unsafe fn MetatileBehavior_IsPuddle(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsTallGrass(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsTallGrass(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_TALL_GRASS {
         return TRUE;
     } else {
@@ -846,7 +846,7 @@ pub unsafe fn MetatileBehavior_IsTallGrass(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsLongGrass(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsLongGrass(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_LONG_GRASS {
         return TRUE;
     } else {
@@ -879,7 +879,7 @@ pub fn MetatileBehavior_IsAshGrass(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsFootprints(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsFootprints(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_FOOTPRINTS {
         return TRUE;
     } else {
@@ -909,7 +909,7 @@ pub fn MetatileBehavior_IsBridgeOverWater(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_GetBridgeType(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_GetBridgeType(metatileBehavior: u8) -> u8 {
     if (MB_BRIDGE_OVER_OCEAN..=MB_BRIDGE_OVER_POND_HIGH).contains(&metatileBehavior) {
         return metatileBehavior - MB_BRIDGE_OVER_OCEAN;
     }
@@ -935,7 +935,7 @@ pub fn MetatileBehavior_IsBridgeOverWaterNoEdge(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsLandWildEncounter(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsLandWildEncounter(metatileBehavior: u8) -> u8 {
     if MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior) == FALSE
         && MetatileBehavior_IsEncounterTile(metatileBehavior) == TRUE
     {
@@ -948,7 +948,7 @@ pub unsafe fn MetatileBehavior_IsLandWildEncounter(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsWaterWildEncounter(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsWaterWildEncounter(metatileBehavior: u8) -> u8 {
     if MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior) == TRUE
         && MetatileBehavior_IsEncounterTile(metatileBehavior) == TRUE
     {
@@ -1008,7 +1008,7 @@ pub fn MetatileBehavior_IsUnableToEmerge(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsShallowFlowingWater(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsShallowFlowingWater(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_SHALLOW_WATER
         || metatileBehavior == MB_STAIRS_OUTSIDE_ABANDONED_SHIP
         || metatileBehavior == MB_SHOAL_CAVE_ENTRANCE
@@ -1071,7 +1071,7 @@ pub fn Unref_MetatileBehavior_IsUnusedSootopolisWater(metatileBehavior: u8) -> u
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsSurfableAndNotWaterfall(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsSurfableAndNotWaterfall(metatileBehavior: u8) -> u8 {
     if MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior) != 0
         && MetatileBehavior_IsWaterfall(metatileBehavior) == FALSE
     {
@@ -1146,7 +1146,7 @@ pub fn MetatileBehavior_IsSouthBlocked(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsShortGrass(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsShortGrass(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_SHORT_GRASS {
         return TRUE;
     } else {
@@ -1157,7 +1157,7 @@ pub unsafe fn MetatileBehavior_IsShortGrass(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsHotSprings(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsHotSprings(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_HOT_SPRINGS {
         return TRUE;
     } else {
@@ -1168,7 +1168,7 @@ pub unsafe fn MetatileBehavior_IsHotSprings(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsWaterfall(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsWaterfall(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_WATERFALL {
         return TRUE;
     } else {
@@ -1234,7 +1234,7 @@ pub fn MetatileBehavior_IsPacifidlogHorizontalLogRight(metatileBehavior: u8) -> 
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsPacifidlogLog(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsPacifidlogLog(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_PACIFIDLOG_VERTICAL_LOG_TOP
         || metatileBehavior == MB_PACIFIDLOG_VERTICAL_LOG_BOTTOM
         || metatileBehavior == MB_PACIFIDLOG_HORIZONTAL_LOG_LEFT
@@ -1456,7 +1456,7 @@ pub fn MetatileBehavior_IsMuddySlope(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsBumpySlope(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsBumpySlope(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_BUMPY_SLOPE {
         return TRUE;
     } else {
@@ -1511,7 +1511,7 @@ pub fn MetatileBehavior_IsHorizontalRail(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsSeaweed(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsSeaweed(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_SEAWEED || metatileBehavior == MB_SEAWEED_NO_SURFACING {
         return TRUE;
     } else {
@@ -1522,7 +1522,7 @@ pub unsafe fn MetatileBehavior_IsSeaweed(metatileBehavior: u8) -> u8 {
         0
     }
 }
-pub unsafe fn MetatileBehavior_IsRunningDisallowed(metatileBehavior: u8) -> u8 {
+pub fn MetatileBehavior_IsRunningDisallowed(metatileBehavior: u8) -> u8 {
     if metatileBehavior == MB_NO_RUNNING
         || metatileBehavior == MB_LONG_GRASS
         || metatileBehavior == MB_HOT_SPRINGS

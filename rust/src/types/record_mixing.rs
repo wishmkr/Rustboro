@@ -13,6 +13,9 @@ pub struct PlayerHallRecords {
     pub twoPlayers: CArray<RankingHall2P, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PlayerHallRecords {}
+
 unsafe impl Sync for PlayerHallRecords {}
 
 #[cfg(target_arch = "arm")]

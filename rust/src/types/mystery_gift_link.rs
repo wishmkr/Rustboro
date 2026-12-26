@@ -20,11 +20,14 @@ pub struct MysteryGiftLink {
     pub sendCounter: u16,
     pub sendCRC: u16,
     pub sendSize: u16,
-    pub recvBuffer: *mut core::ffi::c_void,
-    pub sendBuffer: *mut core::ffi::c_void,
-    pub recvFunc: Option<unsafe fn(*mut MysteryGiftLink) -> u32>,
-    pub sendFunc: Option<unsafe fn(*mut MysteryGiftLink) -> u32>,
+    pub recvBuffer: crate::global::Link<u8>,
+    pub sendBuffer: crate::global::Link<u8>,
+    pub recvFunc: Option<fn(crate::global::Ref<MysteryGiftLink>) -> u32>,
+    pub sendFunc: Option<fn(crate::global::Ref<MysteryGiftLink>) -> u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftLink {}
 
 unsafe impl Sync for MysteryGiftLink {}
 

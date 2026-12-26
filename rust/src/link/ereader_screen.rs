@@ -17,7 +17,10 @@
 )]
 
 use crate::agb_main::RestoreSerialTimer3IntrHandlers;
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -46,19 +49,17 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 
@@ -68,8 +69,11 @@ unsafe fn Free(a0: *mut c_void) {
 pub struct EReaderData {
     pub status: u16,
     pub size: u32,
-    pub data: *mut u32,
+    pub data: crate::global::Link<u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EReaderData {}
 
 unsafe impl Sync for EReaderData {}
 
@@ -88,8 +92,11 @@ pub struct EReaderTaskData {
     pub unused6: u8,
     pub unused7: u8,
     pub status: u8,
-    pub unusedBuffer: *mut u8,
+    pub unusedBuffer: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EReaderTaskData {}
 
 unsafe impl Sync for EReaderTaskData {}
 
@@ -160,94 +167,83 @@ const TRANSFER_TIMEOUT: u8 = 3;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gUnknownSpace: crate::global::Global<Aligned<CArray<u8, 64>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gEReaderData: crate::global::Global<EReaderData> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gEReaderData: crate::global::Global<EReaderData> = crate::global::Global::new(zeroed());
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 
-unsafe fn EReader_Load(eReader: *mut EReaderData, size: i32, data: *mut u32) {
+fn EReader_Load(
+    eReader: &crate::global::Global<EReaderData>,
+    size: i32,
+    data: crate::global::Link<u32>,
+) {
     let mut backupIME: u16 = 0;
-    volatile_write(
-        &raw mut backupIME,
-        (67109384_usize as *mut u16).read_volatile(),
+    crate::store!(
+        backupIME,
+        crate::global::Link::<u16>::io(67109384_).read_volatile()
     );
-    volatile_write(67109384_usize as *mut u16, 0);
-    (*(crate::gl!(&raw @at crate::agb_main::gIntrTable;).cast_const())
-        .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>()
-        .cast_mut())[1] = Some(EReaderHelper_SerialCallback);
-    (*(crate::gl!(&raw @at crate::agb_main::gIntrTable;).cast_const())
-        .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>()
-        .cast_mut())[2] = Some(EReaderHelper_Timer3Callback);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
+        .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>())[1] =
+        Some(EReaderHelper_SerialCallback);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
+        .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>())[2] =
+        Some(EReaderHelper_Timer3Callback);
     EReaderHelper_SaveRegsState();
     EReaderHelper_ClearSendRecvMgr();
-    volatile_write(
-        0x4000200_usize as *mut u16,
-        (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_VCOUNT,
+    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+        crate::global::Link::<u16>::io(0x4000200_).read_volatile() | INTR_FLAG_VCOUNT,
     );
-    volatile_write(
-        67109384_usize as *mut u16,
-        (&raw mut backupIME).read_volatile(),
-    );
-    (*eReader).status = 0;
-    (*eReader).size = size as u32;
-    (*eReader).data = data;
+    crate::global::Link::<u16>::io(67109384_).write_volatile(crate::c::load(&backupIME));
+    crate::gl!(eReader.status = 0);
+    crate::gl!(eReader.size = size as u32);
+    crate::gl!(eReader.data = data);
 }
-unsafe fn EReader_Reset(eReader: *mut EReaderData) {
+fn EReader_Reset(eReader: &crate::global::Global<EReaderData>) {
     let mut backupIME: u16 = 0;
-    volatile_write(
-        &raw mut backupIME,
-        (67109384_usize as *mut u16).read_volatile(),
+    crate::store!(
+        backupIME,
+        crate::global::Link::<u16>::io(67109384_).read_volatile()
     );
-    volatile_write(67109384_usize as *mut u16, 0);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     EReaderHelper_ClearSendRecvMgr();
     EReaderHelper_RestoreRegsState();
     RestoreSerialTimer3IntrHandlers();
-    volatile_write(
-        67109384_usize as *mut u16,
-        (&raw mut backupIME).read_volatile(),
-    );
+    crate::global::Link::<u16>::io(67109384_).write_volatile(crate::c::load(&backupIME));
 }
-unsafe fn EReader_Transfer(eReader: *mut EReaderData) -> u8 {
+fn EReader_Transfer(eReader: &crate::global::Global<EReaderData>) -> u8 {
     let mut transferStatus: u8 = TRANSFER_ACTIVE;
-    (*eReader).status = EReaderHandleTransfer(
-        TRUE,
-        (*eReader).size,
-        (*eReader).data as *mut c_void,
-        null_mut(),
-    ) as u16;
-    if (*eReader).status as i32 & EREADER_XFER_MASK == 0
-        && (*eReader).status as i32 & EREADER_CHECKSUM_OK_MASK != 0
+    crate::gl!(
+        eReader.status = EReaderHandleTransfer(
+            TRUE,
+            crate::gl!(eReader.size),
+            crate::gl!(eReader.data).cast(),
+            crate::global::Link::NULL,
+        ) as u16
+    );
+    if crate::gl!(eReader.status) as i32 & EREADER_XFER_MASK == 0
+        && crate::gl!(eReader.status) as i32 & EREADER_CHECKSUM_OK_MASK != 0
     {
         transferStatus = TRANSFER_SUCCESS;
     }
-    if (*eReader).status as i32 & EREADER_CANCEL_KEY_MASK != 0 {
+    if crate::gl!(eReader.status) as i32 & EREADER_CANCEL_KEY_MASK != 0 {
         transferStatus = TRANSFER_CANCELED;
     }
-    if (*eReader).status as i32 & EREADER_CANCEL_TIMEOUT_MASK != 0 {
+    if crate::gl!(eReader.status) as i32 & EREADER_CANCEL_TIMEOUT_MASK != 0 {
         transferStatus = TRANSFER_TIMEOUT;
     }
     gShouldAdvanceLinkState.set(0);
     transferStatus
 }
-unsafe fn OpenEReaderLink() {
-    memset(
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr(),
+fn OpenEReaderLink() {
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0]))
+            .cast::<u8>(),
         0,
         0x2000,
     );
@@ -255,21 +251,21 @@ unsafe fn OpenEReaderLink() {
     OpenLink();
     SetSuppressLinkErrorMessage(TRUE);
 }
-unsafe fn ValidateEReaderConnection() -> u32 {
+fn ValidateEReaderConnection() -> u32 {
     let mut backupIME: u16 = 0;
-    volatile_write(&raw mut backupIME, 0);
+    crate::store!(backupIME, 0);
     let mut handshakes: CArray<u16, 4> = zeroed();
-    volatile_write(
-        &raw mut backupIME,
-        (67109384_usize as *mut u16).read_volatile(),
+    crate::store!(
+        backupIME,
+        crate::global::Link::<u16>::io(67109384_).read_volatile()
     );
-    volatile_write(67109384_usize as *mut u16, 0);
-    *(handshakes.as_mut_ptr() as *mut u64) =
-        *((*gLink.as_ptr()).handshakeBuffer.as_mut_ptr() as *mut u64);
-    volatile_write(
-        67109384_usize as *mut u16,
-        (&raw mut backupIME).read_volatile(),
-    );
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        *(handshakes.as_mut_ptr() as *mut u64) =
+            *(crate::gl!(&raw gLink.handshakeBuffer[0]) as *mut u64)
+    };
+    crate::global::Link::<u16>::io(67109384_).write_volatile(crate::c::load(&backupIME));
     if handshakes[0] == SLAVE_HANDSHAKE
         && handshakes[1] == EREADER_HANDSHAKE
         && handshakes[2] == 0xFFFF
@@ -279,13 +275,16 @@ unsafe fn ValidateEReaderConnection() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn IsChildConnected() -> u32 {
+fn IsChildConnected() -> u32 {
     if IsLinkMaster() != 0 && GetLinkPlayerCount_2() == 2 {
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn TryReceiveCard(state: *mut u8, timer: *mut u16) -> u32 {
+fn TryReceiveCard(
+    mut state: crate::global::Loan<'_, u8>,
+    mut timer: crate::global::Loan<'_, u16>,
+) -> u32 {
     if *state >= RECV_STATE_EXCHANGE
         && *state <= RECV_STATE_WAIT_DISCONNECT
         && HasLinkErrorOccurred() != 0
@@ -361,27 +360,27 @@ unsafe fn TryReceiveCard(state: *mut u8, timer: *mut u16) -> u32 {
     }
     RECV_ACTIVE
 }
-pub unsafe fn CreateEReaderTask() {
-    let mut data: *mut EReaderTaskData = null_mut();
+pub fn CreateEReaderTask() {
+    let mut data: &crate::global::Global<EReaderTaskData> = crate::global::nothing();
     let taskId: u8 = CreateTask(Some(Task_EReader), 0);
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut EReaderTaskData;
-    (*data).state = 0;
-    (*data).textState = 0;
-    (*data).unused4 = 0;
-    (*data).unused5 = 0;
-    (*data).unused6 = 0;
-    (*data).unused7 = 0;
-    (*data).timer = 0;
-    (*data).unused1 = 0;
-    (*data).unused2 = 0;
-    (*data).unused3 = 0;
-    (*data).status = 0;
-    (*data).unusedBuffer = AllocZeroed(CLIENT_MAX_MSG_SIZE) as *mut u8;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    crate::gl!(data.state = 0);
+    crate::gl!(data.textState = 0);
+    crate::gl!(data.unused4 = 0);
+    crate::gl!(data.unused5 = 0);
+    crate::gl!(data.unused6 = 0);
+    crate::gl!(data.unused7 = 0);
+    crate::gl!(data.timer = 0);
+    crate::gl!(data.unused1 = 0);
+    crate::gl!(data.unused2 = 0);
+    crate::gl!(data.unused3 = 0);
+    crate::gl!(data.status = 0);
+    crate::gl!(data.unusedBuffer = crate::global::Link::<u8>::alloc_zeroed(CLIENT_MAX_MSG_SIZE));
 }
-unsafe fn ResetTimer(timer: *mut u16) {
+fn ResetTimer(mut timer: crate::global::Loan<'_, u16>) {
     *timer = 0;
 }
-unsafe fn UpdateTimer(timer: *mut u16, time: u16) -> u32 {
+fn UpdateTimer(mut timer: crate::global::Loan<'_, u16>, time: u16) -> u32 {
     if ({
         *timer += 1;
         *timer
@@ -392,186 +391,171 @@ unsafe fn UpdateTimer(timer: *mut u16, time: u16) -> u32 {
     }
     FALSE as u32
 }
-pub(crate) unsafe fn Task_EReader(taskId: u8) {
-    let data: *mut EReaderTaskData =
-        (*gTasks.as_ptr())[taskId].data.as_mut_ptr() as *mut EReaderTaskData;
-    match (*data).state {
+pub(crate) fn Task_EReader(taskId: u8) {
+    let data: &crate::global::Global<EReaderTaskData> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
+    match crate::gl!(data.state) {
         ER_STATE_START => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_ReceiveMysteryGiftWithEReader)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(
+                    &crate::data::strings::gJPText_ReceiveMysteryGiftWithEReader,
+                ),
             ) != 0
             {
-                (*data).state = ER_STATE_INIT_LINK;
+                crate::gl!(data.state = ER_STATE_INIT_LINK);
             }
         }
         ER_STATE_INIT_LINK => {
             OpenEReaderLink();
-            ResetTimer(&raw mut (*data).timer);
-            (*data).state = ER_STATE_INIT_LINK_WAIT;
+            ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+            crate::gl!(data.state = ER_STATE_INIT_LINK_WAIT);
         }
         ER_STATE_INIT_LINK_WAIT => {
-            if UpdateTimer(&raw mut (*data).timer, 10) != 0 {
-                (*data).state = ER_STATE_INIT_LINK_CHECK;
+            if UpdateTimer(crate::global::Loan::to(crate::gl!(&data.timer)), 10) != 0 {
+                crate::gl!(data.state = ER_STATE_INIT_LINK_CHECK);
             }
         }
         ER_STATE_INIT_LINK_CHECK => {
             if IsChildConnected() == 0 {
                 CloseLink();
-                (*data).state = ER_STATE_MSG_SELECT_CONNECT;
+                crate::gl!(data.state = ER_STATE_MSG_SELECT_CONNECT);
             } else {
-                (*data).state = ER_STATE_LOAD_CARD;
+                crate::gl!(data.state = ER_STATE_LOAD_CARD);
             }
         }
         ER_STATE_MSG_SELECT_CONNECT => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_SelectConnectFromEReaderMenu)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(
+                    &crate::data::strings::gJPText_SelectConnectFromEReaderMenu,
+                ),
             ) != 0
             {
-                MG_AddMessageTextPrinter(
-                    (*(&raw const crate::data::strings::gJPText_SelectConnectWithGBA)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
-                ResetTimer(&raw mut (*data).timer);
-                (*data).state = ER_STATE_MSG_SELECT_CONNECT_WAIT;
+                MG_AddMessageTextPrinter(crate::global::Link::table(
+                    &crate::data::strings::gJPText_SelectConnectWithGBA,
+                ));
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+                crate::gl!(data.state = ER_STATE_MSG_SELECT_CONNECT_WAIT);
             }
         }
         ER_STATE_MSG_SELECT_CONNECT_WAIT => {
-            if UpdateTimer(&raw mut (*data).timer, 90) != 0 {
+            if UpdateTimer(crate::global::Loan::to(crate::gl!(&data.timer)), 90) != 0 {
                 OpenEReaderLink();
-                (*data).state = ER_STATE_TRY_LINK;
+                crate::gl!(data.state = ER_STATE_TRY_LINK);
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-                ResetTimer(&raw mut (*data).timer);
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
                 PlaySE(SE_SELECT);
-                (*data).state = ER_STATE_CANCELED_CARD_READ;
+                crate::gl!(data.state = ER_STATE_CANCELED_CARD_READ);
             }
         }
         ER_STATE_TRY_LINK => {
             if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
                 CloseLink();
-                ResetTimer(&raw mut (*data).timer);
-                (*data).state = ER_STATE_CANCELED_CARD_READ;
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+                crate::gl!(data.state = ER_STATE_CANCELED_CARD_READ);
             } else if GetLinkPlayerCount_2() > 1 {
-                ResetTimer(&raw mut (*data).timer);
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
                 CloseLink();
-                (*data).state = ER_STATE_INCORRECT_LINK;
+                crate::gl!(data.state = ER_STATE_INCORRECT_LINK);
             } else if ValidateEReaderConnection() != 0 {
                 PlaySE(SE_SELECT);
                 CloseLink();
-                ResetTimer(&raw mut (*data).timer);
-                (*data).state = ER_STATE_CONNECTING;
-            } else if UpdateTimer(&raw mut (*data).timer, 10) != 0 {
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+                crate::gl!(data.state = ER_STATE_CONNECTING);
+            } else if UpdateTimer(crate::global::Loan::to(crate::gl!(&data.timer)), 10) != 0 {
                 CloseLink();
                 OpenEReaderLink();
-                ResetTimer(&raw mut (*data).timer);
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
             }
         }
         ER_STATE_INCORRECT_LINK => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_LinkIsIncorrect)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(&crate::data::strings::gJPText_LinkIsIncorrect),
             ) != 0
             {
-                (*data).state = ER_STATE_MSG_SELECT_CONNECT;
+                crate::gl!(data.state = ER_STATE_MSG_SELECT_CONNECT);
             }
         }
         ER_STATE_CONNECTING => {
-            MG_AddMessageTextPrinter(
-                (*(&raw const crate::data::strings::gJPText_Connecting).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            MG_AddMessageTextPrinter(crate::global::Link::table(
+                &crate::data::strings::gJPText_Connecting,
+            ));
             EReader_Load(
-                crate::gl!(&raw gEReaderData),
-                ((*crate::asmdata::gMultiBootProgram_EReader_End.cast::<CArray<u8, 0>>())
+                crate::gl!(&gEReaderData),
+                ((*crate::label!(gMultiBootProgram_EReader_End).cast::<CArray<u8, 0>>())
                     .as_ptr()
                     .cast_mut() as usize)
                     .wrapping_sub(
-                        (*crate::asmdata::gMultiBootProgram_EReader_Start.cast::<CArray<u8, 0>>())
+                        (*crate::label!(gMultiBootProgram_EReader_Start).cast::<CArray<u8, 0>>())
                             .as_ptr()
                             .cast_mut() as usize,
                     ) as i32,
-                (*crate::asmdata::gMultiBootProgram_EReader_Start.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut u32,
+                crate::label!(gMultiBootProgram_EReader_Start)
+                    .cast::<u8>()
+                    .link()
+                    .cast::<u32>(),
             );
-            (*data).state = ER_STATE_TRANSFER;
+            crate::gl!(data.state = ER_STATE_TRANSFER);
         }
         ER_STATE_TRANSFER => {
-            (*data).status = EReader_Transfer(crate::gl!(&raw gEReaderData));
-            if (*data).status != TRANSFER_ACTIVE {
-                (*data).state = ER_STATE_TRANSFER_END;
+            crate::gl!(data.status = EReader_Transfer(crate::gl!(&gEReaderData)));
+            if crate::gl!(data.status) != TRANSFER_ACTIVE {
+                crate::gl!(data.state = ER_STATE_TRANSFER_END);
             }
         }
         ER_STATE_TRANSFER_END => {
-            EReader_Reset(crate::gl!(&raw gEReaderData));
-            if (*data).status == TRANSFER_TIMEOUT {
-                (*data).state = ER_STATE_LINK_ERROR;
-            } else if (*data).status == TRANSFER_SUCCESS {
-                ResetTimer(&raw mut (*data).timer);
-                MG_AddMessageTextPrinter(
-                    (*(&raw const crate::data::strings::gJPText_PleaseWaitAMoment)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
-                (*data).state = ER_STATE_TRANSFER_SUCCESS;
+            EReader_Reset(crate::gl!(&gEReaderData));
+            if crate::gl!(data.status) == TRANSFER_TIMEOUT {
+                crate::gl!(data.state = ER_STATE_LINK_ERROR);
+            } else if crate::gl!(data.status) == TRANSFER_SUCCESS {
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+                MG_AddMessageTextPrinter(crate::global::Link::table(
+                    &crate::data::strings::gJPText_PleaseWaitAMoment,
+                ));
+                crate::gl!(data.state = ER_STATE_TRANSFER_SUCCESS);
             } else {
-                (*data).state = ER_STATE_START;
+                crate::gl!(data.state = ER_STATE_START);
             }
         }
         ER_STATE_TRANSFER_SUCCESS => {
-            if UpdateTimer(&raw mut (*data).timer, 840) != 0 {
-                (*data).state = ER_STATE_LOAD_CARD_START;
+            if UpdateTimer(crate::global::Loan::to(crate::gl!(&data.timer)), 840) != 0 {
+                crate::gl!(data.state = ER_STATE_LOAD_CARD_START);
             }
         }
         ER_STATE_LOAD_CARD_START => {
             OpenEReaderLink();
-            MG_AddMessageTextPrinter(
-                (*(&raw const crate::data::strings::gJPText_AllowEReaderToLoadCard)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
-            (*data).state = ER_STATE_LOAD_CARD;
+            MG_AddMessageTextPrinter(crate::global::Link::table(
+                &crate::data::strings::gJPText_AllowEReaderToLoadCard,
+            ));
+            crate::gl!(data.state = ER_STATE_LOAD_CARD);
         }
         ER_STATE_LOAD_CARD => {
-            match TryReceiveCard(&raw mut (*data).textState, &raw mut (*data).timer) {
+            match TryReceiveCard(
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Loan::to(crate::gl!(&data.timer)),
+            ) {
                 RECV_ACTIVE => {}
                 RECV_SUCCESS => {
-                    MG_AddMessageTextPrinter(
-                        (*(&raw const crate::data::strings::gJPText_Connecting)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                    );
-                    (*data).state = ER_STATE_WAIT_RECV_CARD;
+                    MG_AddMessageTextPrinter(crate::global::Link::table(
+                        &crate::data::strings::gJPText_Connecting,
+                    ));
+                    crate::gl!(data.state = ER_STATE_WAIT_RECV_CARD);
                 }
                 RECV_CANCELED => {
                     PlaySE(SE_SELECT);
                     CloseLink();
-                    (*data).state = ER_STATE_CANCELED_CARD_READ;
+                    crate::gl!(data.state = ER_STATE_CANCELED_CARD_READ);
                 }
                 RECV_TIMEOUT => {
                     CloseLink();
-                    (*data).state = ER_STATE_LINK_ERROR_TRY_AGAIN;
+                    crate::gl!(data.state = ER_STATE_LINK_ERROR_TRY_AGAIN);
                 }
                 RECV_ERROR | RECV_DISCONNECTED => {
                     CloseLink();
-                    (*data).state = ER_STATE_LINK_ERROR;
+                    crate::gl!(data.state = ER_STATE_LINK_ERROR);
                 }
                 _ => {}
             }
@@ -579,118 +563,102 @@ pub(crate) unsafe fn Task_EReader(taskId: u8) {
         ER_STATE_WAIT_RECV_CARD => {
             if HasLinkErrorOccurred() != 0 {
                 CloseLink();
-                (*data).state = ER_STATE_LINK_ERROR;
+                crate::gl!(data.state = ER_STATE_LINK_ERROR);
             } else if GetBlockReceivedStatus() != 0 {
                 ResetBlockReceivedFlags();
-                (*data).state = ER_STATE_VALIDATE_CARD;
+                crate::gl!(data.state = ER_STATE_VALIDATE_CARD);
             }
         }
         ER_STATE_VALIDATE_CARD => {
-            (*data).status = ValidateTrainerHillData(
-                (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())
-                .as_mut_ptr() as *mut EReaderTrainerHillSet,
+            crate::gl!(
+                data.status = ValidateTrainerHillData(
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::global::decompression_buffer())[0]
+                    ))
+                    .seen(),
+                )
             );
-            SetCloseLinkCallbackAndType((*data).status as u16);
-            (*data).state = ER_STATE_WAIT_DISCONNECT;
+            SetCloseLinkCallbackAndType(crate::gl!(data.status) as u16);
+            crate::gl!(data.state = ER_STATE_WAIT_DISCONNECT);
         }
         ER_STATE_WAIT_DISCONNECT => {
             if gReceivedRemoteLinkPlayers.get() == 0 {
-                if (*data).status == TRUE {
-                    (*data).state = ER_STATE_SAVE;
+                if crate::gl!(data.status) == TRUE {
+                    crate::gl!(data.state = ER_STATE_SAVE);
                 } else {
-                    (*data).state = ER_STATE_LINK_ERROR;
+                    crate::gl!(data.state = ER_STATE_LINK_ERROR);
                 }
             }
         }
         ER_STATE_SAVE => {
             if TryWriteTrainerHill(
-                &raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                    .cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut()) as *mut EReaderTrainerHillSet,
+                crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())))
+                    .seen(),
             ) != 0
             {
-                MG_AddMessageTextPrinter(
-                    (*(&raw const crate::data::strings::gJPText_ConnectionComplete)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
-                ResetTimer(&raw mut (*data).timer);
-                (*data).state = ER_STATE_SUCCESS_MSG;
+                MG_AddMessageTextPrinter(crate::global::Link::table(
+                    &crate::data::strings::gJPText_ConnectionComplete,
+                ));
+                ResetTimer(crate::global::Loan::to(crate::gl!(&data.timer)));
+                crate::gl!(data.state = ER_STATE_SUCCESS_MSG);
             } else {
-                (*data).state = ER_STATE_SAVE_FAILED;
+                crate::gl!(data.state = ER_STATE_SAVE_FAILED);
             }
         }
         ER_STATE_SUCCESS_MSG => {
-            if UpdateTimer(&raw mut (*data).timer, 120) != 0 {
-                MG_AddMessageTextPrinter(
-                    (*(&raw const crate::data::strings::gJPText_NewTrainerHasComeToHoenn)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+            if UpdateTimer(crate::global::Loan::to(crate::gl!(&data.timer)), 120) != 0 {
+                MG_AddMessageTextPrinter(crate::global::Link::table(
+                    &crate::data::strings::gJPText_NewTrainerHasComeToHoenn,
+                ));
                 PlayFanfare(MUS_OBTAIN_ITEM);
-                (*data).state = ER_STATE_SUCCESS_END;
+                crate::gl!(data.state = ER_STATE_SUCCESS_END);
             }
         }
         ER_STATE_SUCCESS_END => {
             if IsFanfareTaskInactive() != 0 && crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
-                (*data).state = ER_STATE_END;
+                crate::gl!(data.state = ER_STATE_END);
             }
         }
         ER_STATE_CANCELED_CARD_READ => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_CardReadingHasBeenHalted)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(&crate::data::strings::gJPText_CardReadingHasBeenHalted),
             ) != 0
             {
-                (*data).state = ER_STATE_END;
+                crate::gl!(data.state = ER_STATE_END);
             }
         }
         ER_STATE_LINK_ERROR => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_ConnectionErrorCheckLink)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(&crate::data::strings::gJPText_ConnectionErrorCheckLink),
             ) != 0
             {
-                (*data).state = ER_STATE_START;
+                crate::gl!(data.state = ER_STATE_START);
             }
         }
         ER_STATE_LINK_ERROR_TRY_AGAIN => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_ConnectionErrorTryAgain)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(&crate::data::strings::gJPText_ConnectionErrorTryAgain),
             ) != 0
             {
-                (*data).state = ER_STATE_START;
+                crate::gl!(data.state = ER_STATE_START);
             }
         }
         ER_STATE_SAVE_FAILED => {
             if PrintMysteryGiftMenuMessage(
-                &raw mut (*data).textState,
-                (*(&raw const crate::data::strings::gJPText_WriteErrorUnableToSaveData)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&data.textState)),
+                crate::global::Link::table(
+                    &crate::data::strings::gJPText_WriteErrorUnableToSaveData,
+                ),
             ) != 0
             {
-                (*data).state = ER_STATE_START;
+                crate::gl!(data.state = ER_STATE_START);
             }
         }
         ER_STATE_END => {
-            Free((*data).unusedBuffer as *mut c_void);
+            Free(crate::gl!(data.unusedBuffer).cast());
             DestroyTask(taskId);
             SetMainCallback2(Some(MainCB_FreeAllBuffersAndReturnToInitTitleScreen));
         }

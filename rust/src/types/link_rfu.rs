@@ -14,6 +14,9 @@ pub struct RfuGameCompatibilityData {
     pub playerTrainerId: CArray<u8, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuGameCompatibilityData {}
+
 impl RfuGameCompatibilityData {
     #[inline(always)]
     pub fn language(&self) -> u16 {
@@ -89,6 +92,9 @@ impl RfuGameCompatibilityData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RfuGameCompatibilityData {}
+
 unsafe impl Sync for RfuGameCompatibilityData {}
 
 /// `struct RfuGameData`
@@ -102,6 +108,9 @@ pub struct RfuGameData {
     bits_11: u8,
     pub filler: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuGameData {}
 
 impl RfuGameData {
     #[inline(always)]
@@ -154,6 +163,9 @@ impl RfuGameData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RfuGameData {}
+
 unsafe impl Sync for RfuGameData {}
 
 /// `struct RfuBlockSend`
@@ -162,13 +174,16 @@ unsafe impl Sync for RfuGameData {}
 pub struct RfuBlockSend {
     pub next: u16,
     pub count: u16,
-    pub payload: *mut u8,
+    pub payload: crate::global::Link<u8>,
     pub receivedFlags: u32,
     pub failedFlags: u32,
     pub sending: u8,
     pub owner: u8,
     pub receiving: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuBlockSend {}
 
 unsafe impl Sync for RfuBlockSend {}
 
@@ -183,6 +198,9 @@ pub struct RfuRecvQueue {
     pub full: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuRecvQueue {}
+
 unsafe impl Sync for RfuRecvQueue {}
 
 /// `struct RfuSendQueue`
@@ -196,6 +214,9 @@ pub struct RfuSendQueue {
     pub full: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuSendQueue {}
+
 unsafe impl Sync for RfuSendQueue {}
 
 /// `struct RfuBackupQueue`
@@ -208,13 +229,16 @@ pub struct RfuBackupQueue {
     pub count: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuBackupQueue {}
+
 unsafe impl Sync for RfuBackupQueue {}
 
 /// `struct RfuManager`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct RfuManager {
-    pub callback: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
     pub state: u16,
     pub unused1: CArray<u8, 4>,
     pub errorInfo: u16,
@@ -282,6 +306,9 @@ pub struct RfuManager {
     pub numChildRecvErrors: CArray<u8, 4>,
     pub childRecvIds: CArray<u8, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuManager {}
 
 unsafe impl Sync for RfuManager {}
 

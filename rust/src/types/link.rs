@@ -14,6 +14,9 @@ pub struct LinkStatus {
     bits_2: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkStatus {}
+
 impl LinkStatus {
     #[inline(always)]
     pub fn localId(&self) -> u32 {
@@ -81,6 +84,9 @@ impl LinkStatus {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for LinkStatus {}
+
 unsafe impl Sync for LinkStatus {}
 
 /// `struct LinkPlayer`
@@ -100,6 +106,9 @@ pub struct LinkPlayer {
     pub language: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkPlayer {}
+
 unsafe impl Sync for LinkPlayer {}
 
 /// `struct LinkPlayerBlock`
@@ -110,6 +119,9 @@ pub struct LinkPlayerBlock {
     pub linkPlayer: LinkPlayer,
     pub magic2: CArray<u8, 16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkPlayerBlock {}
 
 unsafe impl Sync for LinkPlayerBlock {}
 
@@ -122,6 +134,9 @@ pub struct SendQueue {
     pub count: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SendQueue {}
+
 unsafe impl Sync for SendQueue {}
 
 /// `struct RecvQueue`
@@ -132,6 +147,9 @@ pub struct RecvQueue {
     pub pos: u8,
     pub count: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RecvQueue {}
 
 unsafe impl Sync for RecvQueue {}
 
@@ -159,15 +177,21 @@ pub struct Link {
     pub recvQueue: RecvQueue,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Link {}
+
 unsafe impl Sync for Link {}
 
 /// `struct BlockRequest`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BlockRequest {
-    pub address: *mut core::ffi::c_void,
+    pub address: crate::global::Link<u8>,
     pub size: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BlockRequest {}
 
 unsafe impl Sync for BlockRequest {}
 

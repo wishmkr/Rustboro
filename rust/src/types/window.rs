@@ -7,7 +7,7 @@ use core::mem::{offset_of, size_of};
 
 /// `struct WindowTemplate`
 #[repr(C, align(4))]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct WindowTemplate {
     pub bg: u8,
     pub tilemapLeft: u8,
@@ -18,6 +18,9 @@ pub struct WindowTemplate {
     pub baseBlock: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WindowTemplate {}
+
 unsafe impl Sync for WindowTemplate {}
 
 /// `struct Window`
@@ -25,8 +28,11 @@ unsafe impl Sync for WindowTemplate {}
 #[derive(Clone, Copy)]
 pub struct Window {
     pub window: WindowTemplate,
-    pub tileData: *mut u8,
+    pub tileData: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Window {}
 
 unsafe impl Sync for Window {}
 

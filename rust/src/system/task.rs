@@ -10,6 +10,8 @@
 //! (to read their data, destroy themselves, start other tasks), so the
 //! scheduler never holds a reference to it across a call.
 
+#![allow(dangerous_implicit_autorefs)]
+
 use crate::c::{CArray, CIndex};
 use crate::ffi::TaskFunc;
 use crate::global::Global;
@@ -28,16 +30,15 @@ const FOLLOWUP_FUNC_INDEX: usize = NUM_TASK_DATA - 2;
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gTasks: Global<CArray<Task, NUM_TASKS>> = Global::new(unsafe { core::mem::zeroed() });
+pub static gTasks: Global<CArray<Task, NUM_TASKS>> = Global::new(crate::c::zeroed());
 
 /// The task slots.
 ///
-/// # Safety
+/// Relies on:
 /// No other reference to them may be in use while the result lives: keep
 /// it within one step, not across a call to a task function.
-unsafe fn tasks<'a>() -> &'a mut CArray<Task, NUM_TASKS> {
-    // SAFETY: a static; exclusivity is the caller's promise.
-    unsafe { &mut *gTasks.as_ptr() }
+fn tasks() -> crate::global::Link<CArray<Task, NUM_TASKS>> {
+    crate::global::Loan::to(&gTasks)
 }
 
 // Single reads and writes of a task's fields, for code that keeps no
@@ -47,45 +48,44 @@ unsafe fn tasks<'a>() -> &'a mut CArray<Task, NUM_TASKS> {
 #[inline(always)]
 pub fn task_get(id: impl CIndex, slot: impl CIndex) -> i16 {
     // SAFETY: a plain read; no reference to the tasks is kept.
-    unsafe { tasks()[id].data[slot] }
+    tasks()[id].data[slot]
 }
 
 /// Sets task `id`'s data slot `slot`.
 #[inline(always)]
 pub fn task_set(id: impl CIndex, slot: impl CIndex, value: i16) {
     // SAFETY: as in task_get.
-    unsafe { tasks()[id].data[slot] = value }
+    tasks()[id].data[slot] = value
 }
 
 /// Task `id`'s function.
 #[inline(always)]
 pub fn task_func(id: impl CIndex) -> Option<TaskFunc> {
     // SAFETY: as in task_get.
-    unsafe { tasks()[id].func }
+    tasks()[id].func
 }
 
 /// Makes task `id` run `func`.
 #[inline(always)]
 pub fn task_set_func(id: impl CIndex, func: Option<TaskFunc>) {
     // SAFETY: as in task_get.
-    unsafe { tasks()[id].func = func }
+    tasks()[id].func = func
 }
 
 /// A pointer to task `id`'s data slot `slot`, for code that works through
 /// pointers.
 #[inline(always)]
-pub fn task_data_ptr(id: impl CIndex, slot: impl CIndex) -> *mut i16 {
-    // SAFETY: only an address is computed.
-    unsafe { &raw mut tasks()[id].data[slot] }
+pub fn task_data_ptr(id: impl CIndex, slot: impl CIndex) -> crate::global::Link<i16> {
+    crate::global::Loan::to(crate::gl!(&gTasks[id].data[slot]))
 }
 
 /// Task `id`'s data, for the task's own code.
 ///
-/// # Safety
+/// Relies on:
 /// As for [`tasks`]: the result must not live across a call that may touch
 /// the tasks (another task's code, [`create_task`]...).
-pub unsafe fn task_data<'a>(id: u8) -> &'a mut CArray<i16, NUM_TASK_DATA> {
-    unsafe { &mut tasks()[id].data }
+pub fn task_data(id: u8) -> crate::global::Link<CArray<i16, NUM_TASK_DATA>> {
+    crate::global::Loan::to(crate::gl!(&gTasks[id].data))
 }
 
 fn is_same_func(a: Option<TaskFunc>, b: TaskFunc) -> bool {
@@ -95,7 +95,7 @@ fn is_same_func(a: Option<TaskFunc>, b: TaskFunc) -> bool {
 /// Empties every slot.
 pub fn reset_tasks() {
     // SAFETY: the scheduler isn't running any task now.
-    let tasks = unsafe { tasks() };
+    let mut tasks = { tasks() };
     for (i, task) in tasks.0.iter_mut().enumerate() {
         *task = Task {
             func: Some(TaskDummy),
@@ -114,14 +114,14 @@ pub fn reset_tasks() {
 /// taken it creates nothing and returns 0, as C does.
 pub fn create_task(func: TaskFunc, priority: u8) -> u8 {
     // SAFETY: the borrow ends before any task code runs.
-    let tasks = unsafe { tasks() };
+    let mut tasks = { tasks() };
     let Some(id) = tasks.0.iter().position(|t| t.isActive == 0) else {
         return 0;
     };
     let id = id as u8;
     tasks[id].func = Some(func);
     tasks[id].priority = priority;
-    insert_task(tasks, id);
+    insert_task(&mut tasks, id);
     tasks[id].data = CArray([0; NUM_TASK_DATA]);
     tasks[id].isActive = 1;
     id
@@ -161,7 +161,7 @@ fn insert_task(tasks: &mut CArray<Task, NUM_TASKS>, new: u8) {
 /// Stops task `id` and unlinks it (its data stays).
 pub fn destroy_task(id: u8) {
     // SAFETY: the borrow ends here.
-    let tasks = unsafe { tasks() };
+    let mut tasks = { tasks() };
     if tasks[id].isActive == 0 {
         return;
     }
@@ -182,17 +182,19 @@ pub fn destroy_task(id: u8) {
 /// Runs every active task once, in list order.
 pub fn run_tasks() {
     // SAFETY: each borrow of the tasks ends before the task function runs.
-    let mut id = first_active_task(unsafe { tasks() });
+    let mut id = first_active_task(&*{ tasks() });
     if id == NUM_TASKS as u8 {
         return;
     }
     loop {
-        let func = unsafe { tasks() }[id].func;
+        let func = { tasks() }[id].func;
         if let Some(func) = func {
             // SAFETY: task functions take their own id.
-            unsafe { func(id) };
+            {
+                func(id)
+            };
         }
-        id = unsafe { tasks() }[id].next;
+        id = { tasks() }[id].next;
         if id == TAIL_SENTINEL {
             break;
         }
@@ -212,7 +214,7 @@ fn first_active_task(tasks: &CArray<Task, NUM_TASKS>) -> u8 {
 /// [`switch_task_to_followup_func`].
 pub fn set_task_func_with_followup_func(id: u8, func: TaskFunc, followup: TaskFunc) {
     // SAFETY: the borrow ends here.
-    let task = &mut unsafe { tasks() }[id];
+    let task = &mut { tasks() }[id];
     let address = followup as usize as u32;
     task.data[FOLLOWUP_FUNC_INDEX] = address as i16;
     task.data[FOLLOWUP_FUNC_INDEX + 1] = (address >> 16) as i16;
@@ -221,7 +223,7 @@ pub fn set_task_func_with_followup_func(id: u8, func: TaskFunc, followup: TaskFu
 
 pub fn switch_task_to_followup_func(id: u8) {
     // SAFETY: the borrow ends here.
-    let task = &mut unsafe { tasks() }[id];
+    let task = &mut { tasks() }[id];
     let address = u32::from(task.data[FOLLOWUP_FUNC_INDEX] as u16)
         | (task.data[FOLLOWUP_FUNC_INDEX + 1] as u32) << 16;
     // SAFETY: the address is the one set_task_func_with_followup_func stored
@@ -232,7 +234,7 @@ pub fn switch_task_to_followup_func(id: u8) {
 /// The id of an active task running `func`, if any.
 pub fn find_task_id_by_func(func: TaskFunc) -> Option<u8> {
     // SAFETY: the borrow ends here.
-    let tasks = unsafe { tasks() };
+    let tasks = { tasks() };
     tasks
         .0
         .iter()
@@ -242,18 +244,14 @@ pub fn find_task_id_by_func(func: TaskFunc) -> Option<u8> {
 
 pub fn task_count() -> u8 {
     // SAFETY: the borrow ends here.
-    unsafe { tasks() }
-        .0
-        .iter()
-        .filter(|t| t.isActive == 1)
-        .count() as u8
+    { tasks() }.0.iter().filter(|t| t.isActive == 1).count() as u8
 }
 
 /// Stores a 32-bit value in data slots `elem` and `elem + 1`.
 pub fn set_word_task_arg(id: u8, elem: u8, value: u32) {
     if usize::from(elem) < NUM_TASK_DATA - 1 {
         // SAFETY: the borrow ends here.
-        let data = unsafe { task_data(id) };
+        let mut data = { task_data(id) };
         data[elem] = value as i16;
         data[elem + 1] = (value >> 16) as i16;
     }
@@ -263,7 +261,7 @@ pub fn set_word_task_arg(id: u8, elem: u8, value: u32) {
 pub fn get_word_task_arg(id: u8, elem: u8) -> u32 {
     if usize::from(elem) < NUM_TASK_DATA - 1 {
         // SAFETY: the borrow ends here.
-        let data = unsafe { task_data(id) };
+        let data = { task_data(id) };
         u32::from(data[elem] as u16) | (data[elem + 1] as u32) << 16
     } else {
         0
@@ -338,9 +336,9 @@ mod tests {
     fn task_b(_: u8) {}
 
     fn order() -> [u8; 4] {
-        let tasks = unsafe { tasks() };
+        let tasks = { tasks() };
         let mut out = [TAIL_SENTINEL; 4];
-        let mut id = first_active_task(tasks);
+        let mut id = first_active_task(&tasks);
         let mut i = 0;
         while id != TAIL_SENTINEL && i < 4 {
             out[i] = id;

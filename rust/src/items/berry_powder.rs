@@ -27,15 +27,15 @@ static VENDOR_WINDOW_ID: crate::global::Global<u8> = crate::global::Global::new(
 
 /// `ApplyNewEncryptionKeyToWord` with this module's view of its types.
 #[inline]
-unsafe fn ApplyNewEncryptionKeyToWord(a0: *mut u32, a1: u32) {
-    unsafe {
+fn ApplyNewEncryptionKeyToWord(a0: crate::global::Loan<'_, u32>, a1: u32) {
+    {
         crate::load_save::ApplyNewEncryptionKeyToWord(a0 as _, a1);
     }
 }
 /// `LoadUserWindowBorderGfx_` with this module's view of its types.
 #[inline]
-unsafe fn LoadUserWindowBorderGfx_(a0: u8, a1: u16, a2: u16) {
-    unsafe {
+fn LoadUserWindowBorderGfx_(a0: u8, a1: u16, a2: u16) {
+    {
         crate::text_window::LoadUserWindowBorderGfx_(a0, a1, a2 as _);
     }
 }
@@ -96,99 +96,129 @@ impl<'a> BerryPowder<'a> {
 
 // ------------------------------------------------------------------ C names
 
-/// # Safety
-/// The save blocks must be set up and not in use elsewhere meanwhile.
-unsafe fn save() -> &'static mut SaveBlock2 {
-    unsafe { crate::save_blocks::save_block2() }
+/// The save block; the page of zeros before the save blocks are set up.
+fn save() -> crate::global::Link<SaveBlock2> {
+    crate::save_blocks::save_block2()
 }
 
 /// The powder at `powder` (a save field), with the save's key.
 #[unsafe(no_mangle)]
-pub unsafe fn SetBerryPowder(powder: *mut u32, amount: u32) {
-    unsafe { BerryPowder::from_parts(&mut *powder, save().encryptionKey) }.set(amount);
+pub fn SetBerryPowder(mut powder: crate::global::Loan<'_, u32>, amount: u32) {
+    BerryPowder::from_parts(&mut *powder, save().encryptionKey).set(amount);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToBerryPowder(encryption_key: u32) {
-    unsafe {
-        ApplyNewEncryptionKeyToWord(&raw mut save().berryCrush.berryPowderAmount, encryption_key)
+pub fn ApplyNewEncryptionKeyToBerryPowder(encryption_key: u32) {
+    {
+        ApplyNewEncryptionKeyToWord(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(&raw mut save().berryCrush.berryPowderAmount)
+            },
+            encryption_key,
+        )
     };
 }
 
 /// Script special: whether the player has `VAR_0x8004` powder.
 #[unsafe(no_mangle)]
-pub unsafe fn HasEnoughBerryPowder() -> u8 {
-    let cost = u32::from(unsafe { gSpecialVar_0x8004 });
-    BerryPowder::new(unsafe { save() }).has_enough(cost).into()
+pub fn HasEnoughBerryPowder() -> u8 {
+    let cost = u32::from(gSpecialVar_0x8004.get());
+    BerryPowder::new(&mut *save()).has_enough(cost).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GiveBerryPowder(amount: u32) -> u8 {
-    BerryPowder::new(unsafe { save() }).give(amount).into()
+pub fn GiveBerryPowder(amount: u32) -> u8 {
+    BerryPowder::new(&mut *save()).give(amount).into()
 }
 
 /// Script special: the player spends `VAR_0x8004` powder.
 #[unsafe(no_mangle)]
-pub unsafe fn TakeBerryPowder() -> u8 {
-    let cost = u32::from(unsafe { gSpecialVar_0x8004 });
-    BerryPowder::new(unsafe { save() }).take(cost).into()
+pub fn TakeBerryPowder() -> u8 {
+    let cost = u32::from(gSpecialVar_0x8004.get());
+    BerryPowder::new(&mut *save()).take(cost).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetBerryPowder() -> u32 {
-    BerryPowder::new(unsafe { save() }).get()
+pub fn GetBerryPowder() -> u32 {
+    BerryPowder::new(&mut *save()).get()
 }
 
-unsafe fn print_berry_powder_amount(window_id: u8, amount: i32, x: u8, y: u8, speed: u8) {
-    let var1 = (&raw mut gStringVar1).cast::<u8>();
-    let _ = unsafe { ConvertIntToDecimalStringN(var1, amount, STR_CONV_MODE_RIGHT_ALIGN, 5) };
-    let _ = unsafe { AddTextPrinterParameterized(window_id, FONT_NORMAL, var1, x, y, speed, None) };
-}
-
-unsafe fn draw_player_powder_amount(
-    window_id: u8,
-    base_tile_offset: u16,
-    palette_num: u8,
-    amount: u32,
-) {
-    unsafe { DrawStdFrameWithCustomTileAndPalette(window_id, 0, base_tile_offset, palette_num) };
-    let _ = unsafe {
-        AddTextPrinterParameterized(
-            window_id,
-            FONT_NORMAL,
-            &raw const (*(&raw const crate::data::strings::gText_Powder).cast::<u8>()),
-            0,
-            1,
-            TEXT_SKIP_DRAW,
-            None,
+fn print_berry_powder_amount(window_id: u8, amount: i32, x: u8, y: u8, speed: u8) {
+    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
+    let _ = {
+        ConvertIntToDecimalStringN(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(var1)
+            },
+            amount,
+            STR_CONV_MODE_RIGHT_ALIGN,
+            5,
         )
     };
-    unsafe { print_berry_powder_amount(window_id, amount as i32, 26, 17, 0) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn PrintPlayerBerryPowderAmount() {
-    let amount = unsafe { GetBerryPowder() };
-    let window_id = unsafe {
-        crate::gl!(&raw VENDOR_WINDOW_ID)
-            .cast_const()
-            .read_volatile()
+    let _ = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            AddTextPrinterParameterized(window_id, FONT_NORMAL, var1, x, y, speed, None)
+        }
     };
-    unsafe { print_berry_powder_amount(window_id, amount as i32, 26, 17, 0) };
+}
+
+fn draw_player_powder_amount(window_id: u8, base_tile_offset: u16, palette_num: u8, amount: u32) {
+    {
+        DrawStdFrameWithCustomTileAndPalette(window_id, 0, base_tile_offset, palette_num)
+    };
+    let _ = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            AddTextPrinterParameterized(
+                window_id,
+                FONT_NORMAL,
+                &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Powder)),
+                0,
+                1,
+                TEXT_SKIP_DRAW,
+                None,
+            )
+        }
+    };
+    {
+        print_berry_powder_amount(window_id, amount as i32, 26, 17, 0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DisplayBerryPowderVendorMenu() {
+pub fn PrintPlayerBerryPowderAmount() {
+    let amount = { GetBerryPowder() };
+    let window_id = { crate::gl!(&VENDOR_WINDOW_ID).read_volatile() };
+    {
+        print_berry_powder_amount(window_id, amount as i32, 26, 17, 0)
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn DisplayBerryPowderVendorMenu() {
     let mut template = WindowTemplate::default();
-    unsafe { SetWindowTemplateFields(&raw mut template, 0, 1, 1, 7, 4, 15, 0x1c) };
+    {
+        SetWindowTemplateFields(crate::global::lend(&mut template), 0, 1, 1, 7, 4, 15, 0x1c)
+    };
 
-    let window_id = unsafe { AddWindow(&raw const template) } as u8;
-    unsafe { (crate::gl!(&raw VENDOR_WINDOW_ID)).write_volatile(window_id) };
+    let window_id = { AddWindow(&template) } as u8;
+    {
+        crate::gl!(&VENDOR_WINDOW_ID).write_volatile(window_id)
+    };
 
-    unsafe { FillWindowPixelBuffer(window_id, PIXEL_FILL_0) };
-    unsafe { PutWindowTilemap(window_id) };
-    unsafe { LoadUserWindowBorderGfx_(window_id, VENDOR_BASE_TILE, VENDOR_PALETTE_OFFSET) };
-    unsafe {
+    {
+        FillWindowPixelBuffer(window_id, PIXEL_FILL_0)
+    };
+    {
+        PutWindowTilemap(window_id)
+    };
+    {
+        LoadUserWindowBorderGfx_(window_id, VENDOR_BASE_TILE, VENDOR_PALETTE_OFFSET)
+    };
+    {
         draw_player_powder_amount(
             window_id,
             VENDOR_BASE_TILE,
@@ -199,15 +229,17 @@ pub unsafe fn DisplayBerryPowderVendorMenu() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveBerryPowderVendorMenu() {
-    let window_id = unsafe {
-        crate::gl!(&raw VENDOR_WINDOW_ID)
-            .cast_const()
-            .read_volatile()
+pub fn RemoveBerryPowderVendorMenu() {
+    let window_id = { crate::gl!(&VENDOR_WINDOW_ID).read_volatile() };
+    {
+        ClearWindowTilemap(window_id)
     };
-    unsafe { ClearWindowTilemap(window_id) };
-    unsafe { ClearStdWindowAndFrameToTransparent(window_id, 1) };
-    unsafe { RemoveWindow(window_id) };
+    {
+        ClearStdWindowAndFrameToTransparent(window_id, 1)
+    };
+    {
+        RemoveWindow(window_id)
+    };
 }
 
 #[cfg(test)]

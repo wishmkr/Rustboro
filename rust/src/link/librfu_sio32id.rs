@@ -13,6 +13,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -21,8 +23,6 @@ use crate::librfu_stwi::{STWI_set_Callback_ID, gSTWIStatus};
 use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): Sio32ConnectionData Sio32IDLib_Var
@@ -39,6 +39,9 @@ pub struct RfuSIO32Id {
     pub unk8: u16,
     pub lastId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuSIO32Id {}
 
 unsafe impl Sync for RfuSIO32Id {}
 
@@ -60,28 +63,28 @@ static Sio32ConnectionData: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::librfu_sio32id::Sio32ConnectionData).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gRfuSIO32Id: crate::global::Global<RfuSIO32Id> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gRfuSIO32Id: crate::global::Global<RfuSIO32Id> = crate::global::Global::new(zeroed());
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn AgbRFU_checkID(mut maxTries: u8) -> i32 {
+pub fn AgbRFU_checkID(mut maxTries: u8) -> i32 {
     let mut id: i32 = 0;
-    if (67109384_usize as *mut u16).read_volatile() == 0 {
+    if crate::global::Link::<u16>::io(67109384_).read_volatile() == 0 {
         return -1;
     }
-    let ieBak: u16 = (0x4000200_usize as *mut u16).read_volatile();
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 10);
+    let ieBak: u16 = crate::global::Link::<u16>::io(0x4000200_).read_volatile();
+    crate::gl!(&(gSTWIStatus.r()).state).write_volatile(10);
     STWI_set_Callback_ID(Some(Sio32IDIntr));
     Sio32IDInit();
-    let regTMCNTL: *mut u16 =
-        (0x4000100 + (*crate::gl!(gSTWIStatus)).timerSelect as i32 * 4) as usize as *mut u16;
+    let regTMCNTL: crate::global::Loan<'_, u16> = {
+        crate::global::Link::<u16>::io(
+            (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+        )
+    };
     maxTries *= 8;
     while ({
         maxTries -= 1;
@@ -92,70 +95,68 @@ pub unsafe fn AgbRFU_checkID(mut maxTries: u8) -> i32 {
         if id != 0 {
             break;
         }
-        volatile_write(regTMCNTL.at(1), 0);
-        volatile_write(regTMCNTL, 0);
-        volatile_write(regTMCNTL.at(1), 131);
+        regTMCNTL.at(1).write_volatile(0);
+        regTMCNTL.write_volatile(0);
+        regTMCNTL.at(1).write_volatile(131);
         while (regTMCNTL).read_volatile() < 32 {}
-        volatile_write(regTMCNTL.at(1), 0);
-        volatile_write(regTMCNTL, 0);
+        regTMCNTL.at(1).write_volatile(0);
+        regTMCNTL.write_volatile(0);
     }
-    volatile_write(67109384_usize as *mut u16, 0);
-    volatile_write(0x4000200_usize as *mut u16, ieBak);
-    volatile_write(67109384_usize as *mut u16, 1);
-    volatile_write(&raw mut (*crate::gl!(gSTWIStatus)).state, 0);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    crate::global::Link::<u16>::io(0x4000200_).write_volatile(ieBak);
+    crate::global::Link::<u16>::io(67109384_).write_volatile(1);
+    crate::gl!(&(gSTWIStatus.r()).state).write_volatile(0);
     STWI_set_Callback_ID(None);
     id
 }
-unsafe fn Sio32IDInit() {
-    volatile_write(67109384_usize as *mut u16, 0);
-    volatile_write(
-        0x4000200_usize as *mut u16,
-        (0x4000200_usize as *mut u16).read_volatile()
-            & !(shl_i32(8, (*crate::gl!(gSTWIStatus)).timerSelect as u32) as u16
+fn Sio32IDInit() {
+    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+        crate::global::Link::<u16>::io(0x4000200_).read_volatile()
+            & !(shl_i32(8, crate::gl!((gSTWIStatus.r()).timerSelect) as u32) as u16
                 | INTR_FLAG_SERIAL),
     );
-    volatile_write(67109384_usize as *mut u16, 1);
-    volatile_write(67109172_usize as *mut u16, 0);
-    volatile_write(67109160_usize as *mut u16, SIO_32BIT_MODE);
-    volatile_write(
-        67109160_usize as *mut u16,
-        (67109160_usize as *mut u16).read_volatile() | 16512,
-    );
+    crate::global::Link::<u16>::io(67109384_).write_volatile(1);
+    crate::global::Link::<u16>::io(67109172_).write_volatile(0);
+    crate::global::Link::<u16>::io(67109160_).write_volatile(SIO_32BIT_MODE);
+    crate::global::Link::<u16>::io(67109160_)
+        .write_volatile(crate::global::Link::<u16>::io(67109160_).read_volatile() | 16512);
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                crate::gl!(&raw gRfuSIO32Id) as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Loan::to(crate::gl!(&gRfuSIO32Id)).cast(),
                 0x5000003,
             );
         }
     }
-    volatile_write(67109378_usize as *mut u16, INTR_FLAG_SERIAL);
+    crate::global::Link::<u16>::io(67109378_).write_volatile(INTR_FLAG_SERIAL);
 }
-unsafe fn Sio32IDMain() -> i32 {
+fn Sio32IDMain() -> i32 {
     'l1: {
         let sw1: u8 = crate::gl!(gRfuSIO32Id.state);
         let matched = sw1 == 0 || sw1 == 1;
         let mut fall = false;
         if sw1 == 0 {
             crate::gl!(gRfuSIO32Id.MS_mode = AGB_CLK_MASTER);
-            volatile_write(
-                67109160_usize as *mut u16,
-                (67109160_usize as *mut u16).read_volatile() | SIO_38400_BPS,
+            crate::global::Link::<u16>::io(67109160_).write_volatile(
+                crate::global::Link::<u16>::io(67109160_).read_volatile() | SIO_38400_BPS,
             );
-            volatile_write(67109384_usize as *mut u16, 0);
-            volatile_write(
-                0x4000200_usize as *mut u16,
-                (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_SERIAL,
+            crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+            crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+                crate::global::Link::<u16>::io(0x4000200_).read_volatile() | INTR_FLAG_SERIAL,
             );
-            volatile_write(67109384_usize as *mut u16, 1);
+            crate::global::Link::<u16>::io(67109384_).write_volatile(1);
             crate::gl!(gRfuSIO32Id.state = 1);
-            volatile_write(
-                67109160_usize as *mut u16 as *mut u8,
-                (67109160_usize as *mut u16 as *mut u8).read_volatile() | SIO_ENABLE as u8,
-            );
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                volatile_write(
+                    67109160_usize as *mut u16 as *mut u8,
+                    (67109160_usize as *mut u16 as *mut u8).read_volatile() | SIO_ENABLE as u8,
+                )
+            };
             break 'l1;
         }
         if sw1 == 1 {
@@ -163,35 +164,32 @@ unsafe fn Sio32IDMain() -> i32 {
             if crate::gl!(gRfuSIO32Id.lastId) == 0 {
                 if crate::gl!(gRfuSIO32Id.MS_mode) == AGB_CLK_MASTER {
                     if crate::gl!(gRfuSIO32Id.count) == 0 {
-                        volatile_write(67109384_usize as *mut u16, 0);
-                        volatile_write(
-                            67109160_usize as *mut u16,
-                            (67109160_usize as *mut u16).read_volatile() | SIO_ENABLE,
+                        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+                        crate::global::Link::<u16>::io(67109160_).write_volatile(
+                            crate::global::Link::<u16>::io(67109160_).read_volatile() | SIO_ENABLE,
                         );
-                        volatile_write(67109384_usize as *mut u16, 1);
+                        crate::global::Link::<u16>::io(67109384_).write_volatile(1);
                     }
                 } else if crate::gl!(gRfuSIO32Id.send_id) != RFU_ID as u16
                     && crate::gl!(gRfuSIO32Id.count) == 0
                 {
-                    volatile_write(67109384_usize as *mut u16, 0);
-                    volatile_write(
-                        0x4000200_usize as *mut u16,
-                        (0x4000200_usize as *mut u16).read_volatile() & 65407,
+                    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+                    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+                        crate::global::Link::<u16>::io(0x4000200_).read_volatile() & 65407,
                     );
-                    volatile_write(67109384_usize as *mut u16, 1);
-                    volatile_write(67109160_usize as *mut u16, 0);
-                    volatile_write(67109160_usize as *mut u16, SIO_32BIT_MODE);
-                    volatile_write(67109378_usize as *mut u16, INTR_FLAG_SERIAL);
-                    volatile_write(
-                        67109160_usize as *mut u16,
-                        (67109160_usize as *mut u16).read_volatile() | 16512,
+                    crate::global::Link::<u16>::io(67109384_).write_volatile(1);
+                    crate::global::Link::<u16>::io(67109160_).write_volatile(0);
+                    crate::global::Link::<u16>::io(67109160_).write_volatile(SIO_32BIT_MODE);
+                    crate::global::Link::<u16>::io(67109378_).write_volatile(INTR_FLAG_SERIAL);
+                    crate::global::Link::<u16>::io(67109160_).write_volatile(
+                        crate::global::Link::<u16>::io(67109160_).read_volatile() | 16512,
                     );
-                    volatile_write(67109384_usize as *mut u16, 0);
-                    volatile_write(
-                        0x4000200_usize as *mut u16,
-                        (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_SERIAL,
+                    crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+                    crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+                        crate::global::Link::<u16>::io(0x4000200_).read_volatile()
+                            | INTR_FLAG_SERIAL,
                     );
-                    volatile_write(67109384_usize as *mut u16, 1);
+                    crate::global::Link::<u16>::io(67109384_).write_volatile(1);
                 }
                 break 'l1;
             } else {
@@ -204,13 +202,11 @@ unsafe fn Sio32IDMain() -> i32 {
     }
     0
 }
-pub(crate) unsafe fn Sio32IDIntr() {
-    let mut regSIODATA32: u32 = (67109152_usize as *mut u32).read_volatile();
+pub(crate) fn Sio32IDIntr() {
+    let mut regSIODATA32: u32 = crate::global::Link::<u32>::io(67109152_).read_volatile();
     if crate::gl!(gRfuSIO32Id.MS_mode) != AGB_CLK_MASTER {
-        volatile_write(
-            67109160_usize as *mut u16,
-            (67109160_usize as *mut u16).read_volatile() | SIO_ENABLE,
-        );
+        crate::global::Link::<u16>::io(67109160_)
+            .write_volatile(crate::global::Link::<u16>::io(67109160_).read_volatile() | SIO_ENABLE);
     }
     let rfuSIO32IdUnk0_times_16: u32 =
         shl_u32(regSIODATA32, 16 * crate::gl!(gRfuSIO32Id.MS_mode) as u32) >> 16;
@@ -237,17 +233,19 @@ pub(crate) unsafe fn Sio32IDIntr() {
     }
     if crate::gl!(gRfuSIO32Id.count) < 4 {
         crate::gl!(
-            gRfuSIO32Id.send_id = *Sio32ConnectionData
-                .as_ptr()
-                .cast_mut()
-                .at(crate::gl!(gRfuSIO32Id.count))
+            gRfuSIO32Id.send_id = unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                *Sio32ConnectionData
+                    .as_ptr()
+                    .cast_mut()
+                    .at(crate::gl!(gRfuSIO32Id.count))
+            }
         );
     } else {
         crate::gl!(gRfuSIO32Id.send_id = RFU_ID as u16);
     }
     crate::gl!(gRfuSIO32Id.recv_id = !(regSIODATA32 as u16));
-    volatile_write(
-        67109152_usize as *mut u32,
+    crate::global::Link::<u32>::io(67109152_).write_volatile(
         shl_i32(
             crate::gl!(gRfuSIO32Id.send_id) as i32,
             16 * (1 - crate::gl!(gRfuSIO32Id.MS_mode) as u32),
@@ -262,9 +260,8 @@ pub(crate) unsafe fn Sio32IDIntr() {
     {
         for delay in 0..600u16 {}
         if crate::gl!(gRfuSIO32Id.lastId) == 0 {
-            volatile_write(
-                67109160_usize as *mut u16,
-                (67109160_usize as *mut u16).read_volatile() | SIO_ENABLE,
+            crate::global::Link::<u16>::io(67109160_).write_volatile(
+                crate::global::Link::<u16>::io(67109160_).read_volatile() | SIO_ENABLE,
             );
         }
     }

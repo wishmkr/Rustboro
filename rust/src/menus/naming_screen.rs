@@ -20,14 +20,18 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{
     SeedRngAndSetTrainerId, SetHBlankCallback, SetVBlankCallback, StartTimer1, gKeyRepeatStartDelay,
 };
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect_Palette0,
     ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -38,7 +42,6 @@ use crate::field_effect::MultiplyInvertedPaletteRGBComponents;
 use crate::field_player_avatar::GetRivalAvatarGraphicsIdByStateIdAndGender;
 use crate::field_specials::{GetPCBoxToSendMon, IsDestinationBoxFull};
 use crate::gpu_regs::{GetGpuReg, SetGpuReg, SetGpuRegBits};
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu::{
     AddTextPrinterParameterized2, AddTextPrinterParameterized3, DrawDialogueFrame,
     GetPlayerTextSpeedDelay, InitStandardTextBoxWindows, InitTextBoxGfxAndPrinters,
@@ -53,6 +56,9 @@ use crate::pokemon::CalculatePlayerPartyCount;
 use crate::pokemon_icon::{CreateMonIcon, LoadMonIconPalettes};
 use crate::pokemon_storage_system::GetBoxNamePtr;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, GetSpriteTileStartByTag,
@@ -65,122 +71,98 @@ use crate::text::{IsTextPrinterActive, RunTextPrinters};
 use crate::trig::Sin;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadBgTiles` with this module's view of its types.
 #[inline]
-unsafe fn LoadBgTiles(a0: u8, a1: *mut c_void, a2: u16, a3: u16) -> u16 {
-    unsafe { crate::bg::LoadBgTiles(a0, a1 as _, a2, a3) }
+fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
+    crate::bg::LoadBgTiles(a0, a1.rom().cast(), a2, a3)
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 /// `SetSubspriteTables` with this module's view of its types.
 #[inline]
-unsafe fn SetSubspriteTables(a0: *mut Sprite, a1: *mut SubspriteTable) {
-    unsafe {
-        crate::sprite::SetSubspriteTables(a0 as _, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
+fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<SubspriteTable>) {
+    {
+        crate::sprite::SetSubspriteTables(a0, a1.rom());
     }
 }
 /// `StringAppendN` with this module's view of its types.
 #[inline]
-fn StringAppendN(a0: *mut u8, a1: *mut u8, a2: u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppendN(a0 as _, a1 as _, a2) as *mut u8 }
+fn StringAppendN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+    a2: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppendN(a0 as _, a1.rom().cast(), a2).cast()
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopyN` with this module's view of its types.
 #[inline]
-unsafe fn StringCopyN(a0: *mut u8, a1: *mut u8, a2: u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopyN(a0 as _, a1 as _, a2) as *mut u8 }
+fn StringCopyN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+    a2: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopyN(a0 as _, a1.rom().cast(), a2).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sId: usize = 0;
@@ -230,14 +212,17 @@ pub struct NamingScreenData {
     pub cursorSpriteId: u8,
     pub swapBtnFrameSpriteId: u8,
     pub keyRepeatStartDelayCopy: u8,
-    pub template: *mut NamingScreenTemplate,
+    pub template: crate::global::Link<NamingScreenTemplate>,
     pub templateNum: u8,
-    pub destBuffer: *mut u8,
+    pub destBuffer: crate::global::Link<u8>,
     pub monSpecies: u16,
     pub monGender: u16,
     pub monPersonality: u32,
-    pub returnCallback: Option<unsafe fn()>,
+    pub returnCallback: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for NamingScreenData {}
 
 unsafe impl Sync for NamingScreenData {}
 
@@ -251,8 +236,11 @@ pub struct NamingScreenTemplate {
     pub addGenderIcon: u8,
     pub initialPage: u8,
     pub unused: u8,
-    pub title: *mut u8,
+    pub title: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for NamingScreenTemplate {}
 
 unsafe impl Sync for NamingScreenTemplate {}
 
@@ -344,43 +332,43 @@ static sBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::naming_screen::sBgTemplates).cast());
 static sButtonKeyRoles: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::naming_screen::sButtonKeyRoles).cast());
-static sDrawGenderIconFuncs: Table<CArray<Option<unsafe fn()>, 2>> =
+static sDrawGenderIconFuncs: Table<CArray<Option<fn()>, 2>> =
     Table((&raw const crate::data::naming_screen::sDrawGenderIconFuncs).cast());
-static sDrawTextEntryBoxFuncs: Table<CArray<Option<unsafe fn()>, 5>> =
+static sDrawTextEntryBoxFuncs: Table<CArray<Option<fn()>, 5>> =
     Table((&raw const crate::data::naming_screen::sDrawTextEntryBoxFuncs).cast());
 static sFillValues: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::naming_screen::sFillValues).cast());
 static sGenderColors: Table<CArray<CArray<u8, 3>, 2>> =
     Table((&raw const crate::data::naming_screen::sGenderColors).cast());
-static sIconFunctions: Table<CArray<Option<unsafe fn()>, 5>> =
+static sIconFunctions: Table<CArray<Option<fn()>, 5>> =
     Table((&raw const crate::data::naming_screen::sIconFunctions).cast());
-static sInputFuncs: Table<CArray<Option<unsafe fn(*mut Task)>, 3>> =
+static sInputFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 3>> =
     Table((&raw const crate::data::naming_screen::sInputFuncs).cast());
 static sKeyboardChars: Table<CArray<CArray<CArray<u8, 8>, 4>, 3>> =
     Table((&raw const crate::data::naming_screen::sKeyboardChars).cast());
-static sKeyboardKeyHandlers: Table<CArray<Option<unsafe fn(u8) -> u8>, 4>> =
+static sKeyboardKeyHandlers: Table<CArray<Option<fn(u8) -> u8>, 4>> =
     Table((&raw const crate::data::naming_screen::sKeyboardKeyHandlers).cast());
-static sKeyboardTextColors: Table<CArray<*mut u8, 3>> =
+static sKeyboardTextColors: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::naming_screen::sKeyboardTextColors).cast());
 static sKeyboard_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::naming_screen::sKeyboard_Pal).cast());
-static sNamingScreenKeyboardText: Table<CArray<CArray<*mut u8, 4>, 3>> =
+static sNamingScreenKeyboardText: Table<CArray<CArray<crate::global::Link<u8>, 4>, 3>> =
     Table((&raw const crate::data::naming_screen::sNamingScreenKeyboardText).cast());
-static sNamingScreenTemplates: Table<CArray<*mut NamingScreenTemplate, 5>> =
+static sNamingScreenTemplates: Table<CArray<crate::global::Link<NamingScreenTemplate>, 5>> =
     Table((&raw const crate::data::naming_screen::sNamingScreenTemplates).cast());
-static sNextKeyboardPageTilemaps: Table<CArray<*mut u32, 3>> =
+static sNextKeyboardPageTilemaps: Table<CArray<crate::global::Link<u32>, 3>> =
     Table((&raw const crate::data::naming_screen::sNextKeyboardPageTilemaps).cast());
 static sPageColumnCounts: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::naming_screen::sPageColumnCounts).cast());
 static sPageColumnXPos: Table<CArray<CArray<u8, 8>, 3>> =
     Table((&raw const crate::data::naming_screen::sPageColumnXPos).cast());
-static sPageSwapAnimStateFuncs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 4>> =
+static sPageSwapAnimStateFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
     Table((&raw const crate::data::naming_screen::sPageSwapAnimStateFuncs).cast());
 static sPageSwapGfxTags: Table<CArray<u16, 3>> =
     Table((&raw const crate::data::naming_screen::sPageSwapGfxTags).cast());
 static sPageSwapPalTags: Table<CArray<u16, 3>> =
     Table((&raw const crate::data::naming_screen::sPageSwapPalTags).cast());
-static sPageSwapSpriteFuncs: Table<CArray<Option<unsafe fn(*mut Sprite) -> u8>, 4>> =
+static sPageSwapSpriteFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>) -> u8>, 4>> =
     Table((&raw const crate::data::naming_screen::sPageSwapSpriteFuncs).cast());
 static sPageToKeyboardId: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::naming_screen::sPageToKeyboardId).cast());
@@ -420,89 +408,69 @@ static sSubspriteTable_PageSwapText: Table<CArray<SubspriteTable, 3>> =
     Table((&raw const crate::data::naming_screen::sSubspriteTable_PageSwapText).cast());
 static sText_AlphabetUpperLower: Table<CArray<u8, 54>> =
     Table((&raw const crate::data::naming_screen::sText_AlphabetUpperLower).cast());
-static sTransferredToPCMessages: Table<CArray<*mut u8, 4>> =
+static sTransferredToPCMessages: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::naming_screen::sTransferredToPCMessages).cast());
 static sWindowTemplates: Table<CArray<WindowTemplate, 6>> =
     Table((&raw const crate::data::naming_screen::sWindowTemplates).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sNamingScreen: crate::global::Global<*mut NamingScreenData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sNamingScreen: crate::global::Slot<NamingScreenData> = crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DoNamingScreen(
+pub fn DoNamingScreen(
     templateNum: u8,
-    destBuffer: *mut u8,
+    destBuffer: crate::global::Link<u8>,
     monSpecies: u16,
     monGender: u16,
     monPersonality: u32,
-    returnCallback: Option<unsafe fn()>,
+    returnCallback: Option<fn()>,
 ) {
-    crate::gl!(sNamingScreen = Alloc(7744) as *mut NamingScreenData);
-    if (*sNamingScreen.as_ptr()).is_null() {
+    sNamingScreen.alloc(7744);
+    if sNamingScreen.link().is_null() {
         SetMainCallback2(returnCallback);
     } else {
-        (*crate::gl!(sNamingScreen)).templateNum = templateNum;
-        (*crate::gl!(sNamingScreen)).monSpecies = monSpecies;
-        (*crate::gl!(sNamingScreen)).monGender = monGender;
-        (*crate::gl!(sNamingScreen)).monPersonality = monPersonality;
-        (*crate::gl!(sNamingScreen)).destBuffer = destBuffer;
-        (*crate::gl!(sNamingScreen)).returnCallback = returnCallback;
+        crate::gl!((sNamingScreen.r()).templateNum = templateNum);
+        crate::gl!((sNamingScreen.r()).monSpecies = monSpecies);
+        crate::gl!((sNamingScreen.r()).monGender = monGender);
+        crate::gl!((sNamingScreen.r()).monPersonality = monPersonality);
+        crate::gl!((sNamingScreen.r()).destBuffer = destBuffer);
+        crate::gl!((sNamingScreen.r()).returnCallback = returnCallback);
         if templateNum == NAMING_SCREEN_PLAYER {
             StartTimer1();
         }
         SetMainCallback2(Some(CB2_LoadNamingScreen));
     }
 }
-pub(crate) unsafe fn CB2_LoadNamingScreen() {
+pub(crate) fn CB2_LoadNamingScreen() {
     match crate::gl!(gMain.state) {
         0 => {
             ResetVHBlank();
@@ -546,79 +514,88 @@ pub(crate) unsafe fn CB2_LoadNamingScreen() {
         }
     }
 }
-unsafe fn NamingScreen_Init() {
-    (*crate::gl!(sNamingScreen)).state = STATE_FADE_IN;
-    (*crate::gl!(sNamingScreen)).bg1vOffset = 0;
-    (*crate::gl!(sNamingScreen)).bg2vOffset = 0;
-    (*crate::gl!(sNamingScreen)).bg1Priority = 1;
-    (*crate::gl!(sNamingScreen)).bg2Priority = 2;
-    (*crate::gl!(sNamingScreen)).bgToReveal = 0;
-    (*crate::gl!(sNamingScreen)).bgToHide = 1;
-    (*crate::gl!(sNamingScreen)).template =
-        sNamingScreenTemplates[(*crate::gl!(sNamingScreen)).templateNum];
-    (*crate::gl!(sNamingScreen)).currentPage = (*(*crate::gl!(sNamingScreen)).template).initialPage;
-    (*crate::gl!(sNamingScreen)).inputCharBaseXPos = ((DISPLAY_WIDTH as i32
-        - (*(*crate::gl!(sNamingScreen)).template).maxChars as i32 * 8)
-        / 2) as u16
-        + 6;
-    if (*crate::gl!(sNamingScreen)).templateNum == NAMING_SCREEN_WALDA {
-        (*crate::gl!(sNamingScreen)).inputCharBaseXPos += 11;
+fn NamingScreen_Init() {
+    crate::gl!((sNamingScreen.r()).state = STATE_FADE_IN);
+    crate::gl!((sNamingScreen.r()).bg1vOffset = 0);
+    crate::gl!((sNamingScreen.r()).bg2vOffset = 0);
+    crate::gl!((sNamingScreen.r()).bg1Priority = 1);
+    crate::gl!((sNamingScreen.r()).bg2Priority = 2);
+    crate::gl!((sNamingScreen.r()).bgToReveal = 0);
+    crate::gl!((sNamingScreen.r()).bgToHide = 1);
+    crate::gl!(
+        (sNamingScreen.r()).template =
+            sNamingScreenTemplates[crate::gl!((sNamingScreen.r()).templateNum)]
+    );
+    crate::gl!(
+        (sNamingScreen.r()).currentPage = (*crate::gl!((sNamingScreen.r()).template)).initialPage
+    );
+    crate::gl!(
+        (sNamingScreen.r()).inputCharBaseXPos = ((DISPLAY_WIDTH as i32
+            - (*crate::gl!((sNamingScreen.r()).template)).maxChars as i32 * 8)
+            / 2) as u16
+            + 6
+    );
+    if crate::gl!((sNamingScreen.r()).templateNum) == NAMING_SCREEN_WALDA {
+        crate::gl!((sNamingScreen.r()).inputCharBaseXPos += 11);
     }
-    (*crate::gl!(sNamingScreen)).keyRepeatStartDelayCopy = gKeyRepeatStartDelay.get() as u8;
-    memset(
-        (*crate::gl!(sNamingScreen)).textBuffer.as_mut_ptr(),
+    crate::gl!((sNamingScreen.r()).keyRepeatStartDelayCopy = gKeyRepeatStartDelay.get() as u8);
+    crate::c::fill(
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).textBuffer[0])).cast::<u8>(),
         EOS as i32,
         16,
     );
-    if (*(*crate::gl!(sNamingScreen)).template).copyExistingString != 0 {
+    if (*crate::gl!((sNamingScreen.r()).template)).copyExistingString != 0 {
         StringCopy(
-            (*crate::gl!(sNamingScreen)).textBuffer.as_mut_ptr(),
-            (*crate::gl!(sNamingScreen)).destBuffer,
+            crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).textBuffer[0])),
+            crate::gl!((sNamingScreen.r()).destBuffer),
         );
     }
     gKeyRepeatStartDelay.set(16);
 }
-unsafe fn SetSpritesVisible() {
+fn SetSpritesVisible() {
     for i in 0..MAX_SPRITES {
-        if (*gSprites.as_ptr())[i].inUse() != 0 {
-            (*gSprites.as_ptr())[i].set_invisible(FALSE as u16);
+        if crate::gl!(gSprites[i].inUse()) != 0 {
+            crate::gl!(gSprites[i].set_invisible(FALSE as u16));
         }
     }
     SetCursorInvisibility(FALSE);
 }
-unsafe fn NamingScreen_InitBGs() {
+fn NamingScreen_InitBGs() {
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -630,18 +607,20 @@ unsafe fn NamingScreen_InitBGs() {
     }
     {
         {
-            let mut _dest: *mut u32 = OAM as i32 as usize as *mut c_void as *mut u32;
+            let mut _dest: crate::global::Loan<'_, u32> =
+                crate::global::Link::<u32>::video((OAM as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = OAM_SIZE;
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -651,18 +630,20 @@ unsafe fn NamingScreen_InitBGs() {
     }
     {
         {
-            let mut _dest: *mut u16 = PLTT as i32 as usize as *mut c_void as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video((PLTT as i32 as usize as *mut c_void) as usize);
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -672,7 +653,7 @@ unsafe fn NamingScreen_InitBGs() {
     }
     SetGpuReg(0x0, 0x0000);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates.as_ptr().cast_mut(), 4);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 4);
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -684,34 +665,33 @@ unsafe fn NamingScreen_InitBGs() {
     InitStandardTextBoxWindows();
     InitTextBoxGfxAndPrinters();
     for i in 0..WIN_COUNT {
-        (*crate::gl!(sNamingScreen)).windows[i] =
-            AddWindow((&raw const sWindowTemplates[i]).cast_mut()) as u8;
+        crate::gl!((sNamingScreen.r()).windows[i] = AddWindow(&sWindowTemplates[i]) as u8);
     }
     SetGpuReg(REG_OFFSET_DISPCNT, 4160);
     SetGpuReg(REG_OFFSET_BLDCNT, 1600);
     SetGpuReg(REG_OFFSET_BLDALPHA, 2060);
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sNamingScreen)).tilemapBuffer1.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tilemapBuffer1[0])).cast(),
     );
     SetBgTilemapBuffer(
         2,
-        (*crate::gl!(sNamingScreen)).tilemapBuffer2.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tilemapBuffer2[0])).cast(),
     );
     SetBgTilemapBuffer(
         3,
-        (*crate::gl!(sNamingScreen)).tilemapBuffer3.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tilemapBuffer3[0])).cast(),
     );
     FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, 0x20, 0x20);
     FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, 0x20, 0x20);
     FillBgTilemapBufferRect_Palette0(3, 0, 0, 0, 0x20, 0x20);
 }
-unsafe fn CreateNamingScreenTask() {
+fn CreateNamingScreenTask() {
     CreateTask(Some(Task_NamingScreen), 2);
     SetMainCallback2(Some(CB2_NamingScreen));
 }
-pub(crate) unsafe fn Task_NamingScreen(taskId: u8) {
-    match (*crate::gl!(sNamingScreen)).state {
+pub(crate) fn Task_NamingScreen(taskId: u8) {
+    match crate::gl!((sNamingScreen.r()).state) {
         STATE_FADE_IN => {
             MainState_FadeIn();
             SetSpritesVisible();
@@ -748,44 +728,39 @@ pub(crate) unsafe fn Task_NamingScreen(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn PageToNextGfxId(page: u8) -> u8 {
+fn PageToNextGfxId(page: u8) -> u8 {
     sPageToNextGfxId[page]
 }
-unsafe fn CurrentPageToNextKeyboardId() -> u8 {
-    sPageToNextKeyboardId[(*crate::gl!(sNamingScreen)).currentPage]
+fn CurrentPageToNextKeyboardId() -> u8 {
+    sPageToNextKeyboardId[crate::gl!((sNamingScreen.r()).currentPage)]
 }
-unsafe fn CurrentPageToKeyboardId() -> u8 {
-    sPageToKeyboardId[(*crate::gl!(sNamingScreen)).currentPage]
+fn CurrentPageToKeyboardId() -> u8 {
+    sPageToKeyboardId[crate::gl!((sNamingScreen.r()).currentPage)]
 }
-unsafe fn MainState_FadeIn() -> u8 {
-    DrawBgTilemap(
-        3,
-        (*(&raw const crate::data::graphics::gNamingScreenBackground_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
-    );
-    (*crate::gl!(sNamingScreen)).currentPage = KBPAGE_LETTERS_UPPER;
-    DrawBgTilemap(
-        2,
-        (*(&raw const crate::data::graphics::gNamingScreenKeyboardLower_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
-    );
-    DrawBgTilemap(
-        1,
-        (*(&raw const crate::data::graphics::gNamingScreenKeyboardUpper_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
-    );
+fn MainState_FadeIn() -> u8 {
+    DrawBgTilemap(3, {
+        crate::global::Link::<u32>::table(&crate::data::graphics::gNamingScreenBackground_Tilemap)
+            .cast()
+    });
+    crate::gl!((sNamingScreen.r()).currentPage = KBPAGE_LETTERS_UPPER);
+    DrawBgTilemap(2, {
+        crate::global::Link::<u32>::table(
+            &crate::data::graphics::gNamingScreenKeyboardLower_Tilemap,
+        )
+        .cast()
+    });
+    DrawBgTilemap(1, {
+        crate::global::Link::<u32>::table(
+            &crate::data::graphics::gNamingScreenKeyboardUpper_Tilemap,
+        )
+        .cast()
+    });
     PrintKeyboardKeys(
-        (*crate::gl!(sNamingScreen)).windows[1],
+        crate::gl!((sNamingScreen.r()).windows[1]),
         KEYBOARD_LETTERS_LOWER,
     );
     PrintKeyboardKeys(
-        (*crate::gl!(sNamingScreen)).windows[0],
+        crate::gl!((sNamingScreen.r()).windows[0]),
         KEYBOARD_LETTERS_UPPER,
     );
     NamingScreen_Dummy(2, KEYBOARD_LETTERS_LOWER);
@@ -798,41 +773,41 @@ unsafe fn MainState_FadeIn() -> u8 {
     CopyBgTilemapBufferToVram(3);
     BlendPalettes(PALETTES_ALL, 16, 0);
     BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-    (*crate::gl!(sNamingScreen)).state += 1;
+    crate::gl!((sNamingScreen.r()).state += 1);
     FALSE
 }
-unsafe fn MainState_WaitFadeIn() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+fn MainState_WaitFadeIn() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetInputState(INPUT_STATE_ENABLED);
         SetCursorFlashing(TRUE);
-        (*crate::gl!(sNamingScreen)).state += 1;
+        crate::gl!((sNamingScreen.r()).state += 1);
     }
     FALSE
 }
-unsafe fn MainState_HandleInput() -> u8 {
+fn MainState_HandleInput() -> u8 {
     HandleKeyboardEvent()
 }
-unsafe fn MainState_MoveToOKButton() -> u8 {
+fn MainState_MoveToOKButton() -> u8 {
     if IsCursorAnimFinished() != 0 {
         SetInputState(INPUT_STATE_ENABLED);
         MoveCursorToOKButton();
-        (*crate::gl!(sNamingScreen)).state = STATE_HANDLE_INPUT;
+        crate::gl!((sNamingScreen.r()).state = STATE_HANDLE_INPUT);
     }
     FALSE
 }
-unsafe fn MainState_PressedOKButton() -> u8 {
+fn MainState_PressedOKButton() -> u8 {
     SaveInputText();
     SetInputState(INPUT_STATE_DISABLED);
     SetCursorFlashing(FALSE);
     TryStartButtonFlash(BUTTON_COUNT as u8, FALSE, TRUE);
-    if (*crate::gl!(sNamingScreen)).templateNum == NAMING_SCREEN_CAUGHT_MON
+    if crate::gl!((sNamingScreen.r()).templateNum) == NAMING_SCREEN_CAUGHT_MON
         && CalculatePlayerPartyCount() >= PARTY_SIZE as u8
     {
         DisplaySentToPCMessage();
-        (*crate::gl!(sNamingScreen)).state = STATE_WAIT_SENT_TO_PC_MESSAGE;
+        crate::gl!((sNamingScreen.r()).state = STATE_WAIT_SENT_TO_PC_MESSAGE);
         return FALSE;
     } else {
-        (*crate::gl!(sNamingScreen)).state = STATE_FADE_OUT;
+        crate::gl!((sNamingScreen.r()).state = STATE_FADE_OUT);
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -840,46 +815,46 @@ unsafe fn MainState_PressedOKButton() -> u8 {
         0
     }
 }
-unsafe fn MainState_FadeOut() -> u8 {
+fn MainState_FadeOut() -> u8 {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-    (*crate::gl!(sNamingScreen)).state += 1;
+    crate::gl!((sNamingScreen.r()).state += 1);
     FALSE
 }
-unsafe fn MainState_Exit() -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        if (*crate::gl!(sNamingScreen)).templateNum == NAMING_SCREEN_PLAYER {
+fn MainState_Exit() -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        if crate::gl!((sNamingScreen.r()).templateNum) == NAMING_SCREEN_PLAYER {
             SeedRngAndSetTrainerId();
         }
-        SetMainCallback2((*crate::gl!(sNamingScreen)).returnCallback);
+        SetMainCallback2(crate::gl!((sNamingScreen.r()).returnCallback));
         DestroyTask(FindTaskIdByFunc(Some(Task_NamingScreen)));
         FreeAllWindowBuffers();
-        Free(crate::gl!(sNamingScreen) as *mut c_void);
-        crate::gl!(sNamingScreen = null_mut());
+        Free(sNamingScreen.link().cast());
+        sNamingScreen.clear();
     }
     FALSE
 }
-unsafe fn DisplaySentToPCMessage() {
+fn DisplaySentToPCMessage() {
     let mut stringToDisplay: u8 = 0;
     if IsDestinationBoxFull() == 0 {
         StringCopy(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             GetBoxNamePtr(VarGet(VAR_PC_BOX_TO_SEND_MON) as u8),
         );
         StringCopy(
-            (*gStringVar2.as_ptr()).as_mut_ptr(),
-            (*crate::gl!(sNamingScreen)).destBuffer,
+            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+            crate::gl!((sNamingScreen.r()).destBuffer),
         );
     } else {
         StringCopy(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             GetBoxNamePtr(VarGet(VAR_PC_BOX_TO_SEND_MON) as u8),
         );
         StringCopy(
-            (*gStringVar2.as_ptr()).as_mut_ptr(),
-            (*crate::gl!(sNamingScreen)).destBuffer,
+            crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+            crate::gl!((sNamingScreen.r()).destBuffer),
         );
         StringCopy(
-            (*gStringVar3.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
             GetBoxNamePtr(GetPCBoxToSendMon() as u8),
         );
         stringToDisplay = 2;
@@ -888,18 +863,16 @@ unsafe fn DisplaySentToPCMessage() {
         stringToDisplay += 1;
     }
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         sTransferredToPCMessages[stringToDisplay],
     );
     DrawDialogueFrame(0, 0);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(TRUE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(TRUE);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         GetPlayerTextSpeedDelay(),
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -908,34 +881,39 @@ unsafe fn DisplaySentToPCMessage() {
     );
     CopyWindowToVram(0, COPYWIN_FULL);
 }
-unsafe fn MainState_WaitSentToPCMessage() -> u8 {
+fn MainState_WaitSentToPCMessage() -> u8 {
     RunTextPrinters();
     if IsTextPrinterActive(0) == 0 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        (*crate::gl!(sNamingScreen)).state = STATE_FADE_OUT;
+        crate::gl!((sNamingScreen.r()).state = STATE_FADE_OUT);
     }
     FALSE
 }
-unsafe fn MainState_StartPageSwap() -> u8 {
+fn MainState_StartPageSwap() -> u8 {
     SetInputState(INPUT_STATE_DISABLED);
     StartPageSwapButtonAnim();
     StartPageSwapAnim();
     SetCursorInvisibility(TRUE);
     TryStartButtonFlash(BUTTON_PAGE, FALSE, TRUE);
     PlaySE(SE_WIN_OPEN);
-    (*crate::gl!(sNamingScreen)).state = STATE_WAIT_PAGE_SWAP;
+    crate::gl!((sNamingScreen.r()).state = STATE_WAIT_PAGE_SWAP);
     FALSE
 }
-unsafe fn MainState_WaitPageSwap() -> u8 {
+fn MainState_WaitPageSwap() -> u8 {
     let mut cursorX: i16 = 0;
     let mut cursorY: i16 = 0;
     let mut onLastColumn: u32 = 0;
     if IsPageSwapAnimNotInProgress() != 0 {
-        GetCursorPos(&raw mut cursorX, &raw mut cursorY);
+        GetCursorPos(
+            crate::global::Loan::of(&mut cursorX),
+            crate::global::Loan::of(&mut cursorY),
+        );
         onLastColumn = (cursorX == GetCurrentPageColumnCount() as i16) as u32;
-        (*crate::gl!(sNamingScreen)).state = STATE_HANDLE_INPUT;
-        (*crate::gl!(sNamingScreen)).currentPage += 1;
-        (*crate::gl!(sNamingScreen)).currentPage =
-            ((*crate::gl!(sNamingScreen)).currentPage as i32 % 3) as u8;
+        crate::gl!((sNamingScreen.r()).state = STATE_HANDLE_INPUT);
+        crate::gl!((sNamingScreen.r()).currentPage += 1);
+        crate::gl!(
+            (sNamingScreen.r()).currentPage =
+                (crate::gl!((sNamingScreen.r()).currentPage) as i32 % 3) as u8
+        );
         if onLastColumn != 0 {
             cursorX = GetCurrentPageColumnCount() as i16;
         } else {
@@ -950,17 +928,17 @@ unsafe fn MainState_WaitPageSwap() -> u8 {
     }
     FALSE
 }
-unsafe fn StartPageSwapAnim() {
+fn StartPageSwapAnim() {
     let taskId: u8 = CreateTask(Some(Task_HandlePageSwapAnim), 0);
     Task_HandlePageSwapAnim(taskId);
 }
-pub(crate) unsafe fn Task_HandlePageSwapAnim(taskId: u8) {
-    while sPageSwapAnimStateFuncs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
+pub(crate) fn Task_HandlePageSwapAnim(taskId: u8) {
+    while sPageSwapAnimStateFuncs[task_get(taskId, tState)].unwrap_or_else(|| crate::c::missing())(
+        crate::gl!(&gTasks[taskId]),
     ) != 0
     {}
 }
-unsafe fn IsPageSwapAnimNotInProgress() -> u8 {
+fn IsPageSwapAnimNotInProgress() -> u8 {
     if FindTaskIdByFunc(Some(Task_HandlePageSwapAnim)) == TASK_NONE {
         return TRUE;
     } else {
@@ -971,109 +949,114 @@ unsafe fn IsPageSwapAnimNotInProgress() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn PageSwapAnimState_Init(task: *mut Task) -> u8 {
-    (*crate::gl!(sNamingScreen)).bg1vOffset = 0;
-    (*crate::gl!(sNamingScreen)).bg2vOffset = 0;
-    (*task).data[tState] += 1;
+pub(crate) fn PageSwapAnimState_Init(task: &crate::global::Global<Task>) -> u8 {
+    crate::gl!((sNamingScreen.r()).bg1vOffset = 0);
+    crate::gl!((sNamingScreen.r()).bg2vOffset = 0);
+    crate::gl!(task.data[tState] += 1);
     0
 }
-pub(crate) unsafe fn PageSwapAnimState_1(task: *mut Task) -> u8 {
-    let mut vOffsets: CArray<*mut u16, 2> = zeroed();
-    vOffsets[0] = &raw mut (*crate::gl!(sNamingScreen)).bg2vOffset;
-    vOffsets[1] = &raw mut (*crate::gl!(sNamingScreen)).bg1vOffset;
-    (*task).data[tFrameCount] += 4;
-    *vOffsets[(*crate::gl!(sNamingScreen)).bgToReveal] = Sin((*task).data[tFrameCount], 40) as u16;
-    *vOffsets[(*crate::gl!(sNamingScreen)).bgToHide] =
-        Sin(((*task).data[tFrameCount] + 128) & 0xFF, 40) as u16;
-    if (*task).data[tFrameCount] >= 64 {
-        let temp: u8 = (*crate::gl!(sNamingScreen)).bg1Priority as u8;
-        (*crate::gl!(sNamingScreen)).bg1Priority = (*crate::gl!(sNamingScreen)).bg2Priority;
-        (*crate::gl!(sNamingScreen)).bg2Priority = temp as u16;
-        (*task).data[tState] += 1;
+pub(crate) fn PageSwapAnimState_1(task: &crate::global::Global<Task>) -> u8 {
+    let mut vOffsets: CArray<crate::global::Link<u16>, 2> = zeroed();
+    vOffsets[0] = crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).bg2vOffset));
+    vOffsets[1] = crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).bg1vOffset));
+    crate::gl!(task.data[tFrameCount] += 4);
+    *vOffsets[crate::gl!((sNamingScreen.r()).bgToReveal)] =
+        Sin(crate::gl!(task.data[tFrameCount]), 40) as u16;
+    *vOffsets[crate::gl!((sNamingScreen.r()).bgToHide)] =
+        Sin((crate::gl!(task.data[tFrameCount]) + 128) & 0xFF, 40) as u16;
+    if crate::gl!(task.data[tFrameCount]) >= 64 {
+        let temp: u8 = crate::gl!((sNamingScreen.r()).bg1Priority) as u8;
+        crate::gl!((sNamingScreen.r()).bg1Priority = crate::gl!((sNamingScreen.r()).bg2Priority));
+        crate::gl!((sNamingScreen.r()).bg2Priority = temp as u16);
+        crate::gl!(task.data[tState] += 1);
     }
     0
 }
-pub(crate) unsafe fn PageSwapAnimState_2(task: *mut Task) -> u8 {
-    let mut vOffsets: CArray<*mut u16, 2> = zeroed();
-    vOffsets[0] = &raw mut (*crate::gl!(sNamingScreen)).bg2vOffset;
-    vOffsets[1] = &raw mut (*crate::gl!(sNamingScreen)).bg1vOffset;
-    (*task).data[tFrameCount] += 4;
-    *vOffsets[(*crate::gl!(sNamingScreen)).bgToReveal] = Sin((*task).data[tFrameCount], 40) as u16;
-    *vOffsets[(*crate::gl!(sNamingScreen)).bgToHide] =
-        Sin(((*task).data[tFrameCount] + 128) & 0xFF, 40) as u16;
-    if (*task).data[tFrameCount] >= 128 {
-        let temp: u8 = (*crate::gl!(sNamingScreen)).bgToReveal;
-        (*crate::gl!(sNamingScreen)).bgToReveal = (*crate::gl!(sNamingScreen)).bgToHide;
-        (*crate::gl!(sNamingScreen)).bgToHide = temp;
-        (*task).data[tState] += 1;
+pub(crate) fn PageSwapAnimState_2(task: &crate::global::Global<Task>) -> u8 {
+    let mut vOffsets: CArray<crate::global::Link<u16>, 2> = zeroed();
+    vOffsets[0] = crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).bg2vOffset));
+    vOffsets[1] = crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).bg1vOffset));
+    crate::gl!(task.data[tFrameCount] += 4);
+    *vOffsets[crate::gl!((sNamingScreen.r()).bgToReveal)] =
+        Sin(crate::gl!(task.data[tFrameCount]), 40) as u16;
+    *vOffsets[crate::gl!((sNamingScreen.r()).bgToHide)] =
+        Sin((crate::gl!(task.data[tFrameCount]) + 128) & 0xFF, 40) as u16;
+    if crate::gl!(task.data[tFrameCount]) >= 128 {
+        let temp: u8 = crate::gl!((sNamingScreen.r()).bgToReveal);
+        crate::gl!((sNamingScreen.r()).bgToReveal = crate::gl!((sNamingScreen.r()).bgToHide));
+        crate::gl!((sNamingScreen.r()).bgToHide = temp);
+        crate::gl!(task.data[tState] += 1);
     }
     0
 }
-pub(crate) unsafe fn PageSwapAnimState_Done(task: *mut Task) -> u8 {
+pub(crate) fn PageSwapAnimState_Done(task: &crate::global::Global<Task>) -> u8 {
     DestroyTask(FindTaskIdByFunc(Some(Task_HandlePageSwapAnim)));
     0
 }
-unsafe fn CreateButtonFlashTask() {
+fn CreateButtonFlashTask() {
     let taskId: u8 = CreateTask(Some(Task_UpdateButtonFlash), 3);
     task_set(taskId, 0, BUTTON_COUNT);
 }
-unsafe fn TryStartButtonFlash(button: u8, keepFlashing: u8, interruptCurFlash: u8) {
-    let task: *mut Task =
-        &raw mut (*gTasks.as_ptr())[FindTaskIdByFunc(Some(Task_UpdateButtonFlash))];
-    if button as i16 == (*task).data[0] && interruptCurFlash == 0 {
-        (*task).data[tKeepFlashing] = keepFlashing as i16;
-        (*task).data[tAllowFlash] = TRUE as i16;
+fn TryStartButtonFlash(button: u8, keepFlashing: u8, interruptCurFlash: u8) {
+    let task: &crate::global::Global<Task> =
+        crate::gl!(&gTasks[FindTaskIdByFunc(Some(Task_UpdateButtonFlash))]);
+    if button as i16 == crate::gl!(task.data[0]) && interruptCurFlash == 0 {
+        crate::gl!(task.data[tKeepFlashing] = keepFlashing as i16);
+        crate::gl!(task.data[tAllowFlash] = TRUE as i16);
         return;
     }
-    if button == BUTTON_COUNT as u8 && (*task).data[tKeepFlashing] == 0 && interruptCurFlash == 0 {
+    if button == BUTTON_COUNT as u8
+        && crate::gl!(task.data[tKeepFlashing]) == 0
+        && interruptCurFlash == 0
+    {
         return;
     }
-    if (*task).data[0] != BUTTON_COUNT {
-        RestoreButtonColor((*task).data[0] as u8);
+    if crate::gl!(task.data[0]) != BUTTON_COUNT {
+        RestoreButtonColor(crate::gl!(task.data[0]) as u8);
     }
     StartButtonFlash(task, button, keepFlashing);
 }
-pub(crate) unsafe fn Task_UpdateButtonFlash(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    if (*task).data[0] == BUTTON_COUNT || (*task).data[tAllowFlash] == 0 {
+pub(crate) fn Task_UpdateButtonFlash(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    if crate::gl!(task.data[0]) == BUTTON_COUNT || crate::gl!(task.data[tAllowFlash]) == 0 {
         return;
     }
     MultiplyInvertedPaletteRGBComponents(
-        GetButtonPalOffset((*task).data[0] as u8),
-        (*task).data[tColor] as u8,
-        (*task).data[tColor] as u8,
-        (*task).data[tColor] as u8,
+        GetButtonPalOffset(crate::gl!(task.data[0]) as u8),
+        crate::gl!(task.data[tColor]) as u8,
+        crate::gl!(task.data[tColor]) as u8,
+        crate::gl!(task.data[tColor]) as u8,
     );
-    if (*task).data[tColorDelay] != 0
+    if crate::gl!(task.data[tColorDelay]) != 0
         && ({
-            (*task).data[tColorDelay] -= 1;
-            (*task).data[tColorDelay]
+            crate::gl!(task.data[tColorDelay] -= 1);
+            crate::gl!(task.data[tColorDelay])
         }) != 0
     {
         return;
     }
-    (*task).data[tColorDelay] = 2;
-    if (*task).data[tColorIncr] >= 0 {
-        if (*task).data[tColor] < 14 {
-            (*task).data[tColor] += (*task).data[tColorIncr];
-            (*task).data[tColorDelta] += (*task).data[tColorIncr];
+    crate::gl!(task.data[tColorDelay] = 2);
+    if crate::gl!(task.data[tColorIncr]) >= 0 {
+        if crate::gl!(task.data[tColor]) < 14 {
+            crate::gl!(task.data[tColor] += crate::gl!(task.data[tColorIncr]));
+            crate::gl!(task.data[tColorDelta] += crate::gl!(task.data[tColorIncr]));
         } else {
-            (*task).data[tColor] = 16;
-            (*task).data[tColorDelta] += 1;
+            crate::gl!(task.data[tColor] = 16);
+            crate::gl!(task.data[tColorDelta] += 1);
         }
     } else {
-        (*task).data[tColor] += (*task).data[tColorIncr];
-        (*task).data[tColorDelta] += (*task).data[tColorIncr];
+        crate::gl!(task.data[tColor] += crate::gl!(task.data[tColorIncr]));
+        crate::gl!(task.data[tColorDelta] += crate::gl!(task.data[tColorIncr]));
     }
-    if (*task).data[tColor] == 16 && (*task).data[tColorDelta] == 22 {
-        (*task).data[tColorIncr] = -4;
-    } else if (*task).data[tColor] == 0 {
-        (*task).data[tAllowFlash] = (*task).data[tKeepFlashing];
-        (*task).data[tColorIncr] = 2;
-        (*task).data[tColorDelta] = 0;
+    if crate::gl!(task.data[tColor]) == 16 && crate::gl!(task.data[tColorDelta]) == 22 {
+        crate::gl!(task.data[tColorIncr] = -4);
+    } else if crate::gl!(task.data[tColor]) == 0 {
+        crate::gl!(task.data[tAllowFlash] = crate::gl!(task.data[tKeepFlashing]));
+        crate::gl!(task.data[tColorIncr] = 2);
+        crate::gl!(task.data[tColorDelta] = 0);
     }
 }
-unsafe fn GetButtonPalOffset(button: u8) -> u16 {
+fn GetButtonPalOffset(button: u8) -> u16 {
     let mut palOffsets: CArray<u16, 4> = zeroed();
     palOffsets[0] = 0x100 + IndexOfSpritePaletteTag(PALTAG_PAGE_SWAP) as u16 * 16 + 14;
     palOffsets[1] = 0x100 + IndexOfSpritePaletteTag(PALTAG_BACK_BUTTON) as u16 * 16 + 14;
@@ -1081,187 +1064,200 @@ unsafe fn GetButtonPalOffset(button: u8) -> u16 {
     palOffsets[3] = 0x100 + IndexOfSpritePaletteTag(PALTAG_OK_BUTTON) as u16 * 16 + 1;
     palOffsets[button]
 }
-unsafe fn RestoreButtonColor(button: u8) {
+fn RestoreButtonColor(button: u8) {
     let index: u16 = GetButtonPalOffset(button);
     crate::gl!(gPlttBufferFaded[index] = crate::gl!(gPlttBufferUnfaded[index]));
 }
-unsafe fn StartButtonFlash(task: *mut Task, button: u8, keepFlashing: u8) {
-    (*task).data[0] = button as i16;
-    (*task).data[tKeepFlashing] = keepFlashing as i16;
-    (*task).data[tAllowFlash] = TRUE as i16;
-    (*task).data[tColor] = 4;
-    (*task).data[tColorIncr] = 2;
-    (*task).data[tColorDelay] = 0;
-    (*task).data[tColorDelta] = 4;
+fn StartButtonFlash(task: &crate::global::Global<Task>, button: u8, keepFlashing: u8) {
+    crate::gl!(task.data[0] = button as i16);
+    crate::gl!(task.data[tKeepFlashing] = keepFlashing as i16);
+    crate::gl!(task.data[tAllowFlash] = TRUE as i16);
+    crate::gl!(task.data[tColor] = 4);
+    crate::gl!(task.data[tColorIncr] = 2);
+    crate::gl!(task.data[tColorDelay] = 0);
+    crate::gl!(task.data[tColorDelta] = 4);
 }
-pub(crate) unsafe fn SpriteCB_Cursor(sprite: *mut Sprite) {
-    if (*sprite).animEnded() != 0 {
+pub(crate) fn SpriteCB_Cursor(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.animEnded()) != 0 {
         StartSpriteAnim(sprite, 0);
     }
-    (*sprite).set_invisible((*sprite).data[4] as u16 & 0x00FF);
-    if (*sprite).data[sX] == GetCurrentPageColumnCount() as i16 {
-        (*sprite).set_invisible(TRUE as u16);
+    crate::gl!(sprite.set_invisible(crate::gl!(sprite.data[4]) as u16 & 0x00FF));
+    if crate::gl!(sprite.data[sX]) == GetCurrentPageColumnCount() as i16 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
-    if (*sprite).invisible() != 0
-        || (*sprite).data[4] as i32 & 0xFF00 == 0
-        || (*sprite).data[sX] != (*sprite).data[sPrevX]
-        || (*sprite).data[sY] != (*sprite).data[sPrevY]
+    if crate::gl!(sprite.invisible()) != 0
+        || crate::gl!(sprite.data[4]) as i32 & 0xFF00 == 0
+        || crate::gl!(sprite.data[sX]) != crate::gl!(sprite.data[sPrevX])
+        || crate::gl!(sprite.data[sY]) != crate::gl!(sprite.data[sPrevY])
     {
-        (*sprite).data[sColor] = 0;
-        (*sprite).data[sColorIncr] = 2;
-        (*sprite).data[sColorDelay] = 2;
+        crate::gl!(sprite.data[sColor] = 0);
+        crate::gl!(sprite.data[sColorIncr] = 2);
+        crate::gl!(sprite.data[sColorDelay] = 2);
     }
-    (*sprite).data[sColorDelay] -= 1;
-    if (*sprite).data[sColorDelay] == 0 {
-        (*sprite).data[sColor] += (*sprite).data[sColorIncr];
-        if (*sprite).data[sColor] == 16 || (*sprite).data[sColor] == 0 {
-            (*sprite).data[sColorIncr] = -(*sprite).data[sColorIncr];
+    crate::gl!(sprite.data[sColorDelay] -= 1);
+    if crate::gl!(sprite.data[sColorDelay]) == 0 {
+        crate::gl!(sprite.data[sColor] += crate::gl!(sprite.data[sColorIncr]));
+        if crate::gl!(sprite.data[sColor]) == 16 || crate::gl!(sprite.data[sColor]) == 0 {
+            crate::gl!(sprite.data[sColorIncr] = -crate::gl!(sprite.data[sColorIncr]));
         }
-        (*sprite).data[sColorDelay] = 2;
+        crate::gl!(sprite.data[sColorDelay] = 2);
     }
-    if (*sprite).data[4] as i32 & 0xFF00 != 0 {
-        let gb: i8 = (*sprite).data[sColor] as i8;
-        let r: i8 = ((*sprite).data[sColor] >> 1) as i8;
+    if crate::gl!(sprite.data[4]) as i32 & 0xFF00 != 0 {
+        let gb: i8 = crate::gl!(sprite.data[sColor]) as i8;
+        let r: i8 = (crate::gl!(sprite.data[sColor]) >> 1) as i8;
         let index: u16 = 0x100 + IndexOfSpritePaletteTag(PALTAG_CURSOR) as u16 * 16 + 1;
         MultiplyInvertedPaletteRGBComponents(index, r as u8, gb as u8, gb as u8);
     }
 }
-pub(crate) unsafe fn SpriteCB_InputArrow(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_InputArrow(sprite: &crate::global::Global<Sprite>) {
     let x: CArray<i16, 4> = CArray([0, -4, -2, -1]);
-    if (*sprite).data[0] == 0
+    if crate::gl!(sprite.data[0]) == 0
         || ({
-            (*sprite).data[0] -= 1;
-            (*sprite).data[0]
+            crate::gl!(sprite.data[0] -= 1);
+            crate::gl!(sprite.data[0])
         }) == 0
     {
-        (*sprite).data[0] = 8;
-        (*sprite).data[sXPosId] = (if 0 != 0 {
-            ((*sprite).data[sXPosId] as u32 + 1) % 4
-        } else {
-            ((*sprite).data[sXPosId] as u32 + 1) & 3
-        }) as i16;
+        crate::gl!(sprite.data[0] = 8);
+        crate::gl!(
+            sprite.data[sXPosId] = (if 0 != 0 {
+                (crate::gl!(sprite.data[sXPosId]) as u32 + 1) % 4
+            } else {
+                (crate::gl!(sprite.data[sXPosId]) as u32 + 1) & 3
+            }) as i16
+        );
     }
-    (*sprite).x2 = x[(*sprite).data[sXPosId]];
+    crate::gl!(sprite.x2 = x[crate::gl!(sprite.data[sXPosId])]);
 }
-pub(crate) unsafe fn SpriteCB_Underscore(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Underscore(sprite: &crate::global::Global<Sprite>) {
     let y: CArray<i16, 4> = CArray([2, 3, 2, 1]);
     let pos: u8 = GetTextEntryPosition();
-    if pos != (*sprite).data[sId] as u8 {
-        (*sprite).y2 = 0;
-        (*sprite).data[sYPosId] = 0;
-        (*sprite).data[2] = 0;
+    if pos != crate::gl!(sprite.data[sId]) as u8 {
+        crate::gl!(sprite.y2 = 0);
+        crate::gl!(sprite.data[sYPosId] = 0);
+        crate::gl!(sprite.data[2] = 0);
     } else {
-        (*sprite).y2 = y[(*sprite).data[sYPosId]];
-        (*sprite).data[2] += 1;
-        if (*sprite).data[2] > 8 {
-            (*sprite).data[sYPosId] = (if 0 != 0 {
-                ((*sprite).data[sYPosId] as u32 + 1) % 4
-            } else {
-                ((*sprite).data[sYPosId] as u32 + 1) & 3
-            }) as i16;
-            (*sprite).data[2] = 0;
+        crate::gl!(sprite.y2 = y[crate::gl!(sprite.data[sYPosId])]);
+        crate::gl!(sprite.data[2] += 1);
+        if crate::gl!(sprite.data[2]) > 8 {
+            crate::gl!(
+                sprite.data[sYPosId] = (if 0 != 0 {
+                    (crate::gl!(sprite.data[sYPosId]) as u32 + 1) % 4
+                } else {
+                    (crate::gl!(sprite.data[sYPosId]) as u32 + 1) & 3
+                }) as i16
+            );
+            crate::gl!(sprite.data[2] = 0);
         }
     }
 }
-unsafe fn CreateSprites() {
+fn CreateSprites() {
     CreateCursorSprite();
     CreatePageSwapButtonSprites();
     CreateBackOkSprites();
     CreateTextEntrySprites();
     CreateInputTargetIcon();
 }
-unsafe fn CreateCursorSprite() {
-    (*crate::gl!(sNamingScreen)).cursorSpriteId =
-        CreateSprite((&raw const *sSpriteTemplate_Cursor).cast_mut(), 38, 88, 1);
+fn CreateCursorSprite() {
+    crate::gl!(
+        (sNamingScreen.r()).cursorSpriteId =
+            CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Cursor), 38, 88, 1)
+    );
     SetCursorInvisibility(TRUE);
-    (*gSprites.as_ptr())[(*crate::gl!(sNamingScreen)).cursorSpriteId]
-        .oam
-        .set_priority(1);
-    (*gSprites.as_ptr())[(*crate::gl!(sNamingScreen)).cursorSpriteId]
-        .oam
-        .set_objMode(ST_OAM_OBJ_BLEND);
+    crate::gl!(
+        gSprites[crate::gl!((sNamingScreen.r()).cursorSpriteId)]
+            .oam
+            .set_priority(1)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sNamingScreen.r()).cursorSpriteId)]
+            .oam
+            .set_objMode(ST_OAM_OBJ_BLEND)
+    );
     {
-        let gl_i0 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i0 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         let gl_i1 = sColorIncr;
         crate::gl!(gSprites[gl_i0].data[gl_i1] = 1)
     };
     {
-        let gl_i2 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i2 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         let gl_i3 = sColorIncr;
         crate::gl!(gSprites[gl_i2].data[gl_i3] = 2)
     };
     SetCursorPos(0, 0);
 }
-unsafe fn SetCursorPos(x: i16, y: i16) {
-    let cursorSprite: *mut Sprite = {
-        let gl_i4 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
-        crate::gl!(&raw gSprites[gl_i4])
+fn SetCursorPos(x: i16, y: i16) {
+    let cursorSprite: &crate::global::Global<Sprite> = {
+        let gl_i4 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
+        crate::gl!(&gSprites[gl_i4])
     };
     if x < sPageColumnCounts[CurrentPageToKeyboardId()] as i16 {
-        (*cursorSprite).x = sPageColumnXPos[CurrentPageToKeyboardId()][x] as i16 + 38;
+        crate::gl!(cursorSprite.x = sPageColumnXPos[CurrentPageToKeyboardId()][x] as i16 + 38);
     } else {
-        (*cursorSprite).x = 0;
+        crate::gl!(cursorSprite.x = 0);
     }
-    (*cursorSprite).y = y * 16 + 88;
-    (*cursorSprite).data[sPrevX] = (*cursorSprite).data[sX];
-    (*cursorSprite).data[sPrevY] = (*cursorSprite).data[sY];
-    (*cursorSprite).data[sX] = x;
-    (*cursorSprite).data[sY] = y;
+    crate::gl!(cursorSprite.y = y * 16 + 88);
+    crate::gl!(cursorSprite.data[sPrevX] = crate::gl!(cursorSprite.data[sX]));
+    crate::gl!(cursorSprite.data[sPrevY] = crate::gl!(cursorSprite.data[sY]));
+    crate::gl!(cursorSprite.data[sX] = x);
+    crate::gl!(cursorSprite.data[sY] = y);
 }
-unsafe fn GetCursorPos(x: *mut i16, y: *mut i16) {
-    let cursorSprite: *mut Sprite = {
-        let gl_i5 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
-        crate::gl!(&raw gSprites[gl_i5])
+fn GetCursorPos(mut x: crate::global::Loan<'_, i16>, mut y: crate::global::Loan<'_, i16>) {
+    let cursorSprite: &crate::global::Global<Sprite> = {
+        let gl_i5 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
+        crate::gl!(&gSprites[gl_i5])
     };
-    *x = (*cursorSprite).data[sX];
-    *y = (*cursorSprite).data[sY];
+    *x = crate::gl!(cursorSprite.data[sX]);
+    *y = crate::gl!(cursorSprite.data[sY]);
 }
-unsafe fn MoveCursorToOKButton() {
+fn MoveCursorToOKButton() {
     SetCursorPos(GetCurrentPageColumnCount() as i16, 2);
 }
-unsafe fn SetCursorInvisibility(invisible: u8) {
+fn SetCursorInvisibility(invisible: u8) {
     {
-        let gl_i6 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i6 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         crate::gl!(gSprites[gl_i6].data[4] &= -256)
     };
     {
-        let gl_i7 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i7 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         crate::gl!(gSprites[gl_i7].data[4] |= invisible as i16)
     };
     StartSpriteAnim(
         {
-            let gl_i8 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
-            crate::gl!(&raw gSprites[gl_i8])
+            let gl_i8 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
+            crate::gl!(&gSprites[gl_i8])
         },
         0,
     );
 }
-unsafe fn SetCursorFlashing(flashing: u8) {
+fn SetCursorFlashing(flashing: u8) {
     {
-        let gl_i9 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i9 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         crate::gl!(gSprites[gl_i9].data[4] &= 0xFF)
     };
     {
-        let gl_i10 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
+        let gl_i10 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
         crate::gl!(gSprites[gl_i10].data[4] |= (flashing as i16) << 8)
     };
 }
-unsafe fn SquishCursor() {
+fn SquishCursor() {
     StartSpriteAnim(
         {
-            let gl_i11 = (*crate::gl!(sNamingScreen)).cursorSpriteId;
-            crate::gl!(&raw gSprites[gl_i11])
+            let gl_i11 = crate::gl!((sNamingScreen.r()).cursorSpriteId);
+            crate::gl!(&gSprites[gl_i11])
         },
         1,
     );
 }
-unsafe fn IsCursorAnimFinished() -> u8 {
-    (*gSprites.as_ptr())[(*crate::gl!(sNamingScreen)).cursorSpriteId].animEnded() as u8
+fn IsCursorAnimFinished() -> u8 {
+    crate::gl!(gSprites[crate::gl!((sNamingScreen.r()).cursorSpriteId)].animEnded()) as u8
 }
-unsafe fn GetKeyRoleAtCursorPos() -> u8 {
+fn GetKeyRoleAtCursorPos() -> u8 {
     let mut cursorX: i16 = 0;
     let mut cursorY: i16 = 0;
-    GetCursorPos(&raw mut cursorX, &raw mut cursorY);
+    GetCursorPos(
+        crate::global::Loan::of(&mut cursorX),
+        crate::global::Loan::of(&mut cursorY),
+    );
     if cursorX < GetCurrentPageColumnCount() as i16 {
         return KEY_ROLE_CHAR;
     } else {
@@ -1272,24 +1268,24 @@ unsafe fn GetKeyRoleAtCursorPos() -> u8 {
         0
     }
 }
-unsafe fn GetCurrentPageColumnCount() -> u8 {
+fn GetCurrentPageColumnCount() -> u8 {
     sPageColumnCounts[CurrentPageToKeyboardId()]
 }
-unsafe fn CreatePageSwapButtonSprites() {
+fn CreatePageSwapButtonSprites() {
     let frameSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_PageSwapFrame).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_PageSwapFrame),
         204,
         88,
         0,
     );
-    (*crate::gl!(sNamingScreen)).swapBtnFrameSpriteId = frameSpriteId;
+    crate::gl!((sNamingScreen.r()).swapBtnFrameSpriteId = frameSpriteId);
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[frameSpriteId]),
-        sSubspriteTable_PageSwapFrame.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[frameSpriteId]),
+        crate::global::Link::first(&sSubspriteTable_PageSwapFrame),
     );
-    (*gSprites.as_ptr())[frameSpriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[frameSpriteId].set_invisible(TRUE as u16));
     let textSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_PageSwapText).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_PageSwapText),
         204,
         84,
         1,
@@ -1299,188 +1295,198 @@ unsafe fn CreatePageSwapButtonSprites() {
         crate::gl!(gSprites[frameSpriteId].data[gl_i12] = textSpriteId as i16)
     };
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[textSpriteId]),
-        sSubspriteTable_PageSwapText.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[textSpriteId]),
+        crate::global::Link::first(&sSubspriteTable_PageSwapText),
     );
-    (*gSprites.as_ptr())[textSpriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[textSpriteId].set_invisible(TRUE as u16));
     let buttonSpriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_PageSwapButton).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_PageSwapButton),
         204,
         83,
         2,
     );
-    (*gSprites.as_ptr())[buttonSpriteId].oam.set_priority(1);
+    crate::gl!(gSprites[buttonSpriteId].oam.set_priority(1));
     {
         let gl_i13 = sButtonSpriteId;
         crate::gl!(gSprites[frameSpriteId].data[gl_i13] = buttonSpriteId as i16)
     };
-    (*gSprites.as_ptr())[buttonSpriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[buttonSpriteId].set_invisible(TRUE as u16));
 }
-unsafe fn StartPageSwapButtonAnim() {
-    let sprite: *mut Sprite = {
-        let gl_i14 = (*crate::gl!(sNamingScreen)).swapBtnFrameSpriteId;
-        crate::gl!(&raw gSprites[gl_i14])
+fn StartPageSwapButtonAnim() {
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i14 = crate::gl!((sNamingScreen.r()).swapBtnFrameSpriteId);
+        crate::gl!(&gSprites[gl_i14])
     };
-    (*sprite).data[sState] = 2;
-    (*sprite).data[sPage] = (*crate::gl!(sNamingScreen)).currentPage as i16;
+    crate::gl!(sprite.data[sState] = 2);
+    crate::gl!(sprite.data[sPage] = crate::gl!((sNamingScreen.r()).currentPage) as i16);
 }
-pub(crate) unsafe fn SpriteCB_PageSwap(sprite: *mut Sprite) {
-    while sPageSwapSpriteFuncs[(*sprite).data[sState]].unwrap_unchecked()(sprite) != 0 {}
+pub(crate) fn SpriteCB_PageSwap(sprite: crate::global::Ref<Sprite>) {
+    while sPageSwapSpriteFuncs[crate::gl!(sprite.data[sState])]
+        .unwrap_or_else(|| crate::c::missing())(sprite)
+        != 0
+    {}
 }
-pub(crate) unsafe fn PageSwapSprite_Init(sprite: *mut Sprite) -> u8 {
-    let text: *mut Sprite = {
-        let gl_i15 = (*sprite).data[sTextSpriteId];
-        crate::gl!(&raw gSprites[gl_i15])
+pub(crate) fn PageSwapSprite_Init(sprite: &crate::global::Global<Sprite>) -> u8 {
+    let text: &crate::global::Global<Sprite> = {
+        let gl_i15 = crate::gl!(sprite.data[sTextSpriteId]);
+        crate::gl!(&gSprites[gl_i15])
     };
-    let button: *mut Sprite = {
-        let gl_i16 = (*sprite).data[sButtonSpriteId];
-        crate::gl!(&raw gSprites[gl_i16])
+    let button: &crate::global::Global<Sprite> = {
+        let gl_i16 = crate::gl!(sprite.data[sButtonSpriteId]);
+        crate::gl!(&gSprites[gl_i16])
     };
     SetPageSwapButtonGfx(
-        PageToNextGfxId((*crate::gl!(sNamingScreen)).currentPage),
+        PageToNextGfxId(crate::gl!((sNamingScreen.r()).currentPage)),
         text,
         button,
     );
-    (*sprite).data[sState] += 1;
+    crate::gl!(sprite.data[sState] += 1);
     FALSE
 }
-pub(crate) fn PageSwapSprite_Idle(sprite: *mut Sprite) -> u8 {
+pub(crate) fn PageSwapSprite_Idle(sprite: &crate::global::Global<Sprite>) -> u8 {
     FALSE
 }
-pub(crate) unsafe fn PageSwapSprite_SlideOff(sprite: *mut Sprite) -> u8 {
-    let text: *mut Sprite = {
-        let gl_i17 = (*sprite).data[sTextSpriteId];
-        crate::gl!(&raw gSprites[gl_i17])
+pub(crate) fn PageSwapSprite_SlideOff(sprite: &crate::global::Global<Sprite>) -> u8 {
+    let text: &crate::global::Global<Sprite> = {
+        let gl_i17 = crate::gl!(sprite.data[sTextSpriteId]);
+        crate::gl!(&gSprites[gl_i17])
     };
-    let button: *mut Sprite = {
-        let gl_i18 = (*sprite).data[sButtonSpriteId];
-        crate::gl!(&raw gSprites[gl_i18])
+    let button: &crate::global::Global<Sprite> = {
+        let gl_i18 = crate::gl!(sprite.data[sButtonSpriteId]);
+        crate::gl!(&gSprites[gl_i18])
     };
-    (*text).y2 += 1;
-    if (*text).y2 > 7 {
-        (*sprite).data[sState] += 1;
-        (*text).y2 = -4;
-        (*text).set_invisible(TRUE as u16);
+    crate::gl!(text.y2 += 1);
+    if crate::gl!(text.y2) > 7 {
+        crate::gl!(sprite.data[sState] += 1);
+        crate::gl!(text.y2 = -4);
+        crate::gl!(text.set_invisible(TRUE as u16));
         SetPageSwapButtonGfx(
-            PageToNextGfxId((((*sprite).data[sPage] as u8 as i32 + 1) % 3) as u8),
+            PageToNextGfxId(((crate::gl!(sprite.data[sPage]) as u8 as i32 + 1) % 3) as u8),
             text,
             button,
         );
     }
     FALSE
 }
-pub(crate) unsafe fn PageSwapSprite_SlideOn(sprite: *mut Sprite) -> u8 {
-    let text: *mut Sprite = {
-        let gl_i19 = (*sprite).data[sTextSpriteId];
-        crate::gl!(&raw gSprites[gl_i19])
+pub(crate) fn PageSwapSprite_SlideOn(sprite: &crate::global::Global<Sprite>) -> u8 {
+    let text: &crate::global::Global<Sprite> = {
+        let gl_i19 = crate::gl!(sprite.data[sTextSpriteId]);
+        crate::gl!(&gSprites[gl_i19])
     };
-    (*text).set_invisible(FALSE as u16);
-    (*text).y2 += 1;
-    if (*text).y2 >= 0 {
-        (*text).y2 = 0;
-        (*sprite).data[sState] = 1;
+    crate::gl!(text.set_invisible(FALSE as u16));
+    crate::gl!(text.y2 += 1);
+    if crate::gl!(text.y2) >= 0 {
+        crate::gl!(text.y2 = 0);
+        crate::gl!(sprite.data[sState] = 1);
     }
     FALSE
 }
-unsafe fn SetPageSwapButtonGfx(page: u8, text: *mut Sprite, button: *mut Sprite) {
-    (*button)
-        .oam
-        .set_paletteNum(IndexOfSpritePaletteTag(sPageSwapPalTags[page]) as u16);
-    (*text).sheetTileStart = GetSpriteTileStartByTag(sPageSwapGfxTags[page]);
-    (*text).set_subspriteTableNum(page);
+fn SetPageSwapButtonGfx(
+    page: u8,
+    text: &crate::global::Global<Sprite>,
+    button: &crate::global::Global<Sprite>,
+) {
+    crate::gl!(
+        button
+            .oam
+            .set_paletteNum(IndexOfSpritePaletteTag(sPageSwapPalTags[page]) as u16)
+    );
+    crate::gl!(text.sheetTileStart = GetSpriteTileStartByTag(sPageSwapGfxTags[page]));
+    crate::gl!(text.set_subspriteTableNum(page));
 }
-unsafe fn CreateBackOkSprites() {
+fn CreateBackOkSprites() {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_BackButton).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_BackButton),
         204,
         116,
         0,
     );
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[spriteId]),
-        sSubspriteTable_Button.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[spriteId]),
+        crate::global::Link::first(&sSubspriteTable_Button),
     );
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_OkButton).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_OkButton),
         204,
         140,
         0,
     );
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[spriteId]),
-        sSubspriteTable_Button.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[spriteId]),
+        crate::global::Link::first(&sSubspriteTable_Button),
     );
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
 }
-pub(crate) unsafe fn CreateTextEntrySprites() {
-    let mut xPos: i16 = (*crate::gl!(sNamingScreen)).inputCharBaseXPos as i16 - 5;
+pub(crate) fn CreateTextEntrySprites() {
+    let mut xPos: i16 = crate::gl!((sNamingScreen.r()).inputCharBaseXPos) as i16 - 5;
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_InputArrow).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_InputArrow),
         xPos,
         56,
         0,
     );
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-    xPos = (*crate::gl!(sNamingScreen)).inputCharBaseXPos as i16;
+    crate::gl!(gSprites[spriteId].oam.set_priority(3));
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+    xPos = crate::gl!((sNamingScreen.r()).inputCharBaseXPos) as i16;
     let mut i: u8 = 0;
-    while i < (*(*crate::gl!(sNamingScreen)).template).maxChars {
+    while i < (*crate::gl!((sNamingScreen.r()).template)).maxChars {
         spriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_Underscore).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Underscore),
             xPos + 3,
             60,
             0,
         );
-        (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
+        crate::gl!(gSprites[spriteId].oam.set_priority(3));
         crate::gl!(gSprites[spriteId].data[0] = i as i16);
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         i += 1;
         xPos += 8;
     }
 }
-unsafe fn CreateInputTargetIcon() {
-    sIconFunctions[(*(*crate::gl!(sNamingScreen)).template).iconFunction].unwrap_unchecked()();
+fn CreateInputTargetIcon() {
+    sIconFunctions[(*crate::gl!((sNamingScreen.r()).template)).iconFunction]
+        .unwrap_or_else(|| crate::c::missing())();
 }
 pub(crate) fn NamingScreen_NoIcon() {}
-pub(crate) unsafe fn NamingScreen_CreatePlayerIcon() {
+pub(crate) fn NamingScreen_CreatePlayerIcon() {
     let rivalGfxId: u8 = GetRivalAvatarGraphicsIdByStateIdAndGender(
         PLAYER_AVATAR_STATE_NORMAL,
-        (*crate::gl!(sNamingScreen)).monSpecies as u8,
+        crate::gl!((sNamingScreen.r()).monSpecies) as u8,
     );
     let spriteId: u8 =
         CreateObjectGraphicsSprite(rivalGfxId as u16, Some(SpriteCallbackDummy), 56, 37, 0);
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), ANIM_STD_GO_SOUTH);
+    crate::gl!(gSprites[spriteId].oam.set_priority(3));
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), ANIM_STD_GO_SOUTH);
 }
-pub(crate) unsafe fn NamingScreen_CreatePCIcon() {
-    let spriteId: u8 = CreateSprite((&raw const *sSpriteTemplate_PCIcon).cast_mut(), 56, 41, 0);
+pub(crate) fn NamingScreen_CreatePCIcon() {
+    let spriteId: u8 = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_PCIcon), 56, 41, 0);
     SetSubspriteTables(
-        crate::gl!(&raw gSprites[spriteId]),
-        sSubspriteTable_PCIcon.as_ptr().cast_mut(),
+        crate::gl!(&gSprites[spriteId]),
+        crate::global::Link::first(&sSubspriteTable_PCIcon),
     );
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
+    crate::gl!(gSprites[spriteId].oam.set_priority(3));
 }
-pub(crate) unsafe fn NamingScreen_CreateMonIcon() {
+pub(crate) fn NamingScreen_CreateMonIcon() {
     LoadMonIconPalettes();
     let spriteId: u8 = CreateMonIcon(
-        (*crate::gl!(sNamingScreen)).monSpecies,
+        crate::gl!((sNamingScreen.r()).monSpecies),
         Some(SpriteCallbackDummy),
         56,
         40,
         0,
-        (*crate::gl!(sNamingScreen)).monPersonality,
+        crate::gl!((sNamingScreen.r()).monPersonality),
         1,
     );
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
+    crate::gl!(gSprites[spriteId].oam.set_priority(3));
 }
-pub(crate) unsafe fn NamingScreen_CreateWaldaDadIcon() {
+pub(crate) fn NamingScreen_CreateWaldaDadIcon() {
     let spriteId: u8 =
         CreateObjectGraphicsSprite(OBJ_EVENT_GFX_MAN_1, Some(SpriteCallbackDummy), 56, 37, 0);
-    (*gSprites.as_ptr())[spriteId].oam.set_priority(3);
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), ANIM_STD_GO_SOUTH);
+    crate::gl!(gSprites[spriteId].oam.set_priority(3));
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), ANIM_STD_GO_SOUTH);
 }
-unsafe fn HandleKeyboardEvent() -> u8 {
+fn HandleKeyboardEvent() -> u8 {
     let input: u8 = GetInputEvent();
     let keyRole: u8 = GetKeyRoleAtCursorPos();
     if input == INPUT_SELECT {
@@ -1492,26 +1498,26 @@ unsafe fn HandleKeyboardEvent() -> u8 {
         MoveCursorToOKButton();
         return FALSE;
     } else {
-        return sKeyboardKeyHandlers[keyRole].unwrap_unchecked()(input);
+        return sKeyboardKeyHandlers[keyRole].unwrap_or_else(|| crate::c::missing())(input);
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-pub(crate) unsafe fn KeyboardKeyHandler_Character(input: u8) -> u8 {
+pub(crate) fn KeyboardKeyHandler_Character(input: u8) -> u8 {
     TryStartButtonFlash(BUTTON_COUNT as u8, FALSE, FALSE);
     if input == INPUT_A_BUTTON {
         let textFull: u8 = AddTextCharacter();
         SquishCursor();
         if textFull != 0 {
             SetInputState(INPUT_STATE_OVERRIDE);
-            (*crate::gl!(sNamingScreen)).state = STATE_MOVE_TO_OK_BUTTON;
+            crate::gl!((sNamingScreen.r()).state = STATE_MOVE_TO_OK_BUTTON);
         }
     }
     FALSE
 }
-pub(crate) unsafe fn KeyboardKeyHandler_Page(input: u8) -> u8 {
+pub(crate) fn KeyboardKeyHandler_Page(input: u8) -> u8 {
     TryStartButtonFlash(BUTTON_PAGE, TRUE, FALSE);
     if input == INPUT_A_BUTTON {
         return SwapKeyboardPage();
@@ -1523,18 +1529,18 @@ pub(crate) unsafe fn KeyboardKeyHandler_Page(input: u8) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn KeyboardKeyHandler_Backspace(input: u8) -> u8 {
+pub(crate) fn KeyboardKeyHandler_Backspace(input: u8) -> u8 {
     TryStartButtonFlash(BUTTON_BACK, TRUE, FALSE);
     if input == INPUT_A_BUTTON {
         DeleteTextCharacter();
     }
     FALSE
 }
-pub(crate) unsafe fn KeyboardKeyHandler_OK(input: u8) -> u8 {
+pub(crate) fn KeyboardKeyHandler_OK(input: u8) -> u8 {
     TryStartButtonFlash(BUTTON_OK, TRUE, FALSE);
     if input == INPUT_A_BUTTON {
         PlaySE(SE_SELECT);
-        (*crate::gl!(sNamingScreen)).state = STATE_PRESSED_OK;
+        crate::gl!((sNamingScreen.r()).state = STATE_PRESSED_OK);
         return TRUE;
     } else {
         return FALSE;
@@ -1544,45 +1550,47 @@ pub(crate) unsafe fn KeyboardKeyHandler_OK(input: u8) -> u8 {
         0
     }
 }
-unsafe fn SwapKeyboardPage() -> u8 {
-    (*crate::gl!(sNamingScreen)).state = STATE_START_PAGE_SWAP;
+fn SwapKeyboardPage() -> u8 {
+    crate::gl!((sNamingScreen.r()).state = STATE_START_PAGE_SWAP);
     TRUE
 }
-unsafe fn CreateInputHandlerTask() {
+fn CreateInputHandlerTask() {
     CreateTask(Some(Task_HandleInput), 1);
 }
-unsafe fn GetInputEvent() -> u8 {
+fn GetInputEvent() -> u8 {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_HandleInput));
     task_get(taskId, tKeyboardEvent) as u8
 }
-unsafe fn SetInputState(state: u8) {
+fn SetInputState(state: u8) {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_HandleInput));
     task_set(taskId, tState, state as i16);
 }
-pub(crate) unsafe fn Task_HandleInput(taskId: u8) {
-    sInputFuncs[task_get(taskId, tState)].unwrap_unchecked()(&raw mut (*gTasks.as_ptr())[taskId]);
+pub(crate) fn Task_HandleInput(taskId: u8) {
+    sInputFuncs[task_get(taskId, tState)].unwrap_or_else(|| crate::c::missing())(crate::gl!(
+        &gTasks[taskId]
+    ));
 }
-pub(crate) unsafe fn Input_Disabled(task: *mut Task) {
-    (*task).data[tKeyboardEvent] = INPUT_NONE;
+pub(crate) fn Input_Disabled(task: &crate::global::Global<Task>) {
+    crate::gl!(task.data[tKeyboardEvent] = INPUT_NONE);
 }
-pub(crate) unsafe fn Input_Enabled(task: *mut Task) {
-    (*task).data[tKeyboardEvent] = INPUT_NONE;
+pub(crate) fn Input_Enabled(task: &crate::global::Global<Task>) {
+    crate::gl!(task.data[tKeyboardEvent] = INPUT_NONE);
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        (*task).data[tKeyboardEvent] = INPUT_A_BUTTON as i16;
+        crate::gl!(task.data[tKeyboardEvent] = INPUT_A_BUTTON as i16);
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-        (*task).data[tKeyboardEvent] = INPUT_B_BUTTON as i16;
+        crate::gl!(task.data[tKeyboardEvent] = INPUT_B_BUTTON as i16);
     } else if crate::gl!(gMain.newKeys) as i32 & SELECT_BUTTON != 0 {
-        (*task).data[tKeyboardEvent] = INPUT_SELECT as i16;
+        crate::gl!(task.data[tKeyboardEvent] = INPUT_SELECT as i16);
     } else if crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0 {
-        (*task).data[tKeyboardEvent] = INPUT_START as i16;
+        crate::gl!(task.data[tKeyboardEvent] = INPUT_START as i16);
     } else {
         HandleDpadMovement(task);
     }
 }
-pub(crate) unsafe fn Input_Override(task: *mut Task) {
-    (*task).data[tKeyboardEvent] = INPUT_NONE;
+pub(crate) fn Input_Override(task: &crate::global::Global<Task>) {
+    crate::gl!(task.data[tKeyboardEvent] = INPUT_NONE);
 }
-unsafe fn HandleDpadMovement(task: *mut Task) {
+fn HandleDpadMovement(task: &crate::global::Global<Task>) {
     let mut sDpadDeltaX: CArray<i16, 5> = zeroed();
     sDpadDeltaX[0] = 0;
     sDpadDeltaX[1] = 0;
@@ -1599,7 +1607,10 @@ unsafe fn HandleDpadMovement(task: *mut Task) {
     let sButtonRowToKeyRow: CArray<i16, 3> = CArray([0, 0, 3]);
     let mut cursorX: i16 = 0;
     let mut cursorY: i16 = 0;
-    GetCursorPos(&raw mut cursorX, &raw mut cursorY);
+    GetCursorPos(
+        crate::global::Loan::of(&mut cursorX),
+        crate::global::Loan::of(&mut cursorY),
+    );
     let mut input: u16 = INPUT_NONE as u16;
     if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
         input = INPUT_DPAD_UP;
@@ -1624,11 +1635,11 @@ unsafe fn HandleDpadMovement(task: *mut Task) {
     }
     if sDpadDeltaX[input] != 0 {
         if cursorX == GetCurrentPageColumnCount() as i16 {
-            (*task).data[2] = cursorY;
+            crate::gl!(task.data[2] = cursorY);
             cursorY = sKeyRowToButtonRow[cursorY];
         } else if prevCursorX == GetCurrentPageColumnCount() as i16 {
             if cursorY == 1 {
-                cursorY = (*task).data[2];
+                cursorY = crate::gl!(task.data[2]);
             } else {
                 cursorY = sButtonRowToKeyRow[cursorY];
             }
@@ -1642,9 +1653,9 @@ unsafe fn HandleDpadMovement(task: *mut Task) {
             cursorY = 0;
         }
         if cursorY == 0 {
-            (*task).data[2] = BUTTON_BACK as i16;
+            crate::gl!(task.data[2] = BUTTON_BACK as i16);
         } else if cursorY == 2 {
-            (*task).data[2] = BUTTON_OK as i16;
+            crate::gl!(task.data[2] = BUTTON_OK as i16);
         }
     } else {
         if cursorY < 0 {
@@ -1656,126 +1667,133 @@ unsafe fn HandleDpadMovement(task: *mut Task) {
     }
     SetCursorPos(cursorX, cursorY);
 }
-pub(crate) unsafe fn DrawNormalTextEntryBox() {
-    FillWindowPixelBuffer((*crate::gl!(sNamingScreen)).windows[3], 17);
+pub(crate) fn DrawNormalTextEntryBox() {
+    FillWindowPixelBuffer(crate::gl!((sNamingScreen.r()).windows[3]), 17);
     AddTextPrinterParameterized(
-        (*crate::gl!(sNamingScreen)).windows[3],
+        crate::gl!((sNamingScreen.r()).windows[3]),
         FONT_NORMAL,
-        (*(*crate::gl!(sNamingScreen)).template).title,
+        (*crate::gl!((sNamingScreen.r()).template)).title,
         8,
         1,
         0,
         None,
     );
-    PutWindowTilemap((*crate::gl!(sNamingScreen)).windows[3]);
+    PutWindowTilemap(crate::gl!((sNamingScreen.r()).windows[3]));
 }
-pub(crate) unsafe fn DrawMonTextEntryBox() {
+pub(crate) fn DrawMonTextEntryBox() {
     let mut buffer: CArray<u8, 32> = zeroed();
     StringCopy(
-        buffer.as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [(*crate::gl!(sNamingScreen)).monSpecies]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::items(&mut buffer),
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[crate::gl!((sNamingScreen.r()).monSpecies)],
+        ),
     );
     StringAppendN(
-        buffer.as_mut_ptr(),
-        (*(*crate::gl!(sNamingScreen)).template).title,
+        crate::global::Loan::items(&mut buffer),
+        (*crate::gl!((sNamingScreen.r()).template)).title,
         15,
     );
-    FillWindowPixelBuffer((*crate::gl!(sNamingScreen)).windows[3], 17);
+    FillWindowPixelBuffer(crate::gl!((sNamingScreen.r()).windows[3]), 17);
     AddTextPrinterParameterized(
-        (*crate::gl!(sNamingScreen)).windows[3],
+        crate::gl!((sNamingScreen.r()).windows[3]),
         FONT_NORMAL,
-        buffer.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        },
         8,
         1,
         0,
         None,
     );
-    PutWindowTilemap((*crate::gl!(sNamingScreen)).windows[3]);
+    PutWindowTilemap(crate::gl!((sNamingScreen.r()).windows[3]));
 }
-unsafe fn DrawTextEntryBox() {
-    sDrawTextEntryBoxFuncs[(*crate::gl!(sNamingScreen)).templateNum].unwrap_unchecked()();
+fn DrawTextEntryBox() {
+    sDrawTextEntryBoxFuncs[crate::gl!((sNamingScreen.r()).templateNum)]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-unsafe fn TryDrawGenderIcon() {
-    sDrawGenderIconFuncs[(*(*crate::gl!(sNamingScreen)).template).addGenderIcon].unwrap_unchecked()(
-    );
+fn TryDrawGenderIcon() {
+    sDrawGenderIconFuncs[(*crate::gl!((sNamingScreen.r()).template)).addGenderIcon]
+        .unwrap_or_else(|| crate::c::missing())();
 }
 pub(crate) fn DummyGenderIcon() {}
-pub(crate) unsafe fn DrawGenderIcon() {
+pub(crate) fn DrawGenderIcon() {
     let mut text: CArray<u8, 2> = zeroed();
     let mut isFemale: u8 = FALSE;
     StringCopy(
-        text.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_MaleSymbol).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::items(&mut text),
+        crate::global::Link::table(&crate::data::strings::gText_MaleSymbol),
     );
-    if (*crate::gl!(sNamingScreen)).monGender != MON_GENDERLESS as u16 {
-        if (*crate::gl!(sNamingScreen)).monGender == MON_FEMALE as u16 {
+    if crate::gl!((sNamingScreen.r()).monGender) != MON_GENDERLESS as u16 {
+        if crate::gl!((sNamingScreen.r()).monGender) == MON_FEMALE as u16 {
             StringCopy(
-                text.as_mut_ptr(),
-                (*(&raw const crate::data::strings::gText_FemaleSymbol).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::items(&mut text),
+                crate::global::Link::table(&crate::data::strings::gText_FemaleSymbol),
             );
             isFemale = TRUE;
         }
         AddTextPrinterParameterized3(
-            (*crate::gl!(sNamingScreen)).windows[2],
+            crate::gl!((sNamingScreen.r()).windows[2]),
             FONT_NORMAL,
             104,
             1,
-            sGenderColors[isFemale].as_ptr().cast_mut(),
+            crate::global::Link::first(&sGenderColors[isFemale]),
             TEXT_SKIP_DRAW as i8,
-            text.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text.as_mut_ptr())
+            },
         );
     }
 }
-unsafe fn GetCharAtKeyboardPos(x: i16, y: i16) -> u8 {
+fn GetCharAtKeyboardPos(x: i16, y: i16) -> u8 {
     sKeyboardChars[CurrentPageToKeyboardId()][y][x]
 }
-unsafe fn GetTextEntryPosition() -> u8 {
-    for i in 0..(*(*crate::gl!(sNamingScreen)).template).maxChars {
-        if (*crate::gl!(sNamingScreen)).textBuffer[i] == EOS {
+fn GetTextEntryPosition() -> u8 {
+    for i in 0..(*crate::gl!((sNamingScreen.r()).template)).maxChars {
+        if crate::gl!((sNamingScreen.r()).textBuffer[i]) == EOS {
             return i;
         }
     }
-    (*(*crate::gl!(sNamingScreen)).template).maxChars - 1
+    (*crate::gl!((sNamingScreen.r()).template)).maxChars - 1
 }
-unsafe fn GetPreviousTextCaretPosition() -> u8 {
-    let mut i: i8 = (*(*crate::gl!(sNamingScreen)).template).maxChars as i8 - 1;
+fn GetPreviousTextCaretPosition() -> u8 {
+    let mut i: i8 = (*crate::gl!((sNamingScreen.r()).template)).maxChars as i8 - 1;
     while i > 0 {
-        if (*crate::gl!(sNamingScreen)).textBuffer[i] != EOS {
+        if crate::gl!((sNamingScreen.r()).textBuffer[i]) != EOS {
             return i as u8;
         }
         i -= 1;
     }
     0
 }
-unsafe fn DeleteTextCharacter() {
+fn DeleteTextCharacter() {
     let index: u8 = GetPreviousTextCaretPosition();
-    (*crate::gl!(sNamingScreen)).textBuffer[index] = 0;
+    crate::gl!((sNamingScreen.r()).textBuffer[index] = 0);
     DrawTextEntry();
     CopyBgTilemapBufferToVram(3);
-    (*crate::gl!(sNamingScreen)).textBuffer[index] = EOS;
+    crate::gl!((sNamingScreen.r()).textBuffer[index] = EOS);
     let keyRole: u8 = GetKeyRoleAtCursorPos();
     if keyRole == KEY_ROLE_CHAR || keyRole == KEY_ROLE_BACKSPACE {
         TryStartButtonFlash(BUTTON_BACK, FALSE, TRUE);
     }
     PlaySE(SE_BALL);
 }
-unsafe fn AddTextCharacter() -> u8 {
+fn AddTextCharacter() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetCursorPos(&raw mut x, &raw mut y);
+    GetCursorPos(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     BufferCharacter(GetCharAtKeyboardPos(x, y));
     DrawTextEntry();
     CopyBgTilemapBufferToVram(3);
     PlaySE(SE_SELECT);
     if GetPreviousTextCaretPosition() as i32
-        != (*(*crate::gl!(sNamingScreen)).template).maxChars as i32 - 1
+        != (*crate::gl!((sNamingScreen.r()).template)).maxChars as i32 - 1
     {
         return FALSE;
     } else {
@@ -1786,89 +1804,101 @@ unsafe fn AddTextCharacter() -> u8 {
         0
     }
 }
-unsafe fn BufferCharacter(ch: u8) {
+fn BufferCharacter(ch: u8) {
     let index: u8 = GetTextEntryPosition();
-    (*crate::gl!(sNamingScreen)).textBuffer[index] = ch;
+    crate::gl!((sNamingScreen.r()).textBuffer[index] = ch);
 }
-unsafe fn SaveInputText() {
+fn SaveInputText() {
     let mut i: u8 = 0;
-    while i < (*(*crate::gl!(sNamingScreen)).template).maxChars {
-        if (*crate::gl!(sNamingScreen)).textBuffer[i] != CHAR_SPACE
-            && (*crate::gl!(sNamingScreen)).textBuffer[i] != EOS
+    while i < (*crate::gl!((sNamingScreen.r()).template)).maxChars {
+        if crate::gl!((sNamingScreen.r()).textBuffer[i]) != CHAR_SPACE
+            && crate::gl!((sNamingScreen.r()).textBuffer[i]) != EOS
         {
             StringCopyN(
-                (*crate::gl!(sNamingScreen)).destBuffer,
-                (*crate::gl!(sNamingScreen)).textBuffer.as_mut_ptr(),
-                (*(*crate::gl!(sNamingScreen)).template).maxChars + 1,
+                crate::gl!((sNamingScreen.r()).destBuffer),
+                crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).textBuffer[0])),
+                (*crate::gl!((sNamingScreen.r()).template)).maxChars + 1,
             );
             break;
         }
         i += 1;
     }
 }
-pub(crate) unsafe fn LoadGfx() {
+pub(crate) fn LoadGfx() {
     LZ77UnCompWram(
-        (*(&raw const crate::data::graphics::gNamingScreenMenu_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        (*crate::gl!(sNamingScreen)).tileBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gNamingScreenMenu_Gfx),
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tileBuffer[0])).cast(),
     );
     LoadBgTiles(
         1,
-        (*crate::gl!(sNamingScreen)).tileBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tileBuffer[0])).cast(),
         1536,
         0,
     );
     LoadBgTiles(
         2,
-        (*crate::gl!(sNamingScreen)).tileBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tileBuffer[0])).cast(),
         1536,
         0,
     );
     LoadBgTiles(
         3,
-        (*crate::gl!(sNamingScreen)).tileBuffer.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sNamingScreen.r()).tileBuffer[0])).cast(),
         1536,
         0,
     );
-    LoadSpriteSheets(sSpriteSheets.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalettes.as_ptr().cast_mut());
+    LoadSpriteSheets(crate::global::Link::first(&sSpriteSheets));
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes));
 }
-unsafe fn CreateHelperTasks() {
+fn CreateHelperTasks() {
     CreateInputHandlerTask();
     CreateButtonFlashTask();
 }
-unsafe fn LoadPalettes() {
+fn LoadPalettes() {
     LoadPalette(
-        (*(&raw const crate::data::graphics::gNamingScreenMenu_Pal)
-            .cast::<CArray<CArray<u16, 16>, 6>>())
-        .as_ptr()
-        .cast_mut() as *mut c_void,
+        unsafe {
+            crate::global::Link::new(
+                ((*crate::c::view::<CArray<CArray<u16, 16>, 6>, _>(
+                    &crate::data::graphics::gNamingScreenMenu_Pal,
+                ))
+                .as_ptr()
+                .cast_mut() as *mut c_void)
+                    .cast(),
+            )
+        },
         0,
         192,
     );
-    LoadPalette(sKeyboard_Pal.as_ptr().cast_mut() as *mut c_void, 160, 32);
-    LoadPalette(GetTextWindowPalette(2) as *mut c_void, 176, 32);
+    LoadPalette(
+        crate::global::Rom::of(&*sKeyboard_Pal).link().cast(),
+        160,
+        32,
+    );
+    LoadPalette((GetTextWindowPalette(2)).cast(), 176, 32);
 }
-unsafe fn DrawBgTilemap(bg: u8, src: *mut c_void) {
-    CopyToBgTilemapBuffer(bg, src, 0, 0);
+fn DrawBgTilemap(bg: u8, src: crate::global::Loan<'_, u8>) {
+    CopyToBgTilemapBuffer(bg, src.cast(), 0, 0);
 }
 fn NamingScreen_Dummy(bg: u8, page: u8) {}
-unsafe fn DrawTextEntry() {
+fn DrawTextEntry() {
     let mut temp: CArray<u8, 2> = zeroed();
     let mut extraWidth: u16 = 0;
-    let maxChars: u8 = (*(*crate::gl!(sNamingScreen)).template).maxChars;
-    let x: u16 = (*crate::gl!(sNamingScreen)).inputCharBaseXPos - 0x40;
-    FillWindowPixelBuffer((*crate::gl!(sNamingScreen)).windows[2], 17);
+    let maxChars: u8 = (*crate::gl!((sNamingScreen.r()).template)).maxChars;
+    let x: u16 = crate::gl!((sNamingScreen.r()).inputCharBaseXPos) - 0x40;
+    FillWindowPixelBuffer(crate::gl!((sNamingScreen.r()).windows[2]), 17);
     for i in 0..maxChars {
-        temp[0] = (*crate::gl!(sNamingScreen)).textBuffer[i];
-        temp[1] = (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Empty)
-            .cast::<CArray<u8, 0>>())[0];
+        temp[0] = crate::gl!((sNamingScreen.r()).textBuffer[i]);
+        temp[1] = (*crate::c::view::<CArray<u8, 0>, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Empty,
+        ))[0];
         extraWidth = (if IsWideLetter(temp[0]) == TRUE { 2 } else { 0 }) as u16;
         AddTextPrinterParameterized(
-            (*crate::gl!(sNamingScreen)).windows[2],
+            crate::gl!((sNamingScreen.r()).windows[2]),
             FONT_NORMAL,
-            temp.as_mut_ptr(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(temp.as_mut_ptr())
+            },
             i * 8 + x as u8 + extraWidth as u8,
             1,
             TEXT_SKIP_DRAW,
@@ -1876,10 +1906,10 @@ unsafe fn DrawTextEntry() {
         );
     }
     TryDrawGenderIcon();
-    CopyWindowToVram((*crate::gl!(sNamingScreen)).windows[2], COPYWIN_GFX);
-    PutWindowTilemap((*crate::gl!(sNamingScreen)).windows[2]);
+    CopyWindowToVram(crate::gl!((sNamingScreen.r()).windows[2]), COPYWIN_GFX);
+    PutWindowTilemap(crate::gl!((sNamingScreen.r()).windows[2]));
 }
-unsafe fn PrintKeyboardKeys(window: u8, page: u8) {
+fn PrintKeyboardKeys(window: u8, page: u8) {
     FillWindowPixelBuffer(window, sFillValues[page]);
     for i in 0..KBROW_COUNT {
         AddTextPrinterParameterized3(
@@ -1894,7 +1924,7 @@ unsafe fn PrintKeyboardKeys(window: u8, page: u8) {
     }
     PutWindowTilemap(window);
 }
-unsafe fn DrawKeyboardPageOnDeck() {
+fn DrawKeyboardPageOnDeck() {
     let mut bg: u8 = 0;
     let mut bg_: u8 = 0;
     let mut windowId: u8 = 0;
@@ -1903,62 +1933,72 @@ unsafe fn DrawKeyboardPageOnDeck() {
     if bg1Priority > bg2Priority {
         bg = 1;
         bg_ = 1;
-        windowId = (*crate::gl!(sNamingScreen)).windows[0];
+        windowId = crate::gl!((sNamingScreen.r()).windows[0]);
     } else {
         bg = 2;
         bg_ = 2;
-        windowId = (*crate::gl!(sNamingScreen)).windows[1];
+        windowId = crate::gl!((sNamingScreen.r()).windows[1]);
     }
     DrawBgTilemap(
         bg,
-        sNextKeyboardPageTilemaps[(*crate::gl!(sNamingScreen)).currentPage] as *mut c_void,
+        (sNextKeyboardPageTilemaps[crate::gl!((sNamingScreen.r()).currentPage)]).cast(),
     );
     PrintKeyboardKeys(windowId, CurrentPageToNextKeyboardId());
     NamingScreen_Dummy(bg, CurrentPageToNextKeyboardId());
     CopyBgTilemapBufferToVram(bg_);
 }
-unsafe fn PrintControls() {
+fn PrintControls() {
     let mut color: CArray<u8, 3> = CArray([15, 1, 2]);
-    FillWindowPixelBuffer((*crate::gl!(sNamingScreen)).windows[4], 255);
+    FillWindowPixelBuffer(crate::gl!((sNamingScreen.r()).windows[4]), 255);
     AddTextPrinterParameterized3(
-        (*crate::gl!(sNamingScreen)).windows[4],
+        crate::gl!((sNamingScreen.r()).windows[4]),
         FONT_SMALL,
         2,
         1,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         0,
-        (*(&raw const crate::data::strings::gText_MoveOkBack).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MoveOkBack),
     );
-    PutWindowTilemap((*crate::gl!(sNamingScreen)).windows[4]);
-    CopyWindowToVram((*crate::gl!(sNamingScreen)).windows[4], COPYWIN_FULL);
+    PutWindowTilemap(crate::gl!((sNamingScreen.r()).windows[4]));
+    CopyWindowToVram(crate::gl!((sNamingScreen.r()).windows[4]), COPYWIN_FULL);
 }
-pub(crate) unsafe fn CB2_NamingScreen() {
+pub(crate) fn CB2_NamingScreen() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-unsafe fn ResetVHBlank() {
+fn ResetVHBlank() {
     SetVBlankCallback(None);
     SetHBlankCallback(None);
 }
-unsafe fn SetVBlank() {
+fn SetVBlank() {
     SetVBlankCallback(Some(VBlankCB_NamingScreen));
 }
-pub(crate) unsafe fn VBlankCB_NamingScreen() {
+pub(crate) fn VBlankCB_NamingScreen() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
-    SetGpuReg(REG_OFFSET_BG1VOFS, (*crate::gl!(sNamingScreen)).bg1vOffset);
-    SetGpuReg(REG_OFFSET_BG2VOFS, (*crate::gl!(sNamingScreen)).bg2vOffset);
+    SetGpuReg(
+        REG_OFFSET_BG1VOFS,
+        crate::gl!((sNamingScreen.r()).bg1vOffset),
+    );
+    SetGpuReg(
+        REG_OFFSET_BG2VOFS,
+        crate::gl!((sNamingScreen.r()).bg2vOffset),
+    );
     SetGpuReg(REG_OFFSET_BG1CNT, GetGpuReg(REG_OFFSET_BG1CNT) & 0xFFFC);
-    SetGpuRegBits(REG_OFFSET_BG1CNT, (*crate::gl!(sNamingScreen)).bg1Priority);
+    SetGpuRegBits(
+        REG_OFFSET_BG1CNT,
+        crate::gl!((sNamingScreen.r()).bg1Priority),
+    );
     SetGpuReg(REG_OFFSET_BG2CNT, GetGpuReg(REG_OFFSET_BG2CNT) & 0xFFFC);
-    SetGpuRegBits(REG_OFFSET_BG2CNT, (*crate::gl!(sNamingScreen)).bg2Priority);
+    SetGpuRegBits(
+        REG_OFFSET_BG2CNT,
+        crate::gl!((sNamingScreen.r()).bg2Priority),
+    );
 }
-unsafe fn NamingScreen_ShowBgs() {
+fn NamingScreen_ShowBgs() {
     ShowBg(0);
     ShowBg(1);
     ShowBg(2);
@@ -1974,41 +2014,41 @@ fn IsWideLetter(character: u8) -> u8 {
     }
     FALSE
 }
-unsafe fn Debug_NamingScreenPlayer() {
+fn Debug_NamingScreenPlayer() {
     DoNamingScreen(
         NAMING_SCREEN_PLAYER,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         0,
         0,
         Some(CB2_ReturnToFieldWithOpenMenu),
     );
 }
-unsafe fn Debug_NamingScreenBox() {
+fn Debug_NamingScreenBox() {
     DoNamingScreen(
         NAMING_SCREEN_BOX,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         0,
         0,
         Some(CB2_ReturnToFieldWithOpenMenu),
     );
 }
-unsafe fn Debug_NamingScreenCaughtMon() {
+fn Debug_NamingScreenCaughtMon() {
     DoNamingScreen(
         NAMING_SCREEN_CAUGHT_MON,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         0,
         0,
         Some(CB2_ReturnToFieldWithOpenMenu),
     );
 }
-unsafe fn Debug_NamingScreenNickname() {
+fn Debug_NamingScreenNickname() {
     DoNamingScreen(
         NAMING_SCREEN_NICKNAME,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         0,
         0,
         Some(CB2_ReturnToFieldWithOpenMenu),

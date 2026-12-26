@@ -15,14 +15,18 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::battle_main::gBattleOutcome;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, IsDma3ManagerBusyWithBgCopy,
     ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
 use crate::bg::{CopyToBgTilemapBufferRect, LoadBgTiles};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -30,7 +34,6 @@ use crate::consts::*;
 use crate::gpu_regs::SetGpuReg;
 use crate::international_string_util::GetStringCenterAlignXOffset;
 use crate::link::gLinkPlayers;
-use crate::load_save::gSaveBlock1Ptr;
 use crate::menu::{ClearStdWindowAndFrame, DrawStdWindowFrame};
 use crate::overworld::{
     CB2_ReturnToFieldContinueScriptPlayMapMusic, GetGameStat, IncrementGameStat, SetGameStat,
@@ -59,6 +62,8 @@ use crate::trainer_hill::PrintOnTrainerHillRecordsWindow;
 #[allow(unused_imports)]
 use crate::types::*;
 use crate::union_room::InUnionRoom;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers,
     PutWindowTilemap, RemoveWindow,
@@ -66,44 +71,23 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 // Data tables (translate with cdata.py): sTrainerHillWindowTileset sTrainerHillWindowPalette sTrainerHillWindowTilemap sTrainerHillRecordsBgTemplates sTrainerHillRecordsWindowTemplates sLinkBattleRecordsWindow sText_DashesNoPlayer sText_DashesNoScore
 
@@ -127,65 +111,42 @@ static sTrainerHillWindowTileset: Table<CArray<u32, 48>> =
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gRecordsWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTilemapBuffer: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTilemapBuffer: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `AllocZeroed` with this module's view of its types.
-#[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetTextWindowPalette` with this module's view of its types.
 #[inline]
-fn GetTextWindowPalette(a0: u8) -> *mut u16 {
-    unsafe { crate::text_window::GetTextWindowPalette(a0) as *mut u16 }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetTextWindowPalette(a0: u8) -> crate::global::Link<u16> {
+    crate::text_window::GetTextWindowPalette(a0).link().cast()
 }
 
-unsafe fn ClearLinkBattleRecord(record: *mut LinkBattleRecord) {
+fn ClearLinkBattleRecord(mut record: crate::global::Loan<'_, LinkBattleRecord>) {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                record as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                record.cast(),
                 0x1000008,
             );
         }
@@ -196,7 +157,7 @@ unsafe fn ClearLinkBattleRecord(record: *mut LinkBattleRecord) {
     (*record).losses = 0;
     (*record).draws = 0;
 }
-unsafe fn ClearLinkBattleRecords(records: *mut LinkBattleRecord) {
+fn ClearLinkBattleRecords(records: crate::global::Loan<'_, LinkBattleRecord>) {
     for i in 0..LINK_B_RECORDS_COUNT {
         ClearLinkBattleRecord(records.at(i));
     }
@@ -204,18 +165,20 @@ unsafe fn ClearLinkBattleRecords(records: *mut LinkBattleRecord) {
     SetGameStat(GAME_STAT_LINK_BATTLE_LOSSES, 0);
     SetGameStat(GAME_STAT_LINK_BATTLE_DRAWS, 0);
 }
-unsafe fn GetLinkBattleRecordTotalBattles(record: *mut LinkBattleRecord) -> i32 {
-    (*record).wins as i32 + (*record).losses as i32 + (*record).draws as i32
+fn GetLinkBattleRecordTotalBattles(record: &crate::global::Global<LinkBattleRecord>) -> i32 {
+    crate::gl!(record.wins) as i32
+        + crate::gl!(record.losses) as i32
+        + crate::gl!(record.draws) as i32
 }
-unsafe fn FindLinkBattleRecord(
-    records: *mut LinkBattleRecord,
-    name: *mut u8,
+fn FindLinkBattleRecord(
+    records: crate::global::Loan<'_, LinkBattleRecord>,
+    name: crate::global::Loan<'_, u8>,
     trainerId: u16,
 ) -> i32 {
     for i in 0..LINK_B_RECORDS_COUNT {
         if StringCompareN(
-            (*records.at(i)).name.as_mut_ptr(),
-            name,
+            crate::global::Loan::to(crate::gl!(&(records.at(i).r()).name[0])).rom(),
+            name.rom(),
             PLAYER_NAME_LENGTH as u32,
         ) == 0
             && (*records.at(i)).trainerId == trainerId
@@ -225,53 +188,53 @@ unsafe fn FindLinkBattleRecord(
     }
     LINK_B_RECORDS_COUNT
 }
-unsafe fn SortLinkBattleRecords(records: *mut LinkBattleRecords) {
+fn SortLinkBattleRecords(records: &crate::global::Global<LinkBattleRecords>) {
     let mut j: i32 = 0;
     let mut i: i32 = 4;
     while i > 0 {
         j = i - 1;
         while j >= 0 {
             let totalBattlesI: i32 =
-                GetLinkBattleRecordTotalBattles(&raw mut (*records).entries[i]);
+                GetLinkBattleRecordTotalBattles(crate::gl!(&records.entries[i]));
             let totalBattlesJ: i32 =
-                GetLinkBattleRecordTotalBattles(&raw mut (*records).entries[j]);
+                GetLinkBattleRecordTotalBattles(crate::gl!(&records.entries[j]));
             if totalBattlesI > totalBattlesJ {
-                let temp1: LinkBattleRecord = (*records).entries[i];
-                (*records).entries[i] = (*records).entries[j];
-                (*records).entries[j] = temp1;
-                let temp2: u8 = (*records).languages[i];
-                (*records).languages[i] = (*records).languages[j];
-                (*records).languages[j] = temp2;
+                let temp1: LinkBattleRecord = crate::gl!(records.entries[i]);
+                crate::gl!(records.entries[i] = crate::gl!(records.entries[j]));
+                crate::gl!(records.entries[j] = temp1);
+                let temp2: u8 = crate::gl!(records.languages[i]);
+                crate::gl!(records.languages[i] = crate::gl!(records.languages[j]));
+                crate::gl!(records.languages[j] = temp2);
             }
             j -= 1;
         }
         i -= 1;
     }
 }
-unsafe fn UpdateLinkBattleRecord(record: *mut LinkBattleRecord, battleOutcome: i32) {
+fn UpdateLinkBattleRecord(record: &crate::global::Global<LinkBattleRecord>, battleOutcome: i32) {
     match battleOutcome {
         1 => {
-            (*record).wins += 1;
-            if (*record).wins > 9999 {
-                (*record).wins = 9999;
+            crate::gl!(record.wins += 1);
+            if crate::gl!(record.wins) > 9999 {
+                crate::gl!(record.wins = 9999);
             }
         }
         2 => {
-            (*record).losses += 1;
-            if (*record).losses > 9999 {
-                (*record).losses = 9999;
+            crate::gl!(record.losses += 1);
+            if crate::gl!(record.losses) > 9999 {
+                crate::gl!(record.losses = 9999);
             }
         }
         3 => {
-            (*record).draws += 1;
-            if (*record).draws > 9999 {
-                (*record).draws = 9999;
+            crate::gl!(record.draws += 1);
+            if crate::gl!(record.draws) > 9999 {
+                crate::gl!(record.draws = 9999);
             }
         }
         _ => {}
     }
 }
-unsafe fn UpdateLinkBattleGameStats(battleOutcome: i32) {
+fn UpdateLinkBattleGameStats(battleOutcome: i32) {
     let mut stat: u8 = 0;
     match battleOutcome {
         1 => {
@@ -291,54 +254,57 @@ unsafe fn UpdateLinkBattleGameStats(battleOutcome: i32) {
         IncrementGameStat(stat);
     }
 }
-unsafe fn UpdateLinkBattleRecords(
-    records: *mut LinkBattleRecords,
-    name: *mut u8,
+fn UpdateLinkBattleRecords(
+    records: &crate::global::Global<LinkBattleRecords>,
+    name: crate::global::Loan<'_, u8>,
     trainerId: u16,
     battleOutcome: i32,
     battler: u8,
 ) {
     UpdateLinkBattleGameStats(battleOutcome);
     SortLinkBattleRecords(records);
-    let mut index: i32 = FindLinkBattleRecord((*records).entries.as_mut_ptr(), name, trainerId);
+    let mut index: i32 = FindLinkBattleRecord(
+        crate::global::Loan::to(crate::gl!(&records.entries[0])),
+        name,
+        trainerId,
+    );
     if index == LINK_B_RECORDS_COUNT {
         index = 4;
-        ClearLinkBattleRecord(&raw mut (*records).entries[index]);
+        ClearLinkBattleRecord(crate::global::Loan::to(crate::gl!(&records.entries[index])));
         StringCopyN(
-            (*records).entries[index].name.as_mut_ptr(),
-            name,
+            crate::global::Loan::to(crate::gl!(&records.entries[index].name[0])),
+            name.rom(),
             PLAYER_NAME_LENGTH as u8,
         );
-        (*records).entries[index].trainerId = trainerId;
-        (*records).languages[index] = crate::gl!(gLinkPlayers[battler].language) as u8;
+        crate::gl!(records.entries[index].trainerId = trainerId);
+        crate::gl!(records.languages[index] = crate::gl!(gLinkPlayers[battler].language) as u8);
     }
-    UpdateLinkBattleRecord(&raw mut (*records).entries[index], battleOutcome);
+    UpdateLinkBattleRecord(crate::gl!(&records.entries[index]), battleOutcome);
     SortLinkBattleRecords(records);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ClearPlayerLinkBattleRecords() {
-    ClearLinkBattleRecords(
-        (*crate::gl!(gSaveBlock1Ptr))
-            .linkBattleRecords
-            .entries
-            .as_mut_ptr(),
-    );
+pub fn ClearPlayerLinkBattleRecords() {
+    ClearLinkBattleRecords(crate::global::Loan::to(crate::gl!(
+        &(crate::save_blocks::save1()).linkBattleRecords.entries[0]
+    )));
 }
-unsafe fn IncTrainerCardWins(battler: i32) {
-    let wins: *mut u16 = crate::gl!(&raw gTrainerCards[battler].linkBattleWins);
+fn IncTrainerCardWins(battler: i32) {
+    let mut wins: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gTrainerCards[battler].linkBattleWins));
     *wins += 1;
     if *wins > 9999 {
         *wins = 9999;
     }
 }
-unsafe fn IncTrainerCardLosses(battler: i32) {
-    let losses: *mut u16 = crate::gl!(&raw gTrainerCards[battler].linkBattleLosses);
+fn IncTrainerCardLosses(battler: i32) {
+    let mut losses: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gTrainerCards[battler].linkBattleLosses));
     *losses += 1;
     if *losses > 9999 {
         *losses = 9999;
     }
 }
-unsafe fn UpdateTrainerCardWinsLosses(battler: i32) {
+fn UpdateTrainerCardWinsLosses(battler: i32) {
     match gBattleOutcome.get() {
         B_OUTCOME_WON => {
             IncTrainerCardWins(battler ^ 1);
@@ -351,60 +317,65 @@ unsafe fn UpdateTrainerCardWinsLosses(battler: i32) {
         _ => {}
     }
 }
-pub unsafe fn UpdatePlayerLinkBattleRecords(battler: i32) {
+pub fn UpdatePlayerLinkBattleRecords(battler: i32) {
     if InUnionRoom() != TRUE as u32 {
         UpdateTrainerCardWinsLosses(battler);
         UpdateLinkBattleRecords(
-            &raw mut (*crate::gl!(gSaveBlock1Ptr)).linkBattleRecords,
-            (*gTrainerCards.as_ptr())[battler].playerName.as_mut_ptr(),
+            crate::gl!(&(crate::save_blocks::save1()).linkBattleRecords),
+            crate::global::Loan::to(crate::gl!(&gTrainerCards[battler].playerName[0])),
             crate::gl!(gTrainerCards[battler].trainerId),
             gBattleOutcome.get() as i32,
             battler as u8,
         );
     }
 }
-unsafe fn PrintLinkBattleWinsLossesDraws(records: *mut LinkBattleRecord) {
+fn PrintLinkBattleWinsLossesDraws(records: &crate::global::Global<LinkBattleRecord>) {
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         GetGameStat(GAME_STAT_LINK_BATTLE_WINS) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         4,
     );
     ConvertIntToDecimalStringN(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
         GetGameStat(GAME_STAT_LINK_BATTLE_LOSSES) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         4,
     );
     ConvertIntToDecimalStringN(
-        (*gStringVar3.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
         GetGameStat(GAME_STAT_LINK_BATTLE_DRAWS) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         4,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_TotalRecordWLD).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_TotalRecordWLD),
     );
-    let x: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 0xD0);
+    let x: i32 = GetStringCenterAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        0xD0,
+    );
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         x as u8,
         0x11,
         0,
         None,
     );
 }
-unsafe fn PrintLinkBattleRecord(record: *mut LinkBattleRecord, y: u8, language: i32) {
-    if (*record).wins == 0 && (*record).losses == 0 && (*record).draws == 0 {
+fn PrintLinkBattleRecord(record: &crate::global::Global<LinkBattleRecord>, y: u8, language: i32) {
+    if crate::gl!(record.wins) == 0
+        && crate::gl!(record.losses) == 0
+        && crate::gl!(record.draws) == 0
+    {
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            sText_DashesNoPlayer.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_DashesNoPlayer),
             8,
             y * 8 + 1,
             0,
@@ -413,7 +384,7 @@ unsafe fn PrintLinkBattleRecord(record: *mut LinkBattleRecord, y: u8, language: 
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            sText_DashesNoScore.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_DashesNoScore),
             80,
             y * 8 + 1,
             0,
@@ -422,7 +393,7 @@ unsafe fn PrintLinkBattleRecord(record: *mut LinkBattleRecord, y: u8, language: 
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            sText_DashesNoScore.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_DashesNoScore),
             128,
             y * 8 + 1,
             0,
@@ -431,65 +402,72 @@ unsafe fn PrintLinkBattleRecord(record: *mut LinkBattleRecord, y: u8, language: 
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            sText_DashesNoScore.as_ptr().cast_mut(),
+            crate::global::Link::first(&sText_DashesNoScore),
             176,
             y * 8 + 1,
             0,
             None,
         );
     } else {
-        StringFillWithTerminator(gStringVar1.as_mut_ptr(), 8);
-        StringCopyN(gStringVar1.as_mut_ptr(), (*record).name.as_mut_ptr(), 7);
-        ConvertInternationalString(gStringVar1.as_mut_ptr(), language as u8);
+        StringFillWithTerminator(crate::global::Loan::to(crate::gl!(&gStringVar1[0])), 8);
+        StringCopyN(
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::global::View::of_cell(crate::gl!(&record.name[0])),
+            7,
+        );
+        ConvertInternationalString(
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            language as u8,
+        );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             8,
             y * 8 + 1,
             0,
             None,
         );
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
-            (*record).wins as i32,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::gl!(record.wins) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             4,
         );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             80,
             y * 8 + 1,
             0,
             None,
         );
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
-            (*record).losses as i32,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::gl!(record.losses) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             4,
         );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             128,
             y * 8 + 1,
             0,
             None,
         );
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
-            (*record).draws as i32,
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+            crate::gl!(record.draws) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             4,
         );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             176,
             y * 8 + 1,
             0,
@@ -498,42 +476,39 @@ unsafe fn PrintLinkBattleRecord(record: *mut LinkBattleRecord, y: u8, language: 
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowLinkBattleRecords() {
-    gRecordsWindowId.set(AddWindow((&raw const *sLinkBattleRecordsWindow).cast_mut()) as u8);
+pub fn ShowLinkBattleRecords() {
+    gRecordsWindowId.set(AddWindow(&*sLinkBattleRecordsWindow) as u8);
     DrawStdWindowFrame(gRecordsWindowId.get(), FALSE);
     FillWindowPixelBuffer(gRecordsWindowId.get(), 17);
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_PlayersBattleResults).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_PlayersBattleResults),
     );
-    let x: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, gStringVar4.as_mut_ptr(), 208);
+    let x: i32 = GetStringCenterAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar4[0])),
+        208,
+    );
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         x as u8,
         1,
         0,
         None,
     );
-    PrintLinkBattleWinsLossesDraws(
-        (*crate::gl!(gSaveBlock1Ptr))
-            .linkBattleRecords
-            .entries
-            .as_mut_ptr(),
-    );
+    PrintLinkBattleWinsLossesDraws(crate::gl!(
+        &(crate::save_blocks::save1()).linkBattleRecords.entries[0]
+    ));
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_WinLoseDraw).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_WinLoseDraw),
     );
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         41,
         0,
@@ -541,85 +516,88 @@ pub unsafe fn ShowLinkBattleRecords() {
     );
     for i in 0..LINK_B_RECORDS_COUNT {
         PrintLinkBattleRecord(
-            &raw mut (*crate::gl!(gSaveBlock1Ptr)).linkBattleRecords.entries[i],
+            crate::gl!(&(crate::save_blocks::save1()).linkBattleRecords.entries[i]),
             7 + i as u8 * 2,
-            (*crate::gl!(gSaveBlock1Ptr)).linkBattleRecords.languages[i] as i32,
+            crate::gl!((crate::save_blocks::save1()).linkBattleRecords.languages[i]) as i32,
         );
     }
     PutWindowTilemap(gRecordsWindowId.get());
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveRecordsWindow() {
+pub fn RemoveRecordsWindow() {
     ClearStdWindowAndFrame(gRecordsWindowId.get(), FALSE);
     RemoveWindow(gRecordsWindowId.get());
 }
-pub(crate) unsafe fn Task_TrainerHillWaitForPaletteFade(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_TrainerHillWaitForPaletteFade(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         task_set_func(taskId, Some(Task_CloseTrainerHillRecordsOnButton));
     }
 }
-pub(crate) unsafe fn Task_CloseTrainerHillRecordsOnButton(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
+pub(crate) fn Task_CloseTrainerHillRecordsOnButton(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         || crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0
     {
         PlaySE(SE_SELECT);
-        (*task).func = Some(Task_BeginPaletteFade);
+        crate::gl!(task.func = Some(Task_BeginPaletteFade));
     }
 }
-pub(crate) unsafe fn Task_BeginPaletteFade(taskId: u8) {
+pub(crate) fn Task_BeginPaletteFade(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
     task_set_func(taskId, Some(Task_ExitTrainerHillRecords));
 }
-pub(crate) unsafe fn Task_ExitTrainerHillRecords(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_ExitTrainerHillRecords(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetMainCallback2(Some(CB2_ReturnToFieldContinueScriptPlayMapMusic));
-        Free(crate::gl!(sTilemapBuffer) as *mut c_void);
+        Free(crate::gl!(sTilemapBuffer).cast());
         RemoveTrainerHillRecordsWindow(0);
         FreeAllWindowBuffers();
         DestroyTask(taskId);
     }
 }
-unsafe fn RemoveTrainerHillRecordsWindow(windowId: u8) {
+fn RemoveTrainerHillRecordsWindow(windowId: u8) {
     FillWindowPixelBuffer(windowId, 0);
     ClearWindowTilemap(windowId);
     CopyWindowToVram(windowId, COPYWIN_GFX);
     RemoveWindow(windowId);
 }
-unsafe fn ClearVramOamPlttRegs() {
+fn ClearVramOamPlttRegs() {
     {
-        let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
         let mut _size: u32 = VRAM_SIZE;
         loop {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000800);
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            dmaRegs.at(2).write_volatile(0x81000800);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
             if _size <= 0x1000 {
                 {
                     {
                         let mut tmp: u16 = 0;
-                        volatile_write(&raw mut tmp, 0);
+                        crate::store!(tmp, 0);
                         {
                             {
-                                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                let dmaRegs: crate::global::Loan<'_, u32> =
+                                    crate::global::Link::<u32>::io(67109076_);
+                                dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                 let _ = (dmaRegs.at(2)).read_volatile();
                             }
                         }
@@ -631,18 +609,20 @@ unsafe fn ClearVramOamPlttRegs() {
     }
     {
         {
-            let mut _dest: *mut u32 = OAM as i32 as usize as *mut u32;
+            let mut _dest: crate::global::Loan<'_, u32> =
+                crate::global::Link::<u32>::video(OAM as usize);
             let mut _size: u32 = OAM_SIZE;
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -652,18 +632,20 @@ unsafe fn ClearVramOamPlttRegs() {
     }
     {
         {
-            let mut _dest: *mut u16 = PLTT as i32 as usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::video(PLTT as usize);
             let mut _size: u32 = PLTT_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -692,14 +674,14 @@ unsafe fn ClearVramOamPlttRegs() {
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
     SetGpuReg(REG_OFFSET_BLDY, 0);
 }
-unsafe fn ClearTasksAndGraphicalStructs() {
+fn ClearTasksAndGraphicalStructs() {
     ScanlineEffect_Stop();
     ResetTasks();
     ResetSpriteData();
     ResetPaletteFade();
     FreeAllSpritePalettes();
 }
-unsafe fn ResetBgCoordinates() {
+fn ResetBgCoordinates() {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -709,47 +691,49 @@ unsafe fn ResetBgCoordinates() {
     ChangeBgX(3, 0, BG_COORD_SET);
     ChangeBgY(3, 0, BG_COORD_SET);
 }
-unsafe fn SetDispcntReg() {
+fn SetDispcntReg() {
     SetGpuReg(REG_OFFSET_DISPCNT, 2368);
 }
-unsafe fn LoadTrainerHillRecordsWindowGfx(bgId: u8) {
+fn LoadTrainerHillRecordsWindowGfx(bgId: u8) {
     LoadBgTiles(
         bgId,
-        sTrainerHillWindowTileset.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sTrainerHillWindowTileset).cast(),
         192,
         0,
     );
     CopyToBgTilemapBufferRect(
         bgId,
-        sTrainerHillWindowTilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sTrainerHillWindowTilemap).cast(),
         0,
         0,
         0x20,
         0x20,
     );
     LoadPalette(
-        sTrainerHillWindowPalette.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sTrainerHillWindowPalette)
+            .link()
+            .cast(),
         0,
         32,
     );
 }
-pub(crate) unsafe fn VblankCB_TrainerHillRecords() {
+pub(crate) fn VblankCB_TrainerHillRecords() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub(crate) unsafe fn MainCB2_TrainerHillRecords() {
+pub(crate) fn MainCB2_TrainerHillRecords() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowTrainerHillRecords() {
+pub fn ShowTrainerHillRecords() {
     SetVBlankCallback(None);
     SetMainCallback2(Some(CB2_ShowTrainerHillRecords));
 }
-pub(crate) unsafe fn CB2_ShowTrainerHillRecords() {
+pub(crate) fn CB2_ShowTrainerHillRecords() {
     match crate::gl!(gMain.state) {
         0 => {
             SetVBlankCallback(None);
@@ -761,16 +745,20 @@ pub(crate) unsafe fn CB2_ShowTrainerHillRecords() {
             crate::gl!(gMain.state += 1);
         }
         2 => {
-            crate::gl!(sTilemapBuffer = AllocZeroed(BG_SCREEN_SIZE) as *mut u8);
+            crate::gl!(sTilemapBuffer = crate::global::Link::<u8>::alloc_zeroed(BG_SCREEN_SIZE));
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sTrainerHillRecordsBgTemplates.as_ptr().cast_mut(), 2);
-            SetBgTilemapBuffer(3, crate::gl!(sTilemapBuffer) as *mut c_void);
+            InitBgsFromTemplates(
+                0,
+                crate::global::Link::first(&sTrainerHillRecordsBgTemplates),
+                2,
+            );
+            SetBgTilemapBuffer(3, crate::gl!(sTilemapBuffer).cast());
             ResetBgCoordinates();
             crate::gl!(gMain.state += 1);
         }
         3 => {
             LoadTrainerHillRecordsWindowGfx(3);
-            LoadPalette(GetTextWindowPalette(0) as *mut c_void, 240, 32);
+            LoadPalette((GetTextWindowPalette(0)).cast(), 240, 32);
             crate::gl!(gMain.state += 1);
         }
         4 => {
@@ -782,7 +770,9 @@ pub(crate) unsafe fn CB2_ShowTrainerHillRecords() {
             }
         }
         5 => {
-            InitWindows(sTrainerHillRecordsWindowTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(
+                &sTrainerHillRecordsWindowTemplates[0],
+            ));
             DeactivateAllTextPrinters();
             crate::gl!(gMain.state += 1);
         }

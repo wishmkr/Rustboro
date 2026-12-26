@@ -22,8 +22,11 @@ pub struct ConfettiUtil {
     pub animNum: u8,
     bits_25: u8,
     pub data: CArray<i16, 8>,
-    pub callback: Option<unsafe fn(*mut ConfettiUtil)>,
+    pub callback: Option<fn(crate::global::Ref<ConfettiUtil>)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ConfettiUtil {}
 
 impl ConfettiUtil {
     #[inline(always)]
@@ -59,6 +62,9 @@ impl ConfettiUtil {
         self.bits_25 = (self.bits_25 & !(0x3 << 3)) | ((v as u8 & 0x3) << 3);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ConfettiUtil {}
 
 unsafe impl Sync for ConfettiUtil {}
 

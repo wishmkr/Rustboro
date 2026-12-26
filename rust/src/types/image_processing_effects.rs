@@ -10,10 +10,10 @@ use core::mem::{offset_of, size_of};
 #[derive(Clone, Copy)]
 pub struct ImageProcessingContext {
     pub effect: u8,
-    pub canvasPixels: *mut core::ffi::c_void,
-    pub canvasPalette: *mut u16,
+    pub canvasPixels: crate::global::Link<u8>,
+    pub canvasPalette: crate::global::Link<u16>,
     pub fillerC: CArray<u8, 4>,
-    pub dest: *mut core::ffi::c_void,
+    pub dest: crate::global::Link<u8>,
     pub quantizeEffect: u16,
     pub var_16: u16,
     pub paletteStart: u8,
@@ -25,6 +25,9 @@ pub struct ImageProcessingContext {
     pub canvasHeight: u8,
     pub personality: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ImageProcessingContext {}
 
 unsafe impl Sync for ImageProcessingContext {}
 

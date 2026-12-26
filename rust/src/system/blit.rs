@@ -10,18 +10,23 @@ const BITMAP_WIDTH: usize = 4;
 const BITMAP_HEIGHT: usize = 6;
 
 #[inline]
-unsafe fn pixels(bitmap: *const u8) -> *mut u8 {
-    unsafe { bitmap.add(BITMAP_PIXELS).cast::<*mut u8>().read() }
+fn pixels(bitmap: crate::global::View<'_, u8>) -> crate::global::Link<u8> {
+    {
+        bitmap
+            .at(BITMAP_PIXELS)
+            .cast::<crate::global::Link<u8>>()
+            .read()
+    }
 }
 
 #[inline]
-unsafe fn width(bitmap: *const u8) -> i32 {
-    i32::from(unsafe { bitmap.add(BITMAP_WIDTH).cast::<u16>().read() })
+fn width(bitmap: crate::global::View<'_, u8>) -> i32 {
+    i32::from(bitmap.at(BITMAP_WIDTH).cast::<u16>().get())
 }
 
 #[inline]
-unsafe fn height(bitmap: *const u8) -> i32 {
-    i32::from(unsafe { bitmap.add(BITMAP_HEIGHT).cast::<u16>().read() })
+fn height(bitmap: crate::global::View<'_, u8>) -> i32 {
+    i32::from(bitmap.at(BITMAP_HEIGHT).cast::<u16>().get())
 }
 
 /// Tiles per row, rounded so a width that is not a multiple of eight still
@@ -46,9 +51,9 @@ fn offset_8bpp(x: i32, y: i32, tiles_per_row: i32) -> isize {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapRect4BitWithoutColorKey(
-    src: *const u8,
-    dst: *mut u8,
+pub fn BlitBitmapRect4BitWithoutColorKey(
+    src: crate::global::View<'_, u8>,
+    dst: crate::global::Loan<'_, u8>,
     src_x: u16,
     src_y: u16,
     dst_x: u16,
@@ -56,7 +61,7 @@ pub unsafe fn BlitBitmapRect4BitWithoutColorKey(
     blit_width: u16,
     blit_height: u16,
 ) {
-    unsafe {
+    {
         BlitBitmapRect4Bit(
             src,
             dst,
@@ -72,9 +77,9 @@ pub unsafe fn BlitBitmapRect4BitWithoutColorKey(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapRect4Bit(
-    src: *const u8,
-    dst: *mut u8,
+pub fn BlitBitmapRect4Bit(
+    src: crate::global::View<'_, u8>,
+    dst: crate::global::Loan<'_, u8>,
     src_x: u16,
     src_y: u16,
     dst_x: u16,
@@ -87,8 +92,8 @@ pub unsafe fn BlitBitmapRect4Bit(
     let (dst_x, dst_y) = (i32::from(dst_x), i32::from(dst_y));
     let (blit_width, blit_height) = (i32::from(blit_width), i32::from(blit_height));
 
-    let dst_width = unsafe { width(dst) };
-    let dst_height = unsafe { height(dst) };
+    let dst_width = { width(dst.rom()) };
+    let dst_height = { height(dst.rom()) };
 
     // Clip against the destination, in source coordinates.
     let x_end = if dst_width - dst_x < blit_width {
@@ -102,10 +107,10 @@ pub unsafe fn BlitBitmapRect4Bit(
         blit_height + src_y
     };
 
-    let src_tiles = tiles_per_row(unsafe { width(src) });
+    let src_tiles = tiles_per_row(width(src));
     let dst_tiles = tiles_per_row(dst_width);
-    let src_pixels = unsafe { pixels(src) };
-    let dst_pixels = unsafe { pixels(dst) };
+    let src_pixels = { pixels(src) };
+    let dst_pixels = { pixels(dst.rom()) };
     let keyed = color_key != 0xff;
 
     let mut loop_src_y = src_y;
@@ -114,16 +119,39 @@ pub unsafe fn BlitBitmapRect4Bit(
         let mut loop_src_x = src_x;
         let mut loop_dst_x = dst_x;
         while loop_src_x < x_end {
-            let source =
-                unsafe { src_pixels.offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles)) };
-            let destination =
-                unsafe { dst_pixels.offset(offset_4bpp(loop_dst_x, loop_dst_y, dst_tiles)) };
+            let source = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    src_pixels
+                        .ptr()
+                        .offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles))
+                }
+            };
+            let destination = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    dst_pixels
+                        .ptr()
+                        .offset(offset_4bpp(loop_dst_x, loop_dst_y, dst_tiles))
+                }
+            };
 
-            let nibble = (unsafe { source.read() } >> ((loop_src_x & 1) << 2)) & 0xf;
+            let nibble = ({
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    source.read()
+                }
+            } >> ((loop_src_x & 1) << 2))
+                & 0xf;
             if !keyed || nibble != color_key {
                 let shift = (loop_dst_x & 1) << 2;
                 let keep = 0xf0u8 >> shift;
-                unsafe { destination.write((nibble << shift) | (destination.read() & keep)) };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        destination.write((nibble << shift) | (destination.read() & keep))
+                    }
+                };
             }
 
             loop_src_x += 1;
@@ -135,8 +163,8 @@ pub unsafe fn BlitBitmapRect4Bit(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FillBitmapRect4Bit(
-    surface: *mut u8,
+pub fn FillBitmapRect4Bit(
+    surface: crate::global::Loan<'_, u8>,
     x: u16,
     y: u16,
     fill_width: u16,
@@ -144,14 +172,14 @@ pub unsafe fn FillBitmapRect4Bit(
     fill_value: u8,
 ) {
     let (x, y) = (i32::from(x), i32::from(y));
-    let surface_width = unsafe { width(surface) };
-    let surface_height = unsafe { height(surface) };
+    let surface_width = { width(surface.rom()) };
+    let surface_height = { height(surface.rom()) };
 
     let x_end = (x + i32::from(fill_width)).min(surface_width);
     let y_end = (y + i32::from(fill_height)).min(surface_height);
 
     let tiles = tiles_per_row(surface_width);
-    let surface_pixels = unsafe { pixels(surface) };
+    let surface_pixels = { pixels(surface.rom()) };
     let high_nibble = fill_value << 4;
     let low_nibble = fill_value & 0xf;
 
@@ -159,11 +187,28 @@ pub unsafe fn FillBitmapRect4Bit(
     while loop_y < y_end {
         let mut loop_x = x;
         while loop_x < x_end {
-            let pixel = unsafe { surface_pixels.offset(offset_4bpp(loop_x, loop_y, tiles)) };
+            let pixel = {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    surface_pixels
+                        .ptr()
+                        .offset(offset_4bpp(loop_x, loop_y, tiles))
+                }
+            };
             if loop_x & 1 != 0 {
-                unsafe { pixel.write(high_nibble | (pixel.read() & 0xf)) };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        pixel.write(high_nibble | (pixel.read() & 0xf))
+                    }
+                };
             } else {
-                unsafe { pixel.write(low_nibble | (pixel.read() & 0xf0)) };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        pixel.write(low_nibble | (pixel.read() & 0xf0))
+                    }
+                };
             }
             loop_x += 1;
         }
@@ -172,9 +217,9 @@ pub unsafe fn FillBitmapRect4Bit(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapRect4BitTo8Bit(
-    src: *const u8,
-    dst: *mut u8,
+pub fn BlitBitmapRect4BitTo8Bit(
+    src: crate::global::View<'_, u8>,
+    dst: crate::global::Loan<'_, u8>,
     src_x: u16,
     src_y: u16,
     dst_x: u16,
@@ -192,8 +237,8 @@ pub unsafe fn BlitBitmapRect4BitTo8Bit(
     let pal_offset_bits = (palette_offset & 0xf) << 4;
     let color_key_bits = (color_key & 0xf) << 4;
 
-    let dst_width = unsafe { width(dst) };
-    let dst_height = unsafe { height(dst) };
+    let dst_width = { width(dst.rom()) };
+    let dst_height = { height(dst.rom()) };
 
     let x_end = if dst_width - dst_x < blit_width {
         (dst_width - dst_x) + src_x
@@ -206,10 +251,10 @@ pub unsafe fn BlitBitmapRect4BitTo8Bit(
         src_y + blit_height
     };
 
-    let src_tiles = tiles_per_row(unsafe { width(src) });
+    let src_tiles = tiles_per_row(width(src));
     let dst_tiles = tiles_per_row(dst_width);
-    let src_pixels = unsafe { pixels(src) };
-    let dst_pixels = unsafe { pixels(dst) };
+    let src_pixels = { pixels(src) };
+    let dst_pixels = { pixels(dst.rom()) };
     let keyed = color_key != 0xff;
 
     let mut loop_src_y = src_y;
@@ -217,28 +262,71 @@ pub unsafe fn BlitBitmapRect4BitTo8Bit(
     while loop_src_y < y_end {
         // The source byte holds two pixels, so it is only stepped on even
         // source columns; odd columns reuse the byte fetched before them.
-        let mut source = unsafe { src_pixels.offset(offset_4bpp(src_x, loop_src_y, src_tiles)) };
+        let mut source = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                src_pixels
+                    .ptr()
+                    .offset(offset_4bpp(src_x, loop_src_y, src_tiles))
+            }
+        };
 
         let mut loop_src_x = src_x;
         let mut loop_dst_x = dst_x;
         while loop_src_x < x_end {
             if loop_src_x & 1 != 0 {
-                let byte = unsafe { source.read() };
+                let byte = {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        source.read()
+                    }
+                };
                 if !keyed || (byte & 0xf0) != color_key_bits {
-                    let destination = unsafe {
-                        dst_pixels.offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
+                    let destination = {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            dst_pixels
+                                .ptr()
+                                .offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
+                        }
                     };
-                    unsafe { destination.write(pal_offset_bits + (byte >> 4)) };
+                    {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            destination.write(pal_offset_bits + (byte >> 4))
+                        }
+                    };
                 }
             } else {
-                source =
-                    unsafe { src_pixels.offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles)) };
-                let byte = unsafe { source.read() };
+                source = {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        src_pixels
+                            .ptr()
+                            .offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles))
+                    }
+                };
+                let byte = {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        source.read()
+                    }
+                };
                 if !keyed || (byte & 0xf) != color_key {
-                    let destination = unsafe {
-                        dst_pixels.offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
+                    let destination = {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            dst_pixels
+                                .ptr()
+                                .offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
+                        }
                     };
-                    unsafe { destination.write(pal_offset_bits + (byte & 0xf)) };
+                    {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            destination.write(pal_offset_bits + (byte & 0xf))
+                        }
+                    };
                 }
             }
 
@@ -252,8 +340,8 @@ pub unsafe fn BlitBitmapRect4BitTo8Bit(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FillBitmapRect8Bit(
-    surface: *mut u8,
+pub fn FillBitmapRect8Bit(
+    surface: crate::global::Loan<'_, u8>,
     x: u16,
     y: u16,
     fill_width: u16,
@@ -261,23 +349,27 @@ pub unsafe fn FillBitmapRect8Bit(
     fill_value: u8,
 ) {
     let (x, y) = (i32::from(x), i32::from(y));
-    let surface_width = unsafe { width(surface) };
-    let surface_height = unsafe { height(surface) };
+    let surface_width = { width(surface.rom()) };
+    let surface_height = { height(surface.rom()) };
 
     let x_end = (x + i32::from(fill_width)).min(surface_width);
     let y_end = (y + i32::from(fill_height)).min(surface_height);
 
     let tiles = tiles_per_row(surface_width);
-    let surface_pixels = unsafe { pixels(surface) };
+    let surface_pixels = { pixels(surface.rom()) };
 
     let mut loop_y = y;
     while loop_y < y_end {
         let mut loop_x = x;
         while loop_x < x_end {
-            unsafe {
-                surface_pixels
-                    .offset(offset_8bpp(loop_x, loop_y, tiles))
-                    .write(fill_value)
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    surface_pixels
+                        .ptr()
+                        .offset(offset_8bpp(loop_x, loop_y, tiles))
+                        .write(fill_value)
+                }
             };
             loop_x += 1;
         }

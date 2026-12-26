@@ -13,14 +13,14 @@ const LIST_LANDMARKS: usize = 4;
 /// `struct Landmark { const u8 *name; u16 flag; }`
 const LANDMARK_FLAG: usize = 4;
 
-unsafe fn list_entry(index: usize) -> *const u8 {
-    unsafe { sLandmarkLists.as_ptr().cast::<u8>().add(index * LIST_SIZE) }
+fn list_entry(index: usize) -> crate::global::Rom<u8> {
+    crate::global::Rom::<u8>::table(&sLandmarkLists).add(index * LIST_SIZE)
 }
 
-unsafe fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
+fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
     let mut i = 0usize;
     loop {
-        let section = unsafe { list_entry(i).read() };
+        let section = { list_entry(i).get() };
         if section == MAPSEC_NONE {
             return core::ptr::null();
         }
@@ -32,10 +32,10 @@ unsafe fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
         }
         i += 1;
     }
-    while unsafe { list_entry(i).read() } == map_section {
-        let entry = unsafe { list_entry(i) };
-        if unsafe { entry.add(1).read() } == id {
-            return unsafe { entry.add(LIST_LANDMARKS).cast::<*const *const u8>().read() };
+    while { list_entry(i).get() } == map_section {
+        let entry = { list_entry(i) };
+        if { entry.at(1).get() } == id {
+            return entry.at(LIST_LANDMARKS).cast::<*const *const u8>().read();
         }
         i += 1;
     }
@@ -44,24 +44,51 @@ unsafe fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
 
 /// The `count`th landmark (among those unlocked) at this map section and id.
 #[unsafe(no_mangle)]
-pub unsafe fn GetLandmarkName(map_section: u8, id: u8, mut count: u8) -> *const u8 {
-    let mut landmarks = unsafe { get_landmarks(map_section, id) };
+pub fn GetLandmarkName(map_section: u8, id: u8, mut count: u8) -> crate::global::Rom<u8> {
+    let mut landmarks = { get_landmarks(map_section, id) };
     if landmarks.is_null() {
-        return core::ptr::null();
+        return crate::global::Rom::NULL;
     }
     loop {
-        let landmark = unsafe { landmarks.read() };
-        let flag = unsafe { landmark.add(LANDMARK_FLAG).cast::<u16>().read() };
-        if flag == NO_FLAG || unsafe { FlagGet(flag) } == 1 {
+        let landmark = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                landmarks.read()
+            }
+        };
+        let flag = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                landmark.add(LANDMARK_FLAG).cast::<u16>().read()
+            }
+        };
+        if flag == NO_FLAG || { FlagGet(flag) } == 1 {
             if count == 0 {
                 break;
             }
             count -= 1;
         }
-        landmarks = unsafe { landmarks.add(1) };
-        if unsafe { landmarks.read() }.is_null() {
-            return core::ptr::null();
+        landmarks = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                landmarks.add(1)
+            }
+        };
+        if {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                landmarks.read()
+            }
+        }
+        .is_null()
+        {
+            return crate::global::Rom::NULL;
         }
     }
-    unsafe { landmarks.read().cast::<*const u8>().read() }
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            landmarks.read().cast::<crate::global::Rom<u8>>().read()
+        }
+    }
 }

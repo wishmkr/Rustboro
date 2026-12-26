@@ -15,9 +15,12 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::{ResetBgsAndClearDma3BusyFlags, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -50,6 +53,8 @@ use crate::pokemon::{
 use crate::pokemon_summary_screen::ShowSelectMovePokemonSummaryScreen;
 use crate::script::LockPlayerFieldControls;
 use crate::sound::{IsFanfareTaskInactive, PlayFanfare, PlaySE};
+use crate::sprite::CreateSprite;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -65,64 +70,57 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy_Nickname` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy_Nickname(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy_Nickname(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy_Nickname<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // Data tables (translate with cdata.py): sUI_Pal sUI_Tiles sHeartSpriteOamData sUnusedOam1 sUnusedOam2 sMoveRelearnerSpriteSheet sMoveRelearnerPalette sDisplayModeArrowsTemplate sMoveListScrollArrowsTemplate sHeartSprite_AppealEmptyFrame sHeartSprite_AppealFullFrame sHeartSprite_JamEmptyFrame sHeartSprite_JamFullFrame sHeartSpriteAnimationCommands sConstestMoveHeartSprite sMoveRelearnerMenuBackgroundTemplates
 
@@ -144,6 +142,9 @@ pub struct typeof___sMoveRelearnerStruct_0_t {
     pub scrollOffset: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for typeof___sMoveRelearnerStruct_0_t {}
+
 unsafe impl Sync for typeof___sMoveRelearnerStruct_0_t {}
 
 /// `__typeof__(sMoveRelearnerMenuState)`
@@ -154,6 +155,9 @@ pub struct sMoveRelearnerMenuState_t {
     pub listRow: u16,
     pub showContestInfo: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sMoveRelearnerMenuState_t {}
 
 unsafe impl Sync for sMoveRelearnerMenuState_t {}
 
@@ -222,73 +226,50 @@ static sMoveRelearnerPalette: Table<SpritePalette> =
 static sMoveRelearnerSpriteSheet: Table<SpriteSheet> =
     Table((&raw const crate::data::move_relearner::sMoveRelearnerSpriteSheet).cast());
 
-pub(crate) static sMoveRelearnerStruct: crate::global::Global<
-    *mut typeof___sMoveRelearnerStruct_0_t,
-> = crate::global::Global::new(null_mut());
+pub(crate) static sMoveRelearnerStruct: crate::global::Slot<typeof___sMoveRelearnerStruct_0_t> =
+    crate::global::Slot::new();
 pub(crate) static sMoveRelearnerMenuState: crate::global::Global<sMoveRelearnerMenuState_t> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
-}
-/// `AllocZeroed` with this module's view of its types.
-#[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-pub(crate) unsafe fn VBlankCB_MoveRelearner() {
+pub(crate) fn VBlankCB_MoveRelearner() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TeachMoveRelearnerMove() {
+pub fn TeachMoveRelearnerMove() {
     LockPlayerFieldControls();
     CreateTask(Some(Task_WaitForFadeOut), 10);
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
 }
-pub(crate) unsafe fn Task_WaitForFadeOut(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_WaitForFadeOut(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetMainCallback2(Some(CB2_InitLearnMove));
         crate::gl!(gFieldCallback = Some(FieldCB_ContinueScriptHandleMusic));
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn CB2_InitLearnMove() {
+pub(crate) fn CB2_InitLearnMove() {
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetTasks();
     ClearScheduledBgCopiesToVram();
-    crate::gl!(sMoveRelearnerStruct = AllocZeroed(280) as *mut typeof___sMoveRelearnerStruct_0_t);
-    (*crate::gl!(sMoveRelearnerStruct)).partyMon = gSpecialVar_0x8004 as u8;
+    sMoveRelearnerStruct.alloc_zeroed(280);
+    crate::gl!((sMoveRelearnerStruct.r()).partyMon = gSpecialVar_0x8004.get() as u8);
     SetVBlankCallback(Some(VBlankCB_MoveRelearner));
     InitMoveRelearnerBackgroundLayers();
     InitMoveRelearnerWindows(FALSE);
@@ -296,47 +277,51 @@ pub(crate) unsafe fn CB2_InitLearnMove() {
     crate::gl!(sMoveRelearnerMenuState.listRow = 0);
     crate::gl!(sMoveRelearnerMenuState.showContestInfo = FALSE);
     CreateLearnableMovesList();
-    LoadSpriteSheet((&raw const *sMoveRelearnerSpriteSheet).cast_mut());
-    LoadSpritePalette((&raw const *sMoveRelearnerPalette).cast_mut());
+    LoadSpriteSheet(crate::global::Rom::of(&*sMoveRelearnerSpriteSheet).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sMoveRelearnerPalette).link());
     CreateUISprites();
-    (*crate::gl!(sMoveRelearnerStruct)).moveListMenuTask = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
-        crate::gl!(sMoveRelearnerMenuState.listOffset),
-        crate::gl!(sMoveRelearnerMenuState.listRow),
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).moveListMenuTask = ListMenuInit(
+            crate::gl!(&gMultiuseListMenuTemplate),
+            crate::gl!(sMoveRelearnerMenuState.listOffset),
+            crate::gl!(sMoveRelearnerMenuState.listRow),
+        )
     );
     SetBackdropFromColor(0);
     SetMainCallback2(Some(CB2_MoveRelearnerMain));
 }
-pub(crate) unsafe fn CB2_InitLearnMoveReturnFromSelectMove() {
+pub(crate) fn CB2_InitLearnMoveReturnFromSelectMove() {
     ResetSpriteData();
     FreeAllSpritePalettes();
     ResetTasks();
     ClearScheduledBgCopiesToVram();
-    crate::gl!(sMoveRelearnerStruct = AllocZeroed(280) as *mut typeof___sMoveRelearnerStruct_0_t);
-    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_FADE_FROM_SUMMARY_SCREEN;
-    (*crate::gl!(sMoveRelearnerStruct)).partyMon = gSpecialVar_0x8004 as u8;
-    (*crate::gl!(sMoveRelearnerStruct)).moveSlot = gSpecialVar_0x8005 as u8;
+    sMoveRelearnerStruct.alloc_zeroed(280);
+    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_FADE_FROM_SUMMARY_SCREEN);
+    crate::gl!((sMoveRelearnerStruct.r()).partyMon = gSpecialVar_0x8004.get() as u8);
+    crate::gl!((sMoveRelearnerStruct.r()).moveSlot = gSpecialVar_0x8005.get() as u8);
     SetVBlankCallback(Some(VBlankCB_MoveRelearner));
     InitMoveRelearnerBackgroundLayers();
     InitMoveRelearnerWindows(crate::gl!(sMoveRelearnerMenuState.showContestInfo));
     CreateLearnableMovesList();
-    LoadSpriteSheet((&raw const *sMoveRelearnerSpriteSheet).cast_mut());
-    LoadSpritePalette((&raw const *sMoveRelearnerPalette).cast_mut());
+    LoadSpriteSheet(crate::global::Rom::of(&*sMoveRelearnerSpriteSheet).link());
+    LoadSpritePalette(crate::global::Rom::of(&*sMoveRelearnerPalette).link());
     CreateUISprites();
-    (*crate::gl!(sMoveRelearnerStruct)).moveListMenuTask = ListMenuInit(
-        crate::gl!(&raw gMultiuseListMenuTemplate),
-        crate::gl!(sMoveRelearnerMenuState.listOffset),
-        crate::gl!(sMoveRelearnerMenuState.listRow),
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).moveListMenuTask = ListMenuInit(
+            crate::gl!(&gMultiuseListMenuTemplate),
+            crate::gl!(sMoveRelearnerMenuState.listOffset),
+            crate::gl!(sMoveRelearnerMenuState.listRow),
+        )
     );
     SetBackdropFromColor(0);
     SetMainCallback2(Some(CB2_MoveRelearnerMain));
 }
-unsafe fn InitMoveRelearnerBackgroundLayers() {
+fn InitMoveRelearnerBackgroundLayers() {
     ResetVramOamAndBgCntRegs();
     ResetBgsAndClearDma3BusyFlags(0);
     InitBgsFromTemplates(
         0,
-        sMoveRelearnerMenuBackgroundTemplates.as_ptr().cast_mut(),
+        crate::global::Link::first(&sMoveRelearnerMenuBackgroundTemplates),
         2,
     );
     ResetAllBgsCoordinates();
@@ -345,7 +330,7 @@ unsafe fn InitMoveRelearnerBackgroundLayers() {
     ShowBg(1);
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
-pub(crate) unsafe fn CB2_MoveRelearnerMain() {
+pub(crate) fn CB2_MoveRelearnerMain() {
     DoMoveRelearnerMain();
     RunTasks();
     AnimateSprites();
@@ -353,28 +338,28 @@ pub(crate) unsafe fn CB2_MoveRelearnerMain() {
     DoScheduledBgTilemapCopiesToVram();
     UpdatePaletteFade();
 }
-unsafe fn PrintMessageWithPlaceholders(src: *mut u8) {
-    StringExpandPlaceholders(gStringVar4.as_mut_ptr(), src);
-    MoveRelearnerPrintMessage(gStringVar4.as_mut_ptr());
+fn PrintMessageWithPlaceholders(src: crate::global::Loan<'_, u8>) {
+    StringExpandPlaceholders(crate::global::Loan::to(crate::gl!(&gStringVar4[0])), src);
+    MoveRelearnerPrintMessage(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
 }
-unsafe fn DoMoveRelearnerMain() {
-    match (*crate::gl!(sMoveRelearnerStruct)).state {
+fn DoMoveRelearnerMain() {
+    match crate::gl!((sMoveRelearnerStruct.r()).state) {
         MENU_STATE_FADE_TO_BLACK => {
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             HideHeartSpritesAndShowTeachMoveText(FALSE);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
         }
         MENU_STATE_WAIT_FOR_FADE => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_IDLE_BATTLE_MODE;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_IDLE_BATTLE_MODE);
             }
         }
         MENU_STATE_UNREACHABLE => {
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
         }
         MENU_STATE_SETUP_BATTLE_MODE => {
             HideHeartSpritesAndShowTeachMoveText(FALSE);
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             AddScrollArrows();
         }
         MENU_STATE_IDLE_BATTLE_MODE => {
@@ -382,7 +367,7 @@ unsafe fn DoMoveRelearnerMain() {
         }
         MENU_STATE_SETUP_CONTEST_MODE => {
             ShowTeachMoveText(FALSE);
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             AddScrollArrows();
         }
         MENU_STATE_IDLE_CONTEST_MODE => {
@@ -391,7 +376,7 @@ unsafe fn DoMoveRelearnerMain() {
         MENU_STATE_PRINT_TEACH_MOVE_PROMPT => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 MoveRelearnerCreateYesNoMenu();
-                (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+                crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             }
         }
         MENU_STATE_TEACH_MOVE_CONFIRM => {
@@ -399,136 +384,130 @@ unsafe fn DoMoveRelearnerMain() {
             if selection == 0 {
                 if GiveMoveToMon(
                     {
-                        let gl_i0 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-                        crate::gl!(&raw gPlayerParty[gl_i0])
+                        let gl_i0 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+                        crate::gl!(&gPlayerParty[gl_i0])
                     },
                     GetCurrentSelectedMove() as u16,
                 ) != MON_HAS_MAX_MOVES
                 {
-                    PrintMessageWithPlaceholders(
-                        (*(&raw const crate::data::strings::gText_MoveRelearnerPkmnLearnedMove)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    PrintMessageWithPlaceholders(crate::global::Link::table(
+                        &crate::data::strings::gText_MoveRelearnerPkmnLearnedMove,
+                    ));
+                    gSpecialVar_0x8004.set(TRUE as u16);
+                    crate::gl!(
+                        (sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_TEXT_THEN_FANFARE
                     );
-                    gSpecialVar_0x8004 = TRUE as u16;
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_TEXT_THEN_FANFARE;
                 } else {
-                    (*crate::gl!(sMoveRelearnerStruct)).state =
-                        MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT;
+                    crate::gl!(
+                        (sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT
+                    );
                 }
             } else if selection == MENU_B_PRESSED || selection == 1 {
                 if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == FALSE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_BATTLE_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_BATTLE_MODE);
                 } else if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == TRUE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_CONTEST_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_CONTEST_MODE);
                 }
             }
         }
         MENU_STATE_PRINT_GIVE_UP_PROMPT => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 MoveRelearnerCreateYesNoMenu();
-                (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+                crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             }
         }
         MENU_STATE_GIVE_UP_CONFIRM => {
             let selection: i8 = Menu_ProcessInputNoWrapClearOnChoose();
             if selection == 0 {
-                gSpecialVar_0x8004 = FALSE as u16;
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_FADE_AND_RETURN;
+                gSpecialVar_0x8004.set(FALSE as u16);
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_FADE_AND_RETURN);
             } else if selection == MENU_B_PRESSED || selection == 1 {
                 if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == FALSE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_BATTLE_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_BATTLE_MODE);
                 } else if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == TRUE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_CONTEST_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_CONTEST_MODE);
                 }
             }
         }
         MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT => {
-            PrintMessageWithPlaceholders(
-                (*(&raw const crate::data::strings::gText_MoveRelearnerPkmnTryingToLearnMove)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            PrintMessageWithPlaceholders(crate::global::Link::table(
+                &crate::data::strings::gText_MoveRelearnerPkmnTryingToLearnMove,
+            ));
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
         }
         MENU_STATE_WAIT_FOR_TRYING_TO_LEARN => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 MoveRelearnerCreateYesNoMenu();
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_CONFIRM_DELETE_OLD_MOVE;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_CONFIRM_DELETE_OLD_MOVE);
             }
         }
         MENU_STATE_CONFIRM_DELETE_OLD_MOVE => {
             let selection: i8 = Menu_ProcessInputNoWrapClearOnChoose();
             if selection == 0 {
-                PrintMessageWithPlaceholders(
-                    (*(&raw const crate::data::strings::gText_MoveRelearnerWhichMoveToForget)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_WHICH_MOVE_PROMPT;
+                PrintMessageWithPlaceholders(crate::global::Link::table(
+                    &crate::data::strings::gText_MoveRelearnerWhichMoveToForget,
+                ));
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_WHICH_MOVE_PROMPT);
             } else if selection == MENU_B_PRESSED || selection == 1 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_STOP_TEACHING;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_STOP_TEACHING);
             }
         }
         MENU_STATE_PRINT_STOP_TEACHING => {
             StringCopy(
-                (*gStringVar2.as_ptr()).as_mut_ptr(),
-                (*(&raw const crate::data::data_tables::gMoveNames)
-                    .cast::<CArray<CArray<u8, 13>, 355>>())[GetCurrentSelectedMove()]
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                crate::global::Link::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                        &crate::data::data_tables::gMoveNames,
+                    ))[GetCurrentSelectedMove()],
+                ),
             );
-            PrintMessageWithPlaceholders(
-                (*(&raw const crate::data::strings::gText_MoveRelearnerStopTryingToTeachMove)
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            PrintMessageWithPlaceholders(crate::global::Link::table(
+                &crate::data::strings::gText_MoveRelearnerStopTryingToTeachMove,
+            ));
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
         }
         MENU_STATE_WAIT_FOR_STOP_TEACHING => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 MoveRelearnerCreateYesNoMenu();
-                (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+                crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             }
         }
         MENU_STATE_CONFIRM_STOP_TEACHING => {
             let selection: i8 = Menu_ProcessInputNoWrapClearOnChoose();
             if selection == 0 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_CHOOSE_SETUP_STATE;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_CHOOSE_SETUP_STATE);
             } else if selection == MENU_B_PRESSED || selection == 1 {
                 if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == FALSE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_BATTLE_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_BATTLE_MODE);
                 } else if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == TRUE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_CONTEST_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_CONTEST_MODE);
                 }
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT;
+                crate::gl!(
+                    (sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_TRYING_TO_LEARN_PROMPT
+                );
             }
         }
         MENU_STATE_CHOOSE_SETUP_STATE => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 FillWindowPixelBuffer(RELEARNERWIN_MSG, 0x11);
                 if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == FALSE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_BATTLE_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_BATTLE_MODE);
                 } else if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == TRUE {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_CONTEST_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_CONTEST_MODE);
                 }
             }
         }
         MENU_STATE_PRINT_WHICH_MOVE_PROMPT => {
             if MoveRelearnerRunTextPrinters() == 0 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN);
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
             }
         }
         MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 ShowSelectMovePokemonSummaryScreen(
-                    (*gPlayerParty.as_ptr()).as_mut_ptr(),
-                    (*crate::gl!(sMoveRelearnerStruct)).partyMon,
+                    crate::global::Loan::to(crate::gl!(&gPlayerParty[0])),
+                    crate::gl!((sMoveRelearnerStruct.r()).partyMon),
                     gPlayerPartyCount.get() - 1,
                     Some(CB2_InitLearnMoveReturnFromSelectMove),
                     GetCurrentSelectedMove() as u16,
@@ -538,7 +517,7 @@ unsafe fn DoMoveRelearnerMain() {
         }
         21 => {
             if MoveRelearnerRunTextPrinters() == 0 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_FADE_AND_RETURN;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_FADE_AND_RETURN);
             }
         }
         22 => {
@@ -546,17 +525,17 @@ unsafe fn DoMoveRelearnerMain() {
         }
         MENU_STATE_FADE_AND_RETURN => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
         }
         MENU_STATE_RETURN_TO_FIELD => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 FreeMoveRelearnerResources();
                 SetMainCallback2(Some(CB2_ReturnToField));
             }
         }
         MENU_STATE_FADE_FROM_SUMMARY_SCREEN => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
-            (*crate::gl!(sMoveRelearnerStruct)).state += 1;
+            crate::gl!((sMoveRelearnerStruct.r()).state += 1);
             if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == FALSE {
                 HideHeartSpritesAndShowTeachMoveText(TRUE);
             } else if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == TRUE {
@@ -566,124 +545,115 @@ unsafe fn DoMoveRelearnerMain() {
             CopyWindowToVram(RELEARNERWIN_MSG, COPYWIN_GFX);
         }
         MENU_STATE_TRY_OVERWRITE_MOVE => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                if (*crate::gl!(sMoveRelearnerStruct)).moveSlot == MAX_MON_MOVES as u8 {
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_STOP_TEACHING;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                if crate::gl!((sMoveRelearnerStruct.r()).moveSlot) == MAX_MON_MOVES as u8 {
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_STOP_TEACHING);
                 } else {
                     let r#move: u16 = GetMonData2(
                         {
-                            let gl_i1 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-                            crate::gl!(&raw gPlayerParty[gl_i1])
+                            let gl_i1 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+                            crate::gl!(&gPlayerParty[gl_i1])
                         },
-                        MON_DATA_MOVE1 + (*crate::gl!(sMoveRelearnerStruct)).moveSlot as i32,
+                        MON_DATA_MOVE1 + crate::gl!((sMoveRelearnerStruct.r()).moveSlot) as i32,
                     ) as u16;
                     StringCopy(
-                        (*gStringVar3.as_ptr()).as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<
-                            CArray<u8, 13>,
-                            355,
-                        >>(
-                        ))[r#move]
-                            .as_ptr()
-                            .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+                        crate::global::Link::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                                &crate::data::data_tables::gMoveNames,
+                            ))[r#move],
+                        ),
                     );
                     RemoveMonPPBonus(
                         {
-                            let gl_i2 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-                            crate::gl!(&raw gPlayerParty[gl_i2])
+                            let gl_i2 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+                            crate::gl!(&gPlayerParty[gl_i2])
                         },
-                        (*crate::gl!(sMoveRelearnerStruct)).moveSlot,
+                        crate::gl!((sMoveRelearnerStruct.r()).moveSlot),
                     );
                     SetMonMoveSlot(
                         {
-                            let gl_i3 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-                            crate::gl!(&raw gPlayerParty[gl_i3])
+                            let gl_i3 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+                            crate::gl!(&gPlayerParty[gl_i3])
                         },
                         GetCurrentSelectedMove() as u16,
-                        (*crate::gl!(sMoveRelearnerStruct)).moveSlot,
+                        crate::gl!((sMoveRelearnerStruct.r()).moveSlot),
                     );
                     StringCopy(
-                        (*gStringVar2.as_ptr()).as_mut_ptr(),
-                        (*(&raw const crate::data::data_tables::gMoveNames).cast::<CArray<
-                            CArray<u8, 13>,
-                            355,
-                        >>(
-                        ))[GetCurrentSelectedMove()]
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                        crate::global::Link::first(
+                            &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                                &crate::data::data_tables::gMoveNames,
+                            ))[GetCurrentSelectedMove()],
+                        ),
                     );
-                    PrintMessageWithPlaceholders(
-                        (*(&raw const crate::data::strings::gText_MoveRelearnerAndPoof)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    PrintMessageWithPlaceholders(crate::global::Link::table(
+                        &crate::data::strings::gText_MoveRelearnerAndPoof,
+                    ));
+                    crate::gl!(
+                        (sMoveRelearnerStruct.r()).state = MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE
                     );
-                    (*crate::gl!(sMoveRelearnerStruct)).state =
-                        MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE;
-                    gSpecialVar_0x8004 = TRUE as u16;
+                    gSpecialVar_0x8004.set(TRUE as u16);
                 }
             }
         }
         MENU_STATE_DOUBLE_FANFARE_FORGOT_MOVE => {
             if MoveRelearnerRunTextPrinters() == 0 {
-                PrintMessageWithPlaceholders(
-                    (*(&raw const crate::data::strings::gText_MoveRelearnerPkmnForgotMoveAndLearnedNew).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
-                );
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_TEXT_THEN_FANFARE;
+                PrintMessageWithPlaceholders(crate::global::Link::table(
+                    &crate::data::strings::gText_MoveRelearnerPkmnForgotMoveAndLearnedNew,
+                ));
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_TEXT_THEN_FANFARE);
                 PlayFanfare(MUS_LEVEL_UP);
             }
         }
         MENU_STATE_PRINT_TEXT_THEN_FANFARE => {
             if MoveRelearnerRunTextPrinters() == 0 {
                 PlayFanfare(MUS_LEVEL_UP);
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_WAIT_FOR_FANFARE;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_WAIT_FOR_FANFARE);
             }
         }
         MENU_STATE_WAIT_FOR_FANFARE => {
             if IsFanfareTaskInactive() != 0 {
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_WAIT_FOR_A_BUTTON;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_WAIT_FOR_A_BUTTON);
             }
         }
         MENU_STATE_WAIT_FOR_A_BUTTON if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 => {
             PlaySE(SE_SELECT);
-            (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_FADE_AND_RETURN;
+            crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_FADE_AND_RETURN);
         }
         _ => {}
     }
 }
-unsafe fn FreeMoveRelearnerResources() {
+fn FreeMoveRelearnerResources() {
     RemoveScrollArrows();
     DestroyListMenuTask(
-        (*crate::gl!(sMoveRelearnerStruct)).moveListMenuTask,
-        crate::gl!(&raw sMoveRelearnerMenuState.listOffset),
-        crate::gl!(&raw sMoveRelearnerMenuState.listRow),
+        crate::gl!((sMoveRelearnerStruct.r()).moveListMenuTask),
+        crate::global::Loan::to(crate::gl!(&sMoveRelearnerMenuState.listOffset)),
+        crate::global::Loan::to(crate::gl!(&sMoveRelearnerMenuState.listRow)),
     );
     FreeAllWindowBuffers();
-    Free(crate::gl!(sMoveRelearnerStruct) as *mut c_void);
-    crate::gl!(sMoveRelearnerStruct = null_mut());
+    Free(sMoveRelearnerStruct.link().cast());
+    sMoveRelearnerStruct.clear();
     ResetSpriteData();
     FreeAllSpritePalettes();
 }
-unsafe fn HideHeartSpritesAndShowTeachMoveText(onlyHideSprites: u8) {
+fn HideHeartSpritesAndShowTeachMoveText(onlyHideSprites: u8) {
     for i in 0..16i32 {
-        (*gSprites.as_ptr())[(*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i]]
-            .set_invisible(TRUE as u16);
+        crate::gl!(
+            gSprites[crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i])]
+                .set_invisible(TRUE as u16)
+        );
     }
     if onlyHideSprites == 0 {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_TeachWhichMoveToPkmn)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_TeachWhichMoveToPkmn),
         );
         FillWindowPixelBuffer(RELEARNERWIN_MSG, 0x11);
         AddTextPrinterParameterized(
             RELEARNERWIN_MSG,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             0,
             1,
             0,
@@ -691,12 +661,13 @@ unsafe fn HideHeartSpritesAndShowTeachMoveText(onlyHideSprites: u8) {
         );
     }
 }
-pub(crate) unsafe fn HandleInput(showContest: u8) {
-    let itemId: i32 = ListMenu_ProcessInput((*crate::gl!(sMoveRelearnerStruct)).moveListMenuTask);
+pub(crate) fn HandleInput(showContest: u8) {
+    let itemId: i32 =
+        ListMenu_ProcessInput(crate::gl!((sMoveRelearnerStruct.r()).moveListMenuTask));
     ListMenuGetScrollAndRow(
-        (*crate::gl!(sMoveRelearnerStruct)).moveListMenuTask,
-        crate::gl!(&raw sMoveRelearnerMenuState.listOffset),
-        crate::gl!(&raw sMoveRelearnerMenuState.listRow),
+        crate::gl!((sMoveRelearnerStruct.r()).moveListMenuTask),
+        crate::global::Loan::to(crate::gl!(&sMoveRelearnerMenuState.listOffset)),
+        crate::global::Loan::to(crate::gl!(&sMoveRelearnerMenuState.listRow)),
     );
     'l1: {
         match itemId {
@@ -707,11 +678,11 @@ pub(crate) unsafe fn HandleInput(showContest: u8) {
                 PlaySE(SE_SELECT);
                 if showContest == FALSE {
                     PutWindowTilemap(RELEARNERWIN_DESC_CONTEST);
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_CONTEST_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_CONTEST_MODE);
                     crate::gl!(sMoveRelearnerMenuState.showContestInfo = TRUE);
                 } else {
                     PutWindowTilemap(RELEARNERWIN_DESC_BATTLE);
-                    (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_SETUP_BATTLE_MODE;
+                    crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_SETUP_BATTLE_MODE);
                     crate::gl!(sMoveRelearnerMenuState.showContestInfo = FALSE);
                 }
                 ScheduleBgCopyTilemapToVram(1);
@@ -720,59 +691,54 @@ pub(crate) unsafe fn HandleInput(showContest: u8) {
             LIST_CANCEL => {
                 PlaySE(SE_SELECT);
                 RemoveScrollArrows();
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_GIVE_UP_PROMPT;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_GIVE_UP_PROMPT);
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*(&raw const crate::data::strings::gText_MoveRelearnerGiveUp)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Link::table(&crate::data::strings::gText_MoveRelearnerGiveUp),
                 );
-                MoveRelearnerPrintMessage(gStringVar4.as_mut_ptr());
+                MoveRelearnerPrintMessage(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
             }
             _ => {
                 PlaySE(SE_SELECT);
                 RemoveScrollArrows();
-                (*crate::gl!(sMoveRelearnerStruct)).state = MENU_STATE_PRINT_TEACH_MOVE_PROMPT;
+                crate::gl!((sMoveRelearnerStruct.r()).state = MENU_STATE_PRINT_TEACH_MOVE_PROMPT);
                 StringCopy(
-                    (*gStringVar2.as_ptr()).as_mut_ptr(),
-                    (*(&raw const crate::data::data_tables::gMoveNames)
-                        .cast::<CArray<CArray<u8, 13>, 355>>())[itemId]
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+                    crate::global::Link::first(
+                        &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                            &crate::data::data_tables::gMoveNames,
+                        ))[itemId],
+                    ),
                 );
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*(&raw const crate::data::strings::gText_MoveRelearnerTeachMoveConfirm)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Link::table(
+                        &crate::data::strings::gText_MoveRelearnerTeachMoveConfirm,
+                    ),
                 );
-                MoveRelearnerPrintMessage(gStringVar4.as_mut_ptr());
+                MoveRelearnerPrintMessage(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
             }
         }
     }
 }
-unsafe fn GetCurrentSelectedMove() -> i32 {
-    (*crate::gl!(sMoveRelearnerStruct)).menuItems[crate::gl!(sMoveRelearnerMenuState.listRow)
-        as i32
-        + crate::gl!(sMoveRelearnerMenuState.listOffset) as i32]
-        .id
+fn GetCurrentSelectedMove() -> i32 {
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).menuItems[crate::gl!(sMoveRelearnerMenuState.listRow) as i32
+            + crate::gl!(sMoveRelearnerMenuState.listOffset) as i32]
+            .id
+    )
 }
-unsafe fn ShowTeachMoveText(shouldDoNothingInstead: u8) {
+fn ShowTeachMoveText(shouldDoNothingInstead: u8) {
     if shouldDoNothingInstead == FALSE {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*(&raw const crate::data::strings::gText_TeachWhichMoveToPkmn)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::global::Link::table(&crate::data::strings::gText_TeachWhichMoveToPkmn),
         );
         FillWindowPixelBuffer(RELEARNERWIN_MSG, 0x11);
         AddTextPrinterParameterized(
             RELEARNERWIN_MSG,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             0,
             1,
             0,
@@ -780,129 +746,156 @@ unsafe fn ShowTeachMoveText(shouldDoNothingInstead: u8) {
         );
     }
 }
-unsafe fn CreateUISprites() {
-    (*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask = TASK_NONE;
-    (*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask = TASK_NONE;
+fn CreateUISprites() {
+    crate::gl!((sMoveRelearnerStruct.r()).moveDisplayArrowTask = TASK_NONE);
+    crate::gl!((sMoveRelearnerStruct.r()).moveListScrollArrowTask = TASK_NONE);
     AddScrollArrows();
     for i in 0..8i32 {
-        (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i] = CreateSprite(
-            (&raw const *sConstestMoveHeartSprite).cast_mut(),
-            (i as i16 - (i / 4) as i16 * 4) * 8 + 104,
-            (i / 4) as i16 * 8 + 36,
-            0,
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).heartSpriteIds[i] = CreateSprite(
+                crate::global::Rom::of(&*sConstestMoveHeartSprite),
+                (i as i16 - (i / 4) as i16 * 4) * 8 + 104,
+                (i / 4) as i16 * 8 + 36,
+                0,
+            )
         );
     }
     let mut i: i32 = 0;
     while i < 8 {
-        (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i + 8] = CreateSprite(
-            (&raw const *sConstestMoveHeartSprite).cast_mut(),
-            (i as i16 - (i / 4) as i16 * 4) * 8 + 104,
-            (i / 4) as i16 * 8 + 52,
-            0,
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).heartSpriteIds[i + 8] = CreateSprite(
+                crate::global::Rom::of(&*sConstestMoveHeartSprite),
+                (i as i16 - (i / 4) as i16 * 4) * 8 + 104,
+                (i / 4) as i16 * 8 + 52,
+                0,
+            )
         );
         StartSpriteAnim(
             {
-                let gl_i4 = (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i + 8];
-                crate::gl!(&raw gSprites[gl_i4])
+                let gl_i4 = crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i + 8]);
+                crate::gl!(&gSprites[gl_i4])
             },
             2,
         );
         i += 1;
     }
     for i in 0..16i32 {
-        (*gSprites.as_ptr())[(*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i]]
-            .set_invisible(TRUE as u16);
-    }
-}
-pub(crate) unsafe fn AddScrollArrows() {
-    if (*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask == TASK_NONE {
-        (*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask = AddScrollIndicatorArrowPair(
-            (&raw const *sDisplayModeArrowsTemplate).cast_mut(),
-            &raw mut (*crate::gl!(sMoveRelearnerStruct)).scrollOffset,
+        crate::gl!(
+            gSprites[crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i])]
+                .set_invisible(TRUE as u16)
         );
     }
-    if (*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask == TASK_NONE {
+}
+pub(crate) fn AddScrollArrows() {
+    if crate::gl!((sMoveRelearnerStruct.r()).moveDisplayArrowTask) == TASK_NONE {
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).moveDisplayArrowTask = AddScrollIndicatorArrowPair(
+                crate::global::Rom::of(&*sDisplayModeArrowsTemplate)
+                    .link()
+                    .r(),
+                crate::global::Loan::to(crate::gl!(&(sMoveRelearnerStruct.r()).scrollOffset)),
+            )
+        );
+    }
+    if crate::gl!((sMoveRelearnerStruct.r()).moveListScrollArrowTask) == TASK_NONE {
         crate::gl!(gTempScrollArrowTemplate = *sMoveListScrollArrowsTemplate);
         crate::gl!(
-            gTempScrollArrowTemplate.fullyDownThreshold = (*crate::gl!(sMoveRelearnerStruct))
-                .numMenuChoices as u16
-                - (*crate::gl!(sMoveRelearnerStruct)).numToShowAtOnce as u16
+            gTempScrollArrowTemplate.fullyDownThreshold =
+                crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices) as u16
+                    - crate::gl!((sMoveRelearnerStruct.r()).numToShowAtOnce) as u16
         );
-        (*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask = AddScrollIndicatorArrowPair(
-            crate::gl!(&raw gTempScrollArrowTemplate),
-            crate::gl!(&raw sMoveRelearnerMenuState.listOffset),
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).moveListScrollArrowTask = AddScrollIndicatorArrowPair(
+                crate::gl!(&gTempScrollArrowTemplate),
+                crate::global::Loan::to(crate::gl!(&sMoveRelearnerMenuState.listOffset)),
+            )
         );
     }
 }
-unsafe fn RemoveScrollArrows() {
-    if (*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask != TASK_NONE {
-        RemoveScrollIndicatorArrowPair((*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask);
-        (*crate::gl!(sMoveRelearnerStruct)).moveDisplayArrowTask = TASK_NONE;
+fn RemoveScrollArrows() {
+    if crate::gl!((sMoveRelearnerStruct.r()).moveDisplayArrowTask) != TASK_NONE {
+        RemoveScrollIndicatorArrowPair(crate::gl!((sMoveRelearnerStruct.r()).moveDisplayArrowTask));
+        crate::gl!((sMoveRelearnerStruct.r()).moveDisplayArrowTask = TASK_NONE);
     }
-    if (*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask != TASK_NONE {
-        RemoveScrollIndicatorArrowPair((*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask);
-        (*crate::gl!(sMoveRelearnerStruct)).moveListScrollArrowTask = TASK_NONE;
+    if crate::gl!((sMoveRelearnerStruct.r()).moveListScrollArrowTask) != TASK_NONE {
+        RemoveScrollIndicatorArrowPair(crate::gl!(
+            (sMoveRelearnerStruct.r()).moveListScrollArrowTask
+        ));
+        crate::gl!((sMoveRelearnerStruct.r()).moveListScrollArrowTask = TASK_NONE);
     }
 }
-unsafe fn CreateLearnableMovesList() {
+fn CreateLearnableMovesList() {
     let mut nickname: CArray<u8, 11> = zeroed();
-    (*crate::gl!(sMoveRelearnerStruct)).numMenuChoices = GetMoveRelearnerMoves(
-        {
-            let gl_i5 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-            crate::gl!(&raw gPlayerParty[gl_i5])
-        },
-        (*crate::gl!(sMoveRelearnerStruct))
-            .movesToLearn
-            .as_mut_ptr(),
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).numMenuChoices = GetMoveRelearnerMoves(
+            {
+                let gl_i5 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+                crate::gl!(&gPlayerParty[gl_i5])
+            },
+            crate::global::Loan::to(crate::gl!(&(sMoveRelearnerStruct.r()).movesToLearn[0])),
+        )
     );
     let mut i: i32 = 0;
-    while i < (*crate::gl!(sMoveRelearnerStruct)).numMenuChoices as i32 {
-        (*crate::gl!(sMoveRelearnerStruct)).menuItems[i].name =
-            (*(&raw const crate::data::data_tables::gMoveNames)
-                .cast::<CArray<CArray<u8, 13>, 355>>())
-                [(*crate::gl!(sMoveRelearnerStruct)).movesToLearn[i]]
-                .as_ptr()
-                .cast_mut();
-        (*crate::gl!(sMoveRelearnerStruct)).menuItems[i].id =
-            (*crate::gl!(sMoveRelearnerStruct)).movesToLearn[i] as i32;
+    while i < crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices) as i32 {
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).menuItems[i].name = crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                    &crate::data::data_tables::gMoveNames
+                ))[crate::gl!((sMoveRelearnerStruct.r()).movesToLearn[i])]
+            )
+        );
+        crate::gl!(
+            (sMoveRelearnerStruct.r()).menuItems[i].id =
+                crate::gl!((sMoveRelearnerStruct.r()).movesToLearn[i]) as i32
+        );
         i += 1;
     }
     GetMonData3(
         {
-            let gl_i6 = (*crate::gl!(sMoveRelearnerStruct)).partyMon;
-            crate::gl!(&raw gPlayerParty[gl_i6])
+            let gl_i6 = crate::gl!((sMoveRelearnerStruct.r()).partyMon);
+            crate::gl!(&gPlayerParty[gl_i6])
         },
         MON_DATA_NICKNAME,
-        nickname.as_mut_ptr(),
+        crate::global::Loan::items(&mut nickname),
     );
-    StringCopy_Nickname(gStringVar1.as_mut_ptr(), nickname.as_mut_ptr());
-    (*crate::gl!(sMoveRelearnerStruct)).menuItems
-        [(*crate::gl!(sMoveRelearnerStruct)).numMenuChoices]
-        .name = (*(&raw const crate::data::strings::gText_Cancel).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
-    (*crate::gl!(sMoveRelearnerStruct)).menuItems
-        [(*crate::gl!(sMoveRelearnerStruct)).numMenuChoices]
-        .id = LIST_CANCEL;
-    (*crate::gl!(sMoveRelearnerStruct)).numMenuChoices += 1;
-    (*crate::gl!(sMoveRelearnerStruct)).numToShowAtOnce = LoadMoveRelearnerMovesList(
-        (*crate::gl!(sMoveRelearnerStruct)).menuItems.as_mut_ptr(),
-        (*crate::gl!(sMoveRelearnerStruct)).numMenuChoices as u16,
+    StringCopy_Nickname(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::global::Loan::items(&mut nickname),
+    );
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).menuItems
+            [crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices)]
+        .name = crate::global::Link::table(&crate::data::strings::gText_Cancel)
+    );
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).menuItems
+            [crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices)]
+        .id = LIST_CANCEL
+    );
+    crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices += 1);
+    crate::gl!(
+        (sMoveRelearnerStruct.r()).numToShowAtOnce = LoadMoveRelearnerMovesList(
+            crate::gl!(&(sMoveRelearnerStruct.r()).menuItems[0]),
+            crate::gl!((sMoveRelearnerStruct.r()).numMenuChoices) as u16,
+        )
     );
 }
-pub unsafe fn MoveRelearnerShowHideHearts(r#move: i32) {
+pub fn MoveRelearnerShowHideHearts(r#move: i32) {
     let mut numHearts: u16 = 0;
     if crate::gl!(sMoveRelearnerMenuState.showContestInfo) == 0 || r#move == LIST_CANCEL {
         for i in 0..16u16 {
-            (*gSprites.as_ptr())[(*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i]]
-                .set_invisible(TRUE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i])]
+                    .set_invisible(TRUE as u16)
+            );
         }
     } else {
-        numHearts = ((*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())
-            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
-                .effect]
+        numHearts = ((*crate::c::view::<CArray<ContestEffect, 0>, _>(
+            &crate::data::contest_effect::gContestEffects,
+        ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[r#move]
+            .effect]
             .appeal as i32
             / 10) as u8 as u16;
         if numHearts == 0xFF {
@@ -912,28 +905,31 @@ pub unsafe fn MoveRelearnerShowHideHearts(r#move: i32) {
             if i < numHearts {
                 StartSpriteAnim(
                     {
-                        let gl_i7 = (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i];
-                        crate::gl!(&raw gSprites[gl_i7])
+                        let gl_i7 = crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i]);
+                        crate::gl!(&gSprites[gl_i7])
                     },
                     1,
                 );
             } else {
                 StartSpriteAnim(
                     {
-                        let gl_i8 = (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i];
-                        crate::gl!(&raw gSprites[gl_i8])
+                        let gl_i8 = crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i]);
+                        crate::gl!(&gSprites[gl_i8])
                     },
                     0,
                 );
             }
-            (*gSprites.as_ptr())[(*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i]]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i])]
+                    .set_invisible(FALSE as u16)
+            );
         }
-        numHearts = ((*(&raw const crate::data::contest_effect::gContestEffects)
-            .cast::<CArray<ContestEffect, 0>>())
-            [(*(&raw const crate::data::contest_effect::gContestMoves)
-                .cast::<CArray<ContestMove, 0>>())[r#move]
-                .effect]
+        numHearts = ((*crate::c::view::<CArray<ContestEffect, 0>, _>(
+            &crate::data::contest_effect::gContestEffects,
+        ))[(*crate::c::view::<CArray<ContestMove, 0>, _>(
+            &crate::data::contest_effect::gContestMoves,
+        ))[r#move]
+            .effect]
             .jam as i32
             / 10) as u8 as u16;
         if numHearts == 0xFF {
@@ -944,8 +940,8 @@ pub unsafe fn MoveRelearnerShowHideHearts(r#move: i32) {
                 StartSpriteAnim(
                     {
                         let gl_i9 =
-                            (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i as i32 + 8];
-                        crate::gl!(&raw gSprites[gl_i9])
+                            crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i as i32 + 8]);
+                        crate::gl!(&gSprites[gl_i9])
                     },
                     3,
                 );
@@ -953,17 +949,19 @@ pub unsafe fn MoveRelearnerShowHideHearts(r#move: i32) {
                 StartSpriteAnim(
                     {
                         let gl_i10 =
-                            (*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i as i32 + 8];
-                        crate::gl!(&raw gSprites[gl_i10])
+                            crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i as i32 + 8]);
+                        crate::gl!(&gSprites[gl_i10])
                     },
                     2,
                 );
             }
-            (*gSprites.as_ptr())[(*crate::gl!(sMoveRelearnerStruct)).heartSpriteIds[i as i32 + 8]]
-                .set_invisible(FALSE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sMoveRelearnerStruct.r()).heartSpriteIds[i as i32 + 8])]
+                    .set_invisible(FALSE as u16)
+            );
         }
     }
 }
-pub(crate) unsafe fn SetBackdropFromColor(color: u16) {
+pub(crate) fn SetBackdropFromColor(color: u16) {
     FillPalette(color, 0, 2);
 }

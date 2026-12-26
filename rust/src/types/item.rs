@@ -14,16 +14,19 @@ pub struct Item {
     pub price: u16,
     pub holdEffect: u8,
     pub holdEffectParam: u8,
-    pub description: *mut u8,
+    pub description: crate::global::Link<u8>,
     pub importance: u8,
     pub registrability: u8,
     pub pocket: u8,
     pub r#type: u8,
-    pub fieldUseFunc: Option<unsafe fn(u8)>,
+    pub fieldUseFunc: Option<fn(u8)>,
     pub battleUsage: u8,
-    pub battleUseFunc: Option<unsafe fn(u8)>,
+    pub battleUseFunc: Option<fn(u8)>,
     pub secondaryId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Item {}
 
 unsafe impl Sync for Item {}
 
@@ -31,9 +34,12 @@ unsafe impl Sync for Item {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BagPocket {
-    pub itemSlots: *mut ItemSlot,
+    pub itemSlots: crate::global::Link<ItemSlot>,
     pub capacity: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BagPocket {}
 
 unsafe impl Sync for BagPocket {}
 

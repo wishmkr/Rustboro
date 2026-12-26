@@ -13,6 +13,7 @@
     unused_variables
 )]
 
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -20,6 +21,9 @@ use crate::consts::*;
 use crate::palette::{BeginNormalPaletteFade, gPaletteFade};
 use crate::random::Random;
 use crate::sound::PlaySE;
+#[allow(unused_imports)]
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::SetOamMatrix;
 use crate::sprite::gSprites;
 use crate::task::DestroyTask;
@@ -30,37 +34,21 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `LoadCompressedSpriteSheetUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpriteSheetUsingHeap(a0: *mut CompressedSpriteSheet) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheetUsingHeap(a0 as _) }
+fn LoadCompressedSpriteSheetUsingHeap(a0: &crate::global::Global<CompressedSpriteSheet>) -> u8 {
+    crate::decompress::LoadCompressedSpriteSheetUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const tPalNum: usize = 1;
@@ -95,14 +83,12 @@ static sEvoSparkleSpriteTemplate: Table<SpriteTemplate> =
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub(crate) fn SpriteCB_Sparkle_Dummy(sprite: *mut Sprite) {}
-unsafe fn SetEvoSparklesMatrices() {
+pub(crate) fn SpriteCB_Sparkle_Dummy(sprite: &crate::global::Global<Sprite>) {}
+fn SetEvoSparklesMatrices() {
     for i in 0..12u16 {
         SetOamMatrix(
             20 + i as u8,
@@ -113,40 +99,47 @@ unsafe fn SetEvoSparklesMatrices() {
         );
     }
 }
-pub(crate) unsafe fn SpriteCB_Sparkle_SpiralUpward(sprite: *mut Sprite) {
-    if (*sprite).y > 8 {
-        (*sprite).y =
-            88 - ((*sprite).data[sTimer] as i32 * (*sprite).data[sTimer] as i32 / 80) as i16;
-        (*sprite).y2 = Sin(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
-        ) / 4;
-        (*sprite).x2 = Cos(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
+pub(crate) fn SpriteCB_Sparkle_SpiralUpward(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y) > 8 {
+        crate::gl!(
+            sprite.y = 88
+                - (crate::gl!(sprite.data[sTimer]) as i32 * crate::gl!(sprite.data[sTimer]) as i32
+                    / 80) as i16
         );
-        (*sprite).data[sTrigIdx] += 4;
-        if (*sprite).data[sTimer] as i32 & 1 != 0 {
-            (*sprite).data[sAmplitude] -= 1;
+        crate::gl!(
+            sprite.y2 = Sin(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            ) / 4
+        );
+        crate::gl!(
+            sprite.x2 = Cos(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            )
+        );
+        crate::gl!(sprite.data[sTrigIdx] += 4);
+        if crate::gl!(sprite.data[sTimer]) as i32 & 1 != 0 {
+            crate::gl!(sprite.data[sAmplitude] -= 1);
         }
-        (*sprite).data[sTimer] += 1;
-        if (*sprite).y2 > 0 {
-            (*sprite).subpriority = 1;
+        crate::gl!(sprite.data[sTimer] += 1);
+        if crate::gl!(sprite.y2) > 0 {
+            crate::gl!(sprite.subpriority = 1);
         } else {
-            (*sprite).subpriority = 20;
+            crate::gl!(sprite.subpriority = 20);
         }
-        let mut matrixNum: u8 = ((*sprite).data[sAmplitude] / 4) as u8 + 20;
+        let mut matrixNum: u8 = (crate::gl!(sprite.data[sAmplitude]) / 4) as u8 + 20;
         if matrixNum > 31 {
             matrixNum = 31;
         }
-        (*sprite).oam.set_matrixNum(matrixNum as u32);
+        crate::gl!(sprite.oam.set_matrixNum(matrixNum as u32));
     } else {
         DestroySprite(sprite);
     }
 }
-unsafe fn CreateSparkle_SpiralUpward(trigIdx: u8) {
+fn CreateSparkle_SpiralUpward(trigIdx: u8) {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sEvoSparkleSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sEvoSparkleSpriteTemplate),
         120,
         88,
         0,
@@ -164,34 +157,41 @@ unsafe fn CreateSparkle_SpiralUpward(trigIdx: u8) {
             let gl_i2 = sTimer;
             crate::gl!(gSprites[spriteId].data[gl_i2] = 0)
         };
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_affineMode(ST_OAM_AFFINE_NORMAL);
-        (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(31);
+        crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+        crate::gl!(gSprites[spriteId].oam.set_matrixNum(31));
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Sparkle_SpiralUpward));
     }
 }
-pub(crate) unsafe fn SpriteCB_Sparkle_ArcDown(sprite: *mut Sprite) {
-    if (*sprite).y < 88 {
-        (*sprite).y =
-            8 + ((*sprite).data[sTimer] as i32 * (*sprite).data[sTimer] as i32 / 5) as i16;
-        (*sprite).y2 = Sin(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
-        ) / 4;
-        (*sprite).x2 = Cos(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
+pub(crate) fn SpriteCB_Sparkle_ArcDown(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y) < 88 {
+        crate::gl!(
+            sprite.y = 8
+                + (crate::gl!(sprite.data[sTimer]) as i32 * crate::gl!(sprite.data[sTimer]) as i32
+                    / 5) as i16
         );
-        (*sprite).data[sAmplitude] = 8 + Sin((*sprite).data[sTimer] as u8 as i16 * 4, 40);
-        (*sprite).data[sTimer] += 1;
+        crate::gl!(
+            sprite.y2 = Sin(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            ) / 4
+        );
+        crate::gl!(
+            sprite.x2 = Cos(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            )
+        );
+        crate::gl!(
+            sprite.data[sAmplitude] = 8 + Sin(crate::gl!(sprite.data[sTimer]) as u8 as i16 * 4, 40)
+        );
+        crate::gl!(sprite.data[sTimer] += 1);
     } else {
         DestroySprite(sprite);
     }
 }
-unsafe fn CreateSparkle_ArcDown(trigIdx: u8) {
+fn CreateSparkle_ArcDown(trigIdx: u8) {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sEvoSparkleSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sEvoSparkleSpriteTemplate),
         120,
         8,
         0,
@@ -209,33 +209,35 @@ unsafe fn CreateSparkle_ArcDown(trigIdx: u8) {
             let gl_i5 = sTimer;
             crate::gl!(gSprites[spriteId].data[gl_i5] = 0)
         };
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_affineMode(ST_OAM_AFFINE_NORMAL);
-        (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(25);
+        crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+        crate::gl!(gSprites[spriteId].oam.set_matrixNum(25));
         crate::gl!(gSprites[spriteId].subpriority = 1);
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Sparkle_ArcDown));
     }
 }
-pub(crate) unsafe fn SpriteCB_Sparkle_CircleInward(sprite: *mut Sprite) {
-    if (*sprite).data[sAmplitude] > 8 {
-        (*sprite).y2 = Sin(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
+pub(crate) fn SpriteCB_Sparkle_CircleInward(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sAmplitude]) > 8 {
+        crate::gl!(
+            sprite.y2 = Sin(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            )
         );
-        (*sprite).x2 = Cos(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
+        crate::gl!(
+            sprite.x2 = Cos(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            )
         );
-        (*sprite).data[sAmplitude] -= (*sprite).data[sSpeed];
-        (*sprite).data[sTrigIdx] += 4;
+        crate::gl!(sprite.data[sAmplitude] -= crate::gl!(sprite.data[sSpeed]));
+        crate::gl!(sprite.data[sTrigIdx] += 4);
     } else {
         DestroySprite(sprite);
     }
 }
-unsafe fn CreateSparkle_CircleInward(trigIdx: u8, speed: u8) {
+fn CreateSparkle_CircleInward(trigIdx: u8, speed: u8) {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sEvoSparkleSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sEvoSparkleSpriteTemplate),
         120,
         56,
         0,
@@ -257,48 +259,53 @@ unsafe fn CreateSparkle_CircleInward(trigIdx: u8, speed: u8) {
             let gl_i9 = sTimer;
             crate::gl!(gSprites[spriteId].data[gl_i9] = 0)
         };
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_affineMode(ST_OAM_AFFINE_NORMAL);
-        (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(31);
+        crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+        crate::gl!(gSprites[spriteId].oam.set_matrixNum(31));
         crate::gl!(gSprites[spriteId].subpriority = 1);
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Sparkle_CircleInward));
     }
 }
-pub(crate) unsafe fn SpriteCB_Sparkle_Spray(sprite: *mut Sprite) {
-    if (*sprite).data[sTimer] as i32 & 3 == 0 {
-        (*sprite).y += 1;
+pub(crate) fn SpriteCB_Sparkle_Spray(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sTimer]) as i32 & 3 == 0 {
+        crate::gl!(sprite.y += 1);
     }
-    if (*sprite).data[sTrigIdx] < 128 {
-        (*sprite).y2 = -Sin(
-            (*sprite).data[sTrigIdx] as u8 as i16,
-            (*sprite).data[sAmplitude],
+    if crate::gl!(sprite.data[sTrigIdx]) < 128 {
+        crate::gl!(
+            sprite.y2 = -Sin(
+                crate::gl!(sprite.data[sTrigIdx]) as u8 as i16,
+                crate::gl!(sprite.data[sAmplitude]),
+            )
         );
-        (*sprite).x =
-            120 + ((*sprite).data[sSpeed] as i32 * (*sprite).data[sTimer] as i32 / 3) as i16;
-        (*sprite).data[sTrigIdx] += 1;
-        let mut matrixNum: u8 = 31 - ((*sprite).data[sTrigIdx] as i32 * 12 / 128) as u8;
-        if (*sprite).data[sTrigIdx] > 64 {
-            (*sprite).subpriority = 1;
+        crate::gl!(
+            sprite.x = 120
+                + (crate::gl!(sprite.data[sSpeed]) as i32 * crate::gl!(sprite.data[sTimer]) as i32
+                    / 3) as i16
+        );
+        crate::gl!(sprite.data[sTrigIdx] += 1);
+        let mut matrixNum: u8 = 31 - (crate::gl!(sprite.data[sTrigIdx]) as i32 * 12 / 128) as u8;
+        if crate::gl!(sprite.data[sTrigIdx]) > 64 {
+            crate::gl!(sprite.subpriority = 1);
         } else {
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).subpriority = 20;
-            if (*sprite).data[sTrigIdx] > 112 && (*sprite).data[sTrigIdx] as i32 & 1 != 0 {
-                (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.subpriority = 20);
+            if crate::gl!(sprite.data[sTrigIdx]) > 112
+                && crate::gl!(sprite.data[sTrigIdx]) as i32 & 1 != 0
+            {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             }
         }
         if matrixNum < 20 {
             matrixNum = 20;
         }
-        (*sprite).oam.set_matrixNum(matrixNum as u32);
-        (*sprite).data[sTimer] += 1;
+        crate::gl!(sprite.oam.set_matrixNum(matrixNum as u32));
+        crate::gl!(sprite.data[sTimer] += 1);
     } else {
         DestroySprite(sprite);
     }
 }
-unsafe fn CreateSparkle_Spray(id: u8) {
+fn CreateSparkle_Spray(id: u8) {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sEvoSparkleSpriteTemplate).cast_mut(),
+        crate::global::Rom::of(&*sEvoSparkleSpriteTemplate),
         120,
         56,
         0,
@@ -318,24 +325,26 @@ unsafe fn CreateSparkle_Spray(id: u8) {
             let gl_i12 = sTimer;
             crate::gl!(gSprites[spriteId].data[gl_i12] = 0)
         };
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_affineMode(ST_OAM_AFFINE_NORMAL);
-        (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(31);
+        crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_NORMAL));
+        crate::gl!(gSprites[spriteId].oam.set_matrixNum(31));
         crate::gl!(gSprites[spriteId].subpriority = 20);
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Sparkle_Spray));
     }
 }
 pub fn LoadEvoSparkleSpriteAndPal() {
-    LoadCompressedSpriteSheetUsingHeap((&raw const sEvoSparkleSpriteSheets[0]).cast_mut());
-    LoadSpritePalettes(sEvoSparkleSpritePals.as_ptr().cast_mut());
+    LoadCompressedSpriteSheetUsingHeap(
+        crate::global::Rom::of(&sEvoSparkleSpriteSheets[0])
+            .link()
+            .r(),
+    );
+    LoadSpritePalettes(crate::global::Link::first(&sEvoSparkleSpritePals));
 }
-pub unsafe fn EvolutionSparkles_SpiralUpward(palNum: u16) -> u8 {
+pub fn EvolutionSparkles_SpiralUpward(palNum: u16) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_Sparkles_SpiralUpward_Init), 0);
     task_set(taskId, tPalNum, palNum as i16);
     taskId
 }
-pub(crate) unsafe fn Task_Sparkles_SpiralUpward_Init(taskId: u8) {
+pub(crate) fn Task_Sparkles_SpiralUpward_Init(taskId: u8) {
     SetEvoSparklesMatrices();
     task_set(taskId, tTimer, 0);
     BeginNormalPaletteFade(
@@ -348,7 +357,7 @@ pub(crate) unsafe fn Task_Sparkles_SpiralUpward_Init(taskId: u8) {
     task_set_func(taskId, Some(Task_Sparkles_SpiralUpward));
     PlaySE(SE_M_MEGA_KICK);
 }
-pub(crate) unsafe fn Task_Sparkles_SpiralUpward(taskId: u8) {
+pub(crate) fn Task_Sparkles_SpiralUpward(taskId: u8) {
     if task_get(taskId, tTimer) < 64 {
         if task_get(taskId, tTimer) as i32 & 7 == 0 {
             for i in 0..4u8 {
@@ -368,16 +377,16 @@ pub(crate) fn Task_Sparkles_SpiralUpward_End(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub unsafe fn EvolutionSparkles_ArcDown() -> u8 {
+pub fn EvolutionSparkles_ArcDown() -> u8 {
     CreateTask(Some(Task_Sparkles_ArcDown_Init), 0)
 }
-pub(crate) unsafe fn Task_Sparkles_ArcDown_Init(taskId: u8) {
+pub(crate) fn Task_Sparkles_ArcDown_Init(taskId: u8) {
     SetEvoSparklesMatrices();
     task_set(taskId, tTimer, 0);
     task_set_func(taskId, Some(Task_Sparkles_ArcDown));
     PlaySE(SE_M_BUBBLE_BEAM2);
 }
-pub(crate) unsafe fn Task_Sparkles_ArcDown(taskId: u8) {
+pub(crate) fn Task_Sparkles_ArcDown(taskId: u8) {
     if task_get(taskId, tTimer) < 96 {
         if task_get(taskId, tTimer) < 6 {
             for i in 0..9u8 {
@@ -392,16 +401,16 @@ pub(crate) unsafe fn Task_Sparkles_ArcDown(taskId: u8) {
 pub(crate) fn Task_Sparkles_ArcDown_End(taskId: u8) {
     DestroyTask(taskId);
 }
-pub unsafe fn EvolutionSparkles_CircleInward() -> u8 {
+pub fn EvolutionSparkles_CircleInward() -> u8 {
     CreateTask(Some(Task_Sparkles_CircleInward_Init), 0)
 }
-pub(crate) unsafe fn Task_Sparkles_CircleInward_Init(taskId: u8) {
+pub(crate) fn Task_Sparkles_CircleInward_Init(taskId: u8) {
     SetEvoSparklesMatrices();
     task_set(taskId, tTimer, 0);
     task_set_func(taskId, Some(Task_Sparkles_CircleInward));
     PlaySE(SE_SHINY);
 }
-pub(crate) unsafe fn Task_Sparkles_CircleInward(taskId: u8) {
+pub(crate) fn Task_Sparkles_CircleInward(taskId: u8) {
     if task_get(taskId, tTimer) < 48 {
         if task_get(taskId, tTimer) == 0 {
             for i in 0..16u8 {
@@ -421,28 +430,24 @@ pub(crate) unsafe fn Task_Sparkles_CircleInward(taskId: u8) {
 pub(crate) fn Task_Sparkles_CircleInward_End(taskId: u8) {
     DestroyTask(taskId);
 }
-pub unsafe fn EvolutionSparkles_SprayAndFlash(species: u16) -> u8 {
+pub fn EvolutionSparkles_SprayAndFlash(species: u16) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_Sparkles_SprayAndFlash_Init), 0);
     task_set(taskId, tSpecies, species as i16);
     taskId
 }
-pub(crate) unsafe fn Task_Sparkles_SprayAndFlash_Init(taskId: u8) {
+pub(crate) fn Task_Sparkles_SprayAndFlash_Init(taskId: u8) {
     SetEvoSparklesMatrices();
     task_set(taskId, tTimer, 0);
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[32] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[32] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[32])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[32])).cast(),
         48,
     );
     BeginNormalPaletteFade(0xFFF9041C, 0, 0, 0x10, 32767);
     task_set_func(taskId, Some(Task_Sparkles_SprayAndFlash));
     PlaySE(SE_M_PETAL_DANCE);
 }
-pub(crate) unsafe fn Task_Sparkles_SprayAndFlash(taskId: u8) {
+pub(crate) fn Task_Sparkles_SprayAndFlash(taskId: u8) {
     if task_get(taskId, tTimer) < 128 {
         match task_get(taskId, tTimer) {
             0 => {
@@ -464,33 +469,29 @@ pub(crate) unsafe fn Task_Sparkles_SprayAndFlash(taskId: u8) {
         task_set_func(taskId, Some(Task_Sparkles_SprayAndFlash_End));
     }
 }
-pub(crate) unsafe fn Task_Sparkles_SprayAndFlash_End(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_Sparkles_SprayAndFlash_End(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyTask(taskId);
     }
 }
-pub unsafe fn EvolutionSparkles_SprayAndFlash_Trade(species: u16) -> u8 {
+pub fn EvolutionSparkles_SprayAndFlash_Trade(species: u16) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_Sparkles_SprayAndFlashTrade_Init), 0);
     task_set(taskId, tSpecies, species as i16);
     taskId
 }
-pub(crate) unsafe fn Task_Sparkles_SprayAndFlashTrade_Init(taskId: u8) {
+pub(crate) fn Task_Sparkles_SprayAndFlashTrade_Init(taskId: u8) {
     SetEvoSparklesMatrices();
     task_set(taskId, tTimer, 0);
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[32] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[32] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[32])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[32])).cast(),
         48,
     );
     BeginNormalPaletteFade(0xFFF90400, 0, 0, 0x10, 32767);
     task_set_func(taskId, Some(Task_Sparkles_SprayAndFlashTrade));
     PlaySE(SE_M_PETAL_DANCE);
 }
-pub(crate) unsafe fn Task_Sparkles_SprayAndFlashTrade(taskId: u8) {
+pub(crate) fn Task_Sparkles_SprayAndFlashTrade(taskId: u8) {
     if task_get(taskId, tTimer) < 128 {
         match task_get(taskId, tTimer) {
             0 => {
@@ -512,8 +513,8 @@ pub(crate) unsafe fn Task_Sparkles_SprayAndFlashTrade(taskId: u8) {
         task_set_func(taskId, Some(Task_Sparkles_SprayAndFlash_End));
     }
 }
-pub(crate) fn SpriteCB_EvolutionMonSprite(sprite: *mut Sprite) {}
-pub unsafe fn CycleEvolutionMonSprite(preEvoSpriteId: u8, postEvoSpriteId: u8) -> u8 {
+pub(crate) fn SpriteCB_EvolutionMonSprite(sprite: &crate::global::Global<Sprite>) {}
+pub fn CycleEvolutionMonSprite(preEvoSpriteId: u8, postEvoSpriteId: u8) -> u8 {
     let mut monPalette: CArray<u16, 16> = zeroed();
     for i in 0..16u16 {
         monPalette[i] = 32767;
@@ -539,35 +540,49 @@ pub unsafe fn CycleEvolutionMonSprite(preEvoSpriteId: u8, postEvoSpriteId: u8) -
         div_i32(toDiv, task_get(taskId, tPostEvoScale) as i32) as u16,
     );
     crate::gl!(gSprites[preEvoSpriteId].callback = Some(SpriteCB_EvolutionMonSprite));
-    (*gSprites.as_ptr())[preEvoSpriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    (*gSprites.as_ptr())[preEvoSpriteId]
-        .oam
-        .set_matrixNum(MATRIX_PRE_EVO as u32);
-    (*gSprites.as_ptr())[preEvoSpriteId].set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[preEvoSpriteId]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_NORMAL)
+    );
+    crate::gl!(
+        gSprites[preEvoSpriteId]
+            .oam
+            .set_matrixNum(MATRIX_PRE_EVO as u32)
+    );
+    crate::gl!(gSprites[preEvoSpriteId].set_invisible(FALSE as u16));
     CpuSet(
-        monPalette.as_mut_ptr() as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[0x100 + (*gSprites.as_ptr())[preEvoSpriteId].oam.paletteNum() as i32 * 16]
-            as *mut c_void,
+        crate::global::Loan::items(&mut monPalette).cast()
+
+
+,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[0x100 + crate::gl!(gSprites[preEvoSpriteId].oam.paletteNum()) as i32 * 16])).cast()
+
+
+,
         16,
     );
     crate::gl!(gSprites[postEvoSpriteId].callback = Some(SpriteCB_EvolutionMonSprite));
-    (*gSprites.as_ptr())[postEvoSpriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_NORMAL);
-    (*gSprites.as_ptr())[postEvoSpriteId]
-        .oam
-        .set_matrixNum(MATRIX_POST_EVO as u32);
-    (*gSprites.as_ptr())[postEvoSpriteId].set_invisible(FALSE as u16);
+    crate::gl!(
+        gSprites[postEvoSpriteId]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_NORMAL)
+    );
+    crate::gl!(
+        gSprites[postEvoSpriteId]
+            .oam
+            .set_matrixNum(MATRIX_POST_EVO as u32)
+    );
+    crate::gl!(gSprites[postEvoSpriteId].set_invisible(FALSE as u16));
     CpuSet(
-        monPalette.as_mut_ptr() as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[0x100 + (*gSprites.as_ptr())[postEvoSpriteId].oam.paletteNum() as i32 * 16]
-            as *mut c_void,
+        crate::global::Loan::items(&mut monPalette).cast()
+
+
+,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[0x100 + crate::gl!(gSprites[postEvoSpriteId].oam.paletteNum()) as i32 * 16])).cast()
+
+
+,
         16,
     );
     task_set(taskId, tEvoStopped, FALSE as i16);
@@ -578,7 +593,7 @@ pub(crate) fn Task_CycleEvolutionMonSprite_Init(taskId: u8) {
     task_set(taskId, tScaleSpeed, 8);
     task_set_func(taskId, Some(Task_CycleEvolutionMonSprite_TryEnd));
 }
-pub(crate) unsafe fn Task_CycleEvolutionMonSprite_TryEnd(taskId: u8) {
+pub(crate) fn Task_CycleEvolutionMonSprite_TryEnd(taskId: u8) {
     if task_get(taskId, tEvoStopped) != 0 {
         EndOnPreEvoMon(taskId);
     } else if task_get(taskId, tScaleSpeed) == 128 {
@@ -593,7 +608,7 @@ pub(crate) unsafe fn Task_CycleEvolutionMonSprite_TryEnd(taskId: u8) {
         task_set_func(taskId, Some(Task_CycleEvolutionMonSprite_UpdateSize));
     }
 }
-pub(crate) unsafe fn Task_CycleEvolutionMonSprite_UpdateSize(taskId: u8) {
+pub(crate) fn Task_CycleEvolutionMonSprite_UpdateSize(taskId: u8) {
     if task_get(taskId, tEvoStopped) != 0 {
         task_set_func(taskId, Some(EndOnPreEvoMon));
     } else {
@@ -658,37 +673,53 @@ pub(crate) unsafe fn Task_CycleEvolutionMonSprite_UpdateSize(taskId: u8) {
         }
     }
 }
-unsafe fn EndOnPostEvoMon(taskId: u8) {
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_OFF);
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)]
-        .oam
-        .set_matrixNum(0);
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)].set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_OFF);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)]
-        .oam
-        .set_matrixNum(0);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)].set_invisible(FALSE as u16);
+fn EndOnPostEvoMon(taskId: u8) {
+    crate::gl!(
+        gSprites[task_get(taskId, tPreEvoSpriteId)]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_OFF)
+    );
+    crate::gl!(
+        gSprites[task_get(taskId, tPreEvoSpriteId)]
+            .oam
+            .set_matrixNum(0)
+    );
+    crate::gl!(gSprites[task_get(taskId, tPreEvoSpriteId)].set_invisible(TRUE as u16));
+    crate::gl!(
+        gSprites[task_get(taskId, tPostEvoSpriteId)]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_OFF)
+    );
+    crate::gl!(
+        gSprites[task_get(taskId, tPostEvoSpriteId)]
+            .oam
+            .set_matrixNum(0)
+    );
+    crate::gl!(gSprites[task_get(taskId, tPostEvoSpriteId)].set_invisible(FALSE as u16));
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn EndOnPreEvoMon(taskId: u8) {
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_OFF);
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)]
-        .oam
-        .set_matrixNum(0);
-    (*gSprites.as_ptr())[task_get(taskId, tPreEvoSpriteId)].set_invisible(FALSE as u16);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_OFF);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)]
-        .oam
-        .set_matrixNum(0);
-    (*gSprites.as_ptr())[task_get(taskId, tPostEvoSpriteId)].set_invisible(TRUE as u16);
+pub(crate) fn EndOnPreEvoMon(taskId: u8) {
+    crate::gl!(
+        gSprites[task_get(taskId, tPreEvoSpriteId)]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_OFF)
+    );
+    crate::gl!(
+        gSprites[task_get(taskId, tPreEvoSpriteId)]
+            .oam
+            .set_matrixNum(0)
+    );
+    crate::gl!(gSprites[task_get(taskId, tPreEvoSpriteId)].set_invisible(FALSE as u16));
+    crate::gl!(
+        gSprites[task_get(taskId, tPostEvoSpriteId)]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_OFF)
+    );
+    crate::gl!(
+        gSprites[task_get(taskId, tPostEvoSpriteId)]
+            .oam
+            .set_matrixNum(0)
+    );
+    crate::gl!(gSprites[task_get(taskId, tPostEvoSpriteId)].set_invisible(TRUE as u16));
     DestroyTask(taskId);
 }

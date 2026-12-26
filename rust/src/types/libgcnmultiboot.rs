@@ -14,6 +14,9 @@ pub struct GcmbStruct {
     pub filler3: CArray<u8, 41>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for GcmbStruct {}
+
 unsafe impl Sync for GcmbStruct {}
 
 #[cfg(target_arch = "arm")]

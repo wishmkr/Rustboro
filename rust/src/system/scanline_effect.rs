@@ -41,9 +41,9 @@ pub static gScanlineEffectRegBuffers: crate::global::Global<Align4<[[u16; LINES]
 #[repr(C, align(4))]
 pub struct ScanlineEffect {
     pub dma_src_buffers: [*mut u8; 2],
-    pub dma_dest: *mut u8,
+    pub dma_dest: crate::global::Link<u8>,
     pub dma_control: u32,
-    pub set_first_scanline_reg: Option<unsafe fn()>,
+    pub set_first_scanline_reg: Option<fn()>,
     pub src_buffer: u8,
     pub state: u8,
     pub unused16: u8,
@@ -51,14 +51,32 @@ pub struct ScanlineEffect {
     pub wave_task_id: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScanlineEffect {}
+
 /// `struct ScanlineEffectParams`, passed by value.
 #[repr(C, align(4))]
 #[derive(Clone, Copy)]
 pub struct ScanlineEffectParams {
-    pub dma_dest: *mut u8,
+    pub dma_dest: crate::global::Link<u8>,
     pub dma_control: u32,
     pub init_state: u8,
     pub unused9: u8,
+}
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScanlineEffectParams {}
+
+impl From<crate::types::ScanlineEffectParams> for ScanlineEffectParams {
+    #[inline(always)]
+    fn from(p: crate::types::ScanlineEffectParams) -> Self {
+        Self {
+            dma_dest: p.dmaDest,
+            dma_control: p.dmaControl,
+            init_state: p.initState,
+            unused9: p.unused9,
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -66,7 +84,7 @@ pub struct ScanlineEffectParams {
 pub static gScanlineEffect: crate::global::Global<ScanlineEffect> =
     crate::global::Global::new(ScanlineEffect {
         dma_src_buffers: [core::ptr::null_mut(); 2],
-        dma_dest: core::ptr::null_mut(),
+        dma_dest: crate::global::Link::NULL,
         dma_control: 0,
         set_first_scanline_reg: None,
         src_buffer: 0,
@@ -80,127 +98,197 @@ pub static gScanlineEffect: crate::global::Global<ScanlineEffect> =
 static SHOULD_STOP_WAVE_TASK: crate::global::Global<u8> = crate::global::Global::new(0);
 
 #[inline]
-fn effect() -> *mut ScanlineEffect {
-    crate::gl!(&raw gScanlineEffect)
+fn effect() -> crate::global::Link<ScanlineEffect> {
+    crate::global::Loan::to(crate::gl!(&gScanlineEffect))
 }
 
 #[inline]
-fn buffer(index: usize) -> *mut u16 {
-    (crate::gl!(&raw gScanlineEffectRegBuffers))
+fn buffer(index: usize) -> crate::global::Link<u16> {
+    crate::global::Loan::to(crate::gl!(&gScanlineEffectRegBuffers))
         .cast::<u16>()
         .wrapping_add(index * LINES)
 }
 
 /// `DmaStop(0)`
-unsafe fn dma0_stop() {
+fn dma0_stop() {
     let control = (REG_ADDR_DMA0 + 10) as *mut u16;
-    unsafe {
-        control
-            .write_volatile(control.read_volatile() & !(DMA_START_MASK | DMA_DREQ_ON | DMA_REPEAT))
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.write_volatile(
+                control.read_volatile() & !(DMA_START_MASK | DMA_DREQ_ON | DMA_REPEAT),
+            )
+        }
     };
-    unsafe { control.write_volatile(control.read_volatile() & !DMA_ENABLE) };
-    unsafe { control.read_volatile() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.write_volatile(control.read_volatile() & !DMA_ENABLE)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.read_volatile()
+        }
+    };
 }
 
 /// `DmaSet(0, src, dest, control)`
-unsafe fn dma0_set(src: *const u8, dest: *mut u8, control: u32) {
+fn dma0_set(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, control: u32) {
     let regs = REG_ADDR_DMA0 as *mut u32;
-    unsafe { regs.write_volatile(src as usize as u32) };
-    unsafe { regs.add(1).write_volatile(dest as usize as u32) };
-    unsafe { regs.add(2).write_volatile(control) };
-    unsafe { regs.add(2).read_volatile() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.write_volatile(src.as_ptr() as usize as u32)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(1).write_volatile(dest.ptr() as usize as u32)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(2).write_volatile(control)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            regs.add(2).read_volatile()
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScanlineEffect_Stop() {
-    let e = effect();
-    unsafe { (*e).state = 0 };
-    unsafe { dma0_stop() };
-    let task = unsafe { (*e).wave_task_id };
+pub fn ScanlineEffect_Stop() {
+    let mut e = effect();
+    {
+        (*e).state = 0
+    };
+    {
+        dma0_stop()
+    };
+    let task = { (*e).wave_task_id };
     if task != TASK_NONE {
-        unsafe { DestroyTask(task) };
-        unsafe { (*e).wave_task_id = TASK_NONE };
+        {
+            DestroyTask(task)
+        };
+        {
+            (*e).wave_task_id = TASK_NONE
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScanlineEffect_Clear() {
-    unsafe { buffer(0).write_bytes(0, 2 * LINES) };
-    let e = effect();
-    unsafe {
-        (*e).dma_src_buffers = [core::ptr::null_mut(); 2];
-        (*e).dma_dest = core::ptr::null_mut();
-        (*e).dma_control = 0;
-        (*e).src_buffer = 0;
-        (*e).state = 0;
-        (*e).unused16 = 0;
-        (*e).unused17 = 0;
-        (*e).wave_task_id = TASK_NONE;
-    }
+pub fn ScanlineEffect_Clear() {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            buffer(0).ptr().write_bytes(0, 2 * LINES)
+        }
+    };
+    let mut e = effect();
+    (*e).dma_src_buffers = [core::ptr::null_mut(); 2];
+    (*e).dma_dest = crate::global::Link::NULL;
+    (*e).dma_control = 0;
+    (*e).src_buffer = 0;
+    (*e).state = 0;
+    (*e).unused16 = 0;
+    (*e).unused17 = 0;
+    (*e).wave_task_id = TASK_NONE;
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScanlineEffect_SetParams(params: ScanlineEffectParams) {
-    let e = effect();
+pub fn ScanlineEffect_SetParams(params: ScanlineEffectParams) {
+    let mut e = effect();
     // The DMA source starts at the *second* line's value: the first transfer
     // happens in the HBlank after line 0 is drawn.
     if params.dma_control == SCANLINE_EFFECT_DMACNT_16BIT {
-        unsafe {
-            (*e).dma_src_buffers = [buffer(0).add(1).cast(), buffer(1).add(1).cast()];
-            (*e).set_first_scanline_reg = Some(copy_value_16bit);
-        }
+        (*e).dma_src_buffers = [buffer(0).add(1).ptr().cast(), buffer(1).add(1).ptr().cast()];
+        (*e).set_first_scanline_reg = Some(copy_value_16bit);
     } else {
-        unsafe {
-            (*e).dma_src_buffers = [
-                buffer(0).cast::<u32>().add(1).cast(),
-                buffer(1).cast::<u32>().add(1).cast(),
-            ];
-            (*e).set_first_scanline_reg = Some(copy_value_32bit);
-        }
+        (*e).dma_src_buffers = [
+            buffer(0).cast::<u32>().add(1).ptr().cast(),
+            buffer(1).cast::<u32>().add(1).ptr().cast(),
+        ];
+        (*e).set_first_scanline_reg = Some(copy_value_32bit);
     }
-    unsafe {
-        (*e).dma_control = params.dma_control;
-        (*e).dma_dest = params.dma_dest;
-        (*e).state = params.init_state;
-        (*e).unused16 = params.unused9;
-        (*e).unused17 = params.unused9;
-    }
+    (*e).dma_control = params.dma_control;
+    (*e).dma_dest = params.dma_dest;
+    (*e).state = params.init_state;
+    (*e).unused16 = params.unused9;
+    (*e).unused17 = params.unused9;
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScanlineEffect_InitHBlankDmaTransfer() {
-    let e = effect();
-    match unsafe { (*e).state } {
+pub fn ScanlineEffect_InitHBlankDmaTransfer() {
+    let mut e = effect();
+    match { (*e).state } {
         0 => {}
         3 => {
-            unsafe { (*e).state = 0 };
-            unsafe { dma0_stop() };
-            unsafe { (SHOULD_STOP_WAVE_TASK.as_ptr()).write(1) };
+            {
+                (*e).state = 0
+            };
+            {
+                dma0_stop()
+            };
+            {
+                crate::global::Loan::to(&SHOULD_STOP_WAVE_TASK).write(1)
+            };
         }
         _ => {
-            unsafe { dma0_stop() };
-            let src = unsafe { (*e).dma_src_buffers[usize::from((*e).src_buffer & 1)] };
-            unsafe { dma0_set(src, (*e).dma_dest, (*e).dma_control) };
-            if let Some(set_first) = unsafe { (*e).set_first_scanline_reg } {
-                unsafe { set_first() };
+            {
+                dma0_stop()
+            };
+            let src = { (*e).dma_src_buffers[usize::from((*e).src_buffer & 1)] };
+            {
+                dma0_set(
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        crate::global::Rom::new(src)
+                    },
+                    (*e).dma_dest,
+                    (*e).dma_control,
+                )
+            };
+            if let Some(set_first) = { (*e).set_first_scanline_reg } {
+                {
+                    set_first()
+                };
             }
-            unsafe { (*e).src_buffer ^= 1 };
+            {
+                (*e).src_buffer ^= 1
+            };
         }
     }
 }
 
-unsafe fn copy_value_16bit() {
+fn copy_value_16bit() {
     let e = effect();
-    let src = buffer(usize::from(unsafe { (*e).src_buffer }));
-    let dest = unsafe { (*e).dma_dest }.cast::<u16>();
-    unsafe { dest.write_volatile(src.read_volatile()) };
+    let src = buffer(usize::from((*e).src_buffer));
+    let dest = { (*e).dma_dest }.ptr().cast::<u16>();
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            dest.write_volatile(src.read_volatile())
+        }
+    };
 }
 
-unsafe fn copy_value_32bit() {
+fn copy_value_32bit() {
     let e = effect();
-    let src = buffer(usize::from(unsafe { (*e).src_buffer })).cast::<u32>();
-    let dest = unsafe { (*e).dma_dest }.cast::<u32>();
-    unsafe { dest.write_volatile(src.read_volatile()) };
+    let src = buffer(usize::from((*e).src_buffer)).ptr().cast::<u32>();
+    let dest = { (*e).dma_dest }.ptr().cast::<u32>();
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            dest.write_volatile(src.read_volatile())
+        }
+    };
 }
 
 // Wave task data.
@@ -213,14 +301,18 @@ const T_DELAY_INTERVAL: usize = 5;
 const T_REG_OFFSET: usize = 6;
 const T_APPLY_BATTLE_BG_OFFSETS: usize = 7;
 
-unsafe fn task_update_wave_per_frame(task_id: u8) {
-    if unsafe { (SHOULD_STOP_WAVE_TASK.as_ptr().cast_const()).read() } != 0 {
-        unsafe { DestroyTask(task_id) };
-        unsafe { (*effect()).wave_task_id = TASK_NONE };
+fn task_update_wave_per_frame(task_id: u8) {
+    if { SHOULD_STOP_WAVE_TASK.get() } != 0 {
+        {
+            DestroyTask(task_id)
+        };
+        {
+            (*effect()).wave_task_id = TASK_NONE
+        };
         return;
     }
 
-    let data = |i| unsafe { task_data(task_id, i) };
+    let data = |i| task_data(task_id, i);
     let mut value = 0i32;
     if data(T_APPLY_BATTLE_BG_OFFSETS) != 0 {
         let register = match data(T_REG_OFFSET) as u8 {
@@ -235,25 +327,38 @@ unsafe fn task_update_wave_per_frame(task_id: u8) {
             _ => None,
         };
         if let Some(register) = register {
-            value = i32::from(unsafe { register.read() });
+            value = i32::from({
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    register.read()
+                }
+            });
         }
     }
 
     let moving = data(T_FRAMES_UNTIL_MOVE) == 0;
     if moving {
-        unsafe { set_task_data(task_id, T_FRAMES_UNTIL_MOVE, data(T_DELAY_INTERVAL)) };
+        {
+            set_task_data(task_id, T_FRAMES_UNTIL_MOVE, data(T_DELAY_INTERVAL))
+        };
     } else {
-        unsafe { set_task_data(task_id, T_FRAMES_UNTIL_MOVE, data(T_FRAMES_UNTIL_MOVE) - 1) };
+        {
+            set_task_data(task_id, T_FRAMES_UNTIL_MOVE, data(T_FRAMES_UNTIL_MOVE) - 1)
+        };
     }
 
-    let dest = buffer(usize::from(unsafe { (*effect()).src_buffer }));
+    let dest = buffer(usize::from((*effect()).src_buffer));
     let wave = buffer(0);
     let mut offset = i32::from(data(T_SRC_BUFFER_OFFSET)) + WAVE_OFFSET as i32;
     for line in i32::from(data(T_START_LINE))..i32::from(data(T_END_LINE)) {
-        let wave_value = i32::from(unsafe { wave.wrapping_offset(offset as isize).read() });
-        unsafe {
-            dest.wrapping_offset(line as isize)
-                .write((wave_value + value) as u16)
+        let wave_value = i32::from({
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                wave.ptr().wrapping_offset(offset as isize).read()
+            }
+        });
+        {
+            *dest.at(line as isize) = (wave_value + value) as u16
         };
         offset += 1;
     }
@@ -263,18 +368,18 @@ unsafe fn task_update_wave_per_frame(task_id: u8) {
         if src_offset == data(T_WAVE_LENGTH) {
             src_offset = 0;
         }
-        unsafe { set_task_data(task_id, T_SRC_BUFFER_OFFSET, src_offset) };
+        {
+            set_task_data(task_id, T_SRC_BUFFER_OFFSET, src_offset)
+        };
     }
 }
 
-unsafe fn generate_wave(buffer: *mut u16, frequency: u8, amplitude: u8) {
+fn generate_wave(buffer: crate::global::Loan<'_, u16>, frequency: u8, amplitude: u8) {
     let mut theta = 0u8;
     for i in 0..256 {
         let sine = i32::from(gSineTable[usize::from(theta)]);
-        unsafe {
-            buffer
-                .add(i)
-                .write((sine * i32::from(amplitude) / 256) as u16)
+        {
+            *buffer.at(i) = (sine * i32::from(amplitude) / 256) as u16
         };
         theta = theta.wrapping_add(frequency);
     }
@@ -284,7 +389,7 @@ unsafe fn generate_wave(buffer: *mut u16, frequency: u8, amplitude: u8) {
 /// `REG_ADDR_BG0HOFS + reg_offset`. The wave moves up one line every
 /// `delay_interval + 1` frames.
 #[unsafe(no_mangle)]
-pub unsafe fn ScanlineEffect_InitWave(
+pub fn ScanlineEffect_InitWave(
     start_line: u8,
     end_line: u8,
     frequency: u8,
@@ -293,17 +398,22 @@ pub unsafe fn ScanlineEffect_InitWave(
     reg_offset: u8,
     apply_battle_bg_offsets: u8,
 ) -> u8 {
-    unsafe { ScanlineEffect_Clear() };
-    unsafe {
+    {
+        ScanlineEffect_Clear()
+    };
+    {
         ScanlineEffect_SetParams(ScanlineEffectParams {
-            dma_dest: (REG_ADDR_BG0HOFS + usize::from(reg_offset)) as *mut u8,
+            dma_dest: unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((REG_ADDR_BG0HOFS + usize::from(reg_offset)) as *mut u8)
+            },
             dma_control: SCANLINE_EFFECT_DMACNT_16BIT,
             init_state: 1,
             unused9: 0,
         })
     };
 
-    let task_id = unsafe { CreateTask(task_update_wave_per_frame, 0) };
+    let task_id = { CreateTask(task_update_wave_per_frame, 0) };
     // 256 / frequency; the original divides without a guard.
     let wave_length = if frequency == 0 {
         0
@@ -324,18 +434,28 @@ pub unsafe fn ScanlineEffect_InitWave(
         ),
     ];
     for (index, value) in fields {
-        unsafe { set_task_data(task_id, index, value) };
+        {
+            set_task_data(task_id, index, value)
+        };
     }
 
-    unsafe { (*effect()).wave_task_id = task_id };
-    unsafe { (SHOULD_STOP_WAVE_TASK.as_ptr()).write(0) };
+    {
+        (*effect()).wave_task_id = task_id
+    };
+    {
+        crate::global::Loan::to(&SHOULD_STOP_WAVE_TASK).write(0)
+    };
 
-    unsafe { generate_wave(buffer(0).add(WAVE_OFFSET), frequency, amplitude) };
+    generate_wave(buffer(0).add(WAVE_OFFSET), frequency, amplitude);
     let mut offset = WAVE_OFFSET;
     for line in usize::from(start_line)..usize::from(end_line) {
-        let value = unsafe { buffer(0).add(offset).read() };
-        unsafe { buffer(0).add(line).write(value) };
-        unsafe { buffer(1).add(line).write(value) };
+        let value = { buffer(0).add(offset).read() };
+        {
+            buffer(0).add(line).write(value)
+        };
+        {
+            buffer(1).add(line).write(value)
+        };
         offset += 1;
     }
     task_id

@@ -35,6 +35,18 @@ impl<T> Global<T> {
 }
 
 impl<T: Copy> Global<T> {
+    /// For what an interrupt handler or a DMA changes behind the compiler.
+    #[inline(always)]
+    pub fn read_volatile(&self) -> T {
+        // SAFETY: as `get`.
+        unsafe { self.0.get().read_volatile() }
+    }
+    #[inline(always)]
+    pub fn write_volatile(&self, value: T) {
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        // SAFETY: as `set`.
+        unsafe { self.0.get().write_volatile(value) }
+    }
     /// The current value.
     #[inline(always)]
     pub fn get(&self) -> T {
@@ -73,19 +85,54 @@ impl<T: Copy> Global<T> {
 /// error): no method call, no dereference, nothing that runs code while the
 /// place is formed. A value to store is evaluated before the place. So no
 /// reference into the static outlives the one load or store, exactly as
-/// with `get`/`set`. Indexing is bounds-checked.
+/// with `get`/`set`. Any other index expression is evaluated into a local
+/// before the place is formed. Rust arrays are bounds-checked; a [`CArray`]
+/// is not, like C's (see its documentation).
+///
+/// The path may end in a call of a bitfield accessor (`gl!(gSprites[i].oam.
+/// set_priority(1))`), only for the types marked [`BitFields`]. It may start
+/// with any expression that is a [`Global`] (or a reference to one) in
+/// parentheses, and `gl!(&gSprites[i])` is the element itself as a `Global`.
+///
+/// [`CArray`]: crate::c::CArray
 #[macro_export]
 macro_rules! gl {
     // the address of the place
-    (&raw $g:ident $($p:tt)*) => { $crate::gl!(@raw ($g) $($p)*) };
-    (&raw @at $g:path; $($p:tt)*) => { $crate::gl!(@raw ($g) $($p)*) };
-    (@raw $g:tt $($p:tt)*) => {{
-        $crate::gl!(@path $($p)*);
+    (&raw $g:ident $($p:tt)*) => { $crate::gl!(@raw ($g) [] $($p)*) };
+    (&raw @at $g:path; $($p:tt)*) => { $crate::gl!(@raw ($g) [] $($p)*) };
+    (&raw ($g:expr) $($p:tt)*) => { $crate::gl!(@raw ($g) [] $($p)*) };
+    (@raw $g:tt [$($acc:tt)*]) => {{
+        $crate::gl!(@path $($acc)*);
         // SAFETY: a field/element projection of a valid static; see `gl!`.
         #[allow(unused_unsafe)]
-        let p = unsafe { &raw mut (*$g.as_ptr())$($p)* };
+        let p = unsafe { &raw mut (*$g.as_ptr())$($acc)* };
         p
     }};
+    (@raw $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@raw $g [$($acc)* [$i]] $($rest)*) };
+    (@raw $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@raw $g [$($acc)* [$i]] $($rest)*) };
+    (@raw $g:tt [$($acc:tt)*] [$i:expr] $($rest:tt)*) => {{
+        let index = $i;
+        $crate::gl!(@raw $g [$($acc)* [index]] $($rest)*)
+    }};
+    (@raw $g:tt [$($acc:tt)*] $t:tt $($rest:tt)*) => { $crate::gl!(@raw $g [$($acc)* $t] $($rest)*) };
+    // the place as a cell of its own
+    (& $g:ident $($p:tt)*) => { $crate::gl!(@cell ($g) [] $($p)*) };
+    (& @at $g:path; $($p:tt)*) => { $crate::gl!(@cell ($g) [] $($p)*) };
+    (& ($g:expr) $($p:tt)*) => { $crate::gl!(@cell ($g) [] $($p)*) };
+    (@cell $g:tt [$($acc:tt)*]) => {{
+        $crate::gl!(@path $($acc)*);
+        #[allow(unused_unsafe)]
+        // SAFETY: a field/element projection of a valid `Global` is one too.
+        let cell = unsafe { $crate::global::project(&$g, |g| &raw mut (*g)$($acc)*) };
+        cell
+    }};
+    (@cell $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* [$i]] $($rest)*) };
+    (@cell $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* [$i]] $($rest)*) };
+    (@cell $g:tt [$($acc:tt)*] [$i:expr] $($rest:tt)*) => {{
+        let index = $i;
+        $crate::gl!(@cell $g [$($acc)* [index]] $($rest)*)
+    }};
+    (@cell $g:tt [$($acc:tt)*] $t:tt $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* $t] $($rest)*) };
     // `place = value`, `place op= value` or a read of `place`
     (@w $g:tt [$($acc:tt)*] = $v:expr) => {{
         $crate::gl!(@path $($acc)*);
@@ -173,16 +220,784 @@ macro_rules! gl {
         let v = unsafe { (*$g.as_ptr())$($acc)* };
         v
     }};
+    // a bitfield accessor
+    (@w $g:tt [$($acc:tt)*] . $m:ident ()) => {{
+        $crate::gl!(@path $($acc)*);
+        // SAFETY: a valid place; the reference lives for this call, and
+        // `BitFields` promises the accessor touches nothing else.
+        #[allow(unused_unsafe)]
+        let v = unsafe { $crate::global::bits(&raw mut (*$g.as_ptr())$($acc)*).$m() };
+        v
+    }};
+    (@w $g:tt [$($acc:tt)*] . $m:ident ($v:expr $(,)?)) => {{
+        let value = $v;
+        $crate::gl!(@path $($acc)*);
+        // SAFETY: as above.
+        #[allow(unused_unsafe)]
+        let v = unsafe { $crate::global::bits(&raw mut (*$g.as_ptr())$($acc)*).$m(value) };
+        v
+    }};
+    // an index: a local or a literal as is, anything else computed first
+    (@w $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@w $g [$($acc)* [$i]] $($rest)*) };
+    (@w $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@w $g [$($acc)* [$i]] $($rest)*) };
+    (@w $g:tt [$($acc:tt)*] [$i:expr] $($rest:tt)*) => {{
+        let index = $i;
+        $crate::gl!(@w $g [$($acc)* [index]] $($rest)*)
+    }};
     (@w $g:tt [$($acc:tt)*] $t:tt $($rest:tt)*) => {
         $crate::gl!(@w $g [$($acc)* $t] $($rest)*)
     };
     // the path may only be `.field` and `[local or literal]`
     (@path) => {};
     (@path . $f:ident $($rest:tt)*) => { $crate::gl!(@path $($rest)*) };
+    (@path . 0 $($rest:tt)*) => { $crate::gl!(@path $($rest)*) };
     (@path [$i:ident] $($rest:tt)*) => { $crate::gl!(@path $($rest)*) };
     (@path [$i:literal] $($rest:tt)*) => { $crate::gl!(@path $($rest)*) };
     (@at $g:path; $($rest:tt)*) => { $crate::gl!(@w ($g) [] $($rest)*) };
+    (($g:expr) $($rest:tt)*) => { $crate::gl!(@w ($g) [] $($rest)*) };
     ($g:ident $($rest:tt)*) => { $crate::gl!(@w ($g) [] $($rest)*) };
+}
+
+/// A cell that lives as long as the program: what the game's `T *` is when
+/// it points into a global. Copied and compared like a pointer, but never
+/// null (`Option<Ref<T>>` is the nullable one, with a pointer's layout).
+#[allow(dead_code)]
+pub type Ref<T> = &'static Global<T>;
+
+/// A global that points to a struct set up while the game runs: a screen's
+/// state on the heap, mostly. C's `static struct Foo *sFoo`.
+///
+/// Reaching the struct is safe; `unsafe` is where the pointer is set and
+/// where the memory is freed, which is where it can go wrong.
+///
+/// While the pointer is null, [`Slot::r`] gives a page of zeros in ROM:
+/// what's read is 0 and writes are ignored, like C's accesses through NULL
+/// on the console (address 0 is the BIOS, which can't be written either).
+#[repr(transparent)]
+pub struct Slot<T>(Global<*mut T>);
+
+const NULL_PAGE_SIZE: usize = 0x10000;
+
+#[repr(C, align(8))]
+struct NullPage(UnsafeCell<[u8; NULL_PAGE_SIZE]>);
+
+// SAFETY: as for `Global`.
+unsafe impl Sync for NullPage {}
+
+#[cfg_attr(target_os = "none", unsafe(link_section = ".rodata.null_page"))]
+static NULL_PAGE: NullPage = NullPage(UnsafeCell::new([0; NULL_PAGE_SIZE]));
+
+impl<T> Slot<T> {
+    /// Pointing nowhere yet.
+    pub const fn new() -> Self {
+        Self(Global::new(core::ptr::null_mut()))
+    }
+
+    /// Points the slot at `p`.
+    ///
+    /// # Safety
+    ///
+    /// `p` must be null, or point to memory that holds a valid `T` and stays
+    /// that way until the slot is pointed elsewhere or cleared. In
+    /// particular, freeing the memory ends the use of every [`Ref`] into it.
+    #[inline(always)]
+    pub unsafe fn point_to(&self, p: *mut T) {
+        self.0.set(p);
+    }
+
+    /// Points the slot where `link` points.
+    #[inline(always)]
+    pub fn follow(&self, link: Link<T>) {
+        self.0.set(link.0);
+    }
+
+    /// Points the slot at (part of) a global.
+    #[inline(always)]
+    pub fn point_at(&self, cell: Ref<T>) {
+        self.0.set(cell.as_ptr());
+    }
+
+    /// Points the slot at `size` bytes from the heap, not cleared; null if
+    /// there is no room (or `size` is too small for a `T`).
+    ///
+    /// The memory may be freed while a [`Ref`] into it is still around: that
+    /// cell then shows whatever the heap keeps there next, which is valid
+    /// for every `Zeroed` type as they have no invalid bytes.
+    pub fn alloc(&self, size: u32) -> *mut T
+    where
+        T: crate::c::Zeroed,
+    {
+        let enough = size as usize >= size_of::<T>();
+        let p = if enough {
+            crate::malloc::Alloc(size).cast()
+        } else {
+            core::ptr::null_mut()
+        };
+        self.0.set(p);
+        p
+    }
+
+    /// [`Slot::alloc`], cleared.
+    pub fn alloc_zeroed(&self, size: u32) -> *mut T
+    where
+        T: crate::c::Zeroed,
+    {
+        let enough = size as usize >= size_of::<T>();
+        let p = if enough {
+            crate::malloc::AllocZeroed(size).cast()
+        } else {
+            core::ptr::null_mut()
+        };
+        self.0.set(p);
+        p
+    }
+
+    /// Points the slot nowhere.
+    #[inline(always)]
+    pub fn clear(&self) {
+        self.0.set(core::ptr::null_mut());
+    }
+
+    /// The pointer itself.
+    #[inline(always)]
+    pub fn ptr(&self) -> *mut T {
+        self.0.get()
+    }
+
+    /// The address of the pointer.
+    #[inline(always)]
+    pub const fn as_ptr(&self) -> *mut *mut T {
+        self.0.as_ptr()
+    }
+
+    /// The same pointer as a [`Link`].
+    #[inline(always)]
+    pub fn link(&self) -> Link<T> {
+        Loan(self.0.get(), core::marker::PhantomData)
+    }
+
+    /// The struct it points to.
+    #[inline(always)]
+    pub fn r(&self) -> Ref<T> {
+        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
+        let p = self.0.get();
+        let p = if p.is_null() {
+            NULL_PAGE.0.get().cast()
+        } else {
+            p
+        };
+        // SAFETY: the promise of `point_to`, or a page of zeros big enough.
+        unsafe { &*p.cast() }
+    }
+}
+
+/// A local as a cell, for as long as it is borrowed (`Cell::from_mut`).
+#[inline(always)]
+#[allow(dead_code)]
+pub const fn lend<T>(value: &mut T) -> &Global<T> {
+    // SAFETY: `Global<T>` has `T`'s layout, and nothing else can reach the
+    // local while it is borrowed.
+    unsafe { &*(&raw mut *value).cast::<Global<T>>() }
+}
+
+/// The struct `p` points to, as a cell. For null it is a page of zeros, as
+/// with [`Slot::r`].
+///
+/// # Safety
+///
+/// `p` must be null or point to a valid `T` in memory that is never given
+/// back (a global, or `gHeap`, whose bytes stay valid for any `Zeroed` type).
+#[inline(always)]
+#[allow(dead_code)]
+pub fn cell<T>(p: *mut T) -> Ref<T> {
+    const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
+    let p = if p.is_null() {
+        NULL_PAGE.0.get().cast()
+    } else {
+        p
+    };
+    // SAFETY: the caller's promise, or a page of zeros big enough.
+    {
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            &*p.cast()
+        }
+    }
+}
+
+/// A pointer to data that is there for good: a table in ROM, or a global.
+/// What C's `const T *` is in the game's structs. Null means "none".
+///
+/// Making one from a bare pointer is `unsafe`, and is where the promise is
+/// made; reading through it is not. [`Rom::at`] is C's `p + i`: like a
+/// [`CArray`](crate::c::CArray) index it is not checked, since the tables
+/// don't know their length.
+#[repr(transparent)]
+pub struct View<'a, T>(*const T, core::marker::PhantomData<&'a Global<T>>);
+
+/// A [`View`] of what is there for good.
+pub type Rom<T> = View<'static, T>;
+
+impl<'a, T> Clone for View<'a, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, T> Copy for View<'a, T> {}
+impl<'a, T> PartialEq for View<'a, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+// SAFETY: as for `Global`.
+unsafe impl<'a, T> Sync for View<'a, T> {}
+// SAFETY: null is a `Rom`.
+unsafe impl<'a, T> crate::c::Zeroed for View<'a, T> {}
+
+#[allow(dead_code)]
+impl<'a, T> View<'a, T> {
+    pub const NULL: Self = Self(core::ptr::null(), core::marker::PhantomData);
+
+    /// # Safety
+    ///
+    /// `p` must be null, or point to a `T` (or a table of them) that stays
+    /// readable as long as the result is used.
+    pub const unsafe fn new(p: *const T) -> Self {
+        Self(p, core::marker::PhantomData)
+    }
+    pub const fn of(value: &'static T) -> Self {
+        Self(value, core::marker::PhantomData)
+    }
+    pub const fn of_cell(cell: &'a Global<T>) -> Self {
+        Self(cell.as_ptr(), core::marker::PhantomData)
+    }
+    pub fn is_null(self) -> bool {
+        self.0.is_null()
+    }
+    pub const fn as_ptr(self) -> *mut T {
+        self.0.cast_mut()
+    }
+    /// For what takes a [`Link`] but only reads. The console ignores writes
+    /// to ROM.
+    pub const fn link(self) -> Loan<'a, T> {
+        Loan(self.0.cast_mut(), core::marker::PhantomData)
+    }
+    /// The same data seen as another type of the same bytes.
+    pub const fn cast<U: Copy>(self) -> View<'a, U> {
+        View(self.0.cast(), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn at<I: crate::c::CIndex>(self, i: I) -> Self {
+        Self(
+            self.0.wrapping_offset(i.offset()),
+            core::marker::PhantomData,
+        )
+    }
+    /// As on a pointer. Defined here so that `p.wrapping_add(1)` can't mean
+    /// the integer method of what `p` derefs to.
+    #[inline(always)]
+    pub fn wrapping_add(self, n: usize) -> Self {
+        Self(self.0.wrapping_add(n), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn add(self, n: usize) -> Self {
+        Self(self.0.wrapping_add(n), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn read(self) -> T
+    where
+        T: Copy,
+    {
+        self.get()
+    }
+    /// What it points at, for as long as the data is there: for good.
+    #[inline(always)]
+    pub fn whole(self) -> &'a T
+    where
+        T: 'static,
+    {
+        // SAFETY: the promise of `new`; for null, a page of zeros.
+        unsafe { &*self.link().r().as_ptr() }
+    }
+    /// A read the compiler may not leave out or repeat.
+    #[inline(always)]
+    pub fn read_volatile(self) -> T
+    where
+        T: Copy,
+    {
+        // SAFETY: the promise of `new`.
+        unsafe { self.0.read_volatile() }
+    }
+    #[inline(always)]
+    pub fn offset(self, i: isize) -> Self {
+        Self(self.0.wrapping_offset(i), core::marker::PhantomData)
+    }
+    /// The value; for null, what a page of zeros holds.
+    #[inline(always)]
+    pub fn get(self) -> T
+    where
+        T: Copy,
+    {
+        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
+        let p = if self.0.is_null() {
+            NULL_PAGE.0.get().cast_const().cast()
+        } else {
+            self.0
+        };
+        // SAFETY: the promise of `new`, or a page of zeros.
+        unsafe { *p }
+    }
+}
+
+/// A byte of a script.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+pub struct Op(u8);
+
+/// A place in one of the game's scripts (battle, AI or animation).
+///
+/// Making one from an address (`Script::new`) promises that a script is
+/// there: that it goes on to its end command, and that the addresses in it,
+/// where commands expect them, are of scripts and of the game's variables.
+/// The commands then read their operands safely.
+pub type Script = Rom<Op>;
+
+#[allow(dead_code)]
+impl Rom<Op> {
+    #[inline(always)]
+    pub fn byte<I: crate::c::CIndex>(self, i: I) -> u8 {
+        self.at(i).get().0
+    }
+    /// The little-endian halfword at `i`, which need not be aligned.
+    #[inline(always)]
+    pub fn half<I: crate::c::CIndex>(self, i: I) -> u16 {
+        let p = self.at(i);
+        u16::from(p.byte(0)) | u16::from(p.byte(1)) << 8
+    }
+    #[inline(always)]
+    pub fn word<I: crate::c::CIndex>(self, i: I) -> u32 {
+        let p = self.at(i);
+        u32::from(p.half(0)) | u32::from(p.half(2)) << 16
+    }
+    /// The script whose address is at `i`.
+    #[inline(always)]
+    pub fn target<I: crate::c::CIndex>(self, i: I) -> Self {
+        Self(
+            self.word(i) as usize as *const Op,
+            core::marker::PhantomData,
+        )
+    }
+    /// What the address at `i` is of.
+    #[inline(always)]
+    pub fn link_at<T: crate::c::AnyBits>(self, i: impl crate::c::CIndex) -> Link<T> {
+        // SAFETY: what `Script` promises.
+        unsafe { Link::new(self.word(i) as usize as *mut T) }
+    }
+    /// The variable whose address is at `i`.
+    #[inline(always)]
+    pub fn var<I: crate::c::CIndex>(self, i: I) -> Ref<u8> {
+        // SAFETY: what `Script` promises.
+        cell(self.word(i) as usize as *mut u8)
+    }
+}
+
+#[allow(dead_code)]
+impl<'a, T: 'static> Loan<'a, T> {
+    /// The struct there, seen as another type of the same bytes.
+    #[inline(always)]
+    pub fn seen<U: Copy + 'static>(self) -> &'a Global<U> {
+        self.cast::<U>().r()
+    }
+    /// One of the PokéNav's structs, which are bytes from the heap; null
+    /// while that part of it isn't open.
+    #[inline(always)]
+    pub fn substruct(index: u32) -> Self
+    where
+        T: Copy,
+    {
+        // SAFETY: `AllocSubstruct`'s, or null.
+        unsafe { Self::new(crate::pokenav::GetSubstructPtr(index).ptr().cast()) }
+    }
+    /// A hardware register; null for any other address.
+    pub const fn io(address: usize) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        if address >= 0x0400_0000 && address < 0x0400_0400 && address % align_of::<T>() == 0 {
+            Self(address as *mut T, core::marker::PhantomData)
+        } else {
+            Self::NULL
+        }
+    }
+    #[inline(always)]
+    pub fn read_volatile(self) -> T
+    where
+        T: Copy,
+    {
+        self.r().read_volatile()
+    }
+    #[inline(always)]
+    pub fn write_volatile(self, value: T)
+    where
+        T: Copy,
+    {
+        self.r().write_volatile(value);
+    }
+    /// The table `TABLE`, stored as bytes, from its first element on.
+    pub const fn table<S: crate::c::Constant>(table: &'static S) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        Self(
+            (&raw const *crate::c::view::<T, S>(table)).cast_mut(),
+            core::marker::PhantomData,
+        )
+    }
+    /// An array in ROM, from its first element on.
+    pub const fn first<const N: usize>(array: &'static crate::c::CArray<T, N>) -> Self {
+        Self(array.0.as_ptr().cast_mut(), core::marker::PhantomData)
+    }
+    /// A place in video memory; null for any other address.
+    pub const fn vram(address: usize) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        if address >= 0x0600_0000 && address < 0x0601_8000 && address % align_of::<T>() == 0 {
+            Self(address as *mut T, core::marker::PhantomData)
+        } else {
+            Self::NULL
+        }
+    }
+    /// A place in the palettes, video memory or the sprite table (OAM); null
+    /// for any other address.
+    #[inline(always)]
+    pub const fn video(address: usize) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        let palette = address >= 0x0500_0000 && address < 0x0500_0400;
+        let vram = address >= 0x0600_0000 && address < 0x0601_8000;
+        let oam = address >= 0x0700_0000 && address < 0x0700_0400;
+        if (palette || vram || oam) && address % align_of::<T>() == 0 {
+            Self(address as *mut T, core::marker::PhantomData)
+        } else {
+            Self::NULL
+        }
+    }
+    /// The cartridge's own ports: the clock's pins and the flash chip. Null
+    /// for any other address.
+    pub const fn bus(address: usize) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        let pins = address >= 0x0800_00C4 && address < 0x0800_00CA;
+        let flash = address >= 0x0E00_0000 && address < 0x0E01_0000;
+        if (pins || flash) && address % align_of::<T>() == 0 {
+            Self(address as *mut T, core::marker::PhantomData)
+        } else {
+            Self::NULL
+        }
+    }
+    /// `size` bytes from the heap, or null. Fresh memory holds whatever was
+    /// there before, which any `AnyBits` type can take.
+    #[inline(always)]
+    pub fn heap(zeroed: bool, size: u32) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        let p = if zeroed {
+            crate::malloc::AllocZeroed(size)
+        } else {
+            crate::malloc::Alloc(size)
+        };
+        Self(p.cast(), core::marker::PhantomData)
+    }
+    pub const fn rom(self) -> View<'a, T> {
+        View(self.0, core::marker::PhantomData)
+    }
+    /// The address, for comparisons and arithmetic.
+    #[inline(always)]
+    pub fn addr(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// Compares the addresses.
+impl<'a, T: 'static> View<'a, T> {
+    /// A table stored as bytes.
+    pub const fn table<S: crate::c::Constant>(table: &'static S) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        Link::<T>::table(table).rom()
+    }
+    pub const fn first<const N: usize>(array: &'static crate::c::CArray<T, N>) -> Self {
+        Link::first(array).rom()
+    }
+}
+
+impl<'a, T> core::fmt::Debug for View<'a, T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl<'a, T> PartialOrd for View<'a, T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+/// Null reads as a page of zeros.
+impl<'a, T: 'static> core::ops::Deref for View<'a, T> {
+    type Target = T;
+    #[inline(always)]
+    fn deref(&self) -> &T {
+        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
+        let p = if self.0.is_null() {
+            NULL_PAGE.0.get().cast_const().cast()
+        } else {
+            self.0
+        };
+        // SAFETY: the promise of `new`, or a page of zeros.
+        unsafe { &*p }
+    }
+}
+
+impl<'a, T> PartialOrd for Loan<'a, T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+/// `*p`, as in C. Null is a page of zeros, see [`cell`].
+impl<'a, T: 'static> core::ops::Deref for Loan<'a, T> {
+    type Target = T;
+    #[inline(always)]
+    fn deref(&self) -> &T {
+        // SAFETY: the promise of `new`; there are no threads, and the
+        // reference lives for one expression.
+        unsafe { &*self.r().as_ptr() }
+    }
+}
+
+impl<'a, T: 'static> core::ops::DerefMut for Loan<'a, T> {
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut T {
+        // SAFETY: as above.
+        unsafe { &mut *self.r().as_ptr() }
+    }
+}
+
+/// The script at a label of `asmdata`; with an index, an entry of a table of
+/// scripts there.
+/// The bytes at a label of the assembled data: `label!(gText_X)`.
+#[macro_export]
+macro_rules! label {
+    ($name:ident) => {{
+        // SAFETY: the labels are constants that point into `asmdata`'s statics.
+        #[allow(unused_unsafe)]
+        let label = unsafe { $crate::global::Rom::<u8>::new($crate::asmdata::$name) };
+        label
+    }};
+}
+
+#[macro_export]
+macro_rules! script {
+    ($label:ident) => {{
+        #[allow(unused_unsafe)]
+        // SAFETY: a label in the game's script data.
+        let s: $crate::global::Script =
+            unsafe { $crate::global::Rom::new($crate::asmdata::$label.cast()) };
+        s
+    }};
+    ($table:ident [$i:expr]) => {{
+        let i = $i;
+        #[allow(unused_unsafe)]
+        // SAFETY: a table of script addresses in the game's script data.
+        let s: $crate::global::Script = unsafe {
+            $crate::global::Rom::<$crate::global::Script>::new($crate::asmdata::$table.cast())
+                .at(i)
+                .get()
+        };
+        s
+    }};
+}
+
+/// A struct's pointer to another struct (or a table of them) that the game
+/// sets up while it runs. Null means "none yet".
+///
+/// Reaching the struct is safe, as with [`Slot`]; `unsafe` is where the
+/// pointer is made.
+#[repr(transparent)]
+pub struct Loan<'a, T>(*mut T, core::marker::PhantomData<&'a Global<T>>);
+
+/// A [`Loan`] of what is there for good: a global, or a struct on the heap.
+///
+/// A function that takes a `Loan<'_, T>` can't keep it, which the compiler
+/// checks, so it can be given a local ([`Loan::of`]). One that stores the
+/// pointer has to take a `Link<T>`.
+pub type Link<T> = Loan<'static, T>;
+
+impl<'a, T> Clone for Loan<'a, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<'a, T> Copy for Loan<'a, T> {}
+impl<'a, T> PartialEq for Loan<'a, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+// SAFETY: as for `Global`.
+unsafe impl<'a, T> Sync for Loan<'a, T> {}
+// SAFETY: null is a `Link`.
+unsafe impl<'a, T> crate::c::Zeroed for Loan<'a, T> {}
+
+#[allow(dead_code)]
+impl<'a, T> Loan<'a, T> {
+    /// The same data seen as another type of the same bytes.
+    pub const fn cast<U: Copy>(self) -> Loan<'a, U> {
+        Loan(self.0.cast(), core::marker::PhantomData)
+    }
+    /// As on a pointer. Defined here so that `p.wrapping_add(1)` can't mean
+    /// the integer method of what `p` derefs to.
+    #[inline(always)]
+    pub fn wrapping_add(self, n: usize) -> Self {
+        Self(self.0.wrapping_add(n), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn add(self, n: usize) -> Self {
+        Self(self.0.wrapping_add(n), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn sub(self, n: usize) -> Self {
+        Self(self.0.wrapping_sub(n), core::marker::PhantomData)
+    }
+    /// What it points at. The pointer needs no alignment beyond the type's.
+    #[inline(always)]
+    pub fn read(self) -> T
+    where
+        T: Copy + 'static,
+    {
+        self.r().get()
+    }
+    #[inline(always)]
+    pub fn write(self, value: T)
+    where
+        T: Copy + 'static,
+    {
+        self.r().set(value);
+    }
+    /// C's `memset`, `n` items long.
+    #[inline(always)]
+    pub fn write_bytes(self, value: u8, n: usize)
+    where
+        T: crate::c::AnyBits,
+    {
+        // SAFETY: the promise of `new`; any byte makes a valid `T`.
+        unsafe { self.0.write_bytes(value, n) }
+    }
+    pub const NULL: Self = Self(core::ptr::null_mut(), core::marker::PhantomData);
+
+    /// # Safety
+    ///
+    /// As for [`cell`].
+    pub const unsafe fn new(p: *mut T) -> Self {
+        Self(p, core::marker::PhantomData)
+    }
+    /// A local, for as long as it is borrowed: `f(Loan::of(&mut x))`.
+    #[inline(always)]
+    pub const fn of(value: &'a mut T) -> Self {
+        Self(value, core::marker::PhantomData)
+    }
+    /// A local array, from its first item on. Going past its end isn't
+    /// checked, see [`Loan::at`].
+    #[inline(always)]
+    pub fn items<A: crate::c::Items<T> + ?Sized>(array: &'a mut A) -> Self {
+        Self(array.first_item(), core::marker::PhantomData)
+    }
+    pub const fn to(cell: &'a Global<T>) -> Self {
+        Self(cell.as_ptr(), core::marker::PhantomData)
+    }
+    #[inline(always)]
+    pub fn is_null(self) -> bool {
+        self.0.is_null()
+    }
+    #[inline(always)]
+    pub const fn ptr(self) -> *mut T {
+        self.0
+    }
+    /// `size` bytes from the heap, cleared; null if there is no room (or
+    /// `size` is too small for a `T`). See [`Slot::alloc`].
+    pub fn alloc_zeroed(size: u32) -> Self
+    where
+        T: crate::c::Zeroed,
+    {
+        if size as usize >= size_of::<T>() {
+            Self(
+                crate::malloc::AllocZeroed(size).cast(),
+                core::marker::PhantomData,
+            )
+        } else {
+            Self::NULL
+        }
+    }
+    /// The `i`th of the structs. Like a [`CArray`](crate::c::CArray) index
+    /// it is not checked.
+    #[inline(always)]
+    pub fn at<I: crate::c::CIndex>(self, i: I) -> Self {
+        Self(
+            self.0.wrapping_offset(i.offset()),
+            core::marker::PhantomData,
+        )
+    }
+    /// The struct; for null, a page of zeros.
+    #[inline(always)]
+    pub fn r(self) -> &'a Global<T>
+    where
+        T: 'static,
+    {
+        // SAFETY: the promise of `new`.
+        cell(self.0)
+    }
+}
+
+/// Whether two cells are the same one.
+#[inline(always)]
+#[allow(dead_code)]
+pub fn same<T>(a: &Global<T>, b: &Global<T>) -> bool {
+    core::ptr::eq(a, b)
+}
+
+/// Structs whose `&self` / `&mut self` methods are bitfield accessors.
+///
+/// # Safety
+///
+/// No method of the type may reach a [`Global`]: `gl!` calls them with a
+/// reference into one.
+pub unsafe trait BitFields {}
+
+/// # Safety
+///
+/// `p` must be valid, with no reference into it while the result lives.
+#[doc(hidden)]
+#[inline(always)]
+pub unsafe fn bits<'a, T: BitFields>(p: *mut T) -> &'a mut T {
+    // SAFETY: the caller's.
+    unsafe { &mut *p }
+}
+
+/// # Safety
+///
+/// `f` must return the address of a part of the value it is given.
+#[doc(hidden)]
+#[inline(always)]
+#[allow(dead_code)]
+pub unsafe fn project<T, U>(g: &Global<T>, f: impl FnOnce(*mut T) -> *mut U) -> &Global<U> {
+    // SAFETY: part of a live `Global<T>`; `Global<U>` has U's layout.
+    unsafe { &*f(g.as_ptr()).cast::<Global<U>>() }
 }
 
 /// A place in a [`Global`] formed only when written; see `gl!`.
@@ -195,7 +1010,7 @@ impl<T, F: FnOnce() -> *mut T> Place<T, F> {
     /// `f` must return a valid, aligned pointer to a `T` that no reference
     /// points into when it is called.
     #[inline(always)]
-    pub unsafe fn new(f: F) -> Self {
+    pub fn new(f: F) -> Self {
         Self(f, core::marker::PhantomData)
     }
 
@@ -248,6 +1063,12 @@ mod tests {
         assert_eq!(gl!(OUTER.inner[i].a[1]), 0x35);
         assert_eq!(gl!(OUTER.inner[0].b), 0x35);
         assert_eq!(gl!(OUTER.inner[1].b), 0xff_u8.wrapping_add(0));
+        let one = |n: usize| n - 1;
+        gl!(OUTER.inner[one(3)].a[one(1)] = 9);
+        assert_eq!(gl!(OUTER.inner[i].a[0]), 9);
+        let cell = gl!(&OUTER.inner[one(3)]);
+        gl!(cell.b = 4);
+        assert_eq!(gl!((gl!(&OUTER.inner[2])).b), 4);
         let p = gl!(&raw OUTER.inner[i].a[1]);
         fn f() {}
         static FNS: Global<[Option<fn()>; 2]> = Global::new([None; 2]);
@@ -261,4 +1082,32 @@ mod tests {
                 + 2
         );
     }
+}
+
+/// What a null pointer to a struct stands for: a page of zeros.
+#[inline(always)]
+pub fn nothing<T: 'static>() -> Ref<T> {
+    Link::<T>::NULL.r()
+}
+
+/// A global seen as another type of the same size, whose bytes are plain data.
+macro_rules! seen_as {
+    ($($(#[$doc:meta])* $name:ident: $g:path => $t:ty;)*) => { $(
+        $(#[$doc])*
+        #[inline(always)]
+        pub fn $name() -> Ref<$t> {
+            const fn check<A, B: crate::c::AnyBits>(_: &Global<A>) {
+                assert!(size_of::<A>() == size_of::<B>() && align_of::<A>() >= align_of::<B>());
+            }
+            const { check::<_, $t>(&$g) };
+            // SAFETY: a global of that size and alignment, and any bytes are
+            // a value of the type.
+            unsafe { &*$g.as_ptr().cast() }
+        }
+    )* };
+}
+seen_as! {
+    scanline_buffers: crate::scanline_effect::gScanlineEffectRegBuffers => crate::c::CArray<crate::c::CArray<u16, 960>, 2>;
+    decompression_buffer: crate::decompress::gDecompressionBuffer => crate::c::CArray<u8, 0x4000>;
+    oam_matrices: crate::sprite::gOamMatrices => crate::c::CArray<crate::types::OamMatrix, 32>;
 }

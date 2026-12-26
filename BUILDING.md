@@ -1,4 +1,4 @@
-# Building PokeRustboro
+# Building Rustboro
 
 Setup and build instructions for every system are in the README:
 [Quick start](README.md#quick-start) and [Detailed setup](README.md#detailed-setup).

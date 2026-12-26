@@ -9,9 +9,12 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MenuAction {
-    pub text: *mut u8,
+    pub text: crate::global::Link<u8>,
     pub func: MenuAction_func,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MenuAction {}
 
 unsafe impl Sync for MenuAction {}
 
@@ -19,9 +22,12 @@ unsafe impl Sync for MenuAction {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union MenuAction_func {
-    pub void_u8: Option<unsafe fn(u8)>,
-    pub u8_void: Option<unsafe fn() -> u8>,
+    pub void_u8: Option<fn(u8)>,
+    pub u8_void: Option<fn() -> u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MenuAction_func {}
 
 unsafe impl Sync for MenuAction_func {}
 

@@ -21,6 +21,9 @@ pub struct SiiRtcInfo {
     pub alarmMinute: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SiiRtcInfo {}
+
 unsafe impl Sync for SiiRtcInfo {}
 
 #[cfg(target_arch = "arm")]

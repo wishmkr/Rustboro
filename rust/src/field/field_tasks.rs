@@ -18,6 +18,8 @@
 use crate::agb_main::gMain;
 use crate::bike::GetPlayerSpeed;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 use crate::clock::DoTimeBasedEvents;
 #[allow(unused_imports)]
@@ -31,7 +33,6 @@ use crate::fieldmap::{
     gMapHeader,
 };
 use crate::item::CheckBagHasItem;
-use crate::load_save::gSaveBlock1Ptr;
 use crate::metatile_behavior::{
     MetatileBehavior_IsAshGrass, MetatileBehavior_IsCrackedFloor,
     MetatileBehavior_IsCrackedFloorHole, MetatileBehavior_IsCrackedIce,
@@ -51,23 +52,21 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 // The C's names for task and sprite data slots.
 const tCallbackId: usize = 0;
@@ -81,6 +80,9 @@ pub struct PacifidlogMetatileOffsets {
     pub y: i8,
     pub metatileId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PacifidlogMetatileOffsets {}
 
 unsafe impl Sync for PacifidlogMetatileOffsets {}
 
@@ -114,16 +116,16 @@ static sHalfSubmergedBridgeMetatileOffsets: Table<CArray<PacifidlogMetatileOffse
     Table((&raw const crate::data::field_tasks::sHalfSubmergedBridgeMetatileOffsets).cast());
 static sMuddySlopeMetatiles: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::field_tasks::sMuddySlopeMetatiles).cast());
-static sPerStepCallbacks: Table<CArray<Option<unsafe fn(u8)>, 8>> =
+static sPerStepCallbacks: Table<CArray<Option<fn(u8)>, 8>> =
     Table((&raw const crate::data::field_tasks::sPerStepCallbacks).cast());
 static sSootopolisGymIceRowVars: Table<CArray<u16, 26>> =
     Table((&raw const crate::data::field_tasks::sSootopolisGymIceRowVars).cast());
 
-pub(crate) unsafe fn Task_RunPerStepCallback(taskId: u8) {
+pub(crate) fn Task_RunPerStepCallback(taskId: u8) {
     let idx: i32 = task_get(taskId, tCallbackId) as i32;
-    sPerStepCallbacks[idx].unwrap_unchecked()(taskId);
+    sPerStepCallbacks[idx].unwrap_or_else(|| crate::c::missing())(taskId);
 }
-unsafe fn RunTimeBasedEvents(data: *mut i16) {
+fn RunTimeBasedEvents(mut data: crate::global::Loan<'_, i16>) {
     match *data {
         0 => {
             if crate::gl!(gMain.vblankCounter1) & TIME_UPDATE_INTERVAL != 0 {
@@ -137,14 +139,15 @@ unsafe fn RunTimeBasedEvents(data: *mut i16) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_RunTimeBasedEvents(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_RunTimeBasedEvents(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if ArePlayerFieldControlsLocked() == 0 {
         RunTimeBasedEvents(data);
-        UpdateAmbientCry(data.at(1), data.at(2) as *mut u16);
+        UpdateAmbientCry(data.at(1), data.at(2).cast());
     }
 }
-pub unsafe fn SetUpFieldTasks() {
+pub fn SetUpFieldTasks() {
     if FuncIsActiveTask(Some(Task_RunPerStepCallback)) == 0 {
         let taskId: u8 = CreateTask(Some(Task_RunPerStepCallback), 80);
         task_set(taskId, tCallbackId, STEP_CB_DUMMY);
@@ -156,10 +159,11 @@ pub unsafe fn SetUpFieldTasks() {
         CreateTask(Some(Task_RunTimeBasedEvents), 80);
     }
 }
-pub unsafe fn ActivatePerStepCallback(callbackId: u8) {
+pub fn ActivatePerStepCallback(callbackId: u8) {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_RunPerStepCallback));
     if taskId != TASK_NONE {
-        let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+        let mut data: crate::global::Loan<'_, i16> =
+            crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
         for i in 0..(NUM_TASK_DATA as i32) {
             *data.at(i) = 0;
         }
@@ -170,24 +174,24 @@ pub unsafe fn ActivatePerStepCallback(callbackId: u8) {
         }
     }
 }
-pub unsafe fn ResetFieldTasksArgs() {
-    let mut data: *mut i16 = null_mut();
+pub fn ResetFieldTasksArgs() {
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
     let mut taskId: u8 = FindTaskIdByFunc(Some(Task_RunPerStepCallback));
     if taskId != TASK_NONE {
-        data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+        data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     }
     taskId = FindTaskIdByFunc(Some(Task_RunTimeBasedEvents));
     if taskId != TASK_NONE {
-        data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+        data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
         *data.at(1) = 0;
         *data.at(2) = 0;
     }
 }
 pub(crate) fn DummyPerStepCallback(taskId: u8) {}
 fn GetPacifidlogBridgeMetatileOffsets(
-    offsets: *mut PacifidlogMetatileOffsets,
+    offsets: crate::global::Link<PacifidlogMetatileOffsets>,
     metatileBehavior: u16,
-) -> *mut PacifidlogMetatileOffsets {
+) -> crate::global::Link<PacifidlogMetatileOffsets> {
     if MetatileBehavior_IsPacifidlogVerticalLogTop(metatileBehavior as u8) != 0 {
         return offsets;
     } else if MetatileBehavior_IsPacifidlogVerticalLogBottom(metatileBehavior as u8) != 0 {
@@ -197,15 +201,15 @@ fn GetPacifidlogBridgeMetatileOffsets(
     } else if MetatileBehavior_IsPacifidlogHorizontalLogRight(metatileBehavior as u8) != 0 {
         return offsets.at(6);
     } else {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-unsafe fn TrySetPacifidlogBridgeMetatiles(
-    mut offsets: *mut PacifidlogMetatileOffsets,
+fn TrySetPacifidlogBridgeMetatiles(
+    mut offsets: crate::global::Link<PacifidlogMetatileOffsets>,
     x: i16,
     y: i16,
     redrawMap: u32,
@@ -239,31 +243,31 @@ unsafe fn TrySetPacifidlogBridgeMetatiles(
         }
     }
 }
-unsafe fn TrySetLogBridgeHalfSubmerged(x: i16, y: i16, redrawMap: u32) {
+fn TrySetLogBridgeHalfSubmerged(x: i16, y: i16, redrawMap: u32) {
     TrySetPacifidlogBridgeMetatiles(
-        sHalfSubmergedBridgeMetatileOffsets.as_ptr().cast_mut(),
+        crate::global::Link::first(&sHalfSubmergedBridgeMetatileOffsets),
         x,
         y,
         redrawMap,
     );
 }
-unsafe fn TrySetLogBridgeFullySubmerged(x: i16, y: i16, redrawMap: u32) {
+fn TrySetLogBridgeFullySubmerged(x: i16, y: i16, redrawMap: u32) {
     TrySetPacifidlogBridgeMetatiles(
-        sFullySubmergedBridgeMetatileOffsets.as_ptr().cast_mut(),
+        crate::global::Link::first(&sFullySubmergedBridgeMetatileOffsets),
         x,
         y,
         redrawMap,
     );
 }
-unsafe fn TrySetLogBridgeFloating(x: i16, y: i16, redrawMap: u32) {
+fn TrySetLogBridgeFloating(x: i16, y: i16, redrawMap: u32) {
     TrySetPacifidlogBridgeMetatiles(
-        sFloatingBridgeMetatileOffsets.as_ptr().cast_mut(),
+        crate::global::Link::first(&sFloatingBridgeMetatileOffsets),
         x,
         y,
         redrawMap,
     );
 }
-unsafe fn ShouldRaisePacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) -> u32 {
+fn ShouldRaisePacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) -> u32 {
     let oldBehavior: u16 = MapGridGetMetatileBehaviorAt(oldX as i32, oldY as i32) as u16;
     if MetatileBehavior_IsPacifidlogVerticalLogTop(oldBehavior as u8) != 0 {
         if newY > oldY {
@@ -283,7 +287,7 @@ unsafe fn ShouldRaisePacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) 
     }
     TRUE as u32
 }
-unsafe fn ShouldSinkPacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) -> u32 {
+fn ShouldSinkPacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) -> u32 {
     let newBehavior: u16 = MapGridGetMetatileBehaviorAt(newX as i32, newY as i32) as u16;
     if MetatileBehavior_IsPacifidlogVerticalLogTop(newBehavior as u8) != 0 {
         if newY < oldY {
@@ -303,12 +307,15 @@ unsafe fn ShouldSinkPacifidlogLogs(newX: i16, newY: i16, oldX: i16, oldY: i16) -
     }
     TRUE as u32
 }
-pub(crate) unsafe fn PacifidlogBridgePerStepCallback(taskId: u8) {
-    let mut data: *mut i16 = null_mut();
+pub(crate) fn PacifidlogBridgePerStepCallback(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     match *data.at(1) {
         0 => {
             *data.at(2) = x;
@@ -359,7 +366,7 @@ pub(crate) unsafe fn PacifidlogBridgePerStepCallback(taskId: u8) {
         _ => {}
     }
 }
-unsafe fn TryLowerFortreeBridge(x: i16, y: i16) {
+fn TryLowerFortreeBridge(x: i16, y: i16) {
     let elevation: u8 = PlayerGetElevation();
     if elevation as i32 & 1 == 0 {
         match MapGridGetMetatileIdAt(x as i32, y as i32) {
@@ -381,7 +388,7 @@ unsafe fn TryLowerFortreeBridge(x: i16, y: i16) {
         }
     }
 }
-unsafe fn TryRaiseFortreeBridge(x: i16, y: i16) {
+fn TryRaiseFortreeBridge(x: i16, y: i16) {
     let elevation: u8 = PlayerGetElevation();
     if elevation as i32 & 1 == 0 {
         match MapGridGetMetatileIdAt(x as i32, y as i32) {
@@ -403,7 +410,7 @@ unsafe fn TryRaiseFortreeBridge(x: i16, y: i16) {
         }
     }
 }
-pub(crate) unsafe fn FortreeBridgePerStepCallback(taskId: u8) {
+pub(crate) fn FortreeBridgePerStepCallback(taskId: u8) {
     let mut isFortreeBridgeCur: u8 = 0;
     let mut isFortreeBridgePrev: u8 = 0;
     let mut elevation: u8 = 0;
@@ -412,8 +419,12 @@ pub(crate) unsafe fn FortreeBridgePerStepCallback(taskId: u8) {
     let mut y: i16 = 0;
     let mut prevX: i16 = 0;
     let mut prevY: i16 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     'l1: {
         let sw1: i16 = *data.at(1);
         let matched = sw1 == 0 || sw1 == 1 || sw1 == 2;
@@ -518,12 +529,12 @@ fn CoordInIcePuzzleRegion(x: i16, y: i16) -> u32 {
         0
     }
 }
-unsafe fn MarkIcePuzzleCoordVisited(x: i16, y: i16) {
+fn MarkIcePuzzleCoordVisited(x: i16, y: i16) {
     if CoordInIcePuzzleRegion(x, y) != 0 {
         *GetVarPointer(sSootopolisGymIceRowVars[y]) |= shl_i32(1, x as u32 - ICE_PUZZLE_L) as u16;
     }
 }
-unsafe fn IsIcePuzzleCoordVisited(x: i16, y: i16) -> u32 {
+fn IsIcePuzzleCoordVisited(x: i16, y: i16) -> u32 {
     if CoordInIcePuzzleRegion(x, y) == 0 {
         return FALSE as u32;
     }
@@ -543,9 +554,9 @@ unsafe fn IsIcePuzzleCoordVisited(x: i16, y: i16) -> u32 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetSootopolisGymCrackedIceMetatiles() {
-    let width: i32 = (*crate::gl!(gMapHeader.mapLayout)).width;
-    let height: i32 = (*crate::gl!(gMapHeader.mapLayout)).height;
+pub fn SetSootopolisGymCrackedIceMetatiles() {
+    let width: i32 = crate::gl!((crate::gl!(gMapHeader.mapLayout).r()).width);
+    let height: i32 = crate::gl!((crate::gl!(gMapHeader.mapLayout).r()).height);
     for x in 0..width {
         for y in 0..height {
             if IsIcePuzzleCoordVisited(x as i16, y as i16) == TRUE as u32 {
@@ -558,21 +569,28 @@ pub unsafe fn SetSootopolisGymCrackedIceMetatiles() {
         }
     }
 }
-pub(crate) unsafe fn SootopolisGymIcePerStepCallback(taskId: u8) {
+pub(crate) fn SootopolisGymIcePerStepCallback(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut tileBehavior: u16 = 0;
-    let mut iceStepCount: *mut u16 = null_mut();
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut iceStepCount: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data.at(1) {
         0 => {
-            PlayerGetDestCoords(&raw mut x, &raw mut y);
+            PlayerGetDestCoords(
+                crate::global::Loan::of(&mut x),
+                crate::global::Loan::of(&mut y),
+            );
             *data.at(2) = x;
             *data.at(3) = y;
             *data.at(1) = 1;
         }
         1 => {
-            PlayerGetDestCoords(&raw mut x, &raw mut y);
+            PlayerGetDestCoords(
+                crate::global::Loan::of(&mut x),
+                crate::global::Loan::of(&mut y),
+            );
             if x == *data.at(2) && y == *data.at(3) {
                 return;
             }
@@ -622,12 +640,16 @@ pub(crate) unsafe fn SootopolisGymIcePerStepCallback(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn AshGrassPerStepCallback(taskId: u8) {
+pub(crate) fn AshGrassPerStepCallback(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    let mut ashGatherCount: *mut u16 = null_mut();
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    let mut ashGatherCount: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     if x == *data.at(1) && y == *data.at(2) {
         return;
     }
@@ -647,7 +669,7 @@ pub(crate) unsafe fn AshGrassPerStepCallback(taskId: u8) {
         }
     }
 }
-unsafe fn SetCrackedFloorHoleMetatile(x: i16, y: i16) {
+fn SetCrackedFloorHoleMetatile(x: i16, y: i16) {
     let metatileId: u16 =
         (if MapGridGetMetatileIdAt(x as i32, y as i32) == METATILE_Cave_CrackedFloor {
             METATILE_Cave_CrackedFloor_Hole
@@ -657,11 +679,15 @@ unsafe fn SetCrackedFloorHoleMetatile(x: i16, y: i16) {
     MapGridSetMetatileIdAt(x as i32, y as i32, metatileId);
     CurrentMapDrawMetatileAt(x as i32, y as i32);
 }
-pub(crate) unsafe fn CrackedFloorPerStepCallback(taskId: u8) {
+pub(crate) fn CrackedFloorPerStepCallback(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let behavior: u16 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16;
     if *data.at(4) != 0
         && ({
@@ -702,7 +728,7 @@ pub(crate) unsafe fn CrackedFloorPerStepCallback(taskId: u8) {
         }
     }
 }
-unsafe fn SetMuddySlopeMetatile(data: *mut i16, x: i16, y: i16) {
+fn SetMuddySlopeMetatile(mut data: crate::global::Loan<'_, i16>, x: i16, y: i16) {
     let mut metatileId: u16 = 0;
     if ({
         *data -= 1;
@@ -717,16 +743,20 @@ unsafe fn SetMuddySlopeMetatile(data: *mut i16, x: i16, y: i16) {
     CurrentMapDrawMetatileAt(x as i32, y as i32);
     MapGridSetMetatileIdAt(x as i32, y as i32, METATILE_General_MuddySlope_Frame0);
 }
-pub(crate) unsafe fn Task_MuddySlope(taskId: u8) {
+pub(crate) fn Task_MuddySlope(taskId: u8) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     let mut cameraOffsetX: i16 = 0;
     let mut cameraOffsetY: i16 = 0;
     let mut i: i32 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
-    let mapId: u16 = ((*crate::gl!(gSaveBlock1Ptr)).location.mapGroup as u16) << 8
-        | (*crate::gl!(gSaveBlock1Ptr)).location.mapNum as u16;
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
+    let mapId: u16 = (crate::gl!((crate::save_blocks::save1()).location.mapGroup) as u16) << 8
+        | crate::gl!((crate::save_blocks::save1()).location.mapNum) as u16;
     'l1: {
         match *data.at(1) {
             0 => {
@@ -764,7 +794,7 @@ pub(crate) unsafe fn Task_MuddySlope(taskId: u8) {
             _ => {}
         }
     }
-    if (*gCamera.as_ptr()).active() != 0 && mapId as i32 != *data as i32 {
+    if crate::gl!(gCamera.active()) != 0 && mapId as i32 != *data as i32 {
         *data = mapId as i16;
         cameraOffsetX = crate::gl!(gCamera.x) as i16;
         cameraOffsetY = crate::gl!(gCamera.y) as i16;

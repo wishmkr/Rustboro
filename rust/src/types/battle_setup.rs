@@ -14,6 +14,9 @@ pub struct RematchTrainer {
     pub mapNum: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RematchTrainer {}
+
 unsafe impl Sync for RematchTrainer {}
 
 #[cfg(target_arch = "arm")]

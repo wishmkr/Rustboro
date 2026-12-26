@@ -19,6 +19,8 @@ use crate::agb_flash::{
 };
 use crate::agb_main::gSoftResetDisabled;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -39,8 +41,6 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sSaveSlotLayout
 
@@ -51,6 +51,9 @@ pub struct sSaveSlotLayout_0_t {
     pub offset: u16,
     pub size: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sSaveSlotLayout_0_t {}
 
 unsafe impl Sync for sSaveSlotLayout_0_t {}
 
@@ -78,8 +81,7 @@ pub static gDamagedSaveSectors: crate::global::Global<u32> = crate::global::Glob
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gSaveCounter: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gReadWriteSector: crate::global::Global<*mut SaveSector> =
-    crate::global::Global::new(null_mut());
+pub static gReadWriteSector: crate::global::Slot<SaveSector> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gIncrementalSectorId: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -89,11 +91,11 @@ pub static gSaveUnusedVar: crate::global::Global<u16> = crate::global::Global::n
 pub static gSaveFileStatus: crate::global::Global<u16> = crate::global::Global::new(0);
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gGameContinueCallback: crate::global::Global<Option<unsafe fn()>> =
+pub static gGameContinueCallback: crate::global::Global<Option<fn()>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRamSaveSectorLocations: crate::global::Global<CArray<SaveSectorLocation, 14>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gSaveUnusedVar2: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -101,15 +103,19 @@ pub static gSaveAttemptStatus: crate::global::Global<u16> = crate::global::Globa
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gSaveDataBuffer: crate::global::Global<SaveSector> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnusedVar: crate::global::Global<u8> = crate::global::Global::new(0);
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearSaveData() {
+pub fn ClearSaveData() {
     for i in 0..16u16 {
-        (*EraseFlashSector.as_ptr()).unwrap_unchecked()(i);
-        (*EraseFlashSector.as_ptr()).unwrap_unchecked()(i + 16);
+        EraseFlashSector
+            .get()
+            .unwrap_or_else(|| crate::c::missing())(i);
+        EraseFlashSector
+            .get()
+            .unwrap_or_else(|| crate::c::missing())(i + 16);
     }
 }
 #[unsafe(no_mangle)]
@@ -140,11 +146,14 @@ fn SetDamagedSectorBits(op: u8, sectorId: u8) -> u32 {
     }
     retVal
 }
-unsafe fn WriteSaveSectorOrSlot(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn WriteSaveSectorOrSlot(
+    sectorId: u16,
+    locations: &crate::global::Global<SaveSectorLocation>,
+) -> u8 {
     let mut status: u32 = 0;
-    crate::gl!(gReadWriteSector = crate::gl!(&raw gSaveDataBuffer));
+    gReadWriteSector.point_at(crate::gl!(&gSaveDataBuffer));
     if sectorId != FULL_SAVE_SLOT {
-        status = HandleWriteSector(sectorId, locations) as u32;
+        status = HandleWriteSector(sectorId, crate::global::Loan::to(locations)) as u32;
     } else {
         gLastKnownGoodSector.set(gLastWrittenSector.get());
         gLastSaveCounter.set(gSaveCounter.get());
@@ -153,7 +162,7 @@ unsafe fn WriteSaveSectorOrSlot(sectorId: u16, locations: *mut SaveSectorLocatio
         gSaveCounter.set(gSaveCounter.get() + 1);
         status = SAVE_STATUS_OK as u32;
         for i in 0..NUM_SECTORS_PER_SLOT {
-            HandleWriteSector(i, locations);
+            HandleWriteSector(i, crate::global::Loan::to(locations));
         }
         if gDamagedSaveSectors.get() != 0 {
             status = SAVE_STATUS_ERROR as u32;
@@ -163,47 +172,51 @@ unsafe fn WriteSaveSectorOrSlot(sectorId: u16, locations: *mut SaveSectorLocatio
     }
     status as u8
 }
-unsafe fn HandleWriteSector(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
-    let mut data: *mut u8 = null_mut();
+fn HandleWriteSector(sectorId: u16, locations: crate::global::Loan<'_, SaveSectorLocation>) -> u8 {
+    let mut data: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut size: u16 = 0;
     let mut sector: u16 = sectorId + gLastWrittenSector.get();
     sector = (sector as i32 % 14) as u16;
     sector += NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
-    data = (*locations.at(sectorId)).data as *mut u8;
+    data = (*locations.at(sectorId)).data;
     size = (*locations.at(sectorId)).size;
     let mut i: u16 = 0;
     while i < SECTOR_SIZE as u16 {
-        *(crate::gl!(gReadWriteSector) as *mut u8).at(i) = 0;
+        *gReadWriteSector.link().cast::<u8>().at(i) = 0;
         i += 1;
     }
-    (*crate::gl!(gReadWriteSector)).id = sectorId;
-    (*crate::gl!(gReadWriteSector)).signature = SECTOR_SIGNATURE;
-    (*crate::gl!(gReadWriteSector)).counter = gSaveCounter.get();
+    crate::gl!((gReadWriteSector.r()).id = sectorId);
+    crate::gl!((gReadWriteSector.r()).signature = SECTOR_SIGNATURE);
+    crate::gl!((gReadWriteSector.r()).counter = gSaveCounter.get());
     for i in 0..size {
-        (*crate::gl!(gReadWriteSector)).data[i] = *data.at(i);
+        crate::gl!((gReadWriteSector.r()).data[i] = *data.at(i));
     }
-    (*crate::gl!(gReadWriteSector)).checksum = CalculateChecksum(data as *mut c_void, size);
+    crate::gl!((gReadWriteSector.r()).checksum = CalculateChecksum(data.cast(), size));
     TryWriteSector(
         sector as u8,
-        (*crate::gl!(gReadWriteSector)).data.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(gReadWriteSector.r()).data[0])),
     )
 }
-unsafe fn HandleWriteSectorNBytes(sectorId: u8, data: *mut u8, size: u16) -> u8 {
-    let sector: *mut SaveSector = crate::gl!(&raw gSaveDataBuffer);
+fn HandleWriteSectorNBytes(sectorId: u8, data: crate::global::Loan<'_, u8>, size: u16) -> u8 {
+    let mut sector: crate::global::Loan<'_, SaveSector> =
+        crate::global::Loan::to(crate::gl!(&gSaveDataBuffer));
     let mut i: u16 = 0;
     while i < SECTOR_SIZE as u16 {
-        *(sector as *mut u8).at(i) = 0;
+        *sector.cast::<u8>().at(i) = 0;
         i += 1;
     }
     (*sector).signature = SECTOR_SIGNATURE;
     for i in 0..size {
         (*sector).data[i] = *data.at(i);
     }
-    (*sector).id = CalculateChecksum(data as *mut c_void, size);
-    TryWriteSector(sectorId, (*sector).data.as_mut_ptr())
+    (*sector).id = CalculateChecksum(data.cast(), size);
+    TryWriteSector(
+        sectorId,
+        crate::global::Loan::to(crate::gl!(&(sector.r()).data[0])),
+    )
 }
-unsafe fn TryWriteSector(sector: u8, data: *mut u8) -> u8 {
-    if ProgramFlashSectorAndVerify(sector as u16, data) != 0 {
+fn TryWriteSector(sector: u8, data: crate::global::Loan<'_, u8>) -> u8 {
+    if ProgramFlashSectorAndVerify(sector as u16, data.ptr()) != 0 {
         SetDamagedSectorBits(ENABLE, sector);
         return SAVE_STATUS_ERROR;
     } else {
@@ -215,8 +228,8 @@ unsafe fn TryWriteSector(sector: u8, data: *mut u8) -> u8 {
         0
     }
 }
-unsafe fn RestoreSaveBackupVarsAndIncrement(locations: *mut SaveSectorLocation) -> u32 {
-    crate::gl!(gReadWriteSector = crate::gl!(&raw gSaveDataBuffer));
+fn RestoreSaveBackupVarsAndIncrement(locations: &crate::global::Global<SaveSectorLocation>) -> u32 {
+    gReadWriteSector.point_at(crate::gl!(&gSaveDataBuffer));
     gLastKnownGoodSector.set(gLastWrittenSector.get());
     gLastSaveCounter.set(gSaveCounter.get());
     gLastWrittenSector.set(gLastWrittenSector.get() + 1);
@@ -226,19 +239,25 @@ unsafe fn RestoreSaveBackupVarsAndIncrement(locations: *mut SaveSectorLocation) 
     gDamagedSaveSectors.set(0);
     0
 }
-unsafe fn RestoreSaveBackupVars(locations: *mut SaveSectorLocation) -> u32 {
-    crate::gl!(gReadWriteSector = crate::gl!(&raw gSaveDataBuffer));
+fn RestoreSaveBackupVars(locations: &crate::global::Global<SaveSectorLocation>) -> u32 {
+    gReadWriteSector.point_at(crate::gl!(&gSaveDataBuffer));
     gLastKnownGoodSector.set(gLastWrittenSector.get());
     gLastSaveCounter.set(gSaveCounter.get());
     gIncrementalSectorId.set(0);
     gDamagedSaveSectors.set(0);
     0
 }
-unsafe fn HandleWriteIncrementalSector(numSectors: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn HandleWriteIncrementalSector(
+    numSectors: u16,
+    locations: &crate::global::Global<SaveSectorLocation>,
+) -> u8 {
     let mut status: u8 = 0;
     if (gIncrementalSectorId.get() as i32) < numSectors as i32 - 1 {
         status = SAVE_STATUS_OK;
-        HandleWriteSector(gIncrementalSectorId.get(), locations);
+        HandleWriteSector(
+            gIncrementalSectorId.get(),
+            crate::global::Loan::to(locations),
+        );
         gIncrementalSectorId.set(gIncrementalSectorId.get() + 1);
         if gDamagedSaveSectors.get() != 0 {
             status = SAVE_STATUS_ERROR;
@@ -250,9 +269,12 @@ unsafe fn HandleWriteIncrementalSector(numSectors: u16, locations: *mut SaveSect
     }
     status
 }
-unsafe fn HandleReplaceSectorAndVerify(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn HandleReplaceSectorAndVerify(
+    sectorId: u16,
+    locations: &crate::global::Global<SaveSectorLocation>,
+) -> u8 {
     let mut status: u8 = SAVE_STATUS_OK;
-    HandleReplaceSector(sectorId - 1, locations);
+    HandleReplaceSector(sectorId - 1, crate::global::Loan::to(locations));
     if gDamagedSaveSectors.get() != 0 {
         status = SAVE_STATUS_ERROR;
         gLastWrittenSector.set(gLastKnownGoodSector.get());
@@ -260,32 +282,39 @@ unsafe fn HandleReplaceSectorAndVerify(sectorId: u16, locations: *mut SaveSector
     }
     status
 }
-unsafe fn HandleReplaceSector(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
-    let mut data: *mut u8 = null_mut();
+fn HandleReplaceSector(
+    sectorId: u16,
+    locations: crate::global::Loan<'_, SaveSectorLocation>,
+) -> u8 {
+    let mut data: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut size: u16 = 0;
     let mut sector: u16 = sectorId + gLastWrittenSector.get();
     sector = (sector as i32 % 14) as u16;
     sector += NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
-    data = (*locations.at(sectorId)).data as *mut u8;
+    data = (*locations.at(sectorId)).data;
     size = (*locations.at(sectorId)).size;
     for i in 0..(SECTOR_SIZE as u16) {
-        *(crate::gl!(gReadWriteSector) as *mut u8).at(i) = 0;
+        *gReadWriteSector.link().cast::<u8>().at(i) = 0;
     }
-    (*crate::gl!(gReadWriteSector)).id = sectorId;
-    (*crate::gl!(gReadWriteSector)).signature = SECTOR_SIGNATURE;
-    (*crate::gl!(gReadWriteSector)).counter = gSaveCounter.get();
+    crate::gl!((gReadWriteSector.r()).id = sectorId);
+    crate::gl!((gReadWriteSector.r()).signature = SECTOR_SIGNATURE);
+    crate::gl!((gReadWriteSector.r()).counter = gSaveCounter.get());
     for i in 0..size {
-        (*crate::gl!(gReadWriteSector)).data[i] = *data.at(i);
+        crate::gl!((gReadWriteSector.r()).data[i] = *data.at(i));
     }
-    (*crate::gl!(gReadWriteSector)).checksum = CalculateChecksum(data as *mut c_void, size);
-    (*EraseFlashSector.as_ptr()).unwrap_unchecked()(sector);
+    crate::gl!((gReadWriteSector.r()).checksum = CalculateChecksum(data.cast(), size));
+    EraseFlashSector
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(sector);
     let mut status: u8 = SAVE_STATUS_OK;
     let mut i: u16 = 0;
     while i < 4088 {
-        if (*ProgramFlashByte.as_ptr()).unwrap_unchecked()(
+        if ProgramFlashByte
+            .get()
+            .unwrap_or_else(|| crate::c::missing())(
             sector,
             i as u32,
-            *(crate::gl!(gReadWriteSector) as *mut u8).at(i),
+            *gReadWriteSector.link().cast::<u8>().at(i),
         ) != 0
         {
             status = SAVE_STATUS_ERROR;
@@ -299,10 +328,12 @@ unsafe fn HandleReplaceSector(sectorId: u16, locations: *mut SaveSectorLocation)
     } else {
         status = SAVE_STATUS_OK;
         for i in 0..7u16 {
-            if (*ProgramFlashByte.as_ptr()).unwrap_unchecked()(
+            if ProgramFlashByte
+                .get()
+                .unwrap_or_else(|| crate::c::missing())(
                 sector,
                 4089 + i as u32,
-                *(crate::gl!(gReadWriteSector) as *mut u8).at(4089 + i as u32),
+                *gReadWriteSector.link().cast::<u8>().at(4089 + i as u32),
             ) != 0
             {
                 status = SAVE_STATUS_ERROR;
@@ -322,14 +353,18 @@ unsafe fn HandleReplaceSector(sectorId: u16, locations: *mut SaveSectorLocation)
         0
     }
 }
-unsafe fn WriteSectorSignatureByte_NoOffset(
+fn WriteSectorSignatureByte_NoOffset(
     sectorId: u16,
-    locations: *mut SaveSectorLocation,
+    locations: &crate::global::Global<SaveSectorLocation>,
 ) -> u8 {
     let mut sector: u16 = sectorId + gLastWrittenSector.get();
     sector = (sector as i32 % 14) as u16;
     sector += NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
-    if (*ProgramFlashByte.as_ptr()).unwrap_unchecked()(sector, 4088, 37) != 0 {
+    if ProgramFlashByte
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(sector, 4088, 37)
+        != 0
+    {
         SetDamagedSectorBits(ENABLE, sector as u8);
         gLastWrittenSector.set(gLastKnownGoodSector.get());
         gSaveCounter.set(gLastSaveCounter.get());
@@ -343,14 +378,19 @@ unsafe fn WriteSectorSignatureByte_NoOffset(
         0
     }
 }
-unsafe fn CopySectorSignatureByte(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn CopySectorSignatureByte(
+    sectorId: u16,
+    locations: &crate::global::Global<SaveSectorLocation>,
+) -> u8 {
     let mut sector: u16 = sectorId + gLastWrittenSector.get() - 1;
     sector = (sector as i32 % 14) as u16;
     sector += NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
-    if (*ProgramFlashByte.as_ptr()).unwrap_unchecked()(
+    if ProgramFlashByte
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(
         sector,
         4088,
-        *(crate::gl!(gReadWriteSector) as *mut u8).at(4088),
+        *gReadWriteSector.link().cast::<u8>().at(4088),
     ) != 0
     {
         SetDamagedSectorBits(ENABLE, sector as u8);
@@ -366,11 +406,18 @@ unsafe fn CopySectorSignatureByte(sectorId: u16, locations: *mut SaveSectorLocat
         0
     }
 }
-unsafe fn WriteSectorSignatureByte(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn WriteSectorSignatureByte(
+    sectorId: u16,
+    locations: &crate::global::Global<SaveSectorLocation>,
+) -> u8 {
     let mut sector: u16 = sectorId + gLastWrittenSector.get() - 1;
     sector = (sector as i32 % 14) as u16;
     sector += NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
-    if (*ProgramFlashByte.as_ptr()).unwrap_unchecked()(sector, 4088, 37) != 0 {
+    if ProgramFlashByte
+        .get()
+        .unwrap_or_else(|| crate::c::missing())(sector, 4088, 37)
+        != 0
+    {
         SetDamagedSectorBits(ENABLE, sector as u8);
         gLastWrittenSector.set(gLastKnownGoodSector.get());
         gSaveCounter.set(gLastSaveCounter.get());
@@ -384,45 +431,44 @@ unsafe fn WriteSectorSignatureByte(sectorId: u16, locations: *mut SaveSectorLoca
         0
     }
 }
-unsafe fn TryLoadSaveSlot(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn TryLoadSaveSlot(sectorId: u16, locations: &crate::global::Global<SaveSectorLocation>) -> u8 {
     let mut status: u8 = 0;
-    crate::gl!(gReadWriteSector = crate::gl!(&raw gSaveDataBuffer));
+    gReadWriteSector.point_at(crate::gl!(&gSaveDataBuffer));
     if sectorId != FULL_SAVE_SLOT {
         status = SAVE_STATUS_ERROR;
     } else {
-        status = GetSaveValidStatus(locations);
-        CopySaveSlotData(FULL_SAVE_SLOT, locations);
+        status = GetSaveValidStatus(crate::global::Loan::to(locations));
+        CopySaveSlotData(FULL_SAVE_SLOT, crate::global::Loan::to(locations));
     }
     status
 }
-unsafe fn CopySaveSlotData(sectorId: u16, locations: *mut SaveSectorLocation) -> u8 {
+fn CopySaveSlotData(sectorId: u16, locations: crate::global::Loan<'_, SaveSectorLocation>) -> u8 {
     let mut checksum: u16 = 0;
     let slotOffset: u16 = NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
     let mut id: u16 = 0;
     for i in 0..NUM_SECTORS_PER_SLOT {
-        ReadFlashSector(i as u8 + slotOffset as u8, crate::gl!(gReadWriteSector));
-        id = (*crate::gl!(gReadWriteSector)).id;
+        ReadFlashSector(i as u8 + slotOffset as u8, gReadWriteSector.r());
+        id = crate::gl!((gReadWriteSector.r()).id);
         if id == 0 {
             gLastWrittenSector.set(i);
         }
         checksum = CalculateChecksum(
-            (*crate::gl!(gReadWriteSector)).data.as_mut_ptr() as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(gReadWriteSector.r()).data[0])).cast(),
             (*locations.at(id)).size,
         );
-        if (*crate::gl!(gReadWriteSector)).signature == SECTOR_SIGNATURE
-            && (*crate::gl!(gReadWriteSector)).checksum == checksum
+        if crate::gl!((gReadWriteSector.r()).signature) == SECTOR_SIGNATURE
+            && crate::gl!((gReadWriteSector.r()).checksum) == checksum
         {
             let mut j: u16 = 0;
             while j < (*locations.at(id)).size {
-                *((*locations.at(id)).data as *mut u8).at(j) =
-                    (*crate::gl!(gReadWriteSector)).data[j];
+                *(*locations.at(id)).data.at(j) = crate::gl!((gReadWriteSector.r()).data[j]);
                 j += 1;
             }
         }
     }
     SAVE_STATUS_OK
 }
-unsafe fn GetSaveValidStatus(locations: *mut SaveSectorLocation) -> u8 {
+fn GetSaveValidStatus(locations: crate::global::Loan<'_, SaveSectorLocation>) -> u8 {
     let mut checksum: u16 = 0;
     let mut saveSlot1Counter: u32 = 0;
     let mut saveSlot2Counter: u32 = 0;
@@ -432,16 +478,16 @@ unsafe fn GetSaveValidStatus(locations: *mut SaveSectorLocation) -> u8 {
     let mut saveSlot2Status: u8 = 0;
     let mut i: u16 = 0;
     while i < NUM_SECTORS_PER_SLOT {
-        ReadFlashSector(i as u8, crate::gl!(gReadWriteSector));
-        if (*crate::gl!(gReadWriteSector)).signature == SECTOR_SIGNATURE {
+        ReadFlashSector(i as u8, gReadWriteSector.r());
+        if crate::gl!((gReadWriteSector.r()).signature) == SECTOR_SIGNATURE {
             signatureValid = TRUE;
             checksum = CalculateChecksum(
-                (*crate::gl!(gReadWriteSector)).data.as_mut_ptr() as *mut c_void,
-                (*locations.at((*crate::gl!(gReadWriteSector)).id)).size,
+                crate::global::Loan::to(crate::gl!(&(gReadWriteSector.r()).data[0])).cast(),
+                (*locations.at(crate::gl!((gReadWriteSector.r()).id))).size,
             );
-            if (*crate::gl!(gReadWriteSector)).checksum == checksum {
-                saveSlot1Counter = (*crate::gl!(gReadWriteSector)).counter;
-                validSectorFlags |= shl_i32(1, (*crate::gl!(gReadWriteSector)).id as u32) as u32;
+            if crate::gl!((gReadWriteSector.r()).checksum) == checksum {
+                saveSlot1Counter = crate::gl!((gReadWriteSector.r()).counter);
+                validSectorFlags |= shl_i32(1, crate::gl!((gReadWriteSector.r()).id) as u32) as u32;
             }
         }
         i += 1;
@@ -458,19 +504,16 @@ unsafe fn GetSaveValidStatus(locations: *mut SaveSectorLocation) -> u8 {
     validSectorFlags = 0;
     signatureValid = FALSE;
     for i in 0..NUM_SECTORS_PER_SLOT {
-        ReadFlashSector(
-            i as u8 + NUM_SECTORS_PER_SLOT as u8,
-            crate::gl!(gReadWriteSector),
-        );
-        if (*crate::gl!(gReadWriteSector)).signature == SECTOR_SIGNATURE {
+        ReadFlashSector(i as u8 + NUM_SECTORS_PER_SLOT as u8, gReadWriteSector.r());
+        if crate::gl!((gReadWriteSector.r()).signature) == SECTOR_SIGNATURE {
             signatureValid = TRUE;
             checksum = CalculateChecksum(
-                (*crate::gl!(gReadWriteSector)).data.as_mut_ptr() as *mut c_void,
-                (*locations.at((*crate::gl!(gReadWriteSector)).id)).size,
+                crate::global::Loan::to(crate::gl!(&(gReadWriteSector.r()).data[0])).cast(),
+                (*locations.at(crate::gl!((gReadWriteSector.r()).id))).size,
             );
-            if (*crate::gl!(gReadWriteSector)).checksum == checksum {
-                saveSlot2Counter = (*crate::gl!(gReadWriteSector)).counter;
-                validSectorFlags |= shl_i32(1, (*crate::gl!(gReadWriteSector)).id as u32) as u32;
+            if crate::gl!((gReadWriteSector.r()).checksum) == checksum {
+                saveSlot2Counter = crate::gl!((gReadWriteSector.r()).counter);
+                validSectorFlags |= shl_i32(1, crate::gl!((gReadWriteSector.r()).id) as u32) as u32;
             }
         }
     }
@@ -524,14 +567,17 @@ unsafe fn GetSaveValidStatus(locations: *mut SaveSectorLocation) -> u8 {
     gLastWrittenSector.set(0);
     SAVE_STATUS_CORRUPT as u8
 }
-unsafe fn TryLoadSaveSector(sectorId: u8, data: *mut u8, size: u16) -> u8 {
-    let sector: *mut SaveSector = crate::gl!(&raw gSaveDataBuffer);
+fn TryLoadSaveSector(sectorId: u8, data: crate::global::Loan<'_, u8>, size: u16) -> u8 {
+    let sector: &crate::global::Global<SaveSector> = crate::gl!(&gSaveDataBuffer);
     ReadFlashSector(sectorId, sector);
-    if (*sector).signature == SECTOR_SIGNATURE {
-        let checksum: u16 = CalculateChecksum((*sector).data.as_mut_ptr() as *mut c_void, size);
-        if (*sector).id == checksum {
+    if crate::gl!(sector.signature) == SECTOR_SIGNATURE {
+        let checksum: u16 = CalculateChecksum(
+            crate::global::Loan::to(crate::gl!(&sector.data[0])).cast(),
+            size,
+        );
+        if crate::gl!(sector.id) == checksum {
             for i in 0..size {
-                *data.at(i) = (*sector).data[i];
+                *data.at(i) = crate::gl!(sector.data[i]);
             }
             return SAVE_STATUS_OK;
         } else {
@@ -545,55 +591,71 @@ unsafe fn TryLoadSaveSector(sectorId: u8, data: *mut u8, size: u16) -> u8 {
         0
     }
 }
-unsafe fn ReadFlashSector(sectorId: u8, sector: *mut SaveSector) -> u8 {
-    ReadFlash(sectorId as u16, 0, (*sector).data.as_mut_ptr(), SECTOR_SIZE);
+fn ReadFlashSector(sectorId: u8, sector: &crate::global::Global<SaveSector>) -> u8 {
+    ReadFlash(
+        sectorId as u16,
+        0,
+        crate::gl!(&raw sector.data[0]),
+        SECTOR_SIZE,
+    );
     TRUE
 }
-unsafe fn CalculateChecksum(mut data: *mut c_void, size: u16) -> u16 {
+fn CalculateChecksum(mut data: crate::global::Loan<'_, u8>, size: u16) -> u16 {
     let mut checksum: u32 = 0;
     let mut i: u16 = 0;
     while (i as i32) < size as i32 / 4 {
-        checksum += *(data as *mut u32);
-        data = (data as *mut u8).at(4) as *mut c_void;
+        checksum += *data.cast::<u32>();
+        data = data.cast::<u8>().at(4).cast();
         i += 1;
     }
     (checksum >> 16) as u16 + checksum as u16
 }
-unsafe fn UpdateSaveAddresses() {
+fn UpdateSaveAddresses() {
     let mut i: i32 = SECTOR_ID_SAVEBLOCK2 as i32;
     crate::gl!(
-        gRamSaveSectorLocations[i].data = (crate::gl!(gSaveBlock2Ptr) as *mut c_void as *mut u8)
-            .at(sSaveSlotLayout[i].offset) as *mut c_void
+        gRamSaveSectorLocations[i].data = {
+            gSaveBlock2Ptr
+                .link()
+                .cast::<u8>()
+                .at(sSaveSlotLayout[i].offset)
+                .cast()
+        }
     );
     crate::gl!(gRamSaveSectorLocations[i].size = sSaveSlotLayout[i].size);
     i = SECTOR_ID_SAVEBLOCK1_START;
     while i <= SECTOR_ID_SAVEBLOCK1_END as i32 {
         crate::gl!(
-            gRamSaveSectorLocations[i].data = (crate::gl!(gSaveBlock1Ptr) as *mut c_void as *mut u8)
-                .at(sSaveSlotLayout[i].offset)
-                as *mut c_void
+            gRamSaveSectorLocations[i].data = {
+                gSaveBlock1Ptr
+                    .link()
+                    .cast::<u8>()
+                    .at(sSaveSlotLayout[i].offset)
+                    .cast()
+            }
         );
         crate::gl!(gRamSaveSectorLocations[i].size = sSaveSlotLayout[i].size);
         i += 1;
     }
     while i <= SECTOR_ID_PKMN_STORAGE_END {
         crate::gl!(
-            gRamSaveSectorLocations[i].data =
-                ((*(crate::gl!(&raw @at crate::load_save::gPokemonStoragePtr;).cast_const())
-                    .cast::<*mut PokemonStorage>()
-                    .cast_mut()) as *mut c_void as *mut u8)
-                    .at(sSaveSlotLayout[i].offset) as *mut c_void
+            gRamSaveSectorLocations[i].data = {
+                crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+                    .cast::<crate::global::Link<u8>>()
+                    .read()
+                    .at(sSaveSlotLayout[i].offset)
+                    .cast()
+            }
         );
         crate::gl!(gRamSaveSectorLocations[i].size = sSaveSlotLayout[i].size);
         i += 1;
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn HandleSavingData(saveType: u8) -> u8 {
+pub fn HandleSavingData(saveType: u8) -> u8 {
     let mut i: u8 = 0;
-    let backupVar: *mut u32 = crate::gl!(gTrainerHillVBlankCounter);
-    let mut tempAddr: *mut u8 = null_mut();
-    crate::gl!(gTrainerHillVBlankCounter = null_mut());
+    let backupVar: crate::global::Loan<'_, u32> = crate::gl!(gTrainerHillVBlankCounter);
+    let mut tempAddr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    crate::gl!(gTrainerHillVBlankCounter = crate::global::Link::NULL);
     UpdateSaveAddresses();
     'l1: {
         let sw1: u8 = saveType;
@@ -607,7 +669,9 @@ pub unsafe fn HandleSavingData(saveType: u8) -> u8 {
         if sw1 == SAVE_HALL_OF_FAME_ERASE_BEFORE {
             fall = true;
             for i in SECTOR_ID_HOF_1..SECTORS_COUNT {
-                (*EraseFlashSector.as_ptr()).unwrap_unchecked()(i as u16);
+                EraseFlashSector
+                    .get()
+                    .unwrap_or_else(|| crate::c::missing())(i as u16);
             }
         }
         if fall || sw1 == SAVE_HALL_OF_FAME {
@@ -615,39 +679,33 @@ pub unsafe fn HandleSavingData(saveType: u8) -> u8 {
                 IncrementGameStat(GAME_STAT_ENTERED_HOF);
             }
             CopyPartyAndObjectsToSave();
-            WriteSaveSectorOrSlot(
-                FULL_SAVE_SLOT,
-                (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
-            );
-            tempAddr = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                .cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-            .as_mut_ptr();
+            WriteSaveSectorOrSlot(FULL_SAVE_SLOT, crate::gl!(&gRamSaveSectorLocations[0]));
+            tempAddr =
+                crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0]));
             HandleWriteSectorNBytes(SECTOR_ID_HOF_1, tempAddr, SECTOR_DATA_SIZE);
             HandleWriteSectorNBytes(SECTOR_ID_HOF_2, tempAddr.at(3968), SECTOR_DATA_SIZE);
             break 'l1;
         }
         if sw1 == SAVE_NORMAL || !matched {
             CopyPartyAndObjectsToSave();
-            WriteSaveSectorOrSlot(
-                FULL_SAVE_SLOT,
-                (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
-            );
+            WriteSaveSectorOrSlot(FULL_SAVE_SLOT, crate::gl!(&gRamSaveSectorLocations[0]));
             break 'l1;
         }
         if sw1 == SAVE_LINK || sw1 == SAVE_EREADER {
             CopyPartyAndObjectsToSave();
             i = SECTOR_ID_SAVEBLOCK2;
             while i <= SECTOR_ID_SAVEBLOCK1_END {
-                HandleReplaceSector(i as u16, (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+                HandleReplaceSector(
+                    i as u16,
+                    crate::global::Loan::to(crate::gl!(&gRamSaveSectorLocations[0])),
+                );
                 i += 1;
             }
             i = SECTOR_ID_SAVEBLOCK2;
             while i <= SECTOR_ID_SAVEBLOCK1_END {
                 WriteSectorSignatureByte_NoOffset(
                     i as u16,
-                    (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+                    crate::gl!(&gRamSaveSectorLocations[0]),
                 );
                 i += 1;
             }
@@ -655,13 +713,12 @@ pub unsafe fn HandleSavingData(saveType: u8) -> u8 {
         }
         if sw1 == SAVE_OVERWRITE_DIFFERENT_FILE {
             for i in SECTOR_ID_HOF_1..SECTORS_COUNT {
-                (*EraseFlashSector.as_ptr()).unwrap_unchecked()(i as u16);
+                EraseFlashSector
+                    .get()
+                    .unwrap_or_else(|| crate::c::missing())(i as u16);
             }
             CopyPartyAndObjectsToSave();
-            WriteSaveSectorOrSlot(
-                FULL_SAVE_SLOT,
-                (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
-            );
+            WriteSaveSectorOrSlot(FULL_SAVE_SLOT, crate::gl!(&gRamSaveSectorLocations[0]));
             break 'l1;
         }
     }
@@ -669,7 +726,7 @@ pub unsafe fn HandleSavingData(saveType: u8) -> u8 {
     0
 }
 #[unsafe(no_mangle)]
-pub unsafe fn TrySavingData(saveType: u8) -> u8 {
+pub fn TrySavingData(saveType: u8) -> u8 {
     if gFlashMemoryPresent.get() != TRUE as u32 {
         gSaveAttemptStatus.set(SAVE_STATUS_ERROR as u16);
         return SAVE_STATUS_ERROR;
@@ -688,19 +745,19 @@ pub unsafe fn TrySavingData(saveType: u8) -> u8 {
         0
     }
 }
-pub unsafe fn LinkFullSave_Init() -> u8 {
+pub fn LinkFullSave_Init() -> u8 {
     if gFlashMemoryPresent.get() != TRUE as u32 {
         return TRUE;
     }
     UpdateSaveAddresses();
     CopyPartyAndObjectsToSave();
-    RestoreSaveBackupVarsAndIncrement((*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+    RestoreSaveBackupVarsAndIncrement(crate::gl!(&gRamSaveSectorLocations[0]));
     FALSE
 }
-pub unsafe fn LinkFullSave_WriteSector() -> u8 {
+pub fn LinkFullSave_WriteSector() -> u8 {
     let status: u8 = HandleWriteIncrementalSector(
         NUM_SECTORS_PER_SLOT,
-        (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+        crate::gl!(&gRamSaveSectorLocations[0]),
     );
     if gDamagedSaveSectors.get() != 0 {
         DoSaveFailedScreen(SAVE_NORMAL);
@@ -715,40 +772,40 @@ pub unsafe fn LinkFullSave_WriteSector() -> u8 {
         0
     }
 }
-pub unsafe fn LinkFullSave_ReplaceLastSector() -> u8 {
+pub fn LinkFullSave_ReplaceLastSector() -> u8 {
     HandleReplaceSectorAndVerify(
         NUM_SECTORS_PER_SLOT,
-        (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+        crate::gl!(&gRamSaveSectorLocations[0]),
     );
     if gDamagedSaveSectors.get() != 0 {
         DoSaveFailedScreen(SAVE_NORMAL);
     }
     FALSE
 }
-pub unsafe fn LinkFullSave_SetLastSectorSignature() -> u8 {
+pub fn LinkFullSave_SetLastSectorSignature() -> u8 {
     CopySectorSignatureByte(
         NUM_SECTORS_PER_SLOT,
-        (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+        crate::gl!(&gRamSaveSectorLocations[0]),
     );
     if gDamagedSaveSectors.get() != 0 {
         DoSaveFailedScreen(SAVE_NORMAL);
     }
     FALSE
 }
-pub unsafe fn WriteSaveBlock2() -> u8 {
+pub fn WriteSaveBlock2() -> u8 {
     if gFlashMemoryPresent.get() != TRUE as u32 {
         return TRUE;
     }
     UpdateSaveAddresses();
     CopyPartyAndObjectsToSave();
-    RestoreSaveBackupVars((*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+    RestoreSaveBackupVars(crate::gl!(&gRamSaveSectorLocations[0]));
     HandleReplaceSectorAndVerify(
         gIncrementalSectorId.get() + 1,
-        (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+        crate::gl!(&gRamSaveSectorLocations[0]),
     );
     FALSE
 }
-pub unsafe fn WriteSaveBlock1Sector() -> u8 {
+pub fn WriteSaveBlock1Sector() -> u8 {
     let mut finished: u8 = FALSE;
     let sectorId: u16 = {
         gIncrementalSectorId.set(gIncrementalSectorId.get() + 1);
@@ -757,11 +814,11 @@ pub unsafe fn WriteSaveBlock1Sector() -> u8 {
     if sectorId <= SECTOR_ID_SAVEBLOCK1_END as u16 {
         HandleReplaceSectorAndVerify(
             gIncrementalSectorId.get() + 1,
-            (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
+            crate::gl!(&gRamSaveSectorLocations[0]),
         );
-        WriteSectorSignatureByte(sectorId, (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+        WriteSectorSignatureByte(sectorId, crate::gl!(&gRamSaveSectorLocations[0]));
     } else {
-        WriteSectorSignatureByte(sectorId, (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+        WriteSectorSignatureByte(sectorId, crate::gl!(&gRamSaveSectorLocations[0]));
         finished = TRUE;
     }
     if gDamagedSaveSectors.get() != 0 {
@@ -770,7 +827,7 @@ pub unsafe fn WriteSaveBlock1Sector() -> u8 {
     finished
 }
 #[unsafe(no_mangle)]
-pub unsafe fn LoadGameSave(saveType: u8) -> u8 {
+pub fn LoadGameSave(saveType: u8) -> u8 {
     let mut status: u8 = 0;
     if gFlashMemoryPresent.get() != TRUE as u32 {
         gSaveFileStatus.set(SAVE_STATUS_NO_FLASH);
@@ -781,28 +838,21 @@ pub unsafe fn LoadGameSave(saveType: u8) -> u8 {
         SAVE_HALL_OF_FAME => {
             status = TryLoadSaveSector(
                 SECTOR_ID_HOF_1,
-                (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())
-                .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])),
                 SECTOR_DATA_SIZE,
             );
             if status == SAVE_STATUS_OK {
                 status = TryLoadSaveSector(
                     SECTOR_ID_HOF_2,
-                    &raw mut (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)
-                        .cast_const())
-                    .cast::<CArray<u8, 16384>>()
-                    .cast_mut())[3968],
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::global::decompression_buffer())[3968]
+                    )),
                     SECTOR_DATA_SIZE,
                 );
             }
         }
         _ => {
-            status = TryLoadSaveSlot(
-                FULL_SAVE_SLOT,
-                (*gRamSaveSectorLocations.as_ptr()).as_mut_ptr(),
-            );
+            status = TryLoadSaveSlot(FULL_SAVE_SLOT, crate::gl!(&gRamSaveSectorLocations[0]));
             CopyPartyAndObjectsFromSave();
             gSaveFileStatus.set(status as u16);
             crate::gl!(gGameContinueCallback = None);
@@ -811,29 +861,31 @@ pub unsafe fn LoadGameSave(saveType: u8) -> u8 {
     status
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetSaveBlocksPointersBaseOffset() -> u16 {
-    let sector: *mut SaveSector = {
-        crate::gl!(gReadWriteSector = crate::gl!(&raw gSaveDataBuffer));
-        crate::gl!(gReadWriteSector)
+pub fn GetSaveBlocksPointersBaseOffset() -> u16 {
+    let sector: &crate::global::Global<SaveSector> = {
+        gReadWriteSector.point_at(crate::gl!(&gSaveDataBuffer));
+        gReadWriteSector.r()
     };
     if gFlashMemoryPresent.get() != TRUE as u32 {
         return 0;
     }
     UpdateSaveAddresses();
-    GetSaveValidStatus((*gRamSaveSectorLocations.as_ptr()).as_mut_ptr());
+    GetSaveValidStatus(crate::global::Loan::to(crate::gl!(
+        &gRamSaveSectorLocations[0]
+    )));
     let slotOffset: u16 = NUM_SECTORS_PER_SLOT * (gSaveCounter.get() % 2) as u16;
     for i in 0..NUM_SECTORS_PER_SLOT {
-        ReadFlashSector(i as u8 + slotOffset as u8, crate::gl!(gReadWriteSector));
-        if (*crate::gl!(gReadWriteSector)).id == SECTOR_ID_SAVEBLOCK2 as u16 {
-            return (*sector).data[10] as u16
-                + (*sector).data[11] as u16
-                + (*sector).data[12] as u16
-                + (*sector).data[13] as u16;
+        ReadFlashSector(i as u8 + slotOffset as u8, gReadWriteSector.r());
+        if crate::gl!((gReadWriteSector.r()).id) == SECTOR_ID_SAVEBLOCK2 as u16 {
+            return crate::gl!(sector.data[10]) as u16
+                + crate::gl!(sector.data[11]) as u16
+                + crate::gl!(sector.data[12]) as u16
+                + crate::gl!(sector.data[13]) as u16;
         }
     }
     0
 }
-pub unsafe fn TryReadSpecialSaveSector(sector: u8, dst: *mut u8) -> u32 {
+pub fn TryReadSpecialSaveSector(sector: u8, dst: crate::global::Loan<'_, u8>) -> u32 {
     if sector != SECTOR_ID_TRAINER_HILL && sector != SECTOR_ID_RECORDED_BATTLE {
         return SAVE_STATUS_ERROR as u32;
     }
@@ -843,38 +895,46 @@ pub unsafe fn TryReadSpecialSaveSector(sector: u8, dst: *mut u8) -> u32 {
         crate::gl!(&raw gSaveDataBuffer) as *mut u8,
         SECTOR_SIZE,
     );
-    if *(crate::gl!(&raw gSaveDataBuffer.data[0]) as *mut u32) != SPECIAL_SECTOR_SENTINEL {
+    if crate::global::Loan::to(crate::gl!(&gSaveDataBuffer.data[0]))
+        .cast::<u32>()
+        .read()
+        != SPECIAL_SECTOR_SENTINEL
+    {
         return SAVE_STATUS_ERROR as u32;
     }
     let mut i: i32 = 0;
     let size: i32 = 4091;
-    let savData: *mut u8 = crate::gl!(&raw gSaveDataBuffer.data[4]);
+    let savData: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gSaveDataBuffer.data[4]));
     while i <= size {
         *dst.at(i) = *savData.at(i);
         i += 1;
     }
     SAVE_STATUS_OK as u32
 }
-pub unsafe fn TryWriteSpecialSaveSector(sector: u8, src: *mut u8) -> u32 {
+pub fn TryWriteSpecialSaveSector(sector: u8, src: crate::global::Loan<'_, u8>) -> u32 {
     if sector != SECTOR_ID_TRAINER_HILL && sector != SECTOR_ID_RECORDED_BATTLE {
         return SAVE_STATUS_ERROR as u32;
     }
-    let savDataBuffer: *mut c_void = crate::gl!(&raw gSaveDataBuffer) as *mut c_void;
-    *(savDataBuffer as *mut u32) = SPECIAL_SECTOR_SENTINEL;
+    let savDataBuffer: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gSaveDataBuffer)).cast();
+    *savDataBuffer.cast::<u32>() = SPECIAL_SECTOR_SENTINEL;
     let mut i: i32 = 0;
     let size: i32 = 4091;
-    let savData: *mut u8 = crate::gl!(&raw gSaveDataBuffer.data[4]);
+    let savData: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gSaveDataBuffer.data[4]));
     while i <= size {
         *savData.at(i) = *src.at(i);
         i += 1;
     }
-    if ProgramFlashSectorAndVerify(sector as u16, savDataBuffer as *mut u8) != 0 {
+    if ProgramFlashSectorAndVerify(sector as u16, savDataBuffer.ptr()) != 0 {
         return SAVE_STATUS_ERROR as u32;
     }
     SAVE_STATUS_OK as u32
 }
-pub unsafe fn Task_LinkFullSave(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub fn Task_LinkFullSave(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             gSoftResetDisabled.set(TRUE);

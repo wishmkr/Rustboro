@@ -13,9 +13,12 @@
     clippy::useless_transmute
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::braille_puzzles::{SetUpPuzzleEffectRegisteel, ShouldDoBrailleRegisteelEffect};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -43,13 +46,11 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 // Data tables (translate with cdata.py): sTransitionTypes sCaveTransitionPalette_White sCaveTransitionPalette_Black sCaveTransitionPalette_Enter sCaveTransitionTilemap sCaveTransitionTiles
 
@@ -61,8 +62,11 @@ pub struct FlashStruct {
     pub toType: u8,
     pub isEnter: u8,
     pub isExit: u8,
-    pub func: Option<unsafe fn()>,
+    pub func: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FlashStruct {}
 
 unsafe impl Sync for FlashStruct {}
 
@@ -93,22 +97,13 @@ static sTransitionTypes: Table<CArray<FlashStruct, 17>> =
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn SetUpFieldMove_Flash() -> u8 {
+pub fn SetUpFieldMove_Flash() -> u8 {
     if ShouldDoBrailleRegisteelEffect() != 0 {
-        gSpecialVar_Result = GetCursorSelectionMonId() as u16;
+        gSpecialVar_Result.set(GetCursorSelectionMonId() as u16);
         crate::gl!(gFieldCallback2 = Some(FieldCallback_PrepareFadeInFromMenu));
         crate::gl!(gPostMenuFieldCallback = Some(SetUpPuzzleEffectRegisteel));
         return TRUE;
@@ -119,7 +114,7 @@ pub unsafe fn SetUpFieldMove_Flash() -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn FieldCallback_Flash() {
+pub(crate) fn FieldCallback_Flash() {
     let taskId: u8 = CreateFieldMoveTask();
     crate::gl!(gFieldEffectArguments[0] = GetCursorSelectionMonId() as i32);
     task_set(
@@ -133,27 +128,23 @@ pub(crate) unsafe fn FieldCallback_Flash() {
         FldEff_UseFlash as *const () as usize as u32 as i16,
     );
 }
-pub(crate) unsafe fn FldEff_UseFlash() {
+pub(crate) fn FldEff_UseFlash() {
     PlaySE(SE_M_REFLECT);
     FlagSet(FLAG_SYS_USE_FLASH);
-    ScriptContext_SetupScript(
-        (*crate::asmdata::EventScript_UseFlash.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    ScriptContext_SetupScript(crate::label!(EventScript_UseFlash));
 }
-pub(crate) unsafe fn CB2_ChangeMapMain() {
+pub(crate) fn CB2_ChangeMapMain() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBC_ChangeMapVBlank() {
+pub(crate) fn VBC_ChangeMapVBlank() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub unsafe fn CB2_DoChangeMap() {
+pub fn CB2_DoChangeMap() {
     SetVBlankCallback(None);
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG2CNT, 0);
@@ -168,13 +159,14 @@ pub unsafe fn CB2_DoChangeMap() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), VRAM as usize as *mut c_void as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x8100c000);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(VRAM as usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x8100c000);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -183,16 +175,15 @@ pub unsafe fn CB2_DoChangeMap() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(
-                        dmaRegs.at(1),
-                        OAM as i32 as usize as *mut c_void as usize as u32,
-                    );
-                    volatile_write(dmaRegs.at(2), 0x85000100);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1))
+                        .write_volatile(OAM as i32 as usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x85000100);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -201,13 +192,14 @@ pub unsafe fn CB2_DoChangeMap() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), 83886082_usize as *mut c_void as usize as u32);
-                    volatile_write(dmaRegs.at(2), 0x810001ff);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(83886082_usize as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x810001ff);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -217,13 +209,12 @@ pub unsafe fn CB2_DoChangeMap() {
     ResetTasks();
     ResetSpriteData();
     {
-        let imeTemp: u16 = (67109384_usize as *mut u16).read_volatile();
-        volatile_write(67109384_usize as *mut u16, 0);
-        volatile_write(
-            0x4000200_usize as *mut u16,
-            (0x4000200_usize as *mut u16).read_volatile() | INTR_FLAG_VBLANK,
+        let imeTemp: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
+        crate::global::Link::<u16>::io(67109384_).write_volatile(0);
+        crate::global::Link::<u16>::io(0x4000200_).write_volatile(
+            crate::global::Link::<u16>::io(0x4000200_).read_volatile() | INTR_FLAG_VBLANK,
         );
-        volatile_write(67109384_usize as *mut u16, imeTemp);
+        crate::global::Link::<u16>::io(67109384_).write_volatile(imeTemp);
     }
     SetVBlankCallback(Some(VBC_ChangeMapVBlank));
     SetMainCallback2(Some(CB2_ChangeMapMain));
@@ -231,20 +222,22 @@ pub unsafe fn CB2_DoChangeMap() {
         SetMainCallback2(crate::gl!(gMain.savedCallback));
     }
 }
-unsafe fn TryDoMapTransition() -> u8 {
+fn TryDoMapTransition() -> u8 {
     let fromType: u8 = GetLastUsedWarpMapType();
     let toType: u8 = GetCurrentMapType();
     let mut i: u8 = 0;
     while sTransitionTypes[i].fromType != 0 {
         if sTransitionTypes[i].fromType == fromType && sTransitionTypes[i].toType == toType {
-            sTransitionTypes[i].func.unwrap_unchecked()();
+            sTransitionTypes[i]
+                .func
+                .unwrap_or_else(|| crate::c::missing())();
             return TRUE;
         }
         i += 1;
     }
     FALSE
 }
-pub unsafe fn GetMapPairFadeToType(_fromType: u8, _toType: u8) -> u8 {
+pub fn GetMapPairFadeToType(_fromType: u8, _toType: u8) -> u8 {
     let fromType: u8 = _fromType;
     let toType: u8 = _toType;
     let mut i: u8 = 0;
@@ -256,7 +249,7 @@ pub unsafe fn GetMapPairFadeToType(_fromType: u8, _toType: u8) -> u8 {
     }
     FALSE
 }
-pub unsafe fn GetMapPairFadeFromType(_fromType: u8, _toType: u8) -> u8 {
+pub fn GetMapPairFadeFromType(_fromType: u8, _toType: u8) -> u8 {
     let fromType: u8 = _fromType;
     let toType: u8 = _toType;
     let mut i: u8 = 0;
@@ -268,29 +261,33 @@ pub unsafe fn GetMapPairFadeFromType(_fromType: u8, _toType: u8) -> u8 {
     }
     FALSE
 }
-pub(crate) unsafe fn DoExitCaveTransition() {
+pub(crate) fn DoExitCaveTransition() {
     CreateTask(Some(Task_ExitCaveTransition1), 0);
 }
-pub(crate) unsafe fn Task_ExitCaveTransition1(taskId: u8) {
+pub(crate) fn Task_ExitCaveTransition1(taskId: u8) {
     task_set_func(taskId, Some(Task_ExitCaveTransition2));
 }
-pub(crate) unsafe fn Task_ExitCaveTransition2(taskId: u8) {
+pub(crate) fn Task_ExitCaveTransition2(taskId: u8) {
     SetGpuReg(0x0, 0);
     LZ77UnCompVram(
-        sCaveTransitionTiles.as_ptr().cast_mut(),
-        0x600c000_usize as *mut c_void,
+        crate::global::Link::first(&sCaveTransitionTiles),
+        crate::global::Link::<u8>::vram(0x600c000),
     );
     LZ77UnCompVram(
-        sCaveTransitionTilemap.as_ptr().cast_mut(),
-        0x600f800_usize as *mut c_void,
+        crate::global::Link::first(&sCaveTransitionTilemap),
+        crate::global::Link::<u8>::vram(0x600f800),
     );
     LoadPalette(
-        sCaveTransitionPalette_White.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCaveTransitionPalette_White)
+            .link()
+            .cast(),
         224,
         32,
     );
     LoadPalette(
-        (&raw const sCaveTransitionPalette_Enter[8]).cast_mut() as *mut c_void,
+        crate::global::Rom::of(&sCaveTransitionPalette_Enter[8])
+            .link()
+            .cast(),
         224,
         16,
     );
@@ -303,7 +300,7 @@ pub(crate) unsafe fn Task_ExitCaveTransition2(taskId: u8) {
     task_set(taskId, 0, 16);
     task_set(taskId, 1, 0);
 }
-pub(crate) unsafe fn Task_ExitCaveTransition3(taskId: u8) {
+pub(crate) fn Task_ExitCaveTransition3(taskId: u8) {
     let count: u16 = task_get(taskId, 1) as u16;
     let blend: u16 = count + 0x1000;
     SetGpuReg(REG_OFFSET_BLDALPHA, blend);
@@ -314,19 +311,23 @@ pub(crate) unsafe fn Task_ExitCaveTransition3(taskId: u8) {
         task_set_func(taskId, Some(Task_ExitCaveTransition4));
     }
 }
-pub(crate) unsafe fn Task_ExitCaveTransition4(taskId: u8) {
+pub(crate) fn Task_ExitCaveTransition4(taskId: u8) {
     SetGpuReg(REG_OFFSET_BLDALPHA, 4112);
     let count: u16 = task_get(taskId, 2) as u16;
     if count < 8 {
         task_set(taskId, 2, task_get(taskId, 2) + 1);
         LoadPalette(
-            (&raw const sCaveTransitionPalette_Enter[8 + count as i32]).cast_mut() as *mut c_void,
+            crate::global::Rom::of(&sCaveTransitionPalette_Enter[8 + count as i32])
+                .link()
+                .cast(),
             224,
             16 - count * 2,
         );
     } else {
         LoadPalette(
-            sCaveTransitionPalette_White.as_ptr().cast_mut() as *mut c_void,
+            crate::global::Rom::of(&*sCaveTransitionPalette_White)
+                .link()
+                .cast(),
             0,
             32,
         );
@@ -334,28 +335,28 @@ pub(crate) unsafe fn Task_ExitCaveTransition4(taskId: u8) {
         task_set(taskId, 2, 8);
     }
 }
-pub(crate) unsafe fn Task_ExitCaveTransition5(taskId: u8) {
+pub(crate) fn Task_ExitCaveTransition5(taskId: u8) {
     if task_get(taskId, 2) != 0 {
         task_set(taskId, 2, task_get(taskId, 2) - 1);
     } else {
         SetMainCallback2(crate::gl!(gMain.savedCallback));
     }
 }
-pub(crate) unsafe fn DoEnterCaveTransition() {
+pub(crate) fn DoEnterCaveTransition() {
     CreateTask(Some(Task_EnterCaveTransition1), 0);
 }
-pub(crate) unsafe fn Task_EnterCaveTransition1(taskId: u8) {
+pub(crate) fn Task_EnterCaveTransition1(taskId: u8) {
     task_set_func(taskId, Some(Task_EnterCaveTransition2));
 }
-pub(crate) unsafe fn Task_EnterCaveTransition2(taskId: u8) {
+pub(crate) fn Task_EnterCaveTransition2(taskId: u8) {
     SetGpuReg(0x0, 0);
     LZ77UnCompVram(
-        sCaveTransitionTiles.as_ptr().cast_mut(),
-        0x600c000_usize as *mut c_void,
+        crate::global::Link::first(&sCaveTransitionTiles),
+        crate::global::Link::<u8>::vram(0x600c000),
     );
     LZ77UnCompVram(
-        sCaveTransitionTilemap.as_ptr().cast_mut(),
-        0x600f800_usize as *mut c_void,
+        crate::global::Link::first(&sCaveTransitionTilemap),
+        crate::global::Link::<u8>::vram(0x600f800),
     );
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
@@ -363,12 +364,16 @@ pub(crate) unsafe fn Task_EnterCaveTransition2(taskId: u8) {
     SetGpuReg(REG_OFFSET_BG0CNT, 7948);
     SetGpuReg(0x0, 4416);
     LoadPalette(
-        sCaveTransitionPalette_White.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCaveTransitionPalette_White)
+            .link()
+            .cast(),
         224,
         32,
     );
     LoadPalette(
-        sCaveTransitionPalette_Black.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sCaveTransitionPalette_Black)
+            .link()
+            .cast(),
         0,
         32,
     );
@@ -377,13 +382,15 @@ pub(crate) unsafe fn Task_EnterCaveTransition2(taskId: u8) {
     task_set(taskId, 1, 0);
     task_set(taskId, 2, 0);
 }
-pub(crate) unsafe fn Task_EnterCaveTransition3(taskId: u8) {
+pub(crate) fn Task_EnterCaveTransition3(taskId: u8) {
     let count: u16 = task_get(taskId, 2) as u16;
     if count < 16 {
         task_set(taskId, 2, task_get(taskId, 2) + 1);
         task_set(taskId, 2, task_get(taskId, 2) + 1);
         LoadPalette(
-            (&raw const sCaveTransitionPalette_Enter[15 - count as i32]).cast_mut() as *mut c_void,
+            crate::global::Rom::of(&sCaveTransitionPalette_Enter[15 - count as i32])
+                .link()
+                .cast(),
             224,
             (count + 1) * 2,
         );
@@ -393,7 +400,7 @@ pub(crate) unsafe fn Task_EnterCaveTransition3(taskId: u8) {
         task_set_func(taskId, Some(Task_EnterCaveTransition4));
     }
 }
-pub(crate) unsafe fn Task_EnterCaveTransition4(taskId: u8) {
+pub(crate) fn Task_EnterCaveTransition4(taskId: u8) {
     let count: u16 = 16 - task_get(taskId, 1) as u16;
     let blend: u16 = count + 0x1000;
     SetGpuReg(REG_OFFSET_BLDALPHA, blend);
@@ -401,7 +408,9 @@ pub(crate) unsafe fn Task_EnterCaveTransition4(taskId: u8) {
         task_set(taskId, 1, task_get(taskId, 1) + 1);
     } else {
         LoadPalette(
-            sCaveTransitionPalette_Black.as_ptr().cast_mut() as *mut c_void,
+            crate::global::Rom::of(&*sCaveTransitionPalette_Black)
+                .link()
+                .cast(),
             0,
             32,
         );

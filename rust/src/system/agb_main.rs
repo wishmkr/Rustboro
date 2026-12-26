@@ -2,6 +2,7 @@
 //! interrupt handlers, key reading and soft reset. The interrupt dispatcher
 //! itself (`IntrMain`, crt0.rs) is copied to IWRAM here.
 
+use crate::battle_controllers::TryReceiveLinkBattleData;
 use crate::battle_main::gBattleTypeFlags;
 use crate::bg::ResetBgs;
 use crate::dma3_manager::{ClearDma3Requests, ProcessDma3Requests};
@@ -9,15 +10,29 @@ use crate::ffi::{Align4, MainCallback};
 use crate::gpu_regs::{
     CopyBufferedValuesToGpuRegs, EnableInterrupts, GetGpuReg, InitGpuRegManager, SetGpuReg,
 };
+use crate::intro::CB2_InitCopyrightScreenAfterBootup;
+use crate::librfu_rfu::rfu_REQ_stopMode;
+use crate::librfu_rfu::rfu_waitREQComplete;
+use crate::link::HandleLinkConnection;
+use crate::link::LinkVSync;
 use crate::link::gWirelessCommType;
+use crate::link_rfu_2::InitRFU;
+use crate::link_rfu_2::RfuVSync;
+use crate::link_rfu_3::UpdateWirelessStatusIndicatorSprite;
 use crate::load_save::{
     CheckForFlashMemory, gFlashMemoryPresent, gPokemonStorage, gPokemonStoragePtr, gSaveBlock2Ptr,
     gSaveblock2,
 };
-use crate::malloc::{InitHeap, gHeap};
+use crate::m4a::m4aSoundInit;
+use crate::m4a::m4aSoundMain;
+use crate::m4a::m4aSoundVSyncOff;
+use crate::m4a_engine::m4aSoundVSync;
 use crate::play_time::PlayTimeCounter_Update;
 use crate::rtc::RtcInit;
 use crate::scanline_effect::ScanlineEffect_Stop;
+use crate::siirtc::SiiRtcProtect;
+use crate::sound::InitMapMusic;
+use crate::sound::MapMusicMain;
 use crate::sprite::ClearSpriteCopyRequests;
 use crate::text::SetDefaultFontsPointer;
 use crate::trainer_hill::gTrainerHillVBlankCounter;
@@ -65,19 +80,23 @@ const L_BUTTON: u16 = 1 << 9;
 const B_START_SELECT: u16 = B_BUTTON | START_BUTTON | SELECT_BUTTON;
 const KEYS_MASK: u16 = 0x03ff;
 
-const REG_KEYINPUT: *const u16 = 0x0400_0130 as *const u16;
-const REG_WAITCNT: *mut u16 = 0x0400_0204 as *mut u16;
-const REG_IME: *mut u16 = 0x0400_0208 as *mut u16;
-const REG_TM1CNT_L: *const u16 = 0x0400_0104 as *const u16;
-const REG_TM1CNT_H: *mut u16 = 0x0400_0106 as *mut u16;
+const REG_KEYINPUT: crate::global::Link<u16> = crate::global::Link::io(0x0400_0130);
+const REG_WAITCNT: crate::global::Link<u16> = crate::global::Link::io(0x0400_0204);
+const REG_IME: crate::global::Link<u16> = crate::global::Link::io(0x0400_0208);
+const REG_TM1CNT_L: crate::global::Link<u16> = crate::global::Link::io(0x0400_0104);
+const REG_TM1CNT_H: crate::global::Link<u16> = crate::global::Link::io(0x0400_0106);
 const REG_DMA_CNT_H: [usize; 3] = [0x0400_00c6, 0x0400_00d2, 0x0400_00de];
-const INTR_VECTOR: *mut *mut u32 = 0x0300_7ffc as *mut *mut u32;
+// SAFETY: the word the BIOS jumps through on an interrupt.
+const INTR_VECTOR: crate::global::Link<*mut u32> =
+    unsafe { crate::global::Link::new(0x0300_7ffc as *mut *mut u32) };
 /// `INTR_CHECK`, the BIOS interrupt-wait flags.
-const INTR_CHECK: *mut u16 = 0x0300_7ff8 as *mut u16;
-const BG_PLTT: *mut u16 = 0x0500_0000 as *mut u16;
+// SAFETY: the halfword the BIOS keeps the interrupts seen in.
+const INTR_CHECK: crate::global::Link<u16> =
+    unsafe { crate::global::Link::new(0x0300_7ff8 as *mut u16) };
+// SAFETY: palette RAM.
+const BG_PLTT: crate::global::Link<u16> = crate::global::Link::<u16>::video(0x0500_0000 as usize);
 const WAITCNT_SETTING: u16 = 0x4014;
 const RGB_WHITE: u16 = 0x7fff;
-const HEAP_SIZE: u32 = 0x1c000;
 const OPTIONS_BUTTON_MODE_L_EQUALS_A: u8 = 2;
 const SB2_OPTIONS_BUTTON_MODE: usize = 0x13;
 const BATTLE_TYPE_LINK_FRONTIER_RECORDED: u32 = 0x0101_3f02;
@@ -122,18 +141,17 @@ pub static gLinkTransferringData: crate::global::Global<u8> = crate::global::Glo
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMain: crate::global::Global<crate::types::Main> =
-    crate::global::Global::new(unsafe { core::mem::zeroed() });
+    crate::global::Global::new(crate::c::zeroed());
 
 #[cfg(target_arch = "arm")]
 const _: () = assert!(core::mem::size_of::<crate::types::Main>() == MAIN_SIZE);
 
 /// `gMain`, typed.
 ///
-/// # Safety
+/// Relies on:
 /// No other reference to it may be in use while the result lives.
-pub unsafe fn main<'a>() -> &'a mut crate::types::Main {
-    // SAFETY: exclusivity is the caller's promise.
-    unsafe { &mut *(crate::gl!(&raw gMain)) }
+pub fn main() -> crate::global::Link<crate::types::Main> {
+    crate::global::Loan::to(crate::gl!(&gMain))
 }
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -163,295 +181,296 @@ static UNUSED_VAR: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static TRAINER_ID: crate::global::Global<u16> = crate::global::Global::new(0);
 
-/// `m4aSoundInit` with this module's view of its types.
-#[inline]
-unsafe fn m4aSoundInit() {
-    unsafe {
-        crate::m4a::m4aSoundInit();
-    }
-}
-/// `m4aSoundMain` with this module's view of its types.
-#[inline]
-unsafe fn m4aSoundMain() {
-    unsafe {
-        crate::m4a::m4aSoundMain();
-    }
-}
-/// `m4aSoundVSync` with this module's view of its types.
-#[inline]
-unsafe fn m4aSoundVSync() {
-    unsafe {
-        crate::m4a_engine::m4aSoundVSync();
-    }
-}
-/// `m4aSoundVSyncOff` with this module's view of its types.
-#[inline]
-unsafe fn m4aSoundVSyncOff() {
-    unsafe {
-        crate::m4a::m4aSoundVSyncOff();
-    }
-}
-/// `InitRFU` with this module's view of its types.
-#[inline]
-unsafe fn InitRFU() {
-    unsafe {
-        crate::link_rfu_2::InitRFU();
-    }
-}
-/// `InitMapMusic` with this module's view of its types.
-#[inline]
-unsafe fn InitMapMusic() {
-    {
-        crate::sound::InitMapMusic();
-    }
-}
-/// `MapMusicMain` with this module's view of its types.
-#[inline]
-unsafe fn MapMusicMain() {
-    unsafe {
-        crate::sound::MapMusicMain();
-    }
-}
-/// `rfu_REQ_stopMode` with this module's view of its types.
-#[inline]
-unsafe fn rfu_REQ_stopMode() {
-    unsafe {
-        crate::librfu_rfu::rfu_REQ_stopMode();
-    }
-}
-/// `rfu_waitREQComplete` with this module's view of its types.
-#[inline]
-unsafe fn rfu_waitREQComplete() {
-    unsafe {
-        crate::librfu_rfu::rfu_waitREQComplete();
-    }
-}
 /// `Overworld_SendKeysToLinkIsRunning` with this module's view of its types.
 #[inline]
-unsafe fn Overworld_SendKeysToLinkIsRunning() -> u8 {
-    unsafe { crate::overworld::Overworld_SendKeysToLinkIsRunning() as u8 }
+fn Overworld_SendKeysToLinkIsRunning() -> u8 {
+    crate::overworld::Overworld_SendKeysToLinkIsRunning() as u8
 }
 /// `Overworld_RecvKeysFromLinkIsRunning` with this module's view of its types.
 #[inline]
-unsafe fn Overworld_RecvKeysFromLinkIsRunning() -> u8 {
-    unsafe { crate::overworld::Overworld_RecvKeysFromLinkIsRunning() as u8 }
-}
-/// `HandleLinkConnection` with this module's view of its types.
-#[inline]
-unsafe fn HandleLinkConnection() -> u8 {
-    unsafe { crate::link::HandleLinkConnection() }
-}
-/// `CB2_InitCopyrightScreenAfterBootup` with this module's view of its types.
-#[inline]
-unsafe fn CB2_InitCopyrightScreenAfterBootup() {
-    unsafe {
-        crate::intro::CB2_InitCopyrightScreenAfterBootup();
-    }
+fn Overworld_RecvKeysFromLinkIsRunning() -> u8 {
+    crate::overworld::Overworld_RecvKeysFromLinkIsRunning() as u8
 }
 /// `Timer3Intr` with this module's view of its types.
 #[inline]
-unsafe extern "C" fn Timer3Intr() {
-    unsafe {
+extern "C" fn Timer3Intr() {
+    {
         crate::link::Timer3Intr();
-    }
-}
-/// `RfuVSync` with this module's view of its types.
-#[inline]
-unsafe fn RfuVSync() {
-    unsafe {
-        crate::link_rfu_2::RfuVSync();
-    }
-}
-/// `LinkVSync` with this module's view of its types.
-#[inline]
-unsafe fn LinkVSync() {
-    unsafe {
-        crate::link::LinkVSync();
-    }
-}
-/// `TryReceiveLinkBattleData` with this module's view of its types.
-#[inline]
-unsafe fn TryReceiveLinkBattleData() {
-    unsafe {
-        crate::battle_controllers::TryReceiveLinkBattleData();
-    }
-}
-/// `UpdateWirelessStatusIndicatorSprite` with this module's view of its types.
-#[inline]
-unsafe fn UpdateWirelessStatusIndicatorSprite() {
-    unsafe {
-        crate::link_rfu_3::UpdateWirelessStatusIndicatorSprite();
     }
 }
 /// `SetFlashTimerIntr` with this module's view of its types.
 #[inline]
-unsafe fn SetFlashTimerIntr(a0: u8, a1: *mut usize) -> u8 {
-    unsafe { crate::agb_flash::SetFlashTimerIntr(a0, a1 as _) as u8 }
-}
-/// `SiiRtcProtect` with this module's view of its types.
-#[inline]
-unsafe fn SiiRtcProtect() {
-    unsafe {
-        crate::siirtc::SiiRtcProtect();
+fn SetFlashTimerIntr(a0: u8, a1: crate::global::Loan<'_, usize>) -> u8 {
+    {
+        (unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::agb_flash::SetFlashTimerIntr(a0, a1.ptr().cast())
+        }) as u8
     }
 }
 /// `SoftReset` with this module's view of its types.
 #[inline]
-unsafe fn SoftReset(a0: u32) {
-    unsafe {
-        crate::syscall::SoftReset(a0);
+fn SoftReset(a0: u32) {
+    {
+        crate::syscall::soft_reset(a0);
     }
 }
 
 #[inline]
-fn main_field(offset: usize) -> *mut u8 {
-    (crate::gl!(&raw gMain)).cast::<u8>().wrapping_add(offset)
+fn main_field(offset: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&gMain))
+        .cast::<u8>()
+        .add(offset)
 }
 
 #[inline]
-unsafe fn u16_field(offset: usize) -> *mut u16 {
+fn u16_field(offset: usize) -> crate::global::Link<u16> {
     main_field(offset).cast()
 }
 
 #[inline]
-unsafe fn callback(offset: usize) -> Option<unsafe fn()> {
-    unsafe {
-        main_field(offset)
-            .cast::<Option<unsafe fn()>>()
-            .read_volatile()
-    }
+fn callback(offset: usize) -> Option<fn()> {
+    main_field(offset).cast::<Option<fn()>>().read_volatile()
 }
 
 #[inline]
-unsafe fn set_callback(offset: usize, callback: Option<unsafe fn()>) {
-    unsafe {
-        main_field(offset)
-            .cast::<Option<unsafe fn()>>()
-            .write_volatile(callback)
-    };
+fn set_callback(offset: usize, callback: Option<fn()>) {
+    main_field(offset)
+        .cast::<Option<fn()>>()
+        .write_volatile(callback);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn AgbMain() -> ! {
+pub extern "C" fn AgbMain() -> ! {
     // RegisterRamReset already ran in crt0 for the modern build.
-    unsafe { BG_PLTT.write_volatile(RGB_WHITE) };
-    unsafe { InitGpuRegManager() };
-    unsafe { REG_WAITCNT.write_volatile(WAITCNT_SETTING) };
-    unsafe { InitKeys() };
-    unsafe { InitIntrHandlers() };
-    unsafe { m4aSoundInit() };
-    unsafe { EnableVCountIntrAtLine150() };
-    unsafe { InitRFU() };
-    unsafe { RtcInit() };
-    unsafe { CheckForFlashMemory() };
-    unsafe { init_main_callbacks() };
-    unsafe { InitMapMusic() };
-    unsafe { ClearDma3Requests() };
-    unsafe { ResetBgs() };
-    unsafe { SetDefaultFontsPointer() };
-    unsafe { InitHeap((crate::gl!(&raw gHeap)).cast(), HEAP_SIZE) };
-    unsafe { (gSoftResetDisabled.as_ptr()).write(0) };
-    if unsafe { (gFlashMemoryPresent.as_ptr().cast_const()).read() } != 1 {
-        unsafe { SetMainCallback2(None) };
+    {
+        BG_PLTT.write_volatile(RGB_WHITE)
+    };
+    {
+        InitGpuRegManager()
+    };
+    {
+        REG_WAITCNT.write_volatile(WAITCNT_SETTING)
+    };
+    {
+        InitKeys()
+    };
+    {
+        InitIntrHandlers()
+    };
+    {
+        m4aSoundInit()
+    };
+    {
+        EnableVCountIntrAtLine150()
+    };
+    {
+        InitRFU()
+    };
+    {
+        RtcInit()
+    };
+    {
+        CheckForFlashMemory()
+    };
+    {
+        init_main_callbacks()
+    };
+    {
+        InitMapMusic()
+    };
+    {
+        ClearDma3Requests()
+    };
+    {
+        ResetBgs()
+    };
+    {
+        SetDefaultFontsPointer()
+    };
+    {
+        crate::malloc::InitHeap()
+    };
+    {
+        crate::global::Loan::to(&gSoftResetDisabled).write(0)
+    };
+    if { gFlashMemoryPresent.get() } != 1 {
+        {
+            SetMainCallback2(None)
+        };
     }
-    unsafe { (gLinkTransferringData.as_ptr()).write(0) };
-    unsafe { (UNUSED_VAR.as_ptr()).write(0xfc0) };
+    {
+        crate::global::Loan::to(&gLinkTransferringData).write(0)
+    };
+    {
+        crate::global::Loan::to(&UNUSED_VAR).write(0xfc0)
+    };
 
     loop {
-        unsafe { read_keys() };
-        let held_raw = unsafe { u16_field(M_HELD_KEYS_RAW).read() };
-        if unsafe { (gSoftResetDisabled.as_ptr().cast_const()).read() } == 0
+        {
+            read_keys()
+        };
+        let held_raw = { u16_field(M_HELD_KEYS_RAW).read() };
+        if { gSoftResetDisabled.get() } == 0
             && held_raw & A_BUTTON != 0
             && held_raw & B_START_SELECT == B_START_SELECT
         {
-            unsafe { rfu_REQ_stopMode() };
-            unsafe { rfu_waitREQComplete() };
-            unsafe { DoSoftReset() };
+            {
+                rfu_REQ_stopMode()
+            };
+            {
+                rfu_waitREQComplete()
+            };
+            {
+                DoSoftReset()
+            };
         }
 
-        if unsafe { Overworld_SendKeysToLinkIsRunning() } == 1 {
-            unsafe { (gLinkTransferringData.as_ptr()).write(1) };
-            unsafe { update_link_and_call_callbacks() };
-            unsafe { (gLinkTransferringData.as_ptr()).write(0) };
+        if { Overworld_SendKeysToLinkIsRunning() } == 1 {
+            {
+                crate::global::Loan::to(&gLinkTransferringData).write(1)
+            };
+            {
+                update_link_and_call_callbacks()
+            };
+            {
+                crate::global::Loan::to(&gLinkTransferringData).write(0)
+            };
         } else {
-            unsafe { (gLinkTransferringData.as_ptr()).write(0) };
-            unsafe { update_link_and_call_callbacks() };
-            if unsafe { Overworld_RecvKeysFromLinkIsRunning() } == 1 {
-                unsafe { u16_field(M_NEW_KEYS).write(0) };
-                unsafe { ClearSpriteCopyRequests() };
-                unsafe { (gLinkTransferringData.as_ptr()).write(1) };
-                unsafe { update_link_and_call_callbacks() };
-                unsafe { (gLinkTransferringData.as_ptr()).write(0) };
+            {
+                crate::global::Loan::to(&gLinkTransferringData).write(0)
+            };
+            {
+                update_link_and_call_callbacks()
+            };
+            if { Overworld_RecvKeysFromLinkIsRunning() } == 1 {
+                {
+                    u16_field(M_NEW_KEYS).write(0)
+                };
+                {
+                    ClearSpriteCopyRequests()
+                };
+                {
+                    crate::global::Loan::to(&gLinkTransferringData).write(1)
+                };
+                {
+                    update_link_and_call_callbacks()
+                };
+                {
+                    crate::global::Loan::to(&gLinkTransferringData).write(0)
+                };
             }
         }
-        unsafe { PlayTimeCounter_Update() };
-        unsafe { MapMusicMain() };
-        unsafe { wait_for_vblank() };
+        {
+            PlayTimeCounter_Update()
+        };
+        {
+            MapMusicMain()
+        };
+        {
+            wait_for_vblank()
+        };
     }
 }
 
-unsafe fn update_link_and_call_callbacks() {
-    if unsafe { HandleLinkConnection() } == 0 {
-        unsafe { call_callbacks() };
+fn update_link_and_call_callbacks() {
+    if { HandleLinkConnection() } == 0 {
+        {
+            call_callbacks()
+        };
     }
 }
 
-unsafe fn init_main_callbacks() {
-    unsafe { main_field(M_VBLANK_COUNTER1).cast::<u32>().write(0) };
-    unsafe { (crate::gl!(&raw gTrainerHillVBlankCounter)).write(core::ptr::null_mut()) };
-    unsafe { main_field(M_VBLANK_COUNTER2).cast::<u32>().write(0) };
-    unsafe { set_callback(M_CALLBACK1, None) };
-    unsafe { SetMainCallback2(Some(CB2_InitCopyrightScreenAfterBootup)) };
-    unsafe { (crate::gl!(&raw gSaveBlock2Ptr)).write((crate::gl!(&raw gSaveblock2)).cast()) };
-    unsafe {
-        (crate::gl!(&raw gPokemonStoragePtr)).write((crate::gl!(&raw gPokemonStorage)).cast())
+fn init_main_callbacks() {
+    {
+        main_field(M_VBLANK_COUNTER1).cast::<u32>().write(0)
+    };
+    {
+        crate::global::Loan::to(crate::gl!(&gTrainerHillVBlankCounter))
+            .write(crate::global::Link::NULL)
+    };
+    {
+        main_field(M_VBLANK_COUNTER2).cast::<u32>().write(0)
+    };
+    {
+        set_callback(M_CALLBACK1, None)
+    };
+    {
+        SetMainCallback2(Some(CB2_InitCopyrightScreenAfterBootup))
+    };
+    {
+        gSaveBlock2Ptr.point_at(crate::global::Loan::to(crate::gl!(&gSaveblock2)).seen())
+    };
+    crate::global::Loan::to(crate::gl!(&gPokemonStoragePtr))
+        .write(crate::global::Loan::to(crate::gl!(&gPokemonStorage)).cast());
+}
+
+fn call_callbacks() {
+    if let Some(cb) = { callback(M_CALLBACK1) } {
+        {
+            cb()
+        };
+    }
+    if let Some(cb) = { callback(M_CALLBACK2) } {
+        {
+            cb()
+        };
+    }
+}
+
+#[unsafe(no_mangle)]
+pub fn SetMainCallback2(callback: Option<MainCallback>) {
+    {
+        set_callback(M_CALLBACK2, callback)
+    };
+    {
+        main_field(M_STATE).write(0)
     };
 }
 
-unsafe fn call_callbacks() {
-    if let Some(cb) = unsafe { callback(M_CALLBACK1) } {
-        unsafe { cb() };
-    }
-    if let Some(cb) = unsafe { callback(M_CALLBACK2) } {
-        unsafe { cb() };
-    }
+#[unsafe(no_mangle)]
+pub fn StartTimer1() {
+    {
+        REG_TM1CNT_H.write_volatile(0x80)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetMainCallback2(callback: Option<MainCallback>) {
-    unsafe { set_callback(M_CALLBACK2, callback) };
-    unsafe { main_field(M_STATE).write(0) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn StartTimer1() {
-    unsafe { REG_TM1CNT_H.write_volatile(0x80) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn SeedRngAndSetTrainerId() {
-    let value = unsafe { REG_TM1CNT_L.read_volatile() };
+pub fn SeedRngAndSetTrainerId() {
+    let value = { REG_TM1CNT_L.read_volatile() };
     SeedRng(value);
-    unsafe { REG_TM1CNT_H.write_volatile(0) };
-    unsafe { (TRAINER_ID.as_ptr()).write(value) };
+    {
+        REG_TM1CNT_H.write_volatile(0)
+    };
+    {
+        crate::global::Loan::to(&TRAINER_ID).write(value)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetGeneratedTrainerIdLower() -> u16 {
-    unsafe { (TRAINER_ID.as_ptr().cast_const()).read() }
+pub fn GetGeneratedTrainerIdLower() -> u16 {
+    TRAINER_ID.get()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn EnableVCountIntrAtLine150() {
-    let value = (unsafe { GetGpuReg(REG_OFFSET_DISPSTAT) } & 0xff) | (150 << 8);
-    unsafe { SetGpuReg(REG_OFFSET_DISPSTAT, value | DISPSTAT_VCOUNT_INTR) };
-    unsafe { EnableInterrupts(INTR_FLAG_VCOUNT) };
+pub fn EnableVCountIntrAtLine150() {
+    let value = ({ GetGpuReg(REG_OFFSET_DISPSTAT) } & 0xff) | (150 << 8);
+    {
+        SetGpuReg(REG_OFFSET_DISPSTAT, value | DISPSTAT_VCOUNT_INTR)
+    };
+    {
+        EnableInterrupts(INTR_FLAG_VCOUNT)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitKeys() {
-    unsafe { (gKeyRepeatContinueDelay.as_ptr()).write(5) };
-    unsafe { (gKeyRepeatStartDelay.as_ptr()).write(40) };
+pub fn InitKeys() {
+    {
+        crate::global::Loan::to(&gKeyRepeatContinueDelay).write(5)
+    };
+    {
+        crate::global::Loan::to(&gKeyRepeatStartDelay).write(40)
+    };
     for field in [
         M_HELD_KEYS,
         M_NEW_KEYS,
@@ -459,231 +478,367 @@ pub unsafe fn InitKeys() {
         M_HELD_KEYS_RAW,
         M_NEW_KEYS_RAW,
     ] {
-        unsafe { u16_field(field).write(0) };
+        {
+            u16_field(field).write(0)
+        };
     }
 }
 
-unsafe fn read_keys() {
-    let key_input = unsafe { REG_KEYINPUT.read_volatile() } ^ KEYS_MASK;
-    let held_raw = unsafe { u16_field(M_HELD_KEYS_RAW).read() };
+fn read_keys() {
+    let key_input = { REG_KEYINPUT.read_volatile() } ^ KEYS_MASK;
+    let held_raw = { u16_field(M_HELD_KEYS_RAW).read() };
     let new_raw = key_input & !held_raw;
-    unsafe { u16_field(M_NEW_KEYS_RAW).write(new_raw) };
-    unsafe { u16_field(M_NEW_KEYS).write(new_raw) };
-    unsafe { u16_field(M_NEW_AND_REPEATED_KEYS).write(new_raw) };
+    {
+        u16_field(M_NEW_KEYS_RAW).write(new_raw)
+    };
+    {
+        u16_field(M_NEW_KEYS).write(new_raw)
+    };
+    {
+        u16_field(M_NEW_AND_REPEATED_KEYS).write(new_raw)
+    };
 
     // Key repeat compares the raw input with the *remapped* held keys, so it
     // doesn't work for L in L=A mode; kept as in the original.
-    if key_input != 0 && unsafe { u16_field(M_HELD_KEYS).read() } == key_input {
-        let counter = unsafe { u16_field(M_KEY_REPEAT_COUNTER).read() }.wrapping_sub(1);
-        unsafe { u16_field(M_KEY_REPEAT_COUNTER).write(counter) };
+    if key_input != 0 && { u16_field(M_HELD_KEYS).read() } == key_input {
+        let counter = { u16_field(M_KEY_REPEAT_COUNTER).read() }.wrapping_sub(1);
+        {
+            u16_field(M_KEY_REPEAT_COUNTER).write(counter)
+        };
         if counter == 0 {
-            unsafe { u16_field(M_NEW_AND_REPEATED_KEYS).write(key_input) };
-            unsafe {
-                u16_field(M_KEY_REPEAT_COUNTER)
-                    .write((gKeyRepeatContinueDelay.as_ptr().cast_const()).read())
+            {
+                u16_field(M_NEW_AND_REPEATED_KEYS).write(key_input)
             };
+            u16_field(M_KEY_REPEAT_COUNTER).write(gKeyRepeatContinueDelay.get());
         }
     } else {
-        unsafe {
-            u16_field(M_KEY_REPEAT_COUNTER)
-                .write((gKeyRepeatStartDelay.as_ptr().cast_const()).read())
-        };
+        u16_field(M_KEY_REPEAT_COUNTER).write(gKeyRepeatStartDelay.get());
     }
 
-    unsafe { u16_field(M_HELD_KEYS_RAW).write(key_input) };
-    unsafe { u16_field(M_HELD_KEYS).write(key_input) };
-
-    let sb2 = unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read()
-            .cast::<u8>()
+    {
+        u16_field(M_HELD_KEYS_RAW).write(key_input)
     };
-    if unsafe { sb2.add(SB2_OPTIONS_BUTTON_MODE).read() } == OPTIONS_BUTTON_MODE_L_EQUALS_A {
-        if unsafe { u16_field(M_NEW_KEYS).read() } & L_BUTTON != 0 {
-            unsafe { u16_field(M_NEW_KEYS).write(u16_field(M_NEW_KEYS).read() | A_BUTTON) };
+    {
+        u16_field(M_HELD_KEYS).write(key_input)
+    };
+
+    let sb2 = { gSaveBlock2Ptr.link().cast::<u8>() };
+    if {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        sb2.add(SB2_OPTIONS_BUTTON_MODE).read()
+    } == OPTIONS_BUTTON_MODE_L_EQUALS_A
+    {
+        if { u16_field(M_NEW_KEYS).read() } & L_BUTTON != 0 {
+            {
+                u16_field(M_NEW_KEYS).write(u16_field(M_NEW_KEYS).read() | A_BUTTON)
+            };
         }
-        if unsafe { u16_field(M_HELD_KEYS).read() } & L_BUTTON != 0 {
-            unsafe { u16_field(M_HELD_KEYS).write(u16_field(M_HELD_KEYS).read() | A_BUTTON) };
+        if { u16_field(M_HELD_KEYS).read() } & L_BUTTON != 0 {
+            {
+                u16_field(M_HELD_KEYS).write(u16_field(M_HELD_KEYS).read() | A_BUTTON)
+            };
         }
     }
 
-    let watched = unsafe { u16_field(M_WATCHED_KEYS_MASK).read() };
-    if unsafe { u16_field(M_NEW_KEYS).read() } & watched != 0 {
-        unsafe { u16_field(M_WATCHED_KEYS_PRESSED).write(1) };
+    let watched = { u16_field(M_WATCHED_KEYS_MASK).read() };
+    if { u16_field(M_NEW_KEYS).read() } & watched != 0 {
+        {
+            u16_field(M_WATCHED_KEYS_PRESSED).write(1)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitIntrHandlers() {
+pub fn InitIntrHandlers() {
     let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
     for (i, handler) in gIntrTableTemplate.iter().enumerate() {
-        unsafe { table.add(i).write(*handler as usize) };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                table.add(i).write(*handler as usize)
+            }
+        };
     }
     // DmaCopy32(3, IntrMain, IntrMain_Buffer, sizeof(IntrMain_Buffer))
     let buffer = (crate::gl!(&raw IntrMain_Buffer)).cast::<u32>();
-    let dma3 = 0x0400_00d4 as *mut u32;
-    unsafe { dma3.write_volatile(crate::crt0::IntrMain as *const () as usize as u32) };
-    unsafe { dma3.add(1).write_volatile(buffer as usize as u32) };
-    unsafe { dma3.add(2).write_volatile((0x8400 << 16) | 0x80) };
-    unsafe { dma3.add(2).read_volatile() };
-    unsafe { INTR_VECTOR.write_volatile(buffer) };
-    unsafe { SetVBlankCallback(None) };
-    unsafe { SetHBlankCallback(None) };
-    unsafe { SetSerialCallback(None) };
-    unsafe { REG_IME.write_volatile(1) };
-    unsafe { EnableInterrupts(INTR_FLAG_VBLANK) };
+    let dma3 = crate::global::Link::<u32>::io(0x0400_00d4);
+    {
+        dma3.write_volatile(crate::crt0::IntrMain as *const () as usize as u32)
+    };
+    {
+        dma3.add(1).write_volatile(buffer as usize as u32)
+    };
+    {
+        dma3.add(2).write_volatile((0x8400 << 16) | 0x80)
+    };
+    {
+        dma3.add(2).read_volatile()
+    };
+    {
+        INTR_VECTOR.write_volatile(buffer)
+    };
+    {
+        SetVBlankCallback(None)
+    };
+    {
+        SetHBlankCallback(None)
+    };
+    {
+        SetSerialCallback(None)
+    };
+    {
+        REG_IME.write_volatile(1)
+    };
+    {
+        EnableInterrupts(INTR_FLAG_VBLANK)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetVBlankCallback(callback: Option<unsafe fn()>) {
-    unsafe { set_callback(M_VBLANK_CALLBACK, callback) };
+pub fn SetVBlankCallback(callback: Option<fn()>) {
+    {
+        set_callback(M_VBLANK_CALLBACK, callback)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetHBlankCallback(callback: Option<unsafe fn()>) {
-    unsafe { set_callback(M_HBLANK_CALLBACK, callback) };
+pub fn SetHBlankCallback(callback: Option<fn()>) {
+    {
+        set_callback(M_HBLANK_CALLBACK, callback)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetVCountCallback(callback: Option<unsafe fn()>) {
-    unsafe { set_callback(M_VCOUNT_CALLBACK, callback) };
+pub fn SetVCountCallback(callback: Option<fn()>) {
+    {
+        set_callback(M_VCOUNT_CALLBACK, callback)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RestoreSerialTimer3IntrHandlers() {
+pub fn RestoreSerialTimer3IntrHandlers() {
     let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
-    unsafe { table.add(1).write(serial_intr as IntrFunc as usize) };
-    unsafe { table.add(2).write(Timer3Intr as IntrFunc as usize) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            table.add(1).write(serial_intr as IntrFunc as usize)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            table.add(2).write(Timer3Intr as IntrFunc as usize)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetSerialCallback(callback: Option<unsafe fn()>) {
-    unsafe { set_callback(M_SERIAL_CALLBACK, callback) };
+pub fn SetSerialCallback(callback: Option<fn()>) {
+    {
+        set_callback(M_SERIAL_CALLBACK, callback)
+    };
 }
 
 #[inline]
-unsafe fn mark_interrupt(flag: u16) {
-    unsafe { INTR_CHECK.write_volatile(INTR_CHECK.read_volatile() | flag) };
-    let check = unsafe { u16_field(M_INTR_CHECK) };
-    unsafe { check.write_volatile(check.read_volatile() | flag) };
+fn mark_interrupt(flag: u16) {
+    {
+        INTR_CHECK.write_volatile(INTR_CHECK.read_volatile() | flag)
+    };
+    let check = { u16_field(M_INTR_CHECK) };
+    {
+        check.write_volatile(check.read_volatile() | flag)
+    };
 }
 
-unsafe extern "C" fn vblank_intr() {
-    if unsafe { (gWirelessCommType.as_ptr().cast_const()).read_volatile() } != 0 {
-        unsafe { RfuVSync() };
-    } else if unsafe { (gLinkVSyncDisabled.as_ptr().cast_const()).read_volatile() } == 0 {
-        unsafe { LinkVSync() };
+extern "C" fn vblank_intr() {
+    if { gWirelessCommType.read_volatile() } != 0 {
+        {
+            RfuVSync()
+        };
+    } else if { gLinkVSyncDisabled.read_volatile() } == 0 {
+        {
+            LinkVSync()
+        };
     }
 
     let counter1 = main_field(M_VBLANK_COUNTER1).cast::<u32>();
-    unsafe { counter1.write_volatile(counter1.read_volatile().wrapping_add(1)) };
-    let hill = unsafe { (crate::gl!(&raw gTrainerHillVBlankCounter).cast_const()).read_volatile() };
-    if !hill.is_null() && unsafe { hill.read_volatile() } < 0xffff_ffff {
-        unsafe { hill.write_volatile(hill.read_volatile() + 1) };
+    {
+        counter1.write_volatile(counter1.read_volatile().wrapping_add(1))
+    };
+    let hill = { crate::gl!(&gTrainerHillVBlankCounter).read_volatile() };
+    if !hill.is_null() && { hill.read_volatile() } < 0xffff_ffff {
+        {
+            hill.write_volatile(hill.read_volatile() + 1)
+        };
     }
-    if let Some(cb) = unsafe { callback(M_VBLANK_CALLBACK) } {
-        unsafe { cb() };
+    if let Some(cb) = { callback(M_VBLANK_CALLBACK) } {
+        {
+            cb()
+        };
     }
     let counter2 = main_field(M_VBLANK_COUNTER2).cast::<u32>();
-    unsafe { counter2.write_volatile(counter2.read_volatile().wrapping_add(1)) };
+    {
+        counter2.write_volatile(counter2.read_volatile().wrapping_add(1))
+    };
 
-    unsafe { CopyBufferedValuesToGpuRegs() };
-    unsafe { ProcessDma3Requests() };
-    let pcm = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::m4a::gSoundInfo;).cast_const())
+    {
+        CopyBufferedValuesToGpuRegs()
+    };
+    {
+        ProcessDma3Requests()
+    };
+    let pcm = {
+        crate::global::Loan::to(crate::gl!(&@at crate::m4a::gSoundInfo;))
             .cast::<u8>()
-            .cast_mut()))
             .add(SOUND_INFO_PCM_DMA_COUNTER)
             .read_volatile()
     };
-    unsafe { (gPcmDmaCounter.as_ptr()).write_volatile(pcm as i8) };
-    unsafe { m4aSoundMain() };
-    unsafe { TryReceiveLinkBattleData() };
+    {
+        gPcmDmaCounter.write_volatile(pcm as i8)
+    };
+    {
+        m4aSoundMain()
+    };
+    {
+        TryReceiveLinkBattleData()
+    };
 
-    let in_battle = unsafe { main_field(M_FLAGS).read_volatile() } & M_IN_BATTLE != 0;
-    let flags = unsafe { (gBattleTypeFlags.as_ptr().cast_const()).read_volatile() };
+    let in_battle = { main_field(M_FLAGS).read_volatile() } & M_IN_BATTLE != 0;
+    let flags = { gBattleTypeFlags.read_volatile() };
     if !in_battle || flags & BATTLE_TYPE_LINK_FRONTIER_RECORDED == 0 {
         Random();
     }
-    unsafe { UpdateWirelessStatusIndicatorSprite() };
-    unsafe { mark_interrupt(INTR_FLAG_VBLANK) };
+    {
+        UpdateWirelessStatusIndicatorSprite()
+    };
+    {
+        mark_interrupt(INTR_FLAG_VBLANK)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitFlashTimer() {
+pub fn InitFlashTimer() {
     let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
-    unsafe { SetFlashTimerIntr(2, table.add(7)) };
+    {
+        SetFlashTimerIntr(2, unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(table.add(7))
+        })
+    };
 }
 
-unsafe extern "C" fn hblank_intr() {
-    if let Some(cb) = unsafe { callback(M_HBLANK_CALLBACK) } {
-        unsafe { cb() };
+extern "C" fn hblank_intr() {
+    if let Some(cb) = { callback(M_HBLANK_CALLBACK) } {
+        {
+            cb()
+        };
     }
-    unsafe { mark_interrupt(INTR_FLAG_HBLANK) };
+    {
+        mark_interrupt(INTR_FLAG_HBLANK)
+    };
 }
 
-unsafe extern "C" fn vcount_intr() {
-    if let Some(cb) = unsafe { callback(M_VCOUNT_CALLBACK) } {
-        unsafe { cb() };
+extern "C" fn vcount_intr() {
+    if let Some(cb) = { callback(M_VCOUNT_CALLBACK) } {
+        {
+            cb()
+        };
     }
-    unsafe { m4aSoundVSync() };
-    unsafe { mark_interrupt(INTR_FLAG_VCOUNT) };
+    {
+        m4aSoundVSync()
+    };
+    {
+        mark_interrupt(INTR_FLAG_VCOUNT)
+    };
 }
 
-unsafe extern "C" fn serial_intr() {
-    if let Some(cb) = unsafe { callback(M_SERIAL_CALLBACK) } {
-        unsafe { cb() };
+extern "C" fn serial_intr() {
+    if let Some(cb) = { callback(M_SERIAL_CALLBACK) } {
+        {
+            cb()
+        };
     }
-    unsafe { mark_interrupt(INTR_FLAG_SERIAL) };
+    {
+        mark_interrupt(INTR_FLAG_SERIAL)
+    };
 }
 
-unsafe extern "C" fn intr_dummy() {}
+extern "C" fn intr_dummy() {}
 
-unsafe fn wait_for_vblank() {
-    let check = unsafe { u16_field(M_INTR_CHECK) };
-    unsafe { check.write_volatile(check.read_volatile() & !INTR_FLAG_VBLANK) };
-    while unsafe { check.read_volatile() } & INTR_FLAG_VBLANK == 0 {}
+fn wait_for_vblank() {
+    let check = { u16_field(M_INTR_CHECK) };
+    {
+        check.write_volatile(check.read_volatile() & !INTR_FLAG_VBLANK)
+    };
+    while { check.read_volatile() } & INTR_FLAG_VBLANK == 0 {}
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetTrainerHillVBlankCounter(counter: *mut u32) {
-    unsafe { (crate::gl!(&raw gTrainerHillVBlankCounter)).write(counter) };
+pub fn SetTrainerHillVBlankCounter(counter: crate::global::Link<u32>) {
+    crate::global::Loan::to(crate::gl!(&gTrainerHillVBlankCounter)).write(counter);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearTrainerHillVBlankCounter() {
-    unsafe { (crate::gl!(&raw gTrainerHillVBlankCounter)).write(core::ptr::null_mut()) };
+pub fn ClearTrainerHillVBlankCounter() {
+    {
+        crate::global::Loan::to(crate::gl!(&gTrainerHillVBlankCounter))
+            .write(crate::global::Link::NULL)
+    };
 }
 
 /// `DmaStop(n)`
-unsafe fn dma_stop(control: usize) {
+fn dma_stop(control: usize) {
     let control = control as *mut u16;
-    unsafe { control.write_volatile(control.read_volatile() & !(0x3000 | 0x0800 | 0x0200)) };
-    unsafe { control.write_volatile(control.read_volatile() & !0x8000) };
-    unsafe { control.read_volatile() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.write_volatile(control.read_volatile() & !(0x3000 | 0x0800 | 0x0200))
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.write_volatile(control.read_volatile() & !0x8000)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            control.read_volatile()
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DoSoftReset() -> ! {
-    unsafe { REG_IME.write_volatile(0) };
-    unsafe { m4aSoundVSyncOff() };
-    unsafe { ScanlineEffect_Stop() };
+pub fn DoSoftReset() -> ! {
+    {
+        REG_IME.write_volatile(0)
+    };
+    {
+        m4aSoundVSyncOff()
+    };
+    {
+        ScanlineEffect_Stop()
+    };
     for control in REG_DMA_CNT_H {
-        unsafe { dma_stop(control) };
+        {
+            dma_stop(control)
+        };
     }
-    unsafe { SiiRtcProtect() };
-    unsafe { SoftReset(RESET_ALL) };
+    {
+        SiiRtcProtect()
+    };
+    {
+        SoftReset(RESET_ALL)
+    };
     #[allow(clippy::empty_loop)]
     loop {}
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearPokemonCrySongs() {
+pub fn ClearPokemonCrySongs() {
     let bytes = MAX_POKEMON_CRIES * POKEMON_CRY_SONG_SIZE;
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::m4a::gPokemonCrySongs;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .write_bytes(0, bytes)
-    };
+    crate::global::Loan::to(crate::gl!(&@at crate::m4a::gPokemonCrySongs;))
+        .cast::<u8>()
+        .write_bytes(0, bytes);
 }

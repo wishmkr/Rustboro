@@ -19,6 +19,9 @@ pub struct TrainerHillTrainer {
     pub mons: CArray<BattleTowerPokemon, 6>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerHillTrainer {}
+
 unsafe impl Sync for TrainerHillTrainer {}
 
 /// `struct TrainerHillFloorMap`
@@ -32,6 +35,9 @@ pub struct TrainerHillFloorMap {
     pub trainerRanges: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerHillFloorMap {}
+
 unsafe impl Sync for TrainerHillFloorMap {}
 
 /// `struct TrainerHillFloor`
@@ -43,6 +49,9 @@ pub struct TrainerHillFloor {
     pub trainers: CArray<TrainerHillTrainer, 2>,
     pub map: TrainerHillFloorMap,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerHillFloor {}
 
 unsafe impl Sync for TrainerHillFloor {}
 
@@ -56,6 +65,9 @@ pub struct TrainerHillChallenge {
     pub checksum: u32,
     pub floors: CArray<TrainerHillFloor, 0>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerHillChallenge {}
 
 unsafe impl Sync for TrainerHillChallenge {}
 

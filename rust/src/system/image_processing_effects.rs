@@ -15,6 +15,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -22,8 +24,6 @@ use crate::consts::*;
 use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sPointillismPoints
@@ -36,6 +36,9 @@ pub struct PointillismPoint {
     pub row: u8,
     pub delta: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PointillismPoint {}
 
 unsafe impl Sync for PointillismPoint {}
 
@@ -57,7 +60,8 @@ static sPointillismPoints: Table<CArray<CArray<u8, 3>, 3200>> =
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCanvasColumnStart: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gCanvasPixels: crate::global::Global<*mut u16> = crate::global::Global::new(null_mut());
+pub static gCanvasPixels: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCanvasRowEnd: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -71,21 +75,22 @@ pub static gCanvasMonPersonality: crate::global::Global<u8> = crate::global::Glo
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCanvasWidth: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gCanvasPalette: crate::global::Global<*mut u16> = crate::global::Global::new(null_mut());
+pub static gCanvasPalette: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCanvasPaletteStart: crate::global::Global<u16> = crate::global::Global::new(0);
 
-pub unsafe fn ApplyImageProcessingEffects(context: *mut ImageProcessingContext) {
-    crate::gl!(gCanvasPixels = (*context).canvasPixels as *mut u16);
-    gCanvasMonPersonality.set((*context).personality);
-    gCanvasColumnStart.set((*context).columnStart);
-    gCanvasRowStart.set((*context).rowStart);
-    gCanvasColumnEnd.set((*context).columnEnd);
-    gCanvasRowEnd.set((*context).rowEnd);
-    gCanvasWidth.set((*context).canvasWidth);
-    gCanvasHeight.set((*context).canvasHeight);
+pub fn ApplyImageProcessingEffects(context: &crate::global::Global<ImageProcessingContext>) {
+    crate::gl!(gCanvasPixels = crate::gl!(context.canvasPixels).cast());
+    gCanvasMonPersonality.set(crate::gl!(context.personality));
+    gCanvasColumnStart.set(crate::gl!(context.columnStart));
+    gCanvasRowStart.set(crate::gl!(context.rowStart));
+    gCanvasColumnEnd.set(crate::gl!(context.columnEnd));
+    gCanvasRowEnd.set(crate::gl!(context.rowEnd));
+    gCanvasWidth.set(crate::gl!(context.canvasWidth));
+    gCanvasHeight.set(crate::gl!(context.canvasHeight));
     'l1: {
-        let sw1: u8 = (*context).effect;
+        let sw1: u8 = crate::gl!(context.effect);
         let mut fall = false;
         if sw1 == IMAGE_EFFECT_POINTILLISM {
             ApplyImageEffect_Pointillism();
@@ -152,12 +157,13 @@ pub unsafe fn ApplyImageProcessingEffects(context: *mut ImageProcessingContext) 
         }
     }
 }
-unsafe fn ApplyImageEffect_RedChannelGrayscale(delta: u8) {
+fn ApplyImageEffect_RedChannelGrayscale(delta: u8) {
     let mut i: u8 = 0;
     for j in 0..gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -173,12 +179,13 @@ unsafe fn ApplyImageEffect_RedChannelGrayscale(delta: u8) {
         }
     }
 }
-unsafe fn ApplyImageEffect_RedChannelGrayscaleHighlight(highlight: u8) {
+fn ApplyImageEffect_RedChannelGrayscaleHighlight(highlight: u8) {
     let mut i: u8 = 0;
     for j in 0..gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -193,18 +200,19 @@ unsafe fn ApplyImageEffect_RedChannelGrayscaleHighlight(highlight: u8) {
         }
     }
 }
-unsafe fn ApplyImageEffect_Pointillism() {
+fn ApplyImageEffect_Pointillism() {
     for i in 0..3200u32 {
         AddPointillismPoints(i as u16);
     }
 }
-unsafe fn ApplyImageEffect_Grayscale() {
+fn ApplyImageEffect_Grayscale() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -216,20 +224,25 @@ unsafe fn ApplyImageEffect_Grayscale() {
         j += 1;
     }
 }
-unsafe fn ApplyImageEffect_Blur() {
+fn ApplyImageEffect_Blur() {
     let mut j: u8 = 0;
     let mut i: u8 = 0;
     while i < gCanvasColumnEnd.get() {
-        let pixelRow: *mut u16 =
-            (*gCanvasPixels.as_ptr()).at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get() as i32 + i as i32);
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
+            .at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
+        let mut pixel: crate::global::Loan<'_, u16> =
+            pixelRow.at(gCanvasColumnStart.get() as i32 + i as i32);
         let mut prevPixel: u16 = *pixel;
         j = 1;
         pixel = pixel.at(gCanvasWidth.get());
         while (j as i32) < gCanvasRowEnd.get() as i32 - 1 {
             if *pixel as i32 & 32768 == 0 {
-                *pixel =
-                    QuantizePixel_Blur(&raw mut prevPixel, pixel, pixel.at(gCanvasWidth.get()));
+                *pixel = QuantizePixel_Blur(
+                    crate::global::Loan::of(&mut prevPixel),
+                    pixel,
+                    pixel.at(gCanvasWidth.get()),
+                );
                 prevPixel = *pixel;
             }
             j += 1;
@@ -238,13 +251,14 @@ unsafe fn ApplyImageEffect_Blur() {
         i += 1;
     }
 }
-unsafe fn ApplyImageEffect_PersonalityColor(personality: u8) {
+fn ApplyImageEffect_PersonalityColor(personality: u8) {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -256,13 +270,14 @@ unsafe fn ApplyImageEffect_PersonalityColor(personality: u8) {
         j += 1;
     }
 }
-unsafe fn ApplyImageEffect_BlackAndWhite() {
+fn ApplyImageEffect_BlackAndWhite() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -274,12 +289,13 @@ unsafe fn ApplyImageEffect_BlackAndWhite() {
         j += 1;
     }
 }
-unsafe fn ApplyImageEffect_BlackOutline() {
+fn ApplyImageEffect_BlackOutline() {
     let mut i: u8 = 0;
-    let mut pixel: *mut u16 = null_mut();
+    let mut pixel: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
         pixel = pixelRow.at(gCanvasColumnStart.get());
         *pixel = QuantizePixel_BlackOutline(pixel, pixel.at(1));
@@ -296,8 +312,9 @@ unsafe fn ApplyImageEffect_BlackOutline() {
     }
     i = 0;
     while i < gCanvasColumnEnd.get() {
-        let pixelRow: *mut u16 =
-            (*gCanvasPixels.as_ptr()).at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
+            .at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
         pixel = pixelRow.at(gCanvasColumnStart.get() as i32 + i as i32);
         *pixel = QuantizePixel_BlackOutline(pixel, pixel.at(gCanvasWidth.get()));
         j = 1;
@@ -312,13 +329,14 @@ unsafe fn ApplyImageEffect_BlackOutline() {
         i += 1;
     }
 }
-unsafe fn ApplyImageEffect_Invert() {
+fn ApplyImageEffect_Invert() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 == 0 {
@@ -330,10 +348,10 @@ unsafe fn ApplyImageEffect_Invert() {
         j += 1;
     }
 }
-unsafe fn ApplyImageEffect_Shimmer() {
+fn ApplyImageEffect_Shimmer() {
     let mut j: u8 = 0;
     let mut prevPixel: u16 = 0;
-    let mut pixel: *mut u16 = crate::gl!(gCanvasPixels);
+    let mut pixel: crate::global::Loan<'_, u16> = crate::gl!(gCanvasPixels);
     let mut i: u8 = 0;
     while i < MAX_DIMENSION {
         j = 0;
@@ -348,28 +366,36 @@ unsafe fn ApplyImageEffect_Shimmer() {
     }
     j = 0;
     while j < MAX_DIMENSION {
-        pixel = (*gCanvasPixels.as_ptr()).at(j);
+        pixel = gCanvasPixels.get().at(j);
         prevPixel = *pixel;
         *pixel = RGB_ALPHA;
         i = 1;
         pixel = pixel.at(64);
         while i < 63 {
             if *pixel as i32 & 32768 == 0 {
-                *pixel = QuantizePixel_BlurHard(&raw mut prevPixel, pixel, pixel.at(64));
+                *pixel = QuantizePixel_BlurHard(
+                    crate::global::Loan::of(&mut prevPixel),
+                    pixel,
+                    pixel.at(64),
+                );
                 prevPixel = *pixel;
             }
             i += 1;
             pixel = pixel.at(64);
         }
         *pixel = RGB_ALPHA;
-        pixel = (*gCanvasPixels.as_ptr()).at(j);
+        pixel = gCanvasPixels.get().at(j);
         prevPixel = *pixel;
         *pixel = RGB_ALPHA;
         i = 1;
         pixel = pixel.at(64);
         while i < 63 {
             if *pixel as i32 & 32768 == 0 {
-                *pixel = QuantizePixel_BlurHard(&raw mut prevPixel, pixel, pixel.at(64));
+                *pixel = QuantizePixel_BlurHard(
+                    crate::global::Loan::of(&mut prevPixel),
+                    pixel,
+                    pixel.at(64),
+                );
                 prevPixel = *pixel;
             }
             i += 1;
@@ -390,19 +416,20 @@ unsafe fn ApplyImageEffect_Shimmer() {
         }
     }
 }
-unsafe fn ApplyImageEffect_BlurRight() {
+fn ApplyImageEffect_BlurRight() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         let mut prevPixel: u16 = *pixel;
         i = 1;
         pixel = pixel.at(1);
         while (i as i32) < gCanvasColumnEnd.get() as i32 - 1 {
             if *pixel as i32 & 32768 == 0 {
-                *pixel = QuantizePixel_MotionBlur(&raw mut prevPixel, pixel);
+                *pixel = QuantizePixel_MotionBlur(crate::global::Loan::of(&mut prevPixel), pixel);
                 prevPixel = *pixel;
             }
             i += 1;
@@ -411,19 +438,21 @@ unsafe fn ApplyImageEffect_BlurRight() {
         j += 1;
     }
 }
-unsafe fn ApplyImageEffect_BlurDown() {
+fn ApplyImageEffect_BlurDown() {
     let mut j: u8 = 0;
     let mut i: u8 = 0;
     while i < gCanvasColumnEnd.get() {
-        let pixelRow: *mut u16 =
-            (*gCanvasPixels.as_ptr()).at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get() as i32 + i as i32);
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
+            .at(gCanvasRowStart.get() as i32 * gCanvasWidth.get() as i32);
+        let mut pixel: crate::global::Loan<'_, u16> =
+            pixelRow.at(gCanvasColumnStart.get() as i32 + i as i32);
         let mut prevPixel: u16 = *pixel;
         j = 1;
         pixel = pixel.at(gCanvasWidth.get());
         while (j as i32) < gCanvasRowEnd.get() as i32 - 1 {
             if *pixel as i32 & 32768 == 0 {
-                *pixel = QuantizePixel_MotionBlur(&raw mut prevPixel, pixel);
+                *pixel = QuantizePixel_MotionBlur(crate::global::Loan::of(&mut prevPixel), pixel);
                 prevPixel = *pixel;
             }
             j += 1;
@@ -432,7 +461,7 @@ unsafe fn ApplyImageEffect_BlurDown() {
         i += 1;
     }
 }
-unsafe fn AddPointillismPoints(point: u16) {
+fn AddPointillismPoints(point: u16) {
     let mut points: CArray<PointillismPoint, 6> = zeroed();
     points[0].column = sPointillismPoints[point][0];
     points[0].row = sPointillismPoints[point][1];
@@ -457,7 +486,8 @@ unsafe fn AddPointillismPoints(point: u16) {
     }
     i = 0;
     while (i as u16) < points[0].delta {
-        let pixel: *mut u16 = (*gCanvasPixels.as_ptr())
+        let mut pixel: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at(points[i].row as i32 * MAX_DIMENSION as i32)
             .at(points[i].column);
         if *pixel as i32 & 32768 == 0 {
@@ -510,7 +540,7 @@ unsafe fn AddPointillismPoints(point: u16) {
         i += 1;
     }
 }
-unsafe fn ConvertColorToGrayscale(color: *mut u16) -> u16 {
+fn ConvertColorToGrayscale(color: crate::global::Loan<'_, u16>) -> u16 {
     let clr: i32 = *color as i32;
     let r: i32 = clr & 0x1F;
     let g: i32 = clr >> 5 & 0x1F;
@@ -521,7 +551,7 @@ unsafe fn ConvertColorToGrayscale(color: *mut u16) -> u16 {
         >> 8;
     (gray as u16) << 10 | (gray as u16) << 5 | gray as u16
 }
-unsafe fn QuantizePixel_PersonalityColor(color: *mut u16, personality: u8) -> u16 {
+fn QuantizePixel_PersonalityColor(color: crate::global::Loan<'_, u16>, personality: u8) -> u16 {
     let red: u16 = *color & 0x1F;
     let green: u16 = *color >> 5 & 0x1F;
     let blue: u16 = *color >> 10 & 0x1F;
@@ -576,7 +606,7 @@ fn GetColorFromPersonality(personality: u8) -> u16 {
     }
     blue << 10 | green << 5 | red
 }
-unsafe fn QuantizePixel_BlackAndWhite(color: *mut u16) -> u16 {
+fn QuantizePixel_BlackAndWhite(color: crate::global::Loan<'_, u16>) -> u16 {
     let red: u16 = *color & 0x1F;
     let green: u16 = *color >> 5 & 0x1F;
     let blue: u16 = *color >> 10 & 0x1F;
@@ -590,7 +620,10 @@ unsafe fn QuantizePixel_BlackAndWhite(color: *mut u16) -> u16 {
         0
     }
 }
-unsafe fn QuantizePixel_BlackOutline(pixelA: *mut u16, pixelB: *mut u16) -> u16 {
+fn QuantizePixel_BlackOutline(
+    pixelA: crate::global::Loan<'_, u16>,
+    pixelB: crate::global::Loan<'_, u16>,
+) -> u16 {
     if *pixelA != 0 {
         if *pixelA as i32 & 32768 != 0 {
             return RGB_ALPHA;
@@ -602,7 +635,7 @@ unsafe fn QuantizePixel_BlackOutline(pixelA: *mut u16, pixelB: *mut u16) -> u16 
     }
     0
 }
-unsafe fn QuantizePixel_Invert(color: *mut u16) -> u16 {
+fn QuantizePixel_Invert(color: crate::global::Loan<'_, u16>) -> u16 {
     let mut red: u16 = *color & 0x1F;
     let mut green: u16 = *color >> 5 & 0x1F;
     let mut blue: u16 = *color >> 10 & 0x1F;
@@ -611,7 +644,10 @@ unsafe fn QuantizePixel_Invert(color: *mut u16) -> u16 {
     blue = 31 - blue;
     blue << 10 | green << 5 | red
 }
-unsafe fn QuantizePixel_MotionBlur(prevPixel: *mut u16, curPixel: *mut u16) -> u16 {
+fn QuantizePixel_MotionBlur(
+    prevPixel: crate::global::Loan<'_, u16>,
+    curPixel: crate::global::Loan<'_, u16>,
+) -> u16 {
     let mut pixelChannels: CArray<CArray<u16, 3>, 2> = zeroed();
     let mut diffs: CArray<u16, 3> = zeroed();
     let mut largestDiff: u16 = 0;
@@ -659,7 +695,11 @@ unsafe fn QuantizePixel_MotionBlur(prevPixel: *mut u16, curPixel: *mut u16) -> u
     let blue: u16 = (pixelChannels[1][2] as i32 * (31 - largestDiff as i32 / 2) / 31) as u16;
     blue << 10 | green << 5 | red
 }
-unsafe fn QuantizePixel_Blur(prevPixel: *mut u16, curPixel: *mut u16, nextPixel: *mut u16) -> u16 {
+fn QuantizePixel_Blur(
+    prevPixel: crate::global::Loan<'_, u16>,
+    curPixel: crate::global::Loan<'_, u16>,
+    nextPixel: crate::global::Loan<'_, u16>,
+) -> u16 {
     let mut prevDiff: u16 = 0;
     let mut nextDiff: u16 = 0;
     let mut diff: u32 = 0;
@@ -705,10 +745,10 @@ unsafe fn QuantizePixel_Blur(prevPixel: *mut u16, curPixel: *mut u16, nextPixel:
     blue = (blue as i32 * factor as i32 / 31) as u16;
     blue << 10 | green << 5 | red
 }
-unsafe fn QuantizePixel_BlurHard(
-    prevPixel: *mut u16,
-    curPixel: *mut u16,
-    nextPixel: *mut u16,
+fn QuantizePixel_BlurHard(
+    prevPixel: crate::global::Loan<'_, u16>,
+    curPixel: crate::global::Loan<'_, u16>,
+    nextPixel: crate::global::Loan<'_, u16>,
 ) -> u16 {
     let mut prevDiff: u16 = 0;
     let mut nextDiff: u16 = 0;
@@ -755,14 +795,14 @@ unsafe fn QuantizePixel_BlurHard(
     blue = (blue as i32 * factor as i32 / 31) as u16;
     blue << 10 | green << 5 | red
 }
-pub unsafe fn ConvertImageProcessingToGBA(context: *mut ImageProcessingContext) {
-    let mut src: *mut u16 = null_mut();
-    let mut dest: *mut u16 = null_mut();
-    let width: u16 = ((*context).canvasWidth >> 3) as u16;
-    let height: u16 = ((*context).canvasHeight >> 3) as u16;
-    let src_: *mut u16 = (*context).canvasPixels as *mut u16;
-    let dest_: *mut u16 = (*context).dest as *mut u16;
-    if (*context).var_16 == 2 {
+pub fn ConvertImageProcessingToGBA(context: &crate::global::Global<ImageProcessingContext>) {
+    let mut src: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut dest: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let width: u16 = (crate::gl!(context.canvasWidth) >> 3) as u16;
+    let height: u16 = (crate::gl!(context.canvasHeight) >> 3) as u16;
+    let src_: crate::global::Loan<'_, u16> = crate::gl!(context.canvasPixels).cast();
+    let dest_: crate::global::Loan<'_, u16> = crate::gl!(context.dest).cast();
+    if crate::gl!(context.var_16) == 2 {
         for i in 0..height {
             for j in 0..width {
                 for k in 0..8u16 {
@@ -796,17 +836,17 @@ pub unsafe fn ConvertImageProcessingToGBA(context: *mut ImageProcessingContext) 
         }
     }
 }
-pub unsafe fn ApplyImageProcessingQuantization(context: *mut ImageProcessingContext) {
-    gCanvasPaletteStart.set((*context).paletteStart as u16 * 16);
-    crate::gl!(gCanvasPalette = (*context).canvasPalette.at(gCanvasPaletteStart.get()));
-    crate::gl!(gCanvasPixels = (*context).canvasPixels as *mut u16);
-    gCanvasColumnStart.set((*context).columnStart);
-    gCanvasRowStart.set((*context).rowStart);
-    gCanvasColumnEnd.set((*context).columnEnd);
-    gCanvasRowEnd.set((*context).rowEnd);
-    gCanvasWidth.set((*context).canvasWidth);
-    gCanvasHeight.set((*context).canvasHeight);
-    match (*context).quantizeEffect {
+pub fn ApplyImageProcessingQuantization(context: &crate::global::Global<ImageProcessingContext>) {
+    gCanvasPaletteStart.set(crate::gl!(context.paletteStart) as u16 * 16);
+    crate::gl!(gCanvasPalette = crate::gl!(context.canvasPalette).at(gCanvasPaletteStart.get()));
+    crate::gl!(gCanvasPixels = crate::gl!(context.canvasPixels).cast());
+    gCanvasColumnStart.set(crate::gl!(context.columnStart));
+    gCanvasRowStart.set(crate::gl!(context.rowStart));
+    gCanvasColumnEnd.set(crate::gl!(context.columnEnd));
+    gCanvasRowEnd.set(crate::gl!(context.rowEnd));
+    gCanvasWidth.set(crate::gl!(context.canvasWidth));
+    gCanvasHeight.set(crate::gl!(context.canvasHeight));
+    match crate::gl!(context.quantizeEffect) {
         QUANTIZE_EFFECT_STANDARD => {
             QuantizePalette_Standard(FALSE);
         }
@@ -832,60 +872,60 @@ pub unsafe fn ApplyImageProcessingQuantization(context: *mut ImageProcessingCont
         _ => {}
     }
 }
-unsafe fn SetPresetPalette_PrimaryColors() {
+fn SetPresetPalette_PrimaryColors() {
     *crate::gl!(gCanvasPalette) = 0;
-    *(*gCanvasPalette.as_ptr()).at(1) = 6342;
-    *(*gCanvasPalette.as_ptr()).at(2) = 30653;
-    *(*gCanvasPalette.as_ptr()).at(3) = 11627;
-    *(*gCanvasPalette.as_ptr()).at(4) = 6365;
-    *(*gCanvasPalette.as_ptr()).at(5) = 7078;
-    *(*gCanvasPalette.as_ptr()).at(6) = 29894;
-    *(*gCanvasPalette.as_ptr()).at(7) = 7101;
-    *(*gCanvasPalette.as_ptr()).at(8) = 29917;
-    *(*gCanvasPalette.as_ptr()).at(9) = 30630;
-    *(*gCanvasPalette.as_ptr()).at(10) = 6525;
-    *(*gCanvasPalette.as_ptr()).at(11) = 7083;
-    *(*gCanvasPalette.as_ptr()).at(12) = 30054;
-    *(*gCanvasPalette.as_ptr()).at(13) = 11485;
-    *(*gCanvasPalette.as_ptr()).at(14) = 12198;
-    *(*gCanvasPalette.as_ptr()).at(15) = 29899;
+    *gCanvasPalette.get().at(1) = 6342;
+    *gCanvasPalette.get().at(2) = 30653;
+    *gCanvasPalette.get().at(3) = 11627;
+    *gCanvasPalette.get().at(4) = 6365;
+    *gCanvasPalette.get().at(5) = 7078;
+    *gCanvasPalette.get().at(6) = 29894;
+    *gCanvasPalette.get().at(7) = 7101;
+    *gCanvasPalette.get().at(8) = 29917;
+    *gCanvasPalette.get().at(9) = 30630;
+    *gCanvasPalette.get().at(10) = 6525;
+    *gCanvasPalette.get().at(11) = 7083;
+    *gCanvasPalette.get().at(12) = 30054;
+    *gCanvasPalette.get().at(13) = 11485;
+    *gCanvasPalette.get().at(14) = 12198;
+    *gCanvasPalette.get().at(15) = 29899;
 }
-unsafe fn SetPresetPalette_BlackAndWhite() {
+fn SetPresetPalette_BlackAndWhite() {
     *crate::gl!(gCanvasPalette) = 0;
-    *(*gCanvasPalette.as_ptr()).at(1) = 0;
-    *(*gCanvasPalette.as_ptr()).at(2) = 32767;
+    *gCanvasPalette.get().at(1) = 0;
+    *gCanvasPalette.get().at(2) = 32767;
 }
-unsafe fn SetPresetPalette_GrayscaleSmall() {
+fn SetPresetPalette_GrayscaleSmall() {
     *crate::gl!(gCanvasPalette) = 0;
-    *(*gCanvasPalette.as_ptr()).at(1) = 0;
+    *gCanvasPalette.get().at(1) = 0;
     for i in 0..14u8 {
-        *(*gCanvasPalette.as_ptr()).at(i as i32 + 2) =
+        *gCanvasPalette.get().at(i as i32 + 2) =
             (2 * (i as u16 + 2)) << 10 | (2 * (i as u16 + 2)) << 5 | (2 * (i as u16 + 2));
     }
 }
-unsafe fn SetPresetPalette_Grayscale() {
+fn SetPresetPalette_Grayscale() {
     *crate::gl!(gCanvasPalette) = 0;
     for i in 0..32u8 {
-        *(*gCanvasPalette.as_ptr()).at(i as i32 + 1) =
-            (i as u16) << 10 | (i as u16) << 5 | i as u16;
+        *gCanvasPalette.get().at(i as i32 + 1) = (i as u16) << 10 | (i as u16) << 5 | i as u16;
     }
 }
-unsafe fn QuantizePalette_Standard(useLimitedPalette: u8) {
+fn QuantizePalette_Standard(useLimitedPalette: u8) {
     let mut maxIndex: u16 = 0xDF;
     if useLimitedPalette == 0 {
         maxIndex = 0xFF;
     }
     let mut i: u8 = 0;
     while (i as u16) < maxIndex {
-        *(*gCanvasPalette.as_ptr()).at(i) = 0;
+        *gCanvasPalette.get().at(i) = 0;
         i += 1;
     }
-    *(*gCanvasPalette.as_ptr()).at(maxIndex) = 15855;
+    *gCanvasPalette.get().at(maxIndex) = 15855;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 != 0 {
@@ -894,17 +934,17 @@ unsafe fn QuantizePalette_Standard(useLimitedPalette: u8) {
                 let quantizedColor: u16 = QuantizePixel_Standard(pixel);
                 let mut curIndex: u8 = 1;
                 if (curIndex as u16) < maxIndex {
-                    if *(*gCanvasPalette.as_ptr()).at(curIndex) == 0 {
-                        *(*gCanvasPalette.as_ptr()).at(curIndex) = quantizedColor;
+                    if *gCanvasPalette.get().at(curIndex) == 0 {
+                        *gCanvasPalette.get().at(curIndex) = quantizedColor;
                         *pixel = gCanvasPaletteStart.get() + curIndex as u16;
                     } else {
                         while (curIndex as u16) < maxIndex {
-                            if *(*gCanvasPalette.as_ptr()).at(curIndex) == 0 {
-                                *(*gCanvasPalette.as_ptr()).at(curIndex) = quantizedColor;
+                            if *gCanvasPalette.get().at(curIndex) == 0 {
+                                *gCanvasPalette.get().at(curIndex) = quantizedColor;
                                 *pixel = gCanvasPaletteStart.get() + curIndex as u16;
                                 break;
                             }
-                            if *(*gCanvasPalette.as_ptr()).at(curIndex) == quantizedColor {
+                            if *gCanvasPalette.get().at(curIndex) == quantizedColor {
                                 *pixel = gCanvasPaletteStart.get() + curIndex as u16;
                                 break;
                             }
@@ -923,13 +963,14 @@ unsafe fn QuantizePalette_Standard(useLimitedPalette: u8) {
         j += 1;
     }
 }
-unsafe fn QuantizePalette_BlackAndWhite() {
+fn QuantizePalette_BlackAndWhite() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 != 0 {
@@ -947,13 +988,14 @@ unsafe fn QuantizePalette_BlackAndWhite() {
         j += 1;
     }
 }
-unsafe fn QuantizePalette_GrayscaleSmall() {
+fn QuantizePalette_GrayscaleSmall() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 != 0 {
@@ -967,13 +1009,14 @@ unsafe fn QuantizePalette_GrayscaleSmall() {
         j += 1;
     }
 }
-unsafe fn QuantizePalette_Grayscale() {
+fn QuantizePalette_Grayscale() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 != 0 {
@@ -987,13 +1030,14 @@ unsafe fn QuantizePalette_Grayscale() {
         j += 1;
     }
 }
-unsafe fn QuantizePalette_PrimaryColors() {
+fn QuantizePalette_PrimaryColors() {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
     while j < gCanvasRowEnd.get() {
-        let pixelRow: *mut u16 = (*gCanvasPixels.as_ptr())
+        let pixelRow: crate::global::Loan<'_, u16> = gCanvasPixels
+            .get()
             .at((gCanvasRowStart.get() as i32 + j as i32) * gCanvasWidth.get() as i32);
-        let mut pixel: *mut u16 = pixelRow.at(gCanvasColumnStart.get());
+        let mut pixel: crate::global::Loan<'_, u16> = pixelRow.at(gCanvasColumnStart.get());
         i = 0;
         while i < gCanvasColumnEnd.get() {
             if *pixel as i32 & 32768 != 0 {
@@ -1007,7 +1051,7 @@ unsafe fn QuantizePalette_PrimaryColors() {
         j += 1;
     }
 }
-unsafe fn QuantizePixel_Standard(pixel: *mut u16) -> u16 {
+fn QuantizePixel_Standard(pixel: crate::global::Loan<'_, u16>) -> u16 {
     let mut red: u16 = *pixel & 0x1F;
     let mut green: u16 = *pixel >> 5 & 0x1F;
     let mut blue: u16 = *pixel >> 10 & 0x1F;
@@ -1040,7 +1084,7 @@ unsafe fn QuantizePixel_Standard(pixel: *mut u16) -> u16 {
     }
     blue << 10 | green << 5 | red
 }
-unsafe fn QuantizePixel_PrimaryColors(color: *mut u16) -> u16 {
+fn QuantizePixel_PrimaryColors(color: crate::global::Loan<'_, u16>) -> u16 {
     let red: u16 = *color & 0x1F;
     let green: u16 = *color >> 5 & 0x1F;
     let blue: u16 = *color >> 10 & 0x1F;
@@ -1128,7 +1172,7 @@ unsafe fn QuantizePixel_PrimaryColors(color: *mut u16) -> u16 {
     }
     3
 }
-unsafe fn QuantizePixel_GrayscaleSmall(color: *mut u16) -> u16 {
+fn QuantizePixel_GrayscaleSmall(color: crate::global::Loan<'_, u16>) -> u16 {
     let red: u16 = *color & 0x1F;
     let green: u16 = *color >> 5 & 0x1F;
     let blue: u16 = *color >> 10 & 0x1F;
@@ -1143,7 +1187,7 @@ unsafe fn QuantizePixel_GrayscaleSmall(color: *mut u16) -> u16 {
         0
     }
 }
-unsafe fn QuantizePixel_Grayscale(color: *mut u16) -> u16 {
+fn QuantizePixel_Grayscale(color: crate::global::Loan<'_, u16>) -> u16 {
     let red: u16 = *color & 0x1F;
     let green: u16 = *color >> 5 & 0x1F;
     let blue: u16 = *color >> 10 & 0x1F;

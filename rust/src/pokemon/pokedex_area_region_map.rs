@@ -1,10 +1,9 @@
 //! The Hoenn map background shown behind the Pokédex area screen.
 
-use core::ffi::c_void;
-
 use crate::bg::{ChangeBgX, ChangeBgY, SetBgAttribute, ShowBg};
 use crate::ffi::CpuSet;
 use crate::malloc::{Alloc, Free};
+use crate::menu::FreeTempTileDataBuffersIfPossible;
 
 const BG_ATTR_PALETTEMODE: u8 = 4;
 const BG_ATTR_METRIC: u8 = 8;
@@ -16,7 +15,8 @@ const CPU_SET_32BIT: u32 = 0x0400_0000;
 const MAP_PALETTE_INDEX: usize = 7 * 16;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static BG_NUM: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static BG_NUM: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 crate::incbin!(
     sPokedexAreaMap_Pal,
@@ -41,25 +41,20 @@ crate::incbin!(
 
 /// `DecompressAndCopyTileDataToVram` with this module's view of its types.
 #[inline]
-unsafe fn DecompressAndCopyTileDataToVram(
+fn DecompressAndCopyTileDataToVram(
     a0: u8,
-    a1: *const c_void,
+    a1: crate::global::Loan<'_, u8>,
     a2: u32,
     a3: u16,
     a4: u8,
-) -> *mut c_void {
-    unsafe { crate::menu::DecompressAndCopyTileDataToVram(a0, a1 as _, a2, a3, a4) as *mut c_void }
-}
-/// `FreeTempTileDataBuffersIfPossible` with this module's view of its types.
-#[inline]
-unsafe fn FreeTempTileDataBuffersIfPossible() -> u8 {
-    unsafe { crate::menu::FreeTempTileDataBuffersIfPossible() }
+) -> crate::global::Link<u8> {
+    crate::menu::DecompressAndCopyTileDataToVram(a0, a1.cast(), a2, a3, a4).cast()
 }
 /// `AddValToTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn AddValToTilemapBuffer(a0: *mut c_void, a1: i32, a2: i32, a3: i32, a4: u32) {
-    unsafe {
-        crate::menu::AddValToTilemapBuffer(a0 as _, a1, a2, a3, a4);
+fn AddValToTilemapBuffer(a0: crate::global::Loan<'_, u8>, a1: i32, a2: i32, a3: i32, a4: u32) {
+    {
+        crate::menu::AddValToTilemapBuffer(a0.cast(), a1, a2, a3, a4);
     }
 }
 
@@ -74,11 +69,16 @@ fn template_fields(bits: u32) -> (u8, u8, u8) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadPokedexAreaMapGfx(template: *const u32) {
-    let (bg, offset, mode) = template_fields(unsafe { template.read() });
+pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
+    let (bg, offset, mode) = template_fields(template.get());
     // The C code allocates sizeof(u8 *) for what it uses as a u8.
-    let bg_num = unsafe { Alloc(4) };
-    unsafe { (crate::gl!(&raw BG_NUM)).write(bg_num) };
+    let bg_num = { Alloc(4) };
+    {
+        crate::global::Loan::to(crate::gl!(&BG_NUM)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(bg_num)
+        })
+    };
 
     let (metric, gfx, tilemap, size, affine) = if mode == 0 {
         (
@@ -98,41 +98,84 @@ pub unsafe fn LoadPokedexAreaMapGfx(template: *const u32) {
             1,
         )
     };
-    unsafe { SetBgAttribute(bg, BG_ATTR_METRIC, metric) };
+    {
+        SetBgAttribute(bg, BG_ATTR_METRIC, metric)
+    };
     if mode != 0 {
         // Has no effect: BG_ATTR_TYPE can't be set this way.
-        unsafe { SetBgAttribute(bg, BG_ATTR_TYPE, BG_TYPE_AFFINE) };
+        {
+            SetBgAttribute(bg, BG_ATTR_TYPE, BG_TYPE_AFFINE)
+        };
     }
-    unsafe { DecompressAndCopyTileDataToVram(bg, gfx.cast(), 0, u16::from(offset), 0) };
-    let buffer = unsafe { DecompressAndCopyTileDataToVram(bg, tilemap.cast(), 0, 0, 1) };
-    unsafe { AddValToTilemapBuffer(buffer, i32::from(offset), size, size, affine) };
+    {
+        DecompressAndCopyTileDataToVram(
+            bg,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(gfx.cast_mut().cast())
+            },
+            0,
+            u16::from(offset),
+            0,
+        )
+    };
+    let buffer = {
+        DecompressAndCopyTileDataToVram(
+            bg,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(tilemap.cast_mut().cast())
+            },
+            0,
+            0,
+            1,
+        )
+    };
+    {
+        AddValToTilemapBuffer(buffer.cast(), i32::from(offset), size, size, affine)
+    };
 
-    unsafe { ChangeBgX(bg, 0, BG_COORD_SET) };
-    unsafe { ChangeBgY(bg, 0, BG_COORD_SET) };
-    unsafe { SetBgAttribute(bg, BG_ATTR_PALETTEMODE, 1) };
+    {
+        ChangeBgX(bg, 0, BG_COORD_SET)
+    };
+    {
+        ChangeBgY(bg, 0, BG_COORD_SET)
+    };
+    {
+        SetBgAttribute(bg, BG_ATTR_PALETTEMODE, 1)
+    };
     let words = (sPokedexAreaMap_Pal.0.len() / 4) as u32;
-    let dest = unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
+    let dest = {
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;))
             .cast::<[u16; crate::ffi::PLTT_BUFFER_SIZE]>()
-            .cast_mut()))
             .cast::<u16>()
             .add(MAP_PALETTE_INDEX)
     };
-    unsafe {
-        CpuSet(
-            sPokedexAreaMap_Pal.as_ptr().cast(),
-            dest.cast(),
-            CPU_SET_32BIT | words,
-        )
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            CpuSet(
+                sPokedexAreaMap_Pal.as_ptr().cast(),
+                dest.ptr().cast(),
+                CPU_SET_32BIT | words,
+            )
+        }
     };
-    unsafe { bg_num.write(bg) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            bg_num.write(bg)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TryShowPokedexAreaMap() -> u32 {
-    if unsafe { FreeTempTileDataBuffersIfPossible() } == 0 {
-        let bg = unsafe { (crate::gl!(&raw BG_NUM).cast_const()).read().read() };
-        unsafe { ShowBg(bg) };
+pub fn TryShowPokedexAreaMap() -> u32 {
+    if { FreeTempTileDataBuffersIfPossible() } == 0 {
+        let bg = { crate::global::Loan::to(crate::gl!(&BG_NUM)).read().read() };
+        {
+            ShowBg(bg)
+        };
         0
     } else {
         1
@@ -140,18 +183,24 @@ pub unsafe fn TryShowPokedexAreaMap() -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreePokedexAreaMapBgNum() {
-    let bg_num = unsafe { (crate::gl!(&raw BG_NUM).cast_const()).read() };
+pub fn FreePokedexAreaMapBgNum() {
+    let bg_num = { crate::global::Loan::to(crate::gl!(&BG_NUM)).read() };
     if !bg_num.is_null() {
-        unsafe { Free(bg_num) };
-        unsafe { (crate::gl!(&raw BG_NUM)).write(core::ptr::null_mut()) };
+        {
+            Free(bg_num.ptr())
+        };
+        {
+            crate::global::Loan::to(crate::gl!(&BG_NUM)).write(crate::global::Link::NULL)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PokedexAreaMapChangeBgY(move_: u32) {
-    let bg = unsafe { (crate::gl!(&raw BG_NUM).cast_const()).read().read() };
-    unsafe { ChangeBgY(bg, move_.wrapping_mul(0x100) as i32, BG_COORD_SET) };
+pub fn PokedexAreaMapChangeBgY(move_: u32) {
+    let bg = { crate::global::Loan::to(crate::gl!(&BG_NUM)).read().read() };
+    {
+        ChangeBgY(bg, move_.wrapping_mul(0x100) as i32, BG_COORD_SET)
+    };
 }
 
 #[cfg(test)]

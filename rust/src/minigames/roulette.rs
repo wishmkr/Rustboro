@@ -18,12 +18,16 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     CopyBgTilemapBufferToVram, ResetBgsAndClearDma3BusyFlags, SetBgAttribute, ShowBg,
     UnsetBgTilemapBuffer,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 use crate::coins::{GetCoins, HideCoinsWindow, PrintCoinsString, SetCoins, ShowCoinsWindow};
@@ -61,6 +65,10 @@ use crate::rtc::{RtcCalcLocalTime, gLocalTime};
 use crate::scanline_effect::ScanlineEffect_Stop;
 use crate::script::{LockPlayerFieldControls, UnlockPlayerFieldControls};
 use crate::sound::{IsFanfareTaskInactive, IsSEPlaying, PlayCry_Normal, PlayFanfare, PlaySE};
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, FreeOamMatrix, FreeSpriteTilesByTag,
@@ -76,103 +84,68 @@ use crate::tv::{
 };
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{CopyWindowToVram, FreeAllWindowBuffers};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpriteSheet(a0: *mut SpriteSheet) -> u16 {
-    unsafe { crate::sprite::LoadSpriteSheet(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
+    crate::sprite::LoadSpriteSheet(a0.rom().cast())
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const sStillStuck: usize = 0;
@@ -221,7 +194,7 @@ pub struct Roulette {
     pub updateGridHighlight: i16,
     pub wheelRotation: OamMatrix,
     pub shroomishShadowAlpha: u16,
-    pub ball: *mut Sprite,
+    pub ball: crate::global::Link<Sprite>,
     pub spriteIds: CArray<u8, 64>,
     pub curBallSpriteId: u8,
     pub ballState: u8,
@@ -243,13 +216,16 @@ pub struct Roulette {
     pub filler_1: CArray<u8, 2>,
     pub taskWaitDelay: u16,
     pub taskWaitKey: u16,
-    pub nextTask: Option<unsafe fn(u8)>,
+    pub nextTask: Option<fn(u8)>,
     pub filler_2: CArray<u8, 4>,
-    pub prevTask: Option<unsafe fn(u8)>,
+    pub prevTask: Option<fn(u8)>,
     pub flashUtil: RouletteFlashUtil,
     pub tilemapBuffers: CArray<CArray<u16, 1024>, 7>,
-    pub gridTilemap: *mut u16,
+    pub gridTilemap: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Roulette {}
 
 impl Roulette {
     #[inline(always)]
@@ -326,6 +302,9 @@ impl Roulette {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Roulette {}
+
 unsafe impl Sync for Roulette {}
 
 /// `struct GridSelection`
@@ -343,6 +322,9 @@ pub struct GridSelection {
     pub inSelectionFlags: u32,
     pub flashFlags: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for GridSelection {}
 
 impl GridSelection {
     #[inline(always)]
@@ -363,6 +345,9 @@ impl GridSelection {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for GridSelection {}
+
 unsafe impl Sync for GridSelection {}
 
 /// `struct RouletteSlot`
@@ -374,6 +359,9 @@ pub struct RouletteSlot {
     pub gridSquare: u8,
     pub flag: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RouletteSlot {}
 
 unsafe impl Sync for RouletteSlot {}
 
@@ -404,6 +392,9 @@ pub struct Shroomish {
     pub fallSlowdown: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Shroomish {}
+
 unsafe impl Sync for Shroomish {}
 
 /// `struct Taillow`
@@ -414,6 +405,9 @@ pub struct Taillow {
     pub rightStartAngle: u16,
     pub leftStartAngle: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Taillow {}
 
 unsafe impl Sync for Taillow {}
 
@@ -644,100 +638,78 @@ static sYesNoTable_AcceptMinBet: Table<YesNoFuncTable> =
 static sYesNoTable_KeepPlaying: Table<YesNoFuncTable> =
     Table((&raw const crate::data::roulette::sYesNoTable_KeepPlaying).cast());
 
-pub(crate) static sRoulette: crate::global::Global<*mut Roulette> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sRoulette: crate::global::Slot<Roulette> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTextWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompWram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompWram(a0.rom().cast(), a1.cast());
 }
 
-pub(crate) unsafe fn CB2_Roulette() {
+pub(crate) fn CB2_Roulette() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
-    if (*crate::gl!(sRoulette)).flashUtil.enabled != 0 {
-        RouletteFlash_Run(&raw mut (*crate::gl!(sRoulette)).flashUtil);
+    if crate::gl!((sRoulette.r()).flashUtil.enabled) != 0 {
+        RouletteFlash_Run(crate::gl!(&(sRoulette.r()).flashUtil));
     }
 }
-pub(crate) unsafe fn VBlankCB_Roulette() {
+pub(crate) fn VBlankCB_Roulette() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
     UpdateWheelPosition();
     SetGpuReg(
         REG_OFFSET_BG1HOFS,
-        0x200 - (*crate::gl!(sRoulette)).gridX as u16,
+        0x200 - crate::gl!((sRoulette.r()).gridX) as u16,
     );
-    if (*crate::gl!(sRoulette)).shroomishShadowTimer != 0 {
+    if crate::gl!((sRoulette.r()).shroomishShadowTimer) != 0 {
         SetGpuReg(
             REG_OFFSET_BLDALPHA,
-            (*crate::gl!(sRoulette)).shroomishShadowAlpha,
+            crate::gl!((sRoulette.r()).shroomishShadowAlpha),
         );
     }
-    if (*crate::gl!(sRoulette)).updateGridHighlight != 0 {
+    if crate::gl!((sRoulette.r()).updateGridHighlight) != 0 {
         {
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(
-                        dmaRegs,
-                        &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[2][224] as usize as u32,
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(
+                        crate::gl!(&raw(sRoulette.r()).tilemapBuffers[2][224]) as usize as u32
                     );
-                    volatile_write(
-                        dmaRegs.at(1),
-                        (0x6002000_usize as *mut c_void as *mut u8).at(448) as *mut c_void as usize
-                            as u32,
-                    );
-                    volatile_write(dmaRegs.at(2), 0x800001a0);
+                    (dmaRegs.at(1))
+                        .write_volatile((0x6002000_usize as *mut c_void as *mut u8).at(448)
+                            as *mut c_void as usize as u32);
+                    dmaRegs.at(2).write_volatile(0x800001a0);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
-        (*crate::gl!(sRoulette)).updateGridHighlight = FALSE as i16;
+        crate::gl!((sRoulette.r()).updateGridHighlight = FALSE as i16);
     }
     'l5: {
-        let sw1: i16 = (*crate::gl!(sRoulette)).selectionRectDrawState;
+        let sw1: i16 = crate::gl!((sRoulette.r()).selectionRectDrawState);
         let mut fall = false;
         if sw1 == SELECT_STATE_DRAW {
             SetBgAttribute(0, BG_ATTR_CHARBASEINDEX, 0);
@@ -745,41 +717,37 @@ pub(crate) unsafe fn VBlankCB_Roulette() {
             {
                 {
                     {
-                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                        volatile_write(
-                            dmaRegs,
-                            &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][224] as usize
-                                as u32,
-                        );
-                        volatile_write(
-                            dmaRegs.at(1),
-                            (0x600f800_usize as *mut c_void as *mut u8).at(448) as *mut c_void
-                                as usize as u32,
-                        );
-                        volatile_write(dmaRegs.at(2), 0x800001a0);
+                        let dmaRegs: crate::global::Loan<'_, u32> =
+                            crate::global::Link::<u32>::io(67109076_);
+                        dmaRegs
+                            .write_volatile(crate::gl!(&raw(sRoulette.r()).tilemapBuffers[0][224])
+                                as usize as u32);
+                        (dmaRegs.at(1))
+                            .write_volatile((0x600f800_usize as *mut c_void as *mut u8).at(448)
+                                as *mut c_void as usize
+                                as u32);
+                        dmaRegs.at(2).write_volatile(0x800001a0);
                         let _ = (dmaRegs.at(2)).read_volatile();
                     }
                 }
             }
-            (*crate::gl!(sRoulette)).selectionRectDrawState = SELECT_STATE_UPDATE;
+            crate::gl!((sRoulette.r()).selectionRectDrawState = SELECT_STATE_UPDATE);
             break 'l5;
         }
         if sw1 == SELECT_STATE_UPDATE {
             {
                 {
                     {
-                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                        volatile_write(
-                            dmaRegs,
-                            &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][224] as usize
-                                as u32,
-                        );
-                        volatile_write(
-                            dmaRegs.at(1),
-                            (0x600f800_usize as *mut c_void as *mut u8).at(448) as *mut c_void
-                                as usize as u32,
-                        );
-                        volatile_write(dmaRegs.at(2), 0x800001a0);
+                        let dmaRegs: crate::global::Loan<'_, u32> =
+                            crate::global::Link::<u32>::io(67109076_);
+                        dmaRegs
+                            .write_volatile(crate::gl!(&raw(sRoulette.r()).tilemapBuffers[0][224])
+                                as usize as u32);
+                        (dmaRegs.at(1))
+                            .write_volatile((0x600f800_usize as *mut c_void as *mut u8).at(448)
+                                as *mut c_void as usize
+                                as u32);
+                        dmaRegs.at(2).write_volatile(0x800001a0);
                         let _ = (dmaRegs.at(2)).read_volatile();
                     }
                 }
@@ -793,80 +761,89 @@ pub(crate) unsafe fn VBlankCB_Roulette() {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(
-                                dmaRegs.at(1),
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(
                                 (0x600f800_usize as *mut c_void as *mut u8).at(448) as *mut c_void
                                     as usize as u32,
                             );
-                            volatile_write(dmaRegs.at(2), 0x810001a0);
+                            dmaRegs.at(2).write_volatile(0x810001a0);
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
                 }
             }
-            (*crate::gl!(sRoulette)).selectionRectDrawState = SELECT_STATE_WAIT;
+            crate::gl!((sRoulette.r()).selectionRectDrawState = SELECT_STATE_WAIT);
         }
         if fall || sw1 == SELECT_STATE_WAIT {
             break 'l5;
         }
     }
 }
-unsafe fn InitRouletteBgAndWindows() {
+fn InitRouletteBgAndWindows() {
     let mut size: u32 = 0;
-    crate::gl!(sRoulette = AllocZeroed(14720) as *mut Roulette);
+    sRoulette.alloc_zeroed(14720);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(1, sBgTemplates.as_ptr().cast_mut(), 3);
+    InitBgsFromTemplates(1, crate::global::Link::first(&sBgTemplates), 3);
     SetBgTilemapBuffer(
         0,
-        (*crate::gl!(sRoulette)).tilemapBuffers[0].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])).cast(),
     );
     SetBgTilemapBuffer(
         1,
-        (*crate::gl!(sRoulette)).tilemapBuffers[2].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[2][0])).cast(),
     );
     SetBgTilemapBuffer(
         2,
-        (*crate::gl!(sRoulette)).tilemapBuffers[6].as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[6][0])).cast(),
     );
-    InitWindows(sWindowTemplates.as_ptr().cast_mut());
+    InitWindows(crate::global::Rom::of(&sWindowTemplates[0]));
     InitTextBoxGfxAndPrinters();
     sTextWindowId.set(0);
-    (*crate::gl!(sRoulette)).gridTilemap = malloc_and_decompress(
-        sGrid_Tilemap.as_ptr().cast_mut() as *mut c_void,
-        &raw mut size,
-    ) as *mut u16;
+    crate::gl!(
+        (sRoulette.r()).gridTilemap = malloc_and_decompress(
+            crate::global::Rom::of(&*sGrid_Tilemap).link().cast(),
+            crate::global::Loan::of(&mut size),
+        )
+        .cast()
+    );
 }
-unsafe fn FreeRoulette() {
-    Free((*crate::gl!(sRoulette)).gridTilemap as *mut c_void);
-    (*crate::gl!(sRoulette)).gridTilemap = null_mut();
+fn FreeRoulette() {
+    Free(crate::gl!((sRoulette.r()).gridTilemap).cast());
+    crate::gl!((sRoulette.r()).gridTilemap = crate::global::Link::NULL);
     FreeAllWindowBuffers();
     UnsetBgTilemapBuffer(0);
     UnsetBgTilemapBuffer(1);
     UnsetBgTilemapBuffer(2);
     ResetBgsAndClearDma3BusyFlags(0);
-    memset(crate::gl!(sRoulette) as *mut u8, 0, 14720);
-    Free(crate::gl!(sRoulette) as *mut c_void);
-    crate::gl!(sRoulette = null_mut());
+    crate::c::fill(sRoulette.link().cast::<u8>(), 0, 14720);
+    Free(sRoulette.link().cast());
+    sRoulette.clear();
 }
-unsafe fn InitRouletteTableData() {
+fn InitRouletteTableData() {
     let bgColors: CArray<u16, 3> = CArray([10392, 6762, 10392]);
-    (*crate::gl!(sRoulette)).set_tableId(gSpecialVar_0x8004 as u8 & 1);
-    if gSpecialVar_0x8004 as i32 & ROULETTE_SPECIAL_RATE != 0 {
-        (*crate::gl!(sRoulette)).set_isSpecialRate(TRUE);
+    crate::gl!((sRoulette.r()).set_tableId(gSpecialVar_0x8004.get() as u8 & 1));
+    if gSpecialVar_0x8004.get() as i32 & ROULETTE_SPECIAL_RATE != 0 {
+        crate::gl!((sRoulette.r()).set_isSpecialRate(TRUE));
     }
-    (*crate::gl!(sRoulette)).wheelSpeed =
-        sRouletteTables[(*crate::gl!(sRoulette)).tableId()].wheelSpeed;
-    (*crate::gl!(sRoulette)).wheelDelay =
-        sRouletteTables[(*crate::gl!(sRoulette)).tableId()].wheelDelay;
-    (*crate::gl!(sRoulette)).minBet = sTableMinBets[(*crate::gl!(sRoulette)).tableId() as i32
-        + (*crate::gl!(sRoulette)).isSpecialRate() as i32 * 2];
-    (*crate::gl!(sRoulette)).set_unk1(1);
-    if (*crate::gl!(sRoulette)).minBet == 1 {
+    crate::gl!(
+        (sRoulette.r()).wheelSpeed =
+            sRouletteTables[crate::gl!((sRoulette.r()).tableId())].wheelSpeed
+    );
+    crate::gl!(
+        (sRoulette.r()).wheelDelay =
+            sRouletteTables[crate::gl!((sRoulette.r()).tableId())].wheelDelay
+    );
+    crate::gl!(
+        (sRoulette.r()).minBet = sTableMinBets[crate::gl!((sRoulette.r()).tableId()) as i32
+            + crate::gl!((sRoulette.r()).isSpecialRate()) as i32 * 2]
+    );
+    crate::gl!((sRoulette.r()).set_unk1(1));
+    if crate::gl!((sRoulette.r()).minBet) == 1 {
         crate::gl!(
             gPlttBufferUnfaded[0] = {
                 crate::gl!(
@@ -901,30 +878,30 @@ unsafe fn InitRouletteTableData() {
             }
         );
     }
-    RouletteFlash_Reset(&raw mut (*crate::gl!(sRoulette)).flashUtil);
+    RouletteFlash_Reset(crate::gl!(&(sRoulette.r()).flashUtil));
     let mut i: u8 = 0;
     while i < 13 {
         RouletteFlash_Add(
-            &raw mut (*crate::gl!(sRoulette)).flashUtil,
+            crate::gl!(&(sRoulette.r()).flashUtil),
             i,
-            (&raw const sFlashData_Colors[i]).cast_mut(),
+            crate::global::Rom::of(&sFlashData_Colors[i]).link().r(),
         );
         i += 1;
     }
     for i in 0..(PARTY_SIZE as u8) {
-        match GetMonData2(crate::gl!(&raw gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) {
+        match GetMonData2(crate::gl!(&gPlayerParty[i]), MON_DATA_SPECIES_OR_EGG) {
             SPECIES_SHROOMISH => {
-                (*crate::gl!(sRoulette)).partySpeciesFlags |= HAS_SHROOMISH;
+                crate::gl!((sRoulette.r()).partySpeciesFlags |= HAS_SHROOMISH);
             }
             304 => {
-                (*crate::gl!(sRoulette)).partySpeciesFlags |= HAS_TAILLOW;
+                crate::gl!((sRoulette.r()).partySpeciesFlags |= HAS_TAILLOW);
             }
             _ => {}
         }
     }
     RtcCalcLocalTime();
 }
-pub(crate) unsafe fn CB2_LoadRoulette() {
+pub(crate) fn CB2_LoadRoulette() {
     let mut taskId: u8 = 0;
     match crate::gl!(gMain.state) {
         0 => {
@@ -947,21 +924,23 @@ pub(crate) unsafe fn CB2_LoadRoulette() {
             ResetTempTileDataBuffers();
         }
         3 => {
-            LoadPalette((&raw const *sWheel_Pal).cast_mut() as *mut c_void, 0, 448);
+            LoadPalette(crate::global::Rom::of(&*sWheel_Pal).link().cast(), 0, 448);
             DecompressAndCopyTileDataToVram(
                 1,
-                (*(&raw const crate::data::graphics::gRouletteMenu_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gRouletteMenu_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
             );
             DecompressAndCopyTileDataToVram(
                 2,
-                (*(&raw const crate::data::graphics::gRouletteWheel_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gRouletteWheel_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
@@ -972,7 +951,12 @@ pub(crate) unsafe fn CB2_LoadRoulette() {
                 return;
             }
             InitRouletteTableData();
-            CopyToBgTilemapBuffer(2, sWheel_Tilemap.as_ptr().cast_mut() as *mut c_void, 0, 0);
+            CopyToBgTilemapBuffer(
+                2,
+                crate::global::Rom::of(&*sWheel_Tilemap).link().cast(),
+                0,
+                0,
+            );
         }
         5 => {
             LoadOrFreeMiscSpritePalettesAndSheets(FALSE);
@@ -994,9 +978,7 @@ pub(crate) unsafe fn CB2_LoadRoulette() {
             AddTextPrinterParameterized(
                 sTextWindowId.get(),
                 FONT_NORMAL,
-                (*crate::asmdata::Roulette_Text_ControlsInstruction.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(Roulette_Text_ControlsInstruction).link(),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -1019,13 +1001,13 @@ pub(crate) unsafe fn CB2_LoadRoulette() {
             SetVBlankCallback(Some(VBlankCB_Roulette));
             BeginHardwarePaletteFade(0xFF, 0, 16, 0, 1);
             taskId = {
-                (*crate::gl!(sRoulette)).playTaskId = CreateTask(Some(Task_StartPlaying), 0);
-                (*crate::gl!(sRoulette)).playTaskId
+                crate::gl!((sRoulette.r()).playTaskId = CreateTask(Some(Task_StartPlaying), 0));
+                crate::gl!((sRoulette.r()).playTaskId)
             };
             task_set(taskId, tBallNum, BALLS_PER_ROUND as i16);
             task_set(taskId, tCoins, GetCoins() as i16);
             AlertTVThatPlayerPlayedRoulette(GetCoins());
-            (*crate::gl!(sRoulette)).spinTaskId = CreateTask(Some(Task_SpinWheel), 1);
+            crate::gl!((sRoulette.r()).spinTaskId = CreateTask(Some(Task_SpinWheel), 1));
             SetMainCallback2(Some(CB2_Roulette));
             return;
         }
@@ -1033,33 +1015,37 @@ pub(crate) unsafe fn CB2_LoadRoulette() {
     }
     crate::gl!(gMain.state += 1);
 }
-pub(crate) unsafe fn Task_SpinWheel(taskId: u8) {
+pub(crate) fn Task_SpinWheel(taskId: u8) {
     if ({
-        let t1 = (*crate::gl!(sRoulette)).wheelDelayTimer;
-        (*crate::gl!(sRoulette)).wheelDelayTimer += 1;
+        let t1 = crate::gl!((sRoulette.r()).wheelDelayTimer);
+        crate::gl!((sRoulette.r()).wheelDelayTimer += 1);
         t1
-    }) == (*crate::gl!(sRoulette)).wheelDelay
+    }) == crate::gl!((sRoulette.r()).wheelDelay)
     {
-        (*crate::gl!(sRoulette)).wheelDelayTimer = 0;
+        crate::gl!((sRoulette.r()).wheelDelayTimer = 0);
         if ({
-            (*crate::gl!(sRoulette)).wheelAngle -= (*crate::gl!(sRoulette)).wheelSpeed as i16;
-            (*crate::gl!(sRoulette)).wheelAngle
+            crate::gl!((sRoulette.r()).wheelAngle -= crate::gl!((sRoulette.r()).wheelSpeed) as i16);
+            crate::gl!((sRoulette.r()).wheelAngle)
         }) < 0
         {
-            (*crate::gl!(sRoulette)).wheelAngle = 360 - (*crate::gl!(sRoulette)).wheelSpeed as i16;
+            crate::gl!(
+                (sRoulette.r()).wheelAngle = 360 - crate::gl!((sRoulette.r()).wheelSpeed) as i16
+            );
         }
     }
-    let mut sin: i16 = Sin2((*crate::gl!(sRoulette)).wheelAngle as u16);
-    let cos: i16 = Cos2((*crate::gl!(sRoulette)).wheelAngle as u16);
+    let mut sin: i16 = Sin2(crate::gl!((sRoulette.r()).wheelAngle) as u16);
+    let cos: i16 = Cos2(crate::gl!((sRoulette.r()).wheelAngle) as u16);
     sin /= 16;
-    (*crate::gl!(sRoulette)).wheelRotation.a = {
-        (*crate::gl!(sRoulette)).wheelRotation.d = cos / 16;
-        (*crate::gl!(sRoulette)).wheelRotation.d
-    };
-    (*crate::gl!(sRoulette)).wheelRotation.b = sin;
-    (*crate::gl!(sRoulette)).wheelRotation.c = -sin;
+    crate::gl!(
+        (sRoulette.r()).wheelRotation.a = {
+            crate::gl!((sRoulette.r()).wheelRotation.d = cos / 16);
+            crate::gl!((sRoulette.r()).wheelRotation.d)
+        }
+    );
+    crate::gl!((sRoulette.r()).wheelRotation.b = sin);
+    crate::gl!((sRoulette.r()).wheelRotation.c = -sin);
 }
-pub(crate) unsafe fn Task_StartPlaying(taskId: u8) {
+pub(crate) fn Task_StartPlaying(taskId: u8) {
     if UpdatePaletteFade() == 0 {
         SetGpuReg(REG_OFFSET_BLDCNT, 9216);
         SetGpuReg(REG_OFFSET_BLDALPHA, 2056);
@@ -1072,38 +1058,39 @@ pub(crate) unsafe fn Task_StartPlaying(taskId: u8) {
         StartTaskAfterDelayOrInput(taskId, Some(Task_ContinuePlaying), NO_DELAY, 3);
     }
 }
-pub(crate) unsafe fn Task_AskKeepPlaying(taskId: u8) {
+pub(crate) fn Task_AskKeepPlaying(taskId: u8) {
     DisplayYesNoMenuDefaultYes();
     DrawStdWindowFrame(sTextWindowId.get(), FALSE);
     AddTextPrinterParameterized(
         sTextWindowId.get(),
         FONT_NORMAL,
-        (*crate::asmdata::Roulette_Text_KeepPlaying.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::label!(Roulette_Text_KeepPlaying).link(),
         0,
         1,
         TEXT_SKIP_DRAW,
         None,
     );
     CopyWindowToVram(sTextWindowId.get(), COPYWIN_FULL);
-    DoYesNoFuncWithChoice(taskId, (&raw const *sYesNoTable_KeepPlaying).cast_mut());
+    DoYesNoFuncWithChoice(
+        taskId,
+        crate::global::Rom::of(&*sYesNoTable_KeepPlaying).link().r(),
+    );
 }
-pub(crate) unsafe fn Task_ContinuePlaying(taskId: u8) {
+pub(crate) fn Task_ContinuePlaying(taskId: u8) {
     ClearStdWindowAndFrame(0, TRUE);
     task_set_func(taskId, Some(Task_SelectFirstEmptySquare));
 }
-pub(crate) unsafe fn Task_StopPlaying(taskId: u8) {
-    DestroyTask((*crate::gl!(sRoulette)).spinTaskId);
+pub(crate) fn Task_StopPlaying(taskId: u8) {
+    DestroyTask(crate::gl!((sRoulette.r()).spinTaskId));
     ExitRoulette(taskId);
 }
-unsafe fn UpdateGridSelectionRect(selectionId: u8) {
+fn UpdateGridSelectionRect(selectionId: u8) {
     let mut temp0: u8 = 0;
     let mut temp1: u8 = 0;
     match selectionId {
         SELECTION_NONE => {
             FillTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
                 0,
                 14,
                 7,
@@ -1114,7 +1101,7 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
         COL_WYNAUT | COL_AZURILL | COL_SKITTY | COL_MAKUHITA => {
             temp0 = selectionId * 3 + 14;
             FillTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
                 0,
                 14,
                 7,
@@ -1122,8 +1109,8 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
                 13,
             );
             SetTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
-                (*crate::gl!(sRoulette)).gridTilemap.at(281),
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
+                crate::gl!((sRoulette.r()).gridTilemap).at(281),
                 temp0,
                 7,
                 3,
@@ -1133,7 +1120,7 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
         ROW_ORANGE | ROW_GREEN | ROW_PURPLE => {
             temp1 = ((selectionId as i32 - 1) / 5) as u8 * 3 + 10;
             FillTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
                 0,
                 14,
                 7,
@@ -1141,8 +1128,8 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
                 13,
             );
             SetTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
-                (*crate::gl!(sRoulette)).gridTilemap.at(320),
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
+                crate::gl!((sRoulette.r()).gridTilemap).at(320),
                 14,
                 temp1,
                 16,
@@ -1153,7 +1140,7 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
             temp0 = (selectionId as i32 % 5) as u8 * 3 + 14;
             temp1 = ((selectionId as i32 - 1) / 5) as u8 * 3 + 7;
             FillTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
                 0,
                 14,
                 7,
@@ -1161,8 +1148,8 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
                 13,
             );
             SetTilemapRect(
-                &raw mut (*crate::gl!(sRoulette)).tilemapBuffers[0][0],
-                (*crate::gl!(sRoulette)).gridTilemap.at(272),
+                crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[0][0])),
+                crate::gl!((sRoulette.r()).gridTilemap).at(272),
                 temp0,
                 temp1,
                 3,
@@ -1171,29 +1158,31 @@ unsafe fn UpdateGridSelectionRect(selectionId: u8) {
         }
     }
 }
-unsafe fn UpdateGridSelection(taskId: u8) {
+fn UpdateGridSelection(taskId: u8) {
     SetMultiplierSprite(task_get(taskId, tSelectionId) as u8);
     UpdateGridSelectionRect(task_get(taskId, tSelectionId) as u8);
 }
-pub(crate) unsafe fn Task_StartHandleBetGridInput(taskId: u8) {
-    (*crate::gl!(sRoulette)).selectionRectDrawState = SELECT_STATE_DRAW;
+pub(crate) fn Task_StartHandleBetGridInput(taskId: u8) {
+    crate::gl!((sRoulette.r()).selectionRectDrawState = SELECT_STATE_DRAW);
     UpdateGridSelectionRect(task_get(taskId, tSelectionId) as u8);
-    (*crate::gl!(sRoulette)).wheelDelay = 2;
-    (*crate::gl!(sRoulette)).wheelDelayTimer = 0;
+    crate::gl!((sRoulette.r()).wheelDelay = 2);
+    crate::gl!((sRoulette.r()).wheelDelayTimer = 0);
     task_set_func(taskId, Some(Task_HandleBetGridInput));
 }
-pub(crate) unsafe fn Task_SelectFirstEmptySquare(taskId: u8) {
+pub(crate) fn Task_SelectFirstEmptySquare(taskId: u8) {
     let mut i: i16 = 0;
-    if (*crate::gl!(sRoulette)).hitFlags & F_ORANGE_ROW != 0 {
-        for i in SQU_GREEN_WYNAUT..SQU_GREEN_MAKUHITA {
-            if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[i].flag == 0 {
+    if crate::gl!((sRoulette.r()).hitFlags) & F_ORANGE_ROW != 0 {
+        i = SQU_GREEN_WYNAUT;
+        while i < SQU_GREEN_MAKUHITA {
+            if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[i].flag == 0 {
                 break;
             }
+            i += 1;
         }
     } else {
         i = SQU_ORANGE_WYNAUT;
         while i <= SQU_ORANGE_MAKUHITA {
-            if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[i].flag == 0 {
+            if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[i].flag == 0 {
                 break;
             }
             i += 1;
@@ -1207,7 +1196,7 @@ pub(crate) unsafe fn Task_SelectFirstEmptySquare(taskId: u8) {
     task_set(taskId, 1, 0);
     task_set_func(taskId, Some(Task_StartHandleBetGridInput));
 }
-unsafe fn CanMoveSelectionInDir(selectionId: *mut i16, dir: u8) -> u8 {
+fn CanMoveSelectionInDir(mut selectionId: crate::global::Loan<'_, i16>, dir: u8) -> u8 {
     let mut temp1: i8 = 0;
     let mut temp: i8 = 0;
     let moveOffsets: CArray<i8, 4> = CArray([-5, 5, -1, 1]);
@@ -1241,7 +1230,7 @@ unsafe fn CanMoveSelectionInDir(selectionId: *mut i16, dir: u8) -> u8 {
     }
     FALSE
 }
-unsafe fn ProcessBetGridInput(taskId: u8) {
+fn ProcessBetGridInput(taskId: u8) {
     let mut headerOffset: u8 = 0;
     let mut dirPressed: u8 = FALSE;
     if (crate::gl!(gMain.newKeys) as i32 & DPAD_UP == 0
@@ -1274,85 +1263,106 @@ unsafe fn ProcessBetGridInput(taskId: u8) {
         UpdateGridSelection(taskId);
         task_set(taskId, 1, 0);
         PlaySE(SE_SELECT);
-        RouletteFlash_Stop(&raw mut (*crate::gl!(sRoulette)).flashUtil, 0xFFFF);
-        (*crate::gl!(sRoulette)).flashUtil.palettes[13].set_available({
-            (*crate::gl!(sRoulette)).flashUtil.palettes[14].set_available({
-                (*crate::gl!(sRoulette)).flashUtil.palettes[15].set_available(FALSE);
-                (*crate::gl!(sRoulette)).flashUtil.palettes[15].available()
-            });
-            (*crate::gl!(sRoulette)).flashUtil.palettes[14].available()
-        });
+        RouletteFlash_Stop(crate::gl!(&(sRoulette.r()).flashUtil), 0xFFFF);
+        crate::gl!((sRoulette.r()).flashUtil.palettes[13].set_available({
+            crate::gl!((sRoulette.r()).flashUtil.palettes[14].set_available({
+                crate::gl!((sRoulette.r()).flashUtil.palettes[15].set_available(FALSE));
+                crate::gl!((sRoulette.r()).flashUtil.palettes[15].available())
+            }));
+            crate::gl!((sRoulette.r()).flashUtil.palettes[14].available())
+        }));
         FlashSelectionOnWheel(task_get(taskId, tSelectionId) as u8);
         for i in 0..NUM_BOARD_POKES {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i0 =
-                            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1];
-                        crate::gl!(gSprites[gl_i0].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i1 =
-                            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1];
-                        crate::gl!(gSprites[gl_i1].anims)
-                    })))
-                    .r#type as u16,
-                );
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i0 =
+                                crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1]);
+                            crate::gl!(gSprites[gl_i0].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i1 = crate::gl!(
+                                    (sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1]
+                                );
+                                crate::gl!(gSprites[gl_i1].anims)
+                            })
+                            .get()
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
         }
         if task_get(taskId, tSelectionId) as u16 as i32 - 1 < COL_MAKUHITA as i32
-            && (*crate::gl!(sRoulette)).hitFlags
+            && crate::gl!((sRoulette.r()).hitFlags)
                 & sGridSelections[task_get(taskId, tSelectionId)].flag
                 == 0
         {
             headerOffset = task_get(taskId, tSelectionId) as u8 - 1;
-            (*gSprites.as_ptr())
-                [(*crate::gl!(sRoulette)).spriteIds[headerOffset as i32 + SPR_POKE_HEADER_1]]
+            crate::gl!(
+                gSprites[crate::gl!(
+                    (sRoulette.r()).spriteIds[headerOffset as i32 + SPR_POKE_HEADER_1]
+                )]
                 .oam
                 .set_tileNum(
                     ({
-                        let gl_i2 = (*crate::gl!(sRoulette)).spriteIds
-                            [headerOffset as i32 + SPR_POKE_HEADER_1];
+                        let gl_i2 = crate::gl!(
+                            (sRoulette.r()).spriteIds[headerOffset as i32 + SPR_POKE_HEADER_1]
+                        );
                         crate::gl!(gSprites[gl_i2].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i3 = (*crate::gl!(sRoulette)).spriteIds
-                            [headerOffset as i32 + SPR_POKE_HEADER_1];
-                        crate::gl!(gSprites[gl_i3].anims)
-                    }))
-                    .at(1))
-                    .r#type as u16,
-                );
+                    }) + {
+                        /* SAFETY: the game is the only user, as in C. */
+                        ({
+                            let gl_i3 = crate::gl!(
+                                (sRoulette.r()).spriteIds[headerOffset as i32 + SPR_POKE_HEADER_1]
+                            );
+                            crate::gl!(gSprites[gl_i3].anims)
+                        })
+                        .get()
+                        .at(1)
+                        .get()
+                        .r#type()
+                    } as u16,
+                )
+            );
         }
     }
 }
-pub(crate) unsafe fn Task_StartSpin(taskId: u8) {
+pub(crate) fn Task_StartSpin(taskId: u8) {
     IncrementDailyRouletteUses();
-    (*crate::gl!(sRoulette)).selectionRectDrawState = SELECT_STATE_ERASE;
-    if (*crate::gl!(sRoulette)).minBet == 1 {
-        (*crate::gl!(sRoulette)).wheelDelay = 1;
+    crate::gl!((sRoulette.r()).selectionRectDrawState = SELECT_STATE_ERASE);
+    if crate::gl!((sRoulette.r()).minBet) == 1 {
+        crate::gl!((sRoulette.r()).wheelDelay = 1);
     } else {
-        (*crate::gl!(sRoulette)).wheelDelay = 0;
+        crate::gl!((sRoulette.r()).wheelDelay = 0);
     }
-    (*crate::gl!(sRoulette)).wheelDelayTimer = 0;
+    crate::gl!((sRoulette.r()).wheelDelayTimer = 0);
     task_set(taskId, 1, 32);
     task_set_func(taskId, Some(Task_SlideGridOffscreen));
 }
-pub(crate) unsafe fn Task_PlaceBet(taskId: u8) {
-    (*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()] =
-        task_get(taskId, tSelectionId) as u8;
+pub(crate) fn Task_PlaceBet(taskId: u8) {
+    crate::gl!(
+        (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())] =
+            task_get(taskId, tSelectionId) as u8
+    );
     task_set(
         taskId,
         tMultiplier,
-        GetMultiplier((*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()])
-            as i16,
+        GetMultiplier(crate::gl!(
+            (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())]
+        )) as i16,
     );
-    SetMultiplierSprite(
-        (*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()],
-    );
+    SetMultiplierSprite(crate::gl!(
+        (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())]
+    ));
     if ({
         task_set(
             taskId,
             tCoins,
-            task_get(taskId, tCoins) - ((*crate::gl!(sRoulette)).minBet as i16),
+            task_get(taskId, tCoins) - (crate::gl!((sRoulette.r()).minBet) as i16),
         );
         task_get(taskId, tCoins)
     }) < 0
@@ -1362,7 +1372,7 @@ pub(crate) unsafe fn Task_PlaceBet(taskId: u8) {
     SetCreditDigits(task_get(taskId, tCoins) as u16);
     task_set_func(taskId, Some(Task_StartSpin));
 }
-pub(crate) unsafe fn Task_HandleBetGridInput(taskId: u8) {
+pub(crate) fn Task_HandleBetGridInput(taskId: u8) {
     ProcessBetGridInput(taskId);
     match task_get(taskId, 1) {
         0 => {
@@ -1381,7 +1391,8 @@ pub(crate) unsafe fn Task_HandleBetGridInput(taskId: u8) {
         }
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[task_get(taskId, tSelectionId)].flag
+        if crate::gl!((sRoulette.r()).hitFlags)
+            & sGridSelections[task_get(taskId, tSelectionId)].flag
             != 0
         {
             PlaySE(SE_BOO);
@@ -1391,7 +1402,7 @@ pub(crate) unsafe fn Task_HandleBetGridInput(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_SlideGridOffscreen(taskId: u8) {
+pub(crate) fn Task_SlideGridOffscreen(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 1);
         task_set(taskId, 1, task_get(taskId, 1) - 1);
@@ -1402,14 +1413,15 @@ pub(crate) unsafe fn Task_SlideGridOffscreen(taskId: u8) {
             gSpriteCoordOffsetX.set(gSpriteCoordOffsetX.get() + (2));
         }
         if ({
-            (*crate::gl!(sRoulette)).gridX += 4;
-            (*crate::gl!(sRoulette)).gridX
+            crate::gl!((sRoulette.r()).gridX += 4);
+            crate::gl!((sRoulette.r()).gridX)
         }) == 104
         {
             {
-                let gl_i4 = (*crate::gl!(sRoulette)).spriteIds[25];
+                let gl_i4 = crate::gl!((sRoulette.r()).spriteIds[25]);
                 crate::gl!(
-                    gSprites[gl_i4].callback = Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+                    gSprites[gl_i4].callback =
+                        Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
                 )
             };
         }
@@ -1420,38 +1432,41 @@ pub(crate) unsafe fn Task_SlideGridOffscreen(taskId: u8) {
         task_set(taskId, 1, 0);
     }
 }
-unsafe fn GetRandomForBallTravelDistance(ballNum: u16, rand: u16) -> u8 {
-    match (*crate::gl!(sRoulette)).partySpeciesFlags {
+fn GetRandomForBallTravelDistance(ballNum: u16, rand: u16) -> u8 {
+    match crate::gl!((sRoulette.r()).partySpeciesFlags) {
         HAS_SHROOMISH | HAS_TAILLOW => {
             if crate::gl!(gLocalTime.hours) > 3 && crate::gl!(gLocalTime.hours) < 10 {
                 if ballNum < 12 || rand as i32 & 1 != 0 {
-                    return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow
+                    return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
                         as i32
                         / 2) as u8;
                 } else {
                     return 1;
                 }
             } else if rand as i32 & 3 == 0 {
-                return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i32
+                return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
+                    as i32
                     / 2) as u8;
             } else {
-                return sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow;
+                return sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow;
             }
         }
         3 => {
             if crate::gl!(gLocalTime.hours) > 3 && crate::gl!(gLocalTime.hours) < 11 {
                 if ballNum < BALLS_PER_ROUND as u16 || rand as i32 & 1 != 0 {
-                    return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow
+                    return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
                         as i32
                         / 2) as u8;
                 } else {
                     return 1;
                 }
             } else if rand as i32 & 1 != 0 && ballNum > BALLS_PER_ROUND as u16 {
-                return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i32
+                return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
+                    as i32
                     / 4) as u8;
             } else {
-                return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i32
+                return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
+                    as i32
                     / 2) as u8;
             }
         }
@@ -1460,26 +1475,26 @@ unsafe fn GetRandomForBallTravelDistance(ballNum: u16, rand: u16) -> u8 {
                 if rand as i32 & 3 == 0 {
                     return 1;
                 } else {
-                    return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow
+                    return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
                         as i32
                         / 2) as u8;
                 }
             } else if rand as i32 & 3 == 0 {
                 if ballNum > 12 {
-                    return (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow
+                    return (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
                         as i32
                         / 2) as u8;
                 } else {
-                    return sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow;
+                    return sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow;
                 }
             } else if rand as i32 & 32768 != 0 {
                 if ballNum > 12 {
-                    return sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow;
+                    return sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow;
                 } else {
-                    return sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh;
+                    return sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh;
                 }
             } else {
-                return sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh * 2;
+                return sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh * 2;
             }
         }
     }
@@ -1488,20 +1503,24 @@ unsafe fn GetRandomForBallTravelDistance(ballNum: u16, rand: u16) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn Task_InitBallRoll(taskId: u8) {
+pub(crate) fn Task_InitBallRoll(taskId: u8) {
     let mut startAngleId: i8 = 0;
     let mut travelDist: u16 = 0;
     let startAngles: CArray<u16, 4> = CArray([0, 180, 90, 270]);
     let rand: u16 = Random();
     let randmod: u16 = (rand as i32 % 100) as u16;
-    (*crate::gl!(sRoulette)).curBallSpriteId = task_get(taskId, tBallNum) as u8;
-    (*crate::gl!(sRoulette)).ballState = {
-        (*crate::gl!(sRoulette)).hitSlot = {
-            (*crate::gl!(sRoulette)).stuckHitSlot = 0;
-            (*crate::gl!(sRoulette)).stuckHitSlot
-        };
-        (*crate::gl!(sRoulette)).hitSlot
-    };
+    crate::gl!((sRoulette.r()).curBallSpriteId = task_get(taskId, tBallNum) as u8);
+    crate::gl!(
+        (sRoulette.r()).ballState = {
+            crate::gl!(
+                (sRoulette.r()).hitSlot = {
+                    crate::gl!((sRoulette.r()).stuckHitSlot = 0);
+                    crate::gl!((sRoulette.r()).stuckHitSlot)
+                }
+            );
+            crate::gl!((sRoulette.r()).hitSlot)
+        }
+    );
     let randTravelMod: u8 =
         GetRandomForBallTravelDistance(task_get(taskId, tTotalBallNum) as u16, rand);
     let randTravelDist: i8 =
@@ -1516,11 +1535,13 @@ pub(crate) unsafe fn Task_InitBallRoll(taskId: u8) {
     } else {
         startAngleId = (1 - startAngleId) * 2;
     }
-    (*crate::gl!(sRoulette)).ballTravelDist = ({
-        travelDist = sRouletteTables[(*crate::gl!(sRoulette)).tableId()].baseTravelDist
-            + randTravelDist as u16;
-        travelDist
-    }) as i16;
+    crate::gl!(
+        (sRoulette.r()).ballTravelDist = ({
+            travelDist = sRouletteTables[crate::gl!((sRoulette.r()).tableId())].baseTravelDist
+                + randTravelDist as u16;
+            travelDist
+        }) as i16
+    );
     travelDist = (({
         let v1: i16 = travelDist as i16;
         let mut f = v1 as f32;
@@ -1529,81 +1550,96 @@ pub(crate) unsafe fn Task_InitBallRoll(taskId: u8) {
         }
         f
     }) / 5_f32) as u16;
-    (*crate::gl!(sRoulette)).ballTravelDistFast = travelDist as i16 * 3;
-    (*crate::gl!(sRoulette)).ballTravelDistSlow = {
-        (*crate::gl!(sRoulette)).ballTravelDistMed = travelDist;
-        (*crate::gl!(sRoulette)).ballTravelDistMed
-    };
-    (*crate::gl!(sRoulette)).ballAngle = {
-        let v2: i16 = startAngles[(rand as i32 & 1) + startAngleId as i32] as i16;
-        let mut f = v2 as f32;
-        if v2 < 0 {
-            f += 65536.0;
+    crate::gl!((sRoulette.r()).ballTravelDistFast = travelDist as i16 * 3);
+    crate::gl!(
+        (sRoulette.r()).ballTravelDistSlow = {
+            crate::gl!((sRoulette.r()).ballTravelDistMed = travelDist);
+            crate::gl!((sRoulette.r()).ballTravelDistMed)
         }
-        f
-    };
-    (*crate::gl!(sRoulette)).ballAngleSpeed = {
-        let v3: i16 = sRouletteTables[(*crate::gl!(sRoulette)).tableId()].ballSpeed as i16;
-        let mut f = v3 as f32;
-        if v3 < 0 {
-            f += 65536.0;
-        }
-        f
-    };
-    (*crate::gl!(sRoulette)).ballAngleAccel = (((*crate::gl!(sRoulette)).ballAngleSpeed * 0_f32)
-        - (*crate::gl!(sRoulette)).ballAngleSpeed)
-        / ({
-            let v4: i16 = (*crate::gl!(sRoulette)).ballTravelDistFast;
-            let mut f = v4 as f32;
-            if v4 < 0 {
+    );
+    crate::gl!(
+        (sRoulette.r()).ballAngle = {
+            let v2: i16 = startAngles[(rand as i32 & 1) + startAngleId as i32] as i16;
+            let mut f = v2 as f32;
+            if v2 < 0 {
                 f += 65536.0;
             }
             f
-        });
-    (*crate::gl!(sRoulette)).ballDistToCenter = 68_f32;
-    (*crate::gl!(sRoulette)).ballFallAccel = 0_f32;
-    (*crate::gl!(sRoulette)).ballFallSpeed = -(8_f32
-        / ({
-            let v5: i16 = (*crate::gl!(sRoulette)).ballTravelDistFast;
-            let mut f = v5 as f32;
-            if v5 < 0 {
+        }
+    );
+    crate::gl!(
+        (sRoulette.r()).ballAngleSpeed = {
+            let v3: i16 = sRouletteTables[crate::gl!((sRoulette.r()).tableId())].ballSpeed as i16;
+            let mut f = v3 as f32;
+            if v3 < 0 {
                 f += 65536.0;
             }
             f
-        }));
-    (*crate::gl!(sRoulette)).varA0 = 36_f32;
+        }
+    );
+    crate::gl!(
+        (sRoulette.r()).ballAngleAccel = ((crate::gl!((sRoulette.r()).ballAngleSpeed) * 0_f32)
+            - crate::gl!((sRoulette.r()).ballAngleSpeed))
+            / ({
+                let v4: i16 = crate::gl!((sRoulette.r()).ballTravelDistFast);
+                let mut f = v4 as f32;
+                if v4 < 0 {
+                    f += 65536.0;
+                }
+                f
+            })
+    );
+    crate::gl!((sRoulette.r()).ballDistToCenter = 68_f32);
+    crate::gl!((sRoulette.r()).ballFallAccel = 0_f32);
+    crate::gl!(
+        (sRoulette.r()).ballFallSpeed = -(8_f32
+            / ({
+                let v5: i16 = crate::gl!((sRoulette.r()).ballTravelDistFast);
+                let mut f = v5 as f32;
+                if v5 < 0 {
+                    f += 65536.0;
+                }
+                f
+            }))
+    );
+    crate::gl!((sRoulette.r()).varA0 = 36_f32);
     task_set_func(taskId, Some(Task_RollBall));
 }
-pub(crate) unsafe fn Task_RollBall(taskId: u8) {
-    (*crate::gl!(sRoulette)).set_ballRolling(TRUE);
-    (*crate::gl!(sRoulette)).ball = {
-        let gl_i5 = (*crate::gl!(sRoulette)).spriteIds[(*crate::gl!(sRoulette)).curBallSpriteId];
-        crate::gl!(&raw gSprites[gl_i5])
-    };
-    (*(*crate::gl!(sRoulette)).ball).callback = Some(SpriteCB_RollBall_Start);
+pub(crate) fn Task_RollBall(taskId: u8) {
+    crate::gl!((sRoulette.r()).set_ballRolling(TRUE));
+    crate::gl!(
+        (sRoulette.r()).ball = {
+            let gl_i5 =
+                crate::gl!((sRoulette.r()).spriteIds[crate::gl!((sRoulette.r()).curBallSpriteId)]);
+            crate::global::Loan::to(crate::gl!(&gSprites[gl_i5]))
+        }
+    );
+    (*crate::gl!((sRoulette.r()).ball)).callback = Some(SpriteCB_RollBall_Start);
     task_set(taskId, tBallNum, task_get(taskId, tBallNum) + 1);
     task_set(taskId, tTotalBallNum, task_get(taskId, tTotalBallNum) + 1);
     SetBallCounterNumLeft(BALLS_PER_ROUND - task_get(taskId, tBallNum) as u8);
     m4aSongNumStart(SE_ROULETTE_BALL);
     task_set_func(taskId, Some(Task_RecordBallHit));
 }
-pub(crate) unsafe fn Task_RecordBallHit(taskId: u8) {
-    if (*crate::gl!(sRoulette)).ballState != BALL_STATE_ROLLING {
-        if (*crate::gl!(sRoulette)).ballStuck() != 0 {
-            if (*crate::gl!(sRoulette)).ballUnstuck() != 0 {
-                (*crate::gl!(sRoulette)).set_ballUnstuck(FALSE);
-                (*crate::gl!(sRoulette)).set_ballStuck(FALSE);
+pub(crate) fn Task_RecordBallHit(taskId: u8) {
+    if crate::gl!((sRoulette.r()).ballState) != BALL_STATE_ROLLING {
+        if crate::gl!((sRoulette.r()).ballStuck()) != 0 {
+            if crate::gl!((sRoulette.r()).ballUnstuck()) != 0 {
+                crate::gl!((sRoulette.r()).set_ballUnstuck(FALSE));
+                crate::gl!((sRoulette.r()).set_ballStuck(FALSE));
             }
         } else {
             if task_get(taskId, 1) == 0 {
                 let won: u8 = IsHitInBetSelection(
-                    RecordHit(taskId, (*crate::gl!(sRoulette)).hitSlot),
-                    (*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()],
+                    RecordHit(taskId, crate::gl!((sRoulette.r()).hitSlot)),
+                    crate::gl!(
+                        (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())]
+                    ),
                 );
                 task_set(taskId, tWonBet, won as i16);
                 if won == TRUE {
                     RouletteFlash_Enable(
-                        &raw mut (*crate::gl!(sRoulette)).flashUtil,
+                        crate::gl!(&(sRoulette.r()).flashUtil),
                         F_FLASH_OUTER_EDGES,
                     );
                 }
@@ -1614,9 +1650,9 @@ pub(crate) unsafe fn Task_RecordBallHit(taskId: u8) {
                 }
                 task_set(taskId, 1, task_get(taskId, 1) + 1);
             } else {
-                DrawGridBackground(
-                    (*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()],
-                );
+                DrawGridBackground(crate::gl!(
+                    (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())]
+                ));
                 ShowHideGridIcons(FALSE, task_get(taskId, tWinningSquare) as u8);
                 ShowHideGridBalls(FALSE, task_get(taskId, tBallNum) as u8 - 1);
                 task_set(taskId, 1, 32);
@@ -1625,7 +1661,7 @@ pub(crate) unsafe fn Task_RecordBallHit(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_SlideGridOnscreen(taskId: u8) {
+pub(crate) fn Task_SlideGridOnscreen(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 1);
         task_set(taskId, 1, task_get(taskId, 1) - 1);
@@ -1636,12 +1672,12 @@ pub(crate) unsafe fn Task_SlideGridOnscreen(taskId: u8) {
             gSpriteCoordOffsetX.set(gSpriteCoordOffsetX.get() - (2));
         }
         if ({
-            (*crate::gl!(sRoulette)).gridX -= 4;
-            (*crate::gl!(sRoulette)).gridX
+            crate::gl!((sRoulette.r()).gridX -= 4);
+            crate::gl!((sRoulette.r()).gridX)
         }) == 104
         {
             {
-                let gl_i6 = (*crate::gl!(sRoulette)).spriteIds[25];
+                let gl_i6 = crate::gl!((sRoulette.r()).spriteIds[25]);
                 crate::gl!(gSprites[gl_i6].callback = Some(SpriteCB_GridSquare))
             };
         }
@@ -1655,7 +1691,7 @@ pub(crate) unsafe fn Task_SlideGridOnscreen(taskId: u8) {
         task_set_func(taskId, Some(Task_FlashBallOnWinningSquare));
     }
 }
-pub(crate) unsafe fn Task_FlashBallOnWinningSquare(taskId: u8) {
+pub(crate) fn Task_FlashBallOnWinningSquare(taskId: u8) {
     if ({
         let t1 = task_get(taskId, 1);
         task_set(taskId, 1, task_get(taskId, 1) - 1);
@@ -1677,7 +1713,7 @@ pub(crate) unsafe fn Task_FlashBallOnWinningSquare(taskId: u8) {
         StartTaskAfterDelayOrInput(taskId, Some(Task_PrintSpinResult), 30, 0);
     }
 }
-pub(crate) unsafe fn Task_TryIncrementWins(taskId: u8) {
+pub(crate) fn Task_TryIncrementWins(taskId: u8) {
     match task_get(taskId, tWonBet) {
         1 | 2 => {
             if IsFanfareTaskInactive() != 0 {
@@ -1708,7 +1744,7 @@ pub(crate) unsafe fn Task_TryIncrementWins(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_PrintSpinResult(taskId: u8) {
+pub(crate) fn Task_PrintSpinResult(taskId: u8) {
     match task_get(taskId, tWonBet) {
         1 | 2 => {
             if task_get(taskId, tMultiplier) == MAX_MULTIPLIER {
@@ -1717,9 +1753,7 @@ pub(crate) unsafe fn Task_PrintSpinResult(taskId: u8) {
                 AddTextPrinterParameterized(
                     sTextWindowId.get(),
                     FONT_NORMAL,
-                    (*crate::asmdata::Roulette_Text_Jackpot.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::label!(Roulette_Text_Jackpot).link(),
                     0,
                     1,
                     TEXT_SKIP_DRAW,
@@ -1732,9 +1766,7 @@ pub(crate) unsafe fn Task_PrintSpinResult(taskId: u8) {
                 AddTextPrinterParameterized(
                     sTextWindowId.get(),
                     FONT_NORMAL,
-                    (*crate::asmdata::Roulette_Text_ItsAHit.cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::label!(Roulette_Text_ItsAHit).link(),
                     0,
                     1,
                     TEXT_SKIP_DRAW,
@@ -1749,9 +1781,7 @@ pub(crate) unsafe fn Task_PrintSpinResult(taskId: u8) {
             AddTextPrinterParameterized(
                 sTextWindowId.get(),
                 FONT_NORMAL,
-                (*crate::asmdata::Roulette_Text_NothingDoing.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(Roulette_Text_NothingDoing).link(),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -1763,7 +1793,7 @@ pub(crate) unsafe fn Task_PrintSpinResult(taskId: u8) {
     task_set(taskId, 1, 0);
     task_set_func(taskId, Some(Task_TryIncrementWins));
 }
-pub(crate) unsafe fn Task_GivePayout(taskId: u8) {
+pub(crate) fn Task_GivePayout(taskId: u8) {
     match task_get(taskId, 7) {
         0 => {
             task_set(taskId, tCoins, task_get(taskId, tCoins) + 1);
@@ -1788,24 +1818,22 @@ pub(crate) unsafe fn Task_GivePayout(taskId: u8) {
         StartTaskAfterDelayOrInput(taskId, Some(Task_EndTurn), NO_DELAY, 3);
     }
 }
-pub(crate) unsafe fn Task_PrintPayout(taskId: u8) {
+pub(crate) fn Task_PrintPayout(taskId: u8) {
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
-        (*crate::gl!(sRoulette)).minBet as i32 * task_get(taskId, tMultiplier) as i32,
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::gl!((sRoulette.r()).minBet) as i32 * task_get(taskId, tMultiplier) as i32,
         STR_CONV_MODE_LEFT_ALIGN,
         2,
     );
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*crate::asmdata::Roulette_Text_YouveWonXCoins.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::label!(Roulette_Text_YouveWonXCoins).link(),
     );
     DrawStdWindowFrame(sTextWindowId.get(), FALSE);
     AddTextPrinterParameterized(
         sTextWindowId.get(),
         FONT_NORMAL,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         0,
         1,
         TEXT_SKIP_DRAW,
@@ -1815,54 +1843,67 @@ pub(crate) unsafe fn Task_PrintPayout(taskId: u8) {
     task_set(
         taskId,
         tPayout,
-        (*crate::gl!(sRoulette)).minBet as i16 * task_get(taskId, tMultiplier),
+        crate::gl!((sRoulette.r()).minBet) as i16 * task_get(taskId, tMultiplier),
     );
     task_set(taskId, 7, 0);
     task_set_func(taskId, Some(Task_GivePayout));
 }
-pub(crate) unsafe fn Task_EndTurn(taskId: u8) {
-    RouletteFlash_Stop(&raw mut (*crate::gl!(sRoulette)).flashUtil, 0xFFFF);
-    (*crate::gl!(sRoulette)).flashUtil.palettes[13].set_available({
-        (*crate::gl!(sRoulette)).flashUtil.palettes[14].set_available({
-            (*crate::gl!(sRoulette)).flashUtil.palettes[15].set_available(FALSE);
-            (*crate::gl!(sRoulette)).flashUtil.palettes[15].available()
-        });
-        (*crate::gl!(sRoulette)).flashUtil.palettes[14].available()
-    });
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[SPR_WHEEL_ICON_ORANGE_WYNAUT
-        + sGridSelections[task_get(taskId, tWinningSquare)].spriteIdOffset as i32]]
-        .set_invisible(TRUE as u16);
+pub(crate) fn Task_EndTurn(taskId: u8) {
+    RouletteFlash_Stop(crate::gl!(&(sRoulette.r()).flashUtil), 0xFFFF);
+    crate::gl!((sRoulette.r()).flashUtil.palettes[13].set_available({
+        crate::gl!((sRoulette.r()).flashUtil.palettes[14].set_available({
+            crate::gl!((sRoulette.r()).flashUtil.palettes[15].set_available(FALSE));
+            crate::gl!((sRoulette.r()).flashUtil.palettes[15].available())
+        }));
+        crate::gl!((sRoulette.r()).flashUtil.palettes[14].available())
+    }));
+    crate::gl!(
+        gSprites[crate::gl!(
+            (sRoulette.r()).spriteIds[SPR_WHEEL_ICON_ORANGE_WYNAUT
+                + sGridSelections[task_get(taskId, tWinningSquare)].spriteIdOffset as i32]
+        )]
+        .set_invisible(TRUE as u16)
+    );
     task_set_func(taskId, Some(Task_TryPrintEndTurnMsg));
 }
-pub(crate) unsafe fn Task_TryPrintEndTurnMsg(taskId: u8) {
+pub(crate) fn Task_TryPrintEndTurnMsg(taskId: u8) {
     let i: u8 = 0;
     task_set(taskId, tSelectionId, i as i16);
-    (*crate::gl!(sRoulette)).betSelection[(*crate::gl!(sRoulette)).curBallNum()] = SELECTION_NONE;
+    crate::gl!(
+        (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())] = SELECTION_NONE
+    );
     DrawGridBackground(SELECTION_NONE);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[48])].set_invisible(TRUE as u16));
     for i in 0..NUM_BOARD_POKES {
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1]]
-            .oam
-            .set_tileNum(
-                ({
-                    let gl_i7 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1];
-                    crate::gl!(gSprites[gl_i7].sheetTileStart)
-                }) + (*(*({
-                    let gl_i8 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1];
-                    crate::gl!(gSprites[gl_i8].anims)
-                })))
-                .r#type as u16,
-            );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1])]
+                .oam
+                .set_tileNum(
+                    ({
+                        let gl_i7 =
+                            crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1]);
+                        crate::gl!(gSprites[gl_i7].sheetTileStart)
+                    }) + {
+                        /* SAFETY: the game is the only user, as in C. */
+                        ({
+                            let gl_i8 =
+                                crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1]);
+                            crate::gl!(gSprites[gl_i8].anims)
+                        })
+                        .get()
+                        .get()
+                        .r#type()
+                    } as u16,
+                )
+        );
     }
-    if task_get(taskId, tCoins) >= (*crate::gl!(sRoulette)).minBet as i16 {
+    if task_get(taskId, tCoins) >= crate::gl!((sRoulette.r()).minBet) as i16 {
         if task_get(taskId, tBallNum) == BALLS_PER_ROUND as i16 {
             DrawStdWindowFrame(sTextWindowId.get(), FALSE);
             AddTextPrinterParameterized(
                 sTextWindowId.get(),
                 FONT_NORMAL,
-                (*crate::asmdata::Roulette_Text_BoardWillBeCleared.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(Roulette_Text_BoardWillBeCleared).link(),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -1875,9 +1916,7 @@ pub(crate) unsafe fn Task_TryPrintEndTurnMsg(taskId: u8) {
             AddTextPrinterParameterized(
                 sTextWindowId.get(),
                 FONT_NORMAL,
-                (*crate::asmdata::Roulette_Text_CoinCaseIsFull.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(Roulette_Text_CoinCaseIsFull).link(),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -1893,9 +1932,7 @@ pub(crate) unsafe fn Task_TryPrintEndTurnMsg(taskId: u8) {
         AddTextPrinterParameterized(
             sTextWindowId.get(),
             FONT_NORMAL,
-            (*crate::asmdata::Roulette_Text_NoCoinsLeft.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(Roulette_Text_NoCoinsLeft).link(),
             0,
             1,
             TEXT_SKIP_DRAW,
@@ -1905,7 +1942,7 @@ pub(crate) unsafe fn Task_TryPrintEndTurnMsg(taskId: u8) {
         StartTaskAfterDelayOrInput(taskId, Some(Task_StopPlaying), 60, 3);
     }
 }
-pub(crate) unsafe fn Task_ClearBoard(taskId: u8) {
+pub(crate) fn Task_ClearBoard(taskId: u8) {
     task_set(taskId, tBallNum, 0);
     ResetBallDataForNewSpin(taskId);
     ResetHits();
@@ -1913,18 +1950,18 @@ pub(crate) unsafe fn Task_ClearBoard(taskId: u8) {
     DrawGridBackground(SELECTION_NONE);
     SetBallCounterNumLeft(BALLS_PER_ROUND);
     for i in 0..NUM_ROULETTE_SLOTS {
-        (*gSprites.as_ptr())
-            [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_WHEEL_ICON_ORANGE_WYNAUT]]
-            .set_invisible(FALSE as u16);
+        crate::gl!(
+            gSprites
+                [crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_WHEEL_ICON_ORANGE_WYNAUT])]
+            .set_invisible(FALSE as u16)
+        );
     }
     if task_get(taskId, tCoins) == MAX_COINS {
         DrawStdWindowFrame(sTextWindowId.get(), FALSE);
         AddTextPrinterParameterized(
             sTextWindowId.get(),
             FONT_NORMAL,
-            (*crate::asmdata::Roulette_Text_CoinCaseIsFull.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::label!(Roulette_Text_CoinCaseIsFull).link(),
             0,
             1,
             TEXT_SKIP_DRAW,
@@ -1936,20 +1973,20 @@ pub(crate) unsafe fn Task_ClearBoard(taskId: u8) {
         task_set_func(taskId, Some(Task_AskKeepPlaying));
     }
 }
-unsafe fn ExitRoulette(taskId: u8) {
-    RouletteFlash_Stop(&raw mut (*crate::gl!(sRoulette)).flashUtil, 0xFFFF);
-    RouletteFlash_Reset(&raw mut (*crate::gl!(sRoulette)).flashUtil);
+fn ExitRoulette(taskId: u8) {
+    RouletteFlash_Stop(crate::gl!(&(sRoulette.r()).flashUtil), 0xFFFF);
+    RouletteFlash_Reset(crate::gl!(&(sRoulette.r()).flashUtil));
     SetCoins(task_get(taskId, tCoins) as u16);
-    if GetCoins() < (*crate::gl!(sRoulette)).minBet as u16 {
-        gSpecialVar_0x8004 = TRUE as u16;
+    if GetCoins() < crate::gl!((sRoulette.r()).minBet) as u16 {
+        gSpecialVar_0x8004.set(TRUE as u16);
     } else {
-        gSpecialVar_0x8004 = FALSE as u16;
+        gSpecialVar_0x8004.set(FALSE as u16);
     }
     TryPutFindThatGamerOnAir(GetCoins());
     BeginHardwarePaletteFade(0xFF, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_ExitRoulette));
 }
-pub(crate) unsafe fn Task_ExitRoulette(taskId: u8) {
+pub(crate) fn Task_ExitRoulette(taskId: u8) {
     if UpdatePaletteFade() == 0 {
         SetVBlankCallback(None);
         gSpriteCoordOffsetX.set({
@@ -1970,96 +2007,93 @@ pub(crate) unsafe fn Task_ExitRoulette(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_WaitForNextTask(taskId: u8) {
-    if (*crate::gl!(sRoulette)).taskWaitDelay == 0
-        || crate::gl!(gMain.newKeys) as i32 & (*crate::gl!(sRoulette)).taskWaitKey as i32 != 0
+pub(crate) fn Task_WaitForNextTask(taskId: u8) {
+    if crate::gl!((sRoulette.r()).taskWaitDelay) == 0
+        || crate::gl!(gMain.newKeys) as i32 & crate::gl!((sRoulette.r()).taskWaitKey) as i32 != 0
     {
-        task_set_func(taskId, (*crate::gl!(sRoulette)).nextTask);
-        if (*crate::gl!(sRoulette)).taskWaitKey > 0 {
+        task_set_func(taskId, crate::gl!((sRoulette.r()).nextTask));
+        if crate::gl!((sRoulette.r()).taskWaitKey) > 0 {
             PlaySE(SE_SELECT);
         }
-        (*crate::gl!(sRoulette)).nextTask = None;
-        (*crate::gl!(sRoulette)).taskWaitKey = 0;
-        (*crate::gl!(sRoulette)).taskWaitDelay = 0;
+        crate::gl!((sRoulette.r()).nextTask = None);
+        crate::gl!((sRoulette.r()).taskWaitKey = 0);
+        crate::gl!((sRoulette.r()).taskWaitDelay = 0);
     }
-    if (*crate::gl!(sRoulette)).taskWaitDelay != NO_DELAY {
-        (*crate::gl!(sRoulette)).taskWaitDelay -= 1;
+    if crate::gl!((sRoulette.r()).taskWaitDelay) != NO_DELAY {
+        crate::gl!((sRoulette.r()).taskWaitDelay -= 1);
     }
 }
-unsafe fn StartTaskAfterDelayOrInput(
-    taskId: u8,
-    mut task: Option<unsafe fn(u8)>,
-    delay: u16,
-    key: u16,
-) {
-    (*crate::gl!(sRoulette)).prevTask = task_func(taskId);
+fn StartTaskAfterDelayOrInput(taskId: u8, mut task: Option<fn(u8)>, delay: u16, key: u16) {
+    crate::gl!((sRoulette.r()).prevTask = task_func(taskId));
     if task.is_none() {
-        task = (*crate::gl!(sRoulette)).prevTask;
+        task = crate::gl!((sRoulette.r()).prevTask);
     }
-    (*crate::gl!(sRoulette)).nextTask = task;
-    (*crate::gl!(sRoulette)).taskWaitDelay = delay;
+    crate::gl!((sRoulette.r()).nextTask = task);
+    crate::gl!((sRoulette.r()).taskWaitDelay = delay);
     if delay == NO_DELAY && key == 0 {
-        (*crate::gl!(sRoulette)).taskWaitKey = 0xFFFF;
+        crate::gl!((sRoulette.r()).taskWaitKey = 0xFFFF);
     } else {
-        (*crate::gl!(sRoulette)).taskWaitKey = key;
+        crate::gl!((sRoulette.r()).taskWaitKey = key);
     }
     task_set_func(taskId, Some(Task_WaitForNextTask));
 }
-unsafe fn ResetBallDataForNewSpin(taskId: u8) {
-    (*crate::gl!(sRoulette)).unk0 = FALSE;
-    (*crate::gl!(sRoulette)).set_ballRolling(FALSE);
-    (*crate::gl!(sRoulette)).set_ballStuck(FALSE);
-    (*crate::gl!(sRoulette)).set_ballUnstuck(FALSE);
-    (*crate::gl!(sRoulette)).set_useTaillow(FALSE);
+fn ResetBallDataForNewSpin(taskId: u8) {
+    crate::gl!((sRoulette.r()).unk0 = FALSE);
+    crate::gl!((sRoulette.r()).set_ballRolling(FALSE));
+    crate::gl!((sRoulette.r()).set_ballStuck(FALSE));
+    crate::gl!((sRoulette.r()).set_ballUnstuck(FALSE));
+    crate::gl!((sRoulette.r()).set_useTaillow(FALSE));
     for i in 0..BALLS_PER_ROUND {
-        (*crate::gl!(sRoulette)).betSelection[i] = SELECTION_NONE;
+        crate::gl!((sRoulette.r()).betSelection[i] = SELECTION_NONE);
     }
-    (*crate::gl!(sRoulette)).set_curBallNum(0);
+    crate::gl!((sRoulette.r()).set_curBallNum(0));
     task_set(taskId, 1, 0);
 }
-unsafe fn ResetHits() {
-    (*crate::gl!(sRoulette)).hitFlags = 0;
+fn ResetHits() {
+    crate::gl!((sRoulette.r()).hitFlags = 0);
     for i in 0..BALLS_PER_ROUND {
-        (*crate::gl!(sRoulette)).hitSquares[i] = 0;
+        crate::gl!((sRoulette.r()).hitSquares[i] = 0);
     }
     let mut i: u8 = 0;
     while i < NUM_BOARD_POKES {
-        (*crate::gl!(sRoulette)).pokeHits[i] = 0;
+        crate::gl!((sRoulette.r()).pokeHits[i] = 0);
         i += 1;
     }
     for i in 0..NUM_BOARD_COLORS {
-        (*crate::gl!(sRoulette)).colorHits[i] = 0;
+        crate::gl!((sRoulette.r()).colorHits[i] = 0);
     }
     ShowHideGridBalls(1, 255);
 }
-unsafe fn RecordHit(taskId: u8, slotId: u8) -> u8 {
+fn RecordHit(taskId: u8, slotId: u8) -> u8 {
     let columnFlags: CArray<u32, 4> = CArray([0x10842, 0x21084, 0x42108, 0x84210]);
     let rowFlags: CArray<u32, 3> = CArray([992, 31744, 0xf8000]);
     if slotId >= NUM_ROULETTE_SLOTS {
         return 0;
     }
-    (*crate::gl!(sRoulette)).hitSquares[task_get(taskId, tBallNum) as i32 - 1] =
-        sRouletteSlots[slotId].gridSquare;
+    crate::gl!(
+        (sRoulette.r()).hitSquares[task_get(taskId, tBallNum) as i32 - 1] =
+            sRouletteSlots[slotId].gridSquare
+    );
     task_set(
         taskId,
         tWinningSquare,
         sRouletteSlots[slotId].gridSquare as i16,
     );
-    (*crate::gl!(sRoulette)).hitFlags |= sRouletteSlots[slotId].flag;
+    crate::gl!((sRoulette.r()).hitFlags |= sRouletteSlots[slotId].flag);
     for i in 0..NUM_BOARD_POKES {
         if sRouletteSlots[slotId].flag & columnFlags[i] != 0 {
-            (*crate::gl!(sRoulette)).pokeHits[i] += 1;
+            crate::gl!((sRoulette.r()).pokeHits[i] += 1);
         }
-        if (*crate::gl!(sRoulette)).pokeHits[i] >= NUM_BOARD_COLORS {
-            (*crate::gl!(sRoulette)).hitFlags |= columnFlags[i];
+        if crate::gl!((sRoulette.r()).pokeHits[i]) >= NUM_BOARD_COLORS {
+            crate::gl!((sRoulette.r()).hitFlags |= columnFlags[i]);
         }
     }
     for j in 0..NUM_BOARD_COLORS {
         if sRouletteSlots[slotId].flag & rowFlags[j] != 0 {
-            (*crate::gl!(sRoulette)).colorHits[j] += 1;
+            crate::gl!((sRoulette.r()).colorHits[j] += 1);
         }
-        if (*crate::gl!(sRoulette)).colorHits[j] >= NUM_BOARD_POKES {
-            (*crate::gl!(sRoulette)).hitFlags |= rowFlags[j];
+        if crate::gl!((sRoulette.r()).colorHits[j]) >= NUM_BOARD_POKES {
+            crate::gl!((sRoulette.r()).hitFlags |= rowFlags[j]);
         }
     }
     sRouletteSlots[slotId].gridSquare
@@ -2099,7 +2133,7 @@ fn IsHitInBetSelection(mut gridSquare: u8, betSelection: u8) -> u8 {
     }
     FALSE
 }
-unsafe fn FlashSelectionOnWheel(selectionId: u8) {
+fn FlashSelectionOnWheel(selectionId: u8) {
     let mut flashFlags: u16 = 0;
     let mut numSelected: u8 = 0;
     let mut palOffset: u16 = 0;
@@ -2109,12 +2143,12 @@ unsafe fn FlashSelectionOnWheel(selectionId: u8) {
             ROW_ORANGE | ROW_GREEN | ROW_PURPLE => {
                 i = selectionId + 1;
                 while (i as i32) < selectionId as i32 + 5 {
-                    if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[i].flag == 0 {
+                    if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[i].flag == 0 {
                         flashFlags |= sGridSelections[i].flashFlags;
                     }
                     i += 1;
                 }
-                RouletteFlash_Enable(&raw mut (*crate::gl!(sRoulette)).flashUtil, {
+                RouletteFlash_Enable(crate::gl!(&(sRoulette.r()).flashUtil), {
                     flashFlags &= 57343;
                     flashFlags
                 });
@@ -2122,8 +2156,8 @@ unsafe fn FlashSelectionOnWheel(selectionId: u8) {
             _ => {
                 let mut iconFlash: CArray<RouletteFlashSettings, 3> = zeroed();
                 memcpy(
-                    iconFlash.as_mut_ptr() as *mut u8,
-                    sFlashData_PokeIcons.as_ptr().cast_mut() as *mut u8,
+                    crate::global::Loan::items(&mut iconFlash).cast(),
+                    crate::global::Rom::of(&*sFlashData_PokeIcons).link().cast(),
                     24,
                 );
                 if (COL_WYNAUT..=COL_MAKUHITA).contains(&selectionId) {
@@ -2134,53 +2168,62 @@ unsafe fn FlashSelectionOnWheel(selectionId: u8) {
                 palOffset = (selectionId as i32 / 5) as u16 - 1;
                 match selectionId as i32 % 5 {
                     1 => {
-                        palOffset = (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[7]]
-                            .oam
-                            .paletteNum()
-                            * 16;
+                        palOffset = crate::gl!(
+                            gSprites[crate::gl!((sRoulette.r()).spriteIds[7])]
+                                .oam
+                                .paletteNum()
+                        ) * 16;
                     }
                     2 => {
-                        palOffset = (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[8]]
-                            .oam
-                            .paletteNum()
-                            * 16;
+                        palOffset = crate::gl!(
+                            gSprites[crate::gl!((sRoulette.r()).spriteIds[8])]
+                                .oam
+                                .paletteNum()
+                        ) * 16;
                     }
                     3 => {
-                        palOffset = (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[9]]
-                            .oam
-                            .paletteNum()
-                            * 16;
+                        palOffset = crate::gl!(
+                            gSprites[crate::gl!((sRoulette.r()).spriteIds[9])]
+                                .oam
+                                .paletteNum()
+                        ) * 16;
                     }
                     4 => {
-                        palOffset = (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[10]]
-                            .oam
-                            .paletteNum()
-                            * 16;
+                        palOffset = crate::gl!(
+                            gSprites[crate::gl!((sRoulette.r()).spriteIds[10])]
+                                .oam
+                                .paletteNum()
+                        ) * 16;
                     }
                     _ => {}
                 }
                 if numSelected == 1 {
-                    if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[selectionId].flag == 0 {
+                    if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[selectionId].flag == 0
+                    {
                         iconFlash[selectionId as i32 / 5 - 1].paletteOffset += palOffset;
-                        RouletteFlash_Add(
-                            &raw mut (*crate::gl!(sRoulette)).flashUtil,
-                            13,
-                            &raw mut iconFlash[selectionId as i32 / 5 - 1],
-                        );
+                        RouletteFlash_Add(crate::gl!(&(sRoulette.r()).flashUtil), 13, {
+                            /* SAFETY: a local, which `RouletteFlash_Add` doesn't keep. */
+                            crate::global::cell(&raw mut iconFlash[selectionId as i32 / 5 - 1])
+                        });
                     } else {
                         break 'l1;
                     }
                 } else {
                     for i in 0..NUM_BOARD_COLORS {
                         let columnSlotId: u8 = i * 5 + selectionId + 5;
-                        if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[columnSlotId].flag
+                        if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[columnSlotId].flag
                             == 0
                         {
                             iconFlash[columnSlotId as i32 / 5 - 1].paletteOffset += palOffset;
                             RouletteFlash_Add(
-                                &raw mut (*crate::gl!(sRoulette)).flashUtil,
+                                crate::gl!(&(sRoulette.r()).flashUtil),
                                 i + NUM_ROULETTE_SLOTS + 1,
-                                &raw mut iconFlash[columnSlotId as i32 / 5 - 1],
+                                {
+                                    /* SAFETY: a local, which `RouletteFlash_Add` doesn't keep. */
+                                    crate::global::cell(
+                                        &raw mut iconFlash[columnSlotId as i32 / 5 - 1],
+                                    )
+                                },
                             );
                             if numSelected == 3 {
                                 flashFlags = sGridSelections[columnSlotId].flashFlags;
@@ -2192,7 +2235,7 @@ unsafe fn FlashSelectionOnWheel(selectionId: u8) {
                         flashFlags = 0;
                     }
                 }
-                RouletteFlash_Enable(&raw mut (*crate::gl!(sRoulette)).flashUtil, {
+                RouletteFlash_Enable(crate::gl!(&(sRoulette.r()).flashUtil), {
                     flashFlags |= sGridSelections[selectionId].flashFlags;
                     flashFlags
                 });
@@ -2201,24 +2244,24 @@ unsafe fn FlashSelectionOnWheel(selectionId: u8) {
         }
     }
 }
-unsafe fn DrawGridBackground(selectionId: u8) {
+fn DrawGridBackground(selectionId: u8) {
     let mut i: u8 = 0;
-    volatile_write(&raw mut i, 0);
+    crate::store!(i, 0);
     let mut j: u8 = 0;
-    volatile_write(&raw mut j, 0);
+    crate::store!(j, 0);
     let mut x: u16 = 0;
-    volatile_write(&raw mut x, 0);
+    crate::store!(x, 0);
     let mut y: u16 = 0;
-    volatile_write(&raw mut y, 0);
+    crate::store!(y, 0);
     let mut tilemapOffset: u8 = 0;
-    volatile_write(&raw mut tilemapOffset, 0);
+    crate::store!(tilemapOffset, 0);
     let mut selectionIds: CArray<u8, 5> = zeroed();
     let mut numSquares: u8 = 0;
-    (*crate::gl!(sRoulette)).updateGridHighlight = TRUE as i16;
+    crate::gl!((sRoulette.r()).updateGridHighlight = TRUE as i16);
     ShowHideGridIcons(0, 0);
     SetTilemapRect(
-        (*crate::gl!(sRoulette)).tilemapBuffers[2].as_mut_ptr(),
-        (*crate::gl!(sRoulette)).gridTilemap,
+        crate::global::Loan::to(crate::gl!(&(sRoulette.r()).tilemapBuffers[2][0])),
+        crate::gl!((sRoulette.r()).gridTilemap),
         14,
         7,
         16,
@@ -2230,20 +2273,18 @@ unsafe fn DrawGridBackground(selectionId: u8) {
         }
         COL_WYNAUT | COL_AZURILL | COL_SKITTY | COL_MAKUHITA => {
             numSquares = 4;
-            volatile_write(&raw mut i, 0);
-            while (&raw mut i).read_volatile() < numSquares {
-                selectionIds[(&raw mut i).read_volatile()] =
-                    (&raw mut i).read_volatile() * ROW_ORANGE + selectionId;
-                volatile_write(&raw mut i, (&raw mut i).read_volatile() + 1);
+            crate::store!(i, 0);
+            while crate::c::load(&i) < numSquares {
+                selectionIds[crate::c::load(&i)] = crate::c::load(&i) * ROW_ORANGE + selectionId;
+                crate::store!(i, crate::c::load(&i) + 1);
             }
         }
         ROW_ORANGE | ROW_GREEN | ROW_PURPLE => {
             numSquares = 5;
-            volatile_write(&raw mut i, 0);
-            while (&raw mut i).read_volatile() < numSquares {
-                selectionIds[(&raw mut i).read_volatile()] =
-                    (&raw mut i).read_volatile() + selectionId;
-                volatile_write(&raw mut i, (&raw mut i).read_volatile() + 1);
+            crate::store!(i, 0);
+            while crate::c::load(&i) < numSquares {
+                selectionIds[crate::c::load(&i)] = crate::c::load(&i) + selectionId;
+                crate::store!(i, crate::c::load(&i) + 1);
             }
         }
         _ => {
@@ -2251,56 +2292,59 @@ unsafe fn DrawGridBackground(selectionId: u8) {
             selectionIds[0] = selectionId;
         }
     }
-    volatile_write(&raw mut i, 0);
-    while (&raw mut i).read_volatile() < numSquares {
-        volatile_write(
-            &raw mut tilemapOffset,
-            sGridSelections[selectionIds[(&raw mut i).read_volatile()]].tilemapOffset,
+    crate::store!(i, 0);
+    while crate::c::load(&i) < numSquares {
+        crate::store!(
+            tilemapOffset,
+            sGridSelections[selectionIds[crate::c::load(&i)]].tilemapOffset
         );
-        volatile_write(
-            &raw mut x,
-            sGridSelections[selectionIds[(&raw mut i).read_volatile()]].x as u16,
+        crate::store!(
+            x,
+            sGridSelections[selectionIds[crate::c::load(&i)]].x as u16
         );
-        volatile_write(&raw mut j, 0);
-        while (&raw mut j).read_volatile() < 3 {
-            volatile_write(
-                &raw mut y,
-                (sGridSelections[selectionIds[(&raw mut i).read_volatile()]].y as u16
-                    + (&raw mut j).read_volatile() as u16)
-                    * 32,
+        crate::store!(j, 0);
+        while crate::c::load(&j) < 3 {
+            crate::store!(
+                y,
+                (sGridSelections[selectionIds[crate::c::load(&i)]].y as u16
+                    + crate::c::load(&j) as u16)
+                    * 32
             );
-            (*crate::gl!(sRoulette)).tilemapBuffers[2]
-                [(&raw mut x).read_volatile() as i32 + (&raw mut y).read_volatile() as i32] =
-                *(*crate::gl!(sRoulette))
-                    .gridTilemap
-                    .at(((&raw mut tilemapOffset).read_volatile() as i32
-                        + (&raw mut j).read_volatile() as i32)
+            crate::gl!(
+                (sRoulette.r()).tilemapBuffers[2]
+                    [crate::c::load(&x) as i32 + crate::c::load(&y) as i32] =
+                    *crate::gl!((sRoulette.r()).gridTilemap).at((crate::c::load(&tilemapOffset)
+                        as i32
+                        + crate::c::load(&j) as i32)
                         * 3
-                        + 208);
-            (*crate::gl!(sRoulette)).tilemapBuffers[2]
-                [(&raw mut x).read_volatile() as i32 + (&raw mut y).read_volatile() as i32 + 1] =
-                *(*crate::gl!(sRoulette))
-                    .gridTilemap
-                    .at(((&raw mut tilemapOffset).read_volatile() as i32
-                        + (&raw mut j).read_volatile() as i32)
-                        * 3
-                        + 208
-                        + 1);
-            (*crate::gl!(sRoulette)).tilemapBuffers[2]
-                [(&raw mut x).read_volatile() as i32 + (&raw mut y).read_volatile() as i32 + 2] =
-                *(*crate::gl!(sRoulette))
-                    .gridTilemap
-                    .at(((&raw mut tilemapOffset).read_volatile() as i32
-                        + (&raw mut j).read_volatile() as i32)
+                        + 208)
+            );
+            crate::gl!(
+                (sRoulette.r()).tilemapBuffers[2]
+                    [crate::c::load(&x) as i32 + crate::c::load(&y) as i32 + 1] =
+                    *crate::gl!((sRoulette.r()).gridTilemap).at((crate::c::load(&tilemapOffset)
+                        as i32
+                        + crate::c::load(&j) as i32)
                         * 3
                         + 208
-                        + 2);
-            volatile_write(&raw mut j, (&raw mut j).read_volatile() + 1);
+                        + 1)
+            );
+            crate::gl!(
+                (sRoulette.r()).tilemapBuffers[2]
+                    [crate::c::load(&x) as i32 + crate::c::load(&y) as i32 + 2] =
+                    *crate::gl!((sRoulette.r()).gridTilemap).at((crate::c::load(&tilemapOffset)
+                        as i32
+                        + crate::c::load(&j) as i32)
+                        * 3
+                        + 208
+                        + 2)
+            );
+            crate::store!(j, crate::c::load(&j) + 1);
         }
-        volatile_write(&raw mut i, (&raw mut i).read_volatile() + 1);
+        crate::store!(i, crate::c::load(&i) + 1);
     }
 }
-unsafe fn GetMultiplier(mut selectionId: u8) -> u8 {
+fn GetMultiplier(mut selectionId: u8) -> u8 {
     let multipliers: CArray<u8, 5> = CArray([0, 3, 4, 6, 12]);
     if selectionId > NUM_GRID_SELECTIONS {
         selectionId = 0;
@@ -2308,20 +2352,20 @@ unsafe fn GetMultiplier(mut selectionId: u8) -> u8 {
     match sGridSelections[selectionId].baseMultiplier() {
         NUM_BOARD_COLORS => {
             selectionId = (selectionId as i32 / 5) as u8 - 1;
-            if (*crate::gl!(sRoulette)).colorHits[selectionId] >= NUM_BOARD_POKES {
+            if crate::gl!((sRoulette.r()).colorHits[selectionId]) >= NUM_BOARD_POKES {
                 return 0;
             }
-            return multipliers[(*crate::gl!(sRoulette)).colorHits[selectionId] as i32 + 1];
+            return multipliers[crate::gl!((sRoulette.r()).colorHits[selectionId]) as i32 + 1];
         }
         NUM_BOARD_POKES => {
             selectionId -= 1;
-            if (*crate::gl!(sRoulette)).pokeHits[selectionId] >= NUM_BOARD_COLORS {
+            if crate::gl!((sRoulette.r()).pokeHits[selectionId]) >= NUM_BOARD_COLORS {
                 return 0;
             }
-            return multipliers[(*crate::gl!(sRoulette)).pokeHits[selectionId] as i32 + 2];
+            return multipliers[crate::gl!((sRoulette.r()).pokeHits[selectionId]) as i32 + 2];
         }
         NUM_ROULETTE_SLOTS => {
-            if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[selectionId].flag != 0 {
+            if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[selectionId].flag != 0 {
                 return 0;
             }
             return multipliers[4];
@@ -2330,94 +2374,99 @@ unsafe fn GetMultiplier(mut selectionId: u8) -> u8 {
     }
     0
 }
-unsafe fn UpdateWheelPosition() {
+fn UpdateWheelPosition() {
     SetGpuReg(
         REG_OFFSET_BG2PA,
-        (*crate::gl!(sRoulette)).wheelRotation.a as u16,
+        crate::gl!((sRoulette.r()).wheelRotation.a) as u16,
     );
     SetGpuReg(
         REG_OFFSET_BG2PB,
-        (*crate::gl!(sRoulette)).wheelRotation.b as u16,
+        crate::gl!((sRoulette.r()).wheelRotation.b) as u16,
     );
     SetGpuReg(
         REG_OFFSET_BG2PC,
-        (*crate::gl!(sRoulette)).wheelRotation.c as u16,
+        crate::gl!((sRoulette.r()).wheelRotation.c) as u16,
     );
     SetGpuReg(
         REG_OFFSET_BG2PD,
-        (*crate::gl!(sRoulette)).wheelRotation.d as u16,
+        crate::gl!((sRoulette.r()).wheelRotation.d) as u16,
     );
     let bg2x: i32 = 0x7400
-        - (*crate::gl!(sRoulette)).wheelRotation.a as i32
+        - crate::gl!((sRoulette.r()).wheelRotation.a) as i32
             * (gSpriteCoordOffsetX.get() as i32 + 116)
-        - (*crate::gl!(sRoulette)).wheelRotation.b as i32 * (gSpriteCoordOffsetY.get() as i32 + 80);
+        - crate::gl!((sRoulette.r()).wheelRotation.b) as i32
+            * (gSpriteCoordOffsetY.get() as i32 + 80);
     let bg2y: i32 = 0x5400
-        - (*crate::gl!(sRoulette)).wheelRotation.c as i32
+        - crate::gl!((sRoulette.r()).wheelRotation.c) as i32
             * (gSpriteCoordOffsetX.get() as i32 + 116)
-        - (*crate::gl!(sRoulette)).wheelRotation.d as i32 * (gSpriteCoordOffsetY.get() as i32 + 80);
+        - crate::gl!((sRoulette.r()).wheelRotation.d) as i32
+            * (gSpriteCoordOffsetY.get() as i32 + 80);
     SetGpuReg(REG_OFFSET_BG2X_L, bg2x as u16);
     SetGpuReg(REG_OFFSET_BG2X_H, ((bg2x & 0x0fff0000) >> 16) as u16);
     SetGpuReg(REG_OFFSET_BG2Y_L, bg2y as u16);
     SetGpuReg(REG_OFFSET_BG2Y_H, ((bg2y & 0x0fff0000) >> 16) as u16);
 }
-pub(crate) unsafe fn Task_ShowMinBetYesNo(taskId: u8) {
+pub(crate) fn Task_ShowMinBetYesNo(taskId: u8) {
     DisplayYesNoMenuDefaultYes();
-    DoYesNoFuncWithChoice(taskId, (&raw const *sYesNoTable_AcceptMinBet).cast_mut());
+    DoYesNoFuncWithChoice(
+        taskId,
+        crate::global::Rom::of(&*sYesNoTable_AcceptMinBet)
+            .link()
+            .r(),
+    );
 }
-pub(crate) unsafe fn Task_FadeToRouletteGame(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_FadeToRouletteGame(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         SetVBlankCallback(None);
         SetMainCallback2(Some(CB2_LoadRoulette));
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_AcceptMinBet(taskId: u8) {
+pub(crate) fn Task_AcceptMinBet(taskId: u8) {
     ClearStdWindowAndFrame(0, TRUE);
     HideCoinsWindow();
     FreeAllWindowBuffers();
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
-    (*gPaletteFade.as_ptr()).set_delayCounter((*gPaletteFade.as_ptr()).multipurpose2() as u8);
+    crate::gl!(gPaletteFade.set_delayCounter(crate::gl!(gPaletteFade.multipurpose2()) as u8));
     UpdatePaletteFade();
     task_set_func(taskId, Some(Task_FadeToRouletteGame));
 }
-pub(crate) unsafe fn Task_DeclineMinBet(taskId: u8) {
+pub(crate) fn Task_DeclineMinBet(taskId: u8) {
     ClearStdWindowAndFrame(0, 0);
     HideCoinsWindow();
     UnlockPlayerFieldControls();
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn Task_NotEnoughForMinBet(taskId: u8) {
+pub(crate) fn Task_NotEnoughForMinBet(taskId: u8) {
     task_set(taskId, 0, task_get(taskId, 0) + 1);
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
-        gSpecialVar_0x8004 = 1;
+        gSpecialVar_0x8004.set(1);
         HideCoinsWindow();
         ClearStdWindowAndFrame(0, TRUE);
         UnlockPlayerFieldControls();
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn Task_PrintMinBet(taskId: u8) {
+pub(crate) fn Task_PrintMinBet(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
         let minBet: u32 = sTableMinBets
-            [(gSpecialVar_0x8004 as i32 & 1) + (gSpecialVar_0x8004 >> 7) as i32 * 2]
+            [(gSpecialVar_0x8004.get() as i32 & 1) + (gSpecialVar_0x8004.get() >> 7) as i32 * 2]
             as u32;
         ConvertIntToDecimalStringN(
-            gStringVar1.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             minBet as i32,
             STR_CONV_MODE_LEADING_ZEROS,
             1,
         );
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*crate::asmdata::Roulette_Text_PlayMinimumWagerIsX.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::label!(Roulette_Text_PlayMinimumWagerIsX).link(),
         );
         DrawStdWindowFrame(0, 0);
         AddTextPrinterParameterized(
             0,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             0,
             1,
             TEXT_SKIP_DRAW,
@@ -2427,28 +2476,26 @@ pub(crate) unsafe fn Task_PrintMinBet(taskId: u8) {
         task_set_func(taskId, Some(Task_ShowMinBetYesNo));
     }
 }
-pub(crate) unsafe fn Task_PrintRouletteEntryMsg(taskId: u8) {
+pub(crate) fn Task_PrintRouletteEntryMsg(taskId: u8) {
     PrintCoinsString(task_get(taskId, tCoins) as u32);
     let minBet: i32 = sTableMinBets
-        [(gSpecialVar_0x8004 as i32 & 1) + (gSpecialVar_0x8004 >> 7) as i32 * 2]
+        [(gSpecialVar_0x8004.get() as i32 & 1) + (gSpecialVar_0x8004.get() >> 7) as i32 * 2]
         as i32;
     ConvertIntToDecimalStringN(
-        gStringVar1.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         minBet,
         STR_CONV_MODE_LEADING_ZEROS,
         1,
     );
     if task_get(taskId, tCoins) as i32 >= minBet {
-        if gSpecialVar_0x8004 as i32 & ROULETTE_SPECIAL_RATE != 0
-            && gSpecialVar_0x8004 as i32 & 1 != 0
+        if gSpecialVar_0x8004.get() as i32 & ROULETTE_SPECIAL_RATE != 0
+            && gSpecialVar_0x8004.get() as i32 & 1 != 0
         {
             DrawStdWindowFrame(0, 0);
             AddTextPrinterParameterized(
                 0,
                 FONT_NORMAL,
-                (*crate::asmdata::Roulette_Text_SpecialRateTable.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::label!(Roulette_Text_SpecialRateTable).link(),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -2458,16 +2505,14 @@ pub(crate) unsafe fn Task_PrintRouletteEntryMsg(taskId: u8) {
             task_set_func(taskId, Some(Task_PrintMinBet));
         } else {
             StringExpandPlaceholders(
-                gStringVar4.as_mut_ptr(),
-                (*crate::asmdata::Roulette_Text_PlayMinimumWagerIsX.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                crate::label!(Roulette_Text_PlayMinimumWagerIsX).link(),
             );
             DrawStdWindowFrame(0, 0);
             AddTextPrinterParameterized(
                 0,
                 FONT_NORMAL,
-                gStringVar4.as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
                 0,
                 1,
                 TEXT_SKIP_DRAW,
@@ -2478,16 +2523,14 @@ pub(crate) unsafe fn Task_PrintRouletteEntryMsg(taskId: u8) {
         }
     } else {
         StringExpandPlaceholders(
-            gStringVar4.as_mut_ptr(),
-            (*crate::asmdata::Roulette_Text_NotEnoughCoins.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+            crate::label!(Roulette_Text_NotEnoughCoins).link(),
         );
         DrawStdWindowFrame(0, 0);
         AddTextPrinterParameterized(
             0,
             FONT_NORMAL,
-            gStringVar4.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
             0,
             1,
             TEXT_SKIP_DRAW,
@@ -2500,19 +2543,23 @@ pub(crate) unsafe fn Task_PrintRouletteEntryMsg(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn PlayRoulette() {
+pub fn PlayRoulette() {
     LockPlayerFieldControls();
     ShowCoinsWindow(GetCoins() as u32, 1, 1);
     let taskId: u8 = CreateTask(Some(Task_PrintRouletteEntryMsg), 0);
     task_set(taskId, tCoins, GetCoins() as i16);
 }
-unsafe fn LoadOrFreeMiscSpritePalettesAndSheets(free: u8) {
+fn LoadOrFreeMiscSpritePalettesAndSheets(free: u8) {
     if free == 0 {
         FreeAllSpritePalettes();
-        LoadSpritePalettes(sSpritePalettes.as_ptr().cast_mut());
-        LoadCompressedSpriteSheet((&raw const *sSpriteSheet_Ball).cast_mut());
-        LoadCompressedSpriteSheet((&raw const *sSpriteSheet_ShroomishTaillow).cast_mut());
-        LoadCompressedSpriteSheet((&raw const *sSpriteSheet_Shadow).cast_mut());
+        LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes));
+        LoadCompressedSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Ball).link().r());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&*sSpriteSheet_ShroomishTaillow)
+                .link()
+                .r(),
+        );
+        LoadCompressedSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_Shadow).link().r());
     } else {
         FreeSpriteTilesByTag(GFXTAG_SHADOW);
         FreeSpriteTilesByTag(GFXTAG_SHROOMISH_TAILLOW);
@@ -2520,13 +2567,22 @@ unsafe fn LoadOrFreeMiscSpritePalettesAndSheets(free: u8) {
         FreeAllSpritePalettes();
     }
 }
-unsafe fn CreateWheelIconSprite(template: *mut SpriteTemplate, r1: u8, angle: *mut u16) -> u8 {
-    let spriteId: u8 = CreateSprite(template, 116, 80, (*(*template).oam).y() as u8);
+fn CreateWheelIconSprite(
+    template: crate::global::Ref<SpriteTemplate>,
+    r1: u8,
+    mut angle: crate::global::Loan<'_, u16>,
+) -> u8 {
+    let spriteId: u8 = CreateSprite(
+        crate::global::View::of_cell(template),
+        116,
+        80,
+        crate::gl!(template.oam).get().y() as u8,
+    );
     crate::gl!(gSprites[spriteId].data[0] = *angle as i16);
     crate::gl!(gSprites[spriteId].data[1] = r1 as i16);
-    (*gSprites.as_ptr())[spriteId].set_coordOffsetEnabled(TRUE as u16);
-    (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
-    (*gSprites.as_ptr())[spriteId].set_affineAnimPaused(TRUE);
+    crate::gl!(gSprites[spriteId].set_coordOffsetEnabled(TRUE as u16));
+    crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
+    crate::gl!(gSprites[spriteId].set_affineAnimPaused(TRUE));
     let temp: u16 = *angle;
     *angle += DEGREES_PER_SLOT;
     if *angle >= 360 {
@@ -2534,53 +2590,48 @@ unsafe fn CreateWheelIconSprite(template: *mut SpriteTemplate, r1: u8, angle: *m
     }
     spriteId
 }
-unsafe fn CreateGridSprites() {
+fn CreateGridSprites() {
     let mut spriteId: u8 = 0;
     let mut s: SpriteSheet = zeroed();
     LZ77UnCompWram(
         sSpriteSheet_Headers.data,
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
     );
-    s.data = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-        .cast::<CArray<u8, 16384>>()
-        .cast_mut())
-    .as_mut_ptr() as *mut c_void;
+    s.data =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
     s.size = sSpriteSheet_Headers.size;
     s.tag = sSpriteSheet_Headers.tag;
-    LoadSpriteSheet(&raw mut s);
+    LoadSpriteSheet(crate::global::Loan::of(&mut s));
     LZ77UnCompWram(
         sSpriteSheet_GridIcons.data,
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
     );
-    s.data = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-        .cast::<CArray<u8, 16384>>()
-        .cast_mut())
-    .as_mut_ptr() as *mut c_void;
+    s.data =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
     s.size = sSpriteSheet_GridIcons.size;
     s.tag = sSpriteSheet_GridIcons.tag;
-    LoadSpriteSheet(&raw mut s);
+    LoadSpriteSheet(crate::global::Loan::of(&mut s));
     for i in 0..NUM_BOARD_COLORS {
         let mut y: u8 = i * 24;
         for j in 0..NUM_BOARD_POKES {
             spriteId = {
-                (*crate::gl!(sRoulette)).spriteIds
-                    [i as i32 * NUM_BOARD_POKES as i32 + SPR_GRID_ICON_ORANGE_WYNAUT + j as i32] =
-                    CreateSprite(
-                        (&raw const sSpriteTemplates_GridIcons[j]).cast_mut(),
+                crate::gl!(
+                    (sRoulette.r()).spriteIds[i as i32 * NUM_BOARD_POKES as i32
+                        + SPR_GRID_ICON_ORANGE_WYNAUT
+                        + j as i32] = CreateSprite(
+                        crate::global::Rom::of(&sSpriteTemplates_GridIcons[j]),
                         j as i16 * 24 + 148,
                         y as i16 + 92,
                         30,
-                    );
-                (*crate::gl!(sRoulette)).spriteIds
-                    [i as i32 * NUM_BOARD_POKES as i32 + SPR_GRID_ICON_ORANGE_WYNAUT + j as i32]
+                    )
+                );
+                crate::gl!(
+                    (sRoulette.r()).spriteIds[i as i32 * NUM_BOARD_POKES as i32
+                        + SPR_GRID_ICON_ORANGE_WYNAUT
+                        + j as i32]
+                )
             };
-            (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
+            crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
             y += 24;
             if y >= 72 {
                 y = 0;
@@ -2590,132 +2641,164 @@ unsafe fn CreateGridSprites() {
     let mut i: u8 = 0;
     while i < 4 {
         spriteId = {
-            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1] = CreateSprite(
-                (&raw const sSpriteTemplates_PokeHeaders[i]).cast_mut(),
-                i as i16 * 24 + 148,
-                70,
-                30,
+            crate::gl!(
+                (sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1] = CreateSprite(
+                    crate::global::Rom::of(&sSpriteTemplates_PokeHeaders[i]),
+                    i as i16 * 24 + 148,
+                    70,
+                    30,
+                )
             );
-            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_POKE_HEADER_1]
+            crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_POKE_HEADER_1])
         };
-        (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
+        crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
         i += 1;
     }
     for i in 0..3u8 {
         spriteId = {
-            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_COLOR_HEADER_1] = CreateSprite(
-                (&raw const sSpriteTemplates_ColorHeaders[i]).cast_mut(),
-                126,
-                i as i16 * 24 + 92,
-                30,
+            crate::gl!(
+                (sRoulette.r()).spriteIds[i as i32 + SPR_COLOR_HEADER_1] = CreateSprite(
+                    crate::global::Rom::of(&sSpriteTemplates_ColorHeaders[i]),
+                    126,
+                    i as i16 * 24 + 92,
+                    30,
+                )
             );
-            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_COLOR_HEADER_1]
+            crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_COLOR_HEADER_1])
         };
-        (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
+        crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
     }
 }
-unsafe fn DestroyGridSprites() {
+fn DestroyGridSprites() {
     for i in 0..NUM_ROULETTE_SLOTS {
         DestroySprite({
-            let gl_i9 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT];
-            crate::gl!(&raw gSprites[gl_i9])
+            let gl_i9 =
+                crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]);
+            crate::gl!(&gSprites[gl_i9])
         });
     }
 }
-unsafe fn ShowHideGridIcons(hideAll: u8, hideSquare: u8) {
+fn ShowHideGridIcons(hideAll: u8, hideSquare: u8) {
     let mut i: u8 = 0;
     match hideAll {
         TRUE => {
             for i in 0..NUM_GRID_SELECTIONS {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]]
-                    .set_invisible(TRUE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!(
+                        (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]
+                    )]
+                    .set_invisible(TRUE as u16)
+                );
             }
         }
         FALSE => {
             i = 0;
             while i < NUM_ROULETTE_SLOTS {
-                if (*crate::gl!(sRoulette)).hitFlags & sRouletteSlots[i].flag == 0 {
-                    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds
-                        [i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]]
-                        .set_invisible(FALSE as u16);
+                if crate::gl!((sRoulette.r()).hitFlags) & sRouletteSlots[i].flag == 0 {
+                    crate::gl!(
+                        gSprites[crate::gl!(
+                            (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]
+                        )]
+                        .set_invisible(FALSE as u16)
+                    );
                 } else if sRouletteSlots[i].gridSquare != hideSquare {
-                    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds
-                        [i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]]
-                        .set_invisible(TRUE as u16);
+                    crate::gl!(
+                        gSprites[crate::gl!(
+                            (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]
+                        )]
+                        .set_invisible(TRUE as u16)
+                    );
                 } else {
-                    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds
-                        [i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]]
-                        .set_invisible(FALSE as u16);
+                    crate::gl!(
+                        gSprites[crate::gl!(
+                            (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]
+                        )]
+                        .set_invisible(FALSE as u16)
+                    );
                 }
                 i += 1;
             }
             while i < NUM_GRID_SELECTIONS {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]]
-                    .set_invisible(FALSE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!(
+                        (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_ICON_ORANGE_WYNAUT]
+                    )]
+                    .set_invisible(FALSE as u16)
+                );
                 i += 1;
             }
         }
         _ => {}
     }
 }
-unsafe fn CreateGridBallSprites() {
+fn CreateGridBallSprites() {
     for i in 0..BALLS_PER_ROUND {
-        (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1] =
-            CreateSprite((&raw const *sSpriteTemplate_Ball).cast_mut(), 116, 20, 10);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1]]
-            .set_invisible(TRUE as u16);
+        crate::gl!(
+            (sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1] =
+                CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Ball), 116, 20, 10)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1])]
+                .set_invisible(TRUE as u16)
+        );
         {
-            let gl_i10 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1];
+            let gl_i10 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1]);
             crate::gl!(gSprites[gl_i10].data[0] = 1)
         };
         {
-            let gl_i11 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1];
+            let gl_i11 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1]);
             crate::gl!(gSprites[gl_i11].callback = Some(SpriteCB_GridSquare))
         };
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1]]
-            .oam
-            .set_priority(1);
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1])]
+                .oam
+                .set_priority(1)
+        );
         StartSpriteAnim(
             {
-                let gl_i12 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1];
-                crate::gl!(&raw gSprites[gl_i12])
+                let gl_i12 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1]);
+                crate::gl!(&gSprites[gl_i12])
             },
             8,
         );
     }
 }
-unsafe fn ShowHideGridBalls(hideAll: u8, hideBallId: u8) {
+fn ShowHideGridBalls(hideAll: u8, hideBallId: u8) {
     let mut i: u8 = 0;
     if hideAll != 0 {
         while i < BALLS_PER_ROUND {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1]]
-                .set_invisible(TRUE as u16);
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1])]
+                    .set_invisible(TRUE as u16)
+            );
             i += 1;
         }
     } else {
         while i < BALLS_PER_ROUND {
-            if (*crate::gl!(sRoulette)).hitSquares[i] == 0 || i == hideBallId {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1]]
-                    .set_invisible(TRUE as u16);
+            if crate::gl!((sRoulette.r()).hitSquares[i]) == 0 || i == hideBallId {
+                crate::gl!(
+                    gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1])]
+                        .set_invisible(TRUE as u16)
+                );
             } else {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1]]
-                    .set_invisible(FALSE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1])]
+                        .set_invisible(FALSE as u16)
+                );
                 {
                     let gl_v =
-                        (sGridSelections[(*crate::gl!(sRoulette)).hitSquares[i]].x as i16 + 1) * 8
+                        (sGridSelections[crate::gl!((sRoulette.r()).hitSquares[i])].x as i16 + 1)
+                            * 8
                             + 4;
-                    let gl_i13 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1];
+                    let gl_i13 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1]);
                     crate::gl!(gSprites[gl_i13].x = gl_v)
                 };
                 {
                     let gl_v =
-                        (sGridSelections[(*crate::gl!(sRoulette)).hitSquares[i]].y as i16 + 1) * 8
+                        (sGridSelections[crate::gl!((sRoulette.r()).hitSquares[i])].y as i16 + 1)
+                            * 8
                             + 3;
-                    let gl_i14 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_GRID_BALL_1];
+                    let gl_i14 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_GRID_BALL_1]);
                     crate::gl!(gSprites[gl_i14].y = gl_v)
                 };
             }
@@ -2723,184 +2806,204 @@ unsafe fn ShowHideGridBalls(hideAll: u8, hideBallId: u8) {
         }
     }
 }
-unsafe fn ShowHideWinSlotCursor(selectionId: u8) {
+fn ShowHideWinSlotCursor(selectionId: u8) {
     if selectionId == 0 {
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[48])].set_invisible(TRUE as u16));
     } else {
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]].set_invisible(FALSE as u16);
+        crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[48])].set_invisible(FALSE as u16));
         {
-            let gl_i15 = (*crate::gl!(sRoulette)).spriteIds[48];
+            let gl_i15 = crate::gl!((sRoulette.r()).spriteIds[48]);
             crate::gl!(gSprites[gl_i15].x = (sGridSelections[selectionId].x as i16 + 2) * 8)
         };
         {
-            let gl_i16 = (*crate::gl!(sRoulette)).spriteIds[48];
+            let gl_i16 = crate::gl!((sRoulette.r()).spriteIds[48]);
             crate::gl!(gSprites[gl_i16].y = (sGridSelections[selectionId].y as i16 + 2) * 8)
         };
     }
 }
-unsafe fn CreateWheelIconSprites() {
+fn CreateWheelIconSprites() {
     let mut s: SpriteSheet = zeroed();
     LZ77UnCompWram(
         sSpriteSheet_WheelIcons.data,
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
     );
-    s.data = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-        .cast::<CArray<u8, 16384>>()
-        .cast_mut())
-    .as_mut_ptr() as *mut c_void;
+    s.data =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
     s.size = sSpriteSheet_WheelIcons.size;
     s.tag = sSpriteSheet_WheelIcons.tag;
-    LoadSpriteSheet(&raw mut s);
+    LoadSpriteSheet(crate::global::Loan::of(&mut s));
     let mut angle: u16 = 15;
     for i in 0..NUM_BOARD_COLORS {
         for j in 0..NUM_BOARD_POKES {
             let spriteId: u8 = {
-                (*crate::gl!(sRoulette)).spriteIds
-                    [i as i32 * NUM_BOARD_POKES as i32 + SPR_WHEEL_ICON_ORANGE_WYNAUT + j as i32] =
-                    CreateWheelIconSprite(
-                        (&raw const sSpriteTemplates_WheelIcons
-                            [i as i32 * NUM_BOARD_POKES as i32 + j as i32])
-                            .cast_mut(),
+                crate::gl!(
+                    (sRoulette.r()).spriteIds[i as i32 * NUM_BOARD_POKES as i32
+                        + SPR_WHEEL_ICON_ORANGE_WYNAUT
+                        + j as i32] = CreateWheelIconSprite(
+                        crate::global::Rom::of(
+                            &sSpriteTemplates_WheelIcons
+                                [i as i32 * NUM_BOARD_POKES as i32 + j as i32]
+                        )
+                        .link()
+                        .r(),
                         40,
-                        &raw mut angle,
-                    );
-                (*crate::gl!(sRoulette)).spriteIds
-                    [i as i32 * NUM_BOARD_POKES as i32 + SPR_WHEEL_ICON_ORANGE_WYNAUT + j as i32]
+                        crate::global::Loan::of(&mut angle),
+                    )
+                );
+                crate::gl!(
+                    (sRoulette.r()).spriteIds[i as i32 * NUM_BOARD_POKES as i32
+                        + SPR_WHEEL_ICON_ORANGE_WYNAUT
+                        + j as i32]
+                )
             };
-            (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
-            (*gSprites.as_ptr())[spriteId].set_affineAnimPaused(TRUE);
+            crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
+            crate::gl!(gSprites[spriteId].set_affineAnimPaused(TRUE));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_WheelIcon(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_WheelIcon(sprite: &crate::global::Global<Sprite>) {
     let mut matrixNum: u32 = 0;
-    let mut angle: i16 = (*crate::gl!(sRoulette)).wheelAngle + (*sprite).data[0];
+    let mut angle: i16 = crate::gl!((sRoulette.r()).wheelAngle) + crate::gl!(sprite.data[0]);
     if angle >= 360 {
         angle -= 360;
     }
     let mut sin: i16 = Sin2(angle as u16);
     let mut cos: i16 = Cos2(angle as u16);
-    (*sprite).x2 = ((sin as i32 * (*sprite).data[1] as i32) >> 12) as i16;
-    (*sprite).y2 = ((-(cos as i32) * (*sprite).data[1] as i32) >> 12) as i16;
-    matrixNum = (*sprite).oam.matrixNum();
+    crate::gl!(sprite.x2 = ((sin as i32 * crate::gl!(sprite.data[1]) as i32) >> 12) as i16);
+    crate::gl!(sprite.y2 = ((-(cos as i32) * crate::gl!(sprite.data[1]) as i32) >> 12) as i16);
+    matrixNum = crate::gl!(sprite.oam.matrixNum());
     sin /= 16;
-    (*(crate::gl!(&raw @at crate::sprite::gOamMatrices;).cast_const())
-        .cast::<CArray<OamMatrix, 32>>()
-        .cast_mut())[matrixNum]
-        .d = {
-        cos /= 16;
-        cos
-    };
-    (*(crate::gl!(&raw @at crate::sprite::gOamMatrices;).cast_const())
-        .cast::<CArray<OamMatrix, 32>>()
-        .cast_mut())[matrixNum]
-        .a = cos;
-    (*(crate::gl!(&raw @at crate::sprite::gOamMatrices;).cast_const())
-        .cast::<CArray<OamMatrix, 32>>()
-        .cast_mut())[matrixNum]
-        .b = sin;
-    (*(crate::gl!(&raw @at crate::sprite::gOamMatrices;).cast_const())
-        .cast::<CArray<OamMatrix, 32>>()
-        .cast_mut())[matrixNum]
-        .c = -sin;
+    crate::gl!(
+        (crate::global::oam_matrices())[matrixNum].d = {
+            cos /= 16;
+            cos
+        }
+    );
+    crate::gl!((crate::global::oam_matrices())[matrixNum].a = cos);
+    crate::gl!((crate::global::oam_matrices())[matrixNum].b = sin);
+    crate::gl!((crate::global::oam_matrices())[matrixNum].c = -sin);
 }
-pub(crate) unsafe fn CreateInterfaceSprites() {
+pub(crate) fn CreateInterfaceSprites() {
     for i in 0..5u8 {
         let mut s: SpriteSheet = zeroed();
         LZ77UnCompWram(
             sSpriteSheets_Interface[i].data,
-            (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-                .cast::<CArray<u8, 16384>>()
-                .cast_mut())
-            .as_mut_ptr() as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
         );
-        s.data = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void;
+        s.data =
+            crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
         s.size = sSpriteSheets_Interface[i].size;
         s.tag = sSpriteSheets_Interface[i].tag;
-        LoadSpriteSheet(&raw mut s);
+        LoadSpriteSheet(crate::global::Loan::of(&mut s));
     }
-    (*crate::gl!(sRoulette)).spriteIds[20] =
-        CreateSprite((&raw const *sSpriteTemplate_Credit).cast_mut(), 208, 16, 4);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[20]].set_animPaused(TRUE);
+    crate::gl!(
+        (sRoulette.r()).spriteIds[20] =
+            CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Credit), 208, 16, 4)
+    );
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[20])].set_animPaused(TRUE));
     let mut i: u8 = 0;
     while i < MAX_COIN_DIGITS {
-        (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1] = CreateSprite(
-            (&raw const *sSpriteTemplate_CreditDigit).cast_mut(),
-            i as i16 * 8 + 196,
-            24,
-            0,
+        crate::gl!(
+            (sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1] = CreateSprite(
+                crate::global::Rom::of(&*sSpriteTemplate_CreditDigit),
+                i as i16 * 8 + 196,
+                24,
+                0,
+            )
         );
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1]]
-            .set_animPaused(TRUE);
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1])]
+                .set_animPaused(TRUE)
+        );
         i += 1;
     }
-    (*crate::gl!(sRoulette)).spriteIds[25] = CreateSprite(
-        (&raw const *sSpriteTemplate_Multiplier).cast_mut(),
-        120,
-        68,
-        4,
-    );
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[25]].set_animPaused(TRUE);
-    for i in 0..3u8 {
-        (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1] = CreateSprite(
-            (&raw const *sSpriteTemplate_BallCounter).cast_mut(),
-            i as i16 * 16 + 192,
-            36,
+    crate::gl!(
+        (sRoulette.r()).spriteIds[25] = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Multiplier),
+            120,
+            68,
             4,
+        )
+    );
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[25])].set_animPaused(TRUE));
+    for i in 0..3u8 {
+        crate::gl!(
+            (sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1] = CreateSprite(
+                crate::global::Rom::of(&*sSpriteTemplate_BallCounter),
+                i as i16 * 16 + 192,
+                36,
+                4,
+            )
         );
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1]]
-            .set_animPaused(TRUE);
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1])]
+                .set_animPaused(TRUE)
+        );
     }
-    (*crate::gl!(sRoulette)).spriteIds[48] =
-        CreateSprite((&raw const *sSpriteTemplate_Cursor).cast_mut(), 152, 96, 9);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]]
-        .oam
-        .set_priority(1);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]].set_animPaused(TRUE);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[48]].set_invisible(TRUE as u16);
+    crate::gl!(
+        (sRoulette.r()).spriteIds[48] =
+            CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_Cursor), 152, 96, 9)
+    );
+    crate::gl!(
+        gSprites[crate::gl!((sRoulette.r()).spriteIds[48])]
+            .oam
+            .set_priority(1)
+    );
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[48])].set_animPaused(TRUE));
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[48])].set_invisible(TRUE as u16));
 }
-unsafe fn SetCreditDigits(mut num: u16) {
+fn SetCreditDigits(mut num: u16) {
     let mut d: u16 = 1000;
     let mut printZero: u8 = FALSE;
     for i in 0..MAX_COIN_DIGITS {
         let digit: u8 = div_i32(num as i32, d as i32) as u8;
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1]]
-            .set_invisible(TRUE as u16);
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1])]
+                .set_invisible(TRUE as u16)
+        );
         if digit > 0 || printZero != 0 || i == 3 {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1]]
-                .set_invisible(FALSE as u16);
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i17 =
-                            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1];
-                        crate::gl!(gSprites[gl_i17].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i18 =
-                            (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CREDIT_DIG_1];
-                        crate::gl!(gSprites[gl_i18].anims)
-                    }))
-                    .at(digit))
-                    .r#type as u16,
-                );
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1])]
+                    .set_invisible(FALSE as u16)
+            );
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i17 =
+                                crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1]);
+                            crate::gl!(gSprites[gl_i17].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i18 = crate::gl!(
+                                    (sRoulette.r()).spriteIds[i as i32 + SPR_CREDIT_DIG_1]
+                                );
+                                crate::gl!(gSprites[gl_i18].anims)
+                            })
+                            .get()
+                            .at(digit)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
             printZero = TRUE;
         }
         num = rem_i32(num as i32, d as i32) as u16;
         d = (d as i32 / 10) as u16;
     }
 }
-unsafe fn GetMultiplierAnimId(mut selectionId: u8) -> u8 {
+fn GetMultiplierAnimId(mut selectionId: u8) -> u8 {
     let animIds: CArray<u8, 5> = CArray([0, 1, 2, 3, 4]);
     if selectionId > NUM_GRID_SELECTIONS {
         selectionId = 0;
@@ -2908,20 +3011,20 @@ unsafe fn GetMultiplierAnimId(mut selectionId: u8) -> u8 {
     match sGridSelections[selectionId].baseMultiplier() {
         NUM_BOARD_COLORS => {
             selectionId = (selectionId as i32 / 5) as u8 - 1;
-            if (*crate::gl!(sRoulette)).colorHits[selectionId] > 3 {
+            if crate::gl!((sRoulette.r()).colorHits[selectionId]) > 3 {
                 return 0;
             }
-            return animIds[(*crate::gl!(sRoulette)).colorHits[selectionId] as i32 + 1];
+            return animIds[crate::gl!((sRoulette.r()).colorHits[selectionId]) as i32 + 1];
         }
         NUM_BOARD_POKES => {
             selectionId -= 1;
-            if (*crate::gl!(sRoulette)).pokeHits[selectionId] > 2 {
+            if crate::gl!((sRoulette.r()).pokeHits[selectionId]) > 2 {
                 return 0;
             }
-            return animIds[(*crate::gl!(sRoulette)).pokeHits[selectionId] as i32 + 2];
+            return animIds[crate::gl!((sRoulette.r()).pokeHits[selectionId]) as i32 + 2];
         }
         NUM_ROULETTE_SLOTS => {
-            if (*crate::gl!(sRoulette)).hitFlags & sGridSelections[selectionId].flag != 0 {
+            if crate::gl!((sRoulette.r()).hitFlags) & sGridSelections[selectionId].flag != 0 {
                 return 0;
             }
             return animIds[4];
@@ -2930,256 +3033,321 @@ unsafe fn GetMultiplierAnimId(mut selectionId: u8) -> u8 {
     }
     0
 }
-unsafe fn SetMultiplierSprite(selectionId: u8) {
-    let sprite: *mut Sprite = {
-        let gl_i19 = (*crate::gl!(sRoulette)).spriteIds[25];
-        crate::gl!(&raw gSprites[gl_i19])
+fn SetMultiplierSprite(selectionId: u8) {
+    let sprite: &crate::global::Global<Sprite> = {
+        let gl_i19 = crate::gl!((sRoulette.r()).spriteIds[25]);
+        crate::gl!(&gSprites[gl_i19])
     };
-    (*sprite).animCmdIndex = GetMultiplierAnimId(selectionId);
-    (*sprite).oam.set_tileNum(
-        (*sprite).sheetTileStart + (*(*(*sprite).anims).at((*sprite).animCmdIndex)).r#type as u16,
-    );
+    crate::gl!(sprite.animCmdIndex = GetMultiplierAnimId(selectionId));
+    crate::gl!(sprite.oam.set_tileNum(
+        crate::gl!(sprite.sheetTileStart) + {
+            /* SAFETY: the game is the only user, as in C. */
+            crate::gl!(sprite.anims)
+                .get()
+                .at(crate::gl!(sprite.animCmdIndex))
+                .get()
+                .r#type()
+        } as u16,
+    ));
 }
-unsafe fn SetBallCounterNumLeft(numBalls: u8) {
+fn SetBallCounterNumLeft(numBalls: u8) {
     let mut t: u8 = 0;
-    if (*crate::gl!(sRoulette)).minBet == 1 {
+    if crate::gl!((sRoulette.r()).minBet) == 1 {
         t = 2;
     }
     match numBalls {
         6 => {
             for i in 0..3u8 {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1]]
-                    .set_invisible(FALSE as u16);
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1]]
-                    .oam
-                    .set_tileNum(
-                        ({
-                            let gl_i20 =
-                                (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1];
-                            crate::gl!(gSprites[gl_i20].sheetTileStart)
-                        }) + (*(*({
-                            let gl_i21 =
-                                (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1];
-                            crate::gl!(gSprites[gl_i21].anims)
-                        })))
-                        .r#type as u16,
-                    );
+                crate::gl!(
+                    gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1])]
+                        .set_invisible(FALSE as u16)
+                );
+                crate::gl!(
+                    gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1])]
+                        .oam
+                        .set_tileNum(
+                            ({
+                                let gl_i20 = crate::gl!(
+                                    (sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1]
+                                );
+                                crate::gl!(gSprites[gl_i20].sheetTileStart)
+                            }) + {
+                                /* SAFETY: the game is the only user, as in C. */
+                                ({
+                                    let gl_i21 = crate::gl!(
+                                        (sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1]
+                                    );
+                                    crate::gl!(gSprites[gl_i21].anims)
+                                })
+                                .get()
+                                .get()
+                                .r#type()
+                            } as u16,
+                        )
+                );
             }
         }
         5 => {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[28]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i22 = (*crate::gl!(sRoulette)).spriteIds[28];
-                        crate::gl!(gSprites[gl_i22].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i23 = (*crate::gl!(sRoulette)).spriteIds[28];
-                        crate::gl!(gSprites[gl_i23].anims)
-                    }))
-                    .at(t)
-                    .at(1))
-                    .r#type as u16,
-                );
-        }
-        4 => {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[28]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i24 = (*crate::gl!(sRoulette)).spriteIds[28];
-                        crate::gl!(gSprites[gl_i24].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i25 = (*crate::gl!(sRoulette)).spriteIds[28];
-                        crate::gl!(gSprites[gl_i25].anims)
-                    }))
-                    .at(t)
-                    .at(2))
-                    .r#type as u16,
-                );
-        }
-        3 => {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[27]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i26 = (*crate::gl!(sRoulette)).spriteIds[27];
-                        crate::gl!(gSprites[gl_i26].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i27 = (*crate::gl!(sRoulette)).spriteIds[27];
-                        crate::gl!(gSprites[gl_i27].anims)
-                    }))
-                    .at(t)
-                    .at(1))
-                    .r#type as u16,
-                );
-        }
-        2 => {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[27]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i28 = (*crate::gl!(sRoulette)).spriteIds[27];
-                        crate::gl!(gSprites[gl_i28].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i29 = (*crate::gl!(sRoulette)).spriteIds[27];
-                        crate::gl!(gSprites[gl_i29].anims)
-                    }))
-                    .at(t)
-                    .at(2))
-                    .r#type as u16,
-                );
-        }
-        1 => {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[26]]
-                .oam
-                .set_tileNum(
-                    ({
-                        let gl_i30 = (*crate::gl!(sRoulette)).spriteIds[26];
-                        crate::gl!(gSprites[gl_i30].sheetTileStart)
-                    }) + (*(*({
-                        let gl_i31 = (*crate::gl!(sRoulette)).spriteIds[26];
-                        crate::gl!(gSprites[gl_i31].anims)
-                    }))
-                    .at(t)
-                    .at(1))
-                    .r#type as u16,
-                );
-        }
-        _ => {
-            for i in 0..3u8 {
-                (*gSprites.as_ptr())
-                    [(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1]]
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[28])]
                     .oam
                     .set_tileNum(
                         ({
-                            let gl_i32 =
-                                (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1];
-                            crate::gl!(gSprites[gl_i32].sheetTileStart)
-                        }) + (*(*({
-                            let gl_i33 =
-                                (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_BALL_COUNTER_1];
-                            crate::gl!(gSprites[gl_i33].anims)
-                        }))
-                        .at(t)
-                        .at(2))
-                        .r#type as u16,
-                    );
+                            let gl_i22 = crate::gl!((sRoulette.r()).spriteIds[28]);
+                            crate::gl!(gSprites[gl_i22].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i23 = crate::gl!((sRoulette.r()).spriteIds[28]);
+                                crate::gl!(gSprites[gl_i23].anims)
+                            })
+                            .get()
+                            .at(t)
+                            .at(1)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
+        }
+        4 => {
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[28])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i24 = crate::gl!((sRoulette.r()).spriteIds[28]);
+                            crate::gl!(gSprites[gl_i24].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i25 = crate::gl!((sRoulette.r()).spriteIds[28]);
+                                crate::gl!(gSprites[gl_i25].anims)
+                            })
+                            .get()
+                            .at(t)
+                            .at(2)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
+        }
+        3 => {
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[27])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i26 = crate::gl!((sRoulette.r()).spriteIds[27]);
+                            crate::gl!(gSprites[gl_i26].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i27 = crate::gl!((sRoulette.r()).spriteIds[27]);
+                                crate::gl!(gSprites[gl_i27].anims)
+                            })
+                            .get()
+                            .at(t)
+                            .at(1)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
+        }
+        2 => {
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[27])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i28 = crate::gl!((sRoulette.r()).spriteIds[27]);
+                            crate::gl!(gSprites[gl_i28].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i29 = crate::gl!((sRoulette.r()).spriteIds[27]);
+                                crate::gl!(gSprites[gl_i29].anims)
+                            })
+                            .get()
+                            .at(t)
+                            .at(2)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
+        }
+        1 => {
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[26])]
+                    .oam
+                    .set_tileNum(
+                        ({
+                            let gl_i30 = crate::gl!((sRoulette.r()).spriteIds[26]);
+                            crate::gl!(gSprites[gl_i30].sheetTileStart)
+                        }) + {
+                            /* SAFETY: the game is the only user, as in C. */
+                            ({
+                                let gl_i31 = crate::gl!((sRoulette.r()).spriteIds[26]);
+                                crate::gl!(gSprites[gl_i31].anims)
+                            })
+                            .get()
+                            .at(t)
+                            .at(1)
+                            .get()
+                            .r#type()
+                        } as u16,
+                    )
+            );
+        }
+        _ => {
+            for i in 0..3u8 {
+                crate::gl!(
+                    gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1])]
+                        .oam
+                        .set_tileNum(
+                            ({
+                                let gl_i32 = crate::gl!(
+                                    (sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1]
+                                );
+                                crate::gl!(gSprites[gl_i32].sheetTileStart)
+                            }) + {
+                                /* SAFETY: the game is the only user, as in C. */
+                                ({
+                                    let gl_i33 = crate::gl!(
+                                        (sRoulette.r()).spriteIds[i as i32 + SPR_BALL_COUNTER_1]
+                                    );
+                                    crate::gl!(gSprites[gl_i33].anims)
+                                })
+                                .get()
+                                .at(t)
+                                .at(2)
+                                .get()
+                                .r#type()
+                            } as u16,
+                        )
+                );
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_GridSquare(sprite: *mut Sprite) {
-    (*sprite).x2 = (*crate::gl!(sRoulette)).gridX;
+pub(crate) fn SpriteCB_GridSquare(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.x2 = crate::gl!((sRoulette.r()).gridX));
 }
-unsafe fn CreateWheelCenterSprite() {
+fn CreateWheelCenterSprite() {
     let mut s: SpriteSheet = zeroed();
     LZ77UnCompWram(
         sSpriteSheet_WheelCenter.data,
-        (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-            .cast::<CArray<u8, 16384>>()
-            .cast_mut())
-        .as_mut_ptr() as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast(),
     );
-    s.data = (*(crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;).cast_const())
-        .cast::<CArray<u8, 16384>>()
-        .cast_mut())
-    .as_mut_ptr() as *mut c_void;
+    s.data =
+        crate::global::Loan::to(crate::gl!(&(crate::global::decompression_buffer())[0])).cast();
     s.size = sSpriteSheet_WheelCenter.size;
     s.tag = sSpriteSheet_WheelCenter.tag;
-    LoadSpriteSheet(&raw mut s);
+    LoadSpriteSheet(crate::global::Loan::of(&mut s));
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_WheelCenter).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_WheelCenter),
         116,
         80,
         81,
     );
-    crate::gl!(gSprites[spriteId].data[0] = (*crate::gl!(sRoulette)).wheelAngle);
+    crate::gl!(gSprites[spriteId].data[0] = crate::gl!((sRoulette.r()).wheelAngle));
     crate::gl!(gSprites[spriteId].data[1] = 0);
-    (*gSprites.as_ptr())[spriteId].set_animPaused(TRUE);
-    (*gSprites.as_ptr())[spriteId].set_affineAnimPaused(TRUE);
-    (*gSprites.as_ptr())[spriteId].set_coordOffsetEnabled(TRUE as u16);
+    crate::gl!(gSprites[spriteId].set_animPaused(TRUE));
+    crate::gl!(gSprites[spriteId].set_affineAnimPaused(TRUE));
+    crate::gl!(gSprites[spriteId].set_coordOffsetEnabled(TRUE as u16));
 }
-pub(crate) unsafe fn SpriteCB_WheelCenter(sprite: *mut Sprite) {
-    let matrixNum: u32 = (*sprite).oam.matrixNum();
-    let matrix: *mut OamMatrix = &raw mut (*(crate::gl!(&raw @at crate::sprite::gOamMatrices;)
-        .cast_const())
-    .cast::<CArray<OamMatrix, 32>>()
-    .cast_mut())[0];
-    (*matrix.at(matrixNum)).d = (*crate::gl!(sRoulette)).wheelRotation.a;
-    (*matrix.at(matrixNum)).a = (*crate::gl!(sRoulette)).wheelRotation.a;
-    (*matrix.at(matrixNum)).b = (*crate::gl!(sRoulette)).wheelRotation.b;
-    (*matrix.at(matrixNum)).c = (*crate::gl!(sRoulette)).wheelRotation.c;
+pub(crate) fn SpriteCB_WheelCenter(sprite: &crate::global::Global<Sprite>) {
+    let matrixNum: u32 = crate::gl!(sprite.oam.matrixNum());
+    let matrix: crate::global::Loan<'_, OamMatrix> =
+        crate::global::Loan::to(crate::gl!(&(crate::global::oam_matrices())[0]));
+    (*matrix.at(matrixNum)).d = crate::gl!((sRoulette.r()).wheelRotation.a);
+    (*matrix.at(matrixNum)).a = crate::gl!((sRoulette.r()).wheelRotation.a);
+    (*matrix.at(matrixNum)).b = crate::gl!((sRoulette.r()).wheelRotation.b);
+    (*matrix.at(matrixNum)).c = crate::gl!((sRoulette.r()).wheelRotation.c);
 }
-unsafe fn CreateWheelBallSprites() {
+fn CreateWheelBallSprites() {
     for i in 0..BALLS_PER_ROUND {
-        (*crate::gl!(sRoulette)).spriteIds[i] = CreateSprite(
-            (&raw const *sSpriteTemplate_Ball).cast_mut(),
-            116,
-            80,
-            57 - i,
+        crate::gl!(
+            (sRoulette.r()).spriteIds[i] = CreateSprite(
+                crate::global::Rom::of(&*sSpriteTemplate_Ball),
+                116,
+                80,
+                57 - i,
+            )
         );
-        if (*crate::gl!(sRoulette)).spriteIds[i] != MAX_SPRITES {
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i]].set_invisible(TRUE as u16);
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i]]
-                .set_coordOffsetEnabled(TRUE as u16);
+        if crate::gl!((sRoulette.r()).spriteIds[i]) != MAX_SPRITES {
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i])].set_invisible(TRUE as u16)
+            );
+            crate::gl!(
+                gSprites[crate::gl!((sRoulette.r()).spriteIds[i])]
+                    .set_coordOffsetEnabled(TRUE as u16)
+            );
         }
     }
 }
-unsafe fn HideWheelBalls() {
-    let mut spriteId: u8 = (*crate::gl!(sRoulette)).spriteIds[0];
+fn HideWheelBalls() {
+    let mut spriteId: u8 = crate::gl!((sRoulette.r()).spriteIds[0]);
     for i in 0..BALLS_PER_ROUND {
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         crate::gl!(
-            gSprites[spriteId].callback = Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+            gSprites[spriteId].callback =
+                Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         );
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 0);
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 0);
         for j in 0..8u8 {
             crate::gl!(gSprites[spriteId].data[j] = 0);
         }
         spriteId += 1;
     }
 }
-unsafe fn UpdateBallRelativeWheelAngle(sprite: *mut Sprite) -> i16 {
-    if (*crate::gl!(sRoulette)).wheelAngle > (*sprite).data[sBallAngle] {
-        (*sprite).data[sBallWheelAngle] =
-            360 - (*crate::gl!(sRoulette)).wheelAngle + (*sprite).data[sBallAngle];
-        if (*sprite).data[sBallWheelAngle] >= 360 {
-            (*sprite).data[sBallWheelAngle] -= 360;
+fn UpdateBallRelativeWheelAngle(sprite: &crate::global::Global<Sprite>) -> i16 {
+    if crate::gl!((sRoulette.r()).wheelAngle) > crate::gl!(sprite.data[sBallAngle]) {
+        crate::gl!(
+            sprite.data[sBallWheelAngle] =
+                360 - crate::gl!((sRoulette.r()).wheelAngle) + crate::gl!(sprite.data[sBallAngle])
+        );
+        if crate::gl!(sprite.data[sBallWheelAngle]) >= 360 {
+            crate::gl!(sprite.data[sBallWheelAngle] -= 360);
         }
     } else {
-        (*sprite).data[sBallWheelAngle] =
-            (*sprite).data[sBallAngle] - (*crate::gl!(sRoulette)).wheelAngle;
+        crate::gl!(
+            sprite.data[sBallWheelAngle] =
+                crate::gl!(sprite.data[sBallAngle]) - crate::gl!((sRoulette.r()).wheelAngle)
+        );
     }
-    (*sprite).data[sBallWheelAngle]
+    crate::gl!(sprite.data[sBallWheelAngle])
 }
-unsafe fn UpdateSlotBelowBall(sprite: *mut Sprite) -> u8 {
-    (*crate::gl!(sRoulette)).hitSlot =
-        (UpdateBallRelativeWheelAngle(sprite) as f32 / DEGREES_PER_SLOT as i32 as f32) as u8;
-    (*crate::gl!(sRoulette)).hitSlot
+fn UpdateSlotBelowBall(sprite: &crate::global::Global<Sprite>) -> u8 {
+    crate::gl!(
+        (sRoulette.r()).hitSlot =
+            (UpdateBallRelativeWheelAngle(sprite) as f32 / DEGREES_PER_SLOT as i32 as f32) as u8
+    );
+    crate::gl!((sRoulette.r()).hitSlot)
 }
-unsafe fn GetBallDistanceToSlotMidpoint(sprite: *mut Sprite) -> i16 {
+fn GetBallDistanceToSlotMidpoint(sprite: &crate::global::Global<Sprite>) -> i16 {
     let angleIntoSlot: i16 = UpdateBallRelativeWheelAngle(sprite) % 30;
     let mut distanceToMidpoint: u16 = 0;
     if angleIntoSlot == SLOT_MIDPOINT {
         distanceToMidpoint = 0;
         return {
-            (*sprite).data[sSlotMidpointDist] = distanceToMidpoint as i16;
-            (*sprite).data[sSlotMidpointDist]
+            crate::gl!(sprite.data[sSlotMidpointDist] = distanceToMidpoint as i16);
+            crate::gl!(sprite.data[sSlotMidpointDist])
         };
     } else if angleIntoSlot >= SLOT_MIDPOINT {
         distanceToMidpoint = 43 - angleIntoSlot as u16;
         return {
-            (*sprite).data[sSlotMidpointDist] = distanceToMidpoint as i16;
-            (*sprite).data[sSlotMidpointDist]
+            crate::gl!(sprite.data[sSlotMidpointDist] = distanceToMidpoint as i16);
+            crate::gl!(sprite.data[sSlotMidpointDist])
         };
     } else {
         distanceToMidpoint = SLOT_MIDPOINT as u16 - angleIntoSlot as u16;
         return {
-            (*sprite).data[sSlotMidpointDist] = distanceToMidpoint as i16;
-            (*sprite).data[sSlotMidpointDist]
+            crate::gl!(sprite.data[sSlotMidpointDist] = distanceToMidpoint as i16);
+            crate::gl!(sprite.data[sSlotMidpointDist])
         };
     }
     #[allow(unreachable_code)]
@@ -3187,124 +3355,148 @@ unsafe fn GetBallDistanceToSlotMidpoint(sprite: *mut Sprite) -> i16 {
         0
     }
 }
-unsafe fn UpdateBallPos(sprite: *mut Sprite) {
-    (*crate::gl!(sRoulette)).ballAngleSpeed += (*crate::gl!(sRoulette)).ballAngleAccel;
-    (*crate::gl!(sRoulette)).ballAngle += (*crate::gl!(sRoulette)).ballAngleSpeed;
-    if (*crate::gl!(sRoulette)).ballAngle >= 360_f32 {
-        (*crate::gl!(sRoulette)).ballAngle -= 360_f32;
-    } else if (*crate::gl!(sRoulette)).ballAngle < 0_f32 {
-        (*crate::gl!(sRoulette)).ballAngle += 360_f32;
+fn UpdateBallPos(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!((sRoulette.r()).ballAngleSpeed += crate::gl!((sRoulette.r()).ballAngleAccel));
+    crate::gl!((sRoulette.r()).ballAngle += crate::gl!((sRoulette.r()).ballAngleSpeed));
+    if crate::gl!((sRoulette.r()).ballAngle) >= 360_f32 {
+        crate::gl!((sRoulette.r()).ballAngle -= 360_f32);
+    } else if crate::gl!((sRoulette.r()).ballAngle) < 0_f32 {
+        crate::gl!((sRoulette.r()).ballAngle += 360_f32);
     }
-    (*sprite).data[sBallAngle] = (*crate::gl!(sRoulette)).ballAngle as i16;
-    (*crate::gl!(sRoulette)).ballFallSpeed += (*crate::gl!(sRoulette)).ballFallAccel;
-    (*crate::gl!(sRoulette)).ballDistToCenter += (*crate::gl!(sRoulette)).ballFallSpeed;
-    (*sprite).data[sBallDistToCenter] = (*crate::gl!(sRoulette)).ballDistToCenter as i16;
-    let sin: i16 = Sin2((*sprite).data[sBallAngle] as u16);
-    let cos: i16 = Cos2((*sprite).data[sBallAngle] as u16);
-    (*sprite).x2 = ((sin as i32 * (*sprite).data[sBallDistToCenter] as i32) >> 12) as i16;
-    (*sprite).y2 = ((-(cos as i32) * (*sprite).data[sBallDistToCenter] as i32) >> 12) as i16;
+    crate::gl!(sprite.data[sBallAngle] = crate::gl!((sRoulette.r()).ballAngle) as i16);
+    crate::gl!((sRoulette.r()).ballFallSpeed += crate::gl!((sRoulette.r()).ballFallAccel));
+    crate::gl!((sRoulette.r()).ballDistToCenter += crate::gl!((sRoulette.r()).ballFallSpeed));
+    crate::gl!(
+        sprite.data[sBallDistToCenter] = crate::gl!((sRoulette.r()).ballDistToCenter) as i16
+    );
+    let sin: i16 = Sin2(crate::gl!(sprite.data[sBallAngle]) as u16);
+    let cos: i16 = Cos2(crate::gl!(sprite.data[sBallAngle]) as u16);
+    crate::gl!(
+        sprite.x2 = ((sin as i32 * crate::gl!(sprite.data[sBallDistToCenter]) as i32) >> 12) as i16
+    );
+    crate::gl!(
+        sprite.y2 =
+            ((-(cos as i32) * crate::gl!(sprite.data[sBallDistToCenter]) as i32) >> 12) as i16
+    );
     if IsSEPlaying() != 0 {
         m4aMPlayPanpotControl(
-            crate::gl!(&raw gMPlayInfo_SE1),
+            crate::gl!(&gMPlayInfo_SE1),
             TRACKS_ALL,
-            (*sprite).x2 as i8,
+            crate::gl!(sprite.x2) as i8,
         );
         m4aMPlayPanpotControl(
-            crate::gl!(&raw gMPlayInfo_SE2),
+            crate::gl!(&gMPlayInfo_SE2),
             TRACKS_ALL,
-            (*sprite).x2 as i8,
+            crate::gl!(sprite.x2) as i8,
         );
     }
 }
-pub(crate) unsafe fn SpriteCB_BallLandInSlot(sprite: *mut Sprite) {
-    (*sprite).data[sBallAngle] =
-        (*crate::gl!(sRoulette)).wheelAngle + (*sprite).data[sBallWheelAngle];
-    if (*sprite).data[sBallAngle] >= 360 {
-        (*sprite).data[sBallAngle] -= 360;
+pub(crate) fn SpriteCB_BallLandInSlot(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.data[sBallAngle] =
+            crate::gl!((sRoulette.r()).wheelAngle) + crate::gl!(sprite.data[sBallWheelAngle])
+    );
+    if crate::gl!(sprite.data[sBallAngle]) >= 360 {
+        crate::gl!(sprite.data[sBallAngle] -= 360);
     }
-    let sin: i16 = Sin2((*sprite).data[sBallAngle] as u16);
-    let cos: i16 = Cos2((*sprite).data[sBallAngle] as u16);
-    (*sprite).x2 = ((sin as i32 * (*sprite).data[sBallDistToCenter] as i32) >> 12) as i16;
-    (*sprite).y2 = ((-(cos as i32) * (*sprite).data[sBallDistToCenter] as i32) >> 12) as i16;
-    (*sprite).y2 += gSpriteCoordOffsetY.get();
+    let sin: i16 = Sin2(crate::gl!(sprite.data[sBallAngle]) as u16);
+    let cos: i16 = Cos2(crate::gl!(sprite.data[sBallAngle]) as u16);
+    crate::gl!(
+        sprite.x2 = ((sin as i32 * crate::gl!(sprite.data[sBallDistToCenter]) as i32) >> 12) as i16
+    );
+    crate::gl!(
+        sprite.y2 =
+            ((-(cos as i32) * crate::gl!(sprite.data[sBallDistToCenter]) as i32) >> 12) as i16
+    );
+    crate::gl!(sprite.y2 += gSpriteCoordOffsetY.get());
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall_ShroomishBallFall(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_UnstickBall_ShroomishBallFall(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    (*sprite).data[2] += 1;
-    if (*sprite).data[sBallDistToCenter] < -132 || (*sprite).data[sBallDistToCenter] > 80 {
-        (*sprite).set_invisible(TRUE as u16);
+    crate::gl!(sprite.data[2] += 1);
+    if crate::gl!(sprite.data[sBallDistToCenter]) < -132
+        || crate::gl!(sprite.data[sBallDistToCenter]) > 80
+    {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     } else {
-        (*sprite).set_invisible(FALSE as u16);
+        crate::gl!(sprite.set_invisible(FALSE as u16));
     }
-    if (*sprite).data[2] >= DEGREES_PER_SLOT as i16 {
-        if (*sprite).data[sStuckOnWheelLeft] == 0 {
-            if (*crate::gl!(sRoulette)).ballDistToCenter <= ((*crate::gl!(sRoulette)).varA0 - 2_f32)
+    if crate::gl!(sprite.data[2]) >= DEGREES_PER_SLOT as i16 {
+        if crate::gl!(sprite.data[sStuckOnWheelLeft]) == 0 {
+            if crate::gl!((sRoulette.r()).ballDistToCenter)
+                <= (crate::gl!((sRoulette.r()).varA0) - 2_f32)
             {
-                (*crate::gl!(sRoulette)).ballState = BALL_STATE_LANDED;
-                (*crate::gl!(sRoulette)).set_ballRolling(0);
-                StartSpriteAnim(sprite, (*sprite).animCmdIndex + 3);
+                crate::gl!((sRoulette.r()).ballState = BALL_STATE_LANDED);
+                crate::gl!((sRoulette.r()).set_ballRolling(0));
+                StartSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex) + 3);
                 UpdateSlotBelowBall(sprite);
-                (*sprite).data[sBallDistToCenter] = 30;
+                crate::gl!(sprite.data[sBallDistToCenter] = 30);
                 UpdateBallRelativeWheelAngle(sprite);
-                (*sprite).data[6] = (*sprite).data[6] / 30 * 30 + 15;
-                (*sprite).callback = Some(SpriteCB_BallLandInSlot);
+                crate::gl!(sprite.data[6] = crate::gl!(sprite.data[6]) / 30 * 30 + 15);
+                crate::gl!(sprite.callback = Some(SpriteCB_BallLandInSlot));
                 m4aSongNumStartOrChange(71);
-                (*crate::gl!(sRoulette)).ballFallAccel = {
-                    (*crate::gl!(sRoulette)).ballFallSpeed = 0_f32;
-                    (*crate::gl!(sRoulette)).ballFallSpeed
-                };
-                (*crate::gl!(sRoulette)).ballAngleSpeed = -1_f32;
+                crate::gl!(
+                    (sRoulette.r()).ballFallAccel = {
+                        crate::gl!((sRoulette.r()).ballFallSpeed = 0_f32);
+                        crate::gl!((sRoulette.r()).ballFallSpeed)
+                    }
+                );
+                crate::gl!((sRoulette.r()).ballAngleSpeed = -1_f32);
             }
         } else {
-            if (*crate::gl!(sRoulette)).ballDistToCenter >= ((*crate::gl!(sRoulette)).varA0 - 2_f32)
+            if crate::gl!((sRoulette.r()).ballDistToCenter)
+                >= (crate::gl!((sRoulette.r()).varA0) - 2_f32)
             {
-                (*crate::gl!(sRoulette)).ballState = BALL_STATE_LANDED;
-                (*crate::gl!(sRoulette)).set_ballRolling(0);
-                StartSpriteAnim(sprite, (*sprite).animCmdIndex + 3);
+                crate::gl!((sRoulette.r()).ballState = BALL_STATE_LANDED);
+                crate::gl!((sRoulette.r()).set_ballRolling(0));
+                StartSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex) + 3);
                 UpdateSlotBelowBall(sprite);
-                (*sprite).data[sBallDistToCenter] = 30;
+                crate::gl!(sprite.data[sBallDistToCenter] = 30);
                 UpdateBallRelativeWheelAngle(sprite);
-                (*sprite).data[6] = (*sprite).data[6] / 30 * 30 + 15;
-                (*sprite).callback = Some(SpriteCB_BallLandInSlot);
+                crate::gl!(sprite.data[6] = crate::gl!(sprite.data[6]) / 30 * 30 + 15);
+                crate::gl!(sprite.callback = Some(SpriteCB_BallLandInSlot));
                 m4aSongNumStartOrChange(71);
-                (*crate::gl!(sRoulette)).ballFallAccel = {
-                    (*crate::gl!(sRoulette)).ballFallSpeed = 0_f32;
-                    (*crate::gl!(sRoulette)).ballFallSpeed
-                };
-                (*crate::gl!(sRoulette)).ballAngleSpeed = -1_f32;
+                crate::gl!(
+                    (sRoulette.r()).ballFallAccel = {
+                        crate::gl!((sRoulette.r()).ballFallSpeed = 0_f32);
+                        crate::gl!((sRoulette.r()).ballFallSpeed)
+                    }
+                );
+                crate::gl!((sRoulette.r()).ballAngleSpeed = -1_f32);
             }
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall_Shroomish(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_UnstickBall_Shroomish(sprite: &crate::global::Global<Sprite>) {
     let mut slotOffset: f32 = 0.0;
     let mut ballFallDist: f32 = 0.0;
     let mut ballFallSpeed: f32 = 0.0;
     UpdateBallPos(sprite);
-    match (*sprite).data[sBallAngle] {
+    match crate::gl!(sprite.data[sBallAngle]) {
         0 => {
-            if (*sprite).data[sStuckOnWheelLeft] != TRUE as i16 {
-                slotOffset = (*sprite).data[7] as f32;
+            if crate::gl!(sprite.data[sStuckOnWheelLeft]) != TRUE as i16 {
+                slotOffset = crate::gl!(sprite.data[7]) as f32;
                 ballFallDist = (slotOffset
-                    * sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh as f32)
-                    + (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i32
+                    * sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh
+                        as f32)
+                    + (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow
+                        as i32
                         - 1) as f32;
                 ballFallSpeed = slotOffset
-                    / sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+                    / sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                         .shroomish
                         .fallSlowdown as f32;
             } else {
                 return;
             }
         }
-        180 if (*sprite).data[sStuckOnWheelLeft] != 0 => {
-            slotOffset = (*sprite).data[7] as f32;
+        180 if crate::gl!(sprite.data[sStuckOnWheelLeft]) != 0 => {
+            slotOffset = crate::gl!(sprite.data[7]) as f32;
             ballFallDist = (slotOffset
-                * sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh as f32)
-                + (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i32 - 1)
-                    as f32;
+                * sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh as f32)
+                + (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow as i32
+                    - 1) as f32;
             ballFallSpeed = -(slotOffset
-                / sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+                / sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                     .shroomish
                     .fallSlowdown as f32);
         }
@@ -3312,427 +3504,496 @@ pub(crate) unsafe fn SpriteCB_UnstickBall_Shroomish(sprite: *mut Sprite) {
             return;
         }
     }
-    (*crate::gl!(sRoulette)).varA0 = (*crate::gl!(sRoulette)).ballDistToCenter;
-    (*crate::gl!(sRoulette)).ballFallSpeed = ballFallSpeed;
-    (*crate::gl!(sRoulette)).ballFallAccel =
-        -(((ballFallSpeed * 2_f32) / ballFallDist) + (2_f32 / (ballFallDist * ballFallDist)));
-    (*crate::gl!(sRoulette)).ballAngleSpeed = 0_f32;
-    (*sprite).set_animPaused(FALSE);
-    (*sprite).animNum = 0;
-    (*sprite).set_animBeginning(TRUE as u16);
-    (*sprite).set_animEnded(FALSE as u16);
-    (*sprite).callback = Some(SpriteCB_UnstickBall_ShroomishBallFall);
-    (*sprite).data[2] = 0;
+    crate::gl!((sRoulette.r()).varA0 = crate::gl!((sRoulette.r()).ballDistToCenter));
+    crate::gl!((sRoulette.r()).ballFallSpeed = ballFallSpeed);
+    crate::gl!(
+        (sRoulette.r()).ballFallAccel =
+            -(((ballFallSpeed * 2_f32) / ballFallDist) + (2_f32 / (ballFallDist * ballFallDist)))
+    );
+    crate::gl!((sRoulette.r()).ballAngleSpeed = 0_f32);
+    crate::gl!(sprite.set_animPaused(FALSE));
+    crate::gl!(sprite.animNum = 0);
+    crate::gl!(sprite.set_animBeginning(TRUE as u16));
+    crate::gl!(sprite.set_animEnded(FALSE as u16));
+    crate::gl!(sprite.callback = Some(SpriteCB_UnstickBall_ShroomishBallFall));
+    crate::gl!(sprite.data[2] = 0);
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall_TaillowDrop(sprite: *mut Sprite) {
-    (*sprite).y2 = (((*sprite).data[2] as f32 * 0_f32) * (*sprite).data[2] as f32) as i16 - 45;
-    (*sprite).data[2] += 1;
-    if (*sprite).data[2] >= DEGREES_PER_SLOT as i16 && (*sprite).y2 >= 0 {
-        (*crate::gl!(sRoulette)).ballState = BALL_STATE_LANDED;
-        (*crate::gl!(sRoulette)).set_ballRolling(0);
-        StartSpriteAnim(sprite, (*sprite).animCmdIndex + 3);
+pub(crate) fn SpriteCB_UnstickBall_TaillowDrop(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.y2 = ((crate::gl!(sprite.data[2]) as f32 * 0_f32)
+            * crate::gl!(sprite.data[2]) as f32) as i16
+            - 45
+    );
+    crate::gl!(sprite.data[2] += 1);
+    if crate::gl!(sprite.data[2]) >= DEGREES_PER_SLOT as i16 && crate::gl!(sprite.y2) >= 0 {
+        crate::gl!((sRoulette.r()).ballState = BALL_STATE_LANDED);
+        crate::gl!((sRoulette.r()).set_ballRolling(0));
+        StartSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex) + 3);
         UpdateSlotBelowBall(sprite);
-        (*sprite).data[4] = 30;
+        crate::gl!(sprite.data[4] = 30);
         UpdateBallRelativeWheelAngle(sprite);
-        (*sprite).data[6] = (*sprite).data[6] / 30 * 30 + 15;
-        (*sprite).callback = Some(SpriteCB_BallLandInSlot);
+        crate::gl!(sprite.data[6] = crate::gl!(sprite.data[6]) / 30 * 30 + 15);
+        crate::gl!(sprite.callback = Some(SpriteCB_BallLandInSlot));
         m4aSongNumStartOrChange(71);
-        (*crate::gl!(sRoulette)).set_ballUnstuck(TRUE);
+        crate::gl!((sRoulette.r()).set_ballUnstuck(TRUE));
     }
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall_TaillowPickUp(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_UnstickBall_TaillowPickUp(sprite: &crate::global::Global<Sprite>) {
     if ({
-        let t1 = (*sprite).data[2];
-        (*sprite).data[2] += 1;
+        let t1 = crate::gl!(sprite.data[2]);
+        crate::gl!(sprite.data[2] += 1);
         t1
     }) < 45
     {
-        (*sprite).y2 -= 1;
-        if (*sprite).data[2] == 45
+        crate::gl!(sprite.y2 -= 1);
+        if crate::gl!(sprite.data[2]) == 45
             && ({
-                let gl_i34 = (*crate::gl!(sRoulette)).spriteIds[55];
+                let gl_i34 = crate::gl!((sRoulette.r()).spriteIds[55]);
                 crate::gl!(gSprites[gl_i34].animCmdIndex)
             }) == 1
         {
-            (*sprite).y2 += 1;
+            crate::gl!(sprite.y2 += 1);
         }
     } else {
-        if (*sprite).data[2] < (*sprite).data[7] {
-            if (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[55]].animDelayCounter() == 0
+        if crate::gl!(sprite.data[2]) < crate::gl!(sprite.data[7]) {
+            if crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[55])].animDelayCounter())
+                == 0
             {
                 if ({
-                    let gl_i35 = (*crate::gl!(sRoulette)).spriteIds[55];
+                    let gl_i35 = crate::gl!((sRoulette.r()).spriteIds[55]);
                     crate::gl!(gSprites[gl_i35].animCmdIndex)
                 }) == 1
                 {
-                    (*sprite).y2 += 1;
+                    crate::gl!(sprite.y2 += 1);
                 } else {
-                    (*sprite).y2 -= 1;
+                    crate::gl!(sprite.y2 -= 1);
                 }
             }
         } else {
-            (*sprite).set_animPaused(FALSE);
-            (*sprite).animNum = 1;
-            (*sprite).set_animBeginning(TRUE as u16);
-            (*sprite).set_animEnded(FALSE as u16);
-            (*sprite).data[2] = 0;
-            (*sprite).callback = Some(SpriteCB_UnstickBall_TaillowDrop);
+            crate::gl!(sprite.set_animPaused(FALSE));
+            crate::gl!(sprite.animNum = 1);
+            crate::gl!(sprite.set_animBeginning(TRUE as u16));
+            crate::gl!(sprite.set_animEnded(FALSE as u16));
+            crate::gl!(sprite.data[2] = 0);
+            crate::gl!(sprite.callback = Some(SpriteCB_UnstickBall_TaillowDrop));
             m4aSongNumStart(SE_BALL_THROW);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall_Taillow(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_UnstickBall_Taillow(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    match (*sprite).data[sBallAngle] {
+    match crate::gl!(sprite.data[sBallAngle]) {
         90 => {
-            if (*sprite).data[sStuckOnWheelLeft] != TRUE as i16 {
-                (*sprite).callback =
-                    Some(SpriteCB_UnstickBall_TaillowPickUp as unsafe fn(*mut Sprite));
-                (*sprite).data[2] = 0;
+            if crate::gl!(sprite.data[sStuckOnWheelLeft]) != TRUE as i16 {
+                crate::gl!(
+                    sprite.callback =
+                        Some(SpriteCB_UnstickBall_TaillowPickUp as fn(crate::global::Ref<Sprite>))
+                );
+                crate::gl!(sprite.data[2] = 0);
             }
         }
-        270 if (*sprite).data[sStuckOnWheelLeft] != 0 => {
-            (*sprite).callback = Some(SpriteCB_UnstickBall_TaillowPickUp as unsafe fn(*mut Sprite));
-            (*sprite).data[2] = 0;
+        270 if crate::gl!(sprite.data[sStuckOnWheelLeft]) != 0 => {
+            crate::gl!(
+                sprite.callback =
+                    Some(SpriteCB_UnstickBall_TaillowPickUp as fn(crate::global::Ref<Sprite>))
+            );
+            crate::gl!(sprite.data[2] = 0);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_UnstickBall(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_UnstickBall(sprite: crate::global::Ref<Sprite>) {
     UpdateBallPos(sprite);
-    match (*crate::gl!(sRoulette)).useTaillow() {
+    match crate::gl!((sRoulette.r()).useTaillow()) {
         TRUE => {
             CreateTaillowSprite(sprite);
-            (*sprite).callback = Some(SpriteCB_UnstickBall_Taillow);
+            crate::gl!(sprite.callback = Some(SpriteCB_UnstickBall_Taillow));
         }
         _ => {
             CreateShroomishSprite(sprite);
-            (*sprite).callback = Some(SpriteCB_UnstickBall_Shroomish);
+            crate::gl!(sprite.callback = Some(SpriteCB_UnstickBall_Shroomish));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_RollBall_TryLandAdjacent(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RollBall_TryLandAdjacent(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
     if ({
-        let t1 = (*sprite).data[2];
-        (*sprite).data[2] -= 1;
+        let t1 = crate::gl!(sprite.data[2]);
+        crate::gl!(sprite.data[2] -= 1);
         t1
     }) == 16
     {
-        (*crate::gl!(sRoulette)).ballFallSpeed *= -1_f32;
+        crate::gl!((sRoulette.r()).ballFallSpeed *= -1_f32);
     }
-    if (*sprite).data[2] == 0 {
-        if (*sprite).data[sStillStuck] == 0 {
-            (*crate::gl!(sRoulette)).ballState = BALL_STATE_LANDED;
-            (*crate::gl!(sRoulette)).set_ballRolling(0);
-            StartSpriteAnim(sprite, (*sprite).animCmdIndex + 3);
+    if crate::gl!(sprite.data[2]) == 0 {
+        if crate::gl!(sprite.data[sStillStuck]) == 0 {
+            crate::gl!((sRoulette.r()).ballState = BALL_STATE_LANDED);
+            crate::gl!((sRoulette.r()).set_ballRolling(0));
+            StartSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex) + 3);
             UpdateSlotBelowBall(sprite);
-            (*sprite).data[4] = 30;
+            crate::gl!(sprite.data[4] = 30);
             UpdateBallRelativeWheelAngle(sprite);
-            (*sprite).data[6] = (*sprite).data[6] / 30 * 30 + 15;
-            (*sprite).callback = Some(SpriteCB_BallLandInSlot);
+            crate::gl!(sprite.data[6] = crate::gl!(sprite.data[6]) / 30 * 30 + 15);
+            crate::gl!(sprite.callback = Some(SpriteCB_BallLandInSlot));
             m4aSongNumStartOrChange(71);
         } else {
-            (*sprite).set_animPaused(TRUE);
+            crate::gl!(sprite.set_animPaused(TRUE));
             m4aSongNumStart(SE_BALL_BOUNCE_1);
             SetBallStuck(sprite);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_RollBall_TryLand(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RollBall_TryLand(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    (*sprite).data[2] = 0;
+    crate::gl!(sprite.data[2] = 0);
     UpdateSlotBelowBall(sprite);
-    if sRouletteSlots[(*crate::gl!(sRoulette)).hitSlot].flag & (*crate::gl!(sRoulette)).hitFlags
+    if sRouletteSlots[crate::gl!((sRoulette.r()).hitSlot)].flag
+        & crate::gl!((sRoulette.r()).hitFlags)
         == 0
     {
-        (*crate::gl!(sRoulette)).ballState = BALL_STATE_LANDED;
-        (*crate::gl!(sRoulette)).set_ballRolling(0);
-        StartSpriteAnim(sprite, (*sprite).animCmdIndex + 3);
+        crate::gl!((sRoulette.r()).ballState = BALL_STATE_LANDED);
+        crate::gl!((sRoulette.r()).set_ballRolling(0));
+        StartSpriteAnim(sprite, crate::gl!(sprite.animCmdIndex) + 3);
         UpdateSlotBelowBall(sprite);
-        (*sprite).data[4] = 30;
+        crate::gl!(sprite.data[4] = 30);
         UpdateBallRelativeWheelAngle(sprite);
-        (*sprite).data[6] = (*sprite).data[6] / 30 * 30 + 15;
-        (*sprite).callback = Some(SpriteCB_BallLandInSlot);
+        crate::gl!(sprite.data[6] = crate::gl!(sprite.data[6]) / 30 * 30 + 15);
+        crate::gl!(sprite.callback = Some(SpriteCB_BallLandInSlot));
         m4aSongNumStartOrChange(71);
     } else {
         let mut slotId: u8 = 0;
         m4aSongNumStart(SE_BALL_BOUNCE_1);
         let fallRight: u32 = Random() as u32 & 1;
         if fallRight != 0 {
-            (*crate::gl!(sRoulette)).ballAngleSpeed = 0_f32;
-            (*crate::gl!(sRoulette)).stuckHitSlot = {
-                slotId = (((*crate::gl!(sRoulette)).hitSlot as i32 + 1) % 12) as u8;
-                slotId
-            };
+            crate::gl!((sRoulette.r()).ballAngleSpeed = 0_f32);
+            crate::gl!(
+                (sRoulette.r()).stuckHitSlot = {
+                    slotId = ((crate::gl!((sRoulette.r()).hitSlot) as i32 + 1) % 12) as u8;
+                    slotId
+                }
+            );
         } else {
             let mut temp: f32 = 0.0;
-            (*crate::gl!(sRoulette)).ballAngleSpeed = ({
-                temp = sRouletteTables[(*crate::gl!(sRoulette)).tableId()].var1C;
-                temp
-            }) * 2_f32;
-            slotId = (((*crate::gl!(sRoulette)).hitSlot as i32 + NUM_ROULETTE_SLOTS as i32 - 1)
+            crate::gl!(
+                (sRoulette.r()).ballAngleSpeed = ({
+                    temp = sRouletteTables[crate::gl!((sRoulette.r()).tableId())].var1C;
+                    temp
+                }) * 2_f32
+            );
+            slotId = ((crate::gl!((sRoulette.r()).hitSlot) as i32 + NUM_ROULETTE_SLOTS as i32 - 1)
                 % 12) as u8;
-            (*crate::gl!(sRoulette)).stuckHitSlot = (*crate::gl!(sRoulette)).hitSlot;
+            crate::gl!((sRoulette.r()).stuckHitSlot = crate::gl!((sRoulette.r()).hitSlot));
         }
-        if sRouletteSlots[slotId].flag & (*crate::gl!(sRoulette)).hitFlags != 0 {
-            (*sprite).data[sStillStuck] = TRUE as i16;
-            (*sprite).data[2] =
-                sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i16;
+        if sRouletteSlots[slotId].flag & crate::gl!((sRoulette.r()).hitFlags) != 0 {
+            crate::gl!(sprite.data[sStillStuck] = TRUE as i16);
+            crate::gl!(
+                sprite.data[2] =
+                    sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow as i16
+            );
         } else {
-            (*sprite).data[sStillStuck] = FALSE as i16;
-            if (*crate::gl!(sRoulette)).tableId() != 0 {
-                (*sprite).data[2] =
-                    sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh as i16;
+            crate::gl!(sprite.data[sStillStuck] = FALSE as i16);
+            if crate::gl!((sRoulette.r()).tableId()) != 0 {
+                crate::gl!(
+                    sprite.data[2] = sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
+                        .randDistanceHigh as i16
+                );
             } else {
-                (*sprite).data[2] =
-                    sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i16;
+                crate::gl!(
+                    sprite.data[2] = sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
+                        .randDistanceLow as i16
+                );
                 if fallRight != 0 {
-                    (*crate::gl!(sRoulette)).ballAngleSpeed = 0_f32;
+                    crate::gl!((sRoulette.r()).ballAngleSpeed = 0_f32);
                 } else {
-                    (*crate::gl!(sRoulette)).ballAngleSpeed = -1_f32;
+                    crate::gl!((sRoulette.r()).ballAngleSpeed = -1_f32);
                 }
             }
         }
-        (*crate::gl!(sRoulette)).ballFallSpeed = 0_f32;
-        (*sprite).callback = Some(SpriteCB_RollBall_TryLandAdjacent);
-        (*sprite).data[sState] = 5;
+        crate::gl!((sRoulette.r()).ballFallSpeed = 0_f32);
+        crate::gl!(sprite.callback = Some(SpriteCB_RollBall_TryLandAdjacent));
+        crate::gl!(sprite.data[sState] = 5);
     }
 }
-pub(crate) unsafe fn SpriteCB_RollBall_Slow(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RollBall_Slow(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    if (*crate::gl!(sRoulette)).ballAngleSpeed > 0_f32 {
+    if crate::gl!((sRoulette.r()).ballAngleSpeed) > 0_f32 {
         return;
     }
     UpdateSlotBelowBall(sprite);
     if GetBallDistanceToSlotMidpoint(sprite) == 0 {
-        (*crate::gl!(sRoulette)).ballAngleAccel = 0_f32;
-        (*crate::gl!(sRoulette)).ballAngleSpeed -= sRouletteTables
-            [(*crate::gl!(sRoulette)).tableId()]
-        .wheelSpeed as f32
-            / (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].wheelDelay as i32 + 1) as f32;
-        (*sprite).data[sState] = 4;
-        (*sprite).callback = Some(SpriteCB_RollBall_TryLand);
+        crate::gl!((sRoulette.r()).ballAngleAccel = 0_f32);
+        crate::gl!(
+            (sRoulette.r()).ballAngleSpeed -= sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
+                .wheelSpeed as f32
+                / (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].wheelDelay as i32 + 1)
+                    as f32
+        );
+        crate::gl!(sprite.data[sState] = 4);
+        crate::gl!(sprite.callback = Some(SpriteCB_RollBall_TryLand));
     } else {
-        if (*crate::gl!(sRoulette)).ballAngleAccel != 0_f32
-            && (*crate::gl!(sRoulette)).ballAngleSpeed < 0_f32
+        if crate::gl!((sRoulette.r()).ballAngleAccel) != 0_f32
+            && crate::gl!((sRoulette.r()).ballAngleSpeed) < 0_f32
         {
-            (*crate::gl!(sRoulette)).ballAngleAccel = 0_f32;
-            (*crate::gl!(sRoulette)).ballAngleSpeed = 0_f32;
-            (*crate::gl!(sRoulette)).ballFallSpeed /= 1_f32;
+            crate::gl!((sRoulette.r()).ballAngleAccel = 0_f32);
+            crate::gl!((sRoulette.r()).ballAngleSpeed = 0_f32);
+            crate::gl!((sRoulette.r()).ballFallSpeed /= 1_f32);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_RollBall_Medium(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RollBall_Medium(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    if (*crate::gl!(sRoulette)).ballDistToCenter > 40_f32 {
+    if crate::gl!((sRoulette.r()).ballDistToCenter) > 40_f32 {
         return;
     }
-    (*crate::gl!(sRoulette)).ballFallSpeed =
-        -(4_f32 / (*crate::gl!(sRoulette)).ballTravelDistSlow as f32);
-    (*crate::gl!(sRoulette)).ballAngleAccel = -((*crate::gl!(sRoulette)).ballAngleSpeed
-        / (*crate::gl!(sRoulette)).ballTravelDistSlow as f32);
-    (*sprite).animNum = 2;
-    (*sprite).set_animBeginning(TRUE as u16);
-    (*sprite).set_animEnded(FALSE as u16);
-    (*sprite).data[sState] = 3;
-    (*sprite).callback = Some(SpriteCB_RollBall_Slow);
+    crate::gl!(
+        (sRoulette.r()).ballFallSpeed =
+            -(4_f32 / crate::gl!((sRoulette.r()).ballTravelDistSlow) as f32)
+    );
+    crate::gl!(
+        (sRoulette.r()).ballAngleAccel = -(crate::gl!((sRoulette.r()).ballAngleSpeed)
+            / crate::gl!((sRoulette.r()).ballTravelDistSlow) as f32)
+    );
+    crate::gl!(sprite.animNum = 2);
+    crate::gl!(sprite.set_animBeginning(TRUE as u16));
+    crate::gl!(sprite.set_animEnded(FALSE as u16));
+    crate::gl!(sprite.data[sState] = 3);
+    crate::gl!(sprite.callback = Some(SpriteCB_RollBall_Slow));
 }
-pub(crate) unsafe fn SpriteCB_RollBall_Fast(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RollBall_Fast(sprite: &crate::global::Global<Sprite>) {
     UpdateBallPos(sprite);
-    if (*crate::gl!(sRoulette)).ballDistToCenter > 60_f32 {
+    if crate::gl!((sRoulette.r()).ballDistToCenter) > 60_f32 {
         return;
     }
     m4aSongNumStartOrChange(SE_ROULETTE_BALL2);
-    (*crate::gl!(sRoulette)).ballFallSpeed =
-        -(20_f32 / (*crate::gl!(sRoulette)).ballTravelDistMed as f32);
-    (*crate::gl!(sRoulette)).ballAngleAccel = (1_f32 - (*crate::gl!(sRoulette)).ballAngleSpeed)
-        / (*crate::gl!(sRoulette)).ballTravelDistMed as f32;
-    (*sprite).animNum = 1;
-    (*sprite).set_animBeginning(TRUE as u16);
-    (*sprite).set_animEnded(FALSE as u16);
-    (*sprite).data[sState] = 2;
-    (*sprite).callback = Some(SpriteCB_RollBall_Medium);
+    crate::gl!(
+        (sRoulette.r()).ballFallSpeed =
+            -(20_f32 / crate::gl!((sRoulette.r()).ballTravelDistMed) as f32)
+    );
+    crate::gl!(
+        (sRoulette.r()).ballAngleAccel = (1_f32 - crate::gl!((sRoulette.r()).ballAngleSpeed))
+            / crate::gl!((sRoulette.r()).ballTravelDistMed) as f32
+    );
+    crate::gl!(sprite.animNum = 1);
+    crate::gl!(sprite.set_animBeginning(TRUE as u16));
+    crate::gl!(sprite.set_animEnded(FALSE as u16));
+    crate::gl!(sprite.data[sState] = 2);
+    crate::gl!(sprite.callback = Some(SpriteCB_RollBall_Medium));
 }
-pub(crate) unsafe fn SpriteCB_RollBall_Start(sprite: *mut Sprite) {
-    (*sprite).data[sState] = 1;
-    (*sprite).data[2] = 0;
+pub(crate) fn SpriteCB_RollBall_Start(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[sState] = 1);
+    crate::gl!(sprite.data[2] = 0);
     UpdateBallPos(sprite);
-    (*sprite).set_invisible(FALSE as u16);
-    (*sprite).callback = Some(SpriteCB_RollBall_Fast);
+    crate::gl!(sprite.set_invisible(FALSE as u16));
+    crate::gl!(sprite.callback = Some(SpriteCB_RollBall_Fast));
 }
-unsafe fn CreateShroomishSprite(ball: *mut Sprite) {
+fn CreateShroomishSprite(ball: crate::global::Ref<Sprite>) {
     let mut coords: CArray<CArray<i16, 2>, 2> = zeroed();
     coords[0][0] = 116;
     coords[0][1] = 44;
     coords[1][0] = 116;
     coords[1][1] = 112;
-    let t: u16 = (*ball).data[7] as u16 - 2;
-    let roulette: *mut Roulette = crate::gl!(sRoulette);
-    (*crate::gl!(sRoulette)).spriteIds[55] = CreateSprite(
-        (&raw const *sSpriteTemplate_Shroomish).cast_mut(),
-        36,
-        -12,
-        50,
+    let t: u16 = crate::gl!(ball.data[7]) as u16 - 2;
+    let roulette: &crate::global::Global<Roulette> = sRoulette.r();
+    crate::gl!(
+        (sRoulette.r()).spriteIds[55] = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Shroomish),
+            36,
+            -12,
+            50,
+        )
     );
-    (*crate::gl!(sRoulette)).spriteIds[56] = CreateSprite(
-        (&raw const sSpriteTemplate_ShroomishShadow[0]).cast_mut(),
-        coords[(*ball).data[sStuckOnWheelLeft]][0],
-        coords[(*ball).data[sStuckOnWheelLeft]][1],
-        59,
+    crate::gl!(
+        (sRoulette.r()).spriteIds[56] = CreateSprite(
+            crate::global::Rom::of(&sSpriteTemplate_ShroomishShadow[0]),
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][0],
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][1],
+            59,
+        )
     );
-    (*crate::gl!(sRoulette)).spriteIds[57] = CreateSprite(
-        (&raw const sSpriteTemplate_ShroomishShadow[1]).cast_mut(),
-        36,
-        140,
-        51,
+    crate::gl!(
+        (sRoulette.r()).spriteIds[57] = CreateSprite(
+            crate::global::Rom::of(&sSpriteTemplate_ShroomishShadow[1]),
+            36,
+            140,
+            51,
+        )
     );
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[57]]
-        .oam
-        .set_objMode(ST_OAM_OBJ_BLEND);
+    crate::gl!(
+        gSprites[crate::gl!((sRoulette.r()).spriteIds[57])]
+            .oam
+            .set_objMode(ST_OAM_OBJ_BLEND)
+    );
     for i in 0..3u8 {
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON]]
-            .set_coordOffsetEnabled(FALSE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON]]
-            .set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON]]
-            .set_animPaused(TRUE);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON]]
-            .set_affineAnimPaused(TRUE);
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON])]
+                .set_coordOffsetEnabled(FALSE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON])]
+                .set_invisible(TRUE as u16)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON])]
+                .set_animPaused(TRUE)
+        );
+        crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON])]
+                .set_affineAnimPaused(TRUE)
+        );
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[55] as i16;
-            let gl_i36 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[55]) as i16;
+            let gl_i36 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON]);
             let gl_i37 = sMonSpriteId;
             crate::gl!(gSprites[gl_i36].data[gl_i37] = gl_v)
         };
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[56] as i16;
-            let gl_i38 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[56]) as i16;
+            let gl_i38 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON]);
             let gl_i39 = sBallShadowSpriteId;
             crate::gl!(gSprites[gl_i38].data[gl_i39] = gl_v)
         };
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[57] as i16;
-            let gl_i40 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[57]) as i16;
+            let gl_i40 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON]);
             let gl_i41 = sMonShadowSpriteId;
             crate::gl!(gSprites[gl_i40].data[gl_i41] = gl_v)
         };
         {
-            let gl_i42 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON];
+            let gl_i42 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON]);
             crate::gl!(gSprites[gl_i42].data[2] = t as i16)
         };
         {
-            let gl_v = (*ball).data[7]
-                * sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh as i16
-                + (sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceLow as i16 + -1);
-            let gl_i43 = (*crate::gl!(sRoulette)).spriteIds[i as i32 + SPR_CLEAR_MON];
+            let gl_v = crate::gl!(ball.data[7])
+                * sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh as i16
+                + (sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceLow as i16
+                    + -1);
+            let gl_i43 = crate::gl!((sRoulette.r()).spriteIds[i as i32 + SPR_CLEAR_MON]);
             crate::gl!(gSprites[gl_i43].data[3] = gl_v)
         };
     }
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[56]]
-        .set_coordOffsetEnabled(TRUE as u16);
-    (*crate::gl!(sRoulette)).ball = ball;
+    crate::gl!(
+        gSprites[crate::gl!((sRoulette.r()).spriteIds[56])].set_coordOffsetEnabled(TRUE as u16)
+    );
+    crate::gl!(
+        (sRoulette.r()).ball = {
+            // SAFETY: a global.
+            crate::global::Loan::to(ball)
+        }
+    );
 }
-unsafe fn CreateTaillowSprite(ball: *mut Sprite) {
+fn CreateTaillowSprite(ball: crate::global::Ref<Sprite>) {
     let mut coords: CArray<CArray<i16, 2>, 2> = zeroed();
     coords[0][0] = 256;
     coords[0][1] = 84;
     coords[1][0] = -16;
     coords[1][1] = 84;
-    let t: i16 = (*ball).data[7] - 2;
-    (*crate::gl!(sRoulette)).spriteIds[55] = CreateSprite(
-        (&raw const *sSpriteTemplate_Taillow).cast_mut(),
-        coords[(*ball).data[sStuckOnWheelLeft]][0],
-        coords[(*ball).data[sStuckOnWheelLeft]][1],
-        50,
+    let t: i16 = crate::gl!(ball.data[7]) - 2;
+    crate::gl!(
+        (sRoulette.r()).spriteIds[55] = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_Taillow),
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][0],
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][1],
+            50,
+        )
     );
     StartSpriteAnim(
         {
-            let gl_i44 = (*crate::gl!(sRoulette)).spriteIds[55];
-            crate::gl!(&raw gSprites[gl_i44])
+            let gl_i44 = crate::gl!((sRoulette.r()).spriteIds[55]);
+            crate::gl!(&gSprites[gl_i44])
         },
-        (*ball).data[sStuckOnWheelLeft] as u8,
+        crate::gl!(ball.data[sStuckOnWheelLeft]) as u8,
     );
-    (*crate::gl!(sRoulette)).spriteIds[56] = CreateSprite(
-        (&raw const *sSpriteTemplate_TaillowShadow).cast_mut(),
-        coords[(*ball).data[sStuckOnWheelLeft]][0],
-        coords[(*ball).data[sStuckOnWheelLeft]][1],
-        51,
+    crate::gl!(
+        (sRoulette.r()).spriteIds[56] = CreateSprite(
+            crate::global::Rom::of(&*sSpriteTemplate_TaillowShadow),
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][0],
+            coords[crate::gl!(ball.data[sStuckOnWheelLeft])][1],
+            51,
+        )
     );
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[56]].set_affineAnimPaused(TRUE);
-    (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[56]].set_animPaused(TRUE);
-    (*ball).data[7] = t * sRouletteTables[(*crate::gl!(sRoulette)).tableId()].randDistanceHigh
-        as i16
-        + (sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
-            .taillow
-            .baseDropDelay as i16
-            + 45);
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[56])].set_affineAnimPaused(TRUE));
+    crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[56])].set_animPaused(TRUE));
+    crate::gl!(
+        ball.data[7] = t * sRouletteTables[crate::gl!((sRoulette.r()).tableId())].randDistanceHigh
+            as i16
+            + (sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
+                .taillow
+                .baseDropDelay as i16
+                + 45)
+    );
     for i in 0..2u8 {
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[55] as i16;
-            let gl_i45 = (*crate::gl!(sRoulette)).spriteIds[SPR_CLEAR_MON + i as i32];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[55]) as i16;
+            let gl_i45 = crate::gl!((sRoulette.r()).spriteIds[SPR_CLEAR_MON + i as i32]);
             let gl_i46 = sMonSpriteId;
             crate::gl!(gSprites[gl_i45].data[gl_i46] = gl_v)
         };
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[56] as i16;
-            let gl_i47 = (*crate::gl!(sRoulette)).spriteIds[SPR_CLEAR_MON + i as i32];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[56]) as i16;
+            let gl_i47 = crate::gl!((sRoulette.r()).spriteIds[SPR_CLEAR_MON + i as i32]);
             let gl_i48 = sBallShadowSpriteId;
             crate::gl!(gSprites[gl_i47].data[gl_i48] = gl_v)
         };
         {
-            let gl_v = (*crate::gl!(sRoulette)).spriteIds[56] as i16;
-            let gl_i49 = (*crate::gl!(sRoulette)).spriteIds[SPR_CLEAR_MON + i as i32];
+            let gl_v = crate::gl!((sRoulette.r()).spriteIds[56]) as i16;
+            let gl_i49 = crate::gl!((sRoulette.r()).spriteIds[SPR_CLEAR_MON + i as i32]);
             let gl_i50 = sMonShadowSpriteId;
             crate::gl!(gSprites[gl_i49].data[gl_i50] = gl_v)
         };
         {
-            let gl_i51 = (*crate::gl!(sRoulette)).spriteIds[SPR_CLEAR_MON + i as i32];
+            let gl_i51 = crate::gl!((sRoulette.r()).spriteIds[SPR_CLEAR_MON + i as i32]);
             crate::gl!(gSprites[gl_i51].data[2] = t)
         };
         {
-            let gl_i52 = (*crate::gl!(sRoulette)).spriteIds[SPR_CLEAR_MON + i as i32];
-            crate::gl!(gSprites[gl_i52].data[3] = (*ball).data[7] - 45)
+            let gl_i52 = crate::gl!((sRoulette.r()).spriteIds[SPR_CLEAR_MON + i as i32]);
+            crate::gl!(gSprites[gl_i52].data[3] = crate::gl!(ball.data[7]) - 45)
         };
     }
-    (*crate::gl!(sRoulette)).ball = ball;
+    crate::gl!(
+        (sRoulette.r()).ball = {
+            // SAFETY: a global.
+            crate::global::Loan::to(ball)
+        }
+    );
 }
-unsafe fn SetBallStuck(sprite: *mut Sprite) {
+fn SetBallStuck(sprite: &crate::global::Global<Sprite>) {
     let mut numCandidates: u8 = 0;
     let mut maxSlotToCheck: u8 = 5;
     let mut betSlotId: u8 = 0;
     let mut slotCandidates: CArray<u8, 10> = CArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     let rand: u16 = Random();
-    (*crate::gl!(sRoulette)).ballState = BALL_STATE_STUCK;
-    (*crate::gl!(sRoulette)).set_ballStuck(TRUE);
-    (*crate::gl!(sRoulette)).set_ballUnstuck(FALSE);
-    (*crate::gl!(sRoulette)).hitSlot = 0xFF;
-    (*crate::gl!(sRoulette)).ballAngle = (*sprite).data[sBallAngle] as f32;
-    (*crate::gl!(sRoulette)).ballFallSpeed = 0_f32;
-    (*crate::gl!(sRoulette)).ballAngleSpeed =
-        sRouletteTables[(*crate::gl!(sRoulette)).tableId()].var1C;
-    let mut angle: u16 = (*crate::gl!(sRoulette)).tableId() as u16 * DEGREES_PER_SLOT
+    crate::gl!((sRoulette.r()).ballState = BALL_STATE_STUCK);
+    crate::gl!((sRoulette.r()).set_ballStuck(TRUE));
+    crate::gl!((sRoulette.r()).set_ballUnstuck(FALSE));
+    crate::gl!((sRoulette.r()).hitSlot = 0xFF);
+    crate::gl!((sRoulette.r()).ballAngle = crate::gl!(sprite.data[sBallAngle]) as f32);
+    crate::gl!((sRoulette.r()).ballFallSpeed = 0_f32);
+    crate::gl!(
+        (sRoulette.r()).ballAngleSpeed =
+            sRouletteTables[crate::gl!((sRoulette.r()).tableId())].var1C
+    );
+    let mut angle: u16 = crate::gl!((sRoulette.r()).tableId()) as u16 * DEGREES_PER_SLOT
         + 33
-        + (1 - (*crate::gl!(sRoulette)).useTaillow() as u16) * 15;
+        + (1 - crate::gl!((sRoulette.r()).useTaillow()) as u16) * 15;
     let mut i: u8 = 0;
     while i < 4 {
-        if (angle as i32) < (*sprite).data[sBallAngle] as i32
-            && (*sprite).data[sBallAngle] as i32 <= angle as i32 + 90
+        if (angle as i32) < crate::gl!(sprite.data[sBallAngle]) as i32
+            && crate::gl!(sprite.data[sBallAngle]) as i32 <= angle as i32 + 90
         {
-            (*sprite).data[sStuckOnWheelLeft] = (i as i32 / 2) as i16;
-            (*crate::gl!(sRoulette)).set_useTaillow((i as i32 % 2) as u8);
+            crate::gl!(sprite.data[sStuckOnWheelLeft] = (i as i32 / 2) as i16);
+            crate::gl!((sRoulette.r()).set_useTaillow((i as i32 % 2) as u8));
             break;
         }
         if i == 3 {
-            (*sprite).data[sStuckOnWheelLeft] = TRUE as i16;
-            (*crate::gl!(sRoulette)).set_useTaillow(TRUE);
+            crate::gl!(sprite.data[sStuckOnWheelLeft] = TRUE as i16);
+            crate::gl!((sRoulette.r()).set_useTaillow(TRUE));
             break;
         }
         angle += 90;
         i += 1;
     }
-    if (*crate::gl!(sRoulette)).useTaillow() != 0 {
-        if (*sprite).data[sStuckOnWheelLeft] != 0 {
+    if crate::gl!((sRoulette.r()).useTaillow()) != 0 {
+        if crate::gl!(sprite.data[sStuckOnWheelLeft]) != 0 {
             PlayCry_Normal(SPECIES_TAILLOW, -63);
         } else {
             PlayCry_Normal(SPECIES_TAILLOW, 63);
@@ -3741,14 +4002,14 @@ unsafe fn SetBallStuck(sprite: *mut Sprite) {
         PlayCry_Normal(SPECIES_SHROOMISH as u16, -63);
     }
     let slotsToSkip: u8 = 2;
-    let mut slotId: u8 = (((*crate::gl!(sRoulette)).stuckHitSlot as i32 + 2) % 12) as u8;
-    if (*crate::gl!(sRoulette)).useTaillow() == 1 && (*crate::gl!(sRoulette)).tableId() == 1 {
+    let mut slotId: u8 = ((crate::gl!((sRoulette.r()).stuckHitSlot) as i32 + 2) % 12) as u8;
+    if crate::gl!((sRoulette.r()).useTaillow()) == 1 && crate::gl!((sRoulette.r()).tableId()) == 1 {
         maxSlotToCheck += 6;
     } else {
         maxSlotToCheck += slotsToSkip;
     }
     for i in slotsToSkip..maxSlotToCheck {
-        if (*crate::gl!(sRoulette)).hitFlags & sRouletteSlots[slotId].flag == 0 {
+        if crate::gl!((sRoulette.r()).hitFlags) & sRouletteSlots[slotId].flag == 0 {
             slotCandidates[{
                 let t1 = numCandidates;
                 numCandidates += 1;
@@ -3756,8 +4017,9 @@ unsafe fn SetBallStuck(sprite: *mut Sprite) {
             }] = i;
             if betSlotId == 0
                 && sRouletteSlots[slotId].flag
-                    & sGridSelections[(*crate::gl!(sRoulette)).betSelection
-                        [(*crate::gl!(sRoulette)).curBallNum()]]
+                    & sGridSelections[crate::gl!(
+                        (sRoulette.r()).betSelection[crate::gl!((sRoulette.r()).curBallNum())]
+                    )]
                     .inSelectionFlags
                     != 0
             {
@@ -3766,39 +4028,43 @@ unsafe fn SetBallStuck(sprite: *mut Sprite) {
         }
         slotId = ((slotId as i32 + 1) % 12) as u8;
     }
-    if ((*crate::gl!(sRoulette)).useTaillow() as i32 + 1)
-        & (*crate::gl!(sRoulette)).partySpeciesFlags as i32
+    if (crate::gl!((sRoulette.r()).useTaillow()) as i32 + 1)
+        & crate::gl!((sRoulette.r()).partySpeciesFlags) as i32
         != 0
     {
         if betSlotId != 0 && rand as i32 % 256 < 192 {
-            (*sprite).data[7] = betSlotId as i16;
+            crate::gl!(sprite.data[7] = betSlotId as i16);
         } else {
-            (*sprite).data[7] = slotCandidates[rem_i32(rand as i32, numCandidates as i32)] as i16;
+            crate::gl!(
+                sprite.data[7] = slotCandidates[rem_i32(rand as i32, numCandidates as i32)] as i16
+            );
         }
     } else {
-        (*sprite).data[7] = slotCandidates[rem_i32(rand as i32, numCandidates as i32)] as i16;
+        crate::gl!(
+            sprite.data[7] = slotCandidates[rem_i32(rand as i32, numCandidates as i32)] as i16
+        );
     }
-    (*sprite).callback = Some(SpriteCB_UnstickBall);
+    crate::gl!(sprite.callback = Some(SpriteCB_UnstickBall));
 }
-pub(crate) unsafe fn SpriteCB_ShroomishExit(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ShroomishExit(sprite: &crate::global::Global<Sprite>) {
     if ({
-        let t1 = (*sprite).data[1];
-        (*sprite).data[1] += 1;
+        let t1 = crate::gl!(sprite.data[1]);
+        crate::gl!(sprite.data[1] += 1);
         t1
-    }) >= (*sprite).data[3]
+    }) >= crate::gl!(sprite.data[3])
     {
-        (*sprite).x -= 2;
-        if (*sprite).x < -16 {
-            if (*crate::gl!(sRoulette)).ballUnstuck() == 0 {
-                (*crate::gl!(sRoulette)).set_ballUnstuck(TRUE);
+        crate::gl!(sprite.x -= 2);
+        if crate::gl!(sprite.x) < -16 {
+            if crate::gl!((sRoulette.r()).ballUnstuck()) == 0 {
+                crate::gl!((sRoulette.r()).set_ballUnstuck(TRUE));
             }
             DestroySprite(sprite);
-            (*crate::gl!(sRoulette)).shroomishShadowTimer = 0;
-            (*crate::gl!(sRoulette)).shroomishShadowAlpha = sShroomishShadowAlphas[0];
+            crate::gl!((sRoulette.r()).shroomishShadowTimer = 0);
+            crate::gl!((sRoulette.r()).shroomishShadowAlpha = sShroomishShadowAlphas[0]);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_ShroomishShakeScreen(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_ShroomishShakeScreen(sprite: &crate::global::Global<Sprite>) {
     let mut screenShakeIdx: i32 = 0;
     let mut screenShakeOffsets: CArray<CArray<u16, 4>, 3> = zeroed();
     screenShakeOffsets[0][0] = 65535;
@@ -3814,65 +4080,71 @@ pub(crate) unsafe fn SpriteCB_ShroomishShakeScreen(sprite: *mut Sprite) {
     screenShakeOffsets[2][2] = 3;
     screenShakeOffsets[2][3] = 0;
     if ({
-        let t1 = (*sprite).data[1];
-        (*sprite).data[1] += 1;
+        let t1 = crate::gl!(sprite.data[1]);
+        crate::gl!(sprite.data[1] += 1);
         t1
-    }) < (*sprite).data[3]
+    }) < crate::gl!(sprite.data[3])
     {
-        if (*sprite).data[1] as i32 & 1 != 0 {
-            gSpriteCoordOffsetY
-                .set(screenShakeOffsets[(*sprite).data[2] / 2][(*sprite).data[7]] as i16);
-            screenShakeIdx = (*sprite).data[7] as i32 + 1;
-            (*sprite).data[7] = screenShakeIdx as i16 - (screenShakeIdx / 4) as i16 * 4;
+        if crate::gl!(sprite.data[1]) as i32 & 1 != 0 {
+            gSpriteCoordOffsetY.set(
+                screenShakeOffsets[crate::gl!(sprite.data[2]) / 2][crate::gl!(sprite.data[7])]
+                    as i16,
+            );
+            screenShakeIdx = crate::gl!(sprite.data[7]) as i32 + 1;
+            crate::gl!(sprite.data[7] = screenShakeIdx as i16 - (screenShakeIdx / 4) as i16 * 4);
         }
-        (*sprite).set_invisible((*sprite).invisible() ^ 1);
+        crate::gl!(sprite.set_invisible(crate::gl!(sprite.invisible()) ^ 1));
     } else {
         gSpriteCoordOffsetY.set(0);
-        (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[55]].set_animPaused(FALSE);
+        crate::gl!(gSprites[crate::gl!((sRoulette.r()).spriteIds[55])].set_animPaused(FALSE));
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_ShroomishFall(sprite: *mut Sprite) {
-    (*sprite).data[1] += 1;
-    let timer: f32 = (*sprite).data[1] as f32;
-    (*sprite).y2 = ((timer * 0_f32) * timer) as i16;
-    (*crate::gl!(sRoulette)).shroomishShadowAlpha =
-        sShroomishShadowAlphas[((*crate::gl!(sRoulette)).shroomishShadowTimer as i32 - 1) / 2];
-    if (*crate::gl!(sRoulette)).shroomishShadowTimer < 19 {
-        (*crate::gl!(sRoulette)).shroomishShadowTimer += 1;
+pub(crate) fn SpriteCB_ShroomishFall(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[1] += 1);
+    let timer: f32 = crate::gl!(sprite.data[1]) as f32;
+    crate::gl!(sprite.y2 = ((timer * 0_f32) * timer) as i16);
+    crate::gl!(
+        (sRoulette.r()).shroomishShadowAlpha = sShroomishShadowAlphas
+            [(crate::gl!((sRoulette.r()).shroomishShadowTimer) as i32 - 1) / 2]
+    );
+    if crate::gl!((sRoulette.r()).shroomishShadowTimer) < 19 {
+        crate::gl!((sRoulette.r()).shroomishShadowTimer += 1);
     }
-    if (*sprite).data[1] > 60 {
-        (*sprite).data[1] = 0;
-        (*sprite).callback = Some(SpriteCB_ShroomishExit);
+    if crate::gl!(sprite.data[1]) > 60 {
+        crate::gl!(sprite.data[1] = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_ShroomishExit));
         {
-            let gl_i53 = (*sprite).data[sMonShadowSpriteId];
+            let gl_i53 = crate::gl!(sprite.data[sMonShadowSpriteId]);
             crate::gl!(gSprites[gl_i53].callback = Some(SpriteCB_ShroomishExit))
         };
         {
-            let gl_i54 = (*sprite).data[sMonShadowSpriteId];
+            let gl_i54 = crate::gl!(sprite.data[sMonShadowSpriteId]);
             crate::gl!(gSprites[gl_i54].data[1] = -2)
         };
-        (*gSprites.as_ptr())[(*sprite).data[sBallShadowSpriteId]].set_invisible(FALSE as u16);
+        crate::gl!(
+            gSprites[crate::gl!(sprite.data[sBallShadowSpriteId])].set_invisible(FALSE as u16)
+        );
         {
-            let gl_i55 = (*sprite).data[sBallShadowSpriteId];
+            let gl_i55 = crate::gl!(sprite.data[sBallShadowSpriteId]);
             crate::gl!(gSprites[gl_i55].callback = Some(SpriteCB_ShroomishShakeScreen))
         };
         m4aSongNumStart(SE_M_STRENGTH);
     }
 }
-pub(crate) unsafe fn SpriteCB_Shroomish(sprite: *mut Sprite) {
-    if (*sprite).data[7] == 0 {
-        if (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] == 0 {
-            if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-                != sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+pub(crate) fn SpriteCB_Shroomish(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[7]) == 0 {
+        if (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] == 0 {
+            if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+                != sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                     .shroomish
                     .startAngle as i32
             {
                 return;
             }
         } else {
-            if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-                != sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+            if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+                != sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                     .shroomish
                     .startAngle as i32
                     + 180
@@ -3880,28 +4152,30 @@ pub(crate) unsafe fn SpriteCB_Shroomish(sprite: *mut Sprite) {
                 return;
             }
         }
-        (*sprite).set_invisible(FALSE as u16);
-        (*sprite).data[7] += 1;
+        crate::gl!(sprite.set_invisible(FALSE as u16));
+        crate::gl!(sprite.data[7] += 1);
         m4aSongNumStart(SE_FALL);
-        (*crate::gl!(sRoulette)).shroomishShadowTimer = 1;
-        (*crate::gl!(sRoulette)).shroomishShadowAlpha = sShroomishShadowAlphas[0];
+        crate::gl!((sRoulette.r()).shroomishShadowTimer = 1);
+        crate::gl!((sRoulette.r()).shroomishShadowAlpha = sShroomishShadowAlphas[0]);
     } else {
-        (*crate::gl!(sRoulette)).shroomishShadowAlpha =
-            sShroomishShadowAlphas[((*crate::gl!(sRoulette)).shroomishShadowTimer as i32 - 1) / 2];
-        if (*crate::gl!(sRoulette)).shroomishShadowTimer < 19 {
-            (*crate::gl!(sRoulette)).shroomishShadowTimer += 1;
+        crate::gl!(
+            (sRoulette.r()).shroomishShadowAlpha = sShroomishShadowAlphas
+                [(crate::gl!((sRoulette.r()).shroomishShadowTimer) as i32 - 1) / 2]
+        );
+        if crate::gl!((sRoulette.r()).shroomishShadowTimer) < 19 {
+            crate::gl!((sRoulette.r()).shroomishShadowTimer += 1);
         }
-        if (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] == 0 {
-            if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-                != sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+        if (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] == 0 {
+            if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+                != sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                     .shroomish
                     .dropAngle as i32
             {
                 return;
             }
         } else {
-            if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-                != sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+            if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+                != sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                     .shroomish
                     .dropAngle as i32
                     + 180
@@ -3910,66 +4184,68 @@ pub(crate) unsafe fn SpriteCB_Shroomish(sprite: *mut Sprite) {
             }
         }
         {
-            let gl_i56 = (*sprite).data[sMonSpriteId];
+            let gl_i56 = crate::gl!(sprite.data[sMonSpriteId]);
             crate::gl!(gSprites[gl_i56].callback = Some(SpriteCB_ShroomishFall))
         };
-        (*gSprites.as_ptr())[(*sprite).data[sMonSpriteId]].set_invisible(FALSE as u16);
-        (*sprite).callback = Some(SpriteCallbackDummy as unsafe fn(*mut Sprite));
-        (*sprite).data[7] = 0;
+        crate::gl!(gSprites[crate::gl!(sprite.data[sMonSpriteId])].set_invisible(FALSE as u16));
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>)));
+        crate::gl!(sprite.data[7] = 0);
     }
 }
-pub(crate) unsafe fn SpriteCB_TaillowShadow_Flash(sprite: *mut Sprite) {
-    (*sprite).set_invisible((*sprite).invisible() ^ 1);
+pub(crate) fn SpriteCB_TaillowShadow_Flash(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.set_invisible(crate::gl!(sprite.invisible()) ^ 1));
 }
-pub(crate) unsafe fn SpriteCB_Taillow_FlyAway(sprite: *mut Sprite) {
-    if (*sprite).y > -16 {
-        (*sprite).y -= 1;
+pub(crate) fn SpriteCB_Taillow_FlyAway(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y) > -16 {
+        crate::gl!(sprite.y -= 1);
     } else {
-        (*sprite).callback = Some(SpriteCallbackDummy);
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).set_animPaused(TRUE);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.set_animPaused(TRUE));
         m4aSongNumStop(SE_TAILLOW_WING_FLAP);
         DestroySprite(sprite);
-        FreeOamMatrix(
-            (*gSprites.as_ptr())[(*crate::gl!(sRoulette)).spriteIds[56]]
+        FreeOamMatrix(crate::gl!(
+            gSprites[crate::gl!((sRoulette.r()).spriteIds[56])]
                 .oam
-                .matrixNum() as u8,
-        );
+                .matrixNum()
+        ) as u8);
         DestroySprite({
-            let gl_i57 = (*crate::gl!(sRoulette)).spriteIds[56];
-            crate::gl!(&raw gSprites[gl_i57])
+            let gl_i57 = crate::gl!((sRoulette.r()).spriteIds[56]);
+            crate::gl!(&gSprites[gl_i57])
         });
     }
 }
-pub(crate) unsafe fn SpriteCB_Taillow_PickUpBall(sprite: *mut Sprite) {
-    if (*sprite).data[1] >= 0 {
-        (*sprite).data[1] -= 1;
-        (*sprite).y -= 1;
-        if (*sprite).data[1] == 0 && (*sprite).animCmdIndex == 1 {
-            (*sprite).y2 += 1;
+pub(crate) fn SpriteCB_Taillow_PickUpBall(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[1]) >= 0 {
+        crate::gl!(sprite.data[1] -= 1);
+        crate::gl!(sprite.y -= 1);
+        if crate::gl!(sprite.data[1]) == 0 && crate::gl!(sprite.animCmdIndex) == 1 {
+            crate::gl!(sprite.y2 += 1);
         }
     } else {
-        if (*sprite).data[3] >= 0 {
-            (*sprite).data[3] -= 1;
-            if (*sprite).animDelayCounter() == 0 {
-                if (*sprite).animCmdIndex == 1 {
-                    (*sprite).y2 += 1;
+        if crate::gl!(sprite.data[3]) >= 0 {
+            crate::gl!(sprite.data[3] -= 1);
+            if crate::gl!(sprite.animDelayCounter()) == 0 {
+                if crate::gl!(sprite.animCmdIndex) == 1 {
+                    crate::gl!(sprite.y2 += 1);
                 } else {
-                    (*sprite).y2 -= 1;
+                    crate::gl!(sprite.y2 -= 1);
                 }
             }
         } else {
             m4aSongNumStart(SE_FALL);
             StartSpriteAnim(
                 sprite,
-                (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] as u8 + 4,
+                (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] as u8 + 4,
             );
-            (*sprite).callback = Some(SpriteCB_Taillow_FlyAway);
-            (*gSprites.as_ptr())[(*sprite).data[sMonShadowSpriteId]].set_affineAnimPaused(FALSE);
+            crate::gl!(sprite.callback = Some(SpriteCB_Taillow_FlyAway));
+            crate::gl!(
+                gSprites[crate::gl!(sprite.data[sMonShadowSpriteId])].set_affineAnimPaused(FALSE)
+            );
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Taillow_FlyIn(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Taillow_FlyIn(sprite: &crate::global::Global<Sprite>) {
     let xMoveOffsets: CArray<i8, 2> = CArray([-1, 1]);
     let mut yMoveOffsets: CArray<CArray<i8, 2>, 8> = zeroed();
     yMoveOffsets[0][0] = 2;
@@ -3989,88 +4265,99 @@ pub(crate) unsafe fn SpriteCB_Taillow_FlyIn(sprite: *mut Sprite) {
     yMoveOffsets[7][0] = 2;
     yMoveOffsets[7][1] = -2;
     if ({
-        let t1 = (*sprite).data[1];
-        (*sprite).data[1] -= 1;
+        let t1 = crate::gl!(sprite.data[1]);
+        crate::gl!(sprite.data[1] -= 1);
         t1
     }) > 7
     {
-        (*sprite).x +=
-            xMoveOffsets[(*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft]] as i16 * 2;
+        crate::gl!(
+            sprite.x += xMoveOffsets[(*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft]]
+                as i16
+                * 2
+        );
         if IsSEPlaying() != 0 {
-            let pan: i8 = -(((116 - (*sprite).x as i32) / 2) as i8);
-            m4aMPlayPanpotControl(crate::gl!(&raw gMPlayInfo_SE1), TRACKS_ALL, pan);
-            m4aMPlayPanpotControl(crate::gl!(&raw gMPlayInfo_SE2), TRACKS_ALL, pan);
+            let pan: i8 = -(((116 - crate::gl!(sprite.x) as i32) / 2) as i8);
+            m4aMPlayPanpotControl(crate::gl!(&gMPlayInfo_SE1), TRACKS_ALL, pan);
+            m4aMPlayPanpotControl(crate::gl!(&gMPlayInfo_SE2), TRACKS_ALL, pan);
         }
     } else {
-        if (*sprite).data[1] >= 0 {
-            (*sprite).x += xMoveOffsets[(*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft]]
-                as i16
-                * yMoveOffsets[7 - (*sprite).data[1] as i32][0] as i16;
-            (*sprite).y += yMoveOffsets[7 - (*sprite).data[1] as i32][1] as i16;
+        if crate::gl!(sprite.data[1]) >= 0 {
+            crate::gl!(
+                sprite.x += xMoveOffsets
+                    [(*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft]]
+                    as i16
+                    * yMoveOffsets[7 - crate::gl!(sprite.data[1]) as i32][0] as i16
+            );
+            crate::gl!(sprite.y += yMoveOffsets[7 - crate::gl!(sprite.data[1]) as i32][1] as i16);
         } else {
             m4aSongNumStartOrChange(SE_TAILLOW_WING_FLAP);
-            if (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] == 0 {
+            if (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] == 0 {
                 PlayCry_Normal(SPECIES_TAILLOW, 63);
             } else {
                 PlayCry_Normal(SPECIES_TAILLOW, -63);
             }
             StartSpriteAnim(
                 sprite,
-                (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] as u8 + 2,
+                (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] as u8 + 2,
             );
-            (*sprite).data[1] = 45;
-            (*sprite).callback = Some(SpriteCB_Taillow_PickUpBall);
+            crate::gl!(sprite.data[1] = 45);
+            crate::gl!(sprite.callback = Some(SpriteCB_Taillow_PickUpBall));
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_TaillowShadow_FlyIn(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_TaillowShadow_FlyIn(sprite: &crate::global::Global<Sprite>) {
     let moveDir: CArray<i8, 2> = CArray([-1, 1]);
     if ({
-        let t1 = (*sprite).data[1];
-        (*sprite).data[1] -= 1;
+        let t1 = crate::gl!(sprite.data[1]);
+        crate::gl!(sprite.data[1] -= 1);
         t1
     }) >= 0
     {
-        (*sprite).x += moveDir[(*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft]] as i16 * 2;
-        (*gSprites.as_ptr())[(*sprite).data[sMonShadowSpriteId]].set_invisible(
-            (*gSprites.as_ptr())[(*sprite).data[sMonShadowSpriteId]].invisible() ^ 1,
+        crate::gl!(
+            sprite.x +=
+                moveDir[(*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft]] as i16 * 2
+        );
+        crate::gl!(
+            gSprites[crate::gl!(sprite.data[sMonShadowSpriteId])].set_invisible(
+                crate::gl!(gSprites[crate::gl!(sprite.data[sMonShadowSpriteId])].invisible()) ^ 1,
+            )
         );
     } else {
-        (*sprite).callback = Some(SpriteCB_TaillowShadow_Flash);
+        crate::gl!(sprite.callback = Some(SpriteCB_TaillowShadow_Flash));
     }
 }
-pub(crate) unsafe fn SpriteCB_Taillow(sprite: *mut Sprite) {
-    if (*(*crate::gl!(sRoulette)).ball).data[sStuckOnWheelLeft] == FALSE as i16 {
-        if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-            == sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+pub(crate) fn SpriteCB_Taillow(sprite: &crate::global::Global<Sprite>) {
+    if (*crate::gl!((sRoulette.r()).ball)).data[sStuckOnWheelLeft] == FALSE as i16 {
+        if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+            == sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                 .taillow
                 .rightStartAngle as i32
                 + 90
         {
             {
-                let gl_i58 = (*sprite).data[sMonShadowSpriteId];
+                let gl_i58 = crate::gl!(sprite.data[sMonShadowSpriteId]);
                 crate::gl!(gSprites[gl_i58].data[1] = 52)
             };
             {
-                let gl_i59 = (*sprite).data[sMonSpriteId];
+                let gl_i59 = crate::gl!(sprite.data[sMonSpriteId]);
                 crate::gl!(gSprites[gl_i59].data[1] = 52)
             };
         } else {
             return;
         }
     } else {
-        if (*(*crate::gl!(sRoulette)).ball).data[sBallAngle] as i32
-            == sRouletteTables[(*crate::gl!(sRoulette)).tableId()]
+        if (*crate::gl!((sRoulette.r()).ball)).data[sBallAngle] as i32
+            == sRouletteTables[crate::gl!((sRoulette.r()).tableId())]
                 .taillow
                 .leftStartAngle as i32
                 + 270
         {
             {
-                let gl_i60 = (*sprite).data[sMonShadowSpriteId];
+                let gl_i60 = crate::gl!(sprite.data[sMonShadowSpriteId]);
                 crate::gl!(gSprites[gl_i60].data[1] = 46)
             };
             {
-                let gl_i61 = (*sprite).data[sMonSpriteId];
+                let gl_i61 = crate::gl!(sprite.data[sMonSpriteId]);
                 crate::gl!(gSprites[gl_i61].data[1] = 46)
             };
         } else {
@@ -4078,11 +4365,11 @@ pub(crate) unsafe fn SpriteCB_Taillow(sprite: *mut Sprite) {
         }
     }
     {
-        let gl_i62 = (*sprite).data[sMonShadowSpriteId];
+        let gl_i62 = crate::gl!(sprite.data[sMonShadowSpriteId]);
         crate::gl!(gSprites[gl_i62].callback = Some(SpriteCB_TaillowShadow_FlyIn))
     };
     {
-        let gl_i63 = (*sprite).data[sMonSpriteId];
+        let gl_i63 = crate::gl!(sprite.data[sMonSpriteId]);
         crate::gl!(gSprites[gl_i63].callback = Some(SpriteCB_Taillow_FlyIn))
     };
     m4aSongNumStart(SE_FALL);

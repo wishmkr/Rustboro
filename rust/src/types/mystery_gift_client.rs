@@ -13,6 +13,9 @@ pub struct MysteryGiftClientCmd {
     pub parameter: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftClientCmd {}
+
 unsafe impl Sync for MysteryGiftClientCmd {}
 
 /// `struct MysteryGiftClient`
@@ -24,13 +27,16 @@ pub struct MysteryGiftClient {
     pub funcId: u32,
     pub funcState: u32,
     pub cmdidx: u32,
-    pub sendBuffer: *mut core::ffi::c_void,
-    pub recvBuffer: *mut core::ffi::c_void,
-    pub script: *mut MysteryGiftClientCmd,
-    pub msg: *mut core::ffi::c_void,
+    pub sendBuffer: crate::global::Link<u8>,
+    pub recvBuffer: crate::global::Link<u8>,
+    pub script: crate::global::Link<MysteryGiftClientCmd>,
+    pub msg: crate::global::Link<u8>,
     pub link: MysteryGiftLink,
     pub isWonderNews: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MysteryGiftClient {}
 
 unsafe impl Sync for MysteryGiftClient {}
 

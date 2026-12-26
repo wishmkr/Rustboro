@@ -18,6 +18,8 @@ use crate::battle_setup::IncrementRematchStepCounter;
 use crate::bike::GetPlayerSpeed;
 use crate::braille_puzzles::ShouldDoBrailleRegicePuzzle;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -51,7 +53,6 @@ use crate::fieldmap::{
 };
 use crate::fldeff_misc::{DoSecretBaseGlitterMatSparkle, PlaySecretBaseMusicNoteMatSound};
 use crate::item_menu::UseRegisteredKeyItemOnField;
-use crate::load_save::gSaveBlock1Ptr;
 use crate::match_call::TryStartMatchCall;
 use crate::metatile_behavior::{
     MetatileBehavior_HoldsLargeDecoration, MetatileBehavior_HoldsSmallDecoration,
@@ -108,8 +109,6 @@ use crate::wild_encounter::{StandardWildEncounter, UpdateRepelCounter};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -123,26 +122,30 @@ pub static gSelectedObjectEvent: crate::global::Global<u8> = crate::global::Glob
 
 /// `GetRamScript` with this module's view of its types.
 #[inline]
-unsafe fn GetRamScript(a0: u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::script::GetRamScript(a0, a1 as _) as *mut u8 }
+fn GetRamScript(a0: u8, a1: crate::global::Link<u8>) -> crate::global::Link<u8> {
+    {
+        crate::script::GetRamScript(a0, a1.rom().cast())
+            .link()
+            .cast()
+    }
 }
 
-pub unsafe fn FieldClearPlayerInput(input: *mut FieldInput) {
-    (*input).set_pressedAButton(FALSE);
-    (*input).set_checkStandardWildEncounter(FALSE);
-    (*input).set_pressedStartButton(FALSE);
-    (*input).set_pressedSelectButton(FALSE);
-    (*input).set_heldDirection(FALSE);
-    (*input).set_heldDirection2(FALSE);
-    (*input).set_tookStep(FALSE);
-    (*input).set_pressedBButton(FALSE);
-    (*input).set_input_field_1_0(FALSE);
-    (*input).set_input_field_1_1(FALSE);
-    (*input).set_input_field_1_2(FALSE);
-    (*input).set_input_field_1_3(FALSE);
-    (*input).dpadDirection = 0;
+pub fn FieldClearPlayerInput(input: &crate::global::Global<FieldInput>) {
+    crate::gl!(input.set_pressedAButton(FALSE));
+    crate::gl!(input.set_checkStandardWildEncounter(FALSE));
+    crate::gl!(input.set_pressedStartButton(FALSE));
+    crate::gl!(input.set_pressedSelectButton(FALSE));
+    crate::gl!(input.set_heldDirection(FALSE));
+    crate::gl!(input.set_heldDirection2(FALSE));
+    crate::gl!(input.set_tookStep(FALSE));
+    crate::gl!(input.set_pressedBButton(FALSE));
+    crate::gl!(input.set_input_field_1_0(FALSE));
+    crate::gl!(input.set_input_field_1_1(FALSE));
+    crate::gl!(input.set_input_field_1_2(FALSE));
+    crate::gl!(input.set_input_field_1_3(FALSE));
+    crate::gl!(input.dpadDirection = 0);
 }
-pub unsafe fn FieldGetPlayerInput(input: *mut FieldInput, newKeys: u16, heldKeys: u16) {
+pub fn FieldGetPlayerInput(input: &crate::global::Global<FieldInput>, newKeys: u16, heldKeys: u16) {
     let tileTransitionState: u8 = crate::gl!(gPlayerAvatar.tileTransitionState);
     let runningState: u8 = crate::gl!(gPlayerAvatar.runningState);
     let forcedMove: u8 = MetatileBehavior_IsForcedMovementTile(GetPlayerCurMetatileBehavior(
@@ -153,47 +156,47 @@ pub unsafe fn FieldGetPlayerInput(input: *mut FieldInput, newKeys: u16, heldKeys
     {
         if GetPlayerSpeed() != PLAYER_SPEED_FASTEST {
             if newKeys as i32 & START_BUTTON != 0 {
-                (*input).set_pressedStartButton(TRUE);
+                crate::gl!(input.set_pressedStartButton(TRUE));
             }
             if newKeys as i32 & SELECT_BUTTON != 0 {
-                (*input).set_pressedSelectButton(TRUE);
+                crate::gl!(input.set_pressedSelectButton(TRUE));
             }
             if newKeys as i32 & A_BUTTON != 0 {
-                (*input).set_pressedAButton(TRUE);
+                crate::gl!(input.set_pressedAButton(TRUE));
             }
             if newKeys as i32 & B_BUTTON != 0 {
-                (*input).set_pressedBButton(TRUE);
+                crate::gl!(input.set_pressedBButton(TRUE));
             }
         }
         if heldKeys as i32 & 240 != 0 {
-            (*input).set_heldDirection(TRUE);
-            (*input).set_heldDirection2(TRUE);
+            crate::gl!(input.set_heldDirection(TRUE));
+            crate::gl!(input.set_heldDirection2(TRUE));
         }
     }
     if forcedMove == FALSE {
         if tileTransitionState == T_TILE_CENTER && runningState == MOVING {
-            (*input).set_tookStep(TRUE);
+            crate::gl!(input.set_tookStep(TRUE));
         }
         if forcedMove == FALSE && tileTransitionState == T_TILE_CENTER {
-            (*input).set_checkStandardWildEncounter(TRUE);
+            crate::gl!(input.set_checkStandardWildEncounter(TRUE));
         }
     }
     if heldKeys as i32 & DPAD_UP != 0 {
-        (*input).dpadDirection = DIR_NORTH;
+        crate::gl!(input.dpadDirection = DIR_NORTH);
     } else if heldKeys as i32 & DPAD_DOWN != 0 {
-        (*input).dpadDirection = DIR_SOUTH;
+        crate::gl!(input.dpadDirection = DIR_SOUTH);
     } else if heldKeys as i32 & DPAD_LEFT != 0 {
-        (*input).dpadDirection = DIR_WEST;
+        crate::gl!(input.dpadDirection = DIR_WEST);
     } else if heldKeys as i32 & DPAD_RIGHT != 0 {
-        (*input).dpadDirection = DIR_EAST;
+        crate::gl!(input.dpadDirection = DIR_EAST);
     }
 }
-pub unsafe fn ProcessPlayerFieldInput(input: *mut FieldInput) -> i32 {
+pub fn ProcessPlayerFieldInput(input: &crate::global::Global<FieldInput>) -> i32 {
     let mut position: MapPosition = zeroed();
-    gSpecialVar_LastTalked = LOCALID_NONE as u16;
+    gSpecialVar_LastTalked.set(LOCALID_NONE as u16);
     crate::gl!(gSelectedObjectEvent = 0);
     let playerDirection: u8 = GetPlayerFacingDirection();
-    GetPlayerPosition(&raw mut position);
+    GetPlayerPosition(crate::global::lend(&mut position));
     let mut metatileBehavior: u16 =
         MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32) as u16;
     if CheckForTrainersWantingBattle() == TRUE {
@@ -202,125 +205,133 @@ pub unsafe fn ProcessPlayerFieldInput(input: *mut FieldInput) -> i32 {
     if TryRunOnFrameMapScript() == TRUE {
         return TRUE as i32;
     }
-    if (*input).pressedBButton() != 0 && TrySetupDiveEmergeScript() == TRUE as u32 {
+    if crate::gl!(input.pressedBButton()) != 0 && TrySetupDiveEmergeScript() == TRUE as u32 {
         return TRUE as i32;
     }
-    if (*input).tookStep() != 0 {
+    if crate::gl!(input.tookStep()) != 0 {
         IncrementGameStat(GAME_STAT_STEPS);
         IncrementBirthIslandRockStepCount();
-        if TryStartStepBasedScript(&raw mut position, metatileBehavior, playerDirection as u16)
-            == TRUE
+        if TryStartStepBasedScript(
+            crate::global::lend(&mut position),
+            metatileBehavior,
+            playerDirection as u16,
+        ) == TRUE
         {
             return TRUE as i32;
         }
     }
-    if (*input).checkStandardWildEncounter() != 0
+    if crate::gl!(input.checkStandardWildEncounter()) != 0
         && CheckStandardWildEncounter(metatileBehavior) == TRUE
     {
         return TRUE as i32;
     }
-    if (*input).heldDirection() != 0
-        && (*input).dpadDirection == playerDirection
-        && TryArrowWarp(&raw mut position, metatileBehavior, playerDirection) == TRUE
+    if crate::gl!(input.heldDirection()) != 0
+        && crate::gl!(input.dpadDirection) == playerDirection
+        && TryArrowWarp(
+            crate::global::lend(&mut position),
+            metatileBehavior,
+            playerDirection,
+        ) == TRUE
     {
         return TRUE as i32;
     }
-    GetInFrontOfPlayerPosition(&raw mut position);
+    GetInFrontOfPlayerPosition(crate::global::lend(&mut position));
     metatileBehavior = MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32) as u16;
-    if (*input).pressedAButton() != 0
-        && TryStartInteractionScript(&raw mut position, metatileBehavior, playerDirection) == TRUE
+    if crate::gl!(input.pressedAButton()) != 0
+        && TryStartInteractionScript(
+            crate::global::lend(&mut position),
+            metatileBehavior,
+            playerDirection,
+        ) == TRUE
     {
         return TRUE as i32;
     }
-    if (*input).heldDirection2() != 0
-        && (*input).dpadDirection == playerDirection
-        && TryDoorWarp(&raw mut position, metatileBehavior, playerDirection) == TRUE
+    if crate::gl!(input.heldDirection2()) != 0
+        && crate::gl!(input.dpadDirection) == playerDirection
+        && TryDoorWarp(
+            crate::global::lend(&mut position),
+            metatileBehavior,
+            playerDirection,
+        ) == TRUE
     {
         return TRUE as i32;
     }
-    if (*input).pressedAButton() != 0 && TrySetupDiveDownScript() == TRUE as u32 {
+    if crate::gl!(input.pressedAButton()) != 0 && TrySetupDiveDownScript() == TRUE as u32 {
         return TRUE as i32;
     }
-    if (*input).pressedStartButton() != 0 {
+    if crate::gl!(input.pressedStartButton()) != 0 {
         PlaySE(SE_WIN_OPEN);
         ShowStartMenu();
         return TRUE as i32;
     }
-    if (*input).pressedSelectButton() != 0 && UseRegisteredKeyItemOnField() == TRUE {
+    if crate::gl!(input.pressedSelectButton()) != 0 && UseRegisteredKeyItemOnField() == TRUE {
         return TRUE as i32;
     }
     FALSE as i32
 }
-unsafe fn GetPlayerPosition(position: *mut MapPosition) {
-    PlayerGetDestCoords(&raw mut (*position).x, &raw mut (*position).y);
-    (*position).elevation = PlayerGetElevation() as i8;
+fn GetPlayerPosition(position: &crate::global::Global<MapPosition>) {
+    PlayerGetDestCoords(
+        crate::global::Loan::to(crate::gl!(&position.x)),
+        crate::global::Loan::to(crate::gl!(&position.y)),
+    );
+    crate::gl!(position.elevation = PlayerGetElevation() as i8);
 }
-unsafe fn GetInFrontOfPlayerPosition(position: *mut MapPosition) {
+fn GetInFrontOfPlayerPosition(position: &crate::global::Global<MapPosition>) {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    GetXYCoordsOneStepInFrontOfPlayer(&raw mut (*position).x, &raw mut (*position).y);
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    GetXYCoordsOneStepInFrontOfPlayer(
+        crate::global::Loan::to(crate::gl!(&position.x)),
+        crate::global::Loan::to(crate::gl!(&position.y)),
+    );
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     if MapGridGetElevationAt(x as i32, y as i32) != ELEVATION_TRANSITION {
-        (*position).elevation = PlayerGetElevation() as i8;
+        crate::gl!(position.elevation = PlayerGetElevation() as i8);
     } else {
-        (*position).elevation = ELEVATION_TRANSITION as i8;
+        crate::gl!(position.elevation = ELEVATION_TRANSITION as i8);
     }
 }
-unsafe fn GetPlayerCurMetatileBehavior(runningState: i32) -> u16 {
+fn GetPlayerCurMetatileBehavior(runningState: i32) -> u16 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u16
 }
-unsafe fn TryStartInteractionScript(
-    position: *mut MapPosition,
+fn TryStartInteractionScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u16,
     direction: u8,
 ) -> u8 {
-    let script: *mut u8 = GetInteractionScript(position, metatileBehavior as u8, direction);
+    let script: crate::global::Loan<'_, u8> =
+        GetInteractionScript(position, metatileBehavior as u8, direction);
     if script.is_null() {
         return FALSE;
     }
-    if script
-        != (*crate::asmdata::LittlerootTown_BrendansHouse_2F_EventScript_PC.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut()
-        && script
-            != (*crate::asmdata::LittlerootTown_MaysHouse_2F_EventScript_PC.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
-        && script
-            != (*crate::asmdata::SecretBase_EventScript_PC.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
-        && script
-            != (*crate::asmdata::SecretBase_EventScript_RecordMixingPC.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
-        && script
-            != (*crate::asmdata::SecretBase_EventScript_DollInteract.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
-        && script
-            != (*crate::asmdata::SecretBase_EventScript_CushionInteract.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
-        && script
-            != (*crate::asmdata::EventScript_PC.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut()
+    if script != crate::label!(LittlerootTown_BrendansHouse_2F_EventScript_PC).link()
+        && script != crate::label!(LittlerootTown_MaysHouse_2F_EventScript_PC).link()
+        && script != crate::label!(SecretBase_EventScript_PC).link()
+        && script != crate::label!(SecretBase_EventScript_RecordMixingPC).link()
+        && script != crate::label!(SecretBase_EventScript_DollInteract).link()
+        && script != crate::label!(SecretBase_EventScript_CushionInteract).link()
+        && script != crate::label!(EventScript_PC).link()
     {
         PlaySE(SE_SELECT);
     }
-    ScriptContext_SetupScript(script);
+    ScriptContext_SetupScript(script.rom());
     TRUE
 }
-unsafe fn GetInteractionScript(
-    position: *mut MapPosition,
+fn GetInteractionScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
-    let mut script: *mut u8 = GetInteractedObjectEventScript(position, metatileBehavior, direction);
+) -> crate::global::Link<u8> {
+    let mut script: crate::global::Loan<'_, u8> =
+        GetInteractedObjectEventScript(position, metatileBehavior, direction);
     if !script.is_null() {
         return script;
     }
@@ -336,376 +347,325 @@ unsafe fn GetInteractionScript(
     if !script.is_null() {
         return script;
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn GetInteractedLinkPlayerScript(
-    position: *mut MapPosition,
+pub fn GetInteractedLinkPlayerScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
+) -> crate::global::Link<u8> {
     let mut objectEventId: u8 = 0;
     if MetatileBehavior_IsCounter(MapGridGetMetatileBehaviorAt(
-        (*position).x as i32,
-        (*position).y as i32,
+        crate::gl!(position.x) as i32,
+        crate::gl!(position.y) as i32,
     ) as u8)
         == 0
     {
         objectEventId = GetObjectEventIdByPosition(
-            (*position).x as u16,
-            (*position).y as u16,
-            (*position).elevation as u8,
+            crate::gl!(position.x) as u16,
+            crate::gl!(position.y) as u16,
+            crate::gl!(position.elevation) as u8,
         );
     } else {
         objectEventId = GetObjectEventIdByPosition(
-            (*position).x as u16
-                + (*(&raw const crate::data::overworld::gDirectionToVectors)
-                    .cast::<CArray<UCoords32, 0>>())[direction]
+            crate::gl!(position.x) as u16
+                + (*crate::c::view::<CArray<UCoords32, 0>, _>(
+                    &crate::data::overworld::gDirectionToVectors,
+                ))[direction]
                     .x as u16,
-            (*position).y as u16
-                + (*(&raw const crate::data::overworld::gDirectionToVectors)
-                    .cast::<CArray<UCoords32, 0>>())[direction]
+            crate::gl!(position.y) as u16
+                + (*crate::c::view::<CArray<UCoords32, 0>, _>(
+                    &crate::data::overworld::gDirectionToVectors,
+                ))[direction]
                     .y as u16,
-            (*position).elevation as u8,
+            crate::gl!(position.elevation) as u8,
         );
     }
     if objectEventId == OBJECT_EVENTS_COUNT
         || crate::gl!(gObjectEvents[objectEventId].localId) == LOCALID_PLAYER
     {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
     for i in 0..4i32 {
         if crate::gl!(gLinkPlayerObjectEvents[i].active) == TRUE
             && crate::gl!(gLinkPlayerObjectEvents[i].objEventId) == objectEventId
         {
-            return null_mut();
+            return crate::global::Link::NULL;
         }
     }
     crate::gl!(gSelectedObjectEvent = objectEventId);
-    gSpecialVar_LastTalked = crate::gl!(gObjectEvents[objectEventId].localId) as u16;
-    gSpecialVar_Facing = direction as u16;
+    gSpecialVar_LastTalked.set(crate::gl!(gObjectEvents[objectEventId].localId) as u16);
+    gSpecialVar_Facing.set(direction as u16);
     GetObjectEventScriptPointerByObjectEventId(objectEventId)
 }
-unsafe fn GetInteractedObjectEventScript(
-    position: *mut MapPosition,
+fn GetInteractedObjectEventScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
-    let mut script: *mut u8 = null_mut();
+) -> crate::global::Link<u8> {
+    let mut script: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut objectEventId: u8 = GetObjectEventIdByPosition(
-        (*position).x as u16,
-        (*position).y as u16,
-        (*position).elevation as u8,
+        crate::gl!(position.x) as u16,
+        crate::gl!(position.y) as u16,
+        crate::gl!(position.elevation) as u8,
     );
     if objectEventId == OBJECT_EVENTS_COUNT
         || crate::gl!(gObjectEvents[objectEventId].localId) == LOCALID_PLAYER
     {
         if MetatileBehavior_IsCounter(metatileBehavior) != TRUE {
-            return null_mut();
+            return crate::global::Link::NULL;
         }
         objectEventId = GetObjectEventIdByPosition(
-            (*position).x as u16
-                + (*(&raw const crate::data::overworld::gDirectionToVectors)
-                    .cast::<CArray<UCoords32, 0>>())[direction]
+            crate::gl!(position.x) as u16
+                + (*crate::c::view::<CArray<UCoords32, 0>, _>(
+                    &crate::data::overworld::gDirectionToVectors,
+                ))[direction]
                     .x as u16,
-            (*position).y as u16
-                + (*(&raw const crate::data::overworld::gDirectionToVectors)
-                    .cast::<CArray<UCoords32, 0>>())[direction]
+            crate::gl!(position.y) as u16
+                + (*crate::c::view::<CArray<UCoords32, 0>, _>(
+                    &crate::data::overworld::gDirectionToVectors,
+                ))[direction]
                     .y as u16,
-            (*position).elevation as u8,
+            crate::gl!(position.elevation) as u8,
         );
         if objectEventId == OBJECT_EVENTS_COUNT
             || crate::gl!(gObjectEvents[objectEventId].localId) == LOCALID_PLAYER
         {
-            return null_mut();
+            return crate::global::Link::NULL;
         }
     }
     crate::gl!(gSelectedObjectEvent = objectEventId);
-    gSpecialVar_LastTalked = crate::gl!(gObjectEvents[objectEventId].localId) as u16;
-    gSpecialVar_Facing = direction as u16;
+    gSpecialVar_LastTalked.set(crate::gl!(gObjectEvents[objectEventId].localId) as u16);
+    gSpecialVar_Facing.set(direction as u16);
     if InTrainerHill() == TRUE as u32 {
         script = GetTrainerHillTrainerScript();
     } else {
         script = GetObjectEventScriptPointerByObjectEventId(objectEventId);
     }
-    script = GetRamScript(gSpecialVar_LastTalked as u8, script);
+    script = GetRamScript(gSpecialVar_LastTalked.get() as u8, script);
     script
 }
-unsafe fn GetInteractedBackgroundEventScript(
-    position: *mut MapPosition,
+fn GetInteractedBackgroundEventScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
-    let bgEvent: *mut BgEvent = GetBackgroundEventAtPosition(
-        crate::gl!(&raw gMapHeader),
-        (*position).x as u16 - MAP_OFFSET as u16,
-        (*position).y as u16 - MAP_OFFSET as u16,
-        (*position).elevation as u8,
+) -> crate::global::Link<u8> {
+    let bgEvent: crate::global::Loan<'_, BgEvent> = GetBackgroundEventAtPosition(
+        crate::gl!(&gMapHeader),
+        crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.elevation) as u8,
     );
     if bgEvent.is_null() {
-        return null_mut();
+        return crate::global::Link::NULL;
     }
-    if (*bgEvent).bgUnion.script.is_null() {
-        return (*crate::asmdata::EventScript_TestSignpostMsg.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+    if {
+        /* SAFETY: the game is the only user, as in C. */
+        (*bgEvent).bgUnion.script().is_null()
+    } {
+        return crate::label!(EventScript_TestSignpostMsg).link();
     }
     match (*bgEvent).kind {
         BG_EVENT_PLAYER_FACING_NORTH => {
             if direction != DIR_NORTH {
-                return null_mut();
+                return crate::global::Link::NULL;
             }
         }
         BG_EVENT_PLAYER_FACING_SOUTH => {
             if direction != DIR_SOUTH {
-                return null_mut();
+                return crate::global::Link::NULL;
             }
         }
         BG_EVENT_PLAYER_FACING_EAST => {
             if direction != DIR_EAST {
-                return null_mut();
+                return crate::global::Link::NULL;
             }
         }
         BG_EVENT_PLAYER_FACING_WEST => {
             if direction != DIR_WEST {
-                return null_mut();
+                return crate::global::Link::NULL;
             }
         }
         5 | 6 | BG_EVENT_HIDDEN_ITEM => {
-            gSpecialVar_0x8004 =
-                ((*bgEvent).bgUnion.script as usize as u32 >> 16) as u16 + FLAG_HIDDEN_ITEMS_START;
-            gSpecialVar_0x8005 = (*bgEvent).bgUnion.script as usize as u32 as u16;
-            if FlagGet(
-                *(&raw const crate::ffi::gSpecialVar_0x8004)
-                    .cast::<u16>()
-                    .cast_mut(),
-            ) == TRUE
-            {
-                return null_mut();
+            gSpecialVar_0x8004.set(
+                ({
+                    /* SAFETY: the game is the only user, as in C. */
+                    ((*bgEvent).bgUnion.script()).ptr()
+                } as usize as u32
+                    >> 16) as u16
+                    + FLAG_HIDDEN_ITEMS_START,
+            );
+            gSpecialVar_0x8005.set({
+                /* SAFETY: the game is the only user, as in C. */
+                ((*bgEvent).bgUnion.script()).ptr()
+            } as usize as u32 as u16);
+            if FlagGet(crate::ffi::gSpecialVar_0x8004.get()) == TRUE {
+                return crate::global::Link::NULL;
             }
-            return (*crate::asmdata::EventScript_HiddenItemScript.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_HiddenItemScript).link();
         }
         BG_EVENT_SECRET_BASE => {
             if direction == DIR_NORTH {
-                gSpecialVar_0x8004 = (*bgEvent).bgUnion.secretBaseId as u16;
+                gSpecialVar_0x8004.set({
+                    /* SAFETY: the game is the only user, as in C. */
+                    (*bgEvent).bgUnion.secretBaseId()
+                } as u16);
                 if TrySetCurSecretBase() != 0 {
-                    return (*crate::asmdata::SecretBase_EventScript_CheckEntrance
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut();
+                    return crate::label!(SecretBase_EventScript_CheckEntrance).link();
                 }
             }
-            return null_mut();
+            return crate::global::Link::NULL;
         }
         _ => {
-            return (*bgEvent).bgUnion.script;
+            return {
+                /* SAFETY: the game is the only user, as in C. */
+                (*bgEvent).bgUnion.script()
+            };
         }
     }
-    (*bgEvent).bgUnion.script
+    /* SAFETY: the game is the only user, as in C. */
+    (*bgEvent).bgUnion.script()
 }
-unsafe fn GetInteractedMetatileScript(
-    position: *mut MapPosition,
+fn GetInteractedMetatileScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
+) -> crate::global::Link<u8> {
     let mut elevation: i8 = 0;
     if MetatileBehavior_IsPlayerFacingTVScreen(metatileBehavior, direction) == TRUE {
-        return (*crate::asmdata::EventScript_TV.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_TV).link();
     }
     if MetatileBehavior_IsPC(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_PC.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_PC).link();
     }
     if MetatileBehavior_IsClosedSootopolisDoor(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_ClosedSootopolisDoor.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_ClosedSootopolisDoor).link();
     }
     if MetatileBehavior_IsSkyPillarClosedDoor(metatileBehavior) == TRUE {
-        return (*crate::asmdata::SkyPillar_Outside_EventScript_ClosedDoor.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(SkyPillar_Outside_EventScript_ClosedDoor).link();
     }
     if MetatileBehavior_IsCableBoxResults1(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_CableBoxResults.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_CableBoxResults).link();
     }
     if MetatileBehavior_IsPokeblockFeeder(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_PokeBlockFeeder.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_PokeBlockFeeder).link();
     }
     if MetatileBehavior_IsTrickHousePuzzleDoor(metatileBehavior) == TRUE {
-        return (*crate::asmdata::Route110_TrickHousePuzzle_EventScript_Door
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+        return crate::label!(Route110_TrickHousePuzzle_EventScript_Door).link();
     }
     if MetatileBehavior_IsRegionMap(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_RegionMap.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_RegionMap).link();
     }
     if MetatileBehavior_IsRunningShoesManual(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_RunningShoesManual.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_RunningShoesManual).link();
     }
     if MetatileBehavior_IsPictureBookShelf(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_PictureBookShelf.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_PictureBookShelf).link();
     }
     if MetatileBehavior_IsBookShelf(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_BookShelf.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_BookShelf).link();
     }
     if MetatileBehavior_IsPokeCenterBookShelf(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_PokemonCenterBookShelf.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_PokemonCenterBookShelf).link();
     }
     if MetatileBehavior_IsVase(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_Vase.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_Vase).link();
     }
     if MetatileBehavior_IsTrashCan(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_EmptyTrashCan.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_EmptyTrashCan).link();
     }
     if MetatileBehavior_IsShopShelf(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_ShopShelf.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_ShopShelf).link();
     }
     if MetatileBehavior_IsBlueprint(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_Blueprint.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_Blueprint).link();
     }
     if MetatileBehavior_IsPlayerFacingWirelessBoxResults(metatileBehavior, direction) == TRUE {
-        return (*crate::asmdata::EventScript_WirelessBoxResults.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_WirelessBoxResults).link();
     }
     if MetatileBehavior_IsCableBoxResults2(metatileBehavior, direction) == TRUE {
-        return (*crate::asmdata::EventScript_CableBoxResults.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_CableBoxResults).link();
     }
     if MetatileBehavior_IsQuestionnaire(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_Questionnaire.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_Questionnaire).link();
     }
     if MetatileBehavior_IsTrainerHillTimer(metatileBehavior) == TRUE {
-        return (*crate::asmdata::EventScript_TrainerHillTimer.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_TrainerHillTimer).link();
     }
-    elevation = (*position).elevation;
-    if elevation as i32 == MapGridGetElevationAt((*position).x as i32, (*position).y as i32) as i32
+    elevation = crate::gl!(position.elevation);
+    if elevation as i32
+        == MapGridGetElevationAt(crate::gl!(position.x) as i32, crate::gl!(position.y) as i32)
+            as i32
     {
         if MetatileBehavior_IsSecretBasePC(metatileBehavior) == TRUE {
-            return (*crate::asmdata::SecretBase_EventScript_PC.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(SecretBase_EventScript_PC).link();
         }
         if MetatileBehavior_IsRecordMixingSecretBasePC(metatileBehavior) == TRUE {
-            return (*crate::asmdata::SecretBase_EventScript_RecordMixingPC
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            return crate::label!(SecretBase_EventScript_RecordMixingPC).link();
         }
         if MetatileBehavior_IsSecretBaseSandOrnament(metatileBehavior) == TRUE {
-            return (*crate::asmdata::SecretBase_EventScript_SandOrnament.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(SecretBase_EventScript_SandOrnament).link();
         }
         if MetatileBehavior_IsSecretBaseShieldOrToyTV(metatileBehavior) == TRUE {
-            return (*crate::asmdata::SecretBase_EventScript_ShieldOrToyTV.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(SecretBase_EventScript_ShieldOrToyTV).link();
         }
         if MetatileBehavior_IsSecretBaseDecorationBase(metatileBehavior) == TRUE {
             CheckInteractedWithFriendsFurnitureBottom();
-            return null_mut();
+            return crate::global::Link::NULL;
         }
         if MetatileBehavior_HoldsLargeDecoration(metatileBehavior) == TRUE {
             CheckInteractedWithFriendsFurnitureMiddle();
-            return null_mut();
+            return crate::global::Link::NULL;
         }
         if MetatileBehavior_HoldsSmallDecoration(metatileBehavior) == TRUE {
             CheckInteractedWithFriendsFurnitureTop();
-            return null_mut();
+            return crate::global::Link::NULL;
         }
     } else if MetatileBehavior_IsSecretBasePoster(metatileBehavior) == TRUE {
         CheckInteractedWithFriendsPosterDecor();
-        return null_mut();
+        return crate::global::Link::NULL;
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-unsafe fn GetInteractedWaterScript(
-    unused1: *mut MapPosition,
+fn GetInteractedWaterScript(
+    unused1: &crate::global::Global<MapPosition>,
     metatileBehavior: u8,
     direction: u8,
-) -> *mut u8 {
+) -> crate::global::Link<u8> {
     if FlagGet(FLAG_BADGE05_GET) == TRUE
         && PartyHasMonWithSurf() == TRUE
         && IsPlayerFacingSurfableFishableWater() == TRUE
     {
-        return (*crate::asmdata::EventScript_UseSurf.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+        return crate::label!(EventScript_UseSurf).link();
     }
     if MetatileBehavior_IsWaterfall(metatileBehavior) == TRUE {
         if FlagGet(FLAG_BADGE08_GET) == TRUE && IsPlayerSurfingNorth() == TRUE {
-            return (*crate::asmdata::EventScript_UseWaterfall.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_UseWaterfall).link();
         } else {
-            return (*crate::asmdata::EventScript_CannotUseWaterfall.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            return crate::label!(EventScript_CannotUseWaterfall).link();
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-unsafe fn TrySetupDiveDownScript() -> u32 {
+fn TrySetupDiveDownScript() -> u32 {
     if FlagGet(FLAG_BADGE07_GET) != 0 && TrySetDiveWarp() == 2 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::EventScript_UseDive.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(EventScript_UseDive));
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn TrySetupDiveEmergeScript() -> u32 {
+fn TrySetupDiveEmergeScript() -> u32 {
     if FlagGet(FLAG_BADGE07_GET) != 0
         && crate::gl!(gMapHeader.mapType) == MAP_TYPE_UNDERWATER
         && TrySetDiveWarp() == 1
     {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::EventScript_UseDiveUnderwater.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(EventScript_UseDiveUnderwater));
         return TRUE as u32;
     }
     FALSE as u32
 }
-unsafe fn TryStartStepBasedScript(
-    position: *mut MapPosition,
+fn TryStartStepBasedScript(
+    position: &crate::global::Global<MapPosition>,
     metatileBehavior: u16,
     direction: u16,
 ) -> u8 {
@@ -726,47 +686,42 @@ unsafe fn TryStartStepBasedScript(
     }
     FALSE
 }
-unsafe fn TryStartCoordEventScript(position: *mut MapPosition) -> u8 {
-    let script: *mut u8 = GetCoordEventScriptAtPosition(
-        crate::gl!(&raw gMapHeader),
-        (*position).x as u16 - MAP_OFFSET as u16,
-        (*position).y as u16 - MAP_OFFSET as u16,
-        (*position).elevation as u8,
+fn TryStartCoordEventScript(position: &crate::global::Global<MapPosition>) -> u8 {
+    let script: crate::global::Loan<'_, u8> = GetCoordEventScriptAtPosition(
+        crate::gl!(&gMapHeader),
+        crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.elevation) as u8,
     );
     if script.is_null() {
         return FALSE;
     }
-    ScriptContext_SetupScript(script);
+    ScriptContext_SetupScript(script.rom());
     TRUE
 }
-unsafe fn TryStartMiscWalkingScripts(metatileBehavior: u16) -> u8 {
+fn TryStartMiscWalkingScripts(metatileBehavior: u16) -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
     if MetatileBehavior_IsCrackedFloorHole(metatileBehavior as u8) != 0 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::EventScript_FallDownHole.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(EventScript_FallDownHole));
         return TRUE;
     } else if MetatileBehavior_IsBattlePyramidWarp(metatileBehavior as u8) != 0 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::BattlePyramid_WarpToNextFloor.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(BattlePyramid_WarpToNextFloor));
         return TRUE;
     } else if MetatileBehavior_IsSecretBaseGlitterMat(metatileBehavior as u8) == TRUE {
         DoSecretBaseGlitterMatSparkle();
         return FALSE;
     } else if MetatileBehavior_IsSecretBaseSoundMat(metatileBehavior as u8) == TRUE {
-        PlayerGetDestCoords(&raw mut x, &raw mut y);
+        PlayerGetDestCoords(
+            crate::global::Loan::of(&mut x),
+            crate::global::Loan::of(&mut y),
+        );
         PlaySecretBaseMusicNoteMatSound(MapGridGetMetatileIdAt(x as i32, y as i32) as i16);
         return FALSE;
     }
     FALSE
 }
-unsafe fn TryStartStepCountScript(metatileBehavior: u16) -> u8 {
+fn TryStartStepCountScript(metatileBehavior: u16) -> u8 {
     if InUnionRoom() == TRUE as u32 {
         return FALSE;
     }
@@ -777,81 +732,46 @@ unsafe fn TryStartStepCountScript(metatileBehavior: u16) -> u8 {
         && MetatileBehavior_IsForcedMovementTile(metatileBehavior as u8) == 0
     {
         if UpdatePoisonStepCounter() == TRUE {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::EventScript_FieldPoison.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(EventScript_FieldPoison));
             return TRUE;
         }
         if ShouldEggHatch() != 0 {
             IncrementGameStat(GAME_STAT_HATCHED_EGGS);
-            ScriptContext_SetupScript(
-                (*crate::asmdata::EventScript_EggHatch.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(EventScript_EggHatch));
             return TRUE;
         }
         if AbnormalWeatherHasExpired() == TRUE {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::AbnormalWeather_EventScript_EndEventAndCleanup_1
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(
+                AbnormalWeather_EventScript_EndEventAndCleanup_1
+            ));
             return TRUE;
         }
         if ShouldDoBrailleRegicePuzzle() == TRUE {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::IslandCave_EventScript_OpenRegiEntrance.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(IslandCave_EventScript_OpenRegiEntrance));
             return TRUE;
         }
         if ShouldDoWallyCall() == TRUE as u32 {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::MauvilleCity_EventScript_RegisterWallyCall
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(MauvilleCity_EventScript_RegisterWallyCall));
             return TRUE;
         }
         if ShouldDoScottFortreeCall() == TRUE as u32 {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::Route119_EventScript_ScottWonAtFortreeGymCall
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(Route119_EventScript_ScottWonAtFortreeGymCall));
             return TRUE;
         }
         if ShouldDoScottBattleFrontierCall() == TRUE as u32 {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::LittlerootTown_ProfessorBirchsLab_EventScript_ScottAboardSSTidalCall.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(
+                LittlerootTown_ProfessorBirchsLab_EventScript_ScottAboardSSTidalCall
+            ));
             return TRUE;
         }
         if ShouldDoRoxanneCall() == TRUE as u32 {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::RustboroCity_Gym_EventScript_RegisterRoxanne
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(RustboroCity_Gym_EventScript_RegisterRoxanne));
             return TRUE;
         }
         if ShouldDoRivalRayquazaCall() == TRUE as u32 {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall
-                    .cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(
+                MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall
+            ));
             return TRUE;
         }
     }
@@ -859,11 +779,7 @@ unsafe fn TryStartStepCountScript(metatileBehavior: u16) -> u8 {
         return TRUE;
     }
     if CountSSTidalStep(1) == 1 {
-        ScriptContext_SetupScript(
-            (*crate::asmdata::SSTidalCorridor_EventScript_ReachedStepCount.cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        ScriptContext_SetupScript(crate::label!(SSTidalCorridor_EventScript_ReachedStepCount));
         return TRUE;
     }
     if TryStartMatchCall() != 0 {
@@ -871,26 +787,27 @@ unsafe fn TryStartStepCountScript(metatileBehavior: u16) -> u8 {
     }
     FALSE
 }
-unsafe fn ClearFriendshipStepCounter() {
+fn ClearFriendshipStepCounter() {
     VarSet(VAR_FRIENDSHIP_STEP_COUNTER, 0);
 }
-unsafe fn UpdateFriendshipStepCounter() {
-    let ptr: *mut u16 = GetVarPointer(VAR_FRIENDSHIP_STEP_COUNTER);
+fn UpdateFriendshipStepCounter() {
+    let mut ptr: crate::global::Loan<'_, u16> = GetVarPointer(VAR_FRIENDSHIP_STEP_COUNTER);
     *ptr += 1;
     *ptr = (*ptr as i32 % 128) as u16;
     if *ptr == 0 {
-        let mut mon: *mut Pokemon = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        let mut mon: crate::global::Loan<'_, Pokemon> =
+            crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
         for i in 0..PARTY_SIZE {
-            AdjustFriendship(mon, FRIENDSHIP_EVENT_WALKING);
+            AdjustFriendship(mon.r(), FRIENDSHIP_EVENT_WALKING);
             mon = mon.at(1);
         }
     }
 }
-pub unsafe fn ClearPoisonStepCounter() {
+pub fn ClearPoisonStepCounter() {
     VarSet(VAR_POISON_STEP_COUNTER, 0);
 }
-unsafe fn UpdatePoisonStepCounter() -> u8 {
-    let mut ptr: *mut u16 = null_mut();
+fn UpdatePoisonStepCounter() -> u8 {
+    let mut ptr: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     if crate::gl!(gMapHeader.mapType) != MAP_TYPE_SECRET_BASE {
         ptr = GetVarPointer(VAR_POISON_STEP_COUNTER);
         *ptr += 1;
@@ -915,7 +832,7 @@ unsafe fn UpdatePoisonStepCounter() -> u8 {
 pub fn RestartWildEncounterImmunitySteps() {
     sWildEncounterImmunitySteps.set(0);
 }
-unsafe fn CheckStandardWildEncounter(metatileBehavior: u16) -> u8 {
+fn CheckStandardWildEncounter(metatileBehavior: u16) -> u8 {
     if sWildEncounterImmunitySteps.get() < 4 {
         sWildEncounterImmunitySteps.set(sWildEncounterImmunitySteps.get() + 1);
         sPrevMetatileBehavior.set(metatileBehavior);
@@ -929,23 +846,30 @@ unsafe fn CheckStandardWildEncounter(metatileBehavior: u16) -> u8 {
     sPrevMetatileBehavior.set(metatileBehavior);
     FALSE
 }
-unsafe fn TryArrowWarp(position: *mut MapPosition, metatileBehavior: u16, direction: u8) -> u8 {
-    let warpEventId: i8 = GetWarpEventAtMapPosition(crate::gl!(&raw gMapHeader), position);
+fn TryArrowWarp(
+    position: &crate::global::Global<MapPosition>,
+    metatileBehavior: u16,
+    direction: u8,
+) -> u8 {
+    let warpEventId: i8 = GetWarpEventAtMapPosition(crate::gl!(&gMapHeader), position);
     if IsArrowWarpMetatileBehavior(metatileBehavior, direction) == TRUE
         && warpEventId != WARP_ID_NONE
     {
         StoreInitialPlayerAvatarState();
-        SetupWarp(crate::gl!(&raw gMapHeader), warpEventId, position);
+        SetupWarp(crate::gl!(&gMapHeader), warpEventId, position);
         DoWarp();
         return TRUE;
     }
     FALSE
 }
-unsafe fn TryStartWarpEventScript(position: *mut MapPosition, metatileBehavior: u16) -> u8 {
-    let warpEventId: i8 = GetWarpEventAtMapPosition(crate::gl!(&raw gMapHeader), position);
+fn TryStartWarpEventScript(
+    position: &crate::global::Global<MapPosition>,
+    metatileBehavior: u16,
+) -> u8 {
+    let warpEventId: i8 = GetWarpEventAtMapPosition(crate::gl!(&gMapHeader), position);
     if warpEventId != WARP_ID_NONE && IsWarpMetatileBehavior(metatileBehavior) == TRUE {
         StoreInitialPlayerAvatarState();
-        SetupWarp(crate::gl!(&raw gMapHeader), warpEventId, position);
+        SetupWarp(crate::gl!(&gMapHeader), warpEventId, position);
         if MetatileBehavior_IsEscalator(metatileBehavior as u8) == TRUE {
             DoEscalatorWarp(metatileBehavior as u8);
             return TRUE;
@@ -967,11 +891,7 @@ unsafe fn TryStartWarpEventScript(position: *mut MapPosition, metatileBehavior: 
             return TRUE;
         }
         if MetatileBehavior_IsMtPyreHole(metatileBehavior as u8) == TRUE {
-            ScriptContext_SetupScript(
-                (*crate::asmdata::EventScript_FallDownHoleMtPyre.cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            ScriptContext_SetupScript(crate::label!(EventScript_FallDownHoleMtPyre));
             return TRUE;
         }
         if MetatileBehavior_IsMossdeepGymWarp(metatileBehavior as u8) == TRUE {
@@ -999,7 +919,7 @@ fn IsWarpMetatileBehavior(metatileBehavior: u16) -> u8 {
     }
     TRUE
 }
-unsafe fn IsArrowWarpMetatileBehavior(metatileBehavior: u16, direction: u8) -> u8 {
+fn IsArrowWarpMetatileBehavior(metatileBehavior: u16, direction: u8) -> u8 {
     match direction {
         DIR_NORTH => {
             return MetatileBehavior_IsNorthArrowWarp(metatileBehavior as u8);
@@ -1017,67 +937,94 @@ unsafe fn IsArrowWarpMetatileBehavior(metatileBehavior: u16, direction: u8) -> u
     }
     FALSE
 }
-unsafe fn GetWarpEventAtMapPosition(mapHeader: *mut MapHeader, position: *mut MapPosition) -> i8 {
+fn GetWarpEventAtMapPosition(
+    mapHeader: &crate::global::Global<MapHeader>,
+    position: &crate::global::Global<MapPosition>,
+) -> i8 {
     GetWarpEventAtPosition(
         mapHeader,
-        (*position).x as u16 - MAP_OFFSET as u16,
-        (*position).y as u16 - MAP_OFFSET as u16,
-        (*position).elevation as u8,
+        crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.elevation) as u8,
     )
 }
-unsafe fn SetupWarp(unused: *mut MapHeader, warpEventId: i8, position: *mut MapPosition) {
-    let mut warpEvent: *mut WarpEvent = null_mut();
+fn SetupWarp(
+    unused: &crate::global::Global<MapHeader>,
+    warpEventId: i8,
+    position: &crate::global::Global<MapPosition>,
+) {
+    let mut warpEvent: &crate::global::Global<WarpEvent> = crate::global::nothing();
     let trainerHillMapId: u8 = GetCurrentTrainerHillMapId();
     if trainerHillMapId != 0 {
         if trainerHillMapId == GetNumFloorsInTrainerHillChallenge() {
             if warpEventId == 0 {
-                warpEvent = (*crate::gl!(gMapHeader.events)).warps;
+                warpEvent = crate::gl!((crate::gl!(gMapHeader.events).r()).warps).r();
             } else {
-                warpEvent = SetWarpDestinationTrainerHill4F();
+                warpEvent = SetWarpDestinationTrainerHill4F().r();
             }
         } else if trainerHillMapId == TRAINER_HILL_ROOF {
-            warpEvent = SetWarpDestinationTrainerHillFinalFloor(warpEventId as u8);
+            warpEvent = (SetWarpDestinationTrainerHillFinalFloor(warpEventId as u8)).r();
         } else {
-            warpEvent = (*crate::gl!(gMapHeader.events)).warps.at(warpEventId);
+            warpEvent = crate::gl!((crate::gl!(gMapHeader.events).r()).warps)
+                .at(warpEventId)
+                .r();
         }
     } else {
-        warpEvent = (*crate::gl!(gMapHeader.events)).warps.at(warpEventId);
+        warpEvent = crate::gl!((crate::gl!(gMapHeader.events).r()).warps)
+            .at(warpEventId)
+            .r();
     }
-    if (*warpEvent).mapNum == 127 {
-        SetWarpDestinationToDynamicWarp((*warpEvent).warpId);
+    if crate::gl!(warpEvent.mapNum) == 127 {
+        SetWarpDestinationToDynamicWarp(crate::gl!(warpEvent.warpId));
     } else {
         SetWarpDestinationToMapWarp(
-            (*warpEvent).mapGroup as i8,
-            (*warpEvent).mapNum as i8,
-            (*warpEvent).warpId as i8,
+            crate::gl!(warpEvent.mapGroup) as i8,
+            crate::gl!(warpEvent.mapNum) as i8,
+            crate::gl!(warpEvent.warpId) as i8,
         );
-        UpdateEscapeWarp((*position).x, (*position).y);
-        let mapHeader: *mut MapHeader = Overworld_GetMapHeaderByGroupAndId(
-            (*warpEvent).mapGroup as u16,
-            (*warpEvent).mapNum as u16,
-        );
-        if (*(*(*mapHeader).events).warps.at((*warpEvent).warpId)).mapNum == 127 {
+        UpdateEscapeWarp(crate::gl!(position.x), crate::gl!(position.y));
+        let mapHeader: &crate::global::Global<MapHeader> = (Overworld_GetMapHeaderByGroupAndId(
+            crate::gl!(warpEvent.mapGroup) as u16,
+            crate::gl!(warpEvent.mapNum) as u16,
+        ))
+        .r();
+        if crate::gl!(
+            (crate::gl!((crate::gl!(mapHeader.events).r()).warps)
+                .at(crate::gl!(warpEvent.warpId))
+                .r())
+            .mapNum
+        ) == 127
+        {
             SetDynamicWarp(
-                (*(*(*mapHeader).events).warps.at(warpEventId)).warpId as i32,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-                (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+                crate::gl!(
+                    (crate::gl!((crate::gl!(mapHeader.events).r()).warps)
+                        .at(warpEventId)
+                        .r())
+                    .warpId
+                ) as i32,
+                crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+                crate::gl!((crate::save_blocks::save1()).location.mapNum),
                 warpEventId,
             );
         }
     }
 }
-unsafe fn TryDoorWarp(position: *mut MapPosition, metatileBehavior: u16, direction: u8) -> u8 {
+fn TryDoorWarp(
+    position: &crate::global::Global<MapPosition>,
+    metatileBehavior: u16,
+    direction: u8,
+) -> u8 {
     let mut warpEventId: i8 = 0;
     if direction == DIR_NORTH {
         if MetatileBehavior_IsOpenSecretBaseDoor(metatileBehavior as u8) == TRUE {
-            WarpIntoSecretBase(position, crate::gl!(gMapHeader.events));
+            WarpIntoSecretBase(position, crate::gl!(gMapHeader.events).r());
             return TRUE;
         }
         if MetatileBehavior_IsWarpDoor(metatileBehavior as u8) == TRUE {
-            warpEventId = GetWarpEventAtMapPosition(crate::gl!(&raw gMapHeader), position);
+            warpEventId = GetWarpEventAtMapPosition(crate::gl!(&gMapHeader), position);
             if warpEventId != WARP_ID_NONE && IsWarpMetatileBehavior(metatileBehavior) == TRUE {
                 StoreInitialPlayerAvatarState();
-                SetupWarp(crate::gl!(&raw gMapHeader), warpEventId, position);
+                SetupWarp(crate::gl!(&gMapHeader), warpEventId, position);
                 DoDoorWarp();
                 return TRUE;
             }
@@ -1085,9 +1032,15 @@ unsafe fn TryDoorWarp(position: *mut MapPosition, metatileBehavior: u16, directi
     }
     FALSE
 }
-unsafe fn GetWarpEventAtPosition(mapHeader: *mut MapHeader, x: u16, y: u16, elevation: u8) -> i8 {
-    let mut warpEvent: *mut WarpEvent = (*(*mapHeader).events).warps;
-    let warpCount: u8 = (*(*mapHeader).events).warpCount;
+fn GetWarpEventAtPosition(
+    mapHeader: &crate::global::Global<MapHeader>,
+    x: u16,
+    y: u16,
+    elevation: u8,
+) -> i8 {
+    let mut warpEvent: crate::global::Loan<'_, WarpEvent> =
+        crate::gl!((crate::gl!(mapHeader.events).r()).warps);
+    let warpCount: u8 = crate::gl!((crate::gl!(mapHeader.events).r()).warpCount);
     let mut i: i32 = 0;
     while i < warpCount as i32 {
         if (*warpEvent).x as u16 == x
@@ -1102,60 +1055,66 @@ unsafe fn GetWarpEventAtPosition(mapHeader: *mut MapHeader, x: u16, y: u16, elev
     }
     WARP_ID_NONE
 }
-unsafe fn TryRunCoordEventScript(coordEvent: *mut CoordEvent) -> *mut u8 {
+fn TryRunCoordEventScript(
+    coordEvent: crate::global::Loan<'_, CoordEvent>,
+) -> crate::global::Link<u8> {
     if !coordEvent.is_null() {
         if (*coordEvent).script.is_null() {
             DoCoordEventWeather((*coordEvent).trigger as u8);
-            return null_mut();
+            return crate::global::Link::NULL;
         }
         if (*coordEvent).trigger == TRIGGER_RUN_IMMEDIATELY {
-            RunScriptImmediately((*coordEvent).script);
-            return null_mut();
+            RunScriptImmediately(((*coordEvent).script).rom());
+            return crate::global::Link::NULL;
         }
         if VarGet((*coordEvent).trigger) == (*coordEvent).index as u8 as u16 {
             return (*coordEvent).script;
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-unsafe fn GetCoordEventScriptAtPosition(
-    mapHeader: *mut MapHeader,
+fn GetCoordEventScriptAtPosition(
+    mapHeader: &crate::global::Global<MapHeader>,
     x: u16,
     y: u16,
     elevation: u8,
-) -> *mut u8 {
-    let coordEvents: *mut CoordEvent = (*(*mapHeader).events).coordEvents;
-    let coordEventCount: u8 = (*(*mapHeader).events).coordEventCount;
+) -> crate::global::Link<u8> {
+    let coordEvents: crate::global::Loan<'_, CoordEvent> =
+        crate::gl!((crate::gl!(mapHeader.events).r()).coordEvents);
+    let coordEventCount: u8 = crate::gl!((crate::gl!(mapHeader.events).r()).coordEventCount);
     for i in 0..(coordEventCount as i32) {
         if (*coordEvents.at(i)).x as u16 == x
             && (*coordEvents.at(i)).y as u16 == y
             && ((*coordEvents.at(i)).elevation == elevation
                 || (*coordEvents.at(i)).elevation == ELEVATION_TRANSITION)
         {
-            let script: *mut u8 = TryRunCoordEventScript(coordEvents.at(i));
+            let script: crate::global::Loan<'_, u8> = TryRunCoordEventScript(coordEvents.at(i));
             if !script.is_null() {
                 return script;
             }
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn GetCoordEventScriptAtMapPosition(position: *mut MapPosition) -> *mut u8 {
+pub fn GetCoordEventScriptAtMapPosition(
+    position: &crate::global::Global<MapPosition>,
+) -> crate::global::Link<u8> {
     GetCoordEventScriptAtPosition(
-        crate::gl!(&raw gMapHeader),
-        (*position).x as u16 - MAP_OFFSET as u16,
-        (*position).y as u16 - MAP_OFFSET as u16,
-        (*position).elevation as u8,
+        crate::gl!(&gMapHeader),
+        crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
+        crate::gl!(position.elevation) as u8,
     )
 }
-unsafe fn GetBackgroundEventAtPosition(
-    mapHeader: *mut MapHeader,
+fn GetBackgroundEventAtPosition(
+    mapHeader: &crate::global::Global<MapHeader>,
     x: u16,
     y: u16,
     elevation: u8,
-) -> *mut BgEvent {
-    let bgEvents: *mut BgEvent = (*(*mapHeader).events).bgEvents;
-    let bgEventCount: u8 = (*(*mapHeader).events).bgEventCount;
+) -> crate::global::Link<BgEvent> {
+    let bgEvents: crate::global::Loan<'_, BgEvent> =
+        crate::gl!((crate::gl!(mapHeader.events).r()).bgEvents);
+    let bgEventCount: u8 = crate::gl!((crate::gl!(mapHeader.events).r()).bgEventCount);
     for i in 0..bgEventCount {
         if (*bgEvents.at(i)).x == x
             && (*bgEvents.at(i)).y == y
@@ -1165,15 +1124,15 @@ unsafe fn GetBackgroundEventAtPosition(
             return bgEvents.at(i);
         }
     }
-    null_mut()
+    crate::global::Link::NULL
 }
-pub unsafe fn TryDoDiveWarp(position: *mut MapPosition, metatileBehavior: u16) -> u8 {
+pub fn TryDoDiveWarp(position: &crate::global::Global<MapPosition>, metatileBehavior: u16) -> u8 {
     if crate::gl!(gMapHeader.mapType) == MAP_TYPE_UNDERWATER
         && MetatileBehavior_IsUnableToEmerge(metatileBehavior as u8) == 0
     {
         if SetDiveWarpEmerge(
-            (*position).x as u16 - MAP_OFFSET as u16,
-            (*position).y as u16 - MAP_OFFSET as u16,
+            crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+            crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
         ) != 0
         {
             StoreInitialPlayerAvatarState();
@@ -1183,8 +1142,8 @@ pub unsafe fn TryDoDiveWarp(position: *mut MapPosition, metatileBehavior: u16) -
         }
     } else if MetatileBehavior_IsDiveable(metatileBehavior as u8) == TRUE
         && SetDiveWarpDive(
-            (*position).x as u16 - MAP_OFFSET as u16,
-            (*position).y as u16 - MAP_OFFSET as u16,
+            crate::gl!(position.x) as u16 - MAP_OFFSET as u16,
+            crate::gl!(position.y) as u16 - MAP_OFFSET as u16,
         ) != 0
     {
         StoreInitialPlayerAvatarState();
@@ -1194,10 +1153,13 @@ pub unsafe fn TryDoDiveWarp(position: *mut MapPosition, metatileBehavior: u16) -
     }
     FALSE
 }
-pub unsafe fn TrySetDiveWarp() -> u8 {
+pub fn TrySetDiveWarp() -> u8 {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let metatileBehavior: u8 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8;
     if crate::gl!(gMapHeader.mapType) == MAP_TYPE_UNDERWATER
         && MetatileBehavior_IsUnableToEmerge(metatileBehavior) == 0
@@ -1212,26 +1174,29 @@ pub unsafe fn TrySetDiveWarp() -> u8 {
     }
     0
 }
-pub unsafe fn GetObjectEventScriptPointerPlayerFacing() -> *mut u8 {
+pub fn GetObjectEventScriptPointerPlayerFacing() -> crate::global::Link<u8> {
     let mut position: MapPosition = zeroed();
     let direction: u8 = GetPlayerMovementDirection();
-    GetInFrontOfPlayerPosition(&raw mut position);
+    GetInFrontOfPlayerPosition(crate::global::lend(&mut position));
     GetInteractedObjectEventScript(
-        &raw mut position,
+        {
+            /* SAFETY: a local, which `GetInteractedObjectEventScript` doesn't keep. */
+            crate::global::cell(&raw mut position)
+        },
         MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32) as u8,
         direction,
     )
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetCableClubWarp() -> i32 {
+pub fn SetCableClubWarp() -> i32 {
     let mut position: MapPosition = zeroed();
     GetPlayerMovementDirection();
-    GetPlayerPosition(&raw mut position);
+    GetPlayerPosition(crate::global::lend(&mut position));
     MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32);
     SetupWarp(
-        crate::gl!(&raw gMapHeader),
-        GetWarpEventAtMapPosition(crate::gl!(&raw gMapHeader), &raw mut position),
-        &raw mut position,
+        crate::gl!(&gMapHeader),
+        GetWarpEventAtMapPosition(crate::gl!(&gMapHeader), crate::global::lend(&mut position)),
+        crate::global::lend(&mut position),
     );
     0
 }

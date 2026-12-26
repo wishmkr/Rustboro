@@ -15,6 +15,7 @@
 // The safe API is ahead of its callers: most still use the C names.
 #![allow(dead_code)]
 
+use crate::battle_pyramid::CurrentBattlePyramidLocation;
 use crate::battle_pyramid_bag::gPyramidBagMenuState;
 use crate::c::{CArray, Table};
 use crate::consts::{
@@ -23,7 +24,9 @@ use crate::consts::{
 };
 use crate::event_data::{flag_get, var_get, var_set};
 use crate::ffi::gSpecialVar_Result;
+use crate::item_menu::GetItemListPosition;
 use crate::save_blocks::{save_block1, save_block2};
+use crate::secret_base::CurMapIsSecretBase;
 use crate::types::{BagPocket, Berry, Item, ItemSlot};
 
 pub const ITEM_NONE: u16 = 0;
@@ -65,37 +68,25 @@ static ITEMS: Table<CArray<Item, { ITEMS_COUNT as usize }>> =
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static mut gBagPockets: CArray<BagPocket, POCKETS_COUNT> = CArray(
     [BagPocket {
-        itemSlots: core::ptr::null_mut(),
+        itemSlots: crate::global::Link::NULL,
         capacity: 0,
     }; POCKETS_COUNT],
 );
 
 /// `ApplyNewEncryptionKeyToHword` with this module's view of its types.
 #[inline]
-unsafe fn ApplyNewEncryptionKeyToHword(a0: *mut u16, a1: u32) {
-    unsafe {
+fn ApplyNewEncryptionKeyToHword(a0: crate::global::Loan<'_, u16>, a1: u32) {
+    {
         crate::load_save::ApplyNewEncryptionKeyToHword(a0 as _, a1);
     }
 }
-/// `CurMapIsSecretBase` with this module's view of its types.
-#[inline]
-unsafe fn CurMapIsSecretBase() -> u8 {
-    unsafe { crate::secret_base::CurMapIsSecretBase() }
-}
-/// `CurrentBattlePyramidLocation` with this module's view of its types.
-#[inline]
-unsafe fn CurrentBattlePyramidLocation() -> u8 {
-    unsafe { crate::battle_pyramid::CurrentBattlePyramidLocation() }
-}
-/// `GetItemListPosition` with this module's view of its types.
-#[inline]
-unsafe fn GetItemListPosition(a0: u8) -> u8 {
-    crate::item_menu::GetItemListPosition(a0)
-}
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *const u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1 as _).cast()
 }
 
 // --------------------------------------------------------------- item table
@@ -385,10 +376,16 @@ pub fn move_item_slot(slots: &mut [ItemSlot], from: usize, to: usize) {
 /// # Safety
 /// `gBagPockets` must be set up ([`set_bag_items_pointers`]) and the pocket
 /// not in use elsewhere while the result lives.
-unsafe fn bag_pocket<'a>(index: usize) -> Pocket<'a> {
-    unsafe {
-        let pocket = gBagPockets[index];
-        let slots = core::slice::from_raw_parts_mut(pocket.itemSlots, usize::from(pocket.capacity));
+fn bag_pocket<'a>(index: usize) -> Pocket<'a> {
+    {
+        let pocket = unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            gBagPockets[index]
+        };
+        let slots = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::slice::from_raw_parts_mut(pocket.itemSlots.ptr(), usize::from(pocket.capacity))
+        };
         Pocket::new(index, slots, save_block2().encryptionKey)
     }
 }
@@ -398,23 +395,26 @@ pub fn set_bag_items_pointers() {
     // SAFETY: the save blocks are set up at boot; gBagPockets is only
     // pointed at them here.
     unsafe {
-        let save = save_block1();
-        let pockets: [(*mut ItemSlot, usize); POCKETS_COUNT] = [
+        let mut save = save_block1();
+        let pockets: [(crate::global::Link<ItemSlot>, usize); POCKETS_COUNT] = [
             (
-                save.bagPocket_Items.as_mut_ptr(),
+                crate::global::Link::new(save.bagPocket_Items.as_mut_ptr()),
                 save.bagPocket_Items.len(),
             ),
             (
-                save.bagPocket_PokeBalls.as_mut_ptr(),
+                crate::global::Link::new(save.bagPocket_PokeBalls.as_mut_ptr()),
                 save.bagPocket_PokeBalls.len(),
             ),
-            (save.bagPocket_TMHM.as_mut_ptr(), save.bagPocket_TMHM.len()),
             (
-                save.bagPocket_Berries.as_mut_ptr(),
+                crate::global::Link::new(save.bagPocket_TMHM.as_mut_ptr()),
+                save.bagPocket_TMHM.len(),
+            ),
+            (
+                crate::global::Link::new(save.bagPocket_Berries.as_mut_ptr()),
                 save.bagPocket_Berries.len(),
             ),
             (
-                save.bagPocket_KeyItems.as_mut_ptr(),
+                crate::global::Link::new(save.bagPocket_KeyItems.as_mut_ptr()),
                 save.bagPocket_KeyItems.len(),
             ),
         ];
@@ -430,7 +430,7 @@ pub fn set_bag_items_pointers() {
 /// Whether the bag in use is the Battle Pyramid's.
 fn in_pyramid_bag() -> bool {
     // SAFETY: plain C function with no preconditions.
-    let location = unsafe { CurrentBattlePyramidLocation() };
+    let location = { CurrentBattlePyramidLocation() };
     location != PYRAMID_LOCATION_NONE || flag_get(FLAG_STORING_ITEMS_IN_PYRAMID_BAG)
 }
 
@@ -450,7 +450,7 @@ pub fn bag_has_item(item: u16, count: u16) -> bool {
         return pyramid_bag_has_item(item, count);
     }
     // SAFETY: gBagPockets is set up with the save; the borrow ends here.
-    unsafe { bag_pocket(index) }.has_item(item, count)
+    { bag_pocket(index) }.has_item(item, count)
 }
 
 pub fn bag_has_space(item: u16, count: u16) -> bool {
@@ -461,7 +461,7 @@ pub fn bag_has_space(item: u16, count: u16) -> bool {
         return pyramid_bag_has_space(item, count);
     }
     // SAFETY: as in bag_has_item.
-    unsafe { bag_pocket(index) }.has_space(item, count)
+    { bag_pocket(index) }.has_space(item, count)
 }
 
 pub fn add_bag_item(item: u16, count: u16) -> bool {
@@ -472,7 +472,7 @@ pub fn add_bag_item(item: u16, count: u16) -> bool {
         return add_pyramid_bag_item(item, count);
     }
     // SAFETY: as in bag_has_item.
-    unsafe { bag_pocket(index) }.add(item, count)
+    { bag_pocket(index) }.add(item, count)
 }
 
 pub fn remove_bag_item(item: u16, count: u16) -> bool {
@@ -486,53 +486,55 @@ pub fn remove_bag_item(item: u16, count: u16) -> bool {
         return remove_pyramid_bag_item(item, count);
     }
     // SAFETY: as in bag_has_item.
-    let mut pocket = unsafe { bag_pocket(index) };
+    let mut pocket = { bag_pocket(index) };
     if pocket.count(item) < count {
         return false;
     }
     // SAFETY: plain C functions.
-    if unsafe { CurMapIsSecretBase() } != 0 {
+    if { CurMapIsSecretBase() } != 0 {
         var_set(
             VAR_SECRET_BASE_LOW_TV_FLAGS,
             var_get(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_BAG,
         );
         var_set(VAR_SECRET_BASE_LAST_ITEM_USED, item);
     }
-    let first = usize::from(unsafe { GetItemListPosition(index as u8) });
+    let first = usize::from(GetItemListPosition(index as u8));
     pocket.remove(item, count, first)
 }
 
 /// Whether bag pocket `index` is empty (true for an invalid index).
 pub fn bag_pocket_is_empty(index: usize) -> bool {
     // SAFETY: as in bag_has_item.
-    index >= POCKETS_COUNT || unsafe { bag_pocket(index) }.is_empty()
+    index >= POCKETS_COUNT || { bag_pocket(index) }.is_empty()
 }
 
 /// Whether the player has any berry. Also sets `VAR_RESULT`.
 pub fn has_at_least_one_berry() -> bool {
     let found = (FIRST_BERRY_INDEX..ITEM_BRIGHT_POWDER).any(|item| bag_has_item(item, 1));
     // SAFETY: a plain global.
-    unsafe { gSpecialVar_Result = found.into() };
+    {
+        gSpecialVar_Result.set(found.into())
+    };
     found
 }
 
 /// Total quantity of `item` in its bag pocket (0 if it has none).
 pub fn count_in_bag(item: u16) -> u16 {
     // SAFETY: as in bag_has_item.
-    pocket_index(item).map_or(0, |index| unsafe { bag_pocket(index) }.count(item))
+    pocket_index(item).map_or(0, |index| { bag_pocket(index) }.count(item))
 }
 
 pub fn clear_bag() {
     for index in 0..POCKETS_COUNT {
         // SAFETY: as in bag_has_item.
-        unsafe { bag_pocket(index) }.clear();
+        { bag_pocket(index) }.clear();
     }
 }
 
 /// Swaps the registered bike between the Mach Bike and the Acro Bike.
 pub fn swap_registered_bike() {
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    let save = unsafe { save_block1() };
+    let mut save = { save_block1() };
     save.registeredItem = match save.registeredItem {
         ITEM_MACH_BIKE => ITEM_ACRO_BIKE,
         ITEM_ACRO_BIKE => ITEM_MACH_BIKE,
@@ -545,7 +547,7 @@ pub fn swap_registered_bike() {
 /// The PC's items (quantities are not encrypted).
 fn pc_items() -> &'static mut CArray<ItemSlot, PC_ITEMS_COUNT> {
     // SAFETY: the save blocks are set up at boot; callers keep the borrow short.
-    &mut unsafe { save_block1() }.pcItems
+    unsafe { &mut (*save_block1().ptr()).pcItems }
 }
 
 pub fn count_used_pc_item_slots() -> u8 {
@@ -621,7 +623,7 @@ fn pyramid_bag() -> (
     &'static mut CArray<u8, PYRAMID_BAG_ITEMS_COUNT>,
 ) {
     // SAFETY: the save blocks are set up at boot; callers keep the borrows short.
-    let frontier = &mut unsafe { save_block2() }.frontier;
+    let frontier = unsafe { &mut (*save_block2().ptr()).frontier };
     let mode = usize::from(frontier.lvlMode());
     let bag = &mut frontier.pyramidBag;
     (&mut bag.itemId[mode], &mut bag.quantity[mode])
@@ -708,9 +710,8 @@ pub fn add_pyramid_bag_item(item: u16, mut count: u16) -> bool {
 
 pub fn remove_pyramid_bag_item(item: u16, mut count: u16) -> bool {
     // SAFETY: a plain global of the pyramid bag menu.
-    let cursor = unsafe {
-        (*gPyramidBagMenuState.as_ptr())
-            .cursorPosition
+    let cursor = {
+        crate::gl!(gPyramidBagMenuState.cursorPosition)
             .wrapping_add(crate::gl!(gPyramidBagMenuState.scrollPosition))
     };
     let (items, quantities) = pyramid_bag();
@@ -753,14 +754,17 @@ pub fn remove_pyramid_bag_item(item: u16, mut count: u16) -> bool {
 // ------------------------------------------------------------------ C names
 
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToBagItems(new_key: u32) {
+pub fn ApplyNewEncryptionKeyToBagItems(new_key: u32) {
     for index in 0..POCKETS_COUNT {
         // SAFETY: gBagPockets points into the save.
-        unsafe {
-            let pocket = gBagPockets[index];
+        {
+            let pocket = unsafe {
+                /* SAFETY: the game is the only user, as in C. */
+                gBagPockets[index]
+            };
             for slot in 0..usize::from(pocket.capacity) {
                 ApplyNewEncryptionKeyToHword(
-                    &raw mut (*pocket.itemSlots.add(slot)).quantity,
+                    crate::global::Loan::to(crate::gl!(&(pocket.itemSlots.add(slot).r()).quantity)),
                     new_key,
                 );
             }
@@ -769,8 +773,10 @@ pub unsafe fn ApplyNewEncryptionKeyToBagItems(new_key: u32) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ApplyNewEncryptionKeyToBagItems_(new_key: u32) {
-    unsafe { ApplyNewEncryptionKeyToBagItems(new_key) };
+pub fn ApplyNewEncryptionKeyToBagItems_(new_key: u32) {
+    {
+        ApplyNewEncryptionKeyToBagItems(new_key)
+    };
 }
 
 #[unsafe(no_mangle)]
@@ -779,47 +785,61 @@ pub fn SetBagItemsPointers() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyItemName(item: u16, dst: *mut u8) {
-    unsafe { StringCopy(dst, item_info(item).name.as_ptr()) };
+pub fn CopyItemName(item: u16, dst: crate::global::Loan<'_, u8>) {
+    {
+        StringCopy(dst, crate::global::Rom::of(&item_info(item).name).cast())
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyItemNameHandlePlural(item: u16, dst: *mut u8, quantity: u32) {
-    unsafe {
+pub fn CopyItemNameHandlePlural(item: u16, dst: crate::global::Loan<'_, u8>, quantity: u32) {
+    {
         if item == ITEM_POKE_BALL {
             if quantity < 2 {
-                StringCopy(dst, item_info(ITEM_POKE_BALL).name.as_ptr());
+                StringCopy(
+                    dst,
+                    crate::global::Rom::of(&item_info(ITEM_POKE_BALL).name).cast(),
+                );
             } else {
                 StringCopy(
                     dst,
-                    &raw const (*(&raw const crate::data::strings::gText_PokeBalls).cast::<u8>()),
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_PokeBalls,
+                    )),
                 );
             }
         } else if (FIRST_BERRY_INDEX..=LAST_BERRY_INDEX).contains(&item) {
             GetBerryCountString(
                 dst,
-                (&*(&raw const crate::data::berry::gBerries).cast::<CArray<Berry, 0>>())
-                    [item - FIRST_BERRY_INDEX]
-                    .name
-                    .as_ptr(),
+                crate::global::Rom::first(
+                    &crate::c::view::<CArray<Berry, 0>, _>(&crate::data::berry::gBerries)
+                        [item - FIRST_BERRY_INDEX]
+                        .name,
+                ),
                 quantity,
             );
         } else {
-            StringCopy(dst, item_info(item).name.as_ptr());
+            StringCopy(dst, crate::global::Rom::of(&item_info(item).name).cast());
         }
     }
 }
 
 /// "`berry_name` BERRY" or "... BERRIES".
 #[unsafe(no_mangle)]
-pub unsafe fn GetBerryCountString(dst: *mut u8, berry_name: *const u8, quantity: u32) {
-    let berries: *const u8 = if quantity < 2 {
-        &raw const (*(&raw const crate::data::strings::gText_Berry).cast::<u8>())
+pub fn GetBerryCountString(
+    dst: crate::global::Loan<'_, u8>,
+    berry_name: crate::global::View<'_, u8>,
+    quantity: u32,
+) {
+    let berries: crate::global::View<'_, u8> = if quantity < 2 {
+        crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Berry))
     } else {
-        &raw const (*(&raw const crate::data::strings::gText_Berries).cast::<u8>())
+        crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Berries,
+        ))
     };
-    unsafe {
-        let end = StringCopy(dst, berry_name);
+    {
+        let mut end = StringCopy(dst, berry_name);
         *end = CHAR_SPACE;
         StringCopy(end.add(1), berries);
     }
@@ -827,9 +847,9 @@ pub unsafe fn GetBerryCountString(dst: *mut u8, berry_name: *const u8, quantity:
 
 /// (C doesn't check the pocket number: 0 reads before `gBagPockets`.)
 #[unsafe(no_mangle)]
-pub unsafe fn IsBagPocketNonEmpty(pocket_number: u8) -> u8 {
+pub fn IsBagPocketNonEmpty(pocket_number: u8) -> u8 {
     let index = usize::from(pocket_number).wrapping_sub(1);
-    (!unsafe { bag_pocket(index) }.is_empty()).into()
+    (!{ bag_pocket(index) }.is_empty()).into()
 }
 
 #[unsafe(no_mangle)]
@@ -864,10 +884,13 @@ pub fn GetPocketByItemId(item: u16) -> u8 {
 
 /// Empties `count` slots at `slots`.
 #[unsafe(no_mangle)]
-pub unsafe fn ClearItemSlots(slots: *mut ItemSlot, count: u8) {
+pub fn ClearItemSlots(slots: &crate::global::Global<ItemSlot>, count: u8) {
     // SAFETY: the caller passes `count` slots; the key is the save's.
-    unsafe {
-        let slots = core::slice::from_raw_parts_mut(slots, usize::from(count));
+    {
+        let slots = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::slice::from_raw_parts_mut(slots.as_ptr().cast(), usize::from(count))
+        };
         Pocket::new(ITEMS_POCKET, slots, save_block2().encryptionKey).clear();
     }
 }
@@ -903,46 +926,57 @@ pub fn SwapRegisteredBike() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BagGetItemIdByPocketPosition(pocket_number: u8, position: u16) -> u16 {
-    unsafe {
-        (*gBagPockets[usize::from(pocket_number) - 1]
-            .itemSlots
-            .add(usize::from(position)))
-        .itemId
+pub fn BagGetItemIdByPocketPosition(pocket_number: u8, position: u16) -> u16 {
+    {
+        unsafe {
+            /* SAFETY: the game is the only user, as in C. */
+            (*gBagPockets[usize::from(pocket_number) - 1]
+                .itemSlots
+                .add(usize::from(position)))
+            .itemId
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BagGetQuantityByPocketPosition(pocket_number: u8, position: u16) -> u16 {
-    unsafe { bag_pocket(usize::from(pocket_number) - 1) }.quantity(usize::from(position))
+pub fn BagGetQuantityByPocketPosition(pocket_number: u8, position: u16) -> u16 {
+    { bag_pocket(usize::from(pocket_number) - 1) }.quantity(usize::from(position))
 }
 
 /// Compacts the pocket `bag_pocket` points to.
 #[unsafe(no_mangle)]
-pub unsafe fn CompactItemsInBagPocket(bag_pocket: *mut BagPocket) {
-    unsafe { pocket_at(bag_pocket) }.compact();
+pub fn CompactItemsInBagPocket(bag_pocket: &crate::global::Global<BagPocket>) {
+    { pocket_at(crate::global::Loan::to(bag_pocket)) }.compact();
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SortBerriesOrTMHMs(bag_pocket: *mut BagPocket) {
-    unsafe { pocket_at(bag_pocket) }.sort_by_item_id();
+pub fn SortBerriesOrTMHMs(bag_pocket: &crate::global::Global<BagPocket>) {
+    { pocket_at(crate::global::Loan::to(bag_pocket)) }.sort_by_item_id();
 }
 
 /// A pocket from a `BagPocket` pointer (always one of `gBagPockets`).
-unsafe fn pocket_at<'a>(bag_pocket: *mut BagPocket) -> Pocket<'a> {
-    unsafe {
+fn pocket_at<'a>(bag_pocket: crate::global::Loan<'_, BagPocket>) -> Pocket<'a> {
+    {
         let pocket = *bag_pocket;
-        let slots = core::slice::from_raw_parts_mut(pocket.itemSlots, usize::from(pocket.capacity));
+        let slots = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::slice::from_raw_parts_mut(pocket.itemSlots.ptr(), usize::from(pocket.capacity))
+        };
         Pocket::new(ITEMS_POCKET, slots, save_block2().encryptionKey)
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn MoveItemSlotInList(slots: *mut ItemSlot, from: u32, to: u32) {
+pub fn MoveItemSlotInList(slots: &crate::global::Global<ItemSlot>, from: u32, to: u32) {
     let len = from.max(to) as usize + 1;
     // SAFETY: both positions are within the list the caller passes.
     move_item_slot(
-        unsafe { core::slice::from_raw_parts_mut(slots, len) },
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                core::slice::from_raw_parts_mut(slots.as_ptr(), len)
+            }
+        },
         from as usize,
         to as usize,
     );
@@ -955,9 +989,9 @@ pub fn ClearBag() {
 
 /// (C doesn't check the item has a pocket: then it reads before `gBagPockets`.)
 #[unsafe(no_mangle)]
-pub unsafe fn CountTotalItemQuantityInBag(item: u16) -> u16 {
+pub fn CountTotalItemQuantityInBag(item: u16) -> u16 {
     let index = usize::from(item_pocket(item)).wrapping_sub(1);
-    unsafe { bag_pocket(index) }.count(item)
+    { bag_pocket(index) }.count(item)
 }
 
 #[unsafe(no_mangle)]
@@ -971,8 +1005,9 @@ pub fn RemovePyramidBagItem(item: u16, count: u16) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub fn GetItemName(item: u16) -> *const u8 {
-    item_info(item).name.as_ptr()
+pub fn GetItemName(item: u16) -> crate::global::Rom<u8> {
+    // SAFETY: a table in ROM.
+    crate::global::Rom::of(&item_info(item).name).cast()
 }
 
 #[unsafe(no_mangle)]
@@ -996,8 +1031,8 @@ pub fn GetItemHoldEffectParam(item: u16) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub fn GetItemDescription(item: u16) -> *const u8 {
-    item_info(item).description
+pub fn GetItemDescription(item: u16) -> crate::global::Rom<u8> {
+    (item_info(item).description).rom()
 }
 
 #[unsafe(no_mangle)]
@@ -1021,7 +1056,7 @@ pub fn GetItemType(item: u16) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub fn GetItemFieldFunc(item: u16) -> Option<unsafe fn(u8)> {
+pub fn GetItemFieldFunc(item: u16) -> Option<fn(u8)> {
     item_info(item).fieldUseFunc
 }
 
@@ -1031,7 +1066,7 @@ pub fn GetItemBattleUsage(item: u16) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub fn GetItemBattleFunc(item: u16) -> Option<unsafe fn(u8)> {
+pub fn GetItemBattleFunc(item: u16) -> Option<fn(u8)> {
     item_info(item).battleUseFunc
 }
 

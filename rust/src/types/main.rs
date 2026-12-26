@@ -9,13 +9,13 @@ use core::mem::{offset_of, size_of};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Main {
-    pub callback1: Option<unsafe fn()>,
-    pub callback2: Option<unsafe fn()>,
-    pub savedCallback: Option<unsafe fn()>,
-    pub vblankCallback: Option<unsafe fn()>,
-    pub hblankCallback: Option<unsafe fn()>,
-    pub vcountCallback: Option<unsafe fn()>,
-    pub serialCallback: Option<unsafe fn()>,
+    pub callback1: Option<fn()>,
+    pub callback2: Option<fn()>,
+    pub savedCallback: Option<fn()>,
+    pub vblankCallback: Option<fn()>,
+    pub hblankCallback: Option<fn()>,
+    pub vcountCallback: Option<fn()>,
+    pub serialCallback: Option<fn()>,
     pub intrCheck: u16,
     pub vblankCounter1: u32,
     pub vblankCounter2: u32,
@@ -31,6 +31,9 @@ pub struct Main {
     pub state: u8,
     bits_1081: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Main {}
 
 impl Main {
     #[inline(always)]
@@ -58,6 +61,9 @@ impl Main {
         self.bits_1081 = (self.bits_1081 & !(0x1 << 2)) | ((v as u8 & 0x1) << 2);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Main {}
 
 unsafe impl Sync for Main {}
 

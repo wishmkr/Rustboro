@@ -24,6 +24,8 @@ use crate::battle_main::{
 use crate::battle_message::gBattleMsgDataPtr;
 use crate::battle_script_commands::TypeCalc;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -36,8 +38,6 @@ use crate::tv::{PutBattleUpdateOnTheAir, TryPutBattleSeminarOnAir};
 use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sVariableDmgMoves sPoints_MoveEffect sPoints_Effectiveness sPoints_SetUp sPoints_RainMoves sPoints_SunMoves sPoints_SandstormMoves sPoints_HailMoves sPoints_ElectricMoves sPoints_StatusDmg sPoints_Status sPoints_Spikes sPoints_WaterSport sPoints_MudSport sPoints_Reflect sPoints_LightScreen sPoints_Safeguard sPoints_Mist sPoints_BreakWall sPoints_CriticalHit sPoints_Faint sPoints_Flinched sPoints_StatIncrease1 sPoints_StatIncrease2 sPoints_StatDecreaseSelf sPoints_StatDecrease1 sPoints_StatDecrease2 sPoints_StatIncreaseNotSelf sPointsArray sSpecialBattleStrings
@@ -88,63 +88,78 @@ const PTS_SUN: u8 = 4;
 const PTS_WATER_SPORT: u8 = 11;
 const TABLE_END: i32 = -1;
 
-static sPointsArray: Table<CArray<*mut u16, 28>> =
+static sPointsArray: Table<CArray<crate::global::Link<u16>, 28>> =
     Table((&raw const crate::data::battle_tv::sPointsArray).cast());
 static sSpecialBattleStrings: Table<CArray<u16, 18>> =
     Table((&raw const crate::data::battle_tv::sSpecialBattleStrings).cast());
 static sVariableDmgMoves: Table<CArray<u16, 26>> =
     Table((&raw const crate::data::battle_tv::sVariableDmgMoves).cast());
 
-pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
-    let mut atkMon: *mut Pokemon = null_mut();
-    let mut defMon: *mut Pokemon = null_mut();
+pub fn BattleTv_SetDataBasedOnString(stringId: u16) {
+    let mut atkMon: &crate::global::Global<Pokemon> = crate::global::nothing();
+    let mut defMon: &crate::global::Global<Pokemon> = crate::global::nothing();
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK == 0
         && stringId != STRINGID_ITDOESNTAFFECT as u16
         && stringId != STRINGID_NOTVERYEFFECTIVE
     {
         return;
     }
-    let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
+    let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
     let atkSide: u32 = GetBattlerSide(gBattlerAttacker.get()) as u32;
     let defSide: u32 = GetBattlerSide(gBattlerTarget.get()) as u32;
     let effSide: u32 = GetBattlerSide(gEffectBattler.get()) as u32;
-    let scriptingSide: u32 = GetBattlerSide((*crate::gl!(gBattleMsgDataPtr)).scrActive) as u32;
+    let scriptingSide: u32 = GetBattlerSide(crate::gl!((gBattleMsgDataPtr.r()).scrActive)) as u32;
     if atkSide == B_SIDE_PLAYER as u32 {
-        atkMon = &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i0 = gBattlerAttacker.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i0])
-        }];
+        atkMon = crate::gl!(
+            &gPlayerParty[{
+                let gl_i0 = gBattlerAttacker.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i0])
+            }]
+        );
     } else {
-        atkMon = &raw mut (*gEnemyParty.as_ptr())[{
-            let gl_i1 = gBattlerAttacker.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i1])
-        }];
+        atkMon = crate::gl!(
+            &gEnemyParty[{
+                let gl_i1 = gBattlerAttacker.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i1])
+            }]
+        );
     }
     if defSide == B_SIDE_PLAYER as u32 {
-        defMon = &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i2 = gBattlerTarget.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i2])
-        }];
+        defMon = crate::gl!(
+            &gPlayerParty[{
+                let gl_i2 = gBattlerTarget.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i2])
+            }]
+        );
     } else {
-        defMon = &raw mut (*gEnemyParty.as_ptr())[{
-            let gl_i3 = gBattlerTarget.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i3])
-        }];
+        defMon = crate::gl!(
+            &gEnemyParty[{
+                let gl_i3 = gBattlerTarget.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i3])
+            }]
+        );
     }
     let moveSlot: u8 = GetBattlerMoveSlotId(
         gBattlerAttacker.get(),
-        (*crate::gl!(gBattleMsgDataPtr)).currentMove,
+        crate::gl!((gBattleMsgDataPtr.r()).currentMove),
     );
     if moveSlot >= MAX_MON_MOVES as u8
         && IsNotSpecialBattleString(stringId) != 0
         && stringId > BATTLESTRINGS_TABLE_START as u16
     {
-        (*tvPtr).side[atkSide].set_faintCause(FNT_OTHER);
+        crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_OTHER));
         return;
     }
-    let perishCount: *mut u8 = (*gBattleTextBuff1.as_ptr()).as_mut_ptr().at(4);
-    let statStringId: *mut u16 = (*gBattleTextBuff2.as_ptr()).as_mut_ptr().at(2) as *mut u16;
-    let finishedMoveId: *mut u16 = (*gBattleTextBuff1.as_ptr()).as_mut_ptr().at(2) as *mut u16;
+    let perishCount: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0])).at(4);
+    let statStringId: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff2[0]))
+            .at(2)
+            .cast::<u16>();
+    let finishedMoveId: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0]))
+            .at(2)
+            .cast::<u16>();
     let atkFlank: u32 = (GetBattlerPosition(gBattlerAttacker.get()) as i32 / 2) as u32;
     let defFlank: u32 = (GetBattlerPosition(gBattlerTarget.get()) as i32 / 2) as u32;
     let effFlank: u32 = (GetBattlerPosition(gEffectBattler.get()) as i32 / 2) as u32;
@@ -161,7 +176,7 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
         if sw1 == STRINGID_NOTVERYEFFECTIVE {
             AddMovePoints(PTS_EFFECTIVENESS, moveSlot as u16, 1, 0);
             if gBattleTypeFlags.get() & BATTLE_TYPE_LINK == 0
-                && GetMonData3(defMon, MON_DATA_HP, null_mut()) != 0
+                && GetMonData3(defMon, MON_DATA_HP, crate::global::Link::NULL) != 0
             {
                 TrySetBattleSeminarShow();
             }
@@ -172,134 +187,134 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFORESAWATTACK {
-            (*tvPtr).side[atkSide].set_futureSightMonId(
+            crate::gl!(tvPtr.side[atkSide].set_futureSightMonId(
                 ({
                     let gl_i4 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i4])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_futureSightMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_futureSightMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNCHOSEXASDESTINY {
-            (*tvPtr).side[atkSide].set_doomDesireMonId(
+            crate::gl!(tvPtr.side[atkSide].set_doomDesireMonId(
                 ({
                     let gl_i5 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i5])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_doomDesireMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_doomDesireMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_FAINTINTHREE {
-            (*tvPtr).side[atkSide].set_perishSongMonId(
+            crate::gl!(tvPtr.side[atkSide].set_perishSongMonId(
                 ({
                     let gl_i6 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i6])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_perishSongMoveSlot(moveSlot as u32);
-            (*tvPtr).side[atkSide].set_perishSong(1);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_perishSongMoveSlot(moveSlot as u32));
+            crate::gl!(tvPtr.side[atkSide].set_perishSong(1));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNPERISHCOUNTFELL {
             if *perishCount == 0 {
-                (*tvPtr).side[atkSide].set_faintCause(FNT_PERISH_SONG);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_PERISH_SONG));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWISHCAMETRUE {
-            if (*tvPtr).side[defSide].wishMonId() != 0 {
+            if crate::gl!(tvPtr.side[defSide].wishMonId()) != 0 {
                 AddMovePoints(
                     PTS_SET_UP,
                     3,
                     defSide as u8,
-                    ((*tvPtr).side[defSide].wishMonId() as u8 - 1) * 4
-                        + (*tvPtr).side[defSide].wishMoveSlot() as u8,
+                    (crate::gl!(tvPtr.side[defSide].wishMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.side[defSide].wishMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWANTSGRUDGE {
-            (*tvPtr).side[atkSide].set_grudgeMonId(
+            crate::gl!(tvPtr.side[atkSide].set_grudgeMonId(
                 ({
                     let gl_i7 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i7])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_grudgeMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_grudgeMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNLOSTPPGRUDGE {
-            if (*tvPtr).side[defSide].grudgeMonId() != 0 {
+            if crate::gl!(tvPtr.side[defSide].grudgeMonId()) != 0 {
                 AddMovePoints(
                     PTS_SET_UP,
                     4,
                     defSide as u8,
-                    ((*tvPtr).side[defSide].grudgeMonId() as u8 - 1) * 4
-                        + (*tvPtr).side[defSide].grudgeMoveSlot() as u8,
+                    (crate::gl!(tvPtr.side[defSide].grudgeMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.side[defSide].grudgeMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNTRYINGTOTAKEFOE {
-            (*tvPtr).side[atkSide].set_destinyBondMonId(
+            crate::gl!(tvPtr.side[atkSide].set_destinyBondMonId(
                 ({
                     let gl_i8 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i8])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_destinyBondMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_destinyBondMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNTOOKFOE {
-            if (*tvPtr).side[defSide].destinyBondMonId() != 0 {
-                (*tvPtr).side[atkSide].set_faintCause(FNT_DESTINY_BOND);
+            if crate::gl!(tvPtr.side[defSide].destinyBondMonId()) != 0 {
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_DESTINY_BOND));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNPLANTEDROOTS {
-            (*tvPtr).pos[atkSide][atkFlank].set_ingrainMonId(
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_ingrainMonId(
                 ({
                     let gl_i9 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i9])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[atkSide][atkFlank].set_ingrainMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_ingrainMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNABSORBEDNUTRIENTS {
-            if (*tvPtr).pos[atkSide][atkFlank].ingrainMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].ingrainMonId()) != 0 {
                 AddMovePoints(
                     PTS_SET_UP,
                     6,
                     atkSide as u8,
-                    ((*tvPtr).pos[atkSide][atkFlank].ingrainMonId() as u8 - 1) * 4
-                        + (*tvPtr).pos[atkSide][atkFlank].ingrainMoveSlot() as u8,
+                    (crate::gl!(tvPtr.pos[atkSide][atkFlank].ingrainMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.pos[atkSide][atkFlank].ingrainMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNANCHOREDITSELF {
-            if (*tvPtr).pos[defSide][defFlank].ingrainMonId() != 0 {
+            if crate::gl!(tvPtr.pos[defSide][defFlank].ingrainMonId()) != 0 {
                 AddMovePoints(
                     PTS_SET_UP,
                     6,
                     defSide as u8,
-                    ((*tvPtr).pos[defSide][defFlank].ingrainMonId() as u8 - 1) * 4
-                        + (*tvPtr).pos[defSide][defFlank].ingrainMoveSlot() as u8,
+                    (crate::gl!(tvPtr.pos[defSide][defFlank].ingrainMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.pos[defSide][defFlank].ingrainMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNTRANSFORMEDINTO {
-            (*crate::gl!(gBattleStruct)).anyMonHasTransformed = TRUE;
+            crate::gl!((gBattleStruct.r()).anyMonHasTransformed = TRUE);
             break 'l1;
         }
         if sw1 == STRINGID_CRITICALHIT {
@@ -387,78 +402,78 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
             break 'l1;
         }
         if sw1 == STRINGID_PKMNLAIDCURSE {
-            (*tvPtr).pos[defSide][defFlank].set_curseMonId(
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_curseMonId(
                 ({
                     let gl_i10 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i10])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[defSide][defFlank].set_curseMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_curseMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNAFFLICTEDBYCURSE {
-            if GetMonData3(atkMon, MON_DATA_HP, null_mut()) != 0
-                && (*tvPtr).pos[atkSide][atkFlank].curseMonId() != 0
+            if GetMonData3(atkMon, MON_DATA_HP, crate::global::Link::NULL) != 0
+                && crate::gl!(tvPtr.pos[atkSide][atkFlank].curseMonId()) != 0
             {
                 AddMovePoints(
                     PTS_STATUS_DMG,
                     0,
-                    (*tvPtr).pos[atkSide][atkFlank].curseMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].curseMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].curseMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].curseMoveSlot()) as u8,
                 );
-                (*tvPtr).side[atkSide].set_faintCause(FNT_CURSE);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(atkFlank);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_CURSE));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(atkFlank));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNSEEDED {
-            (*tvPtr).pos[defSide][defFlank].set_leechSeedMonId(
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_leechSeedMonId(
                 ({
                     let gl_i11 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i11])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[defSide][defFlank].set_leechSeedMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_leechSeedMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNSAPPEDBYLEECHSEED {
-            if (*tvPtr).pos[atkSide][atkFlank].leechSeedMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].leechSeedMonId()) != 0 {
                 AddMovePoints(
                     PTS_STATUS_DMG,
                     1,
-                    (*tvPtr).pos[atkSide][atkFlank].leechSeedMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].leechSeedMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].leechSeedMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].leechSeedMoveSlot()) as u8,
                 );
-                (*tvPtr).side[atkSide].set_faintCause(FNT_LEECH_SEED);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(atkFlank);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_LEECH_SEED));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(atkFlank));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFELLINTONIGHTMARE {
-            (*tvPtr).pos[defSide][defFlank].set_nightmareMonId(
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_nightmareMonId(
                 ({
                     let gl_i12 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i12])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[defSide][defFlank].set_nightmareMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_nightmareMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNLOCKEDINNIGHTMARE {
-            if GetMonData3(atkMon, MON_DATA_HP, null_mut()) != 0
-                && (*tvPtr).pos[atkSide][atkFlank].nightmareMonId() != 0
+            if GetMonData3(atkMon, MON_DATA_HP, crate::global::Link::NULL) != 0
+                && crate::gl!(tvPtr.pos[atkSide][atkFlank].nightmareMonId()) != 0
             {
                 AddMovePoints(
                     PTS_STATUS_DMG,
                     5,
-                    (*tvPtr).pos[atkSide][atkFlank].nightmareMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].nightmareMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].nightmareMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].nightmareMoveSlot()) as u8,
                 );
-                (*tvPtr).side[atkSide].set_faintCause(FNT_NIGHTMARE);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(atkFlank);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_NIGHTMARE));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(atkFlank));
             }
             break 'l1;
         }
@@ -468,411 +483,465 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
             || sw1 == STRINGID_PKMNCLAMPED
             || sw1 == STRINGID_PKMNTRAPPEDBYSANDTOMB
         {
-            (*tvPtr).pos[defSide][defFlank].set_wrapMonId(
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_wrapMonId(
                 ({
                     let gl_i13 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i13])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[defSide][defFlank].set_wrapMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_wrapMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNHURTBY {
-            if GetMonData3(atkMon, MON_DATA_HP, null_mut()) != 0
-                && (*tvPtr).pos[atkSide][atkFlank].wrapMonId() != 0
+            if GetMonData3(atkMon, MON_DATA_HP, crate::global::Link::NULL) != 0
+                && crate::gl!(tvPtr.pos[atkSide][atkFlank].wrapMonId()) != 0
             {
                 AddMovePoints(
                     PTS_STATUS_DMG,
                     6,
-                    (*tvPtr).pos[atkSide][atkFlank].wrapMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].wrapMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].wrapMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].wrapMoveSlot()) as u8,
                 );
-                (*tvPtr).side[atkSide].set_faintCause(FNT_WRAP);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(atkFlank);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_WRAP));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(atkFlank));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWASBURNED {
-            (*tvPtr).mon[effSide][{
-                let gl_i14 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i14])
-            }]
-            .set_brnMonId(
-                ({
-                    let gl_i15 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i15])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i14 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i14])
+                }]
+                .set_brnMonId(
+                    ({
+                        let gl_i15 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i15])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i16 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i16])
-            }]
-            .set_brnMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i16 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i16])
+                }]
+                .set_brnMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNHURTBYBURN {
-            if GetMonData3(atkMon, MON_DATA_HP, null_mut()) != 0 {
-                if (*tvPtr).mon[atkSide][{
-                    let gl_i17 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i17])
-                }]
-                .brnMonId()
-                    != 0
+            if GetMonData3(atkMon, MON_DATA_HP, crate::global::Link::NULL) != 0 {
+                if crate::gl!(
+                    tvPtr.mon[atkSide][{
+                        let gl_i17 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i17])
+                    }]
+                    .brnMonId()
+                ) != 0
                 {
                     AddMovePoints(
                         PTS_STATUS_DMG,
                         4,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i18 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i18])
-                        }]
-                        .brnMonId() as u8
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i18 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i18])
+                            }]
+                            .brnMonId()
+                        ) as u8
                             - 1,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i19 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i19])
-                        }]
-                        .brnMoveSlot() as u8,
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i19 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i19])
+                            }]
+                            .brnMoveSlot()
+                        ) as u8,
                     );
                 }
-                (*tvPtr).side[atkSide].set_faintCause(FNT_BURN);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_BURN));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(
                     ({
                         let gl_i20 = gBattlerAttacker.get();
                         crate::gl!(gBattlerPartyIndexes[gl_i20])
                     }) as u32,
-                );
+                ));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWASPOISONED {
-            (*tvPtr).mon[effSide][{
-                let gl_i21 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i21])
-            }]
-            .set_psnMonId(
-                ({
-                    let gl_i22 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i22])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i21 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i21])
+                }]
+                .set_psnMonId(
+                    ({
+                        let gl_i22 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i22])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i23 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i23])
-            }]
-            .set_psnMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i23 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i23])
+                }]
+                .set_psnMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNBADLYPOISONED {
-            (*tvPtr).mon[effSide][{
-                let gl_i24 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i24])
-            }]
-            .set_badPsnMonId(
-                ({
-                    let gl_i25 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i25])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i24 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i24])
+                }]
+                .set_badPsnMonId(
+                    ({
+                        let gl_i25 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i25])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i26 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i26])
-            }]
-            .set_badPsnMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i26 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i26])
+                }]
+                .set_badPsnMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNHURTBYPOISON {
-            if GetMonData3(atkMon, MON_DATA_HP, null_mut()) != 0 {
-                if (*tvPtr).mon[atkSide][{
-                    let gl_i27 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i27])
-                }]
-                .psnMonId()
-                    != 0
+            if GetMonData3(atkMon, MON_DATA_HP, crate::global::Link::NULL) != 0 {
+                if crate::gl!(
+                    tvPtr.mon[atkSide][{
+                        let gl_i27 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i27])
+                    }]
+                    .psnMonId()
+                ) != 0
                 {
                     AddMovePoints(
                         PTS_STATUS_DMG,
                         2,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i28 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i28])
-                        }]
-                        .psnMonId() as u8
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i28 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i28])
+                            }]
+                            .psnMonId()
+                        ) as u8
                             - 1,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i29 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i29])
-                        }]
-                        .psnMoveSlot() as u8,
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i29 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i29])
+                            }]
+                            .psnMoveSlot()
+                        ) as u8,
                     );
                 }
-                if (*tvPtr).mon[atkSide][{
-                    let gl_i30 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i30])
-                }]
-                .badPsnMonId()
-                    != 0
+                if crate::gl!(
+                    tvPtr.mon[atkSide][{
+                        let gl_i30 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i30])
+                    }]
+                    .badPsnMonId()
+                ) != 0
                 {
                     AddMovePoints(
                         PTS_STATUS_DMG,
                         3,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i31 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i31])
-                        }]
-                        .badPsnMonId() as u8
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i31 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i31])
+                            }]
+                            .badPsnMonId()
+                        ) as u8
                             - 1,
-                        (*tvPtr).mon[atkSide][{
-                            let gl_i32 = gBattlerAttacker.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i32])
-                        }]
-                        .badPsnMoveSlot() as u8,
+                        crate::gl!(
+                            tvPtr.mon[atkSide][{
+                                let gl_i32 = gBattlerAttacker.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i32])
+                            }]
+                            .badPsnMoveSlot()
+                        ) as u8,
                     );
                 }
-                (*tvPtr).side[atkSide].set_faintCause(FNT_POISON);
-                (*tvPtr).side[atkSide].set_faintCauseMonId(
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_POISON));
+                crate::gl!(tvPtr.side[atkSide].set_faintCauseMonId(
                     ({
                         let gl_i33 = gBattlerAttacker.get();
                         crate::gl!(gBattlerPartyIndexes[gl_i33])
                     }) as u32,
-                );
+                ));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFELLINLOVE {
-            (*tvPtr).pos[defSide][defFlank].set_attractMonId(
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_attractMonId(
                 ({
                     let gl_i34 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i34])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[defSide][defFlank].set_attractMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[defSide][defFlank].set_attractMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNIMMOBILIZEDBYLOVE {
-            if (*tvPtr).pos[atkSide][atkFlank].attractMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].attractMonId()) != 0 {
                 AddMovePoints(
                     PTS_STATUS,
                     0,
-                    (*tvPtr).pos[atkSide][atkFlank].attractMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].attractMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].attractMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].attractMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWASPARALYZED {
-            (*tvPtr).mon[effSide][{
-                let gl_i35 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i35])
-            }]
-            .set_prlzMonId(
-                ({
-                    let gl_i36 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i36])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i35 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i35])
+                }]
+                .set_prlzMonId(
+                    ({
+                        let gl_i36 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i36])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i37 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i37])
-            }]
-            .set_prlzMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i37 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i37])
+                }]
+                .set_prlzMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNISPARALYZED {
-            if (*tvPtr).mon[atkSide][{
-                let gl_i38 = gBattlerAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i38])
-            }]
-            .prlzMonId()
-                != 0
+            if crate::gl!(
+                tvPtr.mon[atkSide][{
+                    let gl_i38 = gBattlerAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i38])
+                }]
+                .prlzMonId()
+            ) != 0
             {
                 AddMovePoints(
                     PTS_STATUS,
                     2,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i39 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i39])
-                    }]
-                    .prlzMonId() as u8
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i39 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i39])
+                        }]
+                        .prlzMonId()
+                    ) as u8
                         - 1,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i40 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i40])
-                    }]
-                    .prlzMoveSlot() as u8,
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i40 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i40])
+                        }]
+                        .prlzMoveSlot()
+                    ) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFELLASLEEP {
-            (*tvPtr).mon[effSide][{
-                let gl_i41 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i41])
-            }]
-            .set_slpMonId(
-                ({
-                    let gl_i42 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i42])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i41 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i41])
+                }]
+                .set_slpMonId(
+                    ({
+                        let gl_i42 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i42])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i43 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i43])
-            }]
-            .set_slpMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i43 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i43])
+                }]
+                .set_slpMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFASTASLEEP {
-            if (*tvPtr).mon[atkSide][{
-                let gl_i44 = gBattlerAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i44])
-            }]
-            .slpMonId()
-                != 0
-                && (*crate::gl!(gBattleMsgDataPtr)).currentMove != MOVE_SNORE
-                && (*crate::gl!(gBattleMsgDataPtr)).currentMove != MOVE_SLEEP_TALK
+            if crate::gl!(
+                tvPtr.mon[atkSide][{
+                    let gl_i44 = gBattlerAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i44])
+                }]
+                .slpMonId()
+            ) != 0
+                && crate::gl!((gBattleMsgDataPtr.r()).currentMove) != MOVE_SNORE
+                && crate::gl!((gBattleMsgDataPtr.r()).currentMove) != MOVE_SLEEP_TALK
             {
                 AddMovePoints(
                     PTS_STATUS,
                     3,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i45 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i45])
-                    }]
-                    .slpMonId() as u8
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i45 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i45])
+                        }]
+                        .slpMonId()
+                    ) as u8
                         - 1,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i46 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i46])
-                    }]
-                    .slpMoveSlot() as u8,
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i46 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i46])
+                        }]
+                        .slpMoveSlot()
+                    ) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWASFROZEN {
-            (*tvPtr).mon[effSide][{
-                let gl_i47 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i47])
-            }]
-            .set_frzMonId(
-                ({
-                    let gl_i48 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i48])
-                }) as u32
-                    + 1,
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i47 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i47])
+                }]
+                .set_frzMonId(
+                    ({
+                        let gl_i48 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i48])
+                    }) as u32
+                        + 1,
+                )
             );
-            (*tvPtr).mon[effSide][{
-                let gl_i49 = gEffectBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i49])
-            }]
-            .set_frzMoveSlot(moveSlot as u32);
+            crate::gl!(
+                tvPtr.mon[effSide][{
+                    let gl_i49 = gEffectBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i49])
+                }]
+                .set_frzMoveSlot(moveSlot as u32)
+            );
             break 'l1;
         }
         if sw1 == STRINGID_PKMNISFROZEN {
-            if (*tvPtr).mon[atkSide][{
-                let gl_i50 = gBattlerAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i50])
-            }]
-            .frzMonId()
-                != 0
+            if crate::gl!(
+                tvPtr.mon[atkSide][{
+                    let gl_i50 = gBattlerAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i50])
+                }]
+                .frzMonId()
+            ) != 0
             {
                 AddMovePoints(
                     PTS_STATUS,
                     4,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i51 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i51])
-                    }]
-                    .frzMonId() as u8
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i51 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i51])
+                        }]
+                        .frzMonId()
+                    ) as u8
                         - 1,
-                    (*tvPtr).mon[atkSide][{
-                        let gl_i52 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i52])
-                    }]
-                    .frzMoveSlot() as u8,
+                    crate::gl!(
+                        tvPtr.mon[atkSide][{
+                            let gl_i52 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i52])
+                        }]
+                        .frzMoveSlot()
+                    ) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNWASCONFUSED {
-            (*tvPtr).pos[effSide][effFlank].set_confusionMonId(
+            crate::gl!(tvPtr.pos[effSide][effFlank].set_confusionMonId(
                 ({
                     let gl_i53 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i53])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[effSide][effFlank].set_confusionMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[effSide][effFlank].set_confusionMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_ITHURTCONFUSION {
-            if (*tvPtr).pos[atkSide][atkFlank].confusionMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].confusionMonId()) != 0 {
                 AddMovePoints(
                     PTS_STATUS,
                     1,
-                    (*tvPtr).pos[atkSide][atkFlank].confusionMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][atkFlank].confusionMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].confusionMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][atkFlank].confusionMoveSlot()) as u8,
                 );
             }
-            (*tvPtr).side[atkSide].set_faintCause(FNT_CONFUSION);
+            crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_CONFUSION));
             break 'l1;
         }
         if sw1 == STRINGID_SPIKESSCATTERED {
-            (*tvPtr).side[defSide].set_spikesMonId(
+            crate::gl!(tvPtr.side[defSide].set_spikesMonId(
                 ({
                     let gl_i54 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i54])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[defSide].set_spikesMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[defSide].set_spikesMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNHURTBYSPIKES {
-            if (*tvPtr).side[scriptingSide].spikesMonId() != 0 {
+            if crate::gl!(tvPtr.side[scriptingSide].spikesMonId()) != 0 {
                 AddMovePoints(
                     PTS_SPIKES,
                     scriptingSide as u16 ^ 1,
-                    (*tvPtr).side[scriptingSide].spikesMonId() as u8 - 1,
-                    (*tvPtr).side[scriptingSide].spikesMoveSlot() as u8,
+                    crate::gl!(tvPtr.side[scriptingSide].spikesMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.side[scriptingSide].spikesMoveSlot()) as u8,
                 );
-                (*tvPtr).side[scriptingSide].set_faintCause(FNT_SPIKES);
+                crate::gl!(tvPtr.side[scriptingSide].set_faintCause(FNT_SPIKES));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNBLEWAWAYSPIKES {
-            (*tvPtr).side[atkSide].set_spikesMonId(0);
-            (*tvPtr).side[atkSide].set_spikesMoveSlot(0);
+            crate::gl!(tvPtr.side[atkSide].set_spikesMonId(0));
+            crate::gl!(tvPtr.side[atkSide].set_spikesMoveSlot(0));
             break 'l1;
         }
         if sw1 == STRINGID_FIREWEAKENED {
-            (*tvPtr).pos[atkSide][atkFlank].set_waterSportMonId(
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_waterSportMonId(
                 ({
                     let gl_i55 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i55])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[atkSide][atkFlank].set_waterSportMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_waterSportMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_ELECTRICITYWEAKENED {
-            (*tvPtr).pos[atkSide][atkFlank].set_mudSportMonId(
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_mudSportMonId(
                 ({
                     let gl_i56 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i56])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).pos[atkSide][atkFlank].set_mudSportMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.pos[atkSide][atkFlank].set_mudSportMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_ATTACKERFAINTED {
@@ -880,119 +949,119 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
             AddPointsOnFainting(FALSE);
         }
         if fall || sw1 == STRINGID_RETURNMON {
-            if (*tvPtr).pos[atkSide][atkFlank].waterSportMonId() != 0 {
-                (*tvPtr).pos[atkSide][atkFlank].set_waterSportMonId(0);
-                (*tvPtr).pos[atkSide][atkFlank].set_waterSportMoveSlot(0);
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].waterSportMonId()) != 0 {
+                crate::gl!(tvPtr.pos[atkSide][atkFlank].set_waterSportMonId(0));
+                crate::gl!(tvPtr.pos[atkSide][atkFlank].set_waterSportMoveSlot(0));
             }
-            if (*tvPtr).pos[atkSide][atkFlank].mudSportMonId() != 0 {
-                (*tvPtr).pos[atkSide][atkFlank].set_mudSportMonId(0);
-                (*tvPtr).pos[atkSide][atkFlank].set_mudSportMoveSlot(0);
+            if crate::gl!(tvPtr.pos[atkSide][atkFlank].mudSportMonId()) != 0 {
+                crate::gl!(tvPtr.pos[atkSide][atkFlank].set_mudSportMonId(0));
+                crate::gl!(tvPtr.pos[atkSide][atkFlank].set_mudSportMoveSlot(0));
             }
             break 'l1;
         }
         if sw1 == STRINGID_TARGETFAINTED {
             AddPointsOnFainting(TRUE);
-            if (*tvPtr).pos[atkSide][defFlank].waterSportMonId() != 0 {
-                (*tvPtr).pos[atkSide][defFlank].set_waterSportMonId(0);
-                (*tvPtr).pos[atkSide][defFlank].set_waterSportMoveSlot(0);
+            if crate::gl!(tvPtr.pos[atkSide][defFlank].waterSportMonId()) != 0 {
+                crate::gl!(tvPtr.pos[atkSide][defFlank].set_waterSportMonId(0));
+                crate::gl!(tvPtr.pos[atkSide][defFlank].set_waterSportMoveSlot(0));
             }
-            if (*tvPtr).pos[atkSide][defFlank].mudSportMonId() != 0 {
-                (*tvPtr).pos[atkSide][defFlank].set_mudSportMonId(0);
-                (*tvPtr).pos[atkSide][defFlank].set_mudSportMoveSlot(0);
+            if crate::gl!(tvPtr.pos[atkSide][defFlank].mudSportMonId()) != 0 {
+                crate::gl!(tvPtr.pos[atkSide][defFlank].set_mudSportMonId(0));
+                crate::gl!(tvPtr.pos[atkSide][defFlank].set_mudSportMoveSlot(0));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNRAISEDDEF || sw1 == STRINGID_PKMNRAISEDDEFALITTLE {
-            (*tvPtr).side[atkSide].set_reflectMonId(
+            crate::gl!(tvPtr.side[atkSide].set_reflectMonId(
                 ({
                     let gl_i57 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i57])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_reflectMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_reflectMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNRAISEDSPDEF || sw1 == STRINGID_PKMNRAISEDSPDEFALITTLE {
-            (*tvPtr).side[atkSide].set_lightScreenMonId(
+            crate::gl!(tvPtr.side[atkSide].set_lightScreenMonId(
                 ({
                     let gl_i58 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i58])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_lightScreenMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_lightScreenMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNSXWOREOFF {
             if *finishedMoveId == MOVE_REFLECT {
-                (*tvPtr).side[atkSide].set_reflectMonId(0);
-                (*tvPtr).side[atkSide].set_reflectMoveSlot(0);
+                crate::gl!(tvPtr.side[atkSide].set_reflectMonId(0));
+                crate::gl!(tvPtr.side[atkSide].set_reflectMoveSlot(0));
             }
             if *finishedMoveId == MOVE_LIGHT_SCREEN {
-                (*tvPtr).side[atkSide].set_lightScreenMonId(0);
-                (*tvPtr).side[atkSide].set_lightScreenMoveSlot(0);
+                crate::gl!(tvPtr.side[atkSide].set_lightScreenMonId(0));
+                crate::gl!(tvPtr.side[atkSide].set_lightScreenMoveSlot(0));
             }
             if *finishedMoveId == MOVE_MIST {
-                (*tvPtr).side[atkSide].set_mistMonId(0);
-                (*tvPtr).side[atkSide].set_mistMoveSlot(0);
+                crate::gl!(tvPtr.side[atkSide].set_mistMonId(0));
+                crate::gl!(tvPtr.side[atkSide].set_mistMoveSlot(0));
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNCOVEREDBYVEIL {
-            (*tvPtr).side[atkSide].set_safeguardMonId(
+            crate::gl!(tvPtr.side[atkSide].set_safeguardMonId(
                 ({
                     let gl_i59 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i59])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_safeguardMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_safeguardMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNUSEDSAFEGUARD {
-            if (*tvPtr).side[defSide].safeguardMonId() != 0 {
+            if crate::gl!(tvPtr.side[defSide].safeguardMonId()) != 0 {
                 AddMovePoints(
                     PTS_SAFEGUARD,
                     0,
-                    (*tvPtr).side[defSide].safeguardMonId() as u8 - 1,
-                    (*tvPtr).side[defSide].safeguardMoveSlot() as u8,
+                    crate::gl!(tvPtr.side[defSide].safeguardMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.side[defSide].safeguardMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNSAFEGUARDEXPIRED {
-            (*tvPtr).side[atkSide].set_safeguardMonId(0);
-            (*tvPtr).side[atkSide].set_safeguardMoveSlot(0);
+            crate::gl!(tvPtr.side[atkSide].set_safeguardMonId(0));
+            crate::gl!(tvPtr.side[atkSide].set_safeguardMoveSlot(0));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNSHROUDEDINMIST {
-            (*tvPtr).side[atkSide].set_mistMonId(
+            crate::gl!(tvPtr.side[atkSide].set_mistMonId(
                 ({
                     let gl_i60 = gBattlerAttacker.get();
                     crate::gl!(gBattlerPartyIndexes[gl_i60])
                 }) as u32
                     + 1,
-            );
-            (*tvPtr).side[atkSide].set_mistMoveSlot(moveSlot as u32);
+            ));
+            crate::gl!(tvPtr.side[atkSide].set_mistMoveSlot(moveSlot as u32));
             break 'l1;
         }
         if sw1 == STRINGID_PKMNPROTECTEDBYMIST {
-            if (*tvPtr).side[defSide].mistMonId() != 0 {
+            if crate::gl!(tvPtr.side[defSide].mistMonId()) != 0 {
                 AddMovePoints(
                     PTS_MIST,
                     0,
-                    (*tvPtr).side[defSide].mistMonId() as u8 - 1,
-                    (*tvPtr).side[defSide].mistMoveSlot() as u8,
+                    crate::gl!(tvPtr.side[defSide].mistMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.side[defSide].mistMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_THEWALLSHATTERED {
-            (*tvPtr).side[defSide].set_reflectMonId(0);
-            (*tvPtr).side[defSide].set_reflectMoveSlot(0);
-            (*tvPtr).side[defSide].set_lightScreenMonId(0);
-            (*tvPtr).side[defSide].set_lightScreenMoveSlot(0);
+            crate::gl!(tvPtr.side[defSide].set_reflectMonId(0));
+            crate::gl!(tvPtr.side[defSide].set_reflectMoveSlot(0));
+            crate::gl!(tvPtr.side[defSide].set_lightScreenMonId(0));
+            crate::gl!(tvPtr.side[defSide].set_lightScreenMoveSlot(0));
             AddMovePoints(
                 PTS_BREAK_WALL,
                 0,
@@ -1005,26 +1074,26 @@ pub unsafe fn BattleTv_SetDataBasedOnString(stringId: u16) {
             break 'l1;
         }
         if sw1 == STRINGID_PKMNFLINCHED {
-            if (*tvPtr).pos[atkSide][0].attackedByMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][0].attackedByMonId()) != 0 {
                 AddMovePoints(
                     PTS_FLINCHED,
                     0,
-                    (*tvPtr).pos[atkSide][0].attackedByMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][0].attackedByMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][0].attackedByMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][0].attackedByMoveSlot()) as u8,
                 );
             }
-            if (*tvPtr).pos[atkSide][1].attackedByMonId() != 0 {
+            if crate::gl!(tvPtr.pos[atkSide][1].attackedByMonId()) != 0 {
                 AddMovePoints(
                     PTS_FLINCHED,
                     0,
-                    (*tvPtr).pos[atkSide][1].attackedByMonId() as u8 - 1,
-                    (*tvPtr).pos[atkSide][1].attackedByMoveSlot() as u8,
+                    crate::gl!(tvPtr.pos[atkSide][1].attackedByMonId()) as u8 - 1,
+                    crate::gl!(tvPtr.pos[atkSide][1].attackedByMoveSlot()) as u8,
                 );
             }
             break 'l1;
         }
         if sw1 == STRINGID_PKMNCRASHED || sw1 == STRINGID_PKMNHITWITHRECOIL {
-            (*tvPtr).side[atkSide].set_faintCause(FNT_RECOIL);
+            crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_RECOIL));
             break 'l1;
         }
     }
@@ -1050,130 +1119,134 @@ fn IsNotSpecialBattleString(stringId: u16) -> u8 {
         0
     }
 }
-pub unsafe fn BattleTv_SetDataBasedOnMove(
+pub fn BattleTv_SetDataBasedOnMove(
     r#move: u16,
     weatherFlags: u16,
-    disableStructPtr: *mut DisableStruct,
+    disableStructPtr: &crate::global::Global<DisableStruct>,
 ) {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK == 0 {
         return;
     }
-    let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
+    let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
     let atkSide: u32 = GetBattlerSide(gBattlerAttacker.get()) as u32;
     let defSide: u32 = GetBattlerSide(gBattlerTarget.get()) as u32;
     let moveSlot: u8 = GetBattlerMoveSlotId(gBattlerAttacker.get(), r#move);
     if moveSlot >= MAX_MON_MOVES as u8 {
-        (*tvPtr).side[atkSide].set_faintCause(FNT_OTHER);
+        crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_OTHER));
         return;
     }
-    (*tvPtr).pos[defSide][GetBattlerPosition(gBattlerAttacker.get()) as i32 / 2]
-        .set_attackedByMonId(
-            ({
-                let gl_i62 = gBattlerAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i62])
-            }) as u32
-                + 1,
-        );
-    (*tvPtr).pos[defSide][GetBattlerPosition(gBattlerAttacker.get()) as i32 / 2]
-        .set_attackedByMoveSlot(moveSlot as u32);
-    (*tvPtr).side[atkSide].set_usedMoveSlot(moveSlot as u32);
+    crate::gl!(
+        tvPtr.pos[defSide][GetBattlerPosition(gBattlerAttacker.get()) as i32 / 2]
+            .set_attackedByMonId(
+                ({
+                    let gl_i62 = gBattlerAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i62])
+                }) as u32
+                    + 1,
+            )
+    );
+    crate::gl!(
+        tvPtr.pos[defSide][GetBattlerPosition(gBattlerAttacker.get()) as i32 / 2]
+            .set_attackedByMoveSlot(moveSlot as u32)
+    );
+    crate::gl!(tvPtr.side[atkSide].set_usedMoveSlot(moveSlot as u32));
     AddMovePoints(
         PTS_MOVE_EFFECT,
         moveSlot as u16,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .effect,
         0,
     );
     AddPointsBasedOnWeather(weatherFlags, r#move, moveSlot);
-    if (*disableStructPtr).chargeTimer() != 0 {
+    if crate::gl!(disableStructPtr.chargeTimer()) != 0 {
         AddMovePoints(PTS_ELECTRIC, r#move, moveSlot, 0);
     }
     if r#move == MOVE_WISH {
-        (*tvPtr).side[atkSide].set_wishMonId(
+        crate::gl!(tvPtr.side[atkSide].set_wishMonId(
             ({
                 let gl_i63 = gBattlerAttacker.get();
                 crate::gl!(gBattlerPartyIndexes[gl_i63])
             }) as u32
                 + 1,
-        );
-        (*tvPtr).side[atkSide].set_wishMoveSlot(moveSlot as u32);
+        ));
+        crate::gl!(tvPtr.side[atkSide].set_wishMoveSlot(moveSlot as u32));
     }
     if r#move == MOVE_SELF_DESTRUCT || r#move == MOVE_EXPLOSION {
-        (*tvPtr).side[atkSide ^ 1].set_explosionMonId(
+        crate::gl!(tvPtr.side[atkSide ^ 1].set_explosionMonId(
             ({
                 let gl_i64 = gBattlerAttacker.get();
                 crate::gl!(gBattlerPartyIndexes[gl_i64])
             }) as u32
                 + 1,
-        );
-        (*tvPtr).side[atkSide ^ BIT_SIDE as u32].set_explosionMoveSlot(moveSlot as u32);
-        (*tvPtr).side[atkSide ^ BIT_SIDE as u32].set_faintCause(FNT_EXPLOSION);
-        (*tvPtr).side[atkSide ^ 1].set_explosion(1);
+        ));
+        crate::gl!(tvPtr.side[atkSide ^ BIT_SIDE as u32].set_explosionMoveSlot(moveSlot as u32));
+        crate::gl!(tvPtr.side[atkSide ^ BIT_SIDE as u32].set_faintCause(FNT_EXPLOSION));
+        crate::gl!(tvPtr.side[atkSide ^ 1].set_explosion(1));
     }
     AddMovePoints(
         PTS_REFLECT,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .r#type as u16,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .power,
         0,
     );
     AddMovePoints(
         PTS_LIGHT_SCREEN,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .r#type as u16,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .power,
         0,
     );
     AddMovePoints(
         PTS_WATER_SPORT,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .r#type as u16,
         0,
         0,
     );
     AddMovePoints(
         PTS_MUD_SPORT,
-        (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+        (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
             .r#type as u16,
         0,
         0,
     );
 }
-pub unsafe fn BattleTv_SetDataBasedOnAnimation(animationId: u8) {
+pub fn BattleTv_SetDataBasedOnAnimation(animationId: u8) {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK == 0 {
         return;
     }
-    let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
+    let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
     let atkSide: u32 = GetBattlerSide(gBattlerAttacker.get()) as u32;
     match animationId {
         B_ANIM_FUTURE_SIGHT_HIT => {
-            if (*tvPtr).side[atkSide].futureSightMonId() != 0 {
+            if crate::gl!(tvPtr.side[atkSide].futureSightMonId()) != 0 {
                 AddMovePoints(
                     PTS_SET_UP,
                     0,
                     atkSide as u8,
-                    ((*tvPtr).side[atkSide].futureSightMonId() as u8 - 1) * 4
-                        + (*tvPtr).side[atkSide].futureSightMoveSlot() as u8,
+                    (crate::gl!(tvPtr.side[atkSide].futureSightMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.side[atkSide].futureSightMoveSlot()) as u8,
                 );
-                (*tvPtr).side[atkSide].set_faintCause(FNT_FUTURE_SIGHT);
+                crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_FUTURE_SIGHT));
             }
         }
-        B_ANIM_DOOM_DESIRE_HIT if (*tvPtr).side[atkSide].doomDesireMonId() != 0 => {
+        B_ANIM_DOOM_DESIRE_HIT if crate::gl!(tvPtr.side[atkSide].doomDesireMonId()) != 0 => {
             AddMovePoints(
                 PTS_SET_UP,
                 1,
                 atkSide as u8,
-                ((*tvPtr).side[atkSide].doomDesireMonId() as u8 - 1) * 4
-                    + (*tvPtr).side[atkSide].doomDesireMoveSlot() as u8,
+                (crate::gl!(tvPtr.side[atkSide].doomDesireMonId()) as u8 - 1) * 4
+                    + crate::gl!(tvPtr.side[atkSide].doomDesireMoveSlot()) as u8,
             );
-            (*tvPtr).side[atkSide].set_faintCause(FNT_DOOM_DESIRE);
+            crate::gl!(tvPtr.side[atkSide].set_faintCause(FNT_DOOM_DESIRE));
         }
         _ => {}
     }
 }
-pub unsafe fn TryPutLinkBattleTvShowOnAir() {
+pub fn TryPutLinkBattleTvShowOnAir() {
     let mut playerBestSpecies: u16 = 0;
     let mut opponentBestSpecies: u16 = 0;
     let mut playerBestSum: i16 = 0;
@@ -1187,23 +1260,24 @@ pub unsafe fn TryPutLinkBattleTvShowOnAir() {
     let mut j: i32 = 0;
     let zero: i32 = 0;
     let one: i32 = 1;
-    if (*crate::gl!(gBattleStruct)).anyMonHasTransformed != 0 {
+    if crate::gl!((gBattleStruct.r()).anyMonHasTransformed) != 0 {
         return;
     }
-    let movePoints: *mut BattleTvMovePoints = &raw mut (*crate::gl!(gBattleStruct)).tvMovePoints;
+    let movePoints: &crate::global::Global<BattleTvMovePoints> =
+        crate::gl!(&(gBattleStruct.r()).tvMovePoints);
     for i in 0..PARTY_SIZE {
         if GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != SPECIES_NONE as u32
         {
             countPlayer += 1;
         }
         if GetMonData3(
-            crate::gl!(&raw gEnemyParty[i]),
+            crate::gl!(&gEnemyParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) != SPECIES_NONE as u32
         {
             countOpponent += 1;
@@ -1214,20 +1288,20 @@ pub unsafe fn TryPutLinkBattleTvShowOnAir() {
     }
     for i in 0..PARTY_SIZE {
         species = GetMonData3(
-            crate::gl!(&raw gPlayerParty[i]),
+            crate::gl!(&gPlayerParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16;
         if species != SPECIES_NONE
             && GetMonData3(
-                crate::gl!(&raw gPlayerParty[i]),
+                crate::gl!(&gPlayerParty[i]),
                 MON_DATA_IS_EGG,
-                null_mut(),
+                crate::global::Link::NULL,
             ) == 0
         {
             sum = 0;
             for j in 0..MAX_MON_MOVES {
-                sum += (*movePoints).points[zero][i * 4 + j];
+                sum += crate::gl!(movePoints.points[zero][i * 4 + j]);
             }
             if playerBestSum < sum {
                 playerBestMonId = i as u8;
@@ -1236,25 +1310,31 @@ pub unsafe fn TryPutLinkBattleTvShowOnAir() {
             }
         }
         species = GetMonData3(
-            crate::gl!(&raw gEnemyParty[i]),
+            crate::gl!(&gEnemyParty[i]),
             MON_DATA_SPECIES,
-            null_mut(),
+            crate::global::Link::NULL,
         ) as u16;
         if species != SPECIES_NONE
-            && GetMonData3(crate::gl!(&raw gEnemyParty[i]), MON_DATA_IS_EGG, null_mut()) == 0
+            && GetMonData3(
+                crate::gl!(&gEnemyParty[i]),
+                MON_DATA_IS_EGG,
+                crate::global::Link::NULL,
+            ) == 0
         {
             sum = 0;
             for j in 0..MAX_MON_MOVES {
-                sum += (*movePoints).points[one][i * 4 + j];
+                sum += crate::gl!(movePoints.points[one][i * 4 + j]);
             }
             if opponentBestSum == sum {
-                if GetMonData3(crate::gl!(&raw gEnemyParty[i]), MON_DATA_EXP, null_mut())
-                    > GetMonData3(
-                        crate::gl!(&raw gEnemyParty[opponentBestMonId]),
-                        MON_DATA_EXP,
-                        null_mut(),
-                    )
-                {
+                if GetMonData3(
+                    crate::gl!(&gEnemyParty[i]),
+                    MON_DATA_EXP,
+                    crate::global::Link::NULL,
+                ) > GetMonData3(
+                    crate::gl!(&gEnemyParty[opponentBestMonId]),
+                    MON_DATA_EXP,
+                    crate::global::Link::NULL,
+                ) {
                     opponentBestMonId = i as u8;
                     opponentBestSum = sum;
                     opponentBestSpecies = species;
@@ -1270,16 +1350,16 @@ pub unsafe fn TryPutLinkBattleTvShowOnAir() {
     let mut i: i32 = 0;
     j = 0;
     while j < MAX_MON_MOVES {
-        if sum < (*movePoints).points[zero][playerBestMonId as i32 * 4 + j] {
-            sum = (*movePoints).points[zero][playerBestMonId as i32 * 4 + j];
+        if sum < crate::gl!(movePoints.points[zero][playerBestMonId as i32 * 4 + j]) {
+            sum = crate::gl!(movePoints.points[zero][playerBestMonId as i32 * 4 + j]);
             i = j;
         }
         j += 1;
     }
     let r#move: u16 = GetMonData3(
-        crate::gl!(&raw gPlayerParty[playerBestMonId]),
+        crate::gl!(&gPlayerParty[playerBestMonId]),
         MON_DATA_MOVE1 + i,
-        null_mut(),
+        crate::global::Link::NULL,
     ) as u16;
     if playerBestSum == 0 || r#move == 0 {
         return;
@@ -1311,12 +1391,13 @@ pub unsafe fn TryPutLinkBattleTvShowOnAir() {
         );
     }
 }
-unsafe fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
-    let movePoints: *mut BattleTvMovePoints = &raw mut (*crate::gl!(gBattleStruct)).tvMovePoints;
-    let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
+fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
+    let movePoints: &crate::global::Global<BattleTvMovePoints> =
+        crate::gl!(&(gBattleStruct.r()).tvMovePoints);
+    let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
     let atkSide: u32 = GetBattlerSide(gBattlerAttacker.get()) as u32;
     let defSide: u32 = GetBattlerSide(gBattlerTarget.get()) as u32;
-    let mut ptr: *mut u16 = null_mut();
+    let mut ptr: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut i: i32 = 0;
     'l1: {
         let sw1: u8 = caseId;
@@ -1331,12 +1412,14 @@ unsafe fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
             || sw1 == PTS_STAT_DECREASE_2
             || sw1 == PTS_STAT_INCREASE_NOT_SELF
         {
-            (*movePoints).points[atkSide][({
-                let gl_i65 = gBattlerAttacker.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i65])
-            }) as i32
-                * 4
-                + arg1 as i32] += *sPointsArray[caseId].at(arg2) as i16;
+            crate::gl!(
+                movePoints.points[atkSide][({
+                    let gl_i65 = gBattlerAttacker.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i65])
+                }) as i32
+                    * 4
+                    + arg1 as i32] += *sPointsArray[caseId].at(arg2) as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_RAIN
@@ -1349,12 +1432,14 @@ unsafe fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
             ptr = sPointsArray[caseId];
             loop {
                 if arg1 == *ptr.at(i) {
-                    (*movePoints).points[atkSide][({
-                        let gl_i66 = gBattlerAttacker.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i66])
-                    }) as i32
-                        * 4
-                        + arg2 as i32] += *ptr.at(i + 1) as i16;
+                    crate::gl!(
+                        movePoints.points[atkSide][({
+                            let gl_i66 = gBattlerAttacker.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i66])
+                        }) as i32
+                            * 4
+                            + arg2 as i32] += *ptr.at(i + 1) as i16
+                    );
                     break;
                 }
                 i += 2;
@@ -1365,21 +1450,27 @@ unsafe fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
             break 'l1;
         }
         if sw1 == PTS_FAINT {
-            (*tvPtr).side[arg2 as i32 ^ 1].set_faintCause(FNT_NONE);
-            (*movePoints).points[arg2][arg3 as i32] += *sPointsArray[caseId].at(arg1) as i16;
+            crate::gl!(tvPtr.side[arg2 as i32 ^ 1].set_faintCause(FNT_NONE));
+            crate::gl!(
+                movePoints.points[arg2][arg3 as i32] += *sPointsArray[caseId].at(arg1) as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_FAINT_SET_UP {
             fall = true;
-            (*tvPtr).side[arg2].set_faintCause(FNT_NONE);
+            crate::gl!(tvPtr.side[arg2].set_faintCause(FNT_NONE));
         }
         if fall || sw1 == PTS_SET_UP {
-            (*movePoints).points[arg2][arg3 as i32] += *sPointsArray[caseId].at(arg1) as i16;
+            crate::gl!(
+                movePoints.points[arg2][arg3 as i32] += *sPointsArray[caseId].at(arg1) as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_BREAK_WALL {
-            (*movePoints).points[atkSide][arg2 as i32 * 4 + arg3 as i32] +=
-                *sPointsArray[caseId].at(arg1) as i16;
+            crate::gl!(
+                movePoints.points[atkSide][arg2 as i32 * 4 + arg3 as i32] +=
+                    *sPointsArray[caseId].at(arg1) as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_STATUS_DMG
@@ -1388,191 +1479,209 @@ unsafe fn AddMovePoints(caseId: u8, arg1: u16, arg2: u8, arg3: u8) {
             || sw1 == PTS_MIST
             || sw1 == PTS_FLINCHED
         {
-            (*movePoints).points[atkSide ^ BIT_SIDE as u32][arg2 as i32 * 4 + arg3 as i32] +=
-                *sPointsArray[caseId].at(arg1) as i16;
+            crate::gl!(
+                movePoints.points[atkSide ^ BIT_SIDE as u32][arg2 as i32 * 4 + arg3 as i32] +=
+                    *sPointsArray[caseId].at(arg1) as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_SPIKES {
-            (*movePoints).points[arg1][arg2 as i32 * 4 + arg3 as i32] +=
-                *sPointsArray[caseId] as i16;
+            crate::gl!(
+                movePoints.points[arg1][arg2 as i32 * 4 + arg3 as i32] +=
+                    *sPointsArray[caseId] as i16
+            );
             break 'l1;
         }
         if sw1 == PTS_WATER_SPORT {
-            if (*tvPtr).pos[defSide][0].waterSportMonId()
-                != (*tvPtr).pos[defSide][1].waterSportMonId().wrapping_neg()
+            if crate::gl!(tvPtr.pos[defSide][0].waterSportMonId())
+                != crate::gl!(tvPtr.pos[defSide][1].waterSportMonId()).wrapping_neg()
                 && arg1 == TYPE_FIRE as u16
             {
-                if (*tvPtr).pos[defSide][0].waterSportMonId() != 0 {
-                    let id: u32 = ((*tvPtr).pos[defSide][0].waterSportMonId() - 1) * 4;
-                    (*movePoints).points[defSide]
-                        [id + (*tvPtr).pos[defSide][0].waterSportMoveSlot()] +=
-                        *sPointsArray[caseId] as i16;
+                if crate::gl!(tvPtr.pos[defSide][0].waterSportMonId()) != 0 {
+                    let id: u32 = (crate::gl!(tvPtr.pos[defSide][0].waterSportMonId()) - 1) * 4;
+                    crate::gl!(
+                        movePoints.points[defSide]
+                            [id + crate::gl!(tvPtr.pos[defSide][0].waterSportMoveSlot())] +=
+                            *sPointsArray[caseId] as i16
+                    );
                 }
-                if (*tvPtr).pos[defSide][1].waterSportMonId() != 0 {
-                    let id: u32 = ((*tvPtr).pos[defSide][1].waterSportMonId() - 1) * 4;
-                    (*movePoints).points[defSide]
-                        [id + (*tvPtr).pos[defSide][1].waterSportMoveSlot()] +=
-                        *sPointsArray[caseId] as i16;
+                if crate::gl!(tvPtr.pos[defSide][1].waterSportMonId()) != 0 {
+                    let id: u32 = (crate::gl!(tvPtr.pos[defSide][1].waterSportMonId()) - 1) * 4;
+                    crate::gl!(
+                        movePoints.points[defSide]
+                            [id + crate::gl!(tvPtr.pos[defSide][1].waterSportMoveSlot())] +=
+                            *sPointsArray[caseId] as i16
+                    );
                 }
             }
             break 'l1;
         }
         if sw1 == PTS_MUD_SPORT {
-            if (*tvPtr).pos[defSide][0].mudSportMonId()
-                != (*tvPtr).pos[defSide][1].mudSportMonId().wrapping_neg()
+            if crate::gl!(tvPtr.pos[defSide][0].mudSportMonId())
+                != crate::gl!(tvPtr.pos[defSide][1].mudSportMonId()).wrapping_neg()
                 && arg1 == TYPE_ELECTRIC as u16
             {
-                if (*tvPtr).pos[defSide][0].mudSportMonId() != 0 {
-                    let id: u32 = ((*tvPtr).pos[defSide][0].mudSportMonId() - 1) * 4;
-                    (*movePoints).points[defSide]
-                        [id + (*tvPtr).pos[defSide][0].mudSportMoveSlot()] +=
-                        *sPointsArray[caseId] as i16;
+                if crate::gl!(tvPtr.pos[defSide][0].mudSportMonId()) != 0 {
+                    let id: u32 = (crate::gl!(tvPtr.pos[defSide][0].mudSportMonId()) - 1) * 4;
+                    crate::gl!(
+                        movePoints.points[defSide]
+                            [id + crate::gl!(tvPtr.pos[defSide][0].mudSportMoveSlot())] +=
+                            *sPointsArray[caseId] as i16
+                    );
                 }
-                if (*tvPtr).pos[defSide][1].mudSportMonId() != 0 {
-                    let id: u32 = ((*tvPtr).pos[defSide][1].mudSportMonId() - 1) * 4;
-                    (*movePoints).points[defSide]
-                        [id + (*tvPtr).pos[defSide][1].mudSportMoveSlot()] +=
-                        *sPointsArray[caseId] as i16;
+                if crate::gl!(tvPtr.pos[defSide][1].mudSportMonId()) != 0 {
+                    let id: u32 = (crate::gl!(tvPtr.pos[defSide][1].mudSportMonId()) - 1) * 4;
+                    crate::gl!(
+                        movePoints.points[defSide]
+                            [id + crate::gl!(tvPtr.pos[defSide][1].mudSportMoveSlot())] +=
+                            *sPointsArray[caseId] as i16
+                    );
                 }
             }
             break 'l1;
         }
         if sw1 == PTS_REFLECT {
-            if arg1 < 9 && arg2 != 0 && (*tvPtr).side[defSide].reflectMonId() != 0 {
-                let id: u32 = ((*tvPtr).side[defSide].reflectMonId() - 1) * 4;
-                (*movePoints).points[defSide][id + (*tvPtr).side[defSide].reflectMoveSlot()] +=
-                    *sPointsArray[caseId] as i16;
+            if arg1 < 9 && arg2 != 0 && crate::gl!(tvPtr.side[defSide].reflectMonId()) != 0 {
+                let id: u32 = (crate::gl!(tvPtr.side[defSide].reflectMonId()) - 1) * 4;
+                crate::gl!(
+                    movePoints.points[defSide]
+                        [id + crate::gl!(tvPtr.side[defSide].reflectMoveSlot())] +=
+                        *sPointsArray[caseId] as i16
+                );
             }
             break 'l1;
         }
         if sw1 == PTS_LIGHT_SCREEN {
-            if arg1 >= 9 && arg2 != 0 && (*tvPtr).side[defSide].lightScreenMonId() != 0 {
-                let id: u32 = ((*tvPtr).side[defSide].lightScreenMonId() - 1) * 4;
-                (*movePoints).points[defSide][id + (*tvPtr).side[defSide].lightScreenMoveSlot()] +=
-                    *sPointsArray[caseId] as i16;
+            if arg1 >= 9 && arg2 != 0 && crate::gl!(tvPtr.side[defSide].lightScreenMonId()) != 0 {
+                let id: u32 = (crate::gl!(tvPtr.side[defSide].lightScreenMonId()) - 1) * 4;
+                crate::gl!(
+                    movePoints.points[defSide]
+                        [id + crate::gl!(tvPtr.side[defSide].lightScreenMoveSlot())] +=
+                        *sPointsArray[caseId] as i16
+                );
             }
             break 'l1;
         }
     }
 }
-unsafe fn AddPointsOnFainting(targetFainted: u8) {
-    let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
+fn AddPointsOnFainting(targetFainted: u8) {
+    let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
     let atkSide: u32 = GetBattlerSide(gBattlerAttacker.get()) as u32;
     let defSide: u32 = GetBattlerSide(gBattlerTarget.get()) as u32;
-    let atkArrId: u32 = (*tvPtr).side[atkSide].faintCauseMonId();
-    if (*tvPtr).side[atkSide].faintCause() != FNT_NONE {
-        match (*tvPtr).side[atkSide].faintCause() {
+    let atkArrId: u32 = crate::gl!(tvPtr.side[atkSide].faintCauseMonId());
+    if crate::gl!(tvPtr.side[atkSide].faintCause()) != FNT_NONE {
+        match crate::gl!(tvPtr.side[atkSide].faintCause()) {
             FNT_CURSE => {
-                if (*tvPtr).pos[atkSide][atkArrId].curseMonId() != 0 {
+                if crate::gl!(tvPtr.pos[atkSide][atkArrId].curseMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).pos[atkSide][atkArrId].curseMonId() as u8 - 1) * 4
-                            + (*tvPtr).pos[atkSide][atkArrId].curseMoveSlot() as u8,
+                        (crate::gl!(tvPtr.pos[atkSide][atkArrId].curseMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.pos[atkSide][atkArrId].curseMoveSlot()) as u8,
                     );
                 }
             }
             FNT_LEECH_SEED => {
-                if (*tvPtr).pos[atkSide][atkArrId].leechSeedMonId() != 0 {
+                if crate::gl!(tvPtr.pos[atkSide][atkArrId].leechSeedMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).pos[atkSide][atkArrId].leechSeedMonId() as u8 - 1) * 4
-                            + (*tvPtr).pos[atkSide][atkArrId].leechSeedMoveSlot() as u8,
+                        (crate::gl!(tvPtr.pos[atkSide][atkArrId].leechSeedMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.pos[atkSide][atkArrId].leechSeedMoveSlot()) as u8,
                     );
                 }
             }
             FNT_POISON => {
-                if (*tvPtr).mon[atkSide][atkArrId].psnMonId() != 0 {
+                if crate::gl!(tvPtr.mon[atkSide][atkArrId].psnMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).mon[atkSide][atkArrId].psnMonId() as u8 - 1) * 4
-                            + (*tvPtr).mon[atkSide][atkArrId].psnMoveSlot() as u8,
+                        (crate::gl!(tvPtr.mon[atkSide][atkArrId].psnMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.mon[atkSide][atkArrId].psnMoveSlot()) as u8,
                     );
                 }
-                if (*tvPtr).mon[atkSide][atkArrId].badPsnMonId() != 0 {
+                if crate::gl!(tvPtr.mon[atkSide][atkArrId].badPsnMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).mon[atkSide][atkArrId].badPsnMonId() as u8 - 1) * 4
-                            + (*tvPtr).mon[atkSide][atkArrId].badPsnMoveSlot() as u8,
+                        (crate::gl!(tvPtr.mon[atkSide][atkArrId].badPsnMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.mon[atkSide][atkArrId].badPsnMoveSlot()) as u8,
                     );
                 }
             }
             FNT_BURN => {
-                if (*tvPtr).mon[atkSide][atkArrId].brnMonId() != 0 {
+                if crate::gl!(tvPtr.mon[atkSide][atkArrId].brnMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).mon[atkSide][atkArrId].brnMonId() as u8 - 1) * 4
-                            + (*tvPtr).mon[atkSide][atkArrId].brnMoveSlot() as u8,
+                        (crate::gl!(tvPtr.mon[atkSide][atkArrId].brnMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.mon[atkSide][atkArrId].brnMoveSlot()) as u8,
                     );
                 }
             }
             FNT_NIGHTMARE => {
-                if (*tvPtr).pos[atkSide][atkArrId].nightmareMonId() != 0 {
+                if crate::gl!(tvPtr.pos[atkSide][atkArrId].nightmareMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).pos[atkSide][atkArrId].nightmareMonId() as u8 - 1) * 4
-                            + (*tvPtr).pos[atkSide][atkArrId].nightmareMoveSlot() as u8,
+                        (crate::gl!(tvPtr.pos[atkSide][atkArrId].nightmareMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.pos[atkSide][atkArrId].nightmareMoveSlot()) as u8,
                     );
                 }
             }
             FNT_WRAP => {
-                if (*tvPtr).pos[atkSide][atkArrId].wrapMonId() != 0 {
+                if crate::gl!(tvPtr.pos[atkSide][atkArrId].wrapMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).pos[atkSide][atkArrId].wrapMonId() as u8 - 1) * 4
-                            + (*tvPtr).pos[atkSide][atkArrId].wrapMoveSlot() as u8,
+                        (crate::gl!(tvPtr.pos[atkSide][atkArrId].wrapMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.pos[atkSide][atkArrId].wrapMoveSlot()) as u8,
                     );
                 }
             }
             FNT_SPIKES => {
-                if (*tvPtr).side[atkSide].spikesMonId() != 0 {
+                if crate::gl!(tvPtr.side[atkSide].spikesMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).side[atkSide].spikesMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide].spikesMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide].spikesMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide].spikesMoveSlot()) as u8,
                     );
                 }
             }
             FNT_FUTURE_SIGHT => {
-                if (*tvPtr).side[atkSide].futureSightMonId() != 0 {
+                if crate::gl!(tvPtr.side[atkSide].futureSightMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT_SET_UP,
                         0,
                         atkSide as u8,
-                        ((*tvPtr).side[atkSide].futureSightMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide].futureSightMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide].futureSightMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide].futureSightMoveSlot()) as u8,
                     );
                 }
             }
             FNT_DOOM_DESIRE => {
-                if (*tvPtr).side[atkSide].doomDesireMonId() != 0 {
+                if crate::gl!(tvPtr.side[atkSide].doomDesireMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT_SET_UP,
                         0,
                         atkSide as u8,
-                        ((*tvPtr).side[atkSide].doomDesireMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide].doomDesireMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide].doomDesireMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide].doomDesireMoveSlot()) as u8,
                     );
                 }
             }
             FNT_PERISH_SONG => {
-                if (*tvPtr).side[atkSide].perishSong() != 0
-                    && (*tvPtr).side[atkSide].perishSongMonId() - 1
+                if crate::gl!(tvPtr.side[atkSide].perishSong()) != 0
+                    && crate::gl!(tvPtr.side[atkSide].perishSongMonId()) - 1
                         != ({
                             let gl_i67 = gBattlerAttacker.get();
                             crate::gl!(gBattlerPartyIndexes[gl_i67])
@@ -1582,61 +1691,61 @@ unsafe fn AddPointsOnFainting(targetFainted: u8) {
                         PTS_FAINT,
                         0,
                         atkSide as u8,
-                        ((*tvPtr).side[atkSide].perishSongMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide].perishSongMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide].perishSongMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide].perishSongMoveSlot()) as u8,
                     );
                 }
-                if (*tvPtr).side[atkSide ^ BIT_SIDE as u32].perishSong() != 0 {
+                if crate::gl!(tvPtr.side[atkSide ^ BIT_SIDE as u32].perishSong()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).side[atkSide ^ 1].perishSongMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide ^ 1].perishSongMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide ^ 1].perishSongMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide ^ 1].perishSongMoveSlot()) as u8,
                     );
                 }
             }
             FNT_DESTINY_BOND => {
-                if (*tvPtr).side[atkSide ^ BIT_SIDE as u32].destinyBondMonId() != 0 {
+                if crate::gl!(tvPtr.side[atkSide ^ BIT_SIDE as u32].destinyBondMonId()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).side[atkSide ^ 1].destinyBondMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide ^ 1].destinyBondMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide ^ 1].destinyBondMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide ^ 1].destinyBondMoveSlot()) as u8,
                     );
                 }
             }
             FNT_CONFUSION => {
                 for i in 0..2i32 {
-                    if (*tvPtr).pos[atkSide][i].confusionMonId() != 0 {
+                    if crate::gl!(tvPtr.pos[atkSide][i].confusionMonId()) != 0 {
                         AddMovePoints(
                             PTS_FAINT,
                             0,
                             atkSide as u8 ^ BIT_SIDE,
-                            ((*tvPtr).pos[atkSide][i].confusionMonId() as u8 - 1) * 4
-                                + (*tvPtr).pos[atkSide][i].confusionMoveSlot() as u8,
+                            (crate::gl!(tvPtr.pos[atkSide][i].confusionMonId()) as u8 - 1) * 4
+                                + crate::gl!(tvPtr.pos[atkSide][i].confusionMoveSlot()) as u8,
                         );
                     }
                 }
             }
             FNT_EXPLOSION => {
-                if (*tvPtr).side[atkSide].explosion() != 0 {
+                if crate::gl!(tvPtr.side[atkSide].explosion()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8,
-                        ((*tvPtr).side[atkSide].explosionMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide].explosionMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide].explosionMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide].explosionMoveSlot()) as u8,
                     );
                 }
-                if (*tvPtr).side[atkSide ^ BIT_SIDE as u32].explosion() != 0 {
+                if crate::gl!(tvPtr.side[atkSide ^ BIT_SIDE as u32].explosion()) != 0 {
                     AddMovePoints(
                         PTS_FAINT,
                         0,
                         atkSide as u8 ^ BIT_SIDE,
-                        ((*tvPtr).side[atkSide ^ 1].explosionMonId() as u8 - 1) * 4
-                            + (*tvPtr).side[atkSide ^ 1].explosionMoveSlot() as u8,
+                        (crate::gl!(tvPtr.side[atkSide ^ 1].explosionMonId()) as u8 - 1) * 4
+                            + crate::gl!(tvPtr.side[atkSide ^ 1].explosionMoveSlot()) as u8,
                     );
                 }
             }
@@ -1651,7 +1760,7 @@ unsafe fn AddPointsOnFainting(targetFainted: u8) {
                             crate::gl!(gBattlerPartyIndexes[gl_i68])
                         }) as u8
                             * 4
-                            + (*tvPtr).side[atkSide].usedMoveSlot() as u8,
+                            + crate::gl!(tvPtr.side[atkSide].usedMoveSlot()) as u8,
                     );
                 }
             }
@@ -1659,14 +1768,14 @@ unsafe fn AddPointsOnFainting(targetFainted: u8) {
             _ => {}
         }
     } else {
-        if (*tvPtr).side[defSide].faintCause() == FNT_SPIKES {
-            if (*tvPtr).side[defSide].spikesMonId() != 0 {
+        if crate::gl!(tvPtr.side[defSide].faintCause()) == FNT_SPIKES {
+            if crate::gl!(tvPtr.side[defSide].spikesMonId()) != 0 {
                 AddMovePoints(
                     PTS_FAINT,
                     0,
                     defSide as u8 ^ BIT_SIDE,
-                    ((*tvPtr).side[defSide].spikesMonId() as u8 - 1) * 4
-                        + (*tvPtr).side[defSide].spikesMoveSlot() as u8,
+                    (crate::gl!(tvPtr.side[defSide].spikesMonId()) as u8 - 1) * 4
+                        + crate::gl!(tvPtr.side[defSide].spikesMoveSlot()) as u8,
                 );
             }
         } else {
@@ -1679,12 +1788,12 @@ unsafe fn AddPointsOnFainting(targetFainted: u8) {
                     crate::gl!(gBattlerPartyIndexes[gl_i69])
                 }) as u8
                     * 4
-                    + (*tvPtr).side[atkSide].usedMoveSlot() as u8,
+                    + crate::gl!(tvPtr.side[atkSide].usedMoveSlot()) as u8,
             );
         }
     }
 }
-unsafe fn TrySetBattleSeminarShow() {
+fn TrySetBattleSeminarShow() {
     let mut dmgByMove: CArray<i32, 4> = zeroed();
     let mut powerOverride: u16 = 0;
     if gBattleTypeFlags.get() & 0x2000003 != 0 {
@@ -1707,21 +1816,23 @@ unsafe fn TrySetBattleSeminarShow() {
         return;
     } else if gBattleTypeFlags.get() & 0x320000 != 0 {
         return;
-    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
-        [(*gBattleMons.as_ptr())[gBattlerAttacker.get()].moves[{
+    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
+        [crate::gl!(gBattleMons[gBattlerAttacker.get()].moves[{
             let gl_i73 = gBattlerAttacker.get();
             crate::gl!(gMoveSelectionCursor[gl_i73])
-        }]]
+        }])]
     .power
         == 0
     {
         return;
     }
     let mut i: i32 = 0;
-    let mut currMoveSaved: u16 = (*gBattleMons.as_ptr())[gBattlerAttacker.get()].moves[{
-        let gl_i75 = gBattlerAttacker.get();
-        crate::gl!(gMoveSelectionCursor[gl_i75])
-    }];
+    let mut currMoveSaved: u16 = crate::gl!(
+        gBattleMons[gBattlerAttacker.get()].moves[{
+            let gl_i75 = gBattlerAttacker.get();
+            crate::gl!(gMoveSelectionCursor[gl_i75])
+        }]
+    );
     loop {
         if currMoveSaved == sVariableDmgMoves[i] {
             break;
@@ -1748,8 +1859,8 @@ unsafe fn TrySetBattleSeminarShow() {
         powerOverride = 0;
         if ShouldCalculateDamage(
             gCurrentMove.get(),
-            &raw mut dmgByMove[i],
-            &raw mut powerOverride,
+            crate::global::Loan::items(&mut dmgByMove).at(i),
+            crate::global::Loan::of(&mut powerOverride),
         ) != 0
         {
             let sideStatus: u16 = {
@@ -1759,11 +1870,11 @@ unsafe fn TrySetBattleSeminarShow() {
             gBattleMoveDamage.set(CalculateBaseDamage(
                 {
                     let gl_i78 = gBattlerAttacker.get();
-                    crate::gl!(&raw gBattleMons[gl_i78])
+                    crate::gl!(&gBattleMons[gl_i78])
                 },
                 {
                     let gl_i79 = gBattlerTarget.get();
-                    crate::gl!(&raw gBattleMons[gl_i79])
+                    crate::gl!(&gBattleMons[gl_i79])
                 },
                 gCurrentMove.get() as u32,
                 sideStatus,
@@ -1777,14 +1888,15 @@ unsafe fn TrySetBattleSeminarShow() {
                 crate::gl!(gStatuses3[gl_i1])
             } & STATUS3_CHARGED_UP
                 != 0
-                && (*(&raw const crate::data::pokemon::gBattleMoves)
-                    .cast::<CArray<BattleMove, 0>>())[gCurrentMove.get()]
+                && (*crate::c::view::<CArray<BattleMove, 0>, _>(
+                    &crate::data::pokemon::gBattleMoves,
+                ))[gCurrentMove.get()]
                 .r#type
                     == TYPE_ELECTRIC
             {
                 gBattleMoveDamage.set(gBattleMoveDamage.get() * (2));
             }
-            if (*gProtectStructs.as_ptr())[gBattlerAttacker.get()].helpingHand() != 0 {
+            if crate::gl!(gProtectStructs[gBattlerAttacker.get()].helpingHand()) != 0 {
                 gBattleMoveDamage.set(gBattleMoveDamage.get() * 15 / 10);
             }
             let moveResultFlags: u8 = TypeCalc(
@@ -1831,20 +1943,24 @@ unsafe fn TrySetBattleSeminarShow() {
                 }
             }
             let opponentSpecies: u16 = GetMonData3(
-                &raw mut (*gEnemyParty.as_ptr())[{
-                    let gl_i84 = gBattlerTarget.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i84])
-                }],
+                crate::gl!(
+                    &gEnemyParty[{
+                        let gl_i84 = gBattlerTarget.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i84])
+                    }]
+                ),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
             let playerSpecies: u16 = GetMonData3(
-                &raw mut (*gPlayerParty.as_ptr())[{
-                    let gl_i85 = gBattlerAttacker.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i85])
-                }],
+                crate::gl!(
+                    &gPlayerParty[{
+                        let gl_i85 = gBattlerAttacker.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i85])
+                    }]
+                ),
                 MON_DATA_SPECIES,
-                null_mut(),
+                crate::global::Link::NULL,
             ) as u16;
             TryPutBattleSeminarOnAir(
                 opponentSpecies,
@@ -1853,9 +1969,7 @@ unsafe fn TrySetBattleSeminarShow() {
                     let gl_i86 = gBattlerAttacker.get();
                     crate::gl!(gMoveSelectionCursor[gl_i86])
                 },
-                (*gBattleMons.as_ptr())[gBattlerAttacker.get()]
-                    .moves
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gBattleMons[gBattlerAttacker.get()].moves[0])),
                 {
                     let gl_i87 = gBattlerAttacker.get();
                     crate::gl!(gBattleMons[gl_i87].moves[bestMoveId])
@@ -1872,8 +1986,12 @@ unsafe fn TrySetBattleSeminarShow() {
     );
     gCurrentMove.set(currMoveSaved);
 }
-unsafe fn ShouldCalculateDamage(r#move: u16, dmg: *mut i32, powerOverride: *mut u16) -> u8 {
-    if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())[r#move]
+fn ShouldCalculateDamage(
+    r#move: u16,
+    mut dmg: crate::global::Loan<'_, i32>,
+    mut powerOverride: crate::global::Loan<'_, u16>,
+) -> u8 {
+    if (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))[r#move]
         .power
         == 0
     {
@@ -1912,27 +2030,27 @@ unsafe fn ShouldCalculateDamage(r#move: u16, dmg: *mut i32, powerOverride: *mut 
         0
     }
 }
-pub unsafe fn BattleTv_ClearExplosionFaintCause() {
+pub fn BattleTv_ClearExplosionFaintCause() {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
-        let tvPtr: *mut BattleTv = &raw mut (*crate::gl!(gBattleStruct)).tv;
-        (*tvPtr).side[0].set_faintCause(FNT_NONE);
-        (*tvPtr).side[1].set_faintCause(FNT_NONE);
-        (*tvPtr).side[0].set_faintCauseMonId(0);
-        (*tvPtr).side[1].set_faintCauseMonId(0);
-        (*tvPtr).side[0].set_explosionMonId(0);
-        (*tvPtr).side[1].set_explosionMonId(0);
-        (*tvPtr).side[0].set_explosionMoveSlot(0);
-        (*tvPtr).side[1].set_explosionMoveSlot(0);
-        (*tvPtr).side[0].set_explosion(0);
-        (*tvPtr).side[1].set_explosion(FALSE as u32);
+        let tvPtr: &crate::global::Global<BattleTv> = crate::gl!(&(gBattleStruct.r()).tv);
+        crate::gl!(tvPtr.side[0].set_faintCause(FNT_NONE));
+        crate::gl!(tvPtr.side[1].set_faintCause(FNT_NONE));
+        crate::gl!(tvPtr.side[0].set_faintCauseMonId(0));
+        crate::gl!(tvPtr.side[1].set_faintCauseMonId(0));
+        crate::gl!(tvPtr.side[0].set_explosionMonId(0));
+        crate::gl!(tvPtr.side[1].set_explosionMonId(0));
+        crate::gl!(tvPtr.side[0].set_explosionMoveSlot(0));
+        crate::gl!(tvPtr.side[1].set_explosionMoveSlot(0));
+        crate::gl!(tvPtr.side[0].set_explosion(0));
+        crate::gl!(tvPtr.side[1].set_explosion(FALSE as u32));
     }
 }
-pub unsafe fn GetBattlerMoveSlotId(battler: u8, r#move: u16) -> u8 {
-    let mut party: *mut Pokemon = null_mut();
+pub fn GetBattlerMoveSlotId(battler: u8, r#move: u16) -> u8 {
+    let mut party: crate::global::Loan<'_, Pokemon> = crate::global::Link::NULL;
     if GetBattlerSide(battler) == B_SIDE_PLAYER {
-        party = (*gPlayerParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gPlayerParty[0]));
     } else {
-        party = (*gEnemyParty.as_ptr()).as_mut_ptr();
+        party = crate::global::Loan::to(crate::gl!(&gEnemyParty[0]));
     }
     let mut i: i32 = 0;
     loop {
@@ -1940,9 +2058,9 @@ pub unsafe fn GetBattlerMoveSlotId(battler: u8, r#move: u16) -> u8 {
             break;
         }
         if GetMonData3(
-            party.at(crate::gl!(gBattlerPartyIndexes[battler])),
+            (party.at(crate::gl!(gBattlerPartyIndexes[battler]))).r(),
             MON_DATA_MOVE1 + i,
-            null_mut(),
+            crate::global::Link::NULL,
         ) == r#move as u32
         {
             break;
@@ -1951,7 +2069,7 @@ pub unsafe fn GetBattlerMoveSlotId(battler: u8, r#move: u16) -> u8 {
     }
     i as u8
 }
-unsafe fn AddPointsBasedOnWeather(weatherFlags: u16, r#move: u16, moveSlot: u8) {
+fn AddPointsBasedOnWeather(weatherFlags: u16, r#move: u16, moveSlot: u8) {
     if weatherFlags as i32 & B_WEATHER_RAIN != 0 {
         AddMovePoints(PTS_RAIN, r#move, moveSlot, 0);
     } else if weatherFlags as i32 & B_WEATHER_SUN != 0 {

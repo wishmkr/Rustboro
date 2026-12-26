@@ -2,18 +2,54 @@
 //! trainer id helpers shared with the rest of the game.
 
 use crate::Random;
+use crate::agb_main::GetGeneratedTrainerIdLower;
+use crate::apprentice::ResetAllApprenticeData;
+use crate::battle_records::ClearPlayerLinkBattleRecords;
+use crate::berry::ClearBerryTrees;
 use crate::berry_powder::SetBerryPowder;
 use crate::coins::SetCoins;
+use crate::contest::ClearContestWinnerPicsInContestHall;
+use crate::contest::ResetContestLinkResults;
+use crate::contest::ResetLinkContestBoolean;
 use crate::decoration_inventory::ClearDecorationInventories;
+use crate::dewford_trend::InitDewfordTrend;
+use crate::easy_chat::InitEasyChatPhrases;
 use crate::event_data::InitEventData;
-use crate::load_save::{ClearSav1, ClearSav2, gSaveBlock1Ptr, gSaveBlock2Ptr};
+use crate::field_specials::ResetFanClub;
+use crate::frontier_util::ClearRankingHallRecords;
+use crate::item::ClearBag;
+use crate::item_menu::ResetBagScrollPositions;
+use crate::lilycove_lady::InitLilycoveLady;
+use crate::link_rfu_3::WipeTrainerNameRecords;
+use crate::load_save::{ClearSav1, ClearSav2};
 use crate::lottery_corner::ResetLotteryCorner;
 use crate::mail_data::ClearAllMail;
+use crate::match_call::InitMatchCallCounters;
+use crate::mauville_old_man::SetMauvilleOldMan;
 use crate::money::SetMoney;
+use crate::mystery_gift::ClearMysteryGift;
+use crate::overworld::ResetGameStats;
+use crate::overworld::SetWarpDestination;
+use crate::overworld::WarpIntoMap;
 use crate::play_time::PlayTimeCounter_Reset;
+use crate::player_pc::NewGameInitPCItems;
+use crate::pokeblock::ClearPokeblocks;
+use crate::pokeblock::ResetPokeblockScrollPositions;
+use crate::pokedex::ResetPokedex;
+use crate::pokedex::ResetPokedexScrollPositions;
+use crate::pokemon::ZeroEnemyPartyMons;
+use crate::pokemon::ZeroPlayerPartyMons;
 use crate::pokemon::gPlayerPartyCount;
+use crate::pokemon_jump::ResetPokemonJumpRecords;
 use crate::pokemon_size_record::{InitLotadSizeRecord, InitSeedotSizeRecord};
+use crate::pokemon_storage_system::ResetPokemonStorageSystem;
 use crate::roamer::{ClearRoamerData, ClearRoamerLocationData};
+use crate::rtc::RtcReset;
+use crate::secret_base::ClearSecretBases;
+use crate::trainer_hill::ResetTrainerHillResults;
+use crate::tv::ClearTVShowData;
+use crate::tv::ResetGabbyAndTy;
+use crate::union_room_chat::InitUnionRoomChatRegisteredTexts;
 
 const TRAINER_ID_LENGTH: usize = 4;
 
@@ -64,320 +100,91 @@ pub static gDifferentSaveFile: crate::global::Global<u8> = crate::global::Global
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gEnableContestDebugging: crate::global::Global<u8> = crate::global::Global::new(0);
 
-/// `GetGeneratedTrainerIdLower` with this module's view of its types.
-#[inline]
-unsafe fn GetGeneratedTrainerIdLower() -> u16 {
-    unsafe { crate::agb_main::GetGeneratedTrainerIdLower() }
-}
-/// `ClearContestWinnerPicsInContestHall` with this module's view of its types.
-#[inline]
-unsafe fn ClearContestWinnerPicsInContestHall() {
-    unsafe {
-        crate::contest::ClearContestWinnerPicsInContestHall();
-    }
-}
-/// `SetWarpDestination` with this module's view of its types.
-#[inline]
-unsafe fn SetWarpDestination(a0: i8, a1: i8, a2: i8, a3: i8, a4: i8) {
-    unsafe {
-        crate::overworld::SetWarpDestination(a0, a1, a2, a3, a4);
-    }
-}
-/// `WarpIntoMap` with this module's view of its types.
-#[inline]
-unsafe fn WarpIntoMap() {
-    unsafe {
-        crate::overworld::WarpIntoMap();
-    }
-}
-/// `ResetPokedexScrollPositions` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokedexScrollPositions() {
-    {
-        crate::pokedex::ResetPokedexScrollPositions();
-    }
-}
-/// `ZeroPlayerPartyMons` with this module's view of its types.
-#[inline]
-unsafe fn ZeroPlayerPartyMons() {
-    unsafe {
-        crate::pokemon::ZeroPlayerPartyMons();
-    }
-}
-/// `ZeroEnemyPartyMons` with this module's view of its types.
-#[inline]
-unsafe fn ZeroEnemyPartyMons() {
-    unsafe {
-        crate::pokemon::ZeroEnemyPartyMons();
-    }
-}
-/// `ResetBagScrollPositions` with this module's view of its types.
-#[inline]
-unsafe fn ResetBagScrollPositions() {
-    unsafe {
-        crate::item_menu::ResetBagScrollPositions();
-    }
-}
-/// `ResetPokeblockScrollPositions` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokeblockScrollPositions() {
-    crate::pokeblock::ResetPokeblockScrollPositions();
-}
-/// `RtcReset` with this module's view of its types.
-#[inline]
-unsafe fn RtcReset() {
-    unsafe {
-        crate::rtc::RtcReset();
-    }
-}
-/// `ResetPokedex` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokedex() {
-    unsafe {
-        crate::pokedex::ResetPokedex();
-    }
-}
-/// `ClearTVShowData` with this module's view of its types.
-#[inline]
-unsafe fn ClearTVShowData() {
-    unsafe {
-        crate::tv::ClearTVShowData();
-    }
-}
-/// `ResetGabbyAndTy` with this module's view of its types.
-#[inline]
-unsafe fn ResetGabbyAndTy() {
-    unsafe {
-        crate::tv::ResetGabbyAndTy();
-    }
-}
-/// `ClearSecretBases` with this module's view of its types.
-#[inline]
-unsafe fn ClearSecretBases() {
-    unsafe {
-        crate::secret_base::ClearSecretBases();
-    }
-}
-/// `ClearBerryTrees` with this module's view of its types.
-#[inline]
-unsafe fn ClearBerryTrees() {
-    unsafe {
-        crate::berry::ClearBerryTrees();
-    }
-}
-/// `ResetLinkContestBoolean` with this module's view of its types.
-#[inline]
-unsafe fn ResetLinkContestBoolean() {
-    crate::contest::ResetLinkContestBoolean();
-}
-/// `ResetGameStats` with this module's view of its types.
-#[inline]
-unsafe fn ResetGameStats() {
-    unsafe {
-        crate::overworld::ResetGameStats();
-    }
-}
-/// `ClearPlayerLinkBattleRecords` with this module's view of its types.
-#[inline]
-unsafe fn ClearPlayerLinkBattleRecords() {
-    unsafe {
-        crate::battle_records::ClearPlayerLinkBattleRecords();
-    }
-}
-/// `ResetPokemonStorageSystem` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokemonStorageSystem() {
-    unsafe {
-        crate::pokemon_storage_system::ResetPokemonStorageSystem();
-    }
-}
-/// `ClearBag` with this module's view of its types.
-#[inline]
-unsafe fn ClearBag() {
-    {
-        crate::item::ClearBag();
-    }
-}
-/// `NewGameInitPCItems` with this module's view of its types.
-#[inline]
-unsafe fn NewGameInitPCItems() {
-    unsafe {
-        crate::player_pc::NewGameInitPCItems();
-    }
-}
-/// `ClearPokeblocks` with this module's view of its types.
-#[inline]
-unsafe fn ClearPokeblocks() {
-    unsafe {
-        crate::pokeblock::ClearPokeblocks();
-    }
-}
-/// `InitEasyChatPhrases` with this module's view of its types.
-#[inline]
-unsafe fn InitEasyChatPhrases() {
-    unsafe {
-        crate::easy_chat::InitEasyChatPhrases();
-    }
-}
-/// `SetMauvilleOldMan` with this module's view of its types.
-#[inline]
-unsafe fn SetMauvilleOldMan() {
-    unsafe {
-        crate::mauville_old_man::SetMauvilleOldMan();
-    }
-}
-/// `InitDewfordTrend` with this module's view of its types.
-#[inline]
-unsafe fn InitDewfordTrend() {
-    unsafe {
-        crate::dewford_trend::InitDewfordTrend();
-    }
-}
-/// `ResetFanClub` with this module's view of its types.
-#[inline]
-unsafe fn ResetFanClub() {
-    unsafe {
-        crate::field_specials::ResetFanClub();
-    }
-}
 /// `RunScriptImmediately` with this module's view of its types.
 #[inline]
-unsafe fn RunScriptImmediately(a0: *const u8) {
-    unsafe {
+fn RunScriptImmediately(a0: crate::global::Rom<u8>) {
+    {
         crate::script::RunScriptImmediately(a0 as _);
     }
 }
-/// `InitUnionRoomChatRegisteredTexts` with this module's view of its types.
+
 #[inline]
-unsafe fn InitUnionRoomChatRegisteredTexts() {
-    unsafe {
-        crate::union_room_chat::InitUnionRoomChatRegisteredTexts();
-    }
-}
-/// `InitLilycoveLady` with this module's view of its types.
-#[inline]
-unsafe fn InitLilycoveLady() {
-    unsafe {
-        crate::lilycove_lady::InitLilycoveLady();
-    }
-}
-/// `ResetAllApprenticeData` with this module's view of its types.
-#[inline]
-unsafe fn ResetAllApprenticeData() {
-    unsafe {
-        crate::apprentice::ResetAllApprenticeData();
-    }
-}
-/// `ClearRankingHallRecords` with this module's view of its types.
-#[inline]
-unsafe fn ClearRankingHallRecords() {
-    unsafe {
-        crate::frontier_util::ClearRankingHallRecords();
-    }
-}
-/// `InitMatchCallCounters` with this module's view of its types.
-#[inline]
-unsafe fn InitMatchCallCounters() {
-    unsafe {
-        crate::match_call::InitMatchCallCounters();
-    }
-}
-/// `ClearMysteryGift` with this module's view of its types.
-#[inline]
-unsafe fn ClearMysteryGift() {
-    unsafe {
-        crate::mystery_gift::ClearMysteryGift();
-    }
-}
-/// `WipeTrainerNameRecords` with this module's view of its types.
-#[inline]
-unsafe fn WipeTrainerNameRecords() {
-    unsafe {
-        crate::link_rfu_3::WipeTrainerNameRecords();
-    }
-}
-/// `ResetTrainerHillResults` with this module's view of its types.
-#[inline]
-unsafe fn ResetTrainerHillResults() {
-    unsafe {
-        crate::trainer_hill::ResetTrainerHillResults();
-    }
-}
-/// `ResetContestLinkResults` with this module's view of its types.
-#[inline]
-unsafe fn ResetContestLinkResults() {
-    unsafe {
-        crate::contest::ResetContestLinkResults();
-    }
-}
-/// `ResetPokemonJumpRecords` with this module's view of its types.
-#[inline]
-unsafe fn ResetPokemonJumpRecords() {
-    unsafe {
-        crate::pokemon_jump::ResetPokemonJumpRecords();
-    }
+fn sb1() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::save_blocks::save1()).cast::<u8>()
 }
 
 #[inline]
-unsafe fn sb1() -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock1Ptr).cast_const())
-            .read()
-            .cast::<u8>()
-    }
-}
-
-#[inline]
-unsafe fn sb2() -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read()
-            .cast::<u8>()
-    }
+fn sb2() -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::save_blocks::save2()).cast::<u8>()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetTrainerId(trainer_id: u32, dst: *mut u8) {
+pub fn SetTrainerId(trainer_id: u32, dst: crate::global::Loan<'_, u8>) {
     let bytes = trainer_id.to_le_bytes();
-    unsafe { core::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, TRAINER_ID_LENGTH) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), dst.ptr(), TRAINER_ID_LENGTH)
+        }
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetTrainerId(trainer_id: *const u8) -> u32 {
+pub fn GetTrainerId(trainer_id: crate::global::View<'_, u8>) -> u32 {
     let mut bytes = [0u8; TRAINER_ID_LENGTH];
-    unsafe { core::ptr::copy_nonoverlapping(trainer_id, bytes.as_mut_ptr(), TRAINER_ID_LENGTH) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            core::ptr::copy_nonoverlapping(
+                trainer_id.as_ptr(),
+                bytes.as_mut_ptr(),
+                TRAINER_ID_LENGTH,
+            )
+        }
+    };
     u32::from_le_bytes(bytes)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyTrainerId(dst: *mut u8, src: *const u8) {
+pub fn CopyTrainerId(dst: crate::global::Loan<'_, u8>, src: crate::global::View<'_, u8>) {
     for i in 0..TRAINER_ID_LENGTH {
-        unsafe { dst.add(i).write(src.add(i).read()) };
+        {
+            *dst.at(i) = src.at(i).get()
+        };
     }
 }
 
-unsafe fn init_player_trainer_id() {
+fn init_player_trainer_id() {
     let high = u32::from(Random()) << 16;
-    let trainer_id = high | u32::from(unsafe { GetGeneratedTrainerIdLower() });
-    unsafe { SetTrainerId(trainer_id, sb2().add(SB2_PLAYER_TRAINER_ID)) };
+    let trainer_id = high | u32::from(GetGeneratedTrainerIdLower());
+    {
+        SetTrainerId(trainer_id, sb2().add(SB2_PLAYER_TRAINER_ID))
+    };
 }
 
 /// Text speed mid, frame 0, mono, shift, animations on, map zoomed out.
 /// The button mode (L=A) is left alone, as in the original.
-unsafe fn set_default_options() {
-    let options = unsafe { sb2().add(SB2_OPTIONS).cast::<u16>() };
-    let value = unsafe { options.read() };
-    unsafe { options.write((value & !0x0fff) | OPTIONS_TEXT_SPEED_MID) };
+fn set_default_options() {
+    let options = { sb2().add(SB2_OPTIONS).cast::<u16>() };
+    let value = { options.read() };
+    {
+        options.write((value & !0x0fff) | OPTIONS_TEXT_SPEED_MID)
+    };
 }
 
-unsafe fn clear_pokedex_flags() {
-    unsafe { (&raw mut (*crate::pokedex::gUnusedPokedexU8.as_ptr().cast::<u8>())).write(0) };
-    unsafe {
+fn clear_pokedex_flags() {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (&raw mut (*crate::pokedex::gUnusedPokedexU8.as_ptr().cast::<u8>())).write(0)
+        }
+    };
+    {
         sb2()
             .add(SB2_POKEDEX_OWNED)
             .write_bytes(0, POKEDEX_FLAGS_SIZE)
     };
-    unsafe {
+    {
         sb2()
             .add(SB2_POKEDEX_SEEN)
             .write_bytes(0, POKEDEX_FLAGS_SIZE)
@@ -385,71 +192,100 @@ unsafe fn clear_pokedex_flags() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ClearAllContestWinnerPics() {
-    unsafe { ClearContestWinnerPicsInContestHall() };
+pub fn ClearAllContestWinnerPics() {
+    {
+        ClearContestWinnerPicsInContestHall()
+    };
 
     // Museum paintings: an empty winner with blank names.
     for i in MUSEUM_CONTEST_WINNERS_START..NUM_CONTEST_WINNERS {
-        let winner = unsafe { sb1().add(SB1_CONTEST_WINNERS + i * CONTEST_WINNER_SIZE) };
-        unsafe { winner.write_bytes(0, CONTEST_WINNER_SIZE) };
-        unsafe { winner.add(CONTEST_WINNER_MON_NAME).write(EOS) };
-        unsafe { winner.add(CONTEST_WINNER_TRAINER_NAME).write(EOS) };
+        let winner = { sb1().add(SB1_CONTEST_WINNERS + i * CONTEST_WINNER_SIZE) };
+        {
+            winner.write_bytes(0, CONTEST_WINNER_SIZE)
+        };
+        {
+            winner.add(CONTEST_WINNER_MON_NAME).write(EOS)
+        };
+        {
+            winner.add(CONTEST_WINNER_TRAINER_NAME).write(EOS)
+        };
     }
 }
 
-unsafe fn clear_frontier_record() {
-    unsafe { sb2().add(SB2_FRONTIER).write_bytes(0, FRONTIER_SIZE) };
-    unsafe { sb2().add(SB2_FRONTIER_OPPONENT_NAMES).write(EOS) };
-    unsafe {
+fn clear_frontier_record() {
+    {
+        sb2().add(SB2_FRONTIER).write_bytes(0, FRONTIER_SIZE)
+    };
+    {
+        sb2().add(SB2_FRONTIER_OPPONENT_NAMES).write(EOS)
+    };
+    {
         sb2()
             .add(SB2_FRONTIER_OPPONENT_NAMES + OPPONENT_NAME_SIZE)
             .write(EOS)
     };
 }
 
-unsafe fn warp_to_truck() {
-    unsafe {
-        SetWarpDestination(
-            MAP_INSIDE_OF_TRUCK_GROUP,
-            MAP_INSIDE_OF_TRUCK_NUM,
-            WARP_ID_NONE,
-            -1,
-            -1,
-        )
+fn warp_to_truck() {
+    SetWarpDestination(
+        MAP_INSIDE_OF_TRUCK_GROUP,
+        MAP_INSIDE_OF_TRUCK_NUM,
+        WARP_ID_NONE,
+        -1,
+        -1,
+    );
+    {
+        WarpIntoMap()
     };
-    unsafe { WarpIntoMap() };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Sav2_ClearSetDefault() {
-    unsafe { ClearSav2() };
-    unsafe { set_default_options() };
+pub fn Sav2_ClearSetDefault() {
+    {
+        ClearSav2()
+    };
+    {
+        set_default_options()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ResetMenuAndMonGlobals() {
-    unsafe { (gDifferentSaveFile.as_ptr()).write(0) };
-    unsafe { ResetPokedexScrollPositions() };
-    unsafe { ZeroPlayerPartyMons() };
-    unsafe { ZeroEnemyPartyMons() };
-    unsafe { ResetBagScrollPositions() };
-    unsafe { ResetPokeblockScrollPositions() };
+pub fn ResetMenuAndMonGlobals() {
+    {
+        crate::global::Loan::to(&gDifferentSaveFile).write(0)
+    };
+    {
+        ResetPokedexScrollPositions()
+    };
+    {
+        ZeroPlayerPartyMons()
+    };
+    {
+        ZeroEnemyPartyMons()
+    };
+    {
+        ResetBagScrollPositions()
+    };
+    {
+        ResetPokeblockScrollPositions()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn NewGameInitData() {
-    let status = unsafe {
-        (&raw const (*(crate::save::gSaveFileStatus.as_ptr().cast_const())
+pub fn NewGameInitData() {
+    let status = {
+        crate::global::Loan::to(&crate::save::gSaveFileStatus)
             .cast::<u8>()
-            .cast_mut()))
             .read()
     };
     if status == SAVE_STATUS_EMPTY || status == SAVE_STATUS_CORRUPT {
-        unsafe { RtcReset() };
+        {
+            RtcReset()
+        };
     }
 
-    unsafe {
-        (gDifferentSaveFile.as_ptr()).write(1);
+    {
+        crate::global::Loan::to(&gDifferentSaveFile).write(1);
         sb2().add(SB2_ENCRYPTION_KEY).cast::<u32>().write(0);
         ZeroPlayerPartyMons();
         ZeroEnemyPartyMons();
@@ -475,7 +311,7 @@ pub unsafe fn NewGameInitData() {
         ClearPlayerLinkBattleRecords();
         InitSeedotSizeRecord();
         InitLotadSizeRecord();
-        (gPlayerPartyCount.as_ptr()).write(0);
+        crate::global::Loan::to(&gPlayerPartyCount).write(0);
         ZeroPlayerPartyMons();
         ResetPokemonStorageSystem();
         ClearRoamerData();
@@ -494,9 +330,7 @@ pub unsafe fn NewGameInitData() {
         ResetFanClub();
         ResetLotteryCorner();
         warp_to_truck();
-        RunScriptImmediately(
-            &raw const (*crate::asmdata::EventScript_ResetAllMapFlags.cast::<u8>()),
-        );
+        RunScriptImmediately(crate::label!(EventScript_ResetAllMapFlags));
         reset_mini_games_records();
         InitUnionRoomChatRegisteredTexts();
         InitLilycoveLady();
@@ -510,11 +344,19 @@ pub unsafe fn NewGameInitData() {
     }
 }
 
-unsafe fn reset_mini_games_records() {
-    unsafe { sb2().add(SB2_BERRY_CRUSH).write_bytes(0, BERRY_RECORD_SIZE) };
-    unsafe { SetBerryPowder(sb2().add(SB2_BERRY_POWDER).cast(), 0) };
-    unsafe { ResetPokemonJumpRecords() };
-    unsafe { sb2().add(SB2_BERRY_PICK).write_bytes(0, BERRY_RECORD_SIZE) };
+fn reset_mini_games_records() {
+    {
+        sb2().add(SB2_BERRY_CRUSH).write_bytes(0, BERRY_RECORD_SIZE)
+    };
+    {
+        SetBerryPowder(sb2().add(SB2_BERRY_POWDER).cast(), 0)
+    };
+    {
+        ResetPokemonJumpRecords()
+    };
+    {
+        sb2().add(SB2_BERRY_PICK).write_bytes(0, BERRY_RECORD_SIZE)
+    };
 }
 
 #[cfg(test)]
@@ -524,12 +366,18 @@ mod tests {
     #[test]
     fn trainer_ids_round_trip_little_endian() {
         let mut bytes = [0u8; 4];
-        unsafe { SetTrainerId(0x1234_5678, bytes.as_mut_ptr()) };
+        unsafe { SetTrainerId(0x1234_5678, crate::global::Link::new(bytes.as_mut_ptr())) };
         assert_eq!(bytes, [0x78, 0x56, 0x34, 0x12]);
-        assert_eq!(unsafe { GetTrainerId(bytes.as_ptr()) }, 0x1234_5678);
+        assert_eq!(
+            unsafe { GetTrainerId(crate::global::Rom::new(bytes.as_ptr())) },
+            0x1234_5678
+        );
 
         let mut copy = [0u8; 4];
-        unsafe { CopyTrainerId(copy.as_mut_ptr(), bytes.as_ptr()) };
+        CopyTrainerId(crate::global::Loan::items(&mut copy), {
+            /* SAFETY: a local, which `CopyTrainerId` doesn't keep. */
+            crate::global::Loan::items(&mut bytes).rom()
+        });
         assert_eq!(copy, bytes);
     }
 }

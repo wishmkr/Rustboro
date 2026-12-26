@@ -21,12 +21,13 @@ use crate::agb_main::gMain;
 use crate::agb_main::{SetHBlankCallback, SetVBlankCallback};
 use crate::bg::{ChangeBgX, ChangeBgY};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::gpu_regs::SetGpuReg;
 use crate::link::{IsLinkRecvQueueAtOverworldMax, gReceivedRemoteLinkPlayers};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::mail_data::ItemIsMail;
 use crate::menu::{
     AddTextPrinterParameterized2, CreateYesNoMenu, DrawDialogFrameWithCustomTileAndPalette,
@@ -34,6 +35,10 @@ use crate::menu::{
 };
 use crate::overworld::{IsOverworldLinkActive, Overworld_IsRecvQueueAtMax};
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::DestroySpriteAndFreeResources;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::string_util::gStringVar4;
 use crate::task::task_set_func;
@@ -44,51 +49,24 @@ use crate::union_room::InUnionRoom;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `DestroySpriteAndFreeResources` with this module's view of its types.
-#[inline]
-unsafe fn DestroySpriteAndFreeResources(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySpriteAndFreeResources(a0 as _);
-    }
-}
 /// `LoadCompressedSpritePalette` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePalette(a0: *mut CompressedSpritePalette) {
-    unsafe {
-        crate::decompress::LoadCompressedSpritePalette(a0 as _);
-    }
+fn LoadCompressedSpritePalette(a0: &crate::global::Global<CompressedSpritePalette>) {
+    crate::decompress::LoadCompressedSpritePalette(crate::global::View::of_cell(a0).cast());
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `StringExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn StringExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringExpandPlaceholders(a0 as _, a1 as _) as *mut u8 }
+fn StringExpandPlaceholders<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // Data tables (translate with cdata.py): sOamData_SwapLine sAnim_SwapLine_RightArrow sAnim_SwapLine_Line sAnim_SwapLine_LeftArrow sAnims_SwapLine sSpriteSheet_SwapLine sSpritePalette_SwapLine sSpriteTemplate_SwapLine
 
@@ -101,21 +79,19 @@ static sSpriteTemplate_SwapLine: Table<SpriteTemplate> =
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sYesNo: crate::global::Global<YesNoFuncTable> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMessageWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
-pub(crate) static sMessageNextTask: crate::global::Global<Option<unsafe fn(u8)>> =
+pub(crate) static sMessageNextTask: crate::global::Global<Option<fn(u8)>> =
     crate::global::Global::new(None);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn ResetVramOamAndBgCntRegs() {
+pub fn ResetVramOamAndBgCntRegs() {
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG3CNT, 0);
     SetGpuReg(REG_OFFSET_BG2CNT, 0);
@@ -124,10 +100,10 @@ pub unsafe fn ResetVramOamAndBgCntRegs() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                VRAM as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 0x100c000,
             );
         }
@@ -135,10 +111,10 @@ pub unsafe fn ResetVramOamAndBgCntRegs() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                OAM as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(OAM as usize).cast(),
                 0x5000100,
             );
         }
@@ -146,16 +122,16 @@ pub unsafe fn ResetVramOamAndBgCntRegs() {
     {
         {
             let mut tmp: u16 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                PLTT as i32 as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::video(PLTT as usize).cast(),
                 0x1000200,
             );
         }
     }
 }
-pub unsafe fn ResetAllBgsCoordinates() {
+pub fn ResetAllBgsCoordinates() {
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -165,83 +141,91 @@ pub unsafe fn ResetAllBgsCoordinates() {
     ChangeBgX(3, 0, BG_COORD_SET);
     ChangeBgY(3, 0, BG_COORD_SET);
 }
-pub unsafe fn SetVBlankHBlankCallbacksToNull() {
+pub fn SetVBlankHBlankCallbacksToNull() {
     SetVBlankCallback(None);
     SetHBlankCallback(None);
 }
-pub unsafe fn DisplayMessageAndContinueTask(
+pub fn DisplayMessageAndContinueTask(
     taskId: u8,
     windowId: u8,
     tileNum: u16,
     paletteNum: u8,
     fontId: u8,
     textSpeed: u8,
-    string: *mut u8,
-    taskFunc: *mut c_void,
+    string: crate::global::Loan<'_, u8>,
+    taskFunc: crate::global::Loan<'_, u8>,
 ) {
     sMessageWindowId.set(windowId);
     DrawDialogFrameWithCustomTileAndPalette(windowId, TRUE, tileNum, paletteNum);
-    if string != gStringVar4.as_mut_ptr() {
-        StringExpandPlaceholders(gStringVar4.as_mut_ptr(), string);
+    if string != crate::global::Loan::to(crate::gl!(&gStringVar4[0])) {
+        StringExpandPlaceholders(crate::global::Loan::to(crate::gl!(&gStringVar4[0])), string);
     }
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_canABSpeedUpPrint(1);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_canABSpeedUpPrint(1);
     AddTextPrinterParameterized2(
         windowId,
         fontId,
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         textSpeed,
         None,
         TEXT_COLOR_DARK_GRAY,
         TEXT_COLOR_WHITE,
         TEXT_COLOR_LIGHT_GRAY,
     );
-    crate::gl!(sMessageNextTask = core::mem::transmute::<_, Option<unsafe fn(u8)>>(taskFunc));
+    crate::gl!(
+        sMessageNextTask = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<_, Option<fn(u8)>>(taskFunc)
+        }
+    );
     task_set_func(taskId, Some(Task_ContinueTaskAfterMessagePrints));
 }
-pub unsafe fn RunTextPrintersRetIsActive(textPrinterId: u8) -> u16 {
+pub fn RunTextPrintersRetIsActive(textPrinterId: u8) -> u16 {
     RunTextPrinters();
     IsTextPrinterActive(textPrinterId)
 }
-pub(crate) unsafe fn Task_ContinueTaskAfterMessagePrints(taskId: u8) {
+pub(crate) fn Task_ContinueTaskAfterMessagePrints(taskId: u8) {
     if RunTextPrintersRetIsActive(sMessageWindowId.get()) == 0 {
-        (*sMessageNextTask.as_ptr()).unwrap_unchecked()(taskId);
+        sMessageNextTask
+            .get()
+            .unwrap_or_else(|| crate::c::missing())(taskId);
     }
 }
-pub unsafe fn DoYesNoFuncWithChoice(taskId: u8, data: *mut YesNoFuncTable) {
-    crate::gl!(sYesNo = *data);
+pub fn DoYesNoFuncWithChoice(taskId: u8, data: &crate::global::Global<YesNoFuncTable>) {
+    crate::gl!(sYesNo = data.get());
     task_set_func(taskId, Some(Task_CallYesOrNoCallback));
 }
-pub unsafe fn CreateYesNoMenuWithCallbacks(
+pub fn CreateYesNoMenuWithCallbacks(
     taskId: u8,
-    template: *mut WindowTemplate,
+    template: &crate::global::Global<WindowTemplate>,
     unused1: u8,
     unused2: u8,
     unused3: u8,
     tileStart: u16,
     palette: u8,
-    yesNo: *mut YesNoFuncTable,
+    yesNo: &crate::global::Global<YesNoFuncTable>,
 ) {
     CreateYesNoMenu(template, tileStart, palette, 0);
-    crate::gl!(sYesNo = *yesNo);
+    crate::gl!(sYesNo = yesNo.get());
     task_set_func(taskId, Some(Task_CallYesOrNoCallback));
 }
-pub(crate) unsafe fn Task_CallYesOrNoCallback(taskId: u8) {
+pub(crate) fn Task_CallYesOrNoCallback(taskId: u8) {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         0 => {
             PlaySE(SE_SELECT);
-            (*sYesNo.as_ptr()).yesFunc.unwrap_unchecked()(taskId);
+            crate::gl!(sYesNo.yesFunc).unwrap_or_else(|| crate::c::missing())(taskId);
         }
         1 | MENU_B_PRESSED => {
             PlaySE(SE_SELECT);
-            (*sYesNo.as_ptr()).noFunc.unwrap_unchecked()(taskId);
+            crate::gl!(sYesNo.noFunc).unwrap_or_else(|| crate::c::missing())(taskId);
         }
         _ => {}
     }
 }
-pub unsafe fn AdjustQuantityAccordingToDPadInput(quantity: *mut i16, max: u16) -> u8 {
+pub fn AdjustQuantityAccordingToDPadInput(
+    mut quantity: crate::global::Loan<'_, i16>,
+    max: u16,
+) -> u8 {
     let valBefore: i16 = *quantity;
     if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_ANY == DPAD_UP {
         *quantity += 1;
@@ -290,8 +274,8 @@ pub unsafe fn AdjustQuantityAccordingToDPadInput(quantity: *mut i16, max: u16) -
     }
     FALSE
 }
-pub unsafe fn GetLRKeysPressed() -> u8 {
-    if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR {
+pub fn GetLRKeysPressed() -> u8 {
+    if crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR {
         if crate::gl!(gMain.newKeys) as i32 & L_BUTTON != 0 {
             return MENU_L_PRESSED;
         }
@@ -301,8 +285,8 @@ pub unsafe fn GetLRKeysPressed() -> u8 {
     }
     0
 }
-pub unsafe fn GetLRKeysPressedAndHeld() -> u8 {
-    if (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_LR {
+pub fn GetLRKeysPressedAndHeld() -> u8 {
+    if crate::gl!((crate::save_blocks::save2()).optionsButtonMode) == OPTIONS_BUTTON_MODE_LR {
         if crate::gl!(gMain.newAndRepeatedKeys) as i32 & L_BUTTON != 0 {
             return MENU_L_PRESSED;
         }
@@ -312,10 +296,10 @@ pub unsafe fn GetLRKeysPressedAndHeld() -> u8 {
     }
     0
 }
-pub unsafe fn IsHoldingItemAllowed(itemId: u16) -> u8 {
+pub fn IsHoldingItemAllowed(itemId: u16) -> u8 {
     if itemId == ITEM_ENIGMA_BERRY
-        && ((*crate::gl!(gSaveBlock1Ptr)).location.mapGroup == 25
-            && (*crate::gl!(gSaveBlock1Ptr)).location.mapNum == 25
+        && (crate::gl!((crate::save_blocks::save1()).location.mapGroup) == 25
+            && crate::gl!((crate::save_blocks::save1()).location.mapNum) == 25
             || InUnionRoom() == TRUE as u32)
     {
         return FALSE;
@@ -327,7 +311,7 @@ pub unsafe fn IsHoldingItemAllowed(itemId: u16) -> u8 {
         0
     }
 }
-pub unsafe fn IsWritingMailAllowed(itemId: u16) -> u8 {
+pub fn IsWritingMailAllowed(itemId: u16) -> u8 {
     if (IsOverworldLinkActive() == TRUE as u32 || InUnionRoom() == TRUE as u32)
         && ItemIsMail(itemId) == TRUE
     {
@@ -351,7 +335,7 @@ pub fn MenuHelpers_IsLinkActive() -> u8 {
         0
     }
 }
-unsafe fn IsActiveOverworldLinkBusy() -> u8 {
+fn IsActiveOverworldLinkBusy() -> u8 {
     if MenuHelpers_IsLinkActive() == 0 {
         return FALSE;
     } else {
@@ -362,7 +346,7 @@ unsafe fn IsActiveOverworldLinkBusy() -> u8 {
         0
     }
 }
-pub unsafe fn MenuHelpers_ShouldWaitForLinkRecv() -> u8 {
+pub fn MenuHelpers_ShouldWaitForLinkRecv() -> u8 {
     if IsActiveOverworldLinkBusy() == TRUE || IsLinkRecvQueueAtOverworldMax() == TRUE as u32 {
         return TRUE;
     } else {
@@ -373,14 +357,14 @@ pub unsafe fn MenuHelpers_ShouldWaitForLinkRecv() -> u8 {
         0
     }
 }
-pub unsafe fn SetItemListPerPageCount(
-    slots: *mut ItemSlot,
+pub fn SetItemListPerPageCount(
+    slots: &crate::global::Global<ItemSlot>,
     slotsCount: u8,
-    pageItems: *mut u8,
-    totalItems: *mut u8,
+    mut pageItems: crate::global::Loan<'_, u8>,
+    mut totalItems: crate::global::Loan<'_, u8>,
     maxPerPage: u8,
 ) {
-    let slots_: *mut ItemSlot = slots;
+    let slots_: crate::global::Loan<'_, ItemSlot> = crate::global::Loan::to(slots);
     *totalItems = 0;
     for i in 0..(slotsCount as u16) {
         if (*slots_.at(i)).itemId != ITEM_NONE {
@@ -394,9 +378,9 @@ pub unsafe fn SetItemListPerPageCount(
         *pageItems = *totalItems;
     }
 }
-pub unsafe fn SetCursorWithinListBounds(
-    scrollOffset: *mut u16,
-    cursorPos: *mut u16,
+pub fn SetCursorWithinListBounds(
+    mut scrollOffset: crate::global::Loan<'_, u16>,
+    mut cursorPos: crate::global::Loan<'_, u16>,
     maxShownItems: u8,
     totalItems: u8,
 ) {
@@ -411,9 +395,9 @@ pub unsafe fn SetCursorWithinListBounds(
         }
     }
 }
-pub unsafe fn SetCursorScrollWithinListBounds(
-    scrollOffset: *mut u16,
-    cursorPos: *mut u16,
+pub fn SetCursorScrollWithinListBounds(
+    mut scrollOffset: crate::global::Loan<'_, u16>,
+    mut cursorPos: crate::global::Loan<'_, u16>,
     shownItems: u8,
     totalItems: u8,
     maxShownItems: u8,
@@ -445,14 +429,14 @@ pub unsafe fn SetCursorScrollWithinListBounds(
         }
     }
 }
-pub unsafe fn LoadListMenuSwapLineGfx() {
-    LoadCompressedSpriteSheet((&raw const *sSpriteSheet_SwapLine).cast_mut());
-    LoadCompressedSpritePalette((&raw const *sSpritePalette_SwapLine).cast_mut());
+pub fn LoadListMenuSwapLineGfx() {
+    LoadCompressedSpriteSheet(crate::global::Rom::of(&*sSpriteSheet_SwapLine).link().r());
+    LoadCompressedSpritePalette(crate::global::Rom::of(&*sSpritePalette_SwapLine).link().r());
 }
-pub unsafe fn CreateSwapLineSprites(spriteIds: *mut u8, count: u8) {
+pub fn CreateSwapLineSprites(spriteIds: crate::global::Loan<'_, u8>, count: u8) {
     for i in 0..count {
         *spriteIds.at(i) = CreateSprite(
-            (&raw const *sSpriteTemplate_SwapLine).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_SwapLine),
             i as i16 * 16,
             0,
             0,
@@ -461,35 +445,44 @@ pub unsafe fn CreateSwapLineSprites(spriteIds: *mut u8, count: u8) {
             StartSpriteAnim(
                 {
                     let gl_i0 = *spriteIds.at(i);
-                    crate::gl!(&raw gSprites[gl_i0])
+                    crate::gl!(&gSprites[gl_i0])
                 },
                 1,
             );
         }
-        (*gSprites.as_ptr())[*spriteIds.at(i)].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[*spriteIds.at(i)].set_invisible(TRUE as u16));
     }
 }
-pub unsafe fn DestroySwapLineSprites(spriteIds: *mut u8, count: u8) {
+pub fn DestroySwapLineSprites(spriteIds: crate::global::Loan<'_, u8>, count: u8) {
     for i in 0..count {
         if i as i32 == count as i32 - 1 {
             DestroySpriteAndFreeResources({
                 let gl_i1 = *spriteIds.at(i);
-                crate::gl!(&raw gSprites[gl_i1])
+                crate::gl!(&gSprites[gl_i1])
             });
         } else {
             DestroySprite({
                 let gl_i2 = *spriteIds.at(i);
-                crate::gl!(&raw gSprites[gl_i2])
+                crate::gl!(&gSprites[gl_i2])
             });
         }
     }
 }
-pub unsafe fn SetSwapLineSpritesInvisibility(spriteIds: *mut u8, count: u8, invisible: u8) {
+pub fn SetSwapLineSpritesInvisibility(
+    spriteIds: crate::global::Loan<'_, u8>,
+    count: u8,
+    invisible: u8,
+) {
     for i in 0..count {
-        (*gSprites.as_ptr())[*spriteIds.at(i)].set_invisible(invisible as u16);
+        crate::gl!(gSprites[*spriteIds.at(i)].set_invisible(invisible as u16));
     }
 }
-pub unsafe fn UpdateSwapLineSpritesPos(spriteIds: *mut u8, mut count: u8, x: i16, y: u16) {
+pub fn UpdateSwapLineSpritesPos(
+    spriteIds: crate::global::Loan<'_, u8>,
+    mut count: u8,
+    x: i16,
+    y: u16,
+) {
     let hasMargin: u8 = count & SWAP_LINE_HAS_MARGIN;
     count &= 127;
     for i in 0..count {

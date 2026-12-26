@@ -4,6 +4,7 @@
 //! Now and then a leader who isn't already waiting for a rematch asks for
 //! one: among those, one of the leaders with the fewest rematches fought.
 
+use crate::battle_setup::HasTrainerBeenFought;
 use crate::battle_setup::gRematchTable;
 use crate::event_data::flag_get;
 use crate::random::random;
@@ -43,12 +44,6 @@ const LEADERS_BEFORE_NEW_MAUVILLE: [u16; 7] = [
     REMATCH_JUAN,
 ];
 
-/// `HasTrainerBeenFought` with this module's view of its types.
-#[inline]
-unsafe fn HasTrainerBeenFought(a0: u16) -> u8 {
-    unsafe { crate::battle_setup::HasTrainerBeenFought(a0) }
-}
-
 /// How many of a leader's rematches have been fought.
 fn rematch_index(leader: u16) -> i32 {
     let trainers = &gRematchTable[leader].trainerIds;
@@ -56,14 +51,14 @@ fn rematch_index(leader: u16) -> i32 {
     trainers
         .0
         .iter()
-        .position(|&id| unsafe { HasTrainerBeenFought(id) } == 0)
+        .position(|&id| { HasTrainerBeenFought(id) } == 0)
         .map_or(REMATCHES_COUNT, |i| i as i32)
 }
 
 /// Whether a leader is already waiting for a rematch.
 fn wants_rematch(leader: u16) -> bool {
     // SAFETY: the save blocks are set up at boot; the borrow ends here.
-    unsafe { save_block1() }.trainerRematches[leader] != 0
+    { save_block1() }.trainerRematches[leader] != 0
 }
 
 fn update_gym_leader_rematch_from(leaders: &[u16], max_rematch: i32) {
@@ -82,7 +77,7 @@ fn update_gym_leader_rematch_from(leaders: &[u16], max_rematch: i32) {
     let chosen = i32::from(random()) % count;
     if let Some(leader) = behind().nth(chosen as usize) {
         // SAFETY: as in wants_rematch.
-        unsafe { save_block1() }.trainerRematches[leader] = lowest as u8;
+        { save_block1() }.trainerRematches[leader] = lowest as u8;
     }
 }
 

@@ -350,7 +350,7 @@ pub(crate) static sApprenticeFunctions: [RomPtr<u8>; 26] = [
 pub(crate) static sInitialApprenticeIds: RomBytes<8> = RomBytes([0, 1, 2, 3, 6, 7, 8, 9]);
 
 pub(crate) static CSWTCH_354: [RomPtr<u8>; 3] = [
-    RomPtr((&raw const crate::string_util::gStringVar1).cast::<u8>()),
+    RomPtr((crate::gl!(&raw @at crate::string_util::gStringVar1;)).cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar2).cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar3).cast::<u8>()),
 ];

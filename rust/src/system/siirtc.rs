@@ -15,6 +15,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -22,8 +24,6 @@ use crate::consts::*;
 use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
-#[allow(unused_imports)]
-use core::mem::zeroed;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): AgbLibRtcVersion
@@ -53,19 +53,19 @@ unsafe extern "C" {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcUnprotect() {
+pub fn SiiRtcUnprotect() {
     EnableGpioPortRead();
     sLocked.set(FALSE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcProtect() {
+pub fn SiiRtcProtect() {
     DisableGpioPortRead();
     sLocked.set(TRUE);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcProbe() -> u8 {
+pub fn SiiRtcProbe() -> u8 {
     let mut rtc: SiiRtcInfo = zeroed();
-    if SiiRtcGetStatus(&raw mut rtc) == 0 {
+    if SiiRtcGetStatus(crate::global::lend(&mut rtc)) == 0 {
         return 0;
     }
     let mut errorCode: u8 = 0;
@@ -75,7 +75,7 @@ pub unsafe fn SiiRtcProbe() -> u8 {
         }
         errorCode += 1;
     }
-    SiiRtcGetTime(&raw mut rtc);
+    SiiRtcGetTime(crate::global::Loan::of(&mut rtc));
     if rtc.second as i32 & TEST_MODE != 0 {
         if SiiRtcReset() == 0 {
             return errorCode << 4 & 0xF0;
@@ -85,201 +85,235 @@ pub unsafe fn SiiRtcProbe() -> u8 {
     errorCode << 4 | 1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcReset() -> u8 {
+pub fn SiiRtcReset() -> u8 {
     let mut rtc: SiiRtcInfo = zeroed();
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(96);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     rtc.status = SIIRTCINFO_24HOUR;
-    let result: u8 = SiiRtcSetStatus(&raw mut rtc);
+    let result: u8 = SiiRtcSetStatus(crate::global::lend(&mut rtc));
     result
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcGetStatus(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcGetStatus(rtc: &crate::global::Global<SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(99);
-    volatile_write(0x80000C6_usize as *mut u16, 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), 5);
     let statusData: u8 = ReadData();
-    (*rtc).status = statusData & 192
-        | ((statusData as i32 & STATUS_INTAE) >> 3) as u8
-        | ((statusData as i32 & STATUS_INTME) >> 2) as u8
-        | ((statusData as i32 & STATUS_INTFE) >> 1) as u8;
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::gl!(
+        rtc.status = statusData & 192
+            | ((statusData as i32 & STATUS_INTAE) >> 3) as u8
+            | ((statusData as i32 & STATUS_INTME) >> 2) as u8
+            | ((statusData as i32 & STATUS_INTFE) >> 1) as u8
+    );
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-pub unsafe fn SiiRtcSetStatus(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcSetStatus(rtc: &crate::global::Global<SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
     let statusData: u8 = STATUS_24HOUR
-        | ((*rtc).status & SIIRTCINFO_INTAE) << 3
-        | ((*rtc).status & 0x02) << 2
-        | ((*rtc).status & 0x01) << 1;
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+        | (crate::gl!(rtc.status) & SIIRTCINFO_INTAE) << 3
+        | (crate::gl!(rtc.status) & 0x02) << 2
+        | (crate::gl!(rtc.status) & 0x01) << 1;
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(98);
     WriteData(statusData);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SiiRtcGetDateTime(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcGetDateTime(rtc: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(101);
-    volatile_write(0x80000C6_usize as *mut u16, 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), 5);
     for i in 0..7u8 {
-        *(rtc as *mut u8).at(i as u32) = ReadData();
+        *rtc.cast::<u8>().at(i as u32) = ReadData();
     }
-    *(rtc as *mut u8).at(4) &= 0x7F;
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    *rtc.cast::<u8>().at(4) &= 0x7F;
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-pub unsafe fn SiiRtcSetDateTime(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcSetDateTime(rtc: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(100);
     for i in 0..7u8 {
-        WriteData(*(rtc as *mut u8).at(i as u32));
+        WriteData(*rtc.cast::<u8>().at(i as u32));
     }
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-pub unsafe fn SiiRtcGetTime(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcGetTime(rtc: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(103);
-    volatile_write(0x80000C6_usize as *mut u16, 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), 5);
     for i in 0..3u8 {
-        *(rtc as *mut u8).at(4 + i as u32) = ReadData();
+        *rtc.cast::<u8>().at(4 + i as u32) = ReadData();
     }
-    *(rtc as *mut u8).at(4) &= 0x7F;
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    *rtc.cast::<u8>().at(4) &= 0x7F;
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-pub unsafe fn SiiRtcSetTime(rtc: *mut SiiRtcInfo) -> u8 {
+pub fn SiiRtcSetTime(rtc: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(0x80000C6_usize as *mut u16, DIR_ALL_OUT);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(102);
     for i in 0..3u8 {
-        WriteData(*(rtc as *mut u8).at(4 + i as u32));
+        WriteData(*rtc.cast::<u8>().at(4 + i as u32));
     }
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-unsafe fn SiiRtcSetAlarm(rtc: *mut SiiRtcInfo) -> u8 {
+fn SiiRtcSetAlarm(rtc: &crate::global::Global<SiiRtcInfo>) -> u8 {
     let mut alarmData: CArray<u8, 2> = zeroed();
     if sLocked.get() == TRUE {
         return FALSE;
     }
     sLocked.set(TRUE);
-    alarmData[0] = ((*rtc).alarmHour & 0xF) + 10 * ((*rtc).alarmHour >> 4 & 0xF);
+    alarmData[0] = (crate::gl!(rtc.alarmHour) & 0xF) + 10 * (crate::gl!(rtc.alarmHour) >> 4 & 0xF);
     if alarmData[0] < 12 {
-        alarmData[0] = (*rtc).alarmHour;
+        alarmData[0] = crate::gl!(rtc.alarmHour);
     } else {
-        alarmData[0] = (*rtc).alarmHour | ALARM_PM;
+        alarmData[0] = crate::gl!(rtc.alarmHour) | ALARM_PM;
     }
-    alarmData[1] = (*rtc).alarmMinute;
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, 5);
-    volatile_write(&raw mut GPIOPortDirection, DIR_ALL_OUT);
+    alarmData[1] = crate::gl!(rtc.alarmMinute);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        volatile_write(&raw mut GPIOPortDirection, DIR_ALL_OUT)
+    };
     WriteCommand(104);
     for i in 0..2u8 {
         WriteData(alarmData[i]);
     }
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
-    volatile_write(0x80000C4_usize as *mut u16, SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     sLocked.set(FALSE);
     TRUE
 }
-unsafe fn WriteCommand(value: u8) -> i32 {
+fn WriteCommand(value: u8) -> i32 {
     let mut temp: u8 = 0;
     for i in 0..8u8 {
         temp = shr_i32(value as i32, 7 - i as u32) as u8 & 1;
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | 1 | CS_HI);
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | 1 | CS_HI,
+        );
     }
     0
 }
-unsafe fn WriteData(value: u8) -> i32 {
+fn WriteData(value: u8) -> i32 {
     let mut temp: u8 = 0;
     for i in 0..8u8 {
         temp = shr_i32(value as i32, i as u32) as u8 & 1;
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, (temp as u16) << 1 | 1 | CS_HI);
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | CS_HI,
+        );
+        crate::c::port(
+            crate::global::Link::<u16>::bus(0x80000C4),
+            (temp as u16) << 1 | 1 | CS_HI,
+        );
     }
     0
 }
-unsafe fn ReadData() -> u8 {
+fn ReadData() -> u8 {
     let mut temp: u8 = 0;
     let mut value: u8 = 0;
     for i in 0..8u8 {
-        volatile_write(0x80000C4_usize as *mut u16, CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, CS_HI);
-        volatile_write(0x80000C4_usize as *mut u16, 5);
-        temp = (((0x80000C4_usize as *mut u16).read_volatile() as i32 & SIO_HI) >> 1) as u8;
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
+        crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
+        temp = ((unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (0x80000C4_usize as *mut u16).read_volatile()
+        } as i32
+            & SIO_HI)
+            >> 1) as u8;
         value = value >> 1 | temp << 7;
     }
     value
 }
-unsafe fn EnableGpioPortRead() {
-    volatile_write(0x80000C8_usize as *mut u16, TRUE as u16);
+fn EnableGpioPortRead() {
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C8), TRUE as u16);
 }
-unsafe fn DisableGpioPortRead() {
-    volatile_write(0x80000C8_usize as *mut u16, FALSE as u16);
+fn DisableGpioPortRead() {
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C8), FALSE as u16);
 }

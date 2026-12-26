@@ -1,3 +1,5 @@
+#![allow(dangerous_implicit_autorefs)]
+
 use crate::ffi::{
     ANIMCMD_END, ANIMCMD_FRAME_0_0, AddTextPrinterParameterized, AddWindow, AnimCmd, COPYWIN_GFX,
     COPYWIN_MAP, ClearStdWindowAndFrameToTransparent, CompressedSpritePalette,
@@ -6,7 +8,7 @@ use crate::ffi::{
     FillWindowPixelBuffer, LoadCompressedSpritePalette, LoadCompressedSpriteSheet, OamData,
     PutWindowTilemap, RemoveWindow, RomPtr, SetWindowTemplateFields, SpriteCallbackDummy,
     SpriteTemplate, StringExpandPlaceholders, StringLength, WindowTemplate,
-    gDummySpriteAffineAnimTable, gSpecialVar_0x8005, gStringVar1, gStringVar4, sprite,
+    gDummySpriteAffineAnimTable, gSpecialVar_0x8005, gStringVar1, gStringVar4,
 };
 use crate::save_blocks::{save_block1, save_block2};
 use crate::types::{SaveBlock1, SaveBlock2};
@@ -50,14 +52,14 @@ static SPRITE_TEMPLATE_MONEY_LABEL: SpriteTemplate = SpriteTemplate {
 };
 
 static SPRITE_SHEET_MONEY_LABEL: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*(&raw const crate::data::graphics::gShopMenuMoney_Gfx).cast::<u32>()))
+    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gShopMenuMoney_Gfx)))
         .cast(),
     size: 256,
     tag: MONEY_LABEL_TAG,
 };
 
 static SPRITE_PALETTE_MONEY_LABEL: CompressedSpritePalette = CompressedSpritePalette {
-    data: (&raw const (*(&raw const crate::data::graphics::gShopMenu_Pal).cast::<u32>())).cast(),
+    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gShopMenu_Pal))).cast(),
     tag: MONEY_LABEL_TAG,
 };
 
@@ -111,128 +113,204 @@ impl<'a> Money<'a> {
 
 /// The money at `money_ptr`, with the save's key.
 ///
-/// # Safety
+/// Relies on:
 /// `money_ptr` must point to encrypted money (in practice a save field) and
 /// the save blocks must be set up; nothing else may use them meanwhile.
-unsafe fn money_at(money_ptr: *mut u32) -> Money<'static> {
-    unsafe { Money::from_parts(&mut *money_ptr, save_block2().encryptionKey) }
+fn money_at(money_ptr: crate::global::Loan<'_, u32>) -> Money<'static> {
+    {
+        Money::from_parts(
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                &mut *money_ptr.ptr()
+            },
+            save_block2().encryptionKey,
+        )
+    }
 }
 
 /// The player's money (see [`money_at`]).
-unsafe fn player_money() -> Money<'static> {
-    unsafe { Money::player(save_block1(), save_block2()) }
+fn player_money() -> Money<'static> {
+    {
+        Money::player(
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                &mut *save_block1().ptr()
+            },
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                &*save_block2().ptr()
+            },
+        )
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetMoney(money_ptr: *mut u32) -> u32 {
-    unsafe { money_at(money_ptr) }.get()
+pub fn GetMoney(money_ptr: crate::global::Loan<'_, u32>) -> u32 {
+    { money_at(money_ptr) }.get()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetMoney(money_ptr: *mut u32, amount: u32) {
-    unsafe { money_at(money_ptr) }.set(amount);
+pub fn SetMoney(money_ptr: crate::global::Loan<'_, u32>, amount: u32) {
+    { money_at(money_ptr) }.set(amount);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsEnoughMoney(money_ptr: *mut u32, cost: u32) -> u8 {
-    unsafe { money_at(money_ptr) }.is_enough(cost).into()
+pub fn IsEnoughMoney(money_ptr: crate::global::Loan<'_, u32>, cost: u32) -> u8 {
+    { money_at(money_ptr) }.is_enough(cost).into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddMoney(money_ptr: *mut u32, amount: u32) {
-    unsafe { money_at(money_ptr) }.add(amount);
+pub fn AddMoney(money_ptr: crate::global::Loan<'_, u32>, amount: u32) {
+    { money_at(money_ptr) }.add(amount);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveMoney(money_ptr: *mut u32, amount: u32) {
-    unsafe { money_at(money_ptr) }.remove(amount);
+pub fn RemoveMoney(money_ptr: crate::global::Loan<'_, u32>, amount: u32) {
+    { money_at(money_ptr) }.remove(amount);
 }
 
 /// Script special: whether the player can pay `VAR_0x8005`.
 #[unsafe(no_mangle)]
-pub unsafe fn IsEnoughForCostInVar0x8005() -> u8 {
-    let cost = u32::from(unsafe { gSpecialVar_0x8005 });
-    unsafe { player_money() }.is_enough(cost).into()
+pub fn IsEnoughForCostInVar0x8005() -> u8 {
+    let cost = u32::from(gSpecialVar_0x8005.get());
+    { player_money() }.is_enough(cost).into()
 }
 
 /// Script special: the player pays `VAR_0x8005`.
 #[unsafe(no_mangle)]
-pub unsafe fn SubtractMoneyFromVar0x8005() {
-    let cost = u32::from(unsafe { gSpecialVar_0x8005 });
-    unsafe { player_money() }.remove(cost);
+pub fn SubtractMoneyFromVar0x8005() {
+    let cost = u32::from(gSpecialVar_0x8005.get());
+    { player_money() }.remove(cost);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PrintMoneyAmount(window_id: u8, x: u8, y: u8, amount: i32, speed: u8) {
-    let var1 = (&raw mut gStringVar1).cast::<u8>();
-    let _ = unsafe { ConvertIntToDecimalStringN(var1, amount, STR_CONV_MODE_LEFT_ALIGN, 6) };
+pub fn PrintMoneyAmount(window_id: u8, x: u8, y: u8, amount: i32, speed: u8) {
+    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
+    let _ = {
+        ConvertIntToDecimalStringN(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(var1)
+            },
+            amount,
+            STR_CONV_MODE_LEFT_ALIGN,
+            6,
+        )
+    };
 
     // Right-align within six digits by padding with the wide spacer glyph.
-    let mut text = (&raw mut gStringVar4).cast::<u8>();
-    let mut padding = 6i32 - i32::from(unsafe { StringLength(var1) });
+    let mut text = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+    let mut padding = 6i32
+        - i32::from({
+            StringLength(unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(var1)
+            })
+        });
     while padding > 0 {
-        unsafe { text.write(CHAR_SPACER) };
-        text = unsafe { text.add(1) };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                text.write(CHAR_SPACER)
+            }
+        };
+        text = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                text.add(1)
+            }
+        };
         padding -= 1;
     }
 
-    let _ = unsafe {
+    let _ = {
         StringExpandPlaceholders(
-            text,
-            &raw const (*(&raw const crate::data::strings::gText_PokedollarVar1).cast::<u8>()),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(text)
+            },
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_PokedollarVar1,
+            )),
         )
     };
-    let _ = unsafe {
-        AddTextPrinterParameterized(
-            window_id,
-            FONT_NORMAL,
-            (&raw const gStringVar4).cast::<u8>(),
-            x,
-            y,
-            speed,
-            None,
-        )
+    let _ = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            AddTextPrinterParameterized(
+                window_id,
+                FONT_NORMAL,
+                (crate::gl!(&raw gStringVar4)).cast::<u8>(),
+                x,
+                y,
+                speed,
+                None,
+            )
+        }
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PrintMoneyAmountInMoneyBox(window_id: u8, amount: i32, speed: u8) {
-    unsafe { PrintMoneyAmount(window_id, 38, 1, amount, speed) };
+pub fn PrintMoneyAmountInMoneyBox(window_id: u8, amount: i32, speed: u8) {
+    {
+        PrintMoneyAmount(window_id, 38, 1, amount, speed)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PrintMoneyAmountInMoneyBoxWithBorder(
+pub fn PrintMoneyAmountInMoneyBoxWithBorder(
     window_id: u8,
     tile_start: u16,
     palette: u8,
     amount: i32,
 ) {
-    unsafe { DrawStdFrameWithCustomTileAndPalette(window_id, 0, tile_start, palette) };
-    unsafe { PrintMoneyAmountInMoneyBox(window_id, amount, 0) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn ChangeAmountInMoneyBox(amount: i32) {
-    let window_id = unsafe {
-        crate::gl!(&raw sMoneyBoxWindowId)
-            .cast_const()
-            .read_volatile()
+    {
+        DrawStdFrameWithCustomTileAndPalette(window_id, 0, tile_start, palette)
     };
-    unsafe { PrintMoneyAmountInMoneyBox(window_id, amount, 0) };
+    {
+        PrintMoneyAmountInMoneyBox(window_id, amount, 0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DrawMoneyBox(amount: i32, x: u8, y: u8) {
+pub fn ChangeAmountInMoneyBox(amount: i32) {
+    let window_id = { crate::gl!(&sMoneyBoxWindowId).read_volatile() };
+    {
+        PrintMoneyAmountInMoneyBox(window_id, amount, 0)
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn DrawMoneyBox(amount: i32, x: u8, y: u8) {
     let mut template = WindowTemplate::default();
-    unsafe { SetWindowTemplateFields(&raw mut template, 0, x + 1, y + 1, 10, 2, 15, 8) };
+    {
+        SetWindowTemplateFields(
+            crate::global::lend(&mut template),
+            0,
+            x + 1,
+            y + 1,
+            10,
+            2,
+            15,
+            8,
+        )
+    };
 
-    let window_id = unsafe { AddWindow(&raw const template) } as u8;
-    unsafe { (crate::gl!(&raw sMoneyBoxWindowId)).write_volatile(window_id) };
+    let window_id = { AddWindow(&template) } as u8;
+    {
+        crate::gl!(&sMoneyBoxWindowId).write_volatile(window_id)
+    };
 
-    unsafe { FillWindowPixelBuffer(window_id, PIXEL_FILL_0) };
-    unsafe { PutWindowTilemap(window_id) };
-    unsafe { CopyWindowToVram(window_id, COPYWIN_MAP) };
-    unsafe {
+    {
+        FillWindowPixelBuffer(window_id, PIXEL_FILL_0)
+    };
+    {
+        PutWindowTilemap(window_id)
+    };
+    {
+        CopyWindowToVram(window_id, COPYWIN_MAP)
+    };
+    {
         PrintMoneyAmountInMoneyBoxWithBorder(
             window_id,
             MONEY_BOX_BASE_TILE,
@@ -240,45 +318,53 @@ pub unsafe fn DrawMoneyBox(amount: i32, x: u8, y: u8) {
             amount,
         )
     };
-    unsafe { AddMoneyLabelObject(u16::from(x) * 8 + 19, u16::from(y) * 8 + 11) };
-}
-
-#[unsafe(no_mangle)]
-pub unsafe fn HideMoneyBox() {
-    unsafe { RemoveMoneyLabelObject() };
-    let window_id = unsafe {
-        crate::gl!(&raw sMoneyBoxWindowId)
-            .cast_const()
-            .read_volatile()
+    {
+        AddMoneyLabelObject(u16::from(x) * 8 + 19, u16::from(y) * 8 + 11)
     };
-    unsafe { ClearStdWindowAndFrameToTransparent(window_id, 0) };
-    unsafe { CopyWindowToVram(window_id, COPYWIN_GFX) };
-    unsafe { RemoveWindow(window_id) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddMoneyLabelObject(x: u16, y: u16) {
-    let _ = unsafe { LoadCompressedSpriteSheet(&raw const SPRITE_SHEET_MONEY_LABEL) };
-    unsafe { LoadCompressedSpritePalette(&raw const SPRITE_PALETTE_MONEY_LABEL) };
-    let sprite_id = unsafe {
+pub fn HideMoneyBox() {
+    {
+        RemoveMoneyLabelObject()
+    };
+    let window_id = { crate::gl!(&sMoneyBoxWindowId).read_volatile() };
+    {
+        ClearStdWindowAndFrameToTransparent(window_id, 0)
+    };
+    {
+        CopyWindowToVram(window_id, COPYWIN_GFX)
+    };
+    {
+        RemoveWindow(window_id)
+    };
+}
+
+#[unsafe(no_mangle)]
+pub fn AddMoneyLabelObject(x: u16, y: u16) {
+    let _ = { LoadCompressedSpriteSheet(crate::global::Rom::of(&SPRITE_SHEET_MONEY_LABEL)) };
+    {
+        LoadCompressedSpritePalette(crate::global::Rom::of(&SPRITE_PALETTE_MONEY_LABEL))
+    };
+    let sprite_id = {
         CreateSprite(
-            &raw const SPRITE_TEMPLATE_MONEY_LABEL,
+            crate::global::Rom::of(&SPRITE_TEMPLATE_MONEY_LABEL).cast(),
             x as i16,
             y as i16,
             0,
         )
     };
-    unsafe { (crate::gl!(&raw sMoneyLabelSpriteId)).write_volatile(sprite_id) };
+    {
+        crate::gl!(&sMoneyLabelSpriteId).write_volatile(sprite_id)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveMoneyLabelObject() {
-    let sprite_id = unsafe {
-        crate::gl!(&raw sMoneyLabelSpriteId)
-            .cast_const()
-            .read_volatile()
-    } as usize;
-    unsafe { DestroySpriteAndFreeResources(sprite(sprite_id)) };
+pub fn RemoveMoneyLabelObject() {
+    let sprite_id = { crate::gl!(&sMoneyLabelSpriteId).read_volatile() } as usize;
+    {
+        DestroySpriteAndFreeResources(crate::gl!(&@at crate::sprite::gSprites; [sprite_id]))
+    };
 }
 
 #[cfg(test)]

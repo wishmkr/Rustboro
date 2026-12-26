@@ -46,6 +46,9 @@ pub struct TrainerCard {
     pub frontierBP: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerCard {}
+
 unsafe impl Sync for TrainerCard {}
 
 /// The anonymous type of `TrainerCard::linkPoints`.
@@ -55,6 +58,9 @@ pub union TrainerCard_linkPoints {
     pub berryCrush: u32,
     pub frontier: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TrainerCard_linkPoints {}
 
 unsafe impl Sync for TrainerCard_linkPoints {}
 

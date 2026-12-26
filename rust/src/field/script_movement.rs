@@ -27,41 +27,46 @@ static MOVEMENT_SCRIPTS: crate::global::Global<[*const u8; OBJECT_EVENTS_COUNT]>
 
 /// `TryGetObjectEventIdByLocalIdAndMap` with this module's view of its types.
 #[inline]
-unsafe fn TryGetObjectEventIdByLocalIdAndMap(a0: u8, a1: u8, a2: u8, a3: *mut u8) -> u8 {
-    unsafe { crate::event_object_movement::TryGetObjectEventIdByLocalIdAndMap(a0, a1, a2, a3 as _) }
+fn TryGetObjectEventIdByLocalIdAndMap(
+    a0: u8,
+    a1: u8,
+    a2: u8,
+    a3: crate::global::Loan<'_, u8>,
+) -> u8 {
+    crate::event_object_movement::TryGetObjectEventIdByLocalIdAndMap(a0, a1, a2, a3 as _)
 }
 /// `ObjectEventIsHeldMovementActive` with this module's view of its types.
 #[inline]
-unsafe fn ObjectEventIsHeldMovementActive(a0: *mut u8) -> u8 {
-    unsafe { crate::event_object_movement::ObjectEventIsHeldMovementActive(a0 as _) }
+fn ObjectEventIsHeldMovementActive(a0: crate::global::Loan<'_, u8>) -> u8 {
+    crate::event_object_movement::ObjectEventIsHeldMovementActive(a0.seen())
 }
 /// `ObjectEventClearHeldMovementIfFinished` with this module's view of its types.
 #[inline]
-unsafe fn ObjectEventClearHeldMovementIfFinished(a0: *mut u8) -> u8 {
-    unsafe { crate::event_object_movement::ObjectEventClearHeldMovementIfFinished(a0 as _) }
+fn ObjectEventClearHeldMovementIfFinished(a0: crate::global::Loan<'_, u8>) -> u8 {
+    crate::event_object_movement::ObjectEventClearHeldMovementIfFinished(a0.seen())
 }
 /// `ObjectEventSetHeldMovement` with this module's view of its types.
 #[inline]
-unsafe fn ObjectEventSetHeldMovement(a0: *mut u8, a1: u8) -> u8 {
-    unsafe { crate::event_object_movement::ObjectEventSetHeldMovement(a0 as _, a1) }
+fn ObjectEventSetHeldMovement(a0: crate::global::Loan<'_, u8>, a1: u8) -> u8 {
+    crate::event_object_movement::ObjectEventSetHeldMovement(a0.seen(), a1)
 }
 /// `FreezeObjectEvent` with this module's view of its types.
 #[inline]
-unsafe fn FreezeObjectEvent(a0: *mut u8) -> u8 {
-    unsafe { crate::event_object_movement::FreezeObjectEvent(a0 as _) }
+fn FreezeObjectEvent(a0: crate::global::Loan<'_, u8>) -> u8 {
+    crate::event_object_movement::FreezeObjectEvent(a0.seen())
 }
 /// `UnfreezeObjectEvent` with this module's view of its types.
 #[inline]
-unsafe fn UnfreezeObjectEvent(a0: *mut u8) {
-    unsafe {
-        crate::event_object_movement::UnfreezeObjectEvent(a0 as _);
+fn UnfreezeObjectEvent(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::event_object_movement::UnfreezeObjectEvent(a0.seen());
     }
 }
 
 /// `(u8 *)&gTasks[taskId].data[1]` - the packed object event id array.
 #[inline]
-unsafe fn object_id_slot(task_id: u8, index: usize) -> *mut u8 {
-    unsafe {
+fn object_id_slot(task_id: u8, index: usize) -> crate::global::Link<u8> {
+    {
         task(task_id)
             .add(crate::ffi::TASK_DATA_OFFSET + T_OBJECT_IDS * 2)
             .add(index)
@@ -69,197 +74,230 @@ unsafe fn object_id_slot(task_id: u8, index: usize) -> *mut u8 {
 }
 
 #[inline]
-unsafe fn object_id(task_id: u8, index: usize) -> u8 {
-    unsafe { object_id_slot(task_id, index).read_volatile() }
+fn object_id(task_id: u8, index: usize) -> u8 {
+    object_id_slot(task_id, index).read_volatile()
 }
 
 #[inline]
-unsafe fn set_object_id(task_id: u8, index: usize, value: u8) {
-    unsafe { object_id_slot(task_id, index).write_volatile(value) };
-}
-
-#[inline]
-unsafe fn movement_script(index: usize) -> *const u8 {
-    unsafe {
-        (crate::gl!(&raw MOVEMENT_SCRIPTS).cast_const())
-            .cast::<*const u8>()
-            .add(index)
-            .read()
-    }
-}
-
-#[inline]
-unsafe fn set_movement_script(index: usize, script: *const u8) {
-    unsafe {
-        (crate::gl!(&raw MOVEMENT_SCRIPTS))
-            .cast::<*const u8>()
-            .add(index)
-            .write(script)
+fn set_object_id(task_id: u8, index: usize, value: u8) {
+    {
+        object_id_slot(task_id, index).write_volatile(value)
     };
 }
 
 #[inline]
-unsafe fn finished_bits(task_id: u8) -> u16 {
-    let bits = unsafe { task_data(task_id, T_FINISHED_BITS) };
+fn movement_script(index: usize) -> crate::global::Rom<u8> {
+    crate::global::Loan::to(crate::gl!(&MOVEMENT_SCRIPTS))
+        .cast::<crate::global::Rom<u8>>()
+        .add(index)
+        .read()
+}
+
+#[inline]
+fn set_movement_script(index: usize, script: crate::global::Rom<u8>) {
+    crate::global::Loan::to(crate::gl!(&MOVEMENT_SCRIPTS))
+        .cast::<crate::global::Rom<u8>>()
+        .add(index)
+        .write(script);
+}
+
+#[inline]
+fn finished_bits(task_id: u8) -> u16 {
+    let bits = { task_data(task_id, T_FINISHED_BITS) };
     bits as u16
 }
 
 #[inline]
-unsafe fn set_finished(task_id: u8, move_scr_id: usize, finished: bool) {
+fn set_finished(task_id: u8, move_scr_id: usize, finished: bool) {
     let bit = 1u16 << move_scr_id;
-    let bits = unsafe { finished_bits(task_id) };
+    let bits = { finished_bits(task_id) };
     let bits = if finished { bits | bit } else { bits & !bit };
-    unsafe { set_task_data(task_id, T_FINISHED_BITS, bits as i16) };
+    {
+        set_task_data(task_id, T_FINISHED_BITS, bits as i16)
+    };
 }
 
 #[inline]
-unsafe fn is_finished(task_id: u8, move_scr_id: usize) -> bool {
-    let bits = unsafe { finished_bits(task_id) };
+fn is_finished(task_id: u8, move_scr_id: usize) -> bool {
+    let bits = { finished_bits(task_id) };
     bits & (1u16 << move_scr_id) != 0
 }
 
 /// Slot holding this object event, or `OBJECT_EVENTS_COUNT` if it has none.
-unsafe fn slot_of_object(task_id: u8, object_event_id: u8) -> usize {
+fn slot_of_object(task_id: u8, object_event_id: u8) -> usize {
     for i in 0..OBJECT_EVENTS_COUNT {
-        if unsafe { object_id(task_id, i) } == object_event_id {
+        if { object_id(task_id, i) } == object_event_id {
             return i;
         }
     }
     OBJECT_EVENTS_COUNT
 }
 
-unsafe fn start_move_objects(priority: u8) {
-    let task_id = unsafe { CreateTask(move_objects, priority) };
+fn start_move_objects(priority: u8) {
+    let task_id = { CreateTask(move_objects, priority) };
     // Every id slot starts as "no object"; data[0] keeps its zeroed bits.
     for i in 1..NUM_TASK_DATA {
-        unsafe { set_task_data(task_id, i, -1) };
+        {
+            set_task_data(task_id, i, -1)
+        };
     }
 }
 
-unsafe fn move_objects_task_id() -> u8 {
-    unsafe { FindTaskIdByFunc(move_objects) }
+fn move_objects_task_id() -> u8 {
+    FindTaskIdByFunc(move_objects)
 }
 
-unsafe fn add_new_movement(
+fn add_new_movement(
     task_id: u8,
     move_scr_id: usize,
     object_event_id: u8,
-    script: *const u8,
+    script: crate::global::Rom<u8>,
 ) {
-    unsafe { set_finished(task_id, move_scr_id, false) };
-    unsafe { set_movement_script(move_scr_id, script) };
-    unsafe { set_object_id(task_id, move_scr_id, object_event_id) };
+    {
+        set_finished(task_id, move_scr_id, false)
+    };
+    {
+        set_movement_script(move_scr_id, script)
+    };
+    {
+        set_object_id(task_id, move_scr_id, object_event_id)
+    };
 }
 
-unsafe fn try_add_new_movement(task_id: u8, object_event_id: u8, script: *const u8) -> u8 {
+fn try_add_new_movement(task_id: u8, object_event_id: u8, script: crate::global::Rom<u8>) -> u8 {
     // Reuse this object's own slot if it already has one.
-    let slot = unsafe { slot_of_object(task_id, object_event_id) };
+    let slot = { slot_of_object(task_id, object_event_id) };
     if slot != OBJECT_EVENTS_COUNT {
-        if !unsafe { is_finished(task_id, slot) } {
+        if !{ is_finished(task_id, slot) } {
             return 1;
         }
-        unsafe { add_new_movement(task_id, slot, object_event_id, script) };
+        {
+            add_new_movement(task_id, slot, object_event_id, script)
+        };
         return 0;
     }
 
     // Otherwise take a free slot, which is marked with LOCALID_PLAYER.
-    let slot = unsafe { slot_of_object(task_id, LOCALID_PLAYER) };
+    let slot = { slot_of_object(task_id, LOCALID_PLAYER) };
     if slot == OBJECT_EVENTS_COUNT {
         return 1;
     }
-    unsafe { add_new_movement(task_id, slot, object_event_id, script) };
+    {
+        add_new_movement(task_id, slot, object_event_id, script)
+    };
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMovement_StartObjectMovementScript(
+pub fn ScriptMovement_StartObjectMovementScript(
     local_id: u8,
     map_num: u8,
     map_group: u8,
-    movement_script: *const u8,
+    movement_script: crate::global::Rom<u8>,
 ) -> u8 {
     let mut object_event_id = 0u8;
-    if unsafe {
-        TryGetObjectEventIdByLocalIdAndMap(local_id, map_num, map_group, &raw mut object_event_id)
+    if {
+        TryGetObjectEventIdByLocalIdAndMap(
+            local_id,
+            map_num,
+            map_group,
+            crate::global::Loan::of(&mut object_event_id),
+        )
     } != 0
     {
         return 1;
     }
 
-    if unsafe { FuncIsActiveTask(move_objects) } == 0 {
-        unsafe { start_move_objects(MOVE_OBJECTS_PRIORITY) };
+    if { FuncIsActiveTask(move_objects) } == 0 {
+        {
+            start_move_objects(MOVE_OBJECTS_PRIORITY)
+        };
     }
 
-    unsafe { try_add_new_movement(move_objects_task_id(), object_event_id, movement_script) }
+    try_add_new_movement(move_objects_task_id(), object_event_id, movement_script)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMovement_IsObjectMovementFinished(
-    local_id: u8,
-    map_num: u8,
-    map_group: u8,
-) -> u8 {
+pub fn ScriptMovement_IsObjectMovementFinished(local_id: u8, map_num: u8, map_group: u8) -> u8 {
     let mut object_event_id = 0u8;
-    if unsafe {
-        TryGetObjectEventIdByLocalIdAndMap(local_id, map_num, map_group, &raw mut object_event_id)
+    if {
+        TryGetObjectEventIdByLocalIdAndMap(
+            local_id,
+            map_num,
+            map_group,
+            crate::global::Loan::of(&mut object_event_id),
+        )
     } != 0
     {
         return 1;
     }
 
-    let task_id = unsafe { move_objects_task_id() };
-    let slot = unsafe { slot_of_object(task_id, object_event_id) };
+    let task_id = { move_objects_task_id() };
+    let slot = { slot_of_object(task_id, object_event_id) };
     if slot == OBJECT_EVENTS_COUNT {
         return 1;
     }
-    u8::from(unsafe { is_finished(task_id, slot) })
+    u8::from(is_finished(task_id, slot))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMovement_UnfreezeObjectEvents() {
-    let task_id = unsafe { move_objects_task_id() };
+pub fn ScriptMovement_UnfreezeObjectEvents() {
+    let task_id = { move_objects_task_id() };
     if task_id == TASK_NONE {
         return;
     }
 
     for i in 0..OBJECT_EVENTS_COUNT {
-        let id = unsafe { object_id(task_id, i) };
+        let id = { object_id(task_id, i) };
         if id != NO_OBJECT {
-            unsafe { UnfreezeObjectEvent(object_event(id as usize)) };
+            {
+                UnfreezeObjectEvent(object_event(id as usize))
+            };
         }
     }
-    unsafe { DestroyTask(task_id) };
+    {
+        DestroyTask(task_id)
+    };
 }
 
-unsafe fn move_objects(task_id: u8) {
+fn move_objects(task_id: u8) {
     for i in 0..OBJECT_EVENTS_COUNT {
-        let id = unsafe { object_id(task_id, i) };
+        let id = { object_id(task_id, i) };
         if id != NO_OBJECT {
-            unsafe { take_step(task_id, i, id, movement_script(i)) };
+            {
+                take_step(task_id, i, id, movement_script(i))
+            };
         }
     }
 }
 
-unsafe fn take_step(task_id: u8, move_scr_id: usize, object_event_id: u8, script: *const u8) {
-    let object = unsafe { object_event(object_event_id as usize) };
+fn take_step(task_id: u8, move_scr_id: usize, object_event_id: u8, script: crate::global::Rom<u8>) {
+    let object = { object_event(object_event_id as usize) };
 
     // Wait for the current step to land before starting the next one.
-    if unsafe { ObjectEventIsHeldMovementActive(object) } != 0
-        && unsafe { ObjectEventClearHeldMovementIfFinished(object) } == 0
+    if { ObjectEventIsHeldMovementActive(object) } != 0 && {
+        ObjectEventClearHeldMovementIfFinished(object)
+    } == 0
     {
         return;
     }
 
-    let next_action = unsafe { script.read() };
+    let next_action = { script.get() };
     if next_action == MOVEMENT_ACTION_STEP_END {
-        unsafe { set_finished(task_id, move_scr_id, true) };
-        unsafe { FreezeObjectEvent(object) };
+        {
+            set_finished(task_id, move_scr_id, true)
+        };
+        {
+            FreezeObjectEvent(object)
+        };
         return;
     }
 
     // Only advance the script once the action was accepted.
-    if unsafe { ObjectEventSetHeldMovement(object, next_action) } == 0 {
-        unsafe { set_movement_script(move_scr_id, script.add(1)) };
+    if { ObjectEventSetHeldMovement(object, next_action) } == 0 {
+        {
+            set_movement_script(move_scr_id, script.at(1))
+        };
     }
 }
 

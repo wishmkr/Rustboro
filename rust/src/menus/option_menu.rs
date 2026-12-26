@@ -14,6 +14,7 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::LoadBgTiles;
@@ -22,12 +23,13 @@ use crate::bg::{
     ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::gpu_regs::SetGpuReg;
 use crate::international_string_util::GetStringRightAlignXOffset;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::SetPokemonCryStereo;
 use crate::palette::{
     BeginNormalPaletteFade, LoadPalette, ResetPaletteFade, TransferPlttBuffer, UpdatePaletteFade,
@@ -43,31 +45,23 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::text::GetStringWidth;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, PutWindowTilemap,
 };
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 // The C's names for task and sprite data slots.
 const tMenuSelection: usize = 0;
@@ -102,7 +96,7 @@ static sOptionMenuBgTemplates: Table<CArray<BgTemplate, 2>> =
     Table((&raw const crate::data::option_menu::sOptionMenuBgTemplates).cast());
 static sOptionMenuBg_Pal: Table<CArray<u16, 1>> =
     Table((&raw const crate::data::option_menu::sOptionMenuBg_Pal).cast());
-static sOptionMenuItemsNames: Table<CArray<*mut u8, 7>> =
+static sOptionMenuItemsNames: Table<CArray<crate::global::Link<u8>, 7>> =
     Table((&raw const crate::data::option_menu::sOptionMenuItemsNames).cast());
 static sOptionMenuText_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::option_menu::sOptionMenuText_Pal).cast());
@@ -114,52 +108,36 @@ pub(crate) static sArrowPressed: crate::global::Global<u8> = crate::global::Glob
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `GetWindowFrameTilesPal` with this module's view of its types.
 #[inline]
-unsafe fn GetWindowFrameTilesPal(a0: u8) -> *mut TilesPal {
-    unsafe { crate::text_window::GetWindowFrameTilesPal(a0) as *mut TilesPal }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetWindowFrameTilesPal(a0: u8) -> crate::global::Link<TilesPal> {
+    // SAFETY: a table in ROM.
+    crate::text_window::GetWindowFrameTilesPal(a0).link().cast()
 }
 
-pub(crate) unsafe fn MainCB2() {
+pub(crate) fn MainCB2() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB() {
+pub(crate) fn VBlankCB() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
-pub unsafe fn CB2_InitOptionMenu() {
+pub fn CB2_InitOptionMenu() {
     'l1: {
         let sw1: u8 = crate::gl!(gMain.state);
         let matched = sw1 == 0
@@ -182,37 +160,40 @@ pub unsafe fn CB2_InitOptionMenu() {
         }
         if sw1 == 1 {
             {
-                let mut _dest: *mut c_void = VRAM as usize as *mut c_void;
+                let mut _dest: crate::global::Loan<'_, u8> =
+                    { crate::global::Link::<u8>::vram(VRAM as usize).cast() };
                 let mut _size: u32 = VRAM_SIZE;
                 loop {
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000800);
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                    dmaRegs.at(2).write_volatile(0x81000800);
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
                         }
                     }
-                    _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+                    _dest = _dest.cast::<u8>().at(4096).cast();
                     _size -= 0x1000;
                     if _size <= 0x1000 {
                         {
                             {
                                 let mut tmp: u16 = 0;
-                                volatile_write(&raw mut tmp, 0);
+                                crate::store!(tmp, 0);
                                 {
                                     {
-                                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                        volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                        volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                        let dmaRegs: crate::global::Loan<'_, u32> =
+                                            crate::global::Link::<u32>::io(67109076_);
+                                        dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                                        (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                         let _ = (dmaRegs.at(2)).read_volatile();
                                     }
                                 }
@@ -224,18 +205,20 @@ pub unsafe fn CB2_InitOptionMenu() {
             }
             {
                 {
-                    let mut _dest: *mut u32 = OAM as i32 as usize as *mut u32;
+                    let mut _dest: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::video(OAM as usize);
                     let mut _size: u32 = OAM_SIZE;
                     {
                         {
                             let mut tmp: u32 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x85000000 | (_size / 4));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x85000000 | (_size / 4));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -245,18 +228,20 @@ pub unsafe fn CB2_InitOptionMenu() {
             }
             {
                 {
-                    let mut _dest: *mut u16 = PLTT as i32 as usize as *mut u16;
+                    let mut _dest: crate::global::Loan<'_, u16> =
+                        crate::global::Link::<u16>::video(PLTT as usize);
                     let mut _size: u32 = PLTT_SIZE;
                     {
                         {
                             let mut tmp: u16 = 0;
-                            volatile_write(&raw mut tmp, 0);
+                            crate::store!(tmp, 0);
                             {
                                 {
-                                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                                    volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                                    volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                                    let dmaRegs: crate::global::Loan<'_, u32> =
+                                        crate::global::Link::<u32>::io(67109076_);
+                                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                                    (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                                    (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                                     let _ = (dmaRegs.at(2)).read_volatile();
                                 }
                             }
@@ -266,7 +251,7 @@ pub unsafe fn CB2_InitOptionMenu() {
             }
             SetGpuReg(0x0, 0);
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sOptionMenuBgTemplates.as_ptr().cast_mut(), 2);
+            InitBgsFromTemplates(0, crate::global::Link::first(&sOptionMenuBgTemplates), 2);
             ChangeBgX(0, 0, BG_COORD_SET);
             ChangeBgY(0, 0, BG_COORD_SET);
             ChangeBgX(1, 0, BG_COORD_SET);
@@ -275,7 +260,7 @@ pub unsafe fn CB2_InitOptionMenu() {
             ChangeBgY(2, 0, BG_COORD_SET);
             ChangeBgX(3, 0, BG_COORD_SET);
             ChangeBgY(3, 0, BG_COORD_SET);
-            InitWindows(sOptionMenuWinTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(&sOptionMenuWinTemplates[0]));
             DeactivateAllTextPrinters();
             SetGpuReg(REG_OFFSET_WIN0H, 0);
             SetGpuReg(REG_OFFSET_WIN0V, 0);
@@ -301,10 +286,14 @@ pub unsafe fn CB2_InitOptionMenu() {
         if sw1 == 3 {
             LoadBgTiles(
                 1,
-                (*GetWindowFrameTilesPal(
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsWindowFrameType() as u8
-                ))
-                .tiles as *mut c_void,
+                {
+                    ((*GetWindowFrameTilesPal(crate::gl!(
+                        (crate::save_blocks::save2()).optionsWindowFrameType()
+                    ) as u8))
+                    .tiles)
+                        .rom()
+                        .cast()
+                },
                 0x120,
                 0x1A2,
             );
@@ -312,12 +301,19 @@ pub unsafe fn CB2_InitOptionMenu() {
             break 'l1;
         }
         if sw1 == 4 {
-            LoadPalette(sOptionMenuBg_Pal.as_ptr().cast_mut() as *mut c_void, 0, 2);
             LoadPalette(
-                (*GetWindowFrameTilesPal(
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsWindowFrameType() as u8
-                ))
-                .pal as *mut c_void,
+                crate::global::Rom::of(&*sOptionMenuBg_Pal).link().cast(),
+                0,
+                2,
+            );
+            LoadPalette(
+                {
+                    ((*GetWindowFrameTilesPal(crate::gl!(
+                        (crate::save_blocks::save2()).optionsWindowFrameType()
+                    ) as u8))
+                    .pal)
+                        .cast()
+                },
                 112,
                 32,
             );
@@ -326,7 +322,7 @@ pub unsafe fn CB2_InitOptionMenu() {
         }
         if sw1 == 5 {
             LoadPalette(
-                sOptionMenuText_Pal.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sOptionMenuText_Pal).link().cast(),
                 16,
                 32,
             );
@@ -361,32 +357,32 @@ pub unsafe fn CB2_InitOptionMenu() {
                 task_set(
                     taskId,
                     tTextSpeed,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsTextSpeed() as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsTextSpeed()) as i16,
                 );
                 task_set(
                     taskId,
                     tBattleSceneOff,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsBattleSceneOff() as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsBattleSceneOff()) as i16,
                 );
                 task_set(
                     taskId,
                     tBattleStyle,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsBattleStyle() as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsBattleStyle()) as i16,
                 );
                 task_set(
                     taskId,
                     tSound,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsSound() as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsSound()) as i16,
                 );
                 task_set(
                     taskId,
                     tButtonMode,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsButtonMode) as i16,
                 );
                 task_set(
                     taskId,
                     tWindowFrameType,
-                    (*crate::gl!(gSaveBlock2Ptr)).optionsWindowFrameType() as i16,
+                    crate::gl!((crate::save_blocks::save2()).optionsWindowFrameType()) as i16,
                 );
                 TextSpeed_DrawChoices(task_get(taskId, tTextSpeed) as u8);
                 BattleScene_DrawChoices(task_get(taskId, tBattleSceneOff) as u8);
@@ -407,12 +403,12 @@ pub unsafe fn CB2_InitOptionMenu() {
         }
     }
 }
-pub(crate) unsafe fn Task_OptionMenuFadeIn(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_OptionMenuFadeIn(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         task_set_func(taskId, Some(Task_OptionMenuProcessInput));
     }
 }
-pub(crate) unsafe fn Task_OptionMenuProcessInput(taskId: u8) {
+pub(crate) fn Task_OptionMenuProcessInput(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         if task_get(taskId, tMenuSelection) == MENUITEM_CANCEL {
             task_set_func(taskId, Some(Task_OptionMenuSave));
@@ -512,33 +508,43 @@ pub(crate) unsafe fn Task_OptionMenuProcessInput(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_OptionMenuSave(taskId: u8) {
-    (*crate::gl!(gSaveBlock2Ptr)).set_optionsTextSpeed(task_get(taskId, tTextSpeed) as u16);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .set_optionsBattleSceneOff(task_get(taskId, tBattleSceneOff) as u16);
-    (*crate::gl!(gSaveBlock2Ptr)).set_optionsBattleStyle(task_get(taskId, tBattleStyle) as u16);
-    (*crate::gl!(gSaveBlock2Ptr)).set_optionsSound(task_get(taskId, tSound) as u16);
-    (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode = task_get(taskId, tButtonMode) as u8;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .set_optionsWindowFrameType(task_get(taskId, tWindowFrameType) as u16);
+pub(crate) fn Task_OptionMenuSave(taskId: u8) {
+    crate::gl!(
+        (crate::save_blocks::save2()).set_optionsTextSpeed(task_get(taskId, tTextSpeed) as u16)
+    );
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .set_optionsBattleSceneOff(task_get(taskId, tBattleSceneOff) as u16)
+    );
+    crate::gl!(
+        (crate::save_blocks::save2()).set_optionsBattleStyle(task_get(taskId, tBattleStyle) as u16)
+    );
+    crate::gl!((crate::save_blocks::save2()).set_optionsSound(task_get(taskId, tSound) as u16));
+    crate::gl!(
+        (crate::save_blocks::save2()).optionsButtonMode = task_get(taskId, tButtonMode) as u8
+    );
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .set_optionsWindowFrameType(task_get(taskId, tWindowFrameType) as u16)
+    );
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
     task_set_func(taskId, Some(Task_OptionMenuFadeOut));
 }
-pub(crate) unsafe fn Task_OptionMenuFadeOut(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_OptionMenuFadeOut(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyTask(taskId);
         FreeAllWindowBuffers();
         SetMainCallback2(crate::gl!(gMain.savedCallback));
     }
 }
-unsafe fn HighlightOptionMenuItem(index: u8) {
+fn HighlightOptionMenuItem(index: u8) {
     SetGpuReg(REG_OFFSET_WIN0H, 4320);
     SetGpuReg(
         REG_OFFSET_WIN0V,
         ((index as u16 * 16 + 40) << 8) | (index as u16 * 16 + 56),
     );
 }
-unsafe fn DrawOptionMenuChoice(mut text: *mut u8, x: u8, y: u8, style: u8) {
+fn DrawOptionMenuChoice(mut text: crate::global::Loan<'_, u8>, x: u8, y: u8, style: u8) {
     let mut dst: CArray<u8, 16> = zeroed();
     let mut i: u16 = 0;
     while *text != EOS && i < 15 {
@@ -557,7 +563,10 @@ unsafe fn DrawOptionMenuChoice(mut text: *mut u8, x: u8, y: u8, style: u8) {
     AddTextPrinterParameterized(
         WIN_OPTIONS,
         FONT_NORMAL,
-        dst.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(dst.as_mut_ptr())
+        },
         x,
         y + 1,
         TEXT_SKIP_DRAW,
@@ -583,60 +592,46 @@ fn TextSpeed_ProcessInput(mut selection: u8) -> u8 {
     }
     selection
 }
-unsafe fn TextSpeed_DrawChoices(selection: u8) {
+fn TextSpeed_DrawChoices(selection: u8) {
     let mut styles: CArray<u8, 3> = zeroed();
     styles[0] = 0;
     styles[1] = 0;
     styles[2] = 0;
     styles[selection] = 1;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_TextSpeedSlow).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_TextSpeedSlow),
         104,
         0,
         styles[0],
     );
     let widthSlow: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_TextSpeedSlow).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_TextSpeedSlow),
         0,
     );
     let mut widthMid: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_TextSpeedMid).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_TextSpeedMid),
         0,
     );
     let widthFast: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_TextSpeedFast).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_TextSpeedFast),
         0,
     );
     widthMid -= 94;
     let xMid: i32 = (widthSlow - widthMid - widthFast) / 2 + 104;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_TextSpeedMid).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_TextSpeedMid),
         xMid as u8,
         0,
         styles[1],
     );
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_TextSpeedFast).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_TextSpeedFast),
         GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_TextSpeedFast).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_TextSpeedFast),
             198,
         ) as u8,
         0,
@@ -650,28 +645,22 @@ fn BattleScene_ProcessInput(mut selection: u8) -> u8 {
     }
     selection
 }
-unsafe fn BattleScene_DrawChoices(selection: u8) {
+fn BattleScene_DrawChoices(selection: u8) {
     let mut styles: CArray<u8, 2> = zeroed();
     styles[0] = 0;
     styles[1] = 0;
     styles[selection] = 1;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_BattleSceneOn).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattleSceneOn),
         104,
         16,
         styles[0],
     );
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_BattleSceneOff).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattleSceneOff),
         GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_BattleSceneOff).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_BattleSceneOff),
             198,
         ) as u8,
         16,
@@ -685,35 +674,29 @@ fn BattleStyle_ProcessInput(mut selection: u8) -> u8 {
     }
     selection
 }
-unsafe fn BattleStyle_DrawChoices(selection: u8) {
+fn BattleStyle_DrawChoices(selection: u8) {
     let mut styles: CArray<u8, 2> = zeroed();
     styles[0] = 0;
     styles[1] = 0;
     styles[selection] = 1;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_BattleStyleShift).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattleStyleShift),
         104,
         32,
         styles[0],
     );
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_BattleStyleSet).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_BattleStyleSet),
         GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_BattleStyleSet).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_BattleStyleSet),
             198,
         ) as u8,
         32,
         styles[1],
     );
 }
-unsafe fn Sound_ProcessInput(mut selection: u8) -> u8 {
+fn Sound_ProcessInput(mut selection: u8) -> u8 {
     if crate::gl!(gMain.newKeys) as i32 & 48 != 0 {
         selection ^= 1;
         SetPokemonCryStereo(selection as u32);
@@ -721,35 +704,29 @@ unsafe fn Sound_ProcessInput(mut selection: u8) -> u8 {
     }
     selection
 }
-unsafe fn Sound_DrawChoices(selection: u8) {
+fn Sound_DrawChoices(selection: u8) {
     let mut styles: CArray<u8, 2> = zeroed();
     styles[0] = 0;
     styles[1] = 0;
     styles[selection] = 1;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_SoundMono).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SoundMono),
         104,
         48,
         styles[0],
     );
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_SoundStereo).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_SoundStereo),
         GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_SoundStereo).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_SoundStereo),
             198,
         ) as u8,
         48,
         styles[1],
     );
 }
-unsafe fn FrameType_ProcessInput(mut selection: u8) -> u8 {
+fn FrameType_ProcessInput(mut selection: u8) -> u8 {
     if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
         if selection < 19 {
             selection += 1;
@@ -758,15 +735,11 @@ unsafe fn FrameType_ProcessInput(mut selection: u8) -> u8 {
         }
         LoadBgTiles(
             1,
-            (*GetWindowFrameTilesPal(selection)).tiles as *mut c_void,
+            ((*GetWindowFrameTilesPal(selection)).tiles).rom().cast(),
             0x120,
             0x1A2,
         );
-        LoadPalette(
-            (*GetWindowFrameTilesPal(selection)).pal as *mut c_void,
-            112,
-            32,
-        );
+        LoadPalette(((*GetWindowFrameTilesPal(selection)).pal).cast(), 112, 32);
         sArrowPressed.set(TRUE);
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
@@ -777,29 +750,25 @@ unsafe fn FrameType_ProcessInput(mut selection: u8) -> u8 {
         }
         LoadBgTiles(
             1,
-            (*GetWindowFrameTilesPal(selection)).tiles as *mut c_void,
+            ((*GetWindowFrameTilesPal(selection)).tiles).rom().cast(),
             0x120,
             0x1A2,
         );
-        LoadPalette(
-            (*GetWindowFrameTilesPal(selection)).pal as *mut c_void,
-            112,
-            32,
-        );
+        LoadPalette(((*GetWindowFrameTilesPal(selection)).pal).cast(), 112, 32);
         sArrowPressed.set(TRUE);
     }
     selection
 }
-unsafe fn FrameType_DrawChoices(selection: u8) {
+fn FrameType_DrawChoices(selection: u8) {
     let mut text: CArray<u8, 16> = zeroed();
     let n: u8 = selection + 1;
     let mut i: u16 = 0;
-    while (*(&raw const crate::data::strings::gText_FrameTypeNumber).cast::<CArray<u8, 0>>())[i]
+    while (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::strings::gText_FrameTypeNumber))[i]
         != EOS
         && i <= 5
     {
         text[i] =
-            (*(&raw const crate::data::strings::gText_FrameTypeNumber).cast::<CArray<u8, 0>>())[i];
+            (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::strings::gText_FrameTypeNumber))[i];
         i += 1;
     }
     if n as i32 / 10 != 0 {
@@ -815,14 +784,12 @@ unsafe fn FrameType_DrawChoices(selection: u8) {
     }
     text[i] = EOS;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_FrameType).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_FrameType),
         104,
         80,
         0,
     );
-    DrawOptionMenuChoice(text.as_mut_ptr(), 128, 80, 1);
+    DrawOptionMenuChoice(crate::global::Loan::items(&mut text), 128, 80, 1);
 }
 fn ButtonMode_ProcessInput(mut selection: u8) -> u8 {
     if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
@@ -843,74 +810,58 @@ fn ButtonMode_ProcessInput(mut selection: u8) -> u8 {
     }
     selection
 }
-unsafe fn ButtonMode_DrawChoices(selection: u8) {
+fn ButtonMode_DrawChoices(selection: u8) {
     let mut styles: CArray<u8, 3> = zeroed();
     styles[0] = 0;
     styles[1] = 0;
     styles[2] = 0;
     styles[selection] = 1;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_ButtonTypeNormal).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_ButtonTypeNormal),
         104,
         64,
         styles[0],
     );
     let widthNormal: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_ButtonTypeNormal).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_ButtonTypeNormal),
         0,
     );
     let mut widthLR: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_ButtonTypeLR).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_ButtonTypeLR),
         0,
     );
     let widthLA: i32 = GetStringWidth(
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_ButtonTypeLEqualsA).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Rom::table(&crate::data::strings::gText_ButtonTypeLEqualsA),
         0,
     );
     widthLR -= 94;
     let xLR: i32 = (widthNormal - widthLR - widthLA) / 2 + 104;
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_ButtonTypeLR).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_ButtonTypeLR),
         xLR as u8,
         64,
         styles[1],
     );
     DrawOptionMenuChoice(
-        (*(&raw const crate::data::strings::gText_ButtonTypeLEqualsA).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_ButtonTypeLEqualsA),
         GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            (*(&raw const crate::data::strings::gText_ButtonTypeLEqualsA).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Rom::table(&crate::data::strings::gText_ButtonTypeLEqualsA),
             198,
         ) as u8,
         64,
         styles[2],
     );
 }
-unsafe fn DrawHeaderText() {
+fn DrawHeaderText() {
     FillWindowPixelBuffer(WIN_HEADER, 17);
     AddTextPrinterParameterized(
         WIN_HEADER,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_Option).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_Option),
         8,
         1,
         TEXT_SKIP_DRAW,
@@ -918,7 +869,7 @@ unsafe fn DrawHeaderText() {
     );
     CopyWindowToVram(WIN_HEADER, COPYWIN_FULL);
 }
-unsafe fn DrawOptionMenuTexts() {
+fn DrawOptionMenuTexts() {
     FillWindowPixelBuffer(WIN_OPTIONS, 17);
     for i in 0..MENUITEM_COUNT {
         AddTextPrinterParameterized(
@@ -933,7 +884,7 @@ unsafe fn DrawOptionMenuTexts() {
     }
     CopyWindowToVram(WIN_OPTIONS, COPYWIN_FULL);
 }
-unsafe fn DrawBgWindowFrames() {
+fn DrawBgWindowFrames() {
     FillBgTilemapBufferRect(1, TILE_TOP_CORNER_L, 1, 0, 1, 1, 7);
     FillBgTilemapBufferRect(1, TILE_TOP_EDGE, 2, 0, 27, 1, 7);
     FillBgTilemapBufferRect(1, TILE_TOP_CORNER_R, 28, 0, 1, 1, 7);

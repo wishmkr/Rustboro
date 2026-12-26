@@ -16,6 +16,9 @@ pub struct CryScreenWindow {
     pub yPos: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CryScreenWindow {}
+
 unsafe impl Sync for CryScreenWindow {}
 
 #[cfg(target_arch = "arm")]

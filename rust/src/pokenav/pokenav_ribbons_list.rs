@@ -18,10 +18,13 @@
 
 use crate::agb_main::gMain;
 use crate::bg::CopyToBgTilemapBuffer;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, HideBg, IsDma3ManagerBusyWithBgCopy, ShowBg,
 };
 use crate::box_mon::GetBoxMonData3;
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -51,40 +54,30 @@ use crate::string_util::{ConvertIntToDecimalStringN, StringCopy};
 use crate::string_util::{gStringVar1, gStringVar3};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
-}
 // Data tables (translate with cdata.py): sMonRibbonListLoopTaskFuncs sMonRibbonListFramePal sMonRibbonListFrameTiles sMonRibbonListFrameTilemap sMonRibbonListUi_Pal sMonRibbonListBgTemplates sRibbonsMonMenuLoopTaskFuncs sRibbonsMonListWindowTemplate sText_MaleSymbol sText_FemaleSymbol sText_NoGenderSymbol
 
 /// `struct Pokenav_RibbonsMonList`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pokenav_RibbonsMonList {
-    pub callback: Option<unsafe fn(*mut Pokenav_RibbonsMonList) -> u32>,
+    pub callback: Option<fn(crate::global::Ref<Pokenav_RibbonsMonList>) -> u32>,
     pub loopedTaskId: u32,
     pub winid: u16,
     pub boxId: i32,
     pub monId: i32,
     pub changeBgs: u32,
     pub saveMonList: u32,
-    pub monList: *mut PokenavMonList,
+    pub monList: crate::global::Link<PokenavMonList>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_RibbonsMonList {}
 
 unsafe impl Sync for Pokenav_RibbonsMonList {}
 
@@ -92,12 +85,15 @@ unsafe impl Sync for Pokenav_RibbonsMonList {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pokenav_RibbonsMonMenu {
-    pub callback: Option<unsafe fn() -> u32>,
+    pub callback: Option<fn() -> u32>,
     pub loopedTaskId: u32,
     pub winid: u16,
     pub fromSummary: u32,
     pub buff: CArray<u8, 2048>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokenav_RibbonsMonMenu {}
 
 unsafe impl Sync for Pokenav_RibbonsMonMenu {}
 
@@ -138,13 +134,13 @@ static sMonRibbonListFrameTilemap: Table<CArray<u32, 49>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListFrameTilemap).cast());
 static sMonRibbonListFrameTiles: Table<CArray<u32, 50>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListFrameTiles).cast());
-static sMonRibbonListLoopTaskFuncs: Table<CArray<Option<unsafe fn(i32) -> u32>, 3>> =
+static sMonRibbonListLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 3>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListLoopTaskFuncs).cast());
 static sMonRibbonListUi_Pal: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListUi_Pal).cast());
 static sRibbonsMonListWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::pokenav_ribbons_list::sRibbonsMonListWindowTemplate).cast());
-static sRibbonsMonMenuLoopTaskFuncs: Table<CArray<Option<unsafe fn(i32) -> u32>, 7>> =
+static sRibbonsMonMenuLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sRibbonsMonMenuLoopTaskFuncs).cast());
 static sText_FemaleSymbol: Table<CArray<u8, 12>> =
     Table((&raw const crate::data::pokenav_ribbons_list::sText_FemaleSymbol).cast());
@@ -155,35 +151,25 @@ static sText_NoGenderSymbol: Table<CArray<u8, 2>> =
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-pub unsafe fn PokenavCallback_Init_MonRibbonList() -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST, 32) as *mut Pokenav_RibbonsMonList;
+pub fn PokenavCallback_Init_MonRibbonList() -> u32 {
+    let mut list: crate::global::Loan<'_, Pokenav_RibbonsMonList> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST, 32).cast();
     if list.is_null() {
         return FALSE as u32;
     }
-    (*list).monList = AllocSubstruct(POKENAV_SUBSTRUCT_MON_LIST, 1708) as *mut PokenavMonList;
+    (*list).monList = AllocSubstruct(POKENAV_SUBSTRUCT_MON_LIST, 1708).cast();
     if (*list).monList.is_null() {
         return FALSE as u32;
     }
@@ -192,39 +178,47 @@ pub unsafe fn PokenavCallback_Init_MonRibbonList() -> u32 {
     (*list).changeBgs = 0;
     TRUE as u32
 }
-pub unsafe fn PokenavCallback_Init_RibbonsMonListFromSummary() -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST, 32) as *mut Pokenav_RibbonsMonList;
+pub fn PokenavCallback_Init_RibbonsMonListFromSummary() -> u32 {
+    let mut list: crate::global::Loan<'_, Pokenav_RibbonsMonList> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST, 32).cast();
     if list.is_null() {
         return FALSE as u32;
     }
-    (*list).monList = GetSubstructPtr(POKENAV_SUBSTRUCT_MON_LIST) as *mut PokenavMonList;
+    (*list).monList = GetSubstructPtr(POKENAV_SUBSTRUCT_MON_LIST).cast();
     (*list).callback = Some(HandleRibbonsMonListInput);
     (*list).changeBgs = 1;
     TRUE as u32
 }
-pub unsafe fn GetRibbonsMonListCallback() -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*list).callback.unwrap_unchecked()(list)
+pub fn GetRibbonsMonListCallback() -> u32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    crate::gl!(list.callback).unwrap_or_else(|| crate::c::missing())(list)
 }
-pub unsafe fn FreeRibbonsMonList() {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    if (*list).saveMonList == 0 {
+pub fn FreeRibbonsMonList() {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    if crate::gl!(list.saveMonList) == 0 {
         FreePokenavSubstruct(POKENAV_SUBSTRUCT_MON_LIST);
     }
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST);
 }
-pub(crate) unsafe fn HandleRibbonsMonListInput_WaitListInit(
-    list: *mut Pokenav_RibbonsMonList,
+pub(crate) fn HandleRibbonsMonListInput_WaitListInit(
+    list: &crate::global::Global<Pokenav_RibbonsMonList>,
 ) -> u32 {
-    if IsLoopedTaskActive((*list).loopedTaskId) == 0 {
-        (*list).callback = Some(HandleRibbonsMonListInput);
+    if IsLoopedTaskActive(crate::gl!(list.loopedTaskId)) == 0 {
+        crate::gl!(list.callback = Some(HandleRibbonsMonListInput));
     }
     0
 }
-pub(crate) unsafe fn HandleRibbonsMonListInput(list: *mut Pokenav_RibbonsMonList) -> u32 {
+pub(crate) fn HandleRibbonsMonListInput(
+    list: &crate::global::Global<Pokenav_RibbonsMonList>,
+) -> u32 {
     if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
         return RIBBONS_MON_LIST_FUNC_MOVE_UP;
     }
@@ -238,62 +232,87 @@ pub(crate) unsafe fn HandleRibbonsMonListInput(list: *mut Pokenav_RibbonsMonList
         return RIBBONS_MON_LIST_FUNC_PAGE_DOWN;
     }
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-        (*list).saveMonList = 0;
-        (*list).callback = Some(RibbonsMonMenu_ReturnToMainMenu);
+        crate::gl!(list.saveMonList = 0);
+        crate::gl!(list.callback = Some(RibbonsMonMenu_ReturnToMainMenu));
         return RIBBONS_MON_LIST_FUNC_EXIT;
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        (*(*list).monList).currIndex = PokenavList_GetSelectedIndex() as u16;
-        (*list).saveMonList = 1;
-        (*list).callback = Some(RibbonsMonMenu_ToSummaryScreen);
+        (*crate::gl!(list.monList)).currIndex = PokenavList_GetSelectedIndex() as u16;
+        crate::gl!(list.saveMonList = 1);
+        crate::gl!(list.callback = Some(RibbonsMonMenu_ToSummaryScreen));
         return RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY;
     }
     RIBBONS_MON_LIST_FUNC_NONE
 }
-pub(crate) unsafe fn RibbonsMonMenu_ReturnToMainMenu(list: *mut Pokenav_RibbonsMonList) -> u32 {
+pub(crate) fn RibbonsMonMenu_ReturnToMainMenu(
+    list: &crate::global::Global<Pokenav_RibbonsMonList>,
+) -> u32 {
     POKENAV_MAIN_MENU_CURSOR_ON_RIBBONS
 }
-pub(crate) unsafe fn RibbonsMonMenu_ToSummaryScreen(list: *mut Pokenav_RibbonsMonList) -> u32 {
+pub(crate) fn RibbonsMonMenu_ToSummaryScreen(
+    list: &crate::global::Global<Pokenav_RibbonsMonList>,
+) -> u32 {
     POKENAV_RIBBONS_SUMMARY_SCREEN
 }
-unsafe fn UpdateMonListBgs() -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*list).changeBgs
+fn UpdateMonListBgs() -> u32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    crate::gl!(list.changeBgs)
 }
-unsafe fn GetMonRibbonMonListData() -> *mut PokenavMonListItem {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*(*list).monList).monData.as_mut_ptr()
+fn GetMonRibbonMonListData() -> crate::global::Link<PokenavMonListItem> {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    unsafe {
+        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+        crate::global::Link::new((*crate::gl!(list.monList)).monData.as_mut_ptr())
+    }
 }
-unsafe fn GetRibbonsMonListCount() -> i32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*(*list).monList).listCount as i32
+fn GetRibbonsMonListCount() -> i32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    (*crate::gl!(list.monList)).listCount as i32
 }
-unsafe fn GetMonRibbonSelectedMonData() -> i32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
+fn GetMonRibbonSelectedMonData() -> i32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
     let idx: i32 = PokenavList_GetSelectedIndex() as i32;
-    (*(*list).monList).monData[idx].data as i32
+    (*crate::gl!(list.monList)).monData[idx].data as i32
 }
-unsafe fn GetRibbonListMenuCurrIndex() -> i32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*(*list).monList).currIndex as i32
+fn GetRibbonListMenuCurrIndex() -> i32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    (*crate::gl!(list.monList)).currIndex as i32
 }
-pub(crate) unsafe fn GetMonRibbonListLoopTaskFunc(state: i32) -> u32 {
-    sMonRibbonListLoopTaskFuncs[state].unwrap_unchecked()(state)
+pub(crate) fn GetMonRibbonListLoopTaskFunc(state: i32) -> u32 {
+    sMonRibbonListLoopTaskFuncs[state].unwrap_or_else(|| crate::c::missing())(state)
 }
-pub(crate) unsafe fn BuildPartyMonRibbonList(state: i32) -> u32 {
+pub(crate) fn BuildPartyMonRibbonList(state: i32) -> u32 {
     let mut item: PokenavMonListItem = zeroed();
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*(*list).monList).listCount = 0;
-    (*(*list).monList).currIndex = 0;
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    (*crate::gl!(list.monList)).listCount = 0;
+    (*crate::gl!(list.monList)).currIndex = 0;
     item.boxId = TOTAL_BOXES_COUNT;
     for i in 0..PARTY_SIZE {
-        let pokemon: *mut Pokemon = crate::gl!(&raw gPlayerParty[i]);
+        let pokemon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[i]);
         if GetMonData2(pokemon, MON_DATA_SANITY_HAS_SPECIES) == 0 {
             return LT_INC_AND_CONTINUE;
         }
@@ -304,24 +323,30 @@ pub(crate) unsafe fn BuildPartyMonRibbonList(state: i32) -> u32 {
             if ribbonCount != 0 {
                 item.monId = i as u8;
                 item.data = ribbonCount as u16;
-                InsertMonListItem(list, &raw mut item);
+                InsertMonListItem(list, crate::global::lend(&mut item));
             }
         }
     }
     LT_INC_AND_CONTINUE
 }
-pub(crate) unsafe fn InitBoxMonRibbonList(state: i32) -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    (*list).monId = 0;
-    (*list).boxId = 0;
+pub(crate) fn InitBoxMonRibbonList(state: i32) -> u32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    crate::gl!(list.monId = 0);
+    crate::gl!(list.boxId = 0);
     LT_INC_AND_CONTINUE
 }
-pub(crate) unsafe fn BuildBoxMonRibbonList(state: i32) -> u32 {
-    let list: *mut Pokenav_RibbonsMonList =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_LIST) as *mut Pokenav_RibbonsMonList;
-    let mut boxId: i32 = (*list).boxId;
-    let mut monId: i32 = (*list).monId;
+pub(crate) fn BuildBoxMonRibbonList(state: i32) -> u32 {
+    let list: &crate::global::Global<Pokenav_RibbonsMonList> =
+        crate::global::Link::<Pokenav_RibbonsMonList>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
+        )
+        .r();
+    let mut boxId: i32 = crate::gl!(list.boxId);
+    let mut monId: i32 = crate::gl!(list.monId);
     let mut boxCount: i32 = 0;
     let mut item: PokenavMonListItem = zeroed();
     while boxId < TOTAL_BOXES_COUNT as i32 {
@@ -333,51 +358,51 @@ pub(crate) unsafe fn BuildBoxMonRibbonList(state: i32) -> u32 {
                     item.boxId = boxId as u8;
                     item.monId = monId as u8;
                     item.data = ribbonCount as u16;
-                    InsertMonListItem(list, &raw mut item);
+                    InsertMonListItem(list, crate::global::lend(&mut item));
                 }
             }
             boxCount += 1;
             monId += 1;
             if boxCount > TOTAL_BOXES_COUNT as i32 {
-                (*list).boxId = boxId;
-                (*list).monId = monId;
+                crate::gl!(list.boxId = boxId);
+                crate::gl!(list.monId = monId);
                 return LT_CONTINUE;
             }
         }
         monId = 0;
         boxId += 1;
     }
-    (*list).changeBgs = 1;
+    crate::gl!(list.changeBgs = 1);
     LT_FINISH
 }
-pub(crate) unsafe fn InsertMonListItem(
-    list: *mut Pokenav_RibbonsMonList,
-    item: *mut PokenavMonListItem,
+pub(crate) fn InsertMonListItem(
+    list: &crate::global::Global<Pokenav_RibbonsMonList>,
+    item: &crate::global::Global<PokenavMonListItem>,
 ) {
     let mut left: u32 = 0;
-    let mut right: u32 = (*(*list).monList).listCount as u32;
+    let mut right: u32 = (*crate::gl!(list.monList)).listCount as u32;
     let mut insertionIdx: u32 = left + (right - left) / 2;
     while right != insertionIdx {
-        if (*item).data > (*(*list).monList).monData[insertionIdx].data {
+        if crate::gl!(item.data) > (*crate::gl!(list.monList)).monData[insertionIdx].data {
             right = insertionIdx;
         } else {
             left = insertionIdx + 1;
         }
         insertionIdx = left + (right - left) / 2;
     }
-    right = (*(*list).monList).listCount as u32;
+    right = (*crate::gl!(list.monList)).listCount as u32;
     while right > insertionIdx {
-        (*(*list).monList).monData[right] = (*(*list).monList).monData[right - 1];
+        (*crate::gl!(list.monList)).monData[right] = (*crate::gl!(list.monList)).monData[right - 1];
         right -= 1;
     }
-    (*(*list).monList).monData[insertionIdx] = *item;
-    (*(*list).monList).listCount += 1;
+    (*crate::gl!(list.monList)).monData[insertionIdx] = item.get();
+    (*crate::gl!(list.monList)).listCount += 1;
 }
-unsafe fn PlayerHasRibbonsMon() -> u32 {
+fn PlayerHasRibbonsMon() -> u32 {
     let mut i: i32 = 0;
     while i < PARTY_SIZE {
         'l1: {
-            let mon: *mut Pokemon = crate::gl!(&raw gPlayerParty[i]);
+            let mon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[i]);
             if GetMonData2(mon, MON_DATA_SANITY_HAS_SPECIES) == 0 {
                 break 'l1;
             }
@@ -404,9 +429,9 @@ unsafe fn PlayerHasRibbonsMon() -> u32 {
     }
     FALSE as u32
 }
-pub unsafe fn OpenRibbonsMonList() -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU, 2064) as *mut Pokenav_RibbonsMonMenu;
+pub fn OpenRibbonsMonList() -> u32 {
+    let mut menu: crate::global::Loan<'_, Pokenav_RibbonsMonMenu> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU, 2064).cast();
     if menu.is_null() {
         return FALSE as u32;
     }
@@ -415,9 +440,9 @@ pub unsafe fn OpenRibbonsMonList() -> u32 {
     (*menu).fromSummary = FALSE as u32;
     TRUE as u32
 }
-pub unsafe fn OpenRibbonsMonListFromRibbonsSummary() -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU, 2064) as *mut Pokenav_RibbonsMonMenu;
+pub fn OpenRibbonsMonListFromRibbonsSummary() -> u32 {
+    let mut menu: crate::global::Loan<'_, Pokenav_RibbonsMonMenu> =
+        AllocSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU, 2064).cast();
     if menu.is_null() {
         return FALSE as u32;
     }
@@ -426,50 +451,71 @@ pub unsafe fn OpenRibbonsMonListFromRibbonsSummary() -> u32 {
     (*menu).fromSummary = TRUE as u32;
     TRUE as u32
 }
-pub unsafe fn CreateRibbonsMonListLoopedTask(idx: i32) {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
-    (*menu).loopedTaskId = CreateLoopedTask(sRibbonsMonMenuLoopTaskFuncs[idx], 1);
-    (*menu).callback = Some(GetRibbonsMonCurrentLoopedTaskActive);
+pub fn CreateRibbonsMonListLoopedTask(idx: i32) {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
+    crate::gl!(menu.loopedTaskId = CreateLoopedTask(sRibbonsMonMenuLoopTaskFuncs[idx], 1));
+    crate::gl!(menu.callback = Some(GetRibbonsMonCurrentLoopedTaskActive));
 }
-pub unsafe fn IsRibbonsMonListLoopedTaskActive() -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
-    (*menu).callback.unwrap_unchecked()()
+pub fn IsRibbonsMonListLoopedTaskActive() -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
+    crate::gl!(menu.callback).unwrap_or_else(|| crate::c::missing())()
 }
-pub unsafe fn GetRibbonsMonCurrentLoopedTaskActive() -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
-    IsLoopedTaskActive((*menu).loopedTaskId)
+pub fn GetRibbonsMonCurrentLoopedTaskActive() -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
+    IsLoopedTaskActive(crate::gl!(menu.loopedTaskId))
 }
-pub unsafe fn FreeRibbonsMonMenu() {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub fn FreeRibbonsMonMenu() {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     DestroyPokenavList();
-    RemoveWindow((*menu).winid as u8);
+    RemoveWindow(crate::gl!(menu.winid) as u8);
     FreePokenavSubstruct(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU);
 }
-pub(crate) unsafe fn LoopedTask_OpenRibbonsMonList(state: i32) -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub(crate) fn LoopedTask_OpenRibbonsMonList(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     match state {
         0 => {
-            InitBgTemplates(sMonRibbonListBgTemplates.as_ptr().cast_mut(), 2);
+            InitBgTemplates(crate::global::Link::first(&sMonRibbonListBgTemplates), 2);
             DecompressAndCopyTileDataToVram(
                 1,
-                sMonRibbonListFrameTiles.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonRibbonListFrameTiles)
+                    .link()
+                    .cast(),
                 0,
                 0,
                 0,
             );
-            SetBgTilemapBuffer(1, (*menu).buff.as_mut_ptr() as *mut c_void);
+            SetBgTilemapBuffer(1, crate::global::Loan::to(crate::gl!(&menu.buff[0])).cast());
             CopyToBgTilemapBuffer(
                 1,
-                sMonRibbonListFrameTilemap.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sMonRibbonListFrameTilemap).cast(),
                 0,
                 0,
             );
-            CopyPaletteIntoBufferUnfaded(sMonRibbonListFramePal.as_ptr().cast_mut(), 16, 32);
+            CopyPaletteIntoBufferUnfaded(
+                crate::global::Link::first(&sMonRibbonListFramePal),
+                16,
+                32,
+            );
             CopyBgTilemapBufferToVram(1);
             return LT_INC_AND_PAUSE;
         }
@@ -489,7 +535,7 @@ pub(crate) unsafe fn LoopedTask_OpenRibbonsMonList(state: i32) -> u32 {
             if FreeTempTileDataBuffersIfPossible() != 0 {
                 return LT_PAUSE;
             }
-            CopyPaletteIntoBufferUnfaded(sMonRibbonListUi_Pal.as_ptr().cast_mut(), 32, 32);
+            CopyPaletteIntoBufferUnfaded(crate::global::Link::first(&sMonRibbonListUi_Pal), 32, 32);
             CreateRibbonMonsList();
             return LT_INC_AND_PAUSE;
         }
@@ -508,7 +554,7 @@ pub(crate) unsafe fn LoopedTask_OpenRibbonsMonList(state: i32) -> u32 {
             HideBg(3);
             PrintHelpBarText(HELPBAR_RIBBONS_MON_LIST as u32);
             PokenavFadeScreen(POKENAV_FADE_FROM_BLACK);
-            if (*menu).fromSummary == 0 {
+            if crate::gl!(menu.fromSummary) == 0 {
                 LoadLeftHeaderGfxForIndex(POKENAV_GFX_RIBBONS_MENU);
                 ShowLeftHeaderGfx(POKENAV_GFX_RIBBONS_MENU, TRUE as u32, FALSE as u32);
             }
@@ -526,9 +572,12 @@ pub(crate) unsafe fn LoopedTask_OpenRibbonsMonList(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListMoveCursorUp(state: i32) -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub(crate) fn LoopedTask_RibbonsListMoveCursorUp(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     'l1: {
         let sw1: i32 = state;
         let mut fall = false;
@@ -567,9 +616,12 @@ pub(crate) unsafe fn LoopedTask_RibbonsListMoveCursorUp(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListMoveCursorDown(state: i32) -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub(crate) fn LoopedTask_RibbonsListMoveCursorDown(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     'l1: {
         let sw1: i32 = state;
         let mut fall = false;
@@ -608,9 +660,12 @@ pub(crate) unsafe fn LoopedTask_RibbonsListMoveCursorDown(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListMovePageUp(state: i32) -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub(crate) fn LoopedTask_RibbonsListMovePageUp(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     'l1: {
         let sw1: i32 = state;
         let mut fall = false;
@@ -649,9 +704,12 @@ pub(crate) unsafe fn LoopedTask_RibbonsListMovePageUp(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListMovePageDown(state: i32) -> u32 {
-    let menu: *mut Pokenav_RibbonsMonMenu =
-        GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_MON_MENU) as *mut Pokenav_RibbonsMonMenu;
+pub(crate) fn LoopedTask_RibbonsListMovePageDown(state: i32) -> u32 {
+    let menu: &crate::global::Global<Pokenav_RibbonsMonMenu> =
+        crate::global::Link::<Pokenav_RibbonsMonMenu>::substruct(
+            POKENAV_SUBSTRUCT_RIBBONS_MON_MENU,
+        )
+        .r();
     'l1: {
         let sw1: i32 = state;
         let mut fall = false;
@@ -690,7 +748,7 @@ pub(crate) unsafe fn LoopedTask_RibbonsListMovePageDown(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListReturnToMainMenu(state: i32) -> u32 {
+pub(crate) fn LoopedTask_RibbonsListReturnToMainMenu(state: i32) -> u32 {
     match state {
         0 => {
             PlaySE(SE_SELECT);
@@ -711,7 +769,7 @@ pub(crate) unsafe fn LoopedTask_RibbonsListReturnToMainMenu(state: i32) -> u32 {
     }
     LT_FINISH
 }
-pub(crate) unsafe fn LoopedTask_RibbonsListOpenSummary(state: i32) -> u32 {
+pub(crate) fn LoopedTask_RibbonsListOpenSummary(state: i32) -> u32 {
     match state {
         0 => {
             PlaySE(SE_SELECT);
@@ -725,23 +783,23 @@ pub(crate) unsafe fn LoopedTask_RibbonsListOpenSummary(state: i32) -> u32 {
     }
     LT_FINISH
 }
-unsafe fn AddRibbonsMonListWindow(menu: *mut Pokenav_RibbonsMonMenu) {
-    (*menu).winid = AddWindow((&raw const *sRibbonsMonListWindowTemplate).cast_mut());
-    PutWindowTilemap((*menu).winid as u8);
+fn AddRibbonsMonListWindow(menu: &crate::global::Global<Pokenav_RibbonsMonMenu>) {
+    crate::gl!(menu.winid = AddWindow(&*sRibbonsMonListWindowTemplate));
+    PutWindowTilemap(crate::gl!(menu.winid) as u8);
     let listCount: i32 = GetRibbonsMonListCount();
-    DrawListIndexNumber((*menu).winid as i32, 0, listCount);
-    CopyWindowToVram((*menu).winid as u8, COPYWIN_MAP);
+    DrawListIndexNumber(crate::gl!(menu.winid) as i32, 0, listCount);
+    CopyWindowToVram(crate::gl!(menu.winid) as u8, COPYWIN_MAP);
     UpdateIndexNumberDisplay(menu);
 }
-unsafe fn UpdateIndexNumberDisplay(menu: *mut Pokenav_RibbonsMonMenu) {
+fn UpdateIndexNumberDisplay(menu: &crate::global::Global<Pokenav_RibbonsMonMenu>) {
     let listIndex: i32 = PokenavList_GetSelectedIndex() as i32;
     let listCount: i32 = GetRibbonsMonListCount();
-    DrawListIndexNumber((*menu).winid as i32, listIndex + 1, listCount);
-    CopyWindowToVram((*menu).winid as u8, COPYWIN_GFX);
+    DrawListIndexNumber(crate::gl!(menu.winid) as i32, listIndex + 1, listCount);
+    CopyWindowToVram(crate::gl!(menu.winid) as u8, COPYWIN_GFX);
 }
-unsafe fn DrawListIndexNumber(windowId: i32, index: i32, max: i32) {
+fn DrawListIndexNumber(windowId: i32, index: i32, max: i32) {
     let mut strbuf: CArray<u8, 16> = zeroed();
-    let mut ptr: *mut u8 = strbuf.as_mut_ptr();
+    let mut ptr: crate::global::Loan<'_, u8> = crate::global::Loan::items(&mut strbuf);
     ptr = ConvertIntToDecimalStringN(ptr, index, STR_CONV_MODE_RIGHT_ALIGN, 3);
     *({
         let t1 = ptr;
@@ -749,20 +807,27 @@ unsafe fn DrawListIndexNumber(windowId: i32, index: i32, max: i32) {
         t1
     }) = CHAR_SLASH;
     ConvertIntToDecimalStringN(ptr, max, STR_CONV_MODE_RIGHT_ALIGN, 3);
-    let x: u32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, strbuf.as_mut_ptr(), 56) as u32;
+    let x: u32 = GetStringCenterAlignXOffset(
+        FONT_NORMAL as i32,
+        crate::global::Loan::items(&mut strbuf).rom(),
+        56,
+    ) as u32;
     AddTextPrinterParameterized(
         windowId as u8,
         FONT_NORMAL,
-        strbuf.as_mut_ptr(),
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(strbuf.as_mut_ptr())
+        },
         x as u8,
         1,
         TEXT_SKIP_DRAW,
         None,
     );
 }
-unsafe fn CreateRibbonMonsList() {
+fn CreateRibbonMonsList() {
     let mut template: PokenavListTemplate = zeroed();
-    template.list = GetMonRibbonMonListData() as *mut PokenavListItem;
+    template.list = GetMonRibbonMonListData().cast();
     template.count = GetRibbonsMonListCount() as u16;
     template.itemSize = 4;
     template.startIndex = GetRibbonListMenuCurrIndex() as u16;
@@ -775,49 +840,67 @@ unsafe fn CreateRibbonMonsList() {
     template.bufferItemFunc = Some(BufferRibbonMonInfoText);
     template.iconDrawFunc = None;
     CreatePokenavList(
-        (&raw const sMonRibbonListBgTemplates[1]).cast_mut(),
-        &raw mut template,
+        crate::global::Rom::of(&sMonRibbonListBgTemplates[1])
+            .link()
+            .r(),
+        crate::global::lend(&mut template),
         0,
     );
 }
-pub(crate) unsafe fn BufferRibbonMonInfoText(listItem: *mut PokenavListItem, mut dest: *mut u8) {
+pub(crate) fn BufferRibbonMonInfoText(
+    listItem: &crate::global::Global<PokenavListItem>,
+    mut dest: crate::global::Loan<'_, u8>,
+) {
     let mut gender: u8 = 0;
     let mut level: u8 = 0;
-    let mut genderStr: *mut u8 = null_mut();
-    let item: *mut PokenavMonListItem = listItem as *mut PokenavMonListItem;
-    if (*item).boxId == TOTAL_BOXES_COUNT {
-        let mon: *mut Pokemon = {
-            let gl_i0 = (*item).monId;
-            crate::gl!(&raw gPlayerParty[gl_i0])
+    let mut genderStr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let item: &crate::global::Global<PokenavMonListItem> =
+        crate::global::cell(listItem.as_ptr().cast::<PokenavMonListItem>());
+    if crate::gl!(item.boxId) == TOTAL_BOXES_COUNT {
+        let mon: &crate::global::Global<Pokemon> = {
+            let gl_i0 = crate::gl!(item.monId);
+            crate::gl!(&gPlayerParty[gl_i0])
         };
         gender = GetMonGender(mon);
         level = GetLevelFromMonExp(mon);
-        GetMonData3(mon, MON_DATA_NICKNAME, (*gStringVar3.as_ptr()).as_mut_ptr());
+        GetMonData3(
+            mon,
+            MON_DATA_NICKNAME,
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+        );
     } else {
-        let mon: *mut BoxPokemon = GetBoxedMonPtr((*item).boxId, (*item).monId);
+        let mon: &crate::global::Global<BoxPokemon> =
+            (GetBoxedMonPtr(crate::gl!(item.boxId), crate::gl!(item.monId))).r();
         gender = GetBoxMonGender(mon);
         level = GetLevelFromBoxMonExp(mon);
-        GetBoxMonData3(mon, MON_DATA_NICKNAME, (*gStringVar3.as_ptr()).as_mut_ptr());
+        GetBoxMonData3(
+            mon,
+            MON_DATA_NICKNAME,
+            crate::global::Loan::to(crate::gl!(&gStringVar3[0])),
+        );
     }
-    StringGet_Nickname((*gStringVar3.as_ptr()).as_mut_ptr());
+    StringGet_Nickname(crate::global::Loan::to(crate::gl!(&gStringVar3[0])));
     dest = GetStringClearToWidth(
         dest,
         FONT_NORMAL as i32,
-        (*gStringVar3.as_ptr()).as_mut_ptr(),
+        crate::global::View::of_cell(crate::gl!(&gStringVar3[0])),
         60,
     );
     match gender {
         MON_MALE => {
-            genderStr = sText_MaleSymbol.as_ptr().cast_mut();
+            genderStr = crate::global::Link::first(&sText_MaleSymbol);
         }
         MON_FEMALE => {
-            genderStr = sText_FemaleSymbol.as_ptr().cast_mut();
+            genderStr = crate::global::Link::first(&sText_FemaleSymbol);
         }
         _ => {
-            genderStr = sText_NoGenderSymbol.as_ptr().cast_mut();
+            genderStr = crate::global::Link::first(&sText_NoGenderSymbol);
         }
     }
-    let mut s: *mut u8 = StringCopy(gStringVar1.as_mut_ptr(), genderStr);
+    let mut s: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        genderStr.rom(),
+    );
     *({
         let t1 = s;
         s = s.at(1);
@@ -834,6 +917,16 @@ pub(crate) unsafe fn BufferRibbonMonInfoText(listItem: *mut PokenavListItem, mut
         t3
     }) = CHAR_LV_2;
     ConvertIntToDecimalStringN(s, level as i32, STR_CONV_MODE_LEFT_ALIGN, 3);
-    dest = GetStringClearToWidth(dest, FONT_NORMAL as i32, gStringVar1.as_mut_ptr(), 54);
-    ConvertIntToDecimalStringN(dest, (*item).data as i32, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    dest = GetStringClearToWidth(
+        dest,
+        FONT_NORMAL as i32,
+        crate::global::View::of_cell(crate::gl!(&gStringVar1[0])),
+        54,
+    );
+    ConvertIntToDecimalStringN(
+        dest,
+        crate::gl!(item.data) as i32,
+        STR_CONV_MODE_RIGHT_ALIGN,
+        2,
+    );
 }

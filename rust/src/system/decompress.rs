@@ -20,22 +20,21 @@ pub static gDecompressionBuffer: crate::global::Global<Align4<[u8; 0x4000]>> =
 
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-unsafe fn LZ77UnCompWram(a0: *const u32, a1: *mut core::ffi::c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompWram(a0: crate::global::View<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    // SAFETY: what a `Rom` and a `Link` promise; the data says how long it is.
+    crate::c::LZ77UnCompWram(a0.cast(), a1.cast());
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-unsafe fn LZ77UnCompVram(a0: *const u32, a1: *mut core::ffi::c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
+fn LZ77UnCompVram(a0: crate::global::View<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    {
+        crate::c::LZ77UnCompVram(a0.cast(), a1.cast());
     }
 }
 /// `DrawSpindaSpots` with this module's view of its types.
 #[inline]
-unsafe fn DrawSpindaSpots(a0: u16, a1: u32, a2: *mut u8, a3: u8) {
-    unsafe {
+fn DrawSpindaSpots(a0: u16, a1: u32, a2: crate::global::Loan<'_, u8>, a3: u8) {
+    {
         crate::pokemon::DrawSpindaSpots(a0, a1, a2 as _, a3);
     }
 }
@@ -43,140 +42,226 @@ unsafe fn DrawSpindaSpots(a0: u16, a1: u32, a2: *mut u8, a3: u8) {
 /// `struct SpriteSheet { const void *data; u16 size; u16 tag; }`
 #[repr(C, align(4))]
 struct SpriteSheet {
-    data: *const u8,
+    data: crate::global::Rom<u8>,
     size: u16,
     tag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpriteSheet {}
+
 /// `struct SpritePalette { const u16 *data; u16 tag; }`
 #[repr(C, align(4))]
 struct SpritePalette {
-    data: *const u8,
+    data: crate::global::Rom<u8>,
     tag: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpritePalette {}
+
 #[inline]
-fn buffer() -> *mut u8 {
-    (crate::gl!(&raw gDecompressionBuffer)).cast()
+fn buffer() -> crate::global::Link<u8> {
+    // SAFETY: a global.
+    crate::global::Loan::to(crate::gl!(&gDecompressionBuffer)).cast()
 }
 
 #[inline]
-unsafe fn table_entry(
-    table: *const CompressedSpriteSheet,
+fn table_entry(
+    table: crate::global::Rom<CompressedSpriteSheet>,
     index: usize,
-) -> *const CompressedSpriteSheet {
+) -> crate::global::Rom<CompressedSpriteSheet> {
     table.cast::<u8>().wrapping_add(index * SHEET_SIZE).cast()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LZDecompressWram(src: *const u32, dest: *mut u8) {
-    unsafe { LZ77UnCompWram(src, dest.cast()) };
+pub fn LZDecompressWram(src: crate::global::View<'_, u32>, dest: crate::global::Loan<'_, u8>) {
+    {
+        LZ77UnCompWram(src, dest.cast())
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LZDecompressVram(src: *const u32, dest: *mut u8) {
-    unsafe { LZ77UnCompVram(src, dest.cast()) };
+pub fn LZDecompressVram(src: crate::global::View<'_, u32>, dest: crate::global::Loan<'_, u8>) {
+    {
+        LZ77UnCompVram(src, dest.cast())
+    };
 }
 
-unsafe fn load_sheet(src: *const CompressedSpriteSheet, into: *mut u8) -> u16 {
-    unsafe { LZ77UnCompWram((*src).data, into.cast()) };
+fn load_sheet(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    into: crate::global::Link<u8>,
+) -> u16 {
+    {
+        LZ77UnCompWram(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((*src).data)
+            },
+            into.cast(),
+        )
+    };
     let sheet = SpriteSheet {
-        data: into,
-        size: unsafe { (*src).size },
-        tag: unsafe { (*src).tag },
+        data: into.rom(),
+        size: { (*src).size },
+        tag: { (*src).tag },
     };
-    unsafe { LoadSpriteSheet((&raw const sheet).cast()) }
+    {
+        LoadSpriteSheet({
+            /* SAFETY: a local, which `unsafe` doesn't keep. */
+            {
+                /* SAFETY: a local, used only in this function. */
+                {
+                    /* SAFETY: a local, which `unsafe` doesn't keep. */
+                    {
+                        /* SAFETY: a local, used only in this function. */
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            crate::global::Rom::new((&raw const sheet).cast())
+                        }
+                    }
+                }
+            }
+        })
+    }
 }
 
-unsafe fn load_palette(src: *const CompressedSpritePalette, into: *mut u8) {
-    unsafe { LZ77UnCompWram((*src).data, into.cast()) };
+fn load_palette(
+    src: crate::global::View<'_, CompressedSpritePalette>,
+    into: crate::global::Link<u8>,
+) {
+    {
+        LZ77UnCompWram(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((*src).data)
+            },
+            into.cast(),
+        )
+    };
     let palette = SpritePalette {
-        data: into,
-        tag: unsafe { (*src).tag },
+        data: into.rom(),
+        tag: { (*src).tag },
     };
-    unsafe { LoadSpritePalette((&raw const palette).cast()) };
+    {
+        LoadSpritePalette({
+            /* SAFETY: a local, which `LoadSpritePalette` doesn't keep. */
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((&raw const palette).cast())
+            }
+        })
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpriteSheet(src: *const CompressedSpriteSheet) -> u16 {
-    unsafe { load_sheet(src, buffer()) }
+pub fn LoadCompressedSpriteSheet(src: crate::global::View<'_, CompressedSpriteSheet>) -> u16 {
+    load_sheet(src, buffer())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpriteSheetOverrideBuffer(
-    src: *const CompressedSpriteSheet,
-    into: *mut u8,
+pub fn LoadCompressedSpriteSheetOverrideBuffer(
+    src: crate::global::Rom<CompressedSpriteSheet>,
+    into: crate::global::Link<u8>,
 ) {
-    unsafe { load_sheet(src, into) };
+    {
+        load_sheet(src, into)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpritePalette(src: *const CompressedSpritePalette) {
-    unsafe { load_palette(src, buffer()) };
+pub fn LoadCompressedSpritePalette(src: crate::global::View<'_, CompressedSpritePalette>) {
+    {
+        load_palette(src, buffer())
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpritePaletteOverrideBuffer(
-    src: *const CompressedSpritePalette,
-    into: *mut u8,
+pub fn LoadCompressedSpritePaletteOverrideBuffer(
+    src: crate::global::Rom<CompressedSpritePalette>,
+    into: crate::global::Link<u8>,
 ) {
-    unsafe { load_palette(src, into) };
+    {
+        load_palette(src, into)
+    };
 }
 
-unsafe fn decompress_pic(src: *const CompressedSpriteSheet, into: *mut u8, species: i32) {
+fn decompress_pic(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    into: crate::global::Loan<'_, u8>,
+    species: i32,
+) {
     let src = if species > NUM_SPECIES {
-        &raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CompressedSpriteSheet>())
+        &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            &crate::data::data_tables::gMonFrontPicTable,
+        ))
     } else {
-        src
+        src.as_ptr()
     };
-    unsafe { LZ77UnCompWram((*src).data, into.cast()) };
+    {
+        LZ77UnCompWram(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((*src).data)
+            },
+            into.cast(),
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DecompressPicFromTable(
-    src: *const CompressedSpriteSheet,
-    into: *mut u8,
+pub fn DecompressPicFromTable(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    into: crate::global::Loan<'_, u8>,
     species: i32,
 ) {
-    unsafe { decompress_pic(src, into, species) };
-    unsafe { duplicate_deoxys_tiles(into, species) };
+    {
+        decompress_pic(src, into, species)
+    };
+    {
+        duplicate_deoxys_tiles(into, species)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DecompressPicFromTable_2(
-    src: *const CompressedSpriteSheet,
-    into: *mut u8,
+pub fn DecompressPicFromTable_2(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    into: crate::global::Loan<'_, u8>,
     species: i32,
 ) {
-    unsafe { DecompressPicFromTable(src, into, species) };
+    {
+        DecompressPicFromTable(src, into, species)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DecompressPicFromTable_DontHandleDeoxys(
-    src: *const CompressedSpriteSheet,
-    into: *mut u8,
+pub fn DecompressPicFromTable_DontHandleDeoxys(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    into: crate::global::Loan<'_, u8>,
     species: i32,
 ) {
-    unsafe { decompress_pic(src, into, species) };
+    {
+        decompress_pic(src, into, species)
+    };
 }
 
-unsafe fn is_front_pic(src: *const CompressedSpriteSheet, species: i32) -> u8 {
-    let front = unsafe {
+fn is_front_pic(src: crate::global::View<'_, CompressedSpriteSheet>, species: i32) -> u8 {
+    let front = {
         table_entry(
-            &raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-                .cast::<CompressedSpriteSheet>()),
+            crate::global::Rom::of(crate::c::view::<CompressedSpriteSheet, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            )),
             species as usize,
         )
     };
-    u8::from(core::ptr::eq(src, front))
+    u8::from(core::ptr::eq(src.as_ptr(), front.as_ptr()))
 }
 
 /// Decompresses a species' picture, handling Unown's letter forms and the
 /// "?" picture for out-of-range species.
-unsafe fn load_special_pic(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+fn load_special_pic(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
     is_front_pic: u8,
@@ -194,87 +279,122 @@ unsafe fn load_special_pic(
             (letter as u16).wrapping_add(SPECIES_UNOWN_B - 1)
         };
         let table = if is_front_pic == 0 {
-            &raw const (*(&raw const crate::data::data_tables::gMonBackPicTable)
-                .cast::<CompressedSpriteSheet>())
+            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+                &crate::data::data_tables::gMonBackPicTable,
+            ))
         } else {
-            &raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-                .cast::<CompressedSpriteSheet>())
+            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            ))
         };
-        unsafe { table_entry(table, usize::from(index)) }
+        table_entry(
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    crate::global::Rom::new(table)
+                }
+            },
+            usize::from(index),
+        )
     } else if species > NUM_SPECIES {
-        &raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CompressedSpriteSheet>())
+        crate::global::Rom::of(crate::c::view::<CompressedSpriteSheet, _>(
+            &crate::data::data_tables::gMonFrontPicTable,
+        ))
     } else {
         src
     };
-    unsafe { LZ77UnCompWram((*src).data, dest.cast()) };
+    {
+        LZ77UnCompWram(
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new((*src).data)
+            },
+            dest.cast(),
+        )
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpecialPokePic(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn LoadSpecialPokePic(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
     is_front_pic: u8,
 ) {
-    unsafe { load_special_pic(src, dest, species, personality, is_front_pic) };
-    unsafe { duplicate_deoxys_tiles(dest, species) };
-    unsafe { DrawSpindaSpots(species as u16, personality, dest, is_front_pic) };
+    {
+        load_special_pic(src, dest, species, personality, is_front_pic)
+    };
+    {
+        duplicate_deoxys_tiles(dest, species)
+    };
+    {
+        DrawSpindaSpots(species as u16, personality, dest, is_front_pic)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpecialPokePic_2(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn LoadSpecialPokePic_2(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
     is_front_pic: u8,
 ) {
-    unsafe { LoadSpecialPokePic(src, dest, species, personality, is_front_pic) };
+    {
+        LoadSpecialPokePic(src, dest, species, personality, is_front_pic)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadSpecialPokePic_DontHandleDeoxys(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn LoadSpecialPokePic_DontHandleDeoxys(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
     is_front_pic: u8,
 ) {
-    unsafe { load_special_pic(src, dest, species, personality, is_front_pic) };
-    unsafe { DrawSpindaSpots(species as u16, personality, dest, is_front_pic) };
+    {
+        load_special_pic(src, dest, species, personality, is_front_pic)
+    };
+    {
+        DrawSpindaSpots(species as u16, personality, dest, is_front_pic)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn HandleLoadSpecialPokePic(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn HandleLoadSpecialPokePic(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
 ) {
     // The _2 variant is what the original calls here.
-    unsafe { LoadSpecialPokePic_2(src, dest, species, personality, is_front_pic(src, species)) };
+    {
+        LoadSpecialPokePic_2(src, dest, species, personality, is_front_pic(src, species))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn HandleLoadSpecialPokePic_2(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn HandleLoadSpecialPokePic_2(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
 ) {
-    unsafe { LoadSpecialPokePic_2(src, dest, species, personality, is_front_pic(src, species)) };
+    {
+        LoadSpecialPokePic_2(src, dest, species, personality, is_front_pic(src, species))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn HandleLoadSpecialPokePic_DontHandleDeoxys(
-    src: *const CompressedSpriteSheet,
-    dest: *mut u8,
+pub fn HandleLoadSpecialPokePic_DontHandleDeoxys(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+    dest: crate::global::Loan<'_, u8>,
     species: i32,
     personality: u32,
 ) {
-    unsafe {
+    {
         LoadSpecialPokePic_DontHandleDeoxys(
             src,
             dest,
@@ -286,48 +406,82 @@ pub unsafe fn HandleLoadSpecialPokePic_DontHandleDeoxys(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Unused_LZDecompressWramIndirect(src: *const *const u32, dest: *mut u8) {
-    unsafe { LZ77UnCompWram(src.read(), dest.cast()) };
+pub unsafe fn Unused_LZDecompressWramIndirect(
+    src: *const *const u32,
+    dest: crate::global::Loan<'_, u8>,
+) {
+    unsafe { LZ77UnCompWram(crate::global::Rom::new(src.read()), dest.cast()) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetDecompressedDataSize(ptr: *const u32) -> u32 {
+pub fn GetDecompressedDataSize(ptr: crate::global::View<'_, u32>) -> u32 {
     let bytes = ptr.cast::<u8>();
-    unsafe {
-        (u32::from(bytes.add(3).read()) << 16)
-            | (u32::from(bytes.add(2).read()) << 8)
-            | u32::from(bytes.add(1).read())
+    {
+        (u32::from(bytes.at(3).get()) << 16)
+            | (u32::from(bytes.at(2).get()) << 8)
+            | u32::from(bytes.at(1).get())
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpriteSheetUsingHeap(src: *const CompressedSpriteSheet) -> u8 {
-    let size = unsafe { (*src).data.read() } >> 8;
-    let heap = unsafe { AllocZeroed(size) };
-    unsafe { load_sheet(src, heap) };
-    unsafe { Free(heap) };
+pub fn LoadCompressedSpriteSheetUsingHeap(
+    src: crate::global::View<'_, CompressedSpriteSheet>,
+) -> u8 {
+    let size = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (*src).data.read()
+        }
+    } >> 8;
+    let heap = { AllocZeroed(size) };
+    {
+        load_sheet(src, unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(heap)
+        })
+    };
+    {
+        Free(heap)
+    };
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn LoadCompressedSpritePaletteUsingHeap(src: *const CompressedSpritePalette) -> u8 {
-    let size = unsafe { (*src).data.read() } >> 8;
-    let heap = unsafe { AllocZeroed(size) };
-    unsafe { load_palette(src, heap) };
-    unsafe { Free(heap) };
+pub fn LoadCompressedSpritePaletteUsingHeap(
+    src: crate::global::View<'_, CompressedSpritePalette>,
+) -> u8 {
+    let size = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (*src).data.read()
+        }
+    } >> 8;
+    let heap = { AllocZeroed(size) };
+    {
+        load_palette(src, unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(heap)
+        })
+    };
+    {
+        Free(heap)
+    };
     0
 }
 
 /// Deoxys' normal form is the second half of its picture.
-unsafe fn duplicate_deoxys_tiles(pointer: *mut u8, species: i32) {
+fn duplicate_deoxys_tiles(pointer: crate::global::Loan<'_, u8>, species: i32) {
     if species == SPECIES_DEOXYS {
         const CPU_SET_32BIT: u32 = 0x0400_0000;
-        unsafe {
-            CpuSet(
-                pointer.add(MON_PIC_SIZE as usize).cast(),
-                pointer.cast(),
-                CPU_SET_32BIT | (MON_PIC_SIZE / 4),
-            )
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                CpuSet(
+                    pointer.add(MON_PIC_SIZE as usize).ptr().cast(),
+                    pointer.ptr().cast(),
+                    CPU_SET_32BIT | (MON_PIC_SIZE / 4),
+                )
+            }
         };
     }
 }

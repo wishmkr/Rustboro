@@ -11,12 +11,15 @@ use core::mem::{offset_of, size_of};
 pub struct Tileset {
     pub isCompressed: u8,
     pub isSecondary: u8,
-    pub tiles: *mut u32,
-    pub palettes: *mut CArray<u16, 16>,
-    pub metatiles: *mut u16,
-    pub metatileAttributes: *mut u16,
-    pub callback: Option<unsafe fn()>,
+    pub tiles: crate::global::Link<u32>,
+    pub palettes: crate::global::Link<CArray<u16, 16>>,
+    pub metatiles: crate::global::Link<u16>,
+    pub metatileAttributes: crate::global::Link<u16>,
+    pub callback: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Tileset {}
 
 unsafe impl Sync for Tileset {}
 
@@ -26,11 +29,14 @@ unsafe impl Sync for Tileset {}
 pub struct MapLayout {
     pub width: i32,
     pub height: i32,
-    pub border: *mut u16,
-    pub map: *mut u16,
-    pub primaryTileset: *mut Tileset,
-    pub secondaryTileset: *mut Tileset,
+    pub border: crate::global::Link<u16>,
+    pub map: crate::global::Link<u16>,
+    pub primaryTileset: crate::global::Link<Tileset>,
+    pub secondaryTileset: crate::global::Link<Tileset>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapLayout {}
 
 unsafe impl Sync for MapLayout {}
 
@@ -40,8 +46,11 @@ unsafe impl Sync for MapLayout {}
 pub struct BackupMapLayout {
     pub width: i32,
     pub height: i32,
-    pub map: *mut u16,
+    pub map: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BackupMapLayout {}
 
 unsafe impl Sync for BackupMapLayout {}
 
@@ -59,9 +68,12 @@ pub struct ObjectEventTemplate {
     bits_10: u8,
     pub trainerType: u16,
     pub trainerRange_berryTreeId: u16,
-    pub script: *mut u8,
+    pub script: crate::global::Link<u8>,
     pub flagId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ObjectEventTemplate {}
 
 impl ObjectEventTemplate {
     #[inline(always)]
@@ -82,6 +94,9 @@ impl ObjectEventTemplate {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ObjectEventTemplate {}
+
 unsafe impl Sync for ObjectEventTemplate {}
 
 /// `struct WarpEvent`
@@ -96,6 +111,9 @@ pub struct WarpEvent {
     pub mapGroup: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WarpEvent {}
+
 unsafe impl Sync for WarpEvent {}
 
 /// `struct CoordEvent`
@@ -107,8 +125,11 @@ pub struct CoordEvent {
     pub elevation: u8,
     pub trigger: u16,
     pub index: u16,
-    pub script: *mut u8,
+    pub script: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for CoordEvent {}
 
 unsafe impl Sync for CoordEvent {}
 
@@ -123,6 +144,9 @@ pub struct BgEvent {
     pub bgUnion: BgEvent_bgUnion,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgEvent {}
+
 unsafe impl Sync for BgEvent {}
 
 /// `struct MapEvents`
@@ -133,11 +157,14 @@ pub struct MapEvents {
     pub warpCount: u8,
     pub coordEventCount: u8,
     pub bgEventCount: u8,
-    pub objectEvents: *mut ObjectEventTemplate,
-    pub warps: *mut WarpEvent,
-    pub coordEvents: *mut CoordEvent,
-    pub bgEvents: *mut BgEvent,
+    pub objectEvents: crate::global::Link<ObjectEventTemplate>,
+    pub warps: crate::global::Link<WarpEvent>,
+    pub coordEvents: crate::global::Link<CoordEvent>,
+    pub bgEvents: crate::global::Link<BgEvent>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapEvents {}
 
 unsafe impl Sync for MapEvents {}
 
@@ -151,6 +178,9 @@ pub struct MapConnection {
     pub mapNum: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapConnection {}
+
 unsafe impl Sync for MapConnection {}
 
 /// `struct MapConnections`
@@ -158,8 +188,11 @@ unsafe impl Sync for MapConnection {}
 #[derive(Clone, Copy)]
 pub struct MapConnections {
     pub count: i32,
-    pub connections: *mut MapConnection,
+    pub connections: crate::global::Link<MapConnection>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapConnections {}
 
 unsafe impl Sync for MapConnections {}
 
@@ -167,10 +200,10 @@ unsafe impl Sync for MapConnections {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MapHeader {
-    pub mapLayout: *mut MapLayout,
-    pub events: *mut MapEvents,
-    pub mapScripts: *mut u8,
-    pub connections: *mut MapConnections,
+    pub mapLayout: crate::global::Link<MapLayout>,
+    pub events: crate::global::Link<MapEvents>,
+    pub mapScripts: crate::global::Link<u8>,
+    pub connections: crate::global::Link<MapConnections>,
     pub music: u16,
     pub mapLayoutId: u16,
     pub regionMapSectionId: u8,
@@ -181,6 +214,9 @@ pub struct MapHeader {
     bits_26: u8,
     pub battleType: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MapHeader {}
 
 impl MapHeader {
     #[inline(always)]
@@ -217,6 +253,9 @@ impl MapHeader {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for MapHeader {}
+
 unsafe impl Sync for MapHeader {}
 
 /// `struct ObjectEvent`
@@ -250,6 +289,9 @@ pub struct ObjectEvent {
     pub directionSequenceIndex: u8,
     pub playerCopyableMovement: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ObjectEvent {}
 
 impl ObjectEvent {
     #[inline(always)]
@@ -510,6 +552,9 @@ impl ObjectEvent {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ObjectEvent {}
+
 unsafe impl Sync for ObjectEvent {}
 
 /// `struct ObjectEventGraphicsInfo`
@@ -524,12 +569,15 @@ pub struct ObjectEventGraphicsInfo {
     pub height: i16,
     bits_12: u8,
     pub tracks: u8,
-    pub oam: *mut OamData,
-    pub subspriteTables: *mut SubspriteTable,
-    pub anims: *mut *mut AnimCmd,
-    pub images: *mut SpriteFrameImage,
-    pub affineAnims: *mut *mut AffineAnimCmd,
+    pub oam: crate::global::Link<OamData>,
+    pub subspriteTables: crate::global::Link<SubspriteTable>,
+    pub anims: crate::global::Rom<crate::global::Rom<AnimCmd>>,
+    pub images: crate::global::Link<SpriteFrameImage>,
+    pub affineAnims: crate::global::Rom<crate::global::Rom<AffineAnimCmd>>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ObjectEventGraphicsInfo {}
 
 impl ObjectEventGraphicsInfo {
     #[inline(always)]
@@ -566,6 +614,9 @@ impl ObjectEventGraphicsInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ObjectEventGraphicsInfo {}
+
 unsafe impl Sync for ObjectEventGraphicsInfo {}
 
 /// `struct PlayerAvatar`
@@ -590,6 +641,9 @@ pub struct PlayerAvatar {
     pub abStartSelectTimerHistory: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PlayerAvatar {}
+
 unsafe impl Sync for PlayerAvatar {}
 
 /// `struct Camera`
@@ -600,6 +654,9 @@ pub struct Camera {
     pub x: i32,
     pub y: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Camera {}
 
 impl Camera {
     #[inline(always)]
@@ -612,18 +669,43 @@ impl Camera {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Camera {}
+
 unsafe impl Sync for Camera {}
 
 /// The anonymous type of `BgEvent::bgUnion`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union BgEvent_bgUnion {
-    pub script: *mut u8,
+    pub script: crate::global::Link<u8>,
     pub hiddenItem: BgEvent_bgUnion_hiddenItem,
     pub secretBaseId: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgEvent_bgUnion {}
+
 unsafe impl Sync for BgEvent_bgUnion {}
+
+#[allow(non_snake_case, dead_code)]
+impl BgEvent_bgUnion {
+    #[inline(always)]
+    pub fn script(&self) -> crate::global::Link<u8> {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { self.script }
+    }
+    #[inline(always)]
+    pub fn hiddenItem(&self) -> &BgEvent_bgUnion_hiddenItem {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { &self.hiddenItem }
+    }
+    #[inline(always)]
+    pub fn secretBaseId(&self) -> u32 {
+        // SAFETY: any bytes are a value of every member.
+        unsafe { self.secretBaseId }
+    }
+}
 
 /// The anonymous type of `ObjectEvent::range`.
 #[repr(C)]
@@ -631,6 +713,9 @@ unsafe impl Sync for BgEvent_bgUnion {}
 pub struct ObjectEvent_range {
     bits_0: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ObjectEvent_range {}
 
 impl ObjectEvent_range {
     #[inline(always)]
@@ -651,6 +736,9 @@ impl ObjectEvent_range {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ObjectEvent_range {}
+
 unsafe impl Sync for ObjectEvent_range {}
 
 /// The anonymous type of `BgEvent_bgUnion::hiddenItem`.
@@ -660,6 +748,9 @@ pub struct BgEvent_bgUnion_hiddenItem {
     pub item: u16,
     pub hiddenItemId: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgEvent_bgUnion_hiddenItem {}
 
 unsafe impl Sync for BgEvent_bgUnion_hiddenItem {}
 

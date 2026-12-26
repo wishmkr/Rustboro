@@ -13,6 +13,9 @@ pub struct SaveBlock2ASLR {
     pub aslr: CArray<u8, 128>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveBlock2ASLR {}
+
 unsafe impl Sync for SaveBlock2ASLR {}
 
 /// `struct SaveBlock1ASLR`
@@ -23,6 +26,9 @@ pub struct SaveBlock1ASLR {
     pub aslr: CArray<u8, 128>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SaveBlock1ASLR {}
+
 unsafe impl Sync for SaveBlock1ASLR {}
 
 /// `struct PokemonStorageASLR`
@@ -32,6 +38,9 @@ pub struct PokemonStorageASLR {
     pub block: PokemonStorage,
     pub aslr: CArray<u8, 128>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonStorageASLR {}
 
 unsafe impl Sync for PokemonStorageASLR {}
 

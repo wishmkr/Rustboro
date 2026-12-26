@@ -13,6 +13,9 @@ pub struct BerryCrushBerryData {
     pub powder: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BerryCrushBerryData {}
+
 unsafe impl Sync for BerryCrushBerryData {}
 
 #[cfg(target_arch = "arm")]

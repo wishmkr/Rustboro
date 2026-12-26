@@ -1,7 +1,6 @@
 //! The Pokédex diploma handed out by the Game Freak designer in Lilycove.
 
-use core::ffi::c_void;
-
+use crate::agb_main::SetVBlankCallback;
 use crate::bg::{
     CopyBgTilemapBufferToVram, InitBgsFromTemplates, ResetBgsAndClearDma3BusyFlags,
     SetBgTilemapBuffer, ShowBg,
@@ -13,12 +12,23 @@ use crate::ffi::{
 };
 use crate::gpu_regs::{EnableInterrupts, SetGpuReg};
 use crate::malloc::{Alloc, Free};
+use crate::menu::FreeTempTileDataBuffersIfPossible;
+use crate::menu::ResetTempTileDataBuffers;
+use crate::overworld::CB2_ReturnToFieldFadeFromBlack;
+use crate::palette::BeginNormalPaletteFade;
+use crate::palette::BlendPalettes;
+use crate::palette::ResetPaletteFade;
+use crate::palette::TransferPlttBuffer;
+use crate::palette::UpdatePaletteFade;
+use crate::pokedex::HasAllMons;
+use crate::scanline_effect::ScanlineEffect_Stop;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
     ResetSpriteData,
 };
 use crate::string_util::{StringCopy, StringExpandPlaceholders};
 use crate::task::{CreateTask, ResetTasks, RunTasks};
+use crate::text::DeactivateAllTextPrinters;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FreeAllWindowBuffers, InitWindows, PutWindowTilemap,
 };
@@ -44,7 +54,8 @@ const RGB_BLACK: u16 = 0;
 const TEXT_SKIP_DRAW: i8 = -1;
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static TILEMAP: crate::global::Global<*mut u8> = crate::global::Global::new(core::ptr::null_mut());
+static TILEMAP: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 /// `sDiplomaPalettes[2][16]`: national, then Hoenn.
 static DIPLOMA_PALETTES: RomBytes<64> = {
@@ -79,12 +90,12 @@ static BG_TEMPLATES: [BgTemplate; 2] = [
 static WINDOW_TEMPLATES: [WindowTemplate; 2] = [
     WindowTemplate {
         bg: 0,
-        tilemap_left: 5,
-        tilemap_top: 2,
+        tilemapLeft: 5,
+        tilemapTop: 2,
         width: 20,
         height: 16,
-        palette_num: 15,
-        base_block: 1,
+        paletteNum: 15,
+        baseBlock: 1,
     },
     DUMMY_WIN_TEMPLATE,
 ];
@@ -93,228 +104,289 @@ static TEXT_COLOR: [u8; 3] = [0, 2, 3];
 
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `SetVBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetVBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetVBlankCallback(a0);
-    }
-}
-/// `BeginNormalPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn BeginNormalPaletteFade(a0: u32, a1: i8, a2: u8, a3: u8, a4: u16) -> u8 {
-    unsafe { crate::palette::BeginNormalPaletteFade(a0, a1, a2, a3, a4) }
-}
-/// `BlendPalettes` with this module's view of its types.
-#[inline]
-unsafe fn BlendPalettes(a0: u32, a1: u8, a2: u16) {
-    unsafe {
-        crate::palette::BlendPalettes(a0, a1, a2);
-    }
-}
-/// `UpdatePaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn UpdatePaletteFade() -> u8 {
-    unsafe { crate::palette::UpdatePaletteFade() }
-}
-/// `TransferPlttBuffer` with this module's view of its types.
-#[inline]
-unsafe fn TransferPlttBuffer() {
-    unsafe {
-        crate::palette::TransferPlttBuffer();
-    }
-}
-/// `ResetPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn ResetPaletteFade() {
-    unsafe {
-        crate::palette::ResetPaletteFade();
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 /// `LoadPalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadPalette(a0: *const c_void, a1: u16, a2: u16) {
-    unsafe {
-        crate::palette::LoadPalette(a0 as _, a1, a2);
+fn LoadPalette(a0: crate::global::Loan<'_, u8>, a1: u16, a2: u16) {
+    {
+        crate::palette::LoadPalette(a0.cast(), a1, a2);
     }
-}
-/// `ScanlineEffect_Stop` with this module's view of its types.
-#[inline]
-unsafe fn ScanlineEffect_Stop() {
-    unsafe {
-        crate::scanline_effect::ScanlineEffect_Stop();
-    }
-}
-/// `ResetTempTileDataBuffers` with this module's view of its types.
-#[inline]
-unsafe fn ResetTempTileDataBuffers() {
-    crate::menu::ResetTempTileDataBuffers();
 }
 /// `DecompressAndCopyTileDataToVram` with this module's view of its types.
 #[inline]
-unsafe fn DecompressAndCopyTileDataToVram(
+fn DecompressAndCopyTileDataToVram(
     a0: u8,
-    a1: *const c_void,
+    a1: crate::global::Loan<'_, u8>,
     a2: u32,
     a3: u16,
     a4: u8,
-) -> *mut c_void {
-    unsafe { crate::menu::DecompressAndCopyTileDataToVram(a0, a1 as _, a2, a3, a4) as *mut c_void }
-}
-/// `FreeTempTileDataBuffersIfPossible` with this module's view of its types.
-#[inline]
-unsafe fn FreeTempTileDataBuffersIfPossible() -> u8 {
-    unsafe { crate::menu::FreeTempTileDataBuffersIfPossible() }
-}
-/// `HasAllMons` with this module's view of its types.
-#[inline]
-unsafe fn HasAllMons() -> u16 {
-    unsafe { crate::pokedex::HasAllMons() }
-}
-/// `DeactivateAllTextPrinters` with this module's view of its types.
-#[inline]
-unsafe fn DeactivateAllTextPrinters() {
-    unsafe {
-        crate::text::DeactivateAllTextPrinters();
-    }
+) -> crate::global::Link<u8> {
+    crate::menu::DecompressAndCopyTileDataToVram(a0, a1.cast(), a2, a3, a4).cast()
 }
 /// `AddTextPrinterParameterized4` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized4(
+fn AddTextPrinterParameterized4(
     a0: u8,
     a1: u8,
     a2: u8,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: *const u8,
+    a6: crate::global::Rom<u8>,
     a7: i8,
-    a8: *const u8,
+    a8: crate::global::Rom<u8>,
 ) {
-    unsafe {
-        crate::menu::AddTextPrinterParameterized4(a0, a1, a2, a3, a4, a5, a6 as _, a7, a8 as _);
-    }
-}
-/// `CB2_ReturnToFieldFadeFromBlack` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ReturnToFieldFadeFromBlack() {
-    unsafe {
-        crate::overworld::CB2_ReturnToFieldFadeFromBlack();
+    {
+        crate::menu::AddTextPrinterParameterized4(
+            a0,
+            a1,
+            a2,
+            a3,
+            a4,
+            a5,
+            a6.link().cast(),
+            a7,
+            a8.link().cast(),
+        );
     }
 }
 
-unsafe fn vblank_cb() {
-    unsafe { LoadOam() };
-    unsafe { ProcessSpriteCopyRequests() };
-    unsafe { TransferPlttBuffer() };
+fn vblank_cb() {
+    {
+        LoadOam()
+    };
+    {
+        ProcessSpriteCopyRequests()
+    };
+    {
+        TransferPlttBuffer()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_ShowDiploma() {
-    unsafe { SetVBlankCallback(None) };
-    unsafe { SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0) };
+pub fn CB2_ShowDiploma() {
+    {
+        SetVBlankCallback(None)
+    };
+    {
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0)
+    };
     // BG3CNT..BG0CNT, then BG3..BG0 scroll, in the original's order.
     for reg in (REG_OFFSET_BG0CNT..REG_OFFSET_BG0CNT + 8).step_by(2).rev() {
-        unsafe { SetGpuReg(reg, 0) };
+        {
+            SetGpuReg(reg, 0)
+        };
     }
     for bg in (0..4u8).rev() {
-        unsafe { SetGpuReg(0x10 + bg * 4, 0) };
-        unsafe { SetGpuReg(0x12 + bg * 4, 0) };
+        {
+            SetGpuReg(0x10 + bg * 4, 0)
+        };
+        {
+            SetGpuReg(0x12 + bg * 4, 0)
+        };
     }
-    unsafe { dma3_fill_large(0, VRAM as *mut u8, VRAM_SIZE, false) };
-    unsafe { dma3_fill_large(0, OAM as *mut u8, OAM_SIZE, true) };
-    unsafe { dma3_fill_large(0, PLTT as *mut u8, PLTT_SIZE as u32, false) };
-    unsafe { ScanlineEffect_Stop() };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            dma3_fill_large(0, VRAM as *mut u8, VRAM_SIZE, false)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            dma3_fill_large(0, OAM as *mut u8, OAM_SIZE, true)
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            dma3_fill_large(0, PLTT as *mut u8, PLTT_SIZE as u32, false)
+        }
+    };
+    {
+        ScanlineEffect_Stop()
+    };
     ResetTasks();
-    unsafe { ResetSpriteData() };
-    unsafe { ResetPaletteFade() };
-    unsafe { FreeAllSpritePalettes() };
-    unsafe {
-        LoadPalette(
-            DIPLOMA_PALETTES.as_ptr().cast(),
+    {
+        ResetSpriteData()
+    };
+    {
+        ResetPaletteFade()
+    };
+    {
+        FreeAllSpritePalettes()
+    };
+    LoadPalette(
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(DIPLOMA_PALETTES.as_ptr().cast_mut().cast())
+            }
+        },
+        0,
+        DIPLOMA_PALETTES.0.len() as u16,
+    );
+    let tilemap = { Alloc(0x1000) };
+    {
+        crate::global::Loan::to(crate::gl!(&TILEMAP)).write(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(tilemap)
+        })
+    };
+    {
+        init_bg(unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(tilemap)
+        })
+    };
+    {
+        init_window()
+    };
+    {
+        ResetTempTileDataBuffers()
+    };
+    {
+        DecompressAndCopyTileDataToVram(
+            1,
+            crate::global::Rom::of(&sDiplomaTiles).link().cast(),
             0,
-            DIPLOMA_PALETTES.0.len() as u16,
+            0,
+            0,
         )
     };
-    let tilemap = unsafe { Alloc(0x1000) };
-    unsafe { (crate::gl!(&raw TILEMAP)).write(tilemap) };
-    unsafe { init_bg(tilemap) };
-    unsafe { init_window() };
-    unsafe { ResetTempTileDataBuffers() };
-    unsafe { DecompressAndCopyTileDataToVram(1, sDiplomaTiles.as_ptr().cast(), 0, 0, 0) };
-    while unsafe { FreeTempTileDataBuffersIfPossible() } != 0 {}
-    unsafe { crate::decompress::LZDecompressWram(sDiplomaTilemap.as_ptr().cast(), tilemap) };
-    unsafe { CopyBgTilemapBufferToVram(1) };
-    unsafe { display_text() };
-    unsafe { BlendPalettes(PALETTES_ALL, 16, RGB_BLACK) };
-    unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK) };
-    unsafe { EnableInterrupts(1) };
-    unsafe { SetVBlankCallback(Some(vblank_cb)) };
-    unsafe { SetMainCallback2(main_cb2) };
+    while { FreeTempTileDataBuffersIfPossible() } != 0 {}
+    {
+        crate::decompress::LZDecompressWram(
+            crate::global::Rom::of(&sDiplomaTilemap).cast(),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(tilemap)
+            },
+        )
+    };
+    {
+        CopyBgTilemapBufferToVram(1)
+    };
+    {
+        display_text()
+    };
+    {
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK)
+    };
+    {
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)
+    };
+    {
+        EnableInterrupts(1)
+    };
+    {
+        SetVBlankCallback(Some(vblank_cb))
+    };
+    {
+        SetMainCallback2(main_cb2)
+    };
     CreateTask(task_fade_in, 0);
 }
 
-unsafe fn main_cb2() {
+fn main_cb2() {
     RunTasks();
-    unsafe { AnimateSprites() };
-    unsafe { BuildOamBuffer() };
-    unsafe { UpdatePaletteFade() };
+    {
+        AnimateSprites()
+    };
+    {
+        BuildOamBuffer()
+    };
+    {
+        UpdatePaletteFade()
+    };
 }
 
-unsafe fn task_fade_in(task_id: u8) {
-    if !unsafe { palette_fade_active() } {
-        unsafe { set_task_func(task_id, task_wait_for_key_press) };
+fn task_fade_in(task_id: u8) {
+    if !{ palette_fade_active() } {
+        {
+            set_task_func(task_id, task_wait_for_key_press)
+        };
     }
 }
 
-unsafe fn task_wait_for_key_press(task_id: u8) {
-    if unsafe { joy_new(A_BUTTON | B_BUTTON) } {
-        unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK) };
-        unsafe { set_task_func(task_id, task_fade_out) };
+fn task_wait_for_key_press(task_id: u8) {
+    if joy_new(A_BUTTON | B_BUTTON) {
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK)
+        };
+        {
+            set_task_func(task_id, task_fade_out)
+        };
     }
 }
 
-unsafe fn task_fade_out(task_id: u8) {
-    if !unsafe { palette_fade_active() } {
-        unsafe { Free((crate::gl!(&raw TILEMAP).cast_const()).read()) };
-        unsafe { FreeAllWindowBuffers() };
-        unsafe { DestroyTask(task_id) };
-        unsafe { SetMainCallback2(CB2_ReturnToFieldFadeFromBlack) };
+fn task_fade_out(task_id: u8) {
+    if !{ palette_fade_active() } {
+        {
+            Free((crate::global::Loan::to(crate::gl!(&TILEMAP)).read()).ptr())
+        };
+        {
+            FreeAllWindowBuffers()
+        };
+        {
+            DestroyTask(task_id)
+        };
+        {
+            SetMainCallback2(CB2_ReturnToFieldFadeFromBlack)
+        };
     }
 }
 
-unsafe fn display_text() {
-    let var1 = (&raw mut gStringVar1).cast::<u8>();
-    let var4 = (&raw mut gStringVar4).cast::<u8>();
-    if unsafe { HasAllMons() } != 0 {
-        unsafe { SetGpuReg(REG_OFFSET_BG1HOFS, DISPLAY_WIDTH + 16) };
-        unsafe {
+fn display_text() {
+    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
+    let var4 = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+    if { HasAllMons() } != 0 {
+        {
+            SetGpuReg(REG_OFFSET_BG1HOFS, DISPLAY_WIDTH + 16)
+        };
+        {
             StringCopy(
-                var1,
-                &raw const (*(&raw const crate::data::strings::gText_DexNational).cast::<u8>()),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(var1)
+                },
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_DexNational,
+                )),
             )
         };
     } else {
-        unsafe { SetGpuReg(REG_OFFSET_BG1HOFS, 0) };
-        unsafe {
+        {
+            SetGpuReg(REG_OFFSET_BG1HOFS, 0)
+        };
+        {
             StringCopy(
-                var1,
-                &raw const (*(&raw const crate::data::strings::gText_DexHoenn).cast::<u8>()),
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(var1)
+                },
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_DexHoenn,
+                )),
             )
         };
     }
-    unsafe {
+    {
         StringExpandPlaceholders(
-            var4,
-            &raw const (*(&raw const crate::data::strings::gText_PokedexDiploma).cast::<u8>()),
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(var4)
+            },
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_PokedexDiploma,
+            )),
         )
     };
-    unsafe {
+    {
         AddTextPrinterParameterized4(
             0,
             FONT_NORMAL,
@@ -322,40 +394,83 @@ unsafe fn display_text() {
             1,
             0,
             0,
-            TEXT_COLOR.as_ptr(),
+            crate::global::Rom::of(&TEXT_COLOR).cast(),
             TEXT_SKIP_DRAW,
-            var4,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(var4)
+            },
         )
     };
-    unsafe { PutWindowTilemap(0) };
-    unsafe { CopyWindowToVram(0, COPYWIN_FULL_MODE) };
-}
-
-unsafe fn init_bg(tilemap: *mut u8) {
-    unsafe { ResetBgsAndClearDma3BusyFlags(0) };
-    unsafe { InitBgsFromTemplates(0, BG_TEMPLATES.as_ptr().cast(), BG_TEMPLATES.len() as u8) };
-    unsafe { SetBgTilemapBuffer(1, tilemap.cast()) };
-    unsafe { SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP) };
-    unsafe { ShowBg(0) };
-    unsafe { ShowBg(1) };
-    unsafe { SetGpuReg(REG_OFFSET_BLDCNT, 0) };
-    unsafe { SetGpuReg(REG_OFFSET_BLDALPHA, 0) };
-    unsafe { SetGpuReg(REG_OFFSET_BLDY, 0) };
-}
-
-unsafe fn init_window() {
-    unsafe { InitWindows(WINDOW_TEMPLATES.as_ptr()) };
-    unsafe { DeactivateAllTextPrinters() };
-    unsafe {
-        LoadPalette(
-            (&raw const (*(&raw const crate::data::menu::gStandardMenuPalette).cast::<u16>()))
-                .cast(),
-            15 * 16,
-            PLTT_SIZE_4BPP,
-        )
+    {
+        PutWindowTilemap(0)
     };
-    unsafe { FillWindowPixelBuffer(0, 0) };
-    unsafe { PutWindowTilemap(0) };
+    {
+        CopyWindowToVram(0, COPYWIN_FULL_MODE)
+    };
+}
+
+fn init_bg(tilemap: crate::global::Link<u8>) {
+    {
+        ResetBgsAndClearDma3BusyFlags(0)
+    };
+    InitBgsFromTemplates(
+        0,
+        crate::global::Rom::of(&BG_TEMPLATES).cast(),
+        BG_TEMPLATES.len() as u8,
+    );
+    {
+        SetBgTilemapBuffer(1, tilemap.cast())
+    };
+    {
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP)
+    };
+    {
+        ShowBg(0)
+    };
+    {
+        ShowBg(1)
+    };
+    {
+        SetGpuReg(REG_OFFSET_BLDCNT, 0)
+    };
+    {
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0)
+    };
+    {
+        SetGpuReg(REG_OFFSET_BLDY, 0)
+    };
+}
+
+fn init_window() {
+    {
+        InitWindows(crate::global::Rom::of(&WINDOW_TEMPLATES[0]))
+    };
+    {
+        DeactivateAllTextPrinters()
+    };
+    LoadPalette(
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    (&raw const (*crate::c::view::<u16, _>(
+                        &crate::data::menu::gStandardMenuPalette,
+                    )))
+                        .cast_mut()
+                        .cast(),
+                )
+            }
+        },
+        15 * 16,
+        PLTT_SIZE_4BPP,
+    );
+    {
+        FillWindowPixelBuffer(0, 0)
+    };
+    {
+        PutWindowTilemap(0)
+    };
 }
 
 #[cfg(test)]

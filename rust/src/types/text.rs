@@ -14,6 +14,9 @@ pub struct TextPrinterSubStruct {
     pub autoScrollDelay: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TextPrinterSubStruct {}
+
 impl TextPrinterSubStruct {
     #[inline(always)]
     pub fn fontId(&self) -> u8 {
@@ -65,13 +68,16 @@ impl TextPrinterSubStruct {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TextPrinterSubStruct {}
+
 unsafe impl Sync for TextPrinterSubStruct {}
 
 /// `struct TextPrinterTemplate`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TextPrinterTemplate {
-    pub currentChar: *mut u8,
+    pub currentChar: crate::global::Rom<u8>,
     pub windowId: u8,
     pub fontId: u8,
     pub x: u8,
@@ -83,6 +89,9 @@ pub struct TextPrinterTemplate {
     bits_12: u8,
     bits_13: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TextPrinterTemplate {}
 
 impl TextPrinterTemplate {
     #[inline(always)]
@@ -119,6 +128,9 @@ impl TextPrinterTemplate {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TextPrinterTemplate {}
+
 unsafe impl Sync for TextPrinterTemplate {}
 
 /// `struct TextPrinter`
@@ -126,7 +138,7 @@ unsafe impl Sync for TextPrinterTemplate {}
 #[derive(Clone, Copy)]
 pub struct TextPrinter {
     pub printerTemplate: TextPrinterTemplate,
-    pub callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    pub callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
     pub subStructFields: CArray<u8, 7>,
     pub active: u8,
     pub state: u8,
@@ -137,13 +149,16 @@ pub struct TextPrinter {
     pub japanese: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TextPrinter {}
+
 unsafe impl Sync for TextPrinter {}
 
 /// `struct FontInfo`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FontInfo {
-    pub fontFunction: Option<unsafe fn(*mut TextPrinter) -> u16>,
+    pub fontFunction: Option<fn(crate::global::Ref<TextPrinter>) -> u16>,
     pub maxLetterWidth: u8,
     pub maxLetterHeight: u8,
     pub letterSpacing: u8,
@@ -151,6 +166,9 @@ pub struct FontInfo {
     bits_8: u8,
     bits_9: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for FontInfo {}
 
 impl FontInfo {
     #[inline(always)]
@@ -187,6 +205,9 @@ impl FontInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for FontInfo {}
+
 unsafe impl Sync for FontInfo {}
 
 /// `struct GlyphWidthFunc`
@@ -194,8 +215,11 @@ unsafe impl Sync for FontInfo {}
 #[derive(Clone, Copy)]
 pub struct GlyphWidthFunc {
     pub fontId: u32,
-    pub func: Option<unsafe fn(u16, u32) -> u32>,
+    pub func: Option<fn(u16, u32) -> u32>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for GlyphWidthFunc {}
 
 unsafe impl Sync for GlyphWidthFunc {}
 
@@ -205,6 +229,9 @@ unsafe impl Sync for GlyphWidthFunc {}
 pub struct TextFlags {
     bits_0: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TextFlags {}
 
 impl TextFlags {
     #[inline(always)]
@@ -241,6 +268,9 @@ impl TextFlags {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for TextFlags {}
+
 unsafe impl Sync for TextFlags {}
 
 /// `struct TextGlyph`
@@ -252,6 +282,9 @@ pub struct TextGlyph {
     pub width: u8,
     pub height: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for TextGlyph {}
 
 unsafe impl Sync for TextGlyph {}
 

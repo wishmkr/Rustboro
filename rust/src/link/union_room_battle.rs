@@ -1,6 +1,8 @@
 //! The hand-off screen between accepting a Union Room battle and the battle
 //! itself: both players confirm, then the chosen two Pokémon are set up.
 
+use crate::agb_main::SetVBlankCallback;
+use crate::battle_main::CB2_InitBattle;
 use crate::battle_setup::gTrainerBattleOpponent_A;
 use crate::bg::{
     FillBgTilemapBufferRect, InitBgsFromTemplates, ResetBgsAndClearDma3BusyFlags, ShowBg,
@@ -10,14 +12,32 @@ use crate::ffi::{
     POKEMON_SIZE, WindowTemplate, main_state,
 };
 use crate::gpu_regs::SetGpuReg;
+use crate::link::GetBlockReceivedStatus;
+use crate::link::GetMultiplayerId;
+use crate::link::IsLinkTaskFinished;
+use crate::link::ResetBlockReceivedFlags;
+use crate::link::SetCloseLinkCallback;
+use crate::link::SetLinkStandbyCallback;
 use crate::link::gReceivedRemoteLinkPlayers;
 use crate::malloc::AllocZeroed;
+use crate::menu::Menu_LoadStdPal;
+use crate::menu::ResetTempTileDataBuffers;
+use crate::overworld::CB2_ReturnToField;
+use crate::overworld::IncrementGameStat;
+use crate::palette::BeginNormalPaletteFade;
+use crate::palette::TransferPlttBuffer;
+use crate::palette::UpdatePaletteFade;
+use crate::pokemon::CalculatePlayerPartyCount;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
     ResetSpriteData,
 };
 use crate::task::{ResetTasks, RunTasks};
+use crate::text::DeactivateAllTextPrinters;
+use crate::text::IsTextPrinterActive;
+use crate::text::RunTextPrinters;
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx, LoadUserWindowBorderGfx_};
+use crate::union_room::StartUnionRoomBattle;
 use crate::window::{
     ClearWindowTilemap, CopyWindowToVram, FillWindowPixelBuffer, InitWindows, PutWindowTilemap,
 };
@@ -37,19 +57,20 @@ const RGB_BLACK: u16 = 0;
 
 /// `struct UnionRoomBattle { s16 textState; }`
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static BATTLE: crate::global::Global<*mut i16> = crate::global::Global::new(core::ptr::null_mut());
+static BATTLE: crate::global::Global<crate::global::Link<i16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 static BG_TEMPLATES: [BgTemplate; 1] = [BgTemplate::new(0, 3, 31, 0, 0, 0, 0)];
 
 static WINDOW_TEMPLATES: [WindowTemplate; 2] = [
     WindowTemplate {
         bg: 0,
-        tilemap_left: 3,
-        tilemap_top: 15,
+        tilemapLeft: 3,
+        tilemapTop: 15,
         width: 24,
         height: 4,
-        palette_num: 14,
-        base_block: 0x014,
+        paletteNum: 14,
+        baseBlock: 0x014,
     },
     DUMMY_WIN_TEMPLATE,
 ];
@@ -57,206 +78,131 @@ static WINDOW_TEMPLATES: [WindowTemplate; 2] = [
 /// White background, dark grey text, light grey shadow.
 static TEXT_COLORS: [u8; 3] = [1, 2, 3];
 
-/// `StartUnionRoomBattle` with this module's view of its types.
-#[inline]
-unsafe fn StartUnionRoomBattle(a0: u16) {
-    unsafe {
-        crate::union_room::StartUnionRoomBattle(a0);
-    }
-}
 /// `ZeroMonData` with this module's view of its types.
 #[inline]
-unsafe fn ZeroMonData(a0: *mut u8) {
-    unsafe {
-        crate::pokemon::ZeroMonData(a0 as _);
-    }
-}
-/// `IncrementGameStat` with this module's view of its types.
-#[inline]
-unsafe fn IncrementGameStat(a0: u8) {
-    unsafe {
-        crate::overworld::IncrementGameStat(a0);
-    }
-}
-/// `CalculatePlayerPartyCount` with this module's view of its types.
-#[inline]
-unsafe fn CalculatePlayerPartyCount() -> u8 {
-    unsafe { crate::pokemon::CalculatePlayerPartyCount() }
-}
-/// `CB2_InitBattle` with this module's view of its types.
-#[inline]
-unsafe fn CB2_InitBattle() {
-    unsafe {
-        crate::battle_main::CB2_InitBattle();
-    }
-}
-/// `CB2_ReturnToField` with this module's view of its types.
-#[inline]
-unsafe fn CB2_ReturnToField() {
-    unsafe {
-        crate::overworld::CB2_ReturnToField();
+fn ZeroMonData(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::pokemon::ZeroMonData(a0.seen());
     }
 }
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
-}
-/// `SetVBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetVBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetVBlankCallback(a0);
-    }
-}
-/// `BeginNormalPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn BeginNormalPaletteFade(a0: u32, a1: i8, a2: u8, a3: u8, a4: u16) -> u8 {
-    unsafe { crate::palette::BeginNormalPaletteFade(a0, a1, a2, a3, a4) }
-}
-/// `UpdatePaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn UpdatePaletteFade() -> u8 {
-    unsafe { crate::palette::UpdatePaletteFade() }
-}
-/// `TransferPlttBuffer` with this module's view of its types.
-#[inline]
-unsafe fn TransferPlttBuffer() {
-    unsafe {
-        crate::palette::TransferPlttBuffer();
-    }
-}
-/// `ResetTempTileDataBuffers` with this module's view of its types.
-#[inline]
-unsafe fn ResetTempTileDataBuffers() {
-    crate::menu::ResetTempTileDataBuffers();
-}
-/// `DeactivateAllTextPrinters` with this module's view of its types.
-#[inline]
-unsafe fn DeactivateAllTextPrinters() {
-    unsafe {
-        crate::text::DeactivateAllTextPrinters();
-    }
-}
-/// `Menu_LoadStdPal` with this module's view of its types.
-#[inline]
-unsafe fn Menu_LoadStdPal() {
-    unsafe {
-        crate::menu::Menu_LoadStdPal();
-    }
-}
-/// `RunTextPrinters` with this module's view of its types.
-#[inline]
-unsafe fn RunTextPrinters() {
-    unsafe {
-        crate::text::RunTextPrinters();
-    }
-}
-/// `IsTextPrinterActive` with this module's view of its types.
-#[inline]
-unsafe fn IsTextPrinterActive(a0: u8) -> u16 {
-    unsafe { crate::text::IsTextPrinterActive(a0) }
 }
 /// `AddTextPrinterParameterized4` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized4(
+fn AddTextPrinterParameterized4(
     a0: u8,
     a1: u8,
     a2: u8,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: *const u8,
+    a6: crate::global::Rom<u8>,
     a7: i8,
-    a8: *const u8,
+    a8: crate::global::Rom<u8>,
 ) {
-    unsafe {
-        crate::menu::AddTextPrinterParameterized4(a0, a1, a2, a3, a4, a5, a6 as _, a7, a8 as _);
+    {
+        crate::menu::AddTextPrinterParameterized4(
+            a0,
+            a1,
+            a2,
+            a3,
+            a4,
+            a5,
+            a6.link().cast(),
+            a7,
+            a8.link().cast(),
+        );
     }
 }
 /// `SendBlock` with this module's view of its types.
 #[inline]
-unsafe fn SendBlock(a0: u8, a1: *const u8, a2: u16) -> u8 {
-    unsafe { crate::link::SendBlock(a0, a1 as _, a2) }
-}
-/// `GetBlockReceivedStatus` with this module's view of its types.
-#[inline]
-unsafe fn GetBlockReceivedStatus() -> u8 {
-    unsafe { crate::link::GetBlockReceivedStatus() }
-}
-/// `ResetBlockReceivedFlags` with this module's view of its types.
-#[inline]
-unsafe fn ResetBlockReceivedFlags() {
-    crate::link::ResetBlockReceivedFlags();
-}
-/// `SetCloseLinkCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetCloseLinkCallback() {
-    unsafe {
-        crate::link::SetCloseLinkCallback();
+fn SendBlock(a0: u8, a1: crate::global::View<'_, u8>, a2: u16) -> u8 {
+    {
+        crate::link::SendBlock(
+            a0,
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(a1.as_ptr())
+            },
+            a2,
+        )
     }
-}
-/// `SetLinkStandbyCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetLinkStandbyCallback() {
-    unsafe {
-        crate::link::SetLinkStandbyCallback();
-    }
-}
-/// `IsLinkTaskFinished` with this module's view of its types.
-#[inline]
-unsafe fn IsLinkTaskFinished() -> u8 {
-    unsafe { crate::link::IsLinkTaskFinished() }
-}
-/// `GetMultiplayerId` with this module's view of its types.
-#[inline]
-unsafe fn GetMultiplayerId() -> u8 {
-    unsafe { crate::link::GetMultiplayerId() }
 }
 
 #[inline]
-unsafe fn mon(party: *mut u8, index: usize) -> *mut u8 {
-    unsafe { party.add(index * POKEMON_SIZE) }
+fn mon(party: crate::global::Link<u8>, index: usize) -> crate::global::Link<u8> {
+    party.at(index * POKEMON_SIZE)
 }
 
-unsafe fn cb2_set_up_parties_and_start_battle() {
-    unsafe { StartUnionRoomBattle(BATTLE_TYPE_LINK_TRAINER) };
-    let player = (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
+fn cb2_set_up_parties_and_start_battle() {
+    {
+        StartUnionRoomBattle(BATTLE_TYPE_LINK_TRAINER)
+    };
+    let player = crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
         .cast::<u8>()
-        .cast_mut()))
         .cast::<u8>();
-    let enemy = (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gEnemyParty;).cast_const())
+    let enemy = crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gEnemyParty;))
         .cast::<u8>()
-        .cast_mut()))
         .cast::<u8>();
-    let order = (&raw const (*(crate::gl!(&raw @at crate::party_menu::gSelectedOrderFromParty;)
-        .cast_const())
-    .cast::<[u8; 3]>()
-    .cast_mut()))
-        .cast::<u8>();
+    let order =
+        crate::global::Loan::to(crate::gl!(&@at crate::party_menu::gSelectedOrderFromParty;))
+            .cast::<[u8; 3]>()
+            .cast::<u8>();
     for i in 0..UNION_ROOM_PARTY_SIZE {
-        let slot = usize::from(unsafe { order.add(i).read() }).wrapping_sub(1);
-        unsafe { core::ptr::copy(mon(player, slot), mon(enemy, i), POKEMON_SIZE) };
+        let slot = usize::from(order.add(i).read()).wrapping_sub(1);
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                core::ptr::copy(
+                    (mon(player, slot)).ptr(),
+                    (mon(enemy, i)).ptr(),
+                    POKEMON_SIZE,
+                )
+            }
+        };
     }
     for i in 0..PARTY_SIZE {
-        unsafe { ZeroMonData(mon(player, i)) };
+        {
+            ZeroMonData(mon(player, i))
+        };
     }
-    unsafe { core::ptr::copy(enemy, player, UNION_ROOM_PARTY_SIZE * POKEMON_SIZE) };
-    unsafe { IncrementGameStat(GAME_STAT_NUM_UNION_ROOM_BATTLES) };
-    unsafe { CalculatePlayerPartyCount() };
-    unsafe { (gTrainerBattleOpponent_A.as_ptr()).write(TRAINER_UNION_ROOM) };
-    unsafe { SetMainCallback2(CB2_InitBattle) };
+    {
+        crate::c::copy(player, enemy, (UNION_ROOM_PARTY_SIZE * POKEMON_SIZE) as u32)
+    };
+    {
+        IncrementGameStat(GAME_STAT_NUM_UNION_ROOM_BATTLES)
+    };
+    {
+        CalculatePlayerPartyCount()
+    };
+    {
+        crate::global::Loan::to(&gTrainerBattleOpponent_A).write(TRAINER_UNION_ROOM)
+    };
+    {
+        SetMainCallback2(CB2_InitBattle)
+    };
 }
 
-unsafe fn print_message(state: *mut i16, string: *const u8, speed: i8) -> bool {
-    match unsafe { state.read() } {
+fn print_message(
+    mut state: crate::global::Loan<'_, i16>,
+    string: crate::global::Rom<u8>,
+    speed: i8,
+) -> bool {
+    match { *state } {
         0 => {
-            unsafe { DrawTextBorderOuter(0, 0x001, 0xd) };
+            {
+                DrawTextBorderOuter(0, 0x001, 0xd)
+            };
             let background = TEXT_COLORS[0];
-            unsafe { FillWindowPixelBuffer(0, (background << 4) | background) };
-            unsafe {
+            {
+                FillWindowPixelBuffer(0, (background << 4) | background)
+            };
+            {
                 AddTextPrinterParameterized4(
                     0,
                     FONT_NORMAL,
@@ -264,18 +210,26 @@ unsafe fn print_message(state: *mut i16, string: *const u8, speed: i8) -> bool {
                     1,
                     0,
                     1,
-                    TEXT_COLORS.as_ptr(),
+                    crate::global::Rom::of(&TEXT_COLORS).cast(),
                     speed,
                     string,
                 )
             };
-            unsafe { PutWindowTilemap(0) };
-            unsafe { CopyWindowToVram(0, COPYWIN_FULL_MODE) };
-            unsafe { state.write(1) };
+            {
+                PutWindowTilemap(0)
+            };
+            {
+                CopyWindowToVram(0, COPYWIN_FULL_MODE)
+            };
+            {
+                *state = 1
+            };
         }
         1 => {
-            if unsafe { IsTextPrinterActive(0) } == 0 {
-                unsafe { state.write(0) };
+            if { IsTextPrinterActive(0) } == 0 {
+                {
+                    *state = 0
+                };
                 return true;
             }
         }
@@ -284,151 +238,275 @@ unsafe fn print_message(state: *mut i16, string: *const u8, speed: i8) -> bool {
     false
 }
 
-unsafe fn vblank_cb() {
-    unsafe { LoadOam() };
-    unsafe { ProcessSpriteCopyRequests() };
-    unsafe { TransferPlttBuffer() };
+fn vblank_cb() {
+    {
+        LoadOam()
+    };
+    {
+        ProcessSpriteCopyRequests()
+    };
+    {
+        TransferPlttBuffer()
+    };
 }
 
 #[inline]
-unsafe fn received(player: usize) -> u16 {
-    let buffer = &raw const (*(crate::gl!(&raw @at crate::link::gBlockRecvBuffer;).cast_const())
-        .cast::<u8>());
-    unsafe { buffer.add(player * BLOCK_RECV_ROW).cast::<u16>().read() }
+fn received(player: usize) -> u16 {
+    let buffer =
+        &raw const (*crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockRecvBuffer;))
+            .cast::<u8>());
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            buffer.add(player * BLOCK_RECV_ROW).cast::<u16>().read()
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_UnionRoomBattle() {
-    let state = unsafe { main_state() };
-    let text_state = unsafe { (crate::gl!(&raw BATTLE).cast_const()).read() };
-    match unsafe { state.read() } {
+pub fn CB2_UnionRoomBattle() {
+    let state = { main_state() };
+    let text_state = { crate::global::Loan::to(crate::gl!(&BATTLE)).read() };
+    match {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            state.read()
+        }
+    } {
         0 => {
-            unsafe { SetGpuReg(0, 0) };
-            let battle = unsafe { AllocZeroed(2) }.cast::<i16>();
-            unsafe { (crate::gl!(&raw BATTLE)).write(battle) };
-            unsafe { ResetSpriteData() };
-            unsafe { FreeAllSpritePalettes() };
+            {
+                SetGpuReg(0, 0)
+            };
+            let battle = { AllocZeroed(2) }.cast::<i16>();
+            {
+                crate::global::Loan::to(crate::gl!(&BATTLE)).write(unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(battle)
+                })
+            };
+            {
+                ResetSpriteData()
+            };
+            {
+                FreeAllSpritePalettes()
+            };
             ResetTasks();
-            unsafe { ResetBgsAndClearDma3BusyFlags(0) };
-            unsafe { InitBgsFromTemplates(0, BG_TEMPLATES.as_ptr().cast(), 1) };
-            unsafe { ResetTempTileDataBuffers() };
-            if unsafe { InitWindows(WINDOW_TEMPLATES.as_ptr()) } == 0 {
+            {
+                ResetBgsAndClearDma3BusyFlags(0)
+            };
+            InitBgsFromTemplates(0, crate::global::Rom::of(&BG_TEMPLATES).cast(), 1);
+            {
+                ResetTempTileDataBuffers()
+            };
+            if { InitWindows(crate::global::Rom::of(&WINDOW_TEMPLATES[0])) } == 0 {
                 return;
             }
-            unsafe { DeactivateAllTextPrinters() };
-            unsafe { ClearWindowTilemap(0) };
-            unsafe { FillWindowPixelBuffer(0, 0x00) };
-            unsafe { FillWindowPixelBuffer(0, 0x11) };
-            unsafe {
+            {
+                DeactivateAllTextPrinters()
+            };
+            {
+                ClearWindowTilemap(0)
+            };
+            {
+                FillWindowPixelBuffer(0, 0x00)
+            };
+            {
+                FillWindowPixelBuffer(0, 0x11)
+            };
+            {
                 FillBgTilemapBufferRect(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT, 0xf)
             };
-            unsafe { LoadUserWindowBorderGfx(0, 1, 13 * 16) };
-            unsafe { LoadUserWindowBorderGfx_(0, 1, 13 * 16) };
-            unsafe { Menu_LoadStdPal() };
-            unsafe { SetVBlankCallback(Some(vblank_cb)) };
-            unsafe { state.write(1) };
+            {
+                LoadUserWindowBorderGfx(0, 1, 13 * 16)
+            };
+            {
+                LoadUserWindowBorderGfx_(0, 1, 13 * 16)
+            };
+            {
+                Menu_LoadStdPal()
+            };
+            {
+                SetVBlankCallback(Some(vblank_cb))
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    state.write(1)
+                }
+            };
         }
         1 => {
-            if unsafe {
+            if {
                 print_message(
                     text_state,
-                    &raw const (*(&raw const crate::data::strings::gText_CommStandbyAwaitingOtherPlayer).cast::<u8>()),
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_CommStandbyAwaitingOtherPlayer,
+                    )),
                     0,
                 )
             } {
-                unsafe { state.write(2) };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        state.write(2)
+                    }
+                };
             }
         }
         2 => {
-            unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK) };
-            unsafe { ShowBg(0) };
-            unsafe { state.write(3) };
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)
+            };
+            {
+                ShowBg(0)
+            };
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    state.write(3)
+                }
+            };
         }
         3 => {
-            if unsafe { UpdatePaletteFade() } == 0 {
-                let send = (&raw mut (*(crate::gl!(&raw @at crate::link::gBlockSendBuffer;)
-                    .cast_const())
-                .cast::<[u8; 0x100]>()
-                .cast_mut()))
+            if { UpdatePaletteFade() } == 0 {
+                let send = crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockSendBuffer;))
+                    .cast::<[u8; 0x100]>()
                     .cast::<u8>();
-                unsafe { send.write_bytes(0, 0x20) };
-                let order = (&raw const (*(crate::gl!(&raw @at crate::party_menu::gSelectedOrderFromParty;).cast_const())
-                    .cast::<[u8; 3]>()
-                    .cast_mut()))
-                    .cast::<u8>();
-                let first = i32::from(unsafe { order.read() });
-                let second = i32::from(unsafe { order.add(1).read() });
+                {
+                    send.write_bytes(0, 0x20)
+                };
+                let order = crate::global::Loan::to(
+                    crate::gl!(&@at crate::party_menu::gSelectedOrderFromParty;),
+                )
+                .cast::<[u8; 3]>()
+                .cast::<u8>();
+                let first = i32::from(order.read());
+                let second = i32::from(order.add(1).read());
                 // Only true when no Pokémon were chosen at all.
                 let response = if first == -second { DECLINE } else { ACCEPT };
-                unsafe { send.write(response as u8) };
-                unsafe { SendBlock(0, send, 0x20) };
-                unsafe { state.write(4) };
+                {
+                    send.write(response as u8)
+                };
+                {
+                    SendBlock(0, send.rom(), 0x20)
+                };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        state.write(4)
+                    }
+                };
             }
         }
         4 => {
-            if unsafe { GetBlockReceivedStatus() } == 3 {
-                if unsafe { received(0) } == ACCEPT && unsafe { received(1) } == ACCEPT {
-                    unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK) };
-                    unsafe { state.write(50) };
-                } else {
-                    unsafe { SetCloseLinkCallback() };
-                    let me = usize::from(unsafe { GetMultiplayerId() });
-                    let next = if unsafe { received(me) } == DECLINE {
-                        6
-                    } else {
-                        8
+            if { GetBlockReceivedStatus() } == 3 {
+                if { received(0) } == ACCEPT && { received(1) } == ACCEPT {
+                    {
+                        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK)
                     };
-                    unsafe { state.write(next) };
+                    {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            state.write(50)
+                        }
+                    };
+                } else {
+                    {
+                        SetCloseLinkCallback()
+                    };
+                    let me = usize::from(GetMultiplayerId());
+                    let next = if { received(me) } == DECLINE { 6 } else { 8 };
+                    {
+                        unsafe {
+                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            state.write(next)
+                        }
+                    };
                 }
-                unsafe { ResetBlockReceivedFlags() };
+                {
+                    ResetBlockReceivedFlags()
+                };
             }
         }
         50 => {
-            if unsafe { UpdatePaletteFade() } == 0 {
-                unsafe { SetLinkStandbyCallback() };
-                unsafe { state.write(51) };
+            if { UpdatePaletteFade() } == 0 {
+                {
+                    SetLinkStandbyCallback()
+                };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        state.write(51)
+                    }
+                };
             }
         }
         51 => {
-            if unsafe { IsLinkTaskFinished() } != 0 {
-                unsafe { SetMainCallback2(cb2_set_up_parties_and_start_battle) };
+            if { IsLinkTaskFinished() } != 0 {
+                {
+                    SetMainCallback2(cb2_set_up_parties_and_start_battle)
+                };
             }
         }
         6 | 8 => {
-            if unsafe { (gReceivedRemoteLinkPlayers.as_ptr().cast_const()).read() } == 0 {
-                let current = unsafe { state.read() };
-                unsafe { state.write(current + 1) };
+            if { gReceivedRemoteLinkPlayers.get() } == 0 {
+                let current = {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        state.read()
+                    }
+                };
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        state.write(current + 1)
+                    }
+                };
             }
         }
         7 => {
-            if unsafe {
+            if {
                 print_message(
                     text_state,
-                    &raw const (*(&raw const crate::data::strings::gText_RefusedBattle)
-                        .cast::<u8>()),
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_RefusedBattle,
+                    )),
                     1,
                 )
             } {
-                unsafe { SetMainCallback2(CB2_ReturnToField) };
+                {
+                    SetMainCallback2(CB2_ReturnToField)
+                };
             }
         }
         9 => {
-            if unsafe {
+            if {
                 print_message(
                     text_state,
-                    &raw const (*(&raw const crate::data::strings::gText_BattleWasRefused)
-                        .cast::<u8>()),
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_BattleWasRefused,
+                    )),
                     1,
                 )
             } {
-                unsafe { SetMainCallback2(CB2_ReturnToField) };
+                {
+                    SetMainCallback2(CB2_ReturnToField)
+                };
             }
         }
         _ => {}
     }
     RunTasks();
-    unsafe { RunTextPrinters() };
-    unsafe { AnimateSprites() };
-    unsafe { BuildOamBuffer() };
-    unsafe { UpdatePaletteFade() };
+    {
+        RunTextPrinters()
+    };
+    {
+        AnimateSprites()
+    };
+    {
+        BuildOamBuffer()
+    };
+    {
+        UpdatePaletteFade()
+    };
 }

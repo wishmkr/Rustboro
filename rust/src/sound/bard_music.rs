@@ -5,6 +5,7 @@ use crate::data::bard_music::{
     sBardSoundTemplates_Moves, sBardSoundTemplates_Pokemon, sBardSoundTemplatesTable,
     sEmptyPhonemeTemplate, sPhonemeLengths, sPitchTables,
 };
+use crate::easy_chat::IsBardWordInvalid;
 use crate::types::{BardSong, BardSoundTemplate};
 
 const MAX_BARD_SOUNDS_PER_WORD: usize = 6;
@@ -27,29 +28,36 @@ type WordTemplates = [BardSoundTemplate; MAX_BARD_SOUNDS_PER_WORD];
 /// sound, one spare, and `PITCH_END`.
 type PitchTable = [i16; MAX_BARD_SOUNDS_PER_WORD + 2];
 
-/// `IsBardWordInvalid` with this module's view of its types.
-#[inline]
-unsafe fn IsBardWordInvalid(a0: u16) -> u8 {
-    unsafe { crate::easy_chat::IsBardWordInvalid(a0) }
-}
-
 /// The sound templates for an easy chat word. Like C, this doesn't check
 /// the word's index against its group's table.
-pub fn word_sound_templates(easy_chat_word: u16) -> *const BardSoundTemplate {
+pub fn word_sound_templates(easy_chat_word: u16) -> crate::global::Rom<BardSoundTemplate> {
     // SAFETY: IsBardWordInvalid only looks the word up.
-    if unsafe { IsBardWordInvalid(easy_chat_word) } != 0 {
-        return sEmptyPhonemeTemplate.as_ptr().cast();
+    if { IsBardWordInvalid(easy_chat_word) } != 0 {
+        return {
+            // SAFETY: a table in ROM.
+            crate::global::Rom::of(&sEmptyPhonemeTemplate).cast()
+        };
     }
     let group = easy_chat_word >> EC_MASK_BITS;
     let index = usize::from(easy_chat_word & EC_MASK_INDEX);
-    let words: *const WordTemplates = match group {
-        EC_GROUP_POKEMON | EC_GROUP_POKEMON_NATIONAL => sBardSoundTemplates_Pokemon.as_ptr().cast(),
-        EC_GROUP_MOVE_1 | EC_GROUP_MOVE_2 => sBardSoundTemplates_Moves.as_ptr().cast(),
-        _ => sBardSoundTemplatesTable
-            .get(usize::from(group))
-            .map_or(core::ptr::null(), |t| t.0.cast()),
+    let words: crate::global::View<'_, WordTemplates> = match group {
+        EC_GROUP_POKEMON | EC_GROUP_POKEMON_NATIONAL => {
+            // SAFETY: a table in ROM.
+            crate::global::Rom::of(&sBardSoundTemplates_Pokemon).cast()
+        }
+        EC_GROUP_MOVE_1 | EC_GROUP_MOVE_2 => {
+            // SAFETY: a table in ROM.
+            crate::global::Rom::of(&sBardSoundTemplates_Moves).cast()
+        }
+        _ => sBardSoundTemplatesTable.get(usize::from(group)).map_or(
+            crate::global::Rom::NULL,
+            |t| unsafe {
+                // SAFETY: a table in ROM.
+                crate::global::Rom::new(t.0.cast())
+            },
+        ),
     };
-    words.wrapping_add(index).cast()
+    words.at(index).cast()
 }
 
 /// Fills in each sound's length and pitch for the word whose templates are
@@ -61,7 +69,7 @@ pub fn calc_word_sounds(song: &mut BardSong, pitch_table_index: u16) {
         // SAFETY: these tables all hold a PitchTable.
         .map(|t| unsafe { &*t.0.cast::<PitchTable>() });
     // SAFETY: the templates come from word_sound_templates: a whole word's.
-    let templates = unsafe { &*song.soundTemplates.cast::<WordTemplates>() };
+    let templates = unsafe { &*song.soundTemplates.ptr().cast::<WordTemplates>() };
     // SAFETY: sPhonemeLengths is an s32 per phoneme.
     let phoneme_lengths = unsafe { &*sPhonemeLengths.as_ptr().cast::<[i32; 52]>() };
 
@@ -87,14 +95,22 @@ pub fn calc_word_sounds(song: &mut BardSong, pitch_table_index: u16) {
 // ------------------------------------------------------------------ C names
 
 #[unsafe(no_mangle)]
-pub fn GetWordSoundTemplates(easy_chat_word: u16) -> *const BardSoundTemplate {
+pub fn GetWordSoundTemplates(easy_chat_word: u16) -> crate::global::Rom<BardSoundTemplate> {
     word_sound_templates(easy_chat_word)
 }
 
-/// # Safety
+/// Relies on:
 /// `song` must be a valid song whose templates are a word's.
 #[unsafe(no_mangle)]
-pub unsafe fn CalcWordSounds(song: *mut BardSong, pitch_table_index: u16) {
+pub fn CalcWordSounds(song: &crate::global::Global<BardSong>, pitch_table_index: u16) {
     // SAFETY: the caller's promise.
-    calc_word_sounds(unsafe { &mut *song }, pitch_table_index);
+    calc_word_sounds(
+        {
+            unsafe {
+                /* SAFETY: a pointer the game made itself, as in C. */
+                &mut *song.as_ptr()
+            }
+        },
+        pitch_table_index,
+    );
 }

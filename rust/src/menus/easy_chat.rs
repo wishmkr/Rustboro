@@ -21,13 +21,17 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
+use crate::bg::SetBgTilemapBuffer;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect,
     FillBgTilemapBufferRect_Palette0, GetBgY, HideBg, IsDma3ManagerBusyWithBgCopy,
     ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -38,7 +42,6 @@ use crate::event_object_movement::CreateObjectGraphicsSprite;
 use crate::ffi::{gSpecialVar_0x8004, gSpecialVar_0x8006, gSpecialVar_Result};
 use crate::field_weather::FadeScreen;
 use crate::gpu_regs::SetGpuReg;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::menu::{
     AddTextPrinterParameterized3, CreateYesNoMenu, DecompressAndLoadBgGfxUsingHeap,
     Menu_ProcessInputNoWrapClearOnChoose,
@@ -55,6 +58,10 @@ use crate::pokedex::{GetNationalPokedexCount, GetSetPokedexFlag};
 use crate::pokemon::SpeciesToNationalPokedexNum;
 use crate::random::Random;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -68,6 +75,8 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::text_window::{DrawTextBorderOuter, LoadUserWindowBorderGfx};
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
+use crate::window::InitWindows;
 use crate::window::{
     CopyWindowToVram, FillWindowPixelBuffer, FillWindowPixelRect, FreeAllWindowBuffers,
     PutWindowTilemap,
@@ -75,163 +84,139 @@ use crate::window::{
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CopyToBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBuffer(a0: u8, a1: *mut c_void, a2: u16, a3: u16) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBuffer(a0, a1 as _, a2, a3);
+fn CopyToBgTilemapBuffer(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16) {
+    {
+        crate::bg::CopyToBgTilemapBuffer(a0, a1.rom().cast(), a2, a3);
     }
 }
 /// `CopyToBgTilemapBufferRect` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect(a0: u8, a1: *mut c_void, a2: u8, a3: u8, a4: u8, a5: u8) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect(a0, a1 as _, a2, a3, a4, a5);
+fn CopyToBgTilemapBufferRect(
+    a0: u8,
+    a1: crate::global::Loan<'_, u8>,
+    a2: u8,
+    a3: u8,
+    a4: u8,
+    a5: u8,
+) {
+    {
+        crate::bg::CopyToBgTilemapBufferRect(a0, a1.rom().cast(), a2, a3, a4, a5);
     }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `DynamicPlaceholderTextUtil_ExpandPlaceholders` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_ExpandPlaceholders(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe {
+fn DynamicPlaceholderTextUtil_ExpandPlaceholders(
+    a0: crate::global::Link<u8>,
+    a1: crate::global::Link<u8>,
+) -> crate::global::Link<u8> {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_ExpandPlaceholders(
-            a0 as _, a1 as _,
-        ) as *mut u8
+            a0 as _,
+            a1.rom().cast(),
+        )
+        .cast()
     }
 }
 /// `DynamicPlaceholderTextUtil_SetPlaceholderPtr` with this module's view of its types.
 #[inline]
-unsafe fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: *mut u8) {
-    unsafe {
+fn DynamicPlaceholderTextUtil_SetPlaceholderPtr(a0: u8, a1: crate::global::Link<u8>) {
+    {
         crate::dynamic_placeholder_text_util::DynamicPlaceholderTextUtil_SetPlaceholderPtr(
-            a0, a1 as _,
+            a0,
+            a1.rom().cast(),
         );
     }
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `GetStringCenterAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringCenterAlignXOffset(a0: i32, a1: *mut u8, a2: i32) -> i32 {
-    unsafe { crate::international_string_util::GetStringCenterAlignXOffset(a0, a1 as _, a2) }
+fn GetStringCenterAlignXOffset(a0: i32, a1: crate::global::Loan<'_, u8>, a2: i32) -> i32 {
+    crate::international_string_util::GetStringCenterAlignXOffset(a0, a1.rom().cast(), a2)
 }
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *mut u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
+fn GetStringWidth(a0: u8, a1: crate::global::Loan<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1.rom().cast(), a2)
 }
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 /// `LoadSpriteSheets` with this module's view of its types.
 #[inline]
-fn LoadSpriteSheets(a0: *mut SpriteSheet) {
-    unsafe {
-        crate::sprite::LoadSpriteSheets(a0 as _);
-    }
-}
-/// `SetBgTilemapBuffer` with this module's view of its types.
-#[inline]
-unsafe fn SetBgTilemapBuffer(a0: u8, a1: *mut c_void) {
-    unsafe {
-        crate::bg::SetBgTilemapBuffer(a0, a1 as _);
-    }
+fn LoadSpriteSheets(a0: crate::global::Loan<'_, SpriteSheet>) {
+    crate::sprite::LoadSpriteSheets(a0.rom().cast());
 }
 /// `ShowFieldAutoScrollMessage` with this module's view of its types.
 #[inline]
-unsafe fn ShowFieldAutoScrollMessage(a0: *mut u8) -> u8 {
-    unsafe { crate::field_message_box::ShowFieldAutoScrollMessage(a0 as _) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn ShowFieldAutoScrollMessage(a0: crate::global::Loan<'_, u8>) -> u8 {
+    crate::field_message_box::ShowFieldAutoScrollMessage(a0.rom().cast())
 }
 /// `StringAppend` with this module's view of its types.
 #[inline]
-unsafe fn StringAppend(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringAppend(a0 as _, a1 as _) as *mut u8 }
+fn StringAppend<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringLength` with this module's view of its types.
 #[inline]
-unsafe fn StringLength(a0: *mut u8) -> u16 {
-    unsafe { crate::string_util::StringLength(a0 as _) }
+fn StringLength(a0: crate::global::Loan<'_, u8>) -> u16 {
+    crate::string_util::StringLength(a0.rom().cast())
 }
 /// `TVShowConvertInternationalString` with this module's view of its types.
 #[inline]
-unsafe fn TVShowConvertInternationalString(a0: *mut u8, a1: *mut u8, a2: i32) {
-    unsafe {
-        crate::international_string_util::TVShowConvertInternationalString(a0 as _, a1 as _, a2);
+fn TVShowConvertInternationalString(
+    a0: crate::global::Loan<'_, u8>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+) {
+    {
+        crate::international_string_util::TVShowConvertInternationalString(
+            a0 as _,
+            a1.rom().cast(),
+            a2,
+        );
     }
 }
 /// `TrySetTrendyPhrase` with this module's view of its types.
 #[inline]
-unsafe fn TrySetTrendyPhrase(a0: *mut u16) -> u8 {
-    unsafe { crate::dewford_trend::TrySetTrendyPhrase(a0 as _) }
+fn TrySetTrendyPhrase(a0: crate::global::Loan<'_, u16>) -> u8 {
+    crate::dewford_trend::TrySetTrendyPhrase(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sDelayTimer: usize = 0;
@@ -246,8 +231,11 @@ const tPersonType: usize = 7;
 #[derive(Clone, Copy)]
 pub struct sQuizLadyEasyChatScreens_0_t {
     pub funcId: u16,
-    pub callback: Option<unsafe fn()>,
+    pub callback: Option<fn()>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sQuizLadyEasyChatScreens_0_t {}
 
 unsafe impl Sync for sQuizLadyEasyChatScreens_0_t {}
 
@@ -400,9 +388,9 @@ static sDefaultProfileWords: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::easy_chat::sDefaultProfileWords).cast());
 static sEasyChatBgTemplates: Table<CArray<BgTemplate, 4>> =
     Table((&raw const crate::data::easy_chat::sEasyChatBgTemplates).cast());
-static sEasyChatGroupNamePointers: Table<CArray<*mut u8, 22>> =
+static sEasyChatGroupNamePointers: Table<CArray<crate::global::Link<u8>, 22>> =
     Table((&raw const crate::data::easy_chat::sEasyChatGroupNamePointers).cast());
-static sEasyChatKeyboardAlphabet: Table<CArray<*mut u8, 4>> =
+static sEasyChatKeyboardAlphabet: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::easy_chat::sEasyChatKeyboardAlphabet).cast());
 static sEasyChatScreenTemplates: Table<CArray<EasyChatScreenTemplate, 21>> =
     Table((&raw const crate::data::easy_chat::sEasyChatScreenTemplates).cast());
@@ -412,7 +400,7 @@ static sEasyChatYesNoWindowTemplate: Table<WindowTemplate> =
     Table((&raw const crate::data::easy_chat::sEasyChatYesNoWindowTemplate).cast());
 static sFooterOptionXOffsets: Table<CArray<CArray<u8, 4>, 3>> =
     Table((&raw const crate::data::easy_chat::sFooterOptionXOffsets).cast());
-static sFooterTextOptions: Table<CArray<CArray<*mut u8, 4>, 3>> =
+static sFooterTextOptions: Table<CArray<CArray<crate::global::Link<u8>, 4>, 3>> =
     Table((&raw const crate::data::easy_chat::sFooterTextOptions).cast());
 static sMysteryGiftPhrase: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::easy_chat::sMysteryGiftPhrase).cast());
@@ -452,104 +440,83 @@ static sTitleText_Pal: Table<CArray<u16, 4>> =
     Table((&raw const crate::data::easy_chat::sTitleText_Pal).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sEasyChatScreen: crate::global::Global<*mut EasyChatScreen> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sEasyChatScreen: crate::global::Slot<EasyChatScreen> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sScreenControl: crate::global::Global<*mut EasyChatScreenControl> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sScreenControl: crate::global::Slot<EasyChatScreenControl> =
+    crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sWordData: crate::global::Global<*mut EasyChatScreenWordData> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sWordData: crate::global::Slot<EasyChatScreenWordData> =
+    crate::global::Slot::new();
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 /// `Alloc` with this module's view of its types.
 #[inline]
-unsafe fn Alloc(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::Alloc(a0) as *mut c_void }
+fn Alloc(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(false, a0)
 }
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn GetBgTilemapBuffer(a0: u8) -> *mut c_void {
-    unsafe { crate::bg::GetBgTilemapBuffer(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetBgTilemapBuffer(a0: u8) -> crate::global::Link<u8> {
+    crate::bg::GetBgTilemapBuffer(a0).cast()
 }
 
-pub unsafe fn DoEasyChatScreen(
+pub fn DoEasyChatScreen(
     r#type: u8,
-    words: *mut u16,
-    exitCallback: Option<unsafe fn()>,
+    words: crate::global::Loan<'_, u16>,
+    exitCallback: Option<fn()>,
     displayedPersonType: u8,
 ) {
     ResetTasks();
     let taskId: u8 = CreateTask(Some(Task_InitEasyChatScreen), 0);
     task_set(taskId, tType, r#type as i16);
     task_set(taskId, tPersonType, displayedPersonType as i16);
-    SetWordTaskArg(taskId, TASKIDX_WORDS, words as usize as u32);
-    SetWordTaskArg(
-        taskId,
-        TASKIDX_EXIT_CALLBACK,
-        core::mem::transmute::<_, usize>(exitCallback) as u32,
-    );
+    SetWordTaskArg(taskId, TASKIDX_WORDS, words.ptr() as usize as u32);
+    SetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK, unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<_, usize>(exitCallback)
+    } as u32);
     SetMainCallback2(Some(CB2_EasyChatScreen));
 }
-pub(crate) unsafe fn CB2_EasyChatScreen() {
+pub(crate) fn CB2_EasyChatScreen() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-pub(crate) unsafe fn VBlankCB_EasyChatScreen() {
+pub(crate) fn VBlankCB_EasyChatScreen() {
     TransferPlttBuffer();
     LoadOam();
     ProcessSpriteCopyRequests();
 }
-fn StartEasyChatScreen(taskId: u8, taskFunc: Option<unsafe fn(u8)>) {
+fn StartEasyChatScreen(taskId: u8, taskFunc: Option<fn(u8)>) {
     task_set_func(taskId, taskFunc);
     task_set(taskId, tState, MAINSTATE_FADE_IN);
 }
-pub(crate) unsafe fn Task_InitEasyChatScreen(taskId: u8) {
+pub(crate) fn Task_InitEasyChatScreen(taskId: u8) {
     if IsOverworldLinkActive() == 0 {
         while InitEasyChatScreen(taskId) != 0 {}
     } else {
@@ -559,10 +526,10 @@ pub(crate) unsafe fn Task_InitEasyChatScreen(taskId: u8) {
     }
     StartEasyChatScreen(taskId, Some(Task_EasyChatScreen));
 }
-pub(crate) unsafe fn Task_EasyChatScreen(taskId: u8) {
+pub(crate) fn Task_EasyChatScreen(taskId: u8) {
     let mut funcId: u16 = 0;
-    let mut data: *mut i16 = null_mut();
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         MAINSTATE_FADE_IN => {
             SetVBlankCallback(Some(VBlankCB_EasyChatScreen));
@@ -591,26 +558,30 @@ pub(crate) unsafe fn Task_EasyChatScreen(taskId: u8) {
             }
         }
         MAINSTATE_TO_QUIZ_LADY => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 EnterQuizLadyScreen(*data.at(6) as u16);
             }
         }
         MAINSTATE_EXIT => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                ExitEasyChatScreen(core::mem::transmute::<usize, Option<unsafe fn()>>(
-                    GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK) as usize,
-                ));
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                ExitEasyChatScreen(unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
+                        taskId,
+                        TASKIDX_EXIT_CALLBACK,
+                    ) as usize)
+                });
             }
         }
-        MAINSTATE_WAIT_FADE_IN if (*gPaletteFade.as_ptr()).active() == 0 => {
+        MAINSTATE_WAIT_FADE_IN if crate::gl!(gPaletteFade.active()) == 0 => {
             *data = MAINSTATE_HANDLE_INPUT;
         }
         _ => {}
     }
 }
-unsafe fn InitEasyChatScreen(taskId: u8) -> u8 {
-    let mut data: *mut i16 = null_mut();
-    data = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+fn InitEasyChatScreen(taskId: u8) -> u8 {
+    let mut data: crate::global::Loan<'_, i16> = crate::global::Link::NULL;
+    data = crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             SetVBlankCallback(None);
@@ -620,28 +591,45 @@ unsafe fn InitEasyChatScreen(taskId: u8) -> u8 {
         }
         1 => {
             if InitEasyChatScreenWordData() == 0 {
-                ExitEasyChatScreen(core::mem::transmute::<usize, Option<unsafe fn()>>(
-                    GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK) as usize,
-                ));
+                ExitEasyChatScreen(unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
+                        taskId,
+                        TASKIDX_EXIT_CALLBACK,
+                    ) as usize)
+                });
             }
         }
         2 => {
             if InitEasyChatScreenStruct(
                 *data.at(1) as u8,
-                GetWordTaskArg(taskId, TASKIDX_WORDS) as usize as *mut u16,
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        GetWordTaskArg(taskId, TASKIDX_WORDS) as usize as *mut u16
+                    )
+                },
                 *data.at(7) as u8,
             ) == 0
             {
-                ExitEasyChatScreen(core::mem::transmute::<usize, Option<unsafe fn()>>(
-                    GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK) as usize,
-                ));
+                ExitEasyChatScreen(unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
+                        taskId,
+                        TASKIDX_EXIT_CALLBACK,
+                    ) as usize)
+                });
             }
         }
         3 => {
             if InitEasyChatScreenControl() == 0 {
-                ExitEasyChatScreen(core::mem::transmute::<usize, Option<unsafe fn()>>(
-                    GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK) as usize,
-                ));
+                ExitEasyChatScreen(unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
+                        taskId,
+                        TASKIDX_EXIT_CALLBACK,
+                    ) as usize)
+                });
             }
         }
         4 => {
@@ -656,7 +644,7 @@ unsafe fn InitEasyChatScreen(taskId: u8) -> u8 {
     *data += 1;
     TRUE
 }
-unsafe fn ExitEasyChatScreen(callback: Option<unsafe fn()>) {
+fn ExitEasyChatScreen(callback: Option<fn()>) {
     FreeEasyChatScreenControl();
     FreeEasyChatScreenStruct();
     FreeEasyChatScreenWordData();
@@ -664,148 +652,133 @@ unsafe fn ExitEasyChatScreen(callback: Option<unsafe fn()>) {
     SetMainCallback2(callback);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowEasyChatScreen() {
-    let mut words: *mut u16 = null_mut();
-    let mut bard: *mut MauvilleManBard = null_mut();
+pub fn ShowEasyChatScreen() {
+    let mut words: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut bard: &crate::global::Global<MauvilleManBard> = crate::global::nothing();
     let mut displayedPersonType: u8 = EASY_CHAT_PERSON_DISPLAY_NONE;
-    match *(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()
-    {
+    match crate::ffi::gSpecialVar_0x8004.get() {
         EASY_CHAT_TYPE_PROFILE => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).easyChatProfile.as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatProfile[0]
+            ));
         }
         EASY_CHAT_TYPE_BATTLE_START => {
-            words = (*crate::gl!(gSaveBlock1Ptr))
-                .easyChatBattleStart
-                .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleStart[0]
+            ));
         }
         EASY_CHAT_TYPE_BATTLE_WON => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).easyChatBattleWon.as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleWon[0]
+            ));
         }
         EASY_CHAT_TYPE_BATTLE_LOST => {
-            words = (*crate::gl!(gSaveBlock1Ptr))
-                .easyChatBattleLost
-                .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleLost[0]
+            ));
         }
         4 => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).mail
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .words
-            .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).mail[crate::ffi::gSpecialVar_0x8005.get()].words[0]
+            ));
         }
         6 => {
-            bard = &raw mut (*crate::gl!(gSaveBlock1Ptr)).oldMan.bard;
+            bard = crate::gl!(&(crate::save_blocks::save1()).oldMan.bard);
             for i in 0..NUM_BARD_SONG_WORDS {
-                (*bard).newSongLyrics[i] = (*bard).songLyrics[i];
+                crate::gl!(bard.newSongLyrics[i] = crate::gl!(bard.songLyrics[i]));
             }
-            words = (*bard).newSongLyrics.as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(&bard.newSongLyrics[0]));
         }
         EASY_CHAT_TYPE_INTERVIEW => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .bravoTrainer
-            .words
-            .as_mut_ptr();
-            displayedPersonType = gSpecialVar_0x8006 as u8;
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .bravoTrainer
+                    .words[0]
+            ));
+            displayedPersonType = gSpecialVar_0x8006.get() as u8;
         }
         EASY_CHAT_TYPE_FAN_CLUB => {
-            words = &raw mut (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .fanclubOpinions
-            .words[*(&raw const crate::ffi::gSpecialVar_0x8006)
-                .cast::<u16>()
-                .cast_mut()];
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .fanclubOpinions
+                    .words[crate::ffi::gSpecialVar_0x8006.get()]
+            ));
             displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
         }
         EASY_CHAT_TYPE_DUMMY_SHOW => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .dummy
-            .words
-            .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .dummy
+                    .words[0]
+            ));
             displayedPersonType = EASY_CHAT_PERSON_REPORTER_MALE;
         }
         9 => {
-            words = (*gStringVar3.as_ptr()).as_mut_ptr() as *mut u16;
-            *words = (*crate::gl!(gSaveBlock1Ptr)).dewfordTrends[0].words[0];
-            *words.at(1) = (*crate::gl!(gSaveBlock1Ptr)).dewfordTrends[0].words[1];
+            words = crate::global::Loan::to(crate::gl!(&gStringVar3[0])).cast();
+            *words = crate::gl!((crate::save_blocks::save1()).dewfordTrends[0].words[0]);
+            *words.at(1) = crate::gl!((crate::save_blocks::save1()).dewfordTrends[0].words[1]);
         }
         EASY_CHAT_TYPE_GABBY_AND_TY => {
-            words = (*crate::gl!(gSaveBlock1Ptr))
-                .gabbyAndTyData
-                .quote
-                .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).gabbyAndTyData.quote[0]
+            ));
             *words = EC_EMPTY_WORD;
             displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
         }
         11 => {
-            words = &raw mut (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .bravoTrainer
-            .words[*(&raw const crate::ffi::gSpecialVar_0x8006)
-                .cast::<u16>()
-                .cast_mut()];
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .bravoTrainer
+                    .words[crate::ffi::gSpecialVar_0x8006.get()]
+            ));
             displayedPersonType = EASY_CHAT_PERSON_REPORTER_MALE;
         }
         EASY_CHAT_TYPE_BATTLE_TOWER_INTERVIEW => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .bravoTrainerTower
-            .words
-            .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .bravoTrainerTower
+                    .words[0]
+            ));
             displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
         }
         13 => {
-            words = (*gStringVar3.as_ptr()).as_mut_ptr() as *mut u16;
+            words = crate::global::Loan::to(crate::gl!(&gStringVar3[0])).cast();
             InitializeEasyChatWordArray(words, 2);
         }
         EASY_CHAT_TYPE_FAN_QUESTION => {
-            words = (*crate::gl!(gSaveBlock1Ptr)).tvShows
-                [*(&raw const crate::ffi::gSpecialVar_0x8005)
-                    .cast::<u16>()
-                    .cast_mut()]
-            .fanClubSpecial
-            .words
-            .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).tvShows[crate::ffi::gSpecialVar_0x8005.get()]
+                    .fanClubSpecial
+                    .words[0]
+            ));
             *words = EC_EMPTY_WORD;
             displayedPersonType = EASY_CHAT_PERSON_BOY;
         }
         15 => {
-            words = &raw mut (*crate::gl!(gSaveBlock1Ptr)).lilycoveLady.quiz.playerAnswer;
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).lilycoveLady.quiz.playerAnswer
+            ));
         }
         16 => {
             return;
         }
         17 => {
-            words = (*crate::gl!(gSaveBlock1Ptr))
-                .lilycoveLady
-                .quiz
-                .question
-                .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).lilycoveLady.quiz.question[0]
+            ));
         }
         18 => {
-            words = &raw mut (*crate::gl!(gSaveBlock1Ptr))
-                .lilycoveLady
-                .quiz
-                .correctAnswer;
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1())
+                    .lilycoveLady
+                    .quiz
+                    .correctAnswer
+            ));
         }
         19 => {
-            words = (*crate::gl!(gSaveBlock2Ptr)).apprentices[0]
-                .speechWon
-                .as_mut_ptr();
+            words = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save2()).apprentices[0].speechWon[0]
+            ));
         }
         20 => {
             words = GetQuestionnaireWordsPtr();
@@ -816,22 +789,24 @@ pub unsafe fn ShowEasyChatScreen() {
     }
     CleanupOverworldWindowsAndTilemaps();
     DoEasyChatScreen(
-        gSpecialVar_0x8004 as u8,
+        gSpecialVar_0x8004.get() as u8,
         words,
         Some(CB2_ReturnToFieldContinueScript),
         displayedPersonType,
     );
 }
-pub(crate) unsafe fn CB2_QuizLadyQuestion() {
-    let mut lilycoveLady: *mut LilycoveLady = null_mut();
+pub(crate) fn CB2_QuizLadyQuestion() {
+    let mut lilycoveLady: crate::global::Loan<'_, LilycoveLady> = crate::global::Link::NULL;
     UpdatePaletteFade();
     match crate::gl!(gMain.state) {
         0 => {
             FadeScreen(FADE_TO_BLACK, 0);
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                lilycoveLady = &raw mut (*crate::gl!(gSaveBlock1Ptr)).lilycoveLady;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                lilycoveLady = crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).lilycoveLady
+                ));
                 (*lilycoveLady).quiz.playerAnswer = EC_EMPTY_WORD;
                 CleanupOverworldWindowsAndTilemaps();
                 DoQuizQuestionEasyChatScreen();
@@ -843,7 +818,7 @@ pub(crate) unsafe fn CB2_QuizLadyQuestion() {
     crate::gl!(gMain.state += 1);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn QuizLadyShowQuizQuestion() {
+pub fn QuizLadyShowQuizQuestion() {
     SetMainCallback2(Some(CB2_QuizLadyQuestion));
 }
 fn GetQuizLadyScreenByFuncId(funcId: u16) -> i32 {
@@ -861,112 +836,128 @@ fn IsFuncIdForQuizLadyScreen(funcId: u16) -> u32 {
         1
     }) as u32
 }
-unsafe fn EnterQuizLadyScreen(funcId: u16) {
+fn EnterQuizLadyScreen(funcId: u16) {
     let i: i32 = GetQuizLadyScreenByFuncId(funcId);
     ResetTasks();
     ExitEasyChatScreen(sQuizLadyEasyChatScreens[i].callback);
 }
-pub(crate) unsafe fn DoQuizAnswerEasyChatScreen() {
+pub(crate) fn DoQuizAnswerEasyChatScreen() {
     DoEasyChatScreen(
         EASY_CHAT_TYPE_QUIZ_ANSWER,
-        &raw mut (*crate::gl!(gSaveBlock1Ptr)).lilycoveLady.quiz.playerAnswer,
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).lilycoveLady.quiz.playerAnswer
+        )),
         Some(CB2_ReturnToFieldContinueScript),
         EASY_CHAT_PERSON_DISPLAY_NONE,
     );
 }
-pub(crate) unsafe fn DoQuizQuestionEasyChatScreen() {
+pub(crate) fn DoQuizQuestionEasyChatScreen() {
     DoEasyChatScreen(
         EASY_CHAT_TYPE_QUIZ_QUESTION,
-        (*crate::gl!(gSaveBlock1Ptr))
-            .lilycoveLady
-            .quiz
-            .question
-            .as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).lilycoveLady.quiz.question[0]
+        )),
         Some(CB2_ReturnToFieldContinueScript),
         EASY_CHAT_PERSON_DISPLAY_NONE,
     );
 }
-pub(crate) unsafe fn DoQuizSetAnswerEasyChatScreen() {
+pub(crate) fn DoQuizSetAnswerEasyChatScreen() {
     DoEasyChatScreen(
         EASY_CHAT_TYPE_QUIZ_SET_ANSWER,
-        &raw mut (*crate::gl!(gSaveBlock1Ptr))
-            .lilycoveLady
-            .quiz
-            .correctAnswer,
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1())
+                .lilycoveLady
+                .quiz
+                .correctAnswer
+        )),
         Some(CB2_ReturnToFieldContinueScript),
         EASY_CHAT_PERSON_DISPLAY_NONE,
     );
 }
-pub(crate) unsafe fn DoQuizSetQuestionEasyChatScreen() {
+pub(crate) fn DoQuizSetQuestionEasyChatScreen() {
     DoEasyChatScreen(
         EASY_CHAT_TYPE_QUIZ_SET_QUESTION,
-        (*crate::gl!(gSaveBlock1Ptr))
-            .lilycoveLady
-            .quiz
-            .question
-            .as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save1()).lilycoveLady.quiz.question[0]
+        )),
         Some(CB2_ReturnToFieldContinueScript),
         EASY_CHAT_PERSON_DISPLAY_NONE,
     );
 }
-unsafe fn InitEasyChatScreenStruct(r#type: u8, words: *mut u16, displayedPersonType: u8) -> u8 {
+fn InitEasyChatScreenStruct(
+    r#type: u8,
+    words: crate::global::Link<u16>,
+    displayedPersonType: u8,
+) -> u8 {
     let mut i: i32 = 0;
-    crate::gl!(sEasyChatScreen = Alloc(80) as *mut EasyChatScreen);
-    if (*sEasyChatScreen.as_ptr()).is_null() {
+    sEasyChatScreen.alloc(80);
+    if sEasyChatScreen.link().is_null() {
         return FALSE;
     }
-    (*crate::gl!(sEasyChatScreen)).r#type = r#type;
-    (*crate::gl!(sEasyChatScreen)).savedPhrase = words;
-    (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 0;
-    (*crate::gl!(sEasyChatScreen)).mainCursorRow = 0;
-    (*crate::gl!(sEasyChatScreen)).inAlphabetMode = FALSE;
-    (*crate::gl!(sEasyChatScreen)).displayedPersonType = displayedPersonType;
-    (*crate::gl!(sEasyChatScreen)).unused = 0;
+    crate::gl!((sEasyChatScreen.r()).r#type = r#type);
+    crate::gl!((sEasyChatScreen.r()).savedPhrase = words);
+    crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 0);
+    crate::gl!((sEasyChatScreen.r()).mainCursorRow = 0);
+    crate::gl!((sEasyChatScreen.r()).inAlphabetMode = FALSE);
+    crate::gl!((sEasyChatScreen.r()).displayedPersonType = displayedPersonType);
+    crate::gl!((sEasyChatScreen.r()).unused = 0);
     let templateId: u8 = GetEachChatScreenTemplateId(r#type);
     if r#type == EASY_CHAT_TYPE_QUIZ_QUESTION {
-        GetQuizTitle((*crate::gl!(sEasyChatScreen)).quizTitle.as_mut_ptr());
-        (*crate::gl!(sEasyChatScreen)).titleText =
-            (*crate::gl!(sEasyChatScreen)).quizTitle.as_mut_ptr();
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_QUIZ_QUESTION;
+        GetQuizTitle(crate::global::Loan::to(crate::gl!(
+            &(sEasyChatScreen.r()).quizTitle[0]
+        )));
+        crate::gl!(
+            (sEasyChatScreen.r()).titleText =
+                crate::global::Loan::to(crate::gl!(&(sEasyChatScreen.r()).quizTitle[0]))
+        );
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_QUIZ_QUESTION);
     } else {
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_PHRASE;
-        (*crate::gl!(sEasyChatScreen)).titleText = sEasyChatScreenTemplates[templateId].titleText;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_PHRASE);
+        crate::gl!(
+            (sEasyChatScreen.r()).titleText = sEasyChatScreenTemplates[templateId].titleText
+        );
     }
-    (*crate::gl!(sEasyChatScreen)).numColumns = sEasyChatScreenTemplates[templateId].numColumns;
-    (*crate::gl!(sEasyChatScreen)).numRows = sEasyChatScreenTemplates[templateId].numRows;
-    (*crate::gl!(sEasyChatScreen)).maxWords =
-        (*crate::gl!(sEasyChatScreen)).numColumns * (*crate::gl!(sEasyChatScreen)).numRows;
-    (*crate::gl!(sEasyChatScreen)).templateId = templateId;
-    if (*crate::gl!(sEasyChatScreen)).maxWords > 9 {
-        (*crate::gl!(sEasyChatScreen)).maxWords = 9;
+    crate::gl!((sEasyChatScreen.r()).numColumns = sEasyChatScreenTemplates[templateId].numColumns);
+    crate::gl!((sEasyChatScreen.r()).numRows = sEasyChatScreenTemplates[templateId].numRows);
+    crate::gl!(
+        (sEasyChatScreen.r()).maxWords = crate::gl!((sEasyChatScreen.r()).numColumns)
+            * crate::gl!((sEasyChatScreen.r()).numRows)
+    );
+    crate::gl!((sEasyChatScreen.r()).templateId = templateId);
+    if crate::gl!((sEasyChatScreen.r()).maxWords) > 9 {
+        crate::gl!((sEasyChatScreen.r()).maxWords = 9);
     }
     if !words.is_null() {
         CpuSet(
-            words as *mut c_void,
-            (*crate::gl!(sEasyChatScreen)).currentPhrase.as_mut_ptr() as *mut c_void,
-            ((*crate::gl!(sEasyChatScreen)).maxWords as u32 * 2 / 2) & 0x1FFFFF,
+            words.cast(),
+            crate::global::Loan::to(crate::gl!(&(sEasyChatScreen.r()).currentPhrase[0])).cast(),
+            (crate::gl!((sEasyChatScreen.r()).maxWords) as u32 * 2 / 2) & 0x1FFFFF,
         );
     } else {
         i = 0;
-        while i < (*crate::gl!(sEasyChatScreen)).maxWords as i32 {
-            (*crate::gl!(sEasyChatScreen)).currentPhrase[i] = EC_EMPTY_WORD;
+        while i < crate::gl!((sEasyChatScreen.r()).maxWords) as i32 {
+            crate::gl!((sEasyChatScreen.r()).currentPhrase[i] = EC_EMPTY_WORD);
             i += 1;
         }
-        (*crate::gl!(sEasyChatScreen)).savedPhrase =
-            (*crate::gl!(sEasyChatScreen)).currentPhrase.as_mut_ptr();
+        crate::gl!(
+            (sEasyChatScreen.r()).savedPhrase =
+                crate::global::Loan::to(crate::gl!(&(sEasyChatScreen.r()).currentPhrase[0]))
+        );
     }
-    (*crate::gl!(sEasyChatScreen)).keyboardLastRow =
-        ((GetNumUnlockedEasyChatGroups() as i32 - 1) / 2) as u8 + 1;
+    crate::gl!(
+        (sEasyChatScreen.r()).keyboardLastRow =
+            ((GetNumUnlockedEasyChatGroups() as i32 - 1) / 2) as u8 + 1
+    );
     TRUE
 }
-unsafe fn FreeEasyChatScreenStruct() {
-    if !(*sEasyChatScreen.as_ptr()).is_null() {
-        Free(crate::gl!(sEasyChatScreen) as *mut c_void);
-        crate::gl!(sEasyChatScreen = null_mut());
+fn FreeEasyChatScreenStruct() {
+    if !sEasyChatScreen.link().is_null() {
+        Free(sEasyChatScreen.link().cast());
+        sEasyChatScreen.clear();
     }
 }
-unsafe fn HandleEasyChatInput() -> u16 {
-    match (*crate::gl!(sEasyChatScreen)).inputState {
+fn HandleEasyChatInput() -> u16 {
+    match crate::gl!((sEasyChatScreen.r()).inputState) {
         INPUTSTATE_PHRASE => {
             return HandleEasyChatInput_Phrase();
         }
@@ -1004,7 +995,7 @@ unsafe fn HandleEasyChatInput() -> u16 {
     }
     ECFUNC_NONE
 }
-unsafe fn IsCurrentFrame2x5() -> u32 {
+fn IsCurrentFrame2x5() -> u32 {
     match GetEasyChatScreenFrameId() {
         FRAMEID_MAIL | 7 | FRAMEID_QUIZ_SET_QUESTION => {
             return TRUE as u32;
@@ -1013,74 +1004,80 @@ unsafe fn IsCurrentFrame2x5() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn HandleEasyChatInput_Phrase() -> u16 {
+fn HandleEasyChatInput_Phrase() -> u16 {
     'l2: {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
             ClearUnusedField();
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_KEYBOARD;
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn = 0;
-            (*crate::gl!(sEasyChatScreen)).keyboardRow = 0;
-            (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset = 0;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_KEYBOARD);
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn = 0);
+            crate::gl!((sEasyChatScreen.r()).keyboardRow = 0);
+            crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset = 0);
             return ECFUNC_OPEN_KEYBOARD;
         } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             return StartConfirmExitPrompt();
         } else if crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0 {
             return TryConfirmWords();
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorRow -= 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorRow -= 1);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn -= 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn -= 1);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorRow += 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorRow += 1);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn += 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn += 1);
             break 'l2;
         }
         return ECFUNC_NONE;
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorRow < 0 {
-        (*crate::gl!(sEasyChatScreen)).mainCursorRow =
-            sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numRows as i8;
+    if crate::gl!((sEasyChatScreen.r()).mainCursorRow) < 0 {
+        crate::gl!(
+            (sEasyChatScreen.r()).mainCursorRow = sEasyChatScreenTemplates
+                [crate::gl!((sEasyChatScreen.r()).templateId)]
+            .numRows as i8
+        );
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorRow as i32
-        > sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numRows as i32
+    if crate::gl!((sEasyChatScreen.r()).mainCursorRow) as i32
+        > sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].numRows as i32
     {
-        (*crate::gl!(sEasyChatScreen)).mainCursorRow = 0;
+        crate::gl!((sEasyChatScreen.r()).mainCursorRow = 0);
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorRow as i32
-        == sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numRows as i32
+    if crate::gl!((sEasyChatScreen.r()).mainCursorRow) as i32
+        == sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].numRows as i32
     {
-        if (*crate::gl!(sEasyChatScreen)).mainCursorColumn > 2 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 2;
+        if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) > 2 {
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 2);
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS);
         return ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS;
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorColumn < 0 {
-        (*crate::gl!(sEasyChatScreen)).mainCursorColumn =
-            sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numColumns as i8
-                - 1;
+    if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) < 0 {
+        crate::gl!(
+            (sEasyChatScreen.r()).mainCursorColumn = sEasyChatScreenTemplates
+                [crate::gl!((sEasyChatScreen.r()).templateId)]
+            .numColumns as i8
+                - 1
+        );
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorColumn as i32
-        >= sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numColumns as i32
+    if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) as i32
+        >= sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].numColumns as i32
     {
-        (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 0;
+        crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 0);
     }
     if IsCurrentFrame2x5() != 0
-        && (*crate::gl!(sEasyChatScreen)).mainCursorColumn == 1
-        && (*crate::gl!(sEasyChatScreen)).mainCursorRow == 4
+        && crate::gl!((sEasyChatScreen.r()).mainCursorColumn) == 1
+        && crate::gl!((sEasyChatScreen.r()).mainCursorRow) == 4
     {
-        (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 0;
+        crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 0);
     }
     ECFUNC_UPDATE_MAIN_CURSOR
 }
-unsafe fn HandleEasyChatInput_MainScreenButtons() -> u16 {
+fn HandleEasyChatInput_MainScreenButtons() -> u16 {
     'l2: {
         if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-            match (*crate::gl!(sEasyChatScreen)).mainCursorColumn {
+            match crate::gl!((sEasyChatScreen.r()).mainCursorColumn) {
                 0 => {
                     return DoDeleteAllButton() as u16;
                 }
@@ -1101,57 +1098,60 @@ unsafe fn HandleEasyChatInput_MainScreenButtons() -> u16 {
         } else if crate::gl!(gMain.newKeys) as i32 & START_BUTTON != 0 {
             return TryConfirmWords();
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorRow -= 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorRow -= 1);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn -= 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn -= 1);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorRow = 0;
+            crate::gl!((sEasyChatScreen.r()).mainCursorRow = 0);
             break 'l2;
         } else if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn += 1;
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn += 1);
             break 'l2;
         }
         return ECFUNC_NONE;
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorRow as i32
-        == sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numRows as i32
+    if crate::gl!((sEasyChatScreen.r()).mainCursorRow) as i32
+        == sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].numRows as i32
     {
         let numFooterColumns: i32 = if FooterHasFourOptions() != 0 { 4 } else { 3 };
-        if (*crate::gl!(sEasyChatScreen)).mainCursorColumn < 0 {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn = numFooterColumns as i8 - 1;
+        if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) < 0 {
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn = numFooterColumns as i8 - 1);
         }
-        if (*crate::gl!(sEasyChatScreen)).mainCursorColumn as i32 >= numFooterColumns {
-            (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 0;
+        if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) as i32 >= numFooterColumns {
+            crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 0);
         }
         return ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS;
     }
-    if (*crate::gl!(sEasyChatScreen)).mainCursorColumn as i32
-        >= sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numColumns as i32
+    if crate::gl!((sEasyChatScreen.r()).mainCursorColumn) as i32
+        >= sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].numColumns as i32
     {
-        (*crate::gl!(sEasyChatScreen)).mainCursorColumn =
-            sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].numColumns as i8
-                - 1;
+        crate::gl!(
+            (sEasyChatScreen.r()).mainCursorColumn = sEasyChatScreenTemplates
+                [crate::gl!((sEasyChatScreen.r()).templateId)]
+            .numColumns as i8
+                - 1
+        );
     }
     if IsCurrentFrame2x5() != 0
-        && (*crate::gl!(sEasyChatScreen)).mainCursorColumn == 1
-        && (*crate::gl!(sEasyChatScreen)).mainCursorRow == 4
+        && crate::gl!((sEasyChatScreen.r()).mainCursorColumn) == 1
+        && crate::gl!((sEasyChatScreen.r()).mainCursorRow) == 4
     {
-        (*crate::gl!(sEasyChatScreen)).mainCursorColumn = 0;
+        crate::gl!((sEasyChatScreen.r()).mainCursorColumn = 0);
     }
-    (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_PHRASE;
+    crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_PHRASE);
     ECFUNC_UPDATE_MAIN_CURSOR
 }
-unsafe fn HandleEasyChatInput_Keyboard() -> u16 {
+fn HandleEasyChatInput_Keyboard() -> u16 {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
         return ExitKeyboardToMainScreen() as u16;
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
-        if (*crate::gl!(sEasyChatScreen)).keyboardColumn != -1 {
+        if crate::gl!((sEasyChatScreen.r()).keyboardColumn) != -1 {
             return SelectKeyboardGroup() as u16;
         }
-        match (*crate::gl!(sEasyChatScreen)).keyboardRow {
+        match crate::gl!((sEasyChatScreen.r()).keyboardRow) {
             0 => {
                 return StartSwitchKeyboardMode() as u16;
             }
@@ -1181,9 +1181,9 @@ unsafe fn HandleEasyChatInput_Keyboard() -> u16 {
     }
     ECFUNC_NONE
 }
-unsafe fn HandleEasyChatInput_WordSelect() -> u16 {
+fn HandleEasyChatInput_WordSelect() -> u16 {
     if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_KEYBOARD;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_KEYBOARD);
         return ECFUNC_RETURN_TO_KEYBOARD;
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
@@ -1209,16 +1209,16 @@ unsafe fn HandleEasyChatInput_WordSelect() -> u16 {
     }
     ECFUNC_NONE
 }
-unsafe fn HandleEasyChatInput_ExitPrompt() -> u16 {
+fn HandleEasyChatInput_ExitPrompt() -> u16 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         MENU_B_PRESSED | 1 => {
-            (*crate::gl!(sEasyChatScreen)).inputState = GetEasyChatBackupState();
+            crate::gl!((sEasyChatScreen.r()).inputState = GetEasyChatBackupState());
             return ECFUNC_CLOSE_PROMPT;
         }
         0 => {
-            gSpecialVar_Result = 0;
-            if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
-                || (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER
+            gSpecialVar_Result.set(0);
+            if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
+                || crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_ANSWER
             {
                 SaveCurrentPhrase();
             }
@@ -1233,15 +1233,15 @@ unsafe fn HandleEasyChatInput_ExitPrompt() -> u16 {
         0
     }
 }
-unsafe fn HandleEasyChatInput_ConfirmWordsYesNo() -> u16 {
+fn HandleEasyChatInput_ConfirmWordsYesNo() -> u16 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         MENU_B_PRESSED | 1 => {
-            (*crate::gl!(sEasyChatScreen)).inputState = GetEasyChatBackupState();
+            crate::gl!((sEasyChatScreen.r()).inputState = GetEasyChatBackupState());
             return ECFUNC_CLOSE_PROMPT;
         }
         0 => {
             SetSpecialEasyChatResult();
-            gSpecialVar_Result = GetEasyChatCompleted() as u16;
+            gSpecialVar_Result.set(GetEasyChatCompleted() as u16);
             SaveCurrentPhrase();
             return ECFUNC_EXIT;
         }
@@ -1254,15 +1254,15 @@ unsafe fn HandleEasyChatInput_ConfirmWordsYesNo() -> u16 {
         0
     }
 }
-unsafe fn HandleEasyChatInput_DeleteAllYesNo() -> u16 {
+fn HandleEasyChatInput_DeleteAllYesNo() -> u16 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         MENU_B_PRESSED | 1 => {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS);
             return ECFUNC_CLOSE_PROMPT;
         }
         0 => {
             ResetCurrentPhrase();
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS);
             return ECFUNC_CLOSE_PROMPT_AFTER_DELETE;
         }
         _ => {
@@ -1274,7 +1274,7 @@ unsafe fn HandleEasyChatInput_DeleteAllYesNo() -> u16 {
         0
     }
 }
-unsafe fn HandleEasyChatInput_QuizQuestion() -> u16 {
+fn HandleEasyChatInput_QuizQuestion() -> u16 {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         return ECFUNC_QUIZ_ANSWER;
     }
@@ -1283,27 +1283,27 @@ unsafe fn HandleEasyChatInput_QuizQuestion() -> u16 {
     }
     ECFUNC_NONE
 }
-unsafe fn HandleEasyChatInput_WaitForMsg() -> u16 {
+fn HandleEasyChatInput_WaitForMsg() -> u16 {
     if crate::gl!(gMain.newKeys) as i32 & 3 != 0 {
-        (*crate::gl!(sEasyChatScreen)).inputState = GetEasyChatBackupState();
+        crate::gl!((sEasyChatScreen.r()).inputState = GetEasyChatBackupState());
         return ECFUNC_CLOSE_PROMPT;
     }
     ECFUNC_NONE
 }
-unsafe fn HandleEasyChatInput_StartConfirmLyrics() -> u16 {
-    (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_LYRICS_YES_NO;
+fn HandleEasyChatInput_StartConfirmLyrics() -> u16 {
+    crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_LYRICS_YES_NO);
     ECFUNC_PROMPT_CONFIRM
 }
-unsafe fn HandleEasyChatInput_ConfirmLyricsYesNo() -> u16 {
+fn HandleEasyChatInput_ConfirmLyricsYesNo() -> u16 {
     match Menu_ProcessInputNoWrapClearOnChoose() {
         MENU_B_PRESSED | 1 => {
             ResetCurrentPhraseToSaved();
-            (*crate::gl!(sEasyChatScreen)).inputStateBackup = INPUTSTATE_PHRASE;
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputStateBackup = INPUTSTATE_PHRASE);
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_SONG_TOO_SHORT;
         }
         0 => {
-            gSpecialVar_Result = GetEasyChatCompleted() as u16;
+            gSpecialVar_Result.set(GetEasyChatCompleted() as u16);
             SaveCurrentPhrase();
             return ECFUNC_EXIT;
         }
@@ -1316,16 +1316,20 @@ unsafe fn HandleEasyChatInput_ConfirmLyricsYesNo() -> u16 {
         0
     }
 }
-unsafe fn StartConfirmExitPrompt() -> u16 {
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_APPRENTICE
-        || (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_CONTEST_INTERVIEW
+fn StartConfirmExitPrompt() -> u16 {
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_APPRENTICE
+        || crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_CONTEST_INTERVIEW
     {
-        (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+        crate::gl!(
+            (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+        );
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
         return ECFUNC_MSG_CANT_EXIT;
     } else {
-        (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_EXIT_PROMPT;
+        crate::gl!(
+            (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+        );
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_EXIT_PROMPT);
         return ECFUNC_PROMPT_EXIT;
     }
     #[allow(unreachable_code)]
@@ -1333,14 +1337,18 @@ unsafe fn StartConfirmExitPrompt() -> u16 {
         0
     }
 }
-unsafe fn DoDeleteAllButton() -> i32 {
-    (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-    if (*crate::gl!(sEasyChatScreen)).r#type != EASY_CHAT_TYPE_BARD_SONG {
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_DELETE_ALL_YES_NO;
+fn DoDeleteAllButton() -> i32 {
+    crate::gl!(
+        (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+    );
+    if crate::gl!((sEasyChatScreen.r()).r#type) != EASY_CHAT_TYPE_BARD_SONG {
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_DELETE_ALL_YES_NO);
         return ECFUNC_PROMPT_DELETE_ALL;
     } else {
-        (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+        crate::gl!(
+            (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+        );
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
         return ECFUNC_MSG_CANT_DELETE_LYRICS;
     }
     #[allow(unreachable_code)]
@@ -1348,57 +1356,59 @@ unsafe fn DoDeleteAllButton() -> i32 {
         0
     }
 }
-unsafe fn TryConfirmWords() -> u16 {
-    (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION {
+fn TryConfirmWords() -> u16 {
+    crate::gl!(
+        (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+    );
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_QUESTION {
         if IsQuizQuestionEmpty() != 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_CREATE_QUIZ;
         }
         if IsQuizAnswerEmpty() != 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_SELECT_ANSWER;
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
-    } else if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER {
+    } else if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_ANSWER {
         if IsQuizAnswerEmpty() != 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_SELECT_ANSWER;
         }
         if IsQuizQuestionEmpty() != 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_CREATE_QUIZ;
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
-    } else if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_TRENDY_PHRASE
-        || (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_GOOD_SAYING
+    } else if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_TRENDY_PHRASE
+        || crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_GOOD_SAYING
     {
         if IsCurrentPhraseFull() == 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_COMBINE_TWO_WORDS;
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
-    } else if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_APPRENTICE
-        || (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_CONTEST_INTERVIEW
+    } else if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_APPRENTICE
+        || crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_CONTEST_INTERVIEW
     {
         if IsCurrentPhraseEmpty() != 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WAIT_FOR_MSG;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WAIT_FOR_MSG);
             return ECFUNC_MSG_CANT_EXIT;
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
-    } else if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUESTIONNAIRE {
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+    } else if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUESTIONNAIRE {
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
     } else {
         if IsCurrentPhraseEmpty() == TRUE as u32 || GetEasyChatCompleted() == 0 {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_EXIT_PROMPT;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_EXIT_PROMPT);
             return ECFUNC_PROMPT_EXIT;
         }
-        (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO);
         return ECFUNC_PROMPT_CONFIRM;
     }
     #[allow(unreachable_code)]
@@ -1406,9 +1416,11 @@ unsafe fn TryConfirmWords() -> u16 {
         0
     }
 }
-unsafe fn DoQuizButton() -> i32 {
-    (*crate::gl!(sEasyChatScreen)).inputStateBackup = (*crate::gl!(sEasyChatScreen)).inputState;
-    match (*crate::gl!(sEasyChatScreen)).r#type {
+fn DoQuizButton() -> i32 {
+    crate::gl!(
+        (sEasyChatScreen.r()).inputStateBackup = crate::gl!((sEasyChatScreen.r()).inputState)
+    );
+    match crate::gl!((sEasyChatScreen.r()).r#type) {
         EASY_CHAT_TYPE_QUIZ_ANSWER => {
             return ECFUNC_QUIZ_QUESTION;
         }
@@ -1429,11 +1441,11 @@ unsafe fn DoQuizButton() -> i32 {
         0
     }
 }
-unsafe fn GetEasyChatBackupState() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).inputStateBackup
+fn GetEasyChatBackupState() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).inputStateBackup)
 }
-unsafe fn SelectKeyboardGroup() -> i32 {
-    if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0 {
+fn SelectKeyboardGroup() -> i32 {
+    if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0 {
         let groupId: u8 = GetUnlockedEasyChatGroupId(GetSelectedGroupIndex() as u8);
         SetSelectedWordGroup(FALSE as u32, groupId as u16);
     } else {
@@ -1443,30 +1455,30 @@ unsafe fn SelectKeyboardGroup() -> i32 {
     if numWords == 0 {
         return ECFUNC_NONE as i32;
     }
-    (*crate::gl!(sEasyChatScreen)).wordSelectLastRow = ((numWords as i32 - 1) / 2) as u8;
-    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset = 0;
-    (*crate::gl!(sEasyChatScreen)).wordSelectColumn = 0;
-    (*crate::gl!(sEasyChatScreen)).wordSelectRow = 0;
-    (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_WORD_SELECT;
+    crate::gl!((sEasyChatScreen.r()).wordSelectLastRow = ((numWords as i32 - 1) / 2) as u8);
+    crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset = 0);
+    crate::gl!((sEasyChatScreen.r()).wordSelectColumn = 0);
+    crate::gl!((sEasyChatScreen.r()).wordSelectRow = 0);
+    crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_WORD_SELECT);
     ECFUNC_OPEN_WORD_SELECT
 }
-unsafe fn ExitKeyboardToMainScreen() -> i32 {
-    (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_PHRASE;
+fn ExitKeyboardToMainScreen() -> i32 {
+    crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_PHRASE);
     ECFUNC_CLOSE_KEYBOARD
 }
-unsafe fn StartSwitchKeyboardMode() -> i32 {
-    (*crate::gl!(sEasyChatScreen)).keyboardColumn = 0;
-    (*crate::gl!(sEasyChatScreen)).keyboardRow = 0;
-    (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset = 0;
-    if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0 {
-        (*crate::gl!(sEasyChatScreen)).inAlphabetMode = TRUE;
+fn StartSwitchKeyboardMode() -> i32 {
+    crate::gl!((sEasyChatScreen.r()).keyboardColumn = 0);
+    crate::gl!((sEasyChatScreen.r()).keyboardRow = 0);
+    crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset = 0);
+    if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0 {
+        crate::gl!((sEasyChatScreen.r()).inAlphabetMode = TRUE);
     } else {
-        (*crate::gl!(sEasyChatScreen)).inAlphabetMode = FALSE;
+        crate::gl!((sEasyChatScreen.r()).inAlphabetMode = FALSE);
     }
     ECFUNC_SWITCH_KEYBOARD_MODE
 }
-unsafe fn DeleteSelectedWord() -> i32 {
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_BARD_SONG {
+fn DeleteSelectedWord() -> i32 {
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_BARD_SONG {
         PlaySE(SE_FAILURE);
         return ECFUNC_NONE as i32;
     } else {
@@ -1478,18 +1490,18 @@ unsafe fn DeleteSelectedWord() -> i32 {
         0
     }
 }
-unsafe fn SelectNewWord() -> i32 {
+fn SelectNewWord() -> i32 {
     let easyChatWord: u16 = GetWordFromSelectedGroup(GetSelectedWordIndex());
     if DummyWordCheck(easyChatWord as i32) != 0 {
         PlaySE(SE_FAILURE);
         return ECFUNC_NONE as i32;
     } else {
         SetSelectedWord(easyChatWord);
-        if (*crate::gl!(sEasyChatScreen)).r#type != EASY_CHAT_TYPE_BARD_SONG {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_PHRASE;
+        if crate::gl!((sEasyChatScreen.r()).r#type) != EASY_CHAT_TYPE_BARD_SONG {
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_PHRASE);
             return ECFUNC_CLOSE_WORD_SELECT;
         } else {
-            (*crate::gl!(sEasyChatScreen)).inputState = INPUTSTATE_START_CONFIRM_LYRICS;
+            crate::gl!((sEasyChatScreen.r()).inputState = INPUTSTATE_START_CONFIRM_LYRICS);
             return ECFUNC_PROMPT_CONFIRM_LYRICS;
         }
     }
@@ -1498,46 +1510,48 @@ unsafe fn SelectNewWord() -> i32 {
         0
     }
 }
-unsafe fn SaveCurrentPhrase() {
+fn SaveCurrentPhrase() {
     let mut i: i32 = 0;
-    while i < (*crate::gl!(sEasyChatScreen)).maxWords as i32 {
-        *(*crate::gl!(sEasyChatScreen)).savedPhrase.at(i) =
-            (*crate::gl!(sEasyChatScreen)).currentPhrase[i];
+    while i < crate::gl!((sEasyChatScreen.r()).maxWords) as i32 {
+        *crate::gl!((sEasyChatScreen.r()).savedPhrase).at(i) =
+            crate::gl!((sEasyChatScreen.r()).currentPhrase[i]);
         i += 1;
     }
 }
-unsafe fn ResetCurrentPhrase() {
+fn ResetCurrentPhrase() {
     let mut i: i32 = 0;
-    while i < (*crate::gl!(sEasyChatScreen)).maxWords as i32 {
-        (*crate::gl!(sEasyChatScreen)).currentPhrase[i] = EC_EMPTY_WORD;
+    while i < crate::gl!((sEasyChatScreen.r()).maxWords) as i32 {
+        crate::gl!((sEasyChatScreen.r()).currentPhrase[i] = EC_EMPTY_WORD);
         i += 1;
     }
 }
-unsafe fn ResetCurrentPhraseToSaved() {
+fn ResetCurrentPhraseToSaved() {
     let mut i: i32 = 0;
-    while i < (*crate::gl!(sEasyChatScreen)).maxWords as i32 {
-        (*crate::gl!(sEasyChatScreen)).currentPhrase[i] =
-            *(*crate::gl!(sEasyChatScreen)).savedPhrase.at(i);
+    while i < crate::gl!((sEasyChatScreen.r()).maxWords) as i32 {
+        crate::gl!(
+            (sEasyChatScreen.r()).currentPhrase[i] =
+                *crate::gl!((sEasyChatScreen.r()).savedPhrase).at(i)
+        );
         i += 1;
     }
 }
-unsafe fn SetSelectedWord(easyChatWord: u16) {
+fn SetSelectedWord(easyChatWord: u16) {
     let index: u16 = GetWordIndexToReplace();
-    (*crate::gl!(sEasyChatScreen)).currentPhrase[index] = easyChatWord;
+    crate::gl!((sEasyChatScreen.r()).currentPhrase[index] = easyChatWord);
 }
-unsafe fn DidPhraseChange() -> u8 {
-    for i in 0..((*crate::gl!(sEasyChatScreen)).maxWords as u16) {
-        if (*crate::gl!(sEasyChatScreen)).currentPhrase[i]
-            != *(*crate::gl!(sEasyChatScreen)).savedPhrase.at(i)
+fn DidPhraseChange() -> u8 {
+    for i in 0..(crate::gl!((sEasyChatScreen.r()).maxWords) as u16) {
+        if crate::gl!((sEasyChatScreen.r()).currentPhrase[i])
+            != *crate::gl!((sEasyChatScreen.r()).savedPhrase).at(i)
         {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn GetEasyChatCompleted() -> u32 {
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
-        || (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER
+fn GetEasyChatCompleted() -> u32 {
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
+        || crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_ANSWER
     {
         if IsQuizQuestionEmpty() != 0 {
             return FALSE as u32;
@@ -1554,9 +1568,9 @@ unsafe fn GetEasyChatCompleted() -> u32 {
         0
     }
 }
-pub(crate) unsafe fn MoveKeyboardCursor(input: i32) -> u16 {
-    if (*crate::gl!(sEasyChatScreen)).keyboardColumn != -1 {
-        if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0 {
+pub(crate) fn MoveKeyboardCursor(input: i32) -> u16 {
+    if crate::gl!((sEasyChatScreen.r()).keyboardColumn) != -1 {
+        if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0 {
             return MoveKeyboardCursor_GroupNames(input as u32) as u16;
         } else {
             return MoveKeyboardCursor_Alphabet(input as u32) as u16;
@@ -1569,32 +1583,32 @@ pub(crate) unsafe fn MoveKeyboardCursor(input: i32) -> u16 {
         0
     }
 }
-unsafe fn MoveKeyboardCursor_GroupNames(input: u32) -> i32 {
+fn MoveKeyboardCursor_GroupNames(input: u32) -> i32 {
     match input {
         INPUT_UP => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardRow as i32
-                != -((*crate::gl!(sEasyChatScreen)).keyboardScrollOffset as i32)
+            if crate::gl!((sEasyChatScreen.r()).keyboardRow) as i32
+                != -(crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset) as i32)
             {
-                if (*crate::gl!(sEasyChatScreen)).keyboardRow != 0 {
-                    (*crate::gl!(sEasyChatScreen)).keyboardRow -= 1;
+                if crate::gl!((sEasyChatScreen.r()).keyboardRow) != 0 {
+                    crate::gl!((sEasyChatScreen.r()).keyboardRow -= 1);
                     return ECFUNC_UPDATE_KEYBOARD_CURSOR;
                 } else {
-                    (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset -= 1;
+                    crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset -= 1);
                     return ECFUNC_GROUP_NAMES_SCROLL_UP;
                 }
             }
         }
         INPUT_DOWN => {
-            if ((*crate::gl!(sEasyChatScreen)).keyboardRow as i32
-                + (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset as i32)
-                < (*crate::gl!(sEasyChatScreen)).keyboardLastRow as i32 - 1
+            if (crate::gl!((sEasyChatScreen.r()).keyboardRow) as i32
+                + crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset) as i32)
+                < crate::gl!((sEasyChatScreen.r()).keyboardLastRow) as i32 - 1
             {
                 let mut funcId: i32 = 0;
-                if (*crate::gl!(sEasyChatScreen)).keyboardRow < 3 {
-                    (*crate::gl!(sEasyChatScreen)).keyboardRow += 1;
+                if crate::gl!((sEasyChatScreen.r()).keyboardRow) < 3 {
+                    crate::gl!((sEasyChatScreen.r()).keyboardRow += 1);
                     funcId = ECFUNC_UPDATE_KEYBOARD_CURSOR;
                 } else {
-                    (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset += 1;
+                    crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset += 1);
                     funcId = ECFUNC_GROUP_NAMES_SCROLL_DOWN;
                 }
                 ReduceToValidKeyboardColumn();
@@ -1602,16 +1616,16 @@ unsafe fn MoveKeyboardCursor_GroupNames(input: u32) -> i32 {
             }
         }
         INPUT_LEFT => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardColumn != 0 {
-                (*crate::gl!(sEasyChatScreen)).keyboardColumn -= 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardColumn) != 0 {
+                crate::gl!((sEasyChatScreen.r()).keyboardColumn -= 1);
             } else {
                 SetKeyboardCursorInButtonWindow();
             }
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_RIGHT => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardColumn < 1 {
-                (*crate::gl!(sEasyChatScreen)).keyboardColumn += 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardColumn) < 1 {
+                crate::gl!((sEasyChatScreen.r()).keyboardColumn += 1);
                 if IsSelectedKeyboardIndexInvalid() != 0 {
                     SetKeyboardCursorInButtonWindow();
                 }
@@ -1624,36 +1638,36 @@ unsafe fn MoveKeyboardCursor_GroupNames(input: u32) -> i32 {
     }
     ECFUNC_NONE as i32
 }
-unsafe fn MoveKeyboardCursor_Alphabet(input: u32) -> i32 {
+fn MoveKeyboardCursor_Alphabet(input: u32) -> i32 {
     match input {
         INPUT_UP => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardRow > 0 {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow -= 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardRow) > 0 {
+                crate::gl!((sEasyChatScreen.r()).keyboardRow -= 1);
             } else {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow = 3;
+                crate::gl!((sEasyChatScreen.r()).keyboardRow = 3);
             }
             ReduceToValidKeyboardColumn();
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_DOWN => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardRow < 3 {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow += 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardRow) < 3 {
+                crate::gl!((sEasyChatScreen.r()).keyboardRow += 1);
             } else {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow = 0;
+                crate::gl!((sEasyChatScreen.r()).keyboardRow = 0);
             }
             ReduceToValidKeyboardColumn();
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_RIGHT => {
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn += 1;
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn += 1);
             if IsSelectedKeyboardIndexInvalid() != 0 {
                 SetKeyboardCursorInButtonWindow();
             }
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_LEFT => {
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn -= 1;
-            if (*crate::gl!(sEasyChatScreen)).keyboardColumn < 0 {
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn -= 1);
+            if crate::gl!((sEasyChatScreen.r()).keyboardColumn) < 0 {
                 SetKeyboardCursorInButtonWindow();
             }
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
@@ -1662,66 +1676,68 @@ unsafe fn MoveKeyboardCursor_Alphabet(input: u32) -> i32 {
     }
     ECFUNC_NONE as i32
 }
-unsafe fn MoveKeyboardCursor_ButtonWindow(input: u32) -> i32 {
+fn MoveKeyboardCursor_ButtonWindow(input: u32) -> i32 {
     match input {
         INPUT_UP => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardRow != 0 {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow -= 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardRow) != 0 {
+                crate::gl!((sEasyChatScreen.r()).keyboardRow -= 1);
             } else {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow = 2;
+                crate::gl!((sEasyChatScreen.r()).keyboardRow = 2);
             }
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_DOWN => {
-            if (*crate::gl!(sEasyChatScreen)).keyboardRow < 2 {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow += 1;
+            if crate::gl!((sEasyChatScreen.r()).keyboardRow) < 2 {
+                crate::gl!((sEasyChatScreen.r()).keyboardRow += 1);
             } else {
-                (*crate::gl!(sEasyChatScreen)).keyboardRow = 0;
+                crate::gl!((sEasyChatScreen.r()).keyboardRow = 0);
             }
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_LEFT => {
-            (*crate::gl!(sEasyChatScreen)).keyboardRow += 1;
+            crate::gl!((sEasyChatScreen.r()).keyboardRow += 1);
             SetKeyboardCursorToLastColumn();
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         INPUT_RIGHT => {
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn = 0;
-            (*crate::gl!(sEasyChatScreen)).keyboardRow += 1;
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn = 0);
+            crate::gl!((sEasyChatScreen.r()).keyboardRow += 1);
             return ECFUNC_UPDATE_KEYBOARD_CURSOR;
         }
         _ => {}
     }
     ECFUNC_NONE as i32
 }
-unsafe fn SetKeyboardCursorInButtonWindow() {
-    (*crate::gl!(sEasyChatScreen)).keyboardColumn = -1;
-    if (*crate::gl!(sEasyChatScreen)).keyboardRow != 0 {
-        (*crate::gl!(sEasyChatScreen)).keyboardRow -= 1;
+fn SetKeyboardCursorInButtonWindow() {
+    crate::gl!((sEasyChatScreen.r()).keyboardColumn = -1);
+    if crate::gl!((sEasyChatScreen.r()).keyboardRow) != 0 {
+        crate::gl!((sEasyChatScreen.r()).keyboardRow -= 1);
     }
 }
-unsafe fn SetKeyboardCursorToLastColumn() {
-    if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0 {
-        (*crate::gl!(sEasyChatScreen)).keyboardColumn = 1;
+fn SetKeyboardCursorToLastColumn() {
+    if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0 {
+        crate::gl!((sEasyChatScreen.r()).keyboardColumn = 1);
         ReduceToValidKeyboardColumn();
     } else {
-        (*crate::gl!(sEasyChatScreen)).keyboardColumn =
-            GetLastAlphabetColumn((*crate::gl!(sEasyChatScreen)).keyboardRow as u8) as i8;
+        crate::gl!(
+            (sEasyChatScreen.r()).keyboardColumn =
+                GetLastAlphabetColumn(crate::gl!((sEasyChatScreen.r()).keyboardRow) as u8) as i8
+        );
     }
 }
-unsafe fn MoveWordSelectCursor(input: u32) -> u16 {
+fn MoveWordSelectCursor(input: u32) -> u16 {
     let mut funcId: u16 = 0;
     match input {
         INPUT_UP => {
-            if (*crate::gl!(sEasyChatScreen)).wordSelectRow as i32
-                + (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as i32
+            if crate::gl!((sEasyChatScreen.r()).wordSelectRow) as i32
+                + crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as i32
                 > 0
             {
-                if (*crate::gl!(sEasyChatScreen)).wordSelectRow > 0 {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectRow -= 1;
+                if crate::gl!((sEasyChatScreen.r()).wordSelectRow) > 0 {
+                    crate::gl!((sEasyChatScreen.r()).wordSelectRow -= 1);
                     funcId = ECFUNC_UPDATE_WORD_SELECT_CURSOR;
                 } else {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset -= 1;
+                    crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset -= 1);
                     funcId = ECFUNC_WORD_SELECT_SCROLL_UP;
                 }
                 ReduceToValidWordSelectColumn();
@@ -1729,15 +1745,15 @@ unsafe fn MoveWordSelectCursor(input: u32) -> u16 {
             }
         }
         INPUT_DOWN => {
-            if ((*crate::gl!(sEasyChatScreen)).wordSelectRow as i32
-                + (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as i32)
-                < (*crate::gl!(sEasyChatScreen)).wordSelectLastRow as i32
+            if (crate::gl!((sEasyChatScreen.r()).wordSelectRow) as i32
+                + crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as i32)
+                < crate::gl!((sEasyChatScreen.r()).wordSelectLastRow) as i32
             {
-                if (*crate::gl!(sEasyChatScreen)).wordSelectRow < 3 {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectRow += 1;
+                if crate::gl!((sEasyChatScreen.r()).wordSelectRow) < 3 {
+                    crate::gl!((sEasyChatScreen.r()).wordSelectRow += 1);
                     funcId = ECFUNC_UPDATE_WORD_SELECT_CURSOR;
                 } else {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset += 1;
+                    crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset += 1);
                     funcId = ECFUNC_WORD_SELECT_SCROLL_DOWN;
                 }
                 ReduceToValidWordSelectColumn();
@@ -1745,48 +1761,54 @@ unsafe fn MoveWordSelectCursor(input: u32) -> u16 {
             }
         }
         INPUT_LEFT => {
-            if (*crate::gl!(sEasyChatScreen)).wordSelectColumn > 0 {
-                (*crate::gl!(sEasyChatScreen)).wordSelectColumn -= 1;
+            if crate::gl!((sEasyChatScreen.r()).wordSelectColumn) > 0 {
+                crate::gl!((sEasyChatScreen.r()).wordSelectColumn -= 1);
             } else {
-                (*crate::gl!(sEasyChatScreen)).wordSelectColumn = 1;
+                crate::gl!((sEasyChatScreen.r()).wordSelectColumn = 1);
             }
             ReduceToValidWordSelectColumn();
             return ECFUNC_UPDATE_WORD_SELECT_CURSOR;
         }
         INPUT_RIGHT => {
-            if (*crate::gl!(sEasyChatScreen)).wordSelectColumn < 1 {
-                (*crate::gl!(sEasyChatScreen)).wordSelectColumn += 1;
+            if crate::gl!((sEasyChatScreen.r()).wordSelectColumn) < 1 {
+                crate::gl!((sEasyChatScreen.r()).wordSelectColumn += 1);
                 if IsSelectedWordIndexInvalid() != 0 {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectColumn = 0;
+                    crate::gl!((sEasyChatScreen.r()).wordSelectColumn = 0);
                 }
             } else {
-                (*crate::gl!(sEasyChatScreen)).wordSelectColumn = 0;
+                crate::gl!((sEasyChatScreen.r()).wordSelectColumn = 0);
             }
             return ECFUNC_UPDATE_WORD_SELECT_CURSOR;
         }
         INPUT_START => {
-            if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset != 0 {
-                if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset >= NUM_WORD_SELECT_ROWS {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset -= NUM_WORD_SELECT_ROWS;
+            if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) != 0 {
+                if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) >= NUM_WORD_SELECT_ROWS
+                {
+                    crate::gl!(
+                        (sEasyChatScreen.r()).wordSelectScrollOffset -= NUM_WORD_SELECT_ROWS
+                    );
                 } else {
-                    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset = 0;
+                    crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset = 0);
                 }
                 return ECFUNC_WORD_SELECT_PAGE_UP;
             }
         }
         INPUT_SELECT
-            if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as i32
-                <= (*crate::gl!(sEasyChatScreen)).wordSelectLastRow as i32
+            if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as i32
+                <= crate::gl!((sEasyChatScreen.r()).wordSelectLastRow) as i32
                     - NUM_WORD_SELECT_ROWS as i32 =>
         {
-            (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset += NUM_WORD_SELECT_ROWS;
-            if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as i32
-                > (*crate::gl!(sEasyChatScreen)).wordSelectLastRow as i32
+            crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset += NUM_WORD_SELECT_ROWS);
+            if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as i32
+                > crate::gl!((sEasyChatScreen.r()).wordSelectLastRow) as i32
                     - NUM_WORD_SELECT_ROWS as i32
                     + 1
             {
-                (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset =
-                    (*crate::gl!(sEasyChatScreen)).wordSelectLastRow - NUM_WORD_SELECT_ROWS + 1;
+                crate::gl!(
+                    (sEasyChatScreen.r()).wordSelectScrollOffset =
+                        crate::gl!((sEasyChatScreen.r()).wordSelectLastRow) - NUM_WORD_SELECT_ROWS
+                            + 1
+                );
             }
             ReduceToValidWordSelectColumn();
             return ECFUNC_WORD_SELECT_PAGE_DOWN;
@@ -1795,38 +1817,38 @@ unsafe fn MoveWordSelectCursor(input: u32) -> u16 {
     }
     ECFUNC_NONE
 }
-unsafe fn GetWordIndexToReplace() -> u16 {
-    (*crate::gl!(sEasyChatScreen)).mainCursorRow as u16
-        * (*crate::gl!(sEasyChatScreen)).numColumns as u16
-        + (*crate::gl!(sEasyChatScreen)).mainCursorColumn as u16
+fn GetWordIndexToReplace() -> u16 {
+    crate::gl!((sEasyChatScreen.r()).mainCursorRow) as u16
+        * crate::gl!((sEasyChatScreen.r()).numColumns) as u16
+        + crate::gl!((sEasyChatScreen.r()).mainCursorColumn) as u16
 }
-unsafe fn GetSelectedGroupIndex() -> u16 {
+fn GetSelectedGroupIndex() -> u16 {
     NUM_GROUP_NAME_COLUMNS
-        * ((*crate::gl!(sEasyChatScreen)).keyboardRow as u16
-            + (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset as u16)
-        + (*crate::gl!(sEasyChatScreen)).keyboardColumn as u16
+        * (crate::gl!((sEasyChatScreen.r()).keyboardRow) as u16
+            + crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset) as u16)
+        + crate::gl!((sEasyChatScreen.r()).keyboardColumn) as u16
 }
-unsafe fn GetSelectedAlphabetGroupId() -> i32 {
+fn GetSelectedAlphabetGroupId() -> i32 {
     let column: i32 =
-        if ((*crate::gl!(sEasyChatScreen)).keyboardColumn as u8) < NUM_ALPHABET_COLUMNS {
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn as i32
+        if (crate::gl!((sEasyChatScreen.r()).keyboardColumn) as u8) < NUM_ALPHABET_COLUMNS {
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn) as i32
         } else {
             0
         };
-    let row: i32 = if ((*crate::gl!(sEasyChatScreen)).keyboardRow as u8) < NUM_ALPHABET_ROWS {
-        (*crate::gl!(sEasyChatScreen)).keyboardRow as i32
+    let row: i32 = if (crate::gl!((sEasyChatScreen.r()).keyboardRow) as u8) < NUM_ALPHABET_ROWS {
+        crate::gl!((sEasyChatScreen.r()).keyboardRow) as i32
     } else {
         0
     };
     sAlphabetGroupIdMap[row][column] as i32
 }
-unsafe fn GetSelectedWordIndex() -> u16 {
+fn GetSelectedWordIndex() -> u16 {
     NUM_WORD_SELECT_COLUMNS
-        * ((*crate::gl!(sEasyChatScreen)).wordSelectRow as u16
-            + (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as u16)
-        + (*crate::gl!(sEasyChatScreen)).wordSelectColumn as u16
+        * (crate::gl!((sEasyChatScreen.r()).wordSelectRow) as u16
+            + crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as u16)
+        + crate::gl!((sEasyChatScreen.r()).wordSelectColumn) as u16
 }
-unsafe fn GetLastAlphabetColumn(row: u8) -> u8 {
+fn GetLastAlphabetColumn(row: u8) -> u8 {
     match row {
         1 => {
             return 5;
@@ -1840,34 +1862,34 @@ unsafe fn GetLastAlphabetColumn(row: u8) -> u8 {
         0
     }
 }
-unsafe fn ReduceToValidKeyboardColumn() {
+fn ReduceToValidKeyboardColumn() {
     while IsSelectedKeyboardIndexInvalid() != 0 {
-        if (*crate::gl!(sEasyChatScreen)).keyboardColumn != 0 {
-            (*crate::gl!(sEasyChatScreen)).keyboardColumn -= 1;
+        if crate::gl!((sEasyChatScreen.r()).keyboardColumn) != 0 {
+            crate::gl!((sEasyChatScreen.r()).keyboardColumn -= 1);
         } else {
             break;
         }
     }
 }
-unsafe fn ReduceToValidWordSelectColumn() {
+fn ReduceToValidWordSelectColumn() {
     while IsSelectedWordIndexInvalid() != 0 {
-        if (*crate::gl!(sEasyChatScreen)).wordSelectColumn != 0 {
-            (*crate::gl!(sEasyChatScreen)).wordSelectColumn -= 1;
+        if crate::gl!((sEasyChatScreen.r()).wordSelectColumn) != 0 {
+            crate::gl!((sEasyChatScreen.r()).wordSelectColumn -= 1);
         } else {
             break;
         }
     }
 }
-unsafe fn IsSelectedKeyboardIndexInvalid() -> u8 {
-    if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0 {
+fn IsSelectedKeyboardIndexInvalid() -> u8 {
+    if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0 {
         return (if GetSelectedGroupIndex() >= GetNumUnlockedEasyChatGroups() as u16 {
             TRUE as i32
         } else {
             FALSE as i32
         }) as u8;
     } else {
-        return (if (*crate::gl!(sEasyChatScreen)).keyboardColumn as i32
-            > GetLastAlphabetColumn((*crate::gl!(sEasyChatScreen)).keyboardRow as u8) as i32
+        return (if crate::gl!((sEasyChatScreen.r()).keyboardColumn) as i32
+            > GetLastAlphabetColumn(crate::gl!((sEasyChatScreen.r()).keyboardRow) as u8) as i32
         {
             TRUE as i32
         } else {
@@ -1879,137 +1901,143 @@ unsafe fn IsSelectedKeyboardIndexInvalid() -> u8 {
         0
     }
 }
-unsafe fn IsSelectedWordIndexInvalid() -> u8 {
+fn IsSelectedWordIndexInvalid() -> u8 {
     (if GetSelectedWordIndex() >= GetNumWordsInSelectedGroup() {
         TRUE as i32
     } else {
         FALSE as i32
     }) as u8
 }
-unsafe fn FooterHasFourOptions() -> i32 {
-    sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].fourFooterOptions() as i32
+fn FooterHasFourOptions() -> i32 {
+    sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].fourFooterOptions()
+        as i32
 }
-unsafe fn GetEasyChatScreenType() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).r#type
+fn GetEasyChatScreenType() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).r#type)
 }
-unsafe fn GetEasyChatScreenFrameId() -> u8 {
-    sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].frameId()
+fn GetEasyChatScreenFrameId() -> u8 {
+    sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].frameId()
 }
-pub unsafe fn GetTitleText() -> *mut u8 {
-    (*crate::gl!(sEasyChatScreen)).titleText
+pub fn GetTitleText() -> crate::global::Link<u8> {
+    crate::gl!((sEasyChatScreen.r()).titleText)
 }
-unsafe fn GetCurrentPhrase() -> *mut u16 {
-    (*crate::gl!(sEasyChatScreen)).currentPhrase.as_mut_ptr()
+fn GetCurrentPhrase() -> crate::global::Link<u16> {
+    crate::global::Loan::to(crate::gl!(&(sEasyChatScreen.r()).currentPhrase[0]))
 }
-unsafe fn GetNumRows() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).numRows
+fn GetNumRows() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).numRows)
 }
-unsafe fn GetNumColumns() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).numColumns
+fn GetNumColumns() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).numColumns)
 }
-unsafe fn GetMainCursorColumn() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).mainCursorColumn as u8
+fn GetMainCursorColumn() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).mainCursorColumn) as u8
 }
-unsafe fn GetMainCursorRow() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).mainCursorRow as u8
+fn GetMainCursorRow() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).mainCursorRow) as u8
 }
-unsafe fn GetEasyChatInstructionsText(str1: *mut *mut u8, str2: *mut *mut u8) {
-    *str1 = sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].instructionsText1;
-    *str2 = sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].instructionsText2;
+fn GetEasyChatInstructionsText(
+    mut str1: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut str2: crate::global::Loan<'_, crate::global::Link<u8>>,
+) {
+    *str1 =
+        sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].instructionsText1;
+    *str2 =
+        sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].instructionsText2;
 }
-unsafe fn GetEasyChatConfirmText(str1: *mut *mut u8, str2: *mut *mut u8) {
-    *str1 = sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].confirmText1;
-    *str2 = sEasyChatScreenTemplates[(*crate::gl!(sEasyChatScreen)).templateId].confirmText2;
+fn GetEasyChatConfirmText(
+    mut str1: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut str2: crate::global::Loan<'_, crate::global::Link<u8>>,
+) {
+    *str1 = sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].confirmText1;
+    *str2 = sEasyChatScreenTemplates[crate::gl!((sEasyChatScreen.r()).templateId)].confirmText2;
 }
-unsafe fn GetEasyChatConfirmExitText(str1: *mut *mut u8, str2: *mut *mut u8) {
-    match (*crate::gl!(sEasyChatScreen)).r#type {
+fn GetEasyChatConfirmExitText(
+    mut str1: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut str2: crate::global::Loan<'_, crate::global::Link<u8>>,
+) {
+    match crate::gl!((sEasyChatScreen.r()).r#type) {
         EASY_CHAT_TYPE_MAIL => {
-            *str1 = (*(&raw const crate::data::strings::gText_StopGivingPkmnMail)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-            *str2 = null_mut();
+            *str1 = crate::global::Link::table(&crate::data::strings::gText_StopGivingPkmnMail);
+            *str2 = crate::global::Link::NULL;
         }
         EASY_CHAT_TYPE_QUIZ_ANSWER | EASY_CHAT_TYPE_QUIZ_QUESTION => {
-            *str1 = (*(&raw const crate::data::strings::gText_LikeToQuitQuiz)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-            *str2 = (*(&raw const crate::data::strings::gText_ChallengeQuestionMark)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            *str1 = crate::global::Link::table(&crate::data::strings::gText_LikeToQuitQuiz);
+            *str2 = crate::global::Link::table(&crate::data::strings::gText_ChallengeQuestionMark);
         }
         _ => {
-            *str1 = (*(&raw const crate::data::strings::gText_QuitEditing).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
-            *str2 = null_mut();
+            *str1 = crate::global::Link::table(&crate::data::strings::gText_QuitEditing);
+            *str2 = crate::global::Link::NULL;
         }
     }
 }
-unsafe fn GetEasyChatConfirmDeletionText(str1: *mut *mut u8, str2: *mut *mut u8) {
-    *str1 = (*(&raw const crate::data::strings::gText_AllTextBeingEditedWill)
-        .cast::<CArray<u8, 0>>())
-    .as_ptr()
-    .cast_mut();
-    *str2 = (*(&raw const crate::data::strings::gText_BeDeletedThatOkay).cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut();
+fn GetEasyChatConfirmDeletionText(
+    mut str1: crate::global::Loan<'_, crate::global::Link<u8>>,
+    mut str2: crate::global::Loan<'_, crate::global::Link<u8>>,
+) {
+    *str1 = crate::global::Link::table(&crate::data::strings::gText_AllTextBeingEditedWill);
+    *str2 = crate::global::Link::table(&crate::data::strings::gText_BeDeletedThatOkay);
 }
-unsafe fn GetKeyboardCursorColAndRow(column: *mut i8, row: *mut i8) {
-    *column = (*crate::gl!(sEasyChatScreen)).keyboardColumn;
-    *row = (*crate::gl!(sEasyChatScreen)).keyboardRow;
+fn GetKeyboardCursorColAndRow(
+    mut column: crate::global::Loan<'_, i8>,
+    mut row: crate::global::Loan<'_, i8>,
+) {
+    *column = crate::gl!((sEasyChatScreen.r()).keyboardColumn);
+    *row = crate::gl!((sEasyChatScreen.r()).keyboardRow);
 }
-unsafe fn GetInAlphabetMode() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).inAlphabetMode
+fn GetInAlphabetMode() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).inAlphabetMode)
 }
-unsafe fn GetKeyboardScrollOffset() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset
+fn GetKeyboardScrollOffset() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset)
 }
-unsafe fn GetWordSelectColAndRow(column: *mut i8, row: *mut i8) {
-    *column = (*crate::gl!(sEasyChatScreen)).wordSelectColumn;
-    *row = (*crate::gl!(sEasyChatScreen)).wordSelectRow;
+fn GetWordSelectColAndRow(
+    mut column: crate::global::Loan<'_, i8>,
+    mut row: crate::global::Loan<'_, i8>,
+) {
+    *column = crate::gl!((sEasyChatScreen.r()).wordSelectColumn);
+    *row = crate::gl!((sEasyChatScreen.r()).wordSelectRow);
 }
-unsafe fn GetWordSelectScrollOffset() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset
+fn GetWordSelectScrollOffset() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset)
 }
-unsafe fn GetWordSelectLastRow() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).wordSelectLastRow
+fn GetWordSelectLastRow() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).wordSelectLastRow)
 }
 fn UnusedDummy() -> u8 {
     FALSE
 }
-unsafe fn CanScrollUp() -> u32 {
-    match (*crate::gl!(sEasyChatScreen)).inputState {
+fn CanScrollUp() -> u32 {
+    match crate::gl!((sEasyChatScreen.r()).inputState) {
         INPUTSTATE_KEYBOARD => {
-            if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0
-                && (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset != 0
+            if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0
+                && crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset) != 0
             {
                 return TRUE as u32;
             }
         }
-        INPUTSTATE_WORD_SELECT if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset != 0 => {
+        INPUTSTATE_WORD_SELECT if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) != 0 => {
             return TRUE as u32;
         }
         _ => {}
     }
     FALSE as u32
 }
-unsafe fn CanScrollDown() -> u32 {
-    match (*crate::gl!(sEasyChatScreen)).inputState {
+fn CanScrollDown() -> u32 {
+    match crate::gl!((sEasyChatScreen.r()).inputState) {
         INPUTSTATE_KEYBOARD => {
-            if (*crate::gl!(sEasyChatScreen)).inAlphabetMode == 0
-                && (*crate::gl!(sEasyChatScreen)).keyboardScrollOffset as i32 + NUM_GROUP_NAME_ROWS
-                    <= (*crate::gl!(sEasyChatScreen)).keyboardLastRow as i32 - 1
+            if crate::gl!((sEasyChatScreen.r()).inAlphabetMode) == 0
+                && crate::gl!((sEasyChatScreen.r()).keyboardScrollOffset) as i32
+                    + NUM_GROUP_NAME_ROWS
+                    <= crate::gl!((sEasyChatScreen.r()).keyboardLastRow) as i32 - 1
             {
                 return TRUE as u32;
             }
         }
         INPUTSTATE_WORD_SELECT
-            if (*crate::gl!(sEasyChatScreen)).wordSelectScrollOffset as i32
+            if crate::gl!((sEasyChatScreen.r()).wordSelectScrollOffset) as i32
                 + NUM_WORD_SELECT_ROWS as i32
-                <= (*crate::gl!(sEasyChatScreen)).wordSelectLastRow as i32 =>
+                <= crate::gl!((sEasyChatScreen.r()).wordSelectLastRow) as i32 =>
         {
             return TRUE as u32;
         }
@@ -2017,19 +2045,19 @@ unsafe fn CanScrollDown() -> u32 {
     }
     FALSE as u32
 }
-unsafe fn FooterHasFourOptions_() -> i32 {
+fn FooterHasFourOptions_() -> i32 {
     FooterHasFourOptions()
 }
-unsafe fn IsPhraseDifferentThanPlayerInput(phrase: *mut u16, phraseLength: u8) -> u8 {
+fn IsPhraseDifferentThanPlayerInput(phrase: crate::global::Loan<'_, u16>, phraseLength: u8) -> u8 {
     for i in 0..phraseLength {
-        if *phrase.at(i) != (*crate::gl!(sEasyChatScreen)).currentPhrase[i] {
+        if *phrase.at(i) != crate::gl!((sEasyChatScreen.r()).currentPhrase[i]) {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn GetDisplayedPersonType() -> u8 {
-    (*crate::gl!(sEasyChatScreen)).displayedPersonType
+fn GetDisplayedPersonType() -> u8 {
+    crate::gl!((sEasyChatScreen.r()).displayedPersonType)
 }
 fn GetEachChatScreenTemplateId(r#type: u8) -> u8 {
     for i in 0..21u32 {
@@ -2039,83 +2067,92 @@ fn GetEachChatScreenTemplateId(r#type: u8) -> u8 {
     }
     0
 }
-unsafe fn IsCurrentPhraseEmpty() -> u32 {
-    for i in 0..((*crate::gl!(sEasyChatScreen)).maxWords as i32) {
-        if (*crate::gl!(sEasyChatScreen)).currentPhrase[i] != EC_EMPTY_WORD {
+fn IsCurrentPhraseEmpty() -> u32 {
+    for i in 0..(crate::gl!((sEasyChatScreen.r()).maxWords) as i32) {
+        if crate::gl!((sEasyChatScreen.r()).currentPhrase[i]) != EC_EMPTY_WORD {
             return FALSE as u32;
         }
     }
     TRUE as u32
 }
-unsafe fn IsCurrentPhraseFull() -> u32 {
-    for i in 0..((*crate::gl!(sEasyChatScreen)).maxWords as i32) {
-        if (*crate::gl!(sEasyChatScreen)).currentPhrase[i] == EC_EMPTY_WORD {
+fn IsCurrentPhraseFull() -> u32 {
+    for i in 0..(crate::gl!((sEasyChatScreen.r()).maxWords) as i32) {
+        if crate::gl!((sEasyChatScreen.r()).currentPhrase[i]) == EC_EMPTY_WORD {
             return FALSE as u32;
         }
     }
     TRUE as u32
 }
-unsafe fn IsQuizQuestionEmpty() -> i32 {
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION {
+fn IsQuizQuestionEmpty() -> i32 {
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_QUESTION {
         return IsCurrentPhraseEmpty() as i32;
     }
-    let saveBlock1: *mut SaveBlock1 = *(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;)
-        .cast_const())
-    .cast::<*mut SaveBlock1>()
-    .cast_mut();
+    let saveBlock1: &crate::global::Global<SaveBlock1> = unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
+            .cast::<crate::global::Link<SaveBlock1>>()
+            .cast_mut())
+        .r()
+    };
     for i in 0..(QUIZ_QUESTION_LEN as i32) {
-        if (*saveBlock1).lilycoveLady.quiz.question[i] != EC_EMPTY_WORD {
+        if crate::gl!(saveBlock1.lilycoveLady.quiz.question[i]) != EC_EMPTY_WORD {
             return FALSE as i32;
         }
     }
     TRUE as i32
 }
-unsafe fn IsQuizAnswerEmpty() -> i32 {
-    let mut quiz: *mut LilycoveLadyQuiz = null_mut();
-    if (*crate::gl!(sEasyChatScreen)).r#type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER {
+fn IsQuizAnswerEmpty() -> i32 {
+    let mut quiz: &crate::global::Global<LilycoveLadyQuiz> = crate::global::nothing();
+    if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_ANSWER {
         return IsCurrentPhraseEmpty() as i32;
     }
-    quiz = &raw mut (*crate::gl!(gSaveBlock1Ptr)).lilycoveLady.quiz;
-    if (*quiz).correctAnswer == EC_EMPTY_WORD {
+    quiz = crate::gl!(&(crate::save_blocks::save1()).lilycoveLady.quiz);
+    if crate::gl!(quiz.correctAnswer) == EC_EMPTY_WORD {
         TRUE as i32
     } else {
         FALSE as i32
     }
 }
-unsafe fn GetQuizTitle(dst: *mut u8) {
+fn GetQuizTitle(dst: crate::global::Link<u8>) {
     let mut name: CArray<u8, 32> = zeroed();
-    let saveBlock1: *mut SaveBlock1 = *(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;)
-        .cast_const())
-    .cast::<*mut SaveBlock1>()
-    .cast_mut();
+    let saveBlock1: &crate::global::Global<SaveBlock1> = unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
+            .cast::<crate::global::Link<SaveBlock1>>()
+            .cast_mut())
+        .r()
+    };
     DynamicPlaceholderTextUtil_Reset();
-    if StringLength((*saveBlock1).lilycoveLady.quiz.playerName.as_mut_ptr()) != 0 {
+    if StringLength(crate::global::Loan::to(crate::gl!(
+        &saveBlock1.lilycoveLady.quiz.playerName[0]
+    ))) != 0
+    {
         TVShowConvertInternationalString(
-            name.as_mut_ptr(),
-            (*saveBlock1).lilycoveLady.quiz.playerName.as_mut_ptr(),
-            (*saveBlock1).lilycoveLady.quiz.language as i32,
+            crate::global::Loan::items(&mut name),
+            crate::global::Loan::to(crate::gl!(&saveBlock1.lilycoveLady.quiz.playerName[0])),
+            crate::gl!(saveBlock1.lilycoveLady.quiz.language) as i32,
         );
-        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, name.as_mut_ptr());
+        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(name.as_mut_ptr())
+        });
     } else {
         DynamicPlaceholderTextUtil_SetPlaceholderPtr(
             0,
-            (*(&raw const crate::data::strings::gText_Lady).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_Lady),
         );
     }
     DynamicPlaceholderTextUtil_ExpandPlaceholders(
         dst,
-        (*(&raw const crate::data::strings::gText_F700sQuiz).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_F700sQuiz),
     );
 }
-unsafe fn BufferCurrentPhraseToStringVar2() {
-    let mut phrase: *mut u16 = (*crate::gl!(sEasyChatScreen)).currentPhrase.as_mut_ptr();
-    let mut str: *mut u8 = (*gStringVar2.as_ptr()).as_mut_ptr();
+fn BufferCurrentPhraseToStringVar2() {
+    let mut phrase: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&(sEasyChatScreen.r()).currentPhrase[0]));
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(&gStringVar2[0]));
     let mut i: i32 = 0;
-    while i < (*crate::gl!(sEasyChatScreen)).maxWords as i32 {
+    while i < crate::gl!((sEasyChatScreen.r()).maxWords) as i32 {
         str = CopyEasyChatWordPadded(str, *phrase, 0);
         *str = 0;
         str = str.at(1);
@@ -2125,49 +2162,53 @@ unsafe fn BufferCurrentPhraseToStringVar2() {
     str = str.at(-1);
     *str = EOS;
 }
-unsafe fn SetSpecialEasyChatResult() {
-    match (*crate::gl!(sEasyChatScreen)).r#type {
+fn SetSpecialEasyChatResult() {
+    match crate::gl!((sEasyChatScreen.r()).r#type) {
         0 => {
             FlagSet(FLAG_SYS_CHAT_USED);
         }
         EASY_CHAT_TYPE_QUESTIONNAIRE => {
             if DidPlayerInputMysteryGiftPhrase() != 0 {
-                gSpecialVar_0x8004 = 2;
+                gSpecialVar_0x8004.set(2);
             } else {
-                gSpecialVar_0x8004 = 0;
+                gSpecialVar_0x8004.set(0);
             }
         }
         EASY_CHAT_TYPE_TRENDY_PHRASE => {
             BufferCurrentPhraseToStringVar2();
-            gSpecialVar_0x8004 =
-                TrySetTrendyPhrase((*crate::gl!(sEasyChatScreen)).currentPhrase.as_mut_ptr())
-                    as u16;
+            gSpecialVar_0x8004.set(TrySetTrendyPhrase(crate::global::Loan::to(crate::gl!(
+                &(sEasyChatScreen.r()).currentPhrase[0]
+            ))) as u16);
         }
         EASY_CHAT_TYPE_GOOD_SAYING => {
-            gSpecialVar_0x8004 = DidPlayerInputABerryMasterWifePhrase();
+            gSpecialVar_0x8004.set(DidPlayerInputABerryMasterWifePhrase());
         }
         _ => {}
     }
 }
-unsafe fn DidPlayerInputMysteryGiftPhrase() -> i32 {
-    (IsPhraseDifferentThanPlayerInput(sMysteryGiftPhrase.as_ptr().cast_mut(), 4) == 0) as i32
+fn DidPlayerInputMysteryGiftPhrase() -> i32 {
+    (IsPhraseDifferentThanPlayerInput(crate::global::Link::first(&sMysteryGiftPhrase), 4) == 0)
+        as i32
 }
-unsafe fn DidPlayerInputABerryMasterWifePhrase() -> u16 {
+fn DidPlayerInputABerryMasterWifePhrase() -> u16 {
     for i in 0..5i32 {
-        if IsPhraseDifferentThanPlayerInput(sBerryMasterWifePhrases[i].as_ptr().cast_mut(), 2) == 0
+        if IsPhraseDifferentThanPlayerInput(
+            crate::global::Link::first(&sBerryMasterWifePhrases[i]),
+            2,
+        ) == 0
         {
             return i as u16 + 1;
         }
     }
     0
 }
-unsafe fn ClearUnusedField() {
-    (*crate::gl!(sEasyChatScreen)).unused = 0;
+fn ClearUnusedField() {
+    crate::gl!((sEasyChatScreen.r()).unused = 0);
 }
 fn DummyWordCheck(easyChatWord: i32) -> u32 {
     FALSE as u32
 }
-unsafe fn InitEasyChatScreenControl() -> u8 {
+fn InitEasyChatScreenControl() -> u8 {
     if InitEasyChatScreenControl_() == 0 {
         return FALSE;
     } else {
@@ -2178,29 +2219,31 @@ unsafe fn InitEasyChatScreenControl() -> u8 {
         0
     }
 }
-unsafe fn LoadEasyChatScreen() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn LoadEasyChatScreen() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sEasyChatBgTemplates.as_ptr().cast_mut(), 4);
+            InitBgsFromTemplates(0, crate::global::Link::first(&sEasyChatBgTemplates), 4);
             SetBgTilemapBuffer(
                 3,
-                (*crate::gl!(sScreenControl)).bg3TilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).bg3TilemapBuffer[0]))
+                    .cast(),
             );
             SetBgTilemapBuffer(
                 1,
-                (*crate::gl!(sScreenControl)).bg1TilemapBuffer.as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).bg1TilemapBuffer[0]))
+                    .cast(),
             );
-            InitWindows(sEasyChatWindowTemplates.as_ptr().cast_mut());
+            InitWindows(crate::global::Rom::of(&sEasyChatWindowTemplates[0]));
             DeactivateAllTextPrinters();
             LoadEasyChatPalettes();
             InitEasyChatBgs();
             {
                 let mut tmp: u32 = 0;
-                volatile_write(&raw mut tmp, 0);
+                crate::store!(tmp, 0);
                 CpuFastSet(
-                    &raw mut tmp as *mut c_void,
-                    OAM as i32 as usize as *mut c_void,
+                    crate::global::Loan::of(&mut tmp).cast(),
+                    crate::global::Link::<u8>::video(OAM as usize).cast(),
                     0x1000100,
                 );
             }
@@ -2208,24 +2251,29 @@ unsafe fn LoadEasyChatScreen() -> u8 {
         1 => {
             DecompressAndLoadBgGfxUsingHeap(
                 3,
-                (*(&raw const crate::data::graphics::gEasyChatWindow_Gfx).cast::<CArray<u32, 0>>())
-                    .as_ptr()
-                    .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(&crate::data::graphics::gEasyChatWindow_Gfx)
+                        .cast()
+                },
                 0,
                 0,
                 0,
             );
             CopyToBgTilemapBuffer(
                 3,
-                (*(&raw const crate::data::graphics::gEasyChatWindow_Tilemap)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+                {
+                    crate::global::Link::<u32>::table(
+                        &crate::data::graphics::gEasyChatWindow_Tilemap,
+                    )
+                    .cast()
+                },
                 0,
                 0,
             );
             AdjustBgTilemapForFooter();
-            BufferFrameTilemap((*crate::gl!(sScreenControl)).bg1TilemapBuffer.as_mut_ptr());
+            BufferFrameTilemap(crate::global::Loan::to(crate::gl!(
+                &(sScreenControl.r()).bg1TilemapBuffer[0]
+            )));
             AddPhraseWindow();
             AddMainScreenButtonWindow();
             CopyBgTilemapBufferToVram(3);
@@ -2233,7 +2281,7 @@ unsafe fn LoadEasyChatScreen() -> u8 {
         2 => {
             DecompressAndLoadBgGfxUsingHeap(
                 1,
-                sTextInputFrame_Gfx.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sTextInputFrame_Gfx).link().cast(),
                 0,
                 0,
                 0,
@@ -2272,22 +2320,22 @@ unsafe fn LoadEasyChatScreen() -> u8 {
             return FALSE;
         }
     }
-    (*crate::gl!(sScreenControl)).funcState += 1;
+    crate::gl!((sScreenControl.r()).funcState += 1);
     TRUE
 }
-unsafe fn FreeEasyChatScreenControl() {
-    if !(*sScreenControl.as_ptr()).is_null() {
-        Free(crate::gl!(sScreenControl) as *mut c_void);
-        crate::gl!(sScreenControl = null_mut());
+fn FreeEasyChatScreenControl() {
+    if !sScreenControl.link().is_null() {
+        Free(sScreenControl.link().cast());
+        sScreenControl.clear();
     }
 }
-unsafe fn StartEasyChatFunction(funcId: u16) {
-    (*crate::gl!(sScreenControl)).currentFuncId = funcId;
-    (*crate::gl!(sScreenControl)).funcState = 0;
+fn StartEasyChatFunction(funcId: u16) {
+    crate::gl!((sScreenControl.r()).currentFuncId = funcId);
+    crate::gl!((sScreenControl.r()).funcState = 0);
     RunEasyChatFunction();
 }
-unsafe fn RunEasyChatFunction() -> u8 {
-    match (*crate::gl!(sScreenControl)).currentFuncId {
+fn RunEasyChatFunction() -> u8 {
+    match crate::gl!((sScreenControl.r()).currentFuncId) {
         ECFUNC_NONE => {
             return FALSE;
         }
@@ -2402,11 +2450,11 @@ unsafe fn RunEasyChatFunction() -> u8 {
         0
     }
 }
-unsafe fn ReprintPhrase() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ReprintPhrase() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintCurrentPhrase();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2415,23 +2463,24 @@ unsafe fn ReprintPhrase() -> u8 {
     }
     TRUE
 }
-unsafe fn UpdateMainCursor() -> u8 {
+fn UpdateMainCursor() -> u8 {
     let mut stringWidth: i32 = 0;
     let mut trueStringWidth: i32 = 0;
     let mut str: CArray<u8, 64> = zeroed();
-    let currentPhrase: *mut u16 = GetCurrentPhrase();
+    let currentPhrase: crate::global::Loan<'_, u16> = GetCurrentPhrase();
     let frameId: u8 = GetEasyChatScreenFrameId();
     let cursorColumn: u8 = GetMainCursorColumn();
     let cursorRow: u8 = GetMainCursorRow();
     let numColumns: u8 = GetNumColumns();
-    let mut ecWord: *mut u16 = currentPhrase.at(cursorRow as i32 * numColumns as i32);
+    let mut ecWord: crate::global::Loan<'_, u16> =
+        currentPhrase.at(cursorRow as i32 * numColumns as i32);
     let mut x: i16 = 8 * sPhraseFrameDimensions[frameId].left() as i16 + 13;
     for i in 0..cursorColumn {
         if *ecWord == EC_EMPTY_WORD {
             stringWidth = 72;
         } else {
-            CopyEasyChatWord(str.as_mut_ptr(), *ecWord);
-            stringWidth = GetStringWidth(FONT_NORMAL, str.as_mut_ptr(), 0);
+            CopyEasyChatWord(crate::global::Loan::items(&mut str), *ecWord);
+            stringWidth = GetStringWidth(FONT_NORMAL, crate::global::Loan::items(&mut str), 0);
         }
         trueStringWidth = stringWidth + 17;
         x += trueStringWidth as i16;
@@ -2441,18 +2490,18 @@ unsafe fn UpdateMainCursor() -> u8 {
     SetMainCursorPos(x as u8, y + 8);
     FALSE
 }
-unsafe fn UpdateMainCursorOnButtons() -> u8 {
+fn UpdateMainCursorOnButtons() -> u8 {
     let xOffset: u8 = GetFooterOptionXOffset(GetMainCursorColumn() as i32) as u8;
     SetMainCursorPos(xOffset, 96);
     FALSE
 }
-unsafe fn ShowConfirmExitPrompt() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowConfirmExitPrompt() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CONFIRM_EXIT);
             CreateEasyChatYesNoMenu(1);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2461,13 +2510,13 @@ unsafe fn ShowConfirmExitPrompt() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowConfirmPrompt() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowConfirmPrompt() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CONFIRM);
             CreateEasyChatYesNoMenu(0);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2476,13 +2525,13 @@ unsafe fn ShowConfirmPrompt() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowConfirmDeleteAllPrompt() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowConfirmDeleteAllPrompt() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CONFIRM_DELETE);
             CreateEasyChatYesNoMenu(1);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2491,14 +2540,14 @@ unsafe fn ShowConfirmDeleteAllPrompt() -> u8 {
     }
     TRUE
 }
-unsafe fn ClosePrompt() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ClosePrompt() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StartMainCursorAnim();
             PrintEasyChatStdMessage(MSG_INSTRUCTIONS);
             PrintCurrentPhrase();
             ShowBg(0);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2507,16 +2556,16 @@ unsafe fn ClosePrompt() -> u8 {
     }
     TRUE
 }
-unsafe fn ClosePromptAfterDeleteAll() -> u8 {
+fn ClosePromptAfterDeleteAll() -> u8 {
     'l1: {
-        let sw1: u16 = (*crate::gl!(sScreenControl)).funcState;
+        let sw1: u16 = crate::gl!((sScreenControl.r()).funcState);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
             StartMainCursorAnim();
             PrintEasyChatStdMessage(MSG_INSTRUCTIONS);
             PrintCurrentPhrase();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         if fall || sw1 == 1 {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2524,30 +2573,30 @@ unsafe fn ClosePromptAfterDeleteAll() -> u8 {
     }
     TRUE
 }
-unsafe fn OpenKeyboard() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn OpenKeyboard() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             HideBg(0);
             SetWindowDimensions(0, 0, 0, 0);
             PrintKeyboardText();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_OPEN_KEYBOARD);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 && UpdateLowerWindowAnim() == 0 {
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 CreateSideWindowSprites();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         4 => {
@@ -2555,7 +2604,7 @@ unsafe fn OpenKeyboard() -> u8 {
                 CreateRectangleCursorSprites();
                 SetScrollIndicatorXPos(FALSE as u32);
                 UpdateScrollIndicatorsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2565,15 +2614,15 @@ unsafe fn OpenKeyboard() -> u8 {
     }
     TRUE
 }
-unsafe fn CloseKeyboard() -> u8 {
+fn CloseKeyboard() -> u8 {
     'l1: {
-        let sw1: u16 = (*crate::gl!(sScreenControl)).funcState;
+        let sw1: u16 = crate::gl!((sScreenControl.r()).funcState);
         let mut fall = false;
         if sw1 == 0 {
             DestroyRectangleCursorSprites();
             HideModeWindow();
             HideScrollIndicators();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
             break 'l1;
         }
         if sw1 == 1 {
@@ -2582,11 +2631,11 @@ unsafe fn CloseKeyboard() -> u8 {
                 break 'l1;
             }
             InitLowerWindowAnim(WINANIM_CLOSE_KEYBOARD);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         if fall || sw1 == 2 {
             if UpdateLowerWindowAnim() == 0 {
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
             break 'l1;
         }
@@ -2594,7 +2643,7 @@ unsafe fn CloseKeyboard() -> u8 {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 StartMainCursorAnim();
                 ShowBg(0);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
             break 'l1;
         }
@@ -2604,33 +2653,33 @@ unsafe fn CloseKeyboard() -> u8 {
     }
     TRUE
 }
-unsafe fn SwitchKeyboardMode() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn SwitchKeyboardMode() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             DestroyRectangleCursorSprites();
             HideScrollIndicators();
             SetModeWindowToTransition();
             InitLowerWindowAnim(WINANIM_KEYBOARD_SWITCH_OUT);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if UpdateLowerWindowAnim() == 0 && IsModeWindowAnimActive() == 0 {
                 PrintKeyboardText();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_KEYBOARD_SWITCH_IN);
                 UpdateModeWindowAnim();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if UpdateLowerWindowAnim() == 0 && IsModeWindowAnimActive() == 0 {
                 UpdateScrollIndicatorsVisibility();
                 CreateRectangleCursorSprites();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2641,18 +2690,18 @@ unsafe fn SwitchKeyboardMode() -> u8 {
     }
     TRUE
 }
-unsafe fn UpdateKeyboardCursor() -> u8 {
+fn UpdateKeyboardCursor() -> u8 {
     UpdateRectangleCursorPos();
     FALSE
 }
-unsafe fn GroupNamesScrollDown() -> u8 {
+fn GroupNamesScrollDown() -> u8 {
     'l1: {
-        let sw1: u16 = (*crate::gl!(sScreenControl)).funcState;
+        let sw1: u16 = crate::gl!((sScreenControl.r()).funcState);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
             InitLowerWindowScroll(1, 4);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         if fall || sw1 == 1 {
             if UpdateLowerWindowScroll() == 0 {
@@ -2665,19 +2714,19 @@ unsafe fn GroupNamesScrollDown() -> u8 {
     }
     TRUE
 }
-unsafe fn GroupNamesScrollUp() -> u8 {
+fn GroupNamesScrollUp() -> u8 {
     'l1: {
-        let sw1: u16 = (*crate::gl!(sScreenControl)).funcState;
+        let sw1: u16 = crate::gl!((sScreenControl.r()).funcState);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
             InitLowerWindowScroll(-1, 4);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         if fall || sw1 == 1 {
             if UpdateLowerWindowScroll() == 0 {
                 UpdateScrollIndicatorsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
             break 'l1;
@@ -2688,30 +2737,30 @@ unsafe fn GroupNamesScrollUp() -> u8 {
     }
     TRUE
 }
-unsafe fn OpenWordSelect() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn OpenWordSelect() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             DestroyRectangleCursorSprites();
             HideModeWindow();
             HideScrollIndicators();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if DestroySideWindowSprites() == 0 {
                 ClearWordSelectWindow();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_OPEN_WORD_SELECT);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if UpdateLowerWindowAnim() == 0 {
                 InitLowerWindowText(TEXT_WORD_SELECT);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         4 => {
@@ -2720,7 +2769,7 @@ unsafe fn OpenWordSelect() -> u8 {
                 SetScrollIndicatorXPos(TRUE as u32);
                 UpdateScrollIndicatorsVisibility();
                 UpdateStartSelectButtonsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2731,35 +2780,35 @@ unsafe fn OpenWordSelect() -> u8 {
     }
     TRUE
 }
-unsafe fn CloseWordSelect() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn CloseWordSelect() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintCurrentPhrase();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             DestroyWordSelectCursorSprite();
             HideScrollIndicators();
             HideStartSelectButtons();
             ClearWordSelectWindow();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_CLOSE_WORD_SELECT);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if UpdateLowerWindowAnim() == 0 {
                 ShowBg(0);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         4 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 StartMainCursorAnim();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2770,41 +2819,41 @@ unsafe fn CloseWordSelect() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowConfirmLyricsPrompt() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowConfirmLyricsPrompt() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintCurrentPhrase();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             DestroyWordSelectCursorSprite();
             HideScrollIndicators();
             HideStartSelectButtons();
             ClearWordSelectWindow();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         2 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_CLOSE_WORD_SELECT);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if UpdateLowerWindowAnim() == 0 {
                 PrintEasyChatStdMessage(MSG_CONFIRM);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         4 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 ShowBg(0);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         5 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 StartMainCursorAnim();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2815,58 +2864,58 @@ unsafe fn ShowConfirmLyricsPrompt() -> u8 {
     }
     TRUE
 }
-unsafe fn ReturnToKeyboard() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ReturnToKeyboard() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             DestroyWordSelectCursorSprite();
             HideScrollIndicators();
             HideStartSelectButtons();
             ClearWordSelectWindow();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowAnim(WINANIM_RETURN_TO_KEYBOARD);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if UpdateLowerWindowAnim() == 0 {
                 PrintKeyboardText();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         3 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 CreateSideWindowSprites();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         4 if ShowSideWindow() == 0 => {
             CreateRectangleCursorSprites();
             SetScrollIndicatorXPos(FALSE as u32);
             UpdateScrollIndicatorsVisibility();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
             return FALSE;
         }
         _ => {}
     }
     TRUE
 }
-unsafe fn UpdateWordSelectCursor() -> u8 {
+fn UpdateWordSelectCursor() -> u8 {
     UpdateWordSelectCursorPos();
     FALSE
 }
-unsafe fn WordSelectScrollDown() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn WordSelectScrollDown() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintWordSelectNextRowDown();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowScroll(1, 4);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
@@ -2874,7 +2923,7 @@ unsafe fn WordSelectScrollDown() -> u8 {
                 UpdateWordSelectCursorPos();
                 UpdateScrollIndicatorsVisibility();
                 UpdateStartSelectButtonsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2885,23 +2934,23 @@ unsafe fn WordSelectScrollDown() -> u8 {
     }
     TRUE
 }
-unsafe fn WordSelectScrollUp() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn WordSelectScrollUp() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintWordSelectNextRowUp();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 InitLowerWindowScroll(-1, 4);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if UpdateLowerWindowScroll() == 0 {
                 UpdateScrollIndicatorsVisibility();
                 UpdateStartSelectButtonsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2912,18 +2961,18 @@ unsafe fn WordSelectScrollUp() -> u8 {
     }
     TRUE
 }
-unsafe fn WordSelectPageScrollDown() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn WordSelectPageScrollDown() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintWordSelectRowsPageDown();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 let scrollChange: i16 =
                     GetWordSelectScrollOffset() as i16 - GetLowerWindowScrollOffset() as i16;
                 InitLowerWindowScroll(scrollChange, 8);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
@@ -2931,7 +2980,7 @@ unsafe fn WordSelectPageScrollDown() -> u8 {
                 UpdateWordSelectCursorPos();
                 UpdateScrollIndicatorsVisibility();
                 UpdateStartSelectButtonsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2942,25 +2991,25 @@ unsafe fn WordSelectPageScrollDown() -> u8 {
     }
     TRUE
 }
-unsafe fn WordSelectPageScrollUp() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn WordSelectPageScrollUp() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             PrintWordSelectRowsPageUp();
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             if IsDma3ManagerBusyWithBgCopy() == 0 {
                 let scrollChange: i16 =
                     GetWordSelectScrollOffset() as i16 - GetLowerWindowScrollOffset() as i16;
                 InitLowerWindowScroll(scrollChange, 8);
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
             }
         }
         2 => {
             if UpdateLowerWindowScroll() == 0 {
                 UpdateScrollIndicatorsVisibility();
                 UpdateStartSelectButtonsVisibility();
-                (*crate::gl!(sScreenControl)).funcState += 1;
+                crate::gl!((sScreenControl.r()).funcState += 1);
                 return FALSE;
             }
         }
@@ -2971,12 +3020,12 @@ unsafe fn WordSelectPageScrollUp() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowCreateQuizMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowCreateQuizMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CREATE_QUIZ);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2985,12 +3034,12 @@ unsafe fn ShowCreateQuizMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowSelectAnswerMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowSelectAnswerMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_SELECT_ANSWER);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -2999,12 +3048,12 @@ unsafe fn ShowSelectAnswerMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowSongTooShortMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowSongTooShortMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_SONG_TOO_SHORT);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -3013,12 +3062,12 @@ unsafe fn ShowSongTooShortMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowCantDeleteLyricsMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowCantDeleteLyricsMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CANT_DELETE_LYRICS);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -3027,12 +3076,12 @@ unsafe fn ShowCantDeleteLyricsMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowCombineTwoWordsMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowCombineTwoWordsMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_COMBINE_TWO_WORDS);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -3041,12 +3090,12 @@ unsafe fn ShowCombineTwoWordsMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn ShowCantExitMsg() -> u8 {
-    match (*crate::gl!(sScreenControl)).funcState {
+fn ShowCantExitMsg() -> u8 {
+    match crate::gl!((sScreenControl.r()).funcState) {
         0 => {
             StopMainCursorAnim();
             PrintEasyChatStdMessage(MSG_CANT_QUIT);
-            (*crate::gl!(sScreenControl)).funcState += 1;
+            crate::gl!((sScreenControl.r()).funcState += 1);
         }
         1 => {
             return IsDma3ManagerBusyWithBgCopy();
@@ -3055,26 +3104,26 @@ unsafe fn ShowCantExitMsg() -> u8 {
     }
     TRUE
 }
-unsafe fn InitEasyChatScreenControl_() -> u8 {
-    crate::gl!(sScreenControl = Alloc(4864) as *mut EasyChatScreenControl);
-    if (*sScreenControl.as_ptr()).is_null() {
+fn InitEasyChatScreenControl_() -> u8 {
+    sScreenControl.alloc(4864);
+    if sScreenControl.link().is_null() {
         return FALSE;
     }
-    (*crate::gl!(sScreenControl)).funcState = 0;
-    (*crate::gl!(sScreenControl)).mainCursorSprite = null_mut();
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight = null_mut();
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft = null_mut();
-    (*crate::gl!(sScreenControl)).wordSelectCursorSprite = null_mut();
-    (*crate::gl!(sScreenControl)).buttonWindowSprite = null_mut();
-    (*crate::gl!(sScreenControl)).modeWindowSprite = null_mut();
-    (*crate::gl!(sScreenControl)).scrollIndicatorUpSprite = null_mut();
-    (*crate::gl!(sScreenControl)).scrollIndicatorDownSprite = null_mut();
-    (*crate::gl!(sScreenControl)).startButtonSprite = null_mut();
-    (*crate::gl!(sScreenControl)).selectButtonSprite = null_mut();
-    (*crate::gl!(sScreenControl)).fourFooterOptions = FooterHasFourOptions_() as u8;
+    crate::gl!((sScreenControl.r()).funcState = 0);
+    crate::gl!((sScreenControl.r()).mainCursorSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).wordSelectCursorSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).buttonWindowSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).modeWindowSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).scrollIndicatorUpSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).startButtonSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).selectButtonSprite = crate::global::Link::NULL);
+    crate::gl!((sScreenControl.r()).fourFooterOptions = FooterHasFourOptions_() as u8);
     TRUE
 }
-unsafe fn InitEasyChatBgs() {
+fn InitEasyChatBgs() {
     ChangeBgX(3, 0, BG_COORD_SET);
     ChangeBgY(3, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -3085,32 +3134,38 @@ unsafe fn InitEasyChatBgs() {
     ChangeBgY(0, 0, BG_COORD_SET);
     SetGpuReg(0x0, 12352);
 }
-unsafe fn LoadEasyChatPalettes() {
+fn LoadEasyChatPalettes() {
     ResetPaletteFade();
     LoadPalette(
-        (*(&raw const crate::data::graphics::gEasyChatMode_Pal).cast::<CArray<u16, 0>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::graphics::gEasyChatMode_Pal).cast(),
         0,
         32,
     );
     LoadPalette(
-        sTextInputFrameOrange_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sTextInputFrameOrange_Pal)
+            .link()
+            .cast(),
         16,
         32,
     );
     LoadPalette(
-        sTextInputFrameGreen_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sTextInputFrameGreen_Pal)
+            .link()
+            .cast(),
         64,
         32,
     );
-    LoadPalette(sTitleText_Pal.as_ptr().cast_mut() as *mut c_void, 160, 8);
-    LoadPalette(sText_Pal.as_ptr().cast_mut() as *mut c_void, 176, 12);
-    LoadPalette(sText_Pal.as_ptr().cast_mut() as *mut c_void, 240, 12);
-    LoadPalette(sText_Pal.as_ptr().cast_mut() as *mut c_void, 48, 12);
+    LoadPalette(
+        crate::global::Rom::of(&*sTitleText_Pal).link().cast(),
+        160,
+        8,
+    );
+    LoadPalette(crate::global::Rom::of(&*sText_Pal).link().cast(), 176, 12);
+    LoadPalette(crate::global::Rom::of(&*sText_Pal).link().cast(), 240, 12);
+    LoadPalette(crate::global::Rom::of(&*sText_Pal).link().cast(), 48, 12);
 }
-unsafe fn PrintTitle() {
-    let titleText: *mut u8 = GetTitleText();
+fn PrintTitle() {
+    let titleText: crate::global::Loan<'_, u8> = GetTitleText();
     if titleText.is_null() {
         return;
     }
@@ -3130,21 +3185,21 @@ unsafe fn PrintTitle() {
     PutWindowTilemap(WIN_TITLE);
     CopyWindowToVram(WIN_TITLE, COPYWIN_FULL);
 }
-unsafe fn PrintEasyChatText(
+fn PrintEasyChatText(
     windowId: u8,
     fontId: u8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
     x: u8,
     y: u8,
     speed: u8,
-    callback: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) {
     AddTextPrinterParameterized(windowId, fontId, str, x, y, speed, callback);
 }
-unsafe fn PrintEasyChatTextWithColors(
+fn PrintEasyChatTextWithColors(
     windowId: u8,
     fontId: u8,
-    str: *mut u8,
+    str: crate::global::Link<u8>,
     left: u8,
     top: u8,
     speed: u8,
@@ -3161,12 +3216,12 @@ unsafe fn PrintEasyChatTextWithColors(
         fontId,
         left,
         top,
-        color.as_mut_ptr(),
+        crate::global::Loan::items(&mut color),
         speed as i8,
         str,
     );
 }
-unsafe fn PrintInitialInstructions() {
+fn PrintInitialInstructions() {
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 20, 17);
     LoadUserWindowBorderGfx(WIN_MSG, 1, 224);
     DrawTextBorderOuter(WIN_MSG, 1, 14);
@@ -3174,64 +3229,54 @@ unsafe fn PrintInitialInstructions() {
     PutWindowTilemap(WIN_MSG);
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn PrintEasyChatStdMessage(msgId: u8) {
-    let mut text2: *mut u8 = null_mut();
-    let mut text1: *mut u8 = null_mut();
+fn PrintEasyChatStdMessage(msgId: u8) {
+    let mut text2: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut text1: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     match msgId {
         MSG_INSTRUCTIONS => {
-            GetEasyChatInstructionsText(&raw mut text1, &raw mut text2);
+            GetEasyChatInstructionsText(
+                crate::global::Loan::of(&mut text1),
+                crate::global::Loan::of(&mut text2),
+            );
         }
         MSG_CONFIRM_EXIT => {
-            GetEasyChatConfirmExitText(&raw mut text1, &raw mut text2);
+            GetEasyChatConfirmExitText(
+                crate::global::Loan::of(&mut text1),
+                crate::global::Loan::of(&mut text2),
+            );
         }
         MSG_CONFIRM => {
-            GetEasyChatConfirmText(&raw mut text1, &raw mut text2);
+            GetEasyChatConfirmText(
+                crate::global::Loan::of(&mut text1),
+                crate::global::Loan::of(&mut text2),
+            );
         }
         MSG_CONFIRM_DELETE => {
-            GetEasyChatConfirmDeletionText(&raw mut text1, &raw mut text2);
+            GetEasyChatConfirmDeletionText(
+                crate::global::Loan::of(&mut text1),
+                crate::global::Loan::of(&mut text2),
+            );
         }
         MSG_CREATE_QUIZ => {
-            text1 = (*(&raw const crate::data::strings::gText_CreateAQuiz).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut();
+            text1 = crate::global::Link::table(&crate::data::strings::gText_CreateAQuiz);
         }
         MSG_SELECT_ANSWER => {
-            text1 = (*(&raw const crate::data::strings::gText_SelectTheAnswer)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            text1 = crate::global::Link::table(&crate::data::strings::gText_SelectTheAnswer);
         }
         MSG_SONG_TOO_SHORT => {
-            text1 = (*(&raw const crate::data::strings::gText_OnlyOnePhrase)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-            text2 = (*(&raw const crate::data::strings::gText_OriginalSongWillBeUsed)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            text1 = crate::global::Link::table(&crate::data::strings::gText_OnlyOnePhrase);
+            text2 = crate::global::Link::table(&crate::data::strings::gText_OriginalSongWillBeUsed);
         }
         MSG_CANT_DELETE_LYRICS => {
-            text1 = (*(&raw const crate::data::strings::gText_LyricsCantBeDeleted)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            text1 = crate::global::Link::table(&crate::data::strings::gText_LyricsCantBeDeleted);
         }
         MSG_COMBINE_TWO_WORDS => {
-            text1 = (*(&raw const crate::data::strings::gText_CombineTwoWordsOrPhrases3)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            text1 =
+                crate::global::Link::table(&crate::data::strings::gText_CombineTwoWordsOrPhrases3);
         }
         MSG_CANT_QUIT => {
-            text1 = (*(&raw const crate::data::strings::gText_YouCannotQuitHere)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
-            text2 = (*(&raw const crate::data::strings::gText_SectionMustBeCompleted)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut();
+            text1 = crate::global::Link::table(&crate::data::strings::gText_YouCannotQuitHere);
+            text2 = crate::global::Link::table(&crate::data::strings::gText_SectionMustBeCompleted);
         }
         _ => {}
     }
@@ -3244,15 +3289,17 @@ unsafe fn PrintEasyChatStdMessage(msgId: u8) {
     }
     CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
 }
-unsafe fn CreateEasyChatYesNoMenu(initialCursorPos: u8) {
+fn CreateEasyChatYesNoMenu(initialCursorPos: u8) {
     CreateYesNoMenu(
-        (&raw const *sEasyChatYesNoWindowTemplate).cast_mut(),
+        crate::global::Rom::of(&*sEasyChatYesNoWindowTemplate)
+            .link()
+            .r(),
         1,
         14,
         initialCursorPos,
     );
 }
-unsafe fn AddPhraseWindow() {
+fn AddPhraseWindow() {
     let mut template: WindowTemplate = zeroed();
     let frameId: u8 = GetEasyChatScreenFrameId();
     template.bg = 3;
@@ -3262,13 +3309,13 @@ unsafe fn AddPhraseWindow() {
     template.height = sPhraseFrameDimensions[frameId].height;
     template.paletteNum = 11;
     template.baseBlock = 0x6C;
-    (*crate::gl!(sScreenControl)).windowId = AddWindow(&raw mut template);
-    PutWindowTilemap((*crate::gl!(sScreenControl)).windowId as u8);
+    crate::gl!((sScreenControl.r()).windowId = AddWindow(&template));
+    PutWindowTilemap(crate::gl!((sScreenControl.r()).windowId) as u8);
 }
-unsafe fn PrintCurrentPhrase() {
+fn PrintCurrentPhrase() {
     let mut strClear: CArray<u8, 4> = zeroed();
-    let mut str: *mut u8 = null_mut();
-    let mut currentPhrase: *mut u16 = GetCurrentPhrase();
+    let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+    let mut currentPhrase: crate::global::Loan<'_, u16> = GetCurrentPhrase();
     let numColumns: u8 = GetNumColumns();
     let numRows: u8 = GetNumRows();
     let frameId: i32 = GetEasyChatScreenFrameId() as i32;
@@ -3276,15 +3323,18 @@ unsafe fn PrintCurrentPhrase() {
     if frameId == FRAMEID_QUIZ_QUESTION {
         isQuizQuestion = TRUE as u32;
     }
-    FillWindowPixelBuffer((*crate::gl!(sScreenControl)).windowId as u8, 17);
+    FillWindowPixelBuffer(crate::gl!((sScreenControl.r()).windowId) as u8, 17);
     for i in 0..(numRows as i32) {
-        memcpy(strClear.as_mut_ptr(), sText_Clear17.as_ptr().cast_mut(), 4);
+        crate::c::copy(&mut strClear, &sText_Clear17, 4);
         if isQuizQuestion != 0 {
             strClear[2] = 6;
         }
-        str = (*crate::gl!(sScreenControl)).phrasePrintBuffer.as_mut_ptr();
-        (*crate::gl!(sScreenControl)).phrasePrintBuffer[0] = EOS;
-        str = StringAppend(str, strClear.as_mut_ptr());
+        str = crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).phrasePrintBuffer[0]));
+        crate::gl!((sScreenControl.r()).phrasePrintBuffer[0] = EOS);
+        str = StringAppend(str, unsafe {
+            /* SAFETY: a local, which `StringAppend` doesn't keep. */
+            crate::global::Link::new(strClear.as_mut_ptr())
+        });
         for j in 0..(numColumns as i32) {
             if *currentPhrase != EC_EMPTY_WORD {
                 str = CopyEasyChatWord(str, *currentPhrase);
@@ -3303,7 +3353,10 @@ unsafe fn PrintCurrentPhrase() {
             if isQuizQuestion != 0 {
                 strClear[2] = 3;
             }
-            str = StringAppend(str, strClear.as_mut_ptr());
+            str = StringAppend(str, unsafe {
+                /* SAFETY: a local, which `StringAppend` doesn't keep. */
+                crate::global::Link::new(strClear.as_mut_ptr())
+            });
             if (frameId == FRAMEID_MAIL as i32
                 || frameId == FRAMEID_QUIZ_QUESTION
                 || frameId == FRAMEID_QUIZ_SET_QUESTION as i32)
@@ -3315,18 +3368,21 @@ unsafe fn PrintCurrentPhrase() {
         }
         *str = EOS;
         PrintEasyChatText(
-            (*crate::gl!(sScreenControl)).windowId as u8,
+            crate::gl!((sScreenControl.r()).windowId) as u8,
             FONT_NORMAL,
-            (*crate::gl!(sScreenControl)).phrasePrintBuffer.as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).phrasePrintBuffer[0])),
             0,
             i as u8 * 16 + 1,
             TEXT_SKIP_DRAW,
             None,
         );
     }
-    CopyWindowToVram((*crate::gl!(sScreenControl)).windowId as u8, COPYWIN_FULL);
+    CopyWindowToVram(
+        crate::gl!((sScreenControl.r()).windowId) as u8,
+        COPYWIN_FULL,
+    );
 }
-unsafe fn BufferFrameTilemap(tilemap: *mut u16) {
+fn BufferFrameTilemap(tilemap: crate::global::Loan<'_, u16>) {
     let mut right: i32 = 0;
     let mut bottom: i32 = 0;
     let mut x: i32 = 0;
@@ -3334,10 +3390,10 @@ unsafe fn BufferFrameTilemap(tilemap: *mut u16) {
     let frameId: u8 = GetEasyChatScreenFrameId();
     {
         let mut tmp: u32 = 0;
-        volatile_write(&raw mut tmp, 0);
+        crate::store!(tmp, 0);
         CpuFastSet(
-            &raw mut tmp as *mut c_void,
-            tilemap as *mut c_void,
+            crate::global::Loan::of(&mut tmp).cast(),
+            tilemap.cast(),
             0x1000200,
         );
     }
@@ -3392,29 +3448,29 @@ unsafe fn BufferFrameTilemap(tilemap: *mut u16) {
         *tilemap.at(y * 32 + x) = 4107;
     }
 }
-unsafe fn AdjustBgTilemapForFooter() {
-    let mut tilemap: *mut u16 = GetBgTilemapBuffer(3) as *mut u16;
+fn AdjustBgTilemapForFooter() {
+    let mut tilemap: crate::global::Loan<'_, u16> = GetBgTilemapBuffer(3).cast();
     let frameId: u8 = GetEasyChatScreenFrameId();
     match sPhraseFrameDimensions[frameId].footerId {
         FOOTER_ANSWER => {
             tilemap = tilemap.at(672);
-            CopyToBgTilemapBufferRect(3, tilemap as *mut c_void, 0, 11, 32, 2);
+            CopyToBgTilemapBufferRect(3, tilemap.cast(), 0, 11, 32, 2);
         }
         FOOTER_QUIZ => {
             tilemap = tilemap.at(768);
-            CopyToBgTilemapBufferRect(3, tilemap as *mut c_void, 0, 11, 32, 2);
+            CopyToBgTilemapBufferRect(3, tilemap.cast(), 0, 11, 32, 2);
         }
         3 => {
-            CopyToBgTilemapBufferRect(3, tilemap as *mut c_void, 0, 10, 32, 4);
+            CopyToBgTilemapBufferRect(3, tilemap.cast(), 0, 10, 32, 4);
         }
         _ => {}
     }
 }
-unsafe fn DrawLowerWindow() {
+fn DrawLowerWindow() {
     PutWindowTilemap(WIN_INPUT_SELECT);
     CopyBgTilemapBufferToVram(WIN_INPUT_SELECT);
 }
-unsafe fn InitLowerWindowText(whichText: u32) {
+fn InitLowerWindowText(whichText: u32) {
     ResetLowerWindowScroll();
     FillWindowPixelBuffer(WIN_INPUT_SELECT, 17);
     match whichText {
@@ -3431,14 +3487,14 @@ unsafe fn InitLowerWindowText(whichText: u32) {
     }
     CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
 }
-unsafe fn PrintKeyboardText() {
+fn PrintKeyboardText() {
     if GetInAlphabetMode() == 0 {
         InitLowerWindowText(TEXT_GROUPS);
     } else {
         InitLowerWindowText(TEXT_ALPHABET);
     }
 }
-unsafe fn PrintKeyboardGroupNames() {
+fn PrintKeyboardGroupNames() {
     let mut i: i32 = 0;
     let mut y: i32 = 97;
     loop {
@@ -3467,7 +3523,7 @@ unsafe fn PrintKeyboardGroupNames() {
         y += 16;
     }
 }
-unsafe fn PrintKeyboardAlphabet() {
+fn PrintKeyboardAlphabet() {
     for i in 0..4u32 {
         PrintEasyChatText(
             WIN_INPUT_SELECT,
@@ -3480,20 +3536,20 @@ unsafe fn PrintKeyboardAlphabet() {
         );
     }
 }
-unsafe fn PrintInitialWordSelectText() {
+fn PrintInitialWordSelectText() {
     PrintWordSelectText(0, NUM_WORD_SELECT_ROWS);
 }
-unsafe fn PrintWordSelectNextRowDown() {
+fn PrintWordSelectNextRowDown() {
     let wordScroll: u8 = GetWordSelectScrollOffset() + NUM_WORD_SELECT_ROWS - 1;
     EraseWordSelectRows(wordScroll, 1);
     PrintWordSelectText(wordScroll, 1);
 }
-unsafe fn PrintWordSelectNextRowUp() {
+fn PrintWordSelectNextRowUp() {
     let wordScroll: u8 = GetWordSelectScrollOffset();
     EraseWordSelectRows(wordScroll, 1);
     PrintWordSelectText(wordScroll, 1);
 }
-unsafe fn PrintWordSelectRowsPageDown() {
+fn PrintWordSelectRowsPageDown() {
     let wordScroll: u8 = GetWordSelectScrollOffset();
     let mut maxScroll: u8 = wordScroll + NUM_WORD_SELECT_ROWS;
     let maxRows: u8 = GetWordSelectLastRow() + 1;
@@ -3506,7 +3562,7 @@ unsafe fn PrintWordSelectRowsPageDown() {
         PrintWordSelectText(wordScroll, numRows);
     }
 }
-unsafe fn PrintWordSelectRowsPageUp() {
+fn PrintWordSelectRowsPageUp() {
     let wordScroll: u8 = GetWordSelectScrollOffset();
     let windowScroll: u8 = GetLowerWindowScrollOffset() as u8;
     if wordScroll < windowScroll {
@@ -3515,7 +3571,7 @@ unsafe fn PrintWordSelectRowsPageUp() {
         PrintWordSelectText(wordScroll, numRows);
     }
 }
-unsafe fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
+fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
     let mut easyChatWord: u16 = 0;
     let mut wordIndex: i32 = scrollOffset as i32 * NUM_WORD_SELECT_COLUMNS as i32;
     let mut y: i32 = (scrollOffset as i32 * 16 + 96) & 0xFF;
@@ -3531,9 +3587,9 @@ unsafe fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
             );
             if easyChatWord != EC_EMPTY_WORD {
                 CopyEasyChatWordPadded(
-                    (*crate::gl!(sScreenControl))
-                        .wordSelectPrintBuffer
-                        .as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(
+                        &(sScreenControl.r()).wordSelectPrintBuffer[0]
+                    )),
                     easyChatWord,
                     0,
                 );
@@ -3541,9 +3597,9 @@ unsafe fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
                     PrintEasyChatText(
                         WIN_INPUT_SELECT,
                         FONT_NORMAL,
-                        (*crate::gl!(sScreenControl))
-                            .wordSelectPrintBuffer
-                            .as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(
+                            &(sScreenControl.r()).wordSelectPrintBuffer[0]
+                        )),
                         (j as u8 * 13 + 3) * 8,
                         y as u8,
                         TEXT_SKIP_DRAW,
@@ -3553,9 +3609,9 @@ unsafe fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
                     PrintEasyChatTextWithColors(
                         WIN_INPUT_SELECT,
                         FONT_NORMAL,
-                        (*crate::gl!(sScreenControl))
-                            .wordSelectPrintBuffer
-                            .as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(
+                            &(sScreenControl.r()).wordSelectPrintBuffer[0]
+                        )),
                         (j as u8 * 13 + 3) * 8,
                         y as u8,
                         TEXT_SKIP_DRAW,
@@ -3570,7 +3626,7 @@ unsafe fn PrintWordSelectText(scrollOffset: u8, numRows: u8) {
     }
     CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
 }
-unsafe fn EraseWordSelectRows(scrollOffset: u8, numRows: u8) {
+fn EraseWordSelectRows(scrollOffset: u8, numRows: u8) {
     let mut var1: i32 = 0;
     let y: i32 = (scrollOffset as i32 * 16 + 96) & 0xFF;
     let mut var2: i32 = numRows as i32 * 16;
@@ -3586,65 +3642,69 @@ unsafe fn EraseWordSelectRows(scrollOffset: u8, numRows: u8) {
         FillWindowPixelRect(WIN_INPUT_SELECT, 17, 0, 0, 224, var1 as u16);
     }
 }
-unsafe fn ClearWordSelectWindow() {
+fn ClearWordSelectWindow() {
     FillWindowPixelBuffer(WIN_INPUT_SELECT, 17);
     CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
 }
-unsafe fn InitLowerWindowAnim(winAnimType: i32) {
+fn InitLowerWindowAnim(winAnimType: i32) {
     match winAnimType {
         WINANIM_OPEN_KEYBOARD => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 0;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 10;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 0);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 10);
         }
         WINANIM_CLOSE_KEYBOARD => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 9;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 0;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 9);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 0);
         }
         WINANIM_OPEN_WORD_SELECT => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 11;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 17;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 11);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 17);
         }
         WINANIM_CLOSE_WORD_SELECT => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 17;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 0;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 17);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 0);
         }
         WINANIM_RETURN_TO_KEYBOARD => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 17;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 10;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 17);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 10);
         }
         WINANIM_KEYBOARD_SWITCH_OUT => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 18;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 22;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 18);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 22);
         }
         WINANIM_KEYBOARD_SWITCH_IN => {
-            (*crate::gl!(sScreenControl)).curWindowAnimState = 22;
-            (*crate::gl!(sScreenControl)).destWindowAnimState = 18;
+            crate::gl!((sScreenControl.r()).curWindowAnimState = 22);
+            crate::gl!((sScreenControl.r()).destWindowAnimState = 18);
         }
         _ => {}
     }
-    (*crate::gl!(sScreenControl)).windowAnimStateDir = (if (*crate::gl!(sScreenControl))
-        .curWindowAnimState
-        < (*crate::gl!(sScreenControl)).destWindowAnimState
-    {
-        1
-    } else {
-        -1
-    }) as i8;
+    crate::gl!(
+        (sScreenControl.r()).windowAnimStateDir =
+            (if crate::gl!((sScreenControl.r()).curWindowAnimState)
+                < crate::gl!((sScreenControl.r()).destWindowAnimState)
+            {
+                1
+            } else {
+                -1
+            }) as i8
+    );
 }
-unsafe fn UpdateLowerWindowAnim() -> u8 {
-    if (*crate::gl!(sScreenControl)).curWindowAnimState
-        == (*crate::gl!(sScreenControl)).destWindowAnimState
+fn UpdateLowerWindowAnim() -> u8 {
+    if crate::gl!((sScreenControl.r()).curWindowAnimState)
+        == crate::gl!((sScreenControl.r()).destWindowAnimState)
     {
         return FALSE;
     }
-    (*crate::gl!(sScreenControl)).curWindowAnimState +=
-        (*crate::gl!(sScreenControl)).windowAnimStateDir as u8;
-    DrawLowerWindowFrame((*crate::gl!(sScreenControl)).curWindowAnimState);
-    let curState: u8 = (*crate::gl!(sScreenControl)).curWindowAnimState;
-    let destState: u8 = (*crate::gl!(sScreenControl)).destWindowAnimState;
+    crate::gl!(
+        (sScreenControl.r()).curWindowAnimState +=
+            crate::gl!((sScreenControl.r()).windowAnimStateDir) as u8
+    );
+    DrawLowerWindowFrame(crate::gl!((sScreenControl.r()).curWindowAnimState));
+    let curState: u8 = crate::gl!((sScreenControl.r()).curWindowAnimState);
+    let destState: u8 = crate::gl!((sScreenControl.r()).destWindowAnimState);
     (curState as i32 ^ destState as i32 > 0) as u8
 }
-unsafe fn DrawLowerWindowFrame(r#type: u8) {
+fn DrawLowerWindowFrame(r#type: u8) {
     FillBgTilemapBufferRect_Palette0(1, 0, 0, 10, 30, 10);
     match r#type {
         0 => {}
@@ -3718,8 +3778,9 @@ unsafe fn DrawLowerWindowFrame(r#type: u8) {
     }
     CopyBgTilemapBufferToVram(1);
 }
-unsafe fn BufferLowerWindowFrame(left: i32, top: i32, width: i32, height: i32) {
-    let tilemap: *mut u16 = (*crate::gl!(sScreenControl)).bg1TilemapBuffer.as_mut_ptr();
+fn BufferLowerWindowFrame(left: i32, top: i32, width: i32, height: i32) {
+    let tilemap: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).bg1TilemapBuffer[0]));
     let right: i32 = left + width - 1;
     let bottom: i32 = top + height - 1;
     let mut x: i32 = left;
@@ -3756,31 +3817,37 @@ unsafe fn BufferLowerWindowFrame(left: i32, top: i32, width: i32, height: i32) {
         (height as u8 - 2) * 8,
     );
 }
-unsafe fn ResetLowerWindowScroll() {
+fn ResetLowerWindowScroll() {
     ChangeBgY(2, 0x800, BG_COORD_SET);
-    (*crate::gl!(sScreenControl)).scrollOffset = 0;
+    crate::gl!((sScreenControl.r()).scrollOffset = 0);
 }
-unsafe fn InitLowerWindowScroll(scrollChange: i16, speed: u8) {
+fn InitLowerWindowScroll(scrollChange: i16, speed: u8) {
     let mut bgY: i32 = GetBgY(2);
-    (*crate::gl!(sScreenControl)).scrollOffset += scrollChange as u16;
+    crate::gl!((sScreenControl.r()).scrollOffset += scrollChange as u16);
     let yChange: i16 = scrollChange * 16;
     bgY += yChange as i32 * 256;
     if speed != 0 {
-        (*crate::gl!(sScreenControl)).scrollDest = bgY;
-        (*crate::gl!(sScreenControl)).scrollSpeed = speed as i32 * 256;
+        crate::gl!((sScreenControl.r()).scrollDest = bgY);
+        crate::gl!((sScreenControl.r()).scrollSpeed = speed as i32 * 256);
         if yChange < 0 {
-            (*crate::gl!(sScreenControl)).scrollSpeed = -(*crate::gl!(sScreenControl)).scrollSpeed;
+            crate::gl!(
+                (sScreenControl.r()).scrollSpeed = -crate::gl!((sScreenControl.r()).scrollSpeed)
+            );
         }
     } else {
         ChangeBgY(2, bgY, BG_COORD_SET);
     }
 }
-unsafe fn UpdateLowerWindowScroll() -> u8 {
+fn UpdateLowerWindowScroll() -> u8 {
     let bgY: i32 = GetBgY(2);
-    if bgY == (*crate::gl!(sScreenControl)).scrollDest {
+    if bgY == crate::gl!((sScreenControl.r()).scrollDest) {
         return FALSE;
     } else {
-        ChangeBgY(2, (*crate::gl!(sScreenControl)).scrollSpeed, BG_COORD_ADD);
+        ChangeBgY(
+            2,
+            crate::gl!((sScreenControl.r()).scrollSpeed),
+            BG_COORD_ADD,
+        );
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -3788,106 +3855,124 @@ unsafe fn UpdateLowerWindowScroll() -> u8 {
         0
     }
 }
-unsafe fn GetLowerWindowScrollOffset() -> i32 {
-    (*crate::gl!(sScreenControl)).scrollOffset as i32
+fn GetLowerWindowScrollOffset() -> i32 {
+    crate::gl!((sScreenControl.r()).scrollOffset) as i32
 }
-unsafe fn SetWindowDimensions(left: u8, top: u8, width: u8, height: u8) {
+fn SetWindowDimensions(left: u8, top: u8, width: u8, height: u8) {
     let horizontalDimensions: u16 = ((left as u16) << 8) | (left as u16 + width as u16);
     let verticalDimensions: u16 = ((top as u16) << 8) | (top as u16 + height as u16);
     SetGpuReg(REG_OFFSET_WIN0H, horizontalDimensions);
     SetGpuReg(REG_OFFSET_WIN0V, verticalDimensions);
 }
-unsafe fn LoadEasyChatGfx() {
-    LoadSpriteSheets(sSpriteSheets.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalettes.as_ptr().cast_mut());
+fn LoadEasyChatGfx() {
+    LoadSpriteSheets(crate::global::Link::first(&sSpriteSheets));
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes));
     for i in 0..4u32 {
-        LoadCompressedSpriteSheet((&raw const sCompressedSpriteSheets[i]).cast_mut());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&sCompressedSpriteSheets[i])
+                .link()
+                .r(),
+        );
     }
 }
-unsafe fn CreateMainCursorSprite() {
+fn CreateMainCursorSprite() {
     let frameId: u8 = GetEasyChatScreenFrameId();
     let x: i32 = sPhraseFrameDimensions[frameId].left() as i32 * 8 + 13;
     let y: i32 = sPhraseFrameDimensions[frameId].top() as i32 * 8 + 8;
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_TriangleCursor).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_TriangleCursor),
         x as i16,
         y as i16,
         2,
     );
-    (*crate::gl!(sScreenControl)).mainCursorSprite = crate::gl!(&raw gSprites[spriteId]);
+    crate::gl!(
+        (sScreenControl.r()).mainCursorSprite =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
     {
         let gl_i0 = sAnimateCursor;
         crate::gl!(gSprites[spriteId].data[gl_i0] = TRUE as i16)
     };
 }
-pub(crate) unsafe fn SpriteCB_Cursor(sprite: *mut Sprite) {
-    if (*sprite).data[sAnimateCursor] != 0
+pub(crate) fn SpriteCB_Cursor(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sAnimateCursor]) != 0
         && ({
-            (*sprite).data[sDelayTimer] += 1;
-            (*sprite).data[sDelayTimer]
+            crate::gl!(sprite.data[sDelayTimer] += 1);
+            crate::gl!(sprite.data[sDelayTimer])
         }) > 2
     {
-        (*sprite).data[sDelayTimer] = 0;
+        crate::gl!(sprite.data[sDelayTimer] = 0);
         if ({
-            (*sprite).x2 += 1;
-            (*sprite).x2
+            crate::gl!(sprite.x2 += 1);
+            crate::gl!(sprite.x2)
         }) > 0
         {
-            (*sprite).x2 = -6;
+            crate::gl!(sprite.x2 = -6);
         }
     }
 }
-unsafe fn SetMainCursorPos(x: u8, y: u8) {
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).x = x as i16;
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).y = y as i16;
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).x2 = 0;
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).data[sDelayTimer] = 0;
+fn SetMainCursorPos(x: u8, y: u8) {
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).x = x as i16);
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).y = y as i16);
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).x2 = 0);
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).data[sDelayTimer] = 0);
 }
-unsafe fn StopMainCursorAnim() {
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).data[sDelayTimer] = 0;
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).data[sAnimateCursor] = FALSE as i16;
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).x2 = 0;
+fn StopMainCursorAnim() {
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).data[sDelayTimer] = 0);
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).mainCursorSprite).r()).data[sAnimateCursor] = FALSE as i16
+    );
+    crate::gl!((crate::gl!((sScreenControl.r()).mainCursorSprite).r()).x2 = 0);
 }
-unsafe fn StartMainCursorAnim() {
-    (*(*crate::gl!(sScreenControl)).mainCursorSprite).data[sAnimateCursor] = TRUE as i16;
+fn StartMainCursorAnim() {
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).mainCursorSprite).r()).data[sAnimateCursor] = TRUE as i16
+    );
 }
-unsafe fn CreateRectangleCursorSprites() {
+fn CreateRectangleCursorSprites() {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_RectangleCursor).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_RectangleCursor),
         0,
         0,
         3,
     );
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).x2 = 32;
+    crate::gl!(
+        (sScreenControl.r()).rectangleCursorSpriteRight =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).x2 = 32);
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_RectangleCursor).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_RectangleCursor),
         0,
         0,
         3,
     );
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).x2 = -32;
-    (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).set_hFlip(TRUE as u16);
+    crate::gl!(
+        (sScreenControl.r()).rectangleCursorSpriteLeft =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).x2 = -32);
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).set_hFlip(TRUE as u16)
+    );
     UpdateRectangleCursorPos();
 }
-unsafe fn DestroyRectangleCursorSprites() {
-    DestroySprite((*crate::gl!(sScreenControl)).rectangleCursorSpriteRight);
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight = null_mut();
-    DestroySprite((*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft);
-    (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft = null_mut();
+fn DestroyRectangleCursorSprites() {
+    DestroySprite(crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r());
+    crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight = crate::global::Link::NULL);
+    DestroySprite(crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r());
+    crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft = crate::global::Link::NULL);
 }
-unsafe fn UpdateRectangleCursorPos() {
+fn UpdateRectangleCursorPos() {
     let mut column: i8 = 0;
     let mut row: i8 = 0;
-    if !(*crate::gl!(sScreenControl))
-        .rectangleCursorSpriteRight
-        .is_null()
-        && !(*crate::gl!(sScreenControl))
-            .rectangleCursorSpriteLeft
-            .is_null()
+    if !crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).is_null()
+        && !crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).is_null()
     {
-        GetKeyboardCursorColAndRow(&raw mut column, &raw mut row);
+        GetKeyboardCursorColAndRow(
+            crate::global::Loan::of(&mut column),
+            crate::global::Loan::of(&mut row),
+        );
         if GetInAlphabetMode() == 0 {
             SetRectangleCursorPos_GroupMode(column, row);
         } else {
@@ -3895,36 +3980,54 @@ unsafe fn UpdateRectangleCursorPos() {
         }
     }
 }
-unsafe fn SetRectangleCursorPos_GroupMode(column: i8, row: i8) {
+fn SetRectangleCursorPos_GroupMode(column: i8, row: i8) {
     if column != -1 {
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r(),
             RECTCURSOR_ANIM_ON_GROUP,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).x = column as i16 * 84 + 58;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).y = row as i16 * 16 + 96;
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).x =
+                column as i16 * 84 + 58
+        );
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).y =
+                row as i16 * 16 + 96
+        );
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r(),
             RECTCURSOR_ANIM_ON_GROUP,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).x = column as i16 * 84 + 58;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).y = row as i16 * 16 + 96;
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).x =
+                column as i16 * 84 + 58
+        );
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).y =
+                row as i16 * 16 + 96
+        );
     } else {
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r(),
             RECTCURSOR_ANIM_ON_BUTTON,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).x = 216;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).y = row as i16 * 16 + 112;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).x = 216);
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).y =
+                row as i16 * 16 + 112
+        );
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r(),
             RECTCURSOR_ANIM_ON_BUTTON,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).x = 216;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).y = row as i16 * 16 + 112;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).x = 216);
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).y =
+                row as i16 * 16 + 112
+        );
     }
 }
-unsafe fn SetRectangleCursorPos_AlphabetMode(column: i8, row: i8) {
+fn SetRectangleCursorPos_AlphabetMode(column: i8, row: i8) {
     let mut anim: i32 = 0;
     let mut x: i32 = 0;
     let mut y: i32 = 0;
@@ -3943,133 +4046,152 @@ unsafe fn SetRectangleCursorPos_AlphabetMode(column: i8, row: i8) {
             anim = RECTCURSOR_ANIM_ON_LETTER;
         }
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r(),
             anim as u8,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).x = x as i16;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).y = y as i16;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).x = x as i16);
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).y = y as i16);
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r(),
             anim as u8,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).x = x as i16;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).y = y as i16;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).x = x as i16);
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).y = y as i16);
     } else {
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteRight,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r(),
             RECTCURSOR_ANIM_ON_BUTTON,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).x = 216;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteRight).y = row as i16 * 16 + 112;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).x = 216);
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteRight).r()).y =
+                row as i16 * 16 + 112
+        );
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft,
+            crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r(),
             RECTCURSOR_ANIM_ON_BUTTON,
         );
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).x = 216;
-        (*(*crate::gl!(sScreenControl)).rectangleCursorSpriteLeft).y = row as i16 * 16 + 112;
+        crate::gl!((crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).x = 216);
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).rectangleCursorSpriteLeft).r()).y =
+                row as i16 * 16 + 112
+        );
     }
 }
-unsafe fn CreateWordSelectCursorSprite() {
+fn CreateWordSelectCursorSprite() {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_TriangleCursor).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_TriangleCursor),
         0,
         0,
         4,
     );
-    (*crate::gl!(sScreenControl)).wordSelectCursorSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite).callback =
-        Some(SpriteCB_WordSelectCursor);
-    (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite)
-        .oam
-        .set_priority(2);
+    crate::gl!(
+        (sScreenControl.r()).wordSelectCursorSprite =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r()).callback =
+            Some(SpriteCB_WordSelectCursor)
+    );
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r())
+            .oam
+            .set_priority(2)
+    );
     UpdateWordSelectCursorPos();
 }
-pub(crate) unsafe fn SpriteCB_WordSelectCursor(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_WordSelectCursor(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[sDelayTimer] += 1;
-        (*sprite).data[sDelayTimer]
+        crate::gl!(sprite.data[sDelayTimer] += 1);
+        crate::gl!(sprite.data[sDelayTimer])
     }) > 2
     {
-        (*sprite).data[sDelayTimer] = 0;
+        crate::gl!(sprite.data[sDelayTimer] = 0);
         if ({
-            (*sprite).x2 += 1;
-            (*sprite).x2
+            crate::gl!(sprite.x2 += 1);
+            crate::gl!(sprite.x2)
         }) > 0
         {
-            (*sprite).x2 = -6;
+            crate::gl!(sprite.x2 = -6);
         }
     }
 }
-unsafe fn UpdateWordSelectCursorPos() {
+fn UpdateWordSelectCursorPos() {
     let mut column: i8 = 0;
     let mut row: i8 = 0;
-    GetWordSelectColAndRow(&raw mut column, &raw mut row);
+    GetWordSelectColAndRow(
+        crate::global::Loan::of(&mut column),
+        crate::global::Loan::of(&mut row),
+    );
     let mut x: i8 = column * 13;
     x = x * 8 + 28;
     let y: i8 = row * 16 + 96;
     SetWordSelectCursorPos(x as u8, y as u8);
 }
-unsafe fn SetWordSelectCursorPos(x: u8, y: u8) {
-    if !(*crate::gl!(sScreenControl))
-        .wordSelectCursorSprite
-        .is_null()
-    {
-        (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite).x = x as i16;
-        (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite).y = y as i16;
-        (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite).x2 = 0;
-        (*(*crate::gl!(sScreenControl)).wordSelectCursorSprite).data[sDelayTimer] = 0;
+fn SetWordSelectCursorPos(x: u8, y: u8) {
+    if !crate::gl!((sScreenControl.r()).wordSelectCursorSprite).is_null() {
+        crate::gl!((crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r()).x = x as i16);
+        crate::gl!((crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r()).y = y as i16);
+        crate::gl!((crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r()).x2 = 0);
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r()).data[sDelayTimer] = 0
+        );
     }
 }
-unsafe fn DestroyWordSelectCursorSprite() {
-    if !(*crate::gl!(sScreenControl))
-        .wordSelectCursorSprite
-        .is_null()
-    {
-        DestroySprite((*crate::gl!(sScreenControl)).wordSelectCursorSprite);
-        (*crate::gl!(sScreenControl)).wordSelectCursorSprite = null_mut();
+fn DestroyWordSelectCursorSprite() {
+    if !crate::gl!((sScreenControl.r()).wordSelectCursorSprite).is_null() {
+        DestroySprite(crate::gl!((sScreenControl.r()).wordSelectCursorSprite).r());
+        crate::gl!((sScreenControl.r()).wordSelectCursorSprite = crate::global::Link::NULL);
     }
 }
-unsafe fn CreateSideWindowSprites() {
+fn CreateSideWindowSprites() {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_ButtonWindow).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ButtonWindow),
         208,
         128,
         6,
     );
-    (*crate::gl!(sScreenControl)).buttonWindowSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 = -64;
+    crate::gl!(
+        (sScreenControl.r()).buttonWindowSprite =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2 = -64);
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_ModeWindow).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ModeWindow),
         208,
         80,
         5,
     );
-    (*crate::gl!(sScreenControl)).modeWindowSprite = crate::gl!(&raw gSprites[spriteId]);
-    (*crate::gl!(sScreenControl)).modeWindowState = 0;
+    crate::gl!(
+        (sScreenControl.r()).modeWindowSprite =
+            crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
+    crate::gl!((sScreenControl.r()).modeWindowState = 0);
 }
-unsafe fn ShowSideWindow() -> u8 {
-    match (*crate::gl!(sScreenControl)).modeWindowState {
+fn ShowSideWindow() -> u8 {
+    match crate::gl!((sScreenControl.r()).modeWindowState) {
         0 => {
-            (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 += 8;
-            if (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 >= 0 {
-                (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 = 0;
+            crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2 += 8);
+            if crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2) >= 0 {
+                crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2 = 0);
                 if GetInAlphabetMode() == 0 {
                     StartSpriteAnim(
-                        (*crate::gl!(sScreenControl)).modeWindowSprite,
+                        crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
                         MODEWINDOW_ANIM_TO_GROUP,
                     );
                 } else {
                     StartSpriteAnim(
-                        (*crate::gl!(sScreenControl)).modeWindowSprite,
+                        crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
                         MODEWINDOW_ANIM_TO_ALPHABET,
                     );
                 }
-                (*crate::gl!(sScreenControl)).modeWindowState += 1;
+                crate::gl!((sScreenControl.r()).modeWindowState += 1);
             }
         }
         1 => {
-            if (*(*crate::gl!(sScreenControl)).modeWindowSprite).animEnded() != 0 {
-                (*crate::gl!(sScreenControl)).modeWindowState = 2;
+            if crate::gl!((crate::gl!((sScreenControl.r()).modeWindowSprite).r()).animEnded()) != 0
+            {
+                crate::gl!((sScreenControl.r()).modeWindowState = 2);
                 return FALSE;
             }
         }
@@ -4079,28 +4201,29 @@ unsafe fn ShowSideWindow() -> u8 {
     }
     TRUE
 }
-unsafe fn HideModeWindow() {
-    (*crate::gl!(sScreenControl)).modeWindowState = 0;
+fn HideModeWindow() {
+    crate::gl!((sScreenControl.r()).modeWindowState = 0);
     StartSpriteAnim(
-        (*crate::gl!(sScreenControl)).modeWindowSprite,
+        crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
         MODEWINDOW_ANIM_TO_HIDDEN,
     );
 }
-unsafe fn DestroySideWindowSprites() -> u8 {
-    match (*crate::gl!(sScreenControl)).modeWindowState {
+fn DestroySideWindowSprites() -> u8 {
+    match crate::gl!((sScreenControl.r()).modeWindowState) {
         0 => {
-            if (*(*crate::gl!(sScreenControl)).modeWindowSprite).animEnded() != 0 {
-                (*crate::gl!(sScreenControl)).modeWindowState = 1;
+            if crate::gl!((crate::gl!((sScreenControl.r()).modeWindowSprite).r()).animEnded()) != 0
+            {
+                crate::gl!((sScreenControl.r()).modeWindowState = 1);
             }
         }
         1 => {
-            (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 -= 8;
-            if (*(*crate::gl!(sScreenControl)).buttonWindowSprite).x2 <= -64 {
-                DestroySprite((*crate::gl!(sScreenControl)).modeWindowSprite);
-                DestroySprite((*crate::gl!(sScreenControl)).buttonWindowSprite);
-                (*crate::gl!(sScreenControl)).modeWindowSprite = null_mut();
-                (*crate::gl!(sScreenControl)).buttonWindowSprite = null_mut();
-                (*crate::gl!(sScreenControl)).modeWindowState += 1;
+            crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2 -= 8);
+            if crate::gl!((crate::gl!((sScreenControl.r()).buttonWindowSprite).r()).x2) <= -64 {
+                DestroySprite(crate::gl!((sScreenControl.r()).modeWindowSprite).r());
+                DestroySprite(crate::gl!((sScreenControl.r()).buttonWindowSprite).r());
+                crate::gl!((sScreenControl.r()).modeWindowSprite = crate::global::Link::NULL);
+                crate::gl!((sScreenControl.r()).buttonWindowSprite = crate::global::Link::NULL);
+                crate::gl!((sScreenControl.r()).modeWindowState += 1);
                 return FALSE;
             }
         }
@@ -4110,102 +4233,130 @@ unsafe fn DestroySideWindowSprites() -> u8 {
     }
     TRUE
 }
-unsafe fn SetModeWindowToTransition() {
+fn SetModeWindowToTransition() {
     StartSpriteAnim(
-        (*crate::gl!(sScreenControl)).modeWindowSprite,
+        crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
         MODEWINDOW_ANIM_TRANSITION,
     );
 }
-unsafe fn UpdateModeWindowAnim() {
+fn UpdateModeWindowAnim() {
     if GetInAlphabetMode() == 0 {
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).modeWindowSprite,
+            crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
             MODEWINDOW_ANIM_TO_GROUP,
         );
     } else {
         StartSpriteAnim(
-            (*crate::gl!(sScreenControl)).modeWindowSprite,
+            crate::gl!((sScreenControl.r()).modeWindowSprite).r(),
             MODEWINDOW_ANIM_TO_ALPHABET,
         );
     }
 }
-unsafe fn IsModeWindowAnimActive() -> u8 {
-    ((*(*crate::gl!(sScreenControl)).modeWindowSprite).animEnded() == 0) as u8
+fn IsModeWindowAnimActive() -> u8 {
+    (crate::gl!((crate::gl!((sScreenControl.r()).modeWindowSprite).r()).animEnded()) == 0) as u8
 }
-unsafe fn CreateScrollIndicatorSprites() {
+fn CreateScrollIndicatorSprites() {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_ScrollIndicator).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ScrollIndicator),
         96,
         80,
         0,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sScreenControl)).scrollIndicatorUpSprite = crate::gl!(&raw gSprites[spriteId]);
+        crate::gl!(
+            (sScreenControl.r()).scrollIndicatorUpSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
     }
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_ScrollIndicator).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_ScrollIndicator),
         96,
         156,
         0,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sScreenControl)).scrollIndicatorDownSprite =
-            crate::gl!(&raw gSprites[spriteId]);
-        (*(*crate::gl!(sScreenControl)).scrollIndicatorDownSprite).set_vFlip(TRUE as u16);
+        crate::gl!(
+            (sScreenControl.r()).scrollIndicatorDownSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        crate::gl!(
+            (crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite).r()).set_vFlip(TRUE as u16)
+        );
     }
     HideScrollIndicators();
 }
-unsafe fn UpdateScrollIndicatorsVisibility() {
-    (*(*crate::gl!(sScreenControl)).scrollIndicatorUpSprite)
-        .set_invisible((CanScrollUp() == 0) as u16);
-    (*(*crate::gl!(sScreenControl)).scrollIndicatorDownSprite)
-        .set_invisible((CanScrollDown() == 0) as u16);
+fn UpdateScrollIndicatorsVisibility() {
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).scrollIndicatorUpSprite).r())
+            .set_invisible((CanScrollUp() == 0) as u16)
+    );
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite).r())
+            .set_invisible((CanScrollDown() == 0) as u16)
+    );
 }
-unsafe fn HideScrollIndicators() {
-    (*(*crate::gl!(sScreenControl)).scrollIndicatorUpSprite).set_invisible(TRUE as u16);
-    (*(*crate::gl!(sScreenControl)).scrollIndicatorDownSprite).set_invisible(TRUE as u16);
+fn HideScrollIndicators() {
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).scrollIndicatorUpSprite).r()).set_invisible(TRUE as u16)
+    );
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite).r()).set_invisible(TRUE as u16)
+    );
 }
-unsafe fn SetScrollIndicatorXPos(inWordSelect: u32) {
+fn SetScrollIndicatorXPos(inWordSelect: u32) {
     if inWordSelect == 0 {
-        (*(*crate::gl!(sScreenControl)).scrollIndicatorUpSprite).x = 96;
-        (*(*crate::gl!(sScreenControl)).scrollIndicatorDownSprite).x = 96;
+        crate::gl!((crate::gl!((sScreenControl.r()).scrollIndicatorUpSprite).r()).x = 96);
+        crate::gl!((crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite).r()).x = 96);
     } else {
-        (*(*crate::gl!(sScreenControl)).scrollIndicatorUpSprite).x = 120;
-        (*(*crate::gl!(sScreenControl)).scrollIndicatorDownSprite).x = 120;
+        crate::gl!((crate::gl!((sScreenControl.r()).scrollIndicatorUpSprite).r()).x = 120);
+        crate::gl!((crate::gl!((sScreenControl.r()).scrollIndicatorDownSprite).r()).x = 120);
     }
 }
-unsafe fn CreateStartSelectButtonSprites() {
+fn CreateStartSelectButtonSprites() {
     let mut spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_StartSelectButton).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_StartSelectButton),
         220,
         84,
         1,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sScreenControl)).startButtonSprite = crate::gl!(&raw gSprites[spriteId]);
+        crate::gl!(
+            (sScreenControl.r()).startButtonSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
     }
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_StartSelectButton).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_StartSelectButton),
         220,
         156,
         1,
     );
     if spriteId != MAX_SPRITES {
-        (*crate::gl!(sScreenControl)).selectButtonSprite = crate::gl!(&raw gSprites[spriteId]);
-        StartSpriteAnim((*crate::gl!(sScreenControl)).selectButtonSprite, 1);
+        crate::gl!(
+            (sScreenControl.r()).selectButtonSprite =
+                crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+        );
+        StartSpriteAnim(crate::gl!((sScreenControl.r()).selectButtonSprite).r(), 1);
     }
     HideStartSelectButtons();
 }
-unsafe fn UpdateStartSelectButtonsVisibility() {
-    (*(*crate::gl!(sScreenControl)).startButtonSprite).set_invisible((CanScrollUp() == 0) as u16);
-    (*(*crate::gl!(sScreenControl)).selectButtonSprite)
-        .set_invisible((CanScrollDown() == 0) as u16);
+fn UpdateStartSelectButtonsVisibility() {
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).startButtonSprite).r())
+            .set_invisible((CanScrollUp() == 0) as u16)
+    );
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).selectButtonSprite).r())
+            .set_invisible((CanScrollDown() == 0) as u16)
+    );
 }
-unsafe fn HideStartSelectButtons() {
-    (*(*crate::gl!(sScreenControl)).startButtonSprite).set_invisible(TRUE as u16);
-    (*(*crate::gl!(sScreenControl)).selectButtonSprite).set_invisible(TRUE as u16);
+fn HideStartSelectButtons() {
+    crate::gl!((crate::gl!((sScreenControl.r()).startButtonSprite).r()).set_invisible(TRUE as u16));
+    crate::gl!(
+        (crate::gl!((sScreenControl.r()).selectButtonSprite).r()).set_invisible(TRUE as u16)
+    );
 }
-unsafe fn TryAddInterviewObjectEvents() {
+fn TryAddInterviewObjectEvents() {
     let mut graphicsId: i32 = 0;
     match GetDisplayedPersonType() {
         EASY_CHAT_PERSON_REPORTER_MALE => {
@@ -4227,11 +4378,11 @@ unsafe fn TryAddInterviewObjectEvents() {
     let mut spriteId: u8 =
         CreateObjectGraphicsSprite(graphicsId as u16, Some(SpriteCallbackDummy), 76, 40, 0);
     if spriteId != MAX_SPRITES {
-        (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 2);
+        crate::gl!(gSprites[spriteId].oam.set_priority(0));
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 2);
     }
     spriteId = CreateObjectGraphicsSprite(
-        (if (*crate::gl!(gSaveBlock2Ptr)).playerGender == MALE {
+        (if crate::gl!((crate::save_blocks::save2()).playerGender) == MALE {
             OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL as i32
         } else {
             OBJ_EVENT_GFX_RIVAL_MAY_NORMAL as i32
@@ -4242,11 +4393,11 @@ unsafe fn TryAddInterviewObjectEvents() {
         0,
     );
     if spriteId != MAX_SPRITES {
-        (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
-        StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 3);
+        crate::gl!(gSprites[spriteId].oam.set_priority(0));
+        StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 3);
     }
 }
-pub unsafe fn GetFooterIndex() -> i32 {
+pub fn GetFooterIndex() -> i32 {
     let frameId: u8 = GetEasyChatScreenFrameId();
     match sPhraseFrameDimensions[frameId].footerId {
         FOOTER_QUIZ => {
@@ -4267,7 +4418,7 @@ pub unsafe fn GetFooterIndex() -> i32 {
         0
     }
 }
-unsafe fn GetFooterOptionXOffset(option: i32) -> i32 {
+fn GetFooterOptionXOffset(option: i32) -> i32 {
     let footerIndex: i32 = GetFooterIndex();
     if footerIndex < NUM_FOOTER_TYPES {
         return sFooterOptionXOffsets[footerIndex][option] as i32 + 4;
@@ -4279,7 +4430,7 @@ unsafe fn GetFooterOptionXOffset(option: i32) -> i32 {
         0
     }
 }
-unsafe fn AddMainScreenButtonWindow() {
+fn AddMainScreenButtonWindow() {
     let mut template: WindowTemplate = zeroed();
     let footerIndex: i32 = GetFooterIndex();
     if footerIndex == NUM_FOOTER_TYPES {
@@ -4292,10 +4443,10 @@ unsafe fn AddMainScreenButtonWindow() {
     template.height = 2;
     template.paletteNum = 11;
     template.baseBlock = 0x34;
-    let windowId: u16 = AddWindow(&raw mut template);
+    let windowId: u16 = AddWindow(&template);
     FillWindowPixelBuffer(windowId as u8, 17);
     for i in 0..4i32 {
-        let str: *mut u8 = sFooterTextOptions[footerIndex][i];
+        let str: crate::global::Loan<'_, u8> = sFooterTextOptions[footerIndex][i];
         if !str.is_null() {
             let x: i32 = sFooterOptionXOffsets[footerIndex][i] as i32;
             PrintEasyChatText(windowId as u8, FONT_NORMAL, str, x as u8, 1, 0, None);
@@ -4303,7 +4454,7 @@ unsafe fn AddMainScreenButtonWindow() {
     }
     PutWindowTilemap(windowId as u8);
 }
-unsafe fn IsEasyChatGroupUnlocked(groupId: u8) -> u8 {
+fn IsEasyChatGroupUnlocked(groupId: u8) -> u8 {
     match groupId {
         EC_GROUP_TRENDY_SAYING => {
             return FlagGet(FLAG_UNLOCKED_TRENDY_SAYINGS);
@@ -4323,7 +4474,7 @@ unsafe fn IsEasyChatGroupUnlocked(groupId: u8) -> u8 {
         0
     }
 }
-pub unsafe fn EasyChat_GetNumWordsInGroup(groupId: u8) -> u16 {
+pub fn EasyChat_GetNumWordsInGroup(groupId: u8) -> u16 {
     if groupId == EC_GROUP_POKEMON {
         return GetNationalPokedexCount(FLAG_GET_SEEN);
     }
@@ -4332,9 +4483,9 @@ pub unsafe fn EasyChat_GetNumWordsInGroup(groupId: u8) -> u16 {
     }
     0
 }
-unsafe fn IsEasyChatWordInvalid(easyChatWord: u16) -> u8 {
+fn IsEasyChatWordInvalid(easyChatWord: u16) -> u8 {
     let mut numWords: u16 = 0;
-    let mut list: *mut u16 = null_mut();
+    let mut list: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     if easyChatWord == EC_EMPTY_WORD {
         return FALSE;
     }
@@ -4346,7 +4497,10 @@ unsafe fn IsEasyChatWordInvalid(easyChatWord: u16) -> u8 {
     numWords = gEasyChatGroups[groupId].numWords;
     match groupId {
         EC_GROUP_POKEMON | EC_GROUP_POKEMON_NATIONAL | EC_GROUP_MOVE_1 | EC_GROUP_MOVE_2 => {
-            list = gEasyChatGroups[groupId].wordData.valueList;
+            list = {
+                /* SAFETY: the game is the only user, as in C. */
+                gEasyChatGroups[groupId].wordData.valueList()
+            };
             for i in 0..numWords {
                 if index == *list.at(i) as u32 {
                     return FALSE;
@@ -4367,7 +4521,7 @@ unsafe fn IsEasyChatWordInvalid(easyChatWord: u16) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsBardWordInvalid(easyChatWord: u16) -> u8 {
+pub fn IsBardWordInvalid(easyChatWord: u16) -> u8 {
     let mut numWordsInGroup: i32 = 0;
     let groupId: u8 = (easyChatWord >> 9) as u8;
     let index: u32 = easyChatWord as u32 & 511;
@@ -4377,11 +4531,11 @@ pub unsafe fn IsBardWordInvalid(easyChatWord: u16) -> u8 {
     match groupId {
         EC_GROUP_POKEMON | EC_GROUP_POKEMON_NATIONAL => {
             numWordsInGroup =
-                (*(&raw const crate::data::bard_music::gNumBardWords_Species).cast::<u16>()) as i32;
+                (*crate::c::view::<u16, _>(&crate::data::bard_music::gNumBardWords_Species)) as i32;
         }
         EC_GROUP_MOVE_1 | EC_GROUP_MOVE_2 => {
             numWordsInGroup =
-                (*(&raw const crate::data::bard_music::gNumBardWords_Moves).cast::<u16>()) as i32;
+                (*crate::c::view::<u16, _>(&crate::data::bard_music::gNumBardWords_Moves)) as i32;
         }
         _ => {
             numWordsInGroup = gEasyChatGroups[groupId].numWords as i32;
@@ -4397,37 +4551,40 @@ pub unsafe fn IsBardWordInvalid(easyChatWord: u16) -> u8 {
         0
     }
 }
-unsafe fn GetEasyChatWord(groupId: u8, index: u16) -> *mut u8 {
+fn GetEasyChatWord(groupId: u8, index: u16) -> crate::global::Link<u8> {
     match groupId {
         EC_GROUP_POKEMON | EC_GROUP_POKEMON_NATIONAL => {
-            return (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())[index]
-                .as_ptr()
-                .cast_mut();
+            return crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                    &crate::data::data_tables::gSpeciesNames,
+                ))[index],
+            );
         }
         EC_GROUP_MOVE_1 | EC_GROUP_MOVE_2 => {
-            return (*(&raw const crate::data::data_tables::gMoveNames)
-                .cast::<CArray<CArray<u8, 13>, 355>>())[index]
-                .as_ptr()
-                .cast_mut();
+            return crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                    &crate::data::data_tables::gMoveNames,
+                ))[index],
+            );
         }
         _ => {
-            return (*gEasyChatGroups[groupId].wordData.words.at(index)).text;
+            return crate::gl!((gEasyChatGroups[groupId].wordData.words.at(index).r()).text);
         }
     }
     #[allow(unreachable_code)]
     {
-        null_mut()
+        crate::global::Link::NULL
     }
 }
-pub unsafe fn CopyEasyChatWord(dest: *mut u8, easyChatWord: u16) -> *mut u8 {
-    let mut resultStr: *mut u8 = null_mut();
+pub fn CopyEasyChatWord<'a>(
+    mut dest: crate::global::Loan<'a, u8>,
+    easyChatWord: u16,
+) -> crate::global::Loan<'a, u8> {
+    let mut resultStr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if IsEasyChatWordInvalid(easyChatWord) != 0 {
         resultStr = StringCopy(
             dest,
-            (*(&raw const crate::data::strings::gText_ThreeQuestionMarks).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_ThreeQuestionMarks),
         );
     } else if easyChatWord != EC_EMPTY_WORD {
         let index: u16 = easyChatWord & 511;
@@ -4440,12 +4597,12 @@ pub unsafe fn CopyEasyChatWord(dest: *mut u8, easyChatWord: u16) -> *mut u8 {
     resultStr
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertEasyChatWordsToString(
-    mut dest: *mut u8,
-    mut src: *mut u16,
+pub fn ConvertEasyChatWordsToString<'a>(
+    mut dest: crate::global::Loan<'a, u8>,
+    mut src: crate::global::Loan<'a, u16>,
     columns: u16,
     rows: u16,
-) -> *mut u8 {
+) -> crate::global::Loan<'a, u8> {
     let numColumns: u16 = columns - 1;
     for i in 0..rows {
         for j in 0..numColumns {
@@ -4471,19 +4628,19 @@ pub unsafe fn ConvertEasyChatWordsToString(
     *dest = EOS;
     dest
 }
-unsafe fn UnusedConvertEasyChatWordsToString(
-    mut dest: *mut u8,
-    mut src: *mut u16,
+fn UnusedConvertEasyChatWordsToString<'a>(
+    mut dest: crate::global::Link<u8>,
+    mut src: crate::global::Loan<'a, u16>,
     mut columns: u16,
     rows: u16,
-) -> *mut u8 {
+) -> crate::global::Loan<'a, u8> {
     let mut notEmpty: i32 = 0;
     let numColumns: u16 = columns;
     let mut lineNumber: i32 = 0;
     columns -= 1;
     for i in 0..rows {
         'l1: {
-            let str: *mut u16 = src;
+            let str: crate::global::Loan<'_, u16> = src;
             notEmpty = FALSE as i32;
             for j in 0..numColumns {
                 if *str.at(j) != EC_EMPTY_WORD {
@@ -4523,16 +4680,14 @@ unsafe fn UnusedConvertEasyChatWordsToString(
     *dest = EOS;
     dest
 }
-unsafe fn GetEasyChatWordStringLength(easyChatWord: u16) -> u16 {
+fn GetEasyChatWordStringLength(easyChatWord: u16) -> u16 {
     if easyChatWord == EC_EMPTY_WORD {
         return 0;
     }
     if IsEasyChatWordInvalid(easyChatWord) != 0 {
-        return StringLength(
-            (*(&raw const crate::data::strings::gText_ThreeQuestionMarks).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
-        );
+        return StringLength(crate::global::Link::table(
+            &crate::data::strings::gText_ThreeQuestionMarks,
+        ));
     } else {
         let index: u16 = easyChatWord & 511;
         let groupId: u8 = (easyChatWord >> 9) as u8;
@@ -4543,8 +4698,8 @@ unsafe fn GetEasyChatWordStringLength(easyChatWord: u16) -> u16 {
         0
     }
 }
-unsafe fn CanPhraseFitInXRowsYCols(
-    mut easyChatWords: *mut u16,
+fn CanPhraseFitInXRowsYCols(
+    mut easyChatWords: crate::global::Loan<'_, u16>,
     numRows: u8,
     numColumns: u8,
     maxLength: u16,
@@ -4567,18 +4722,21 @@ unsafe fn CanPhraseFitInXRowsYCols(
     FALSE
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetRandomEasyChatWordFromGroup(groupId: u16) -> u16 {
+pub fn GetRandomEasyChatWordFromGroup(groupId: u16) -> u16 {
     let mut index: u16 = rem_i32(Random() as i32, gEasyChatGroups[groupId].numWords as i32) as u16;
     if groupId == EC_GROUP_POKEMON as u16
         || groupId == EC_GROUP_POKEMON_NATIONAL as u16
         || groupId == EC_GROUP_MOVE_1 as u16
         || groupId == EC_GROUP_MOVE_2 as u16
     {
-        index = *gEasyChatGroups[groupId].wordData.valueList.at(index);
+        index = {
+            /* SAFETY: the game is the only user, as in C. */
+            *gEasyChatGroups[groupId].wordData.valueList().at(index)
+        };
     }
     (groupId & 127) << 9 | index & 511
 }
-pub unsafe fn GetRandomEasyChatWordFromUnlockedGroup(groupId: u16) -> u16 {
+pub fn GetRandomEasyChatWordFromUnlockedGroup(groupId: u16) -> u16 {
     if IsEasyChatGroupUnlocked(groupId as u8) == 0 {
         return EC_EMPTY_WORD;
     }
@@ -4588,27 +4746,26 @@ pub unsafe fn GetRandomEasyChatWordFromUnlockedGroup(groupId: u16) -> u16 {
     GetRandomEasyChatWordFromGroup(groupId)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ShowEasyChatProfile() {
-    let mut easyChatWords: *mut u16 = null_mut();
+pub fn ShowEasyChatProfile() {
+    let mut easyChatWords: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut columns: i32 = 0;
     let mut rows: i32 = 0;
-    match *(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()
-    {
+    match crate::ffi::gSpecialVar_0x8004.get() {
         0 => {
-            easyChatWords = (*crate::gl!(gSaveBlock1Ptr)).easyChatProfile.as_mut_ptr();
+            easyChatWords = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatProfile[0]
+            ));
             columns = 2;
             rows = 2;
         }
         1 => {
-            easyChatWords = (*crate::gl!(gSaveBlock1Ptr))
-                .easyChatBattleStart
-                .as_mut_ptr();
+            easyChatWords = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleStart[0]
+            ));
             if CanPhraseFitInXRowsYCols(
-                (*crate::gl!(gSaveBlock1Ptr))
-                    .easyChatBattleStart
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).easyChatBattleStart[0]
+                )),
                 3,
                 2,
                 18,
@@ -4622,14 +4779,16 @@ pub unsafe fn ShowEasyChatProfile() {
             }
         }
         2 => {
-            easyChatWords = (*crate::gl!(gSaveBlock1Ptr)).easyChatBattleWon.as_mut_ptr();
+            easyChatWords = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleWon[0]
+            ));
             columns = 3;
             rows = 2;
         }
         3 => {
-            easyChatWords = (*crate::gl!(gSaveBlock1Ptr))
-                .easyChatBattleLost
-                .as_mut_ptr();
+            easyChatWords = crate::global::Loan::to(crate::gl!(
+                &(crate::save_blocks::save1()).easyChatBattleLost[0]
+            ));
             columns = 3;
             rows = 2;
         }
@@ -4638,42 +4797,47 @@ pub unsafe fn ShowEasyChatProfile() {
         }
     }
     ConvertEasyChatWordsToString(
-        gStringVar4.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         easyChatWords,
         columns as u16,
         rows as u16,
     );
-    ShowFieldAutoScrollMessage(gStringVar4.as_mut_ptr());
+    ShowFieldAutoScrollMessage(crate::global::Loan::to(crate::gl!(&gStringVar4[0])));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn BufferDeepLinkPhrase() {
+pub fn BufferDeepLinkPhrase() {
     let groupId: i32 = if Random() as i32 & 1 != 0 {
         EC_GROUP_HOBBIES
     } else {
         EC_GROUP_LIFESTYLE
     };
     let easyChatWord: u16 = GetRandomEasyChatWordFromUnlockedGroup(groupId as u16);
-    CopyEasyChatWord((*gStringVar2.as_ptr()).as_mut_ptr(), easyChatWord);
+    CopyEasyChatWord(
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        easyChatWord,
+    );
 }
-unsafe fn IsTrendySayingUnlocked(wordIndex: u8) -> u8 {
+fn IsTrendySayingUnlocked(wordIndex: u8) -> u8 {
     let byteOffset: i32 = wordIndex as i32 / 8;
     let shift: i32 = wordIndex as i32 % 8;
     shr_i32(
-        (*crate::gl!(gSaveBlock1Ptr)).unlockedTrendySayings[byteOffset] as i32,
+        crate::gl!((crate::save_blocks::save1()).unlockedTrendySayings[byteOffset]) as i32,
         shift as u32,
     ) as u8
         & 1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn UnlockTrendySaying(wordIndex: u8) {
+pub fn UnlockTrendySaying(wordIndex: u8) {
     if wordIndex < NUM_TRENDY_SAYINGS {
         let byteOffset: i32 = wordIndex as i32 / 8;
         let shift: i32 = wordIndex as i32 % 8;
-        (*crate::gl!(gSaveBlock1Ptr)).unlockedTrendySayings[byteOffset] |=
-            shl_i32(1, shift as u32) as u8;
+        crate::gl!(
+            (crate::save_blocks::save1()).unlockedTrendySayings[byteOffset] |=
+                shl_i32(1, shift as u32) as u8
+        );
     }
 }
-unsafe fn GetNumTrendySayingsUnlocked() -> u8 {
+fn GetNumTrendySayingsUnlocked() -> u8 {
     let mut numUnlocked: u8 = 0;
     for i in 0..NUM_TRENDY_SAYINGS {
         if IsTrendySayingUnlocked(i) != 0 {
@@ -4682,7 +4846,7 @@ unsafe fn GetNumTrendySayingsUnlocked() -> u8 {
     }
     numUnlocked
 }
-pub unsafe fn UnlockRandomTrendySaying() -> u16 {
+pub fn UnlockRandomTrendySaying() -> u16 {
     let numUnlocked: u8 = GetNumTrendySayingsUnlocked();
     if numUnlocked == NUM_TRENDY_SAYINGS {
         return EC_EMPTY_WORD;
@@ -4703,7 +4867,7 @@ pub unsafe fn UnlockRandomTrendySaying() -> u16 {
     }
     EC_EMPTY_WORD
 }
-unsafe fn GetRandomUnlockedTrendySaying() -> u16 {
+fn GetRandomUnlockedTrendySaying() -> u16 {
     let mut n: u16 = GetNumTrendySayingsUnlocked() as u16;
     if n == 0 {
         return EC_EMPTY_WORD;
@@ -4723,14 +4887,17 @@ unsafe fn GetRandomUnlockedTrendySaying() -> u16 {
 fn EasyChatIsNationalPokedexEnabled() -> u8 {
     IsNationalPokedexEnabled() as u8
 }
-unsafe fn GetRandomUnlockedEasyChatPokemon() -> u16 {
+fn GetRandomUnlockedEasyChatPokemon() -> u16 {
     let mut numWords: u16 = 0;
     let mut index: u16 = EasyChat_GetNumWordsInGroup(EC_GROUP_POKEMON);
     if index == 0 {
         return EC_EMPTY_WORD;
     }
     index = rem_i32(Random() as i32, index as i32) as u16;
-    let mut species: *mut u16 = gEasyChatGroups[0].wordData.valueList;
+    let mut species: crate::global::Loan<'_, u16> = {
+        /* SAFETY: the game is the only user, as in C. */
+        gEasyChatGroups[0].wordData.valueList()
+    };
     numWords = gEasyChatGroups[0].numWords;
     for i in 0..numWords {
         let dexNum: u16 = SpeciesToNationalPokedexNum(*species);
@@ -4746,140 +4913,167 @@ unsafe fn GetRandomUnlockedEasyChatPokemon() -> u16 {
     EC_EMPTY_WORD
 }
 #[unsafe(no_mangle)]
-pub unsafe fn InitEasyChatPhrases() {
+pub fn InitEasyChatPhrases() {
     for i in 0..4u16 {
-        (*crate::gl!(gSaveBlock1Ptr)).easyChatProfile[i] = sDefaultProfileWords[i];
+        crate::gl!((crate::save_blocks::save1()).easyChatProfile[i] = sDefaultProfileWords[i]);
     }
     let mut i: u16 = 0;
     while i < EASY_CHAT_BATTLE_WORDS_COUNT as u16 {
-        (*crate::gl!(gSaveBlock1Ptr)).easyChatBattleStart[i] = sDefaultBattleStartWords[i];
+        crate::gl!(
+            (crate::save_blocks::save1()).easyChatBattleStart[i] = sDefaultBattleStartWords[i]
+        );
         i += 1;
     }
     for i in 0..(EASY_CHAT_BATTLE_WORDS_COUNT as u16) {
-        (*crate::gl!(gSaveBlock1Ptr)).easyChatBattleWon[i] = sDefaultBattleWonWords[i];
+        crate::gl!((crate::save_blocks::save1()).easyChatBattleWon[i] = sDefaultBattleWonWords[i]);
     }
     for i in 0..(EASY_CHAT_BATTLE_WORDS_COUNT as u16) {
-        (*crate::gl!(gSaveBlock1Ptr)).easyChatBattleLost[i] = sDefaultBattleLostWords[i];
+        crate::gl!(
+            (crate::save_blocks::save1()).easyChatBattleLost[i] = sDefaultBattleLostWords[i]
+        );
     }
     for i in 0..(MAIL_COUNT as u16) {
         for j in 0..MAIL_WORDS_COUNT {
-            (*crate::gl!(gSaveBlock1Ptr)).mail[i].words[j] = EC_EMPTY_WORD;
+            crate::gl!((crate::save_blocks::save1()).mail[i].words[j] = EC_EMPTY_WORD);
         }
     }
     for i in 0..5u16 {
-        (*crate::gl!(gSaveBlock1Ptr)).unlockedTrendySayings[i] = 0;
+        crate::gl!((crate::save_blocks::save1()).unlockedTrendySayings[i] = 0);
     }
 }
-unsafe fn InitEasyChatScreenWordData() -> u8 {
-    crate::gl!(sWordData = Alloc(15268) as *mut EasyChatScreenWordData);
-    if (*sWordData.as_ptr()).is_null() {
+fn InitEasyChatScreenWordData() -> u8 {
+    sWordData.alloc(15268);
+    if sWordData.link().is_null() {
         return FALSE;
     }
     SetUnlockedEasyChatGroups();
     SetUnlockedWordsByAlphabet();
     TRUE
 }
-unsafe fn FreeEasyChatScreenWordData() {
-    if !(*sWordData.as_ptr()).is_null() {
-        Free(crate::gl!(sWordData) as *mut c_void);
-        crate::gl!(sWordData = null_mut());
+fn FreeEasyChatScreenWordData() {
+    if !sWordData.link().is_null() {
+        Free(sWordData.link().cast());
+        sWordData.clear();
     }
 }
-unsafe fn SetUnlockedEasyChatGroups() {
-    (*crate::gl!(sWordData)).numUnlockedGroups = 0;
+fn SetUnlockedEasyChatGroups() {
+    crate::gl!((sWordData.r()).numUnlockedGroups = 0);
     if GetNationalPokedexCount(FLAG_GET_SEEN) != 0 {
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t1 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t1
-        }] = EC_GROUP_POKEMON as u16;
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t1 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t1
+            }] = EC_GROUP_POKEMON as u16
+        );
     }
     let mut i: i32 = EC_GROUP_TRAINER;
     while i <= EC_GROUP_ADJECTIVES {
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t2 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t2
-        }] = i as u16;
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t2 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t2
+            }] = i as u16
+        );
         i += 1;
     }
     if FlagGet(FLAG_SYS_GAME_CLEAR) != 0 {
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t3 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t3
-        }] = EC_GROUP_EVENTS as u16;
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t4 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t4
-        }] = EC_GROUP_MOVE_1 as u16;
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t5 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t5
-        }] = EC_GROUP_MOVE_2 as u16;
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t3 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t3
+            }] = EC_GROUP_EVENTS as u16
+        );
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t4 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t4
+            }] = EC_GROUP_MOVE_1 as u16
+        );
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t5 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t5
+            }] = EC_GROUP_MOVE_2 as u16
+        );
     }
     if FlagGet(FLAG_UNLOCKED_TRENDY_SAYINGS) != 0 {
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t6 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t6
-        }] = EC_GROUP_TRENDY_SAYING as u16;
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t6 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t6
+            }] = EC_GROUP_TRENDY_SAYING as u16
+        );
     }
     if IsNationalPokedexEnabled() != 0 {
-        (*crate::gl!(sWordData)).unlockedGroupIds[{
-            let t7 = (*crate::gl!(sWordData)).numUnlockedGroups;
-            (*crate::gl!(sWordData)).numUnlockedGroups += 1;
-            t7
-        }] = EC_GROUP_POKEMON_NATIONAL as u16;
+        crate::gl!(
+            (sWordData.r()).unlockedGroupIds[{
+                let t7 = crate::gl!((sWordData.r()).numUnlockedGroups);
+                crate::gl!((sWordData.r()).numUnlockedGroups += 1);
+                t7
+            }] = EC_GROUP_POKEMON_NATIONAL as u16
+        );
     }
 }
-unsafe fn GetNumUnlockedEasyChatGroups() -> u8 {
-    (*crate::gl!(sWordData)).numUnlockedGroups as u8
+fn GetNumUnlockedEasyChatGroups() -> u8 {
+    crate::gl!((sWordData.r()).numUnlockedGroups) as u8
 }
-unsafe fn GetUnlockedEasyChatGroupId(index: u8) -> u8 {
-    if index as u16 >= (*crate::gl!(sWordData)).numUnlockedGroups {
+fn GetUnlockedEasyChatGroupId(index: u8) -> u8 {
+    if index as u16 >= crate::gl!((sWordData.r()).numUnlockedGroups) {
         return EC_NUM_GROUPS;
     } else {
-        return (*crate::gl!(sWordData)).unlockedGroupIds[index] as u8;
+        return crate::gl!((sWordData.r()).unlockedGroupIds[index]) as u8;
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-unsafe fn BufferEasyChatWordGroupName(dest: *mut u8, groupId: u8, totalChars: u16) -> *mut u8 {
-    let mut str: *mut u8 = StringCopy(dest, sEasyChatGroupNamePointers[groupId]);
-    for i in ((str as usize).wrapping_sub(dest as usize) as i32 as u16)..totalChars {
+fn BufferEasyChatWordGroupName<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    groupId: u8,
+    totalChars: u16,
+) -> crate::global::Loan<'a, u8> {
+    let mut str: crate::global::Loan<'_, u8> =
+        StringCopy(dest, sEasyChatGroupNamePointers[groupId]);
+    for i in ((str.ptr() as usize).wrapping_sub(dest.ptr() as usize) as i32 as u16)..totalChars {
         *str = CHAR_SPACE;
         str = str.at(1);
     }
     *str = EOS;
     str
 }
-fn GetEasyChatWordGroupName(groupId: u8) -> *mut u8 {
+fn GetEasyChatWordGroupName(groupId: u8) -> crate::global::Link<u8> {
     sEasyChatGroupNamePointers[groupId]
 }
-unsafe fn CopyEasyChatWordPadded(dest: *mut u8, easyChatWord: u16, totalChars: u16) -> *mut u8 {
-    let mut str: *mut u8 = CopyEasyChatWord(dest, easyChatWord);
-    for i in ((str as usize).wrapping_sub(dest as usize) as i32 as u16)..totalChars {
+fn CopyEasyChatWordPadded<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    easyChatWord: u16,
+    totalChars: u16,
+) -> crate::global::Loan<'a, u8> {
+    let mut str: crate::global::Loan<'_, u8> = CopyEasyChatWord(dest, easyChatWord);
+    for i in ((str.ptr() as usize).wrapping_sub(dest.ptr() as usize) as i32 as u16)..totalChars {
         *str = CHAR_SPACE;
         str = str.at(1);
     }
     *str = EOS;
     str
 }
-unsafe fn SetUnlockedWordsByAlphabet() {
+fn SetUnlockedWordsByAlphabet() {
     let mut j: i32 = 0;
     let mut numWords: i32 = 0;
-    let mut words: *mut u16 = null_mut();
+    let mut words: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
     let mut numToProcess: u16 = 0;
     let mut index: i32 = 0;
     for i in 0..EC_NUM_ALPHABET_GROUPS {
         numWords = gEasyChatWordsByLetterPointers[i].numWords;
         words = gEasyChatWordsByLetterPointers[i].words;
-        (*crate::gl!(sWordData)).numUnlockedAlphabetWords[i] = 0;
+        crate::gl!((sWordData.r()).numUnlockedAlphabetWords[i] = 0);
         index = 0;
         j = 0;
         while j < numWords {
@@ -4893,12 +5087,14 @@ unsafe fn SetUnlockedWordsByAlphabet() {
             }
             for k in 0..(numToProcess as i32) {
                 if IsEasyChatWordUnlocked(*words.at(k)) != 0 {
-                    (*crate::gl!(sWordData)).unlockedAlphabetWords[i][{
-                        let t1 = index;
-                        index += 1;
-                        t1
-                    }] = *words.at(k);
-                    (*crate::gl!(sWordData)).numUnlockedAlphabetWords[i] += 1;
+                    crate::gl!(
+                        (sWordData.r()).unlockedAlphabetWords[i][{
+                            let t1 = index;
+                            index += 1;
+                            t1
+                        }] = *words.at(k)
+                    );
+                    crate::gl!((sWordData.r()).numUnlockedAlphabetWords[i] += 1);
                     break;
                 }
             }
@@ -4907,60 +5103,72 @@ unsafe fn SetUnlockedWordsByAlphabet() {
         }
     }
 }
-unsafe fn SetSelectedWordGroup(inAlphabetMode: u32, groupId: u16) {
+fn SetSelectedWordGroup(inAlphabetMode: u32, groupId: u16) {
     if inAlphabetMode == 0 {
-        (*crate::gl!(sWordData)).numSelectedGroupWords = SetSelectedWordGroup_GroupMode(groupId);
+        crate::gl!((sWordData.r()).numSelectedGroupWords = SetSelectedWordGroup_GroupMode(groupId));
     } else {
-        (*crate::gl!(sWordData)).numSelectedGroupWords = SetSelectedWordGroup_AlphabetMode(groupId);
+        crate::gl!(
+            (sWordData.r()).numSelectedGroupWords = SetSelectedWordGroup_AlphabetMode(groupId)
+        );
     }
 }
-unsafe fn GetWordFromSelectedGroup(index: u16) -> u16 {
-    if index >= (*crate::gl!(sWordData)).numSelectedGroupWords {
+fn GetWordFromSelectedGroup(index: u16) -> u16 {
+    if index >= crate::gl!((sWordData.r()).numSelectedGroupWords) {
         return EC_EMPTY_WORD;
     } else {
-        return (*crate::gl!(sWordData)).selectedGroupWords[index];
+        return crate::gl!((sWordData.r()).selectedGroupWords[index]);
     }
     #[allow(unreachable_code)]
     {
         0
     }
 }
-unsafe fn GetNumWordsInSelectedGroup() -> u16 {
-    (*crate::gl!(sWordData)).numSelectedGroupWords
+fn GetNumWordsInSelectedGroup() -> u16 {
+    crate::gl!((sWordData.r()).numSelectedGroupWords)
 }
-unsafe fn SetSelectedWordGroup_GroupMode(groupId: u16) -> u16 {
+fn SetSelectedWordGroup_GroupMode(groupId: u16) -> u16 {
     let mut totalWords: i32 = 0;
-    let mut list: *mut u16 = null_mut();
-    let mut wordInfo: *mut EasyChatWordInfo = null_mut();
+    let mut list: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut wordInfo: crate::global::Loan<'_, EasyChatWordInfo> = crate::global::Link::NULL;
     let numWords: u16 = gEasyChatGroups[groupId].numWords;
     if groupId == EC_GROUP_POKEMON as u16
         || groupId == EC_GROUP_POKEMON_NATIONAL as u16
         || groupId == EC_GROUP_MOVE_1 as u16
         || groupId == EC_GROUP_MOVE_2 as u16
     {
-        list = gEasyChatGroups[groupId].wordData.valueList;
+        list = {
+            /* SAFETY: the game is the only user, as in C. */
+            gEasyChatGroups[groupId].wordData.valueList()
+        };
         totalWords = 0;
         for i in 0..(numWords as u32) {
             if IsEasyChatIndexAndGroupUnlocked(*list.at(i), groupId as u8) != 0 {
-                (*crate::gl!(sWordData)).selectedGroupWords[{
-                    let t1 = totalWords;
-                    totalWords += 1;
-                    t1
-                }] = (groupId & 127) << 9 | *list.at(i) & 511;
+                crate::gl!(
+                    (sWordData.r()).selectedGroupWords[{
+                        let t1 = totalWords;
+                        totalWords += 1;
+                        t1
+                    }] = (groupId & 127) << 9 | *list.at(i) & 511
+                );
             }
         }
         return totalWords as u16;
     } else {
-        wordInfo = gEasyChatGroups[groupId].wordData.words;
+        wordInfo = {
+            /* SAFETY: the game is the only user, as in C. */
+            gEasyChatGroups[groupId].wordData.words()
+        };
         totalWords = 0;
         for i in 0..(numWords as u32) {
             let alphabeticalOrder: u16 = (*wordInfo.at(i)).alphabeticalOrder as u16;
             if IsEasyChatIndexAndGroupUnlocked(alphabeticalOrder, groupId as u8) != 0 {
-                (*crate::gl!(sWordData)).selectedGroupWords[{
-                    let t2 = totalWords;
-                    totalWords += 1;
-                    t2
-                }] = (groupId & 127) << 9 | alphabeticalOrder & 511;
+                crate::gl!(
+                    (sWordData.r()).selectedGroupWords[{
+                        let t2 = totalWords;
+                        totalWords += 1;
+                        t2
+                    }] = (groupId & 127) << 9 | alphabeticalOrder & 511
+                );
             }
         }
         return totalWords as u16;
@@ -4970,28 +5178,30 @@ unsafe fn SetSelectedWordGroup_GroupMode(groupId: u16) -> u16 {
         0
     }
 }
-unsafe fn SetSelectedWordGroup_AlphabetMode(groupId: u16) -> u16 {
+fn SetSelectedWordGroup_AlphabetMode(groupId: u16) -> u16 {
     let mut i: u16 = 0;
     let mut totalWords: u16 = 0;
-    while i < (*crate::gl!(sWordData)).numUnlockedAlphabetWords[groupId] {
-        (*crate::gl!(sWordData)).selectedGroupWords[{
-            let t1 = totalWords;
-            totalWords += 1;
-            t1
-        }] = (*crate::gl!(sWordData)).unlockedAlphabetWords[groupId][i];
+    while i < crate::gl!((sWordData.r()).numUnlockedAlphabetWords[groupId]) {
+        crate::gl!(
+            (sWordData.r()).selectedGroupWords[{
+                let t1 = totalWords;
+                totalWords += 1;
+                t1
+            }] = crate::gl!((sWordData.r()).unlockedAlphabetWords[groupId][i])
+        );
         i += 1;
     }
     totalWords
 }
-unsafe fn IsEasyChatGroupUnlocked2(groupId: u8) -> u8 {
-    for i in 0..((*crate::gl!(sWordData)).numUnlockedGroups as i32) {
-        if (*crate::gl!(sWordData)).unlockedGroupIds[i] == groupId as u16 {
+fn IsEasyChatGroupUnlocked2(groupId: u8) -> u8 {
+    for i in 0..(crate::gl!((sWordData.r()).numUnlockedGroups) as i32) {
+        if crate::gl!((sWordData.r()).unlockedGroupIds[i]) == groupId as u16 {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn IsEasyChatIndexAndGroupUnlocked(wordIndex: u16, groupId: u8) -> u8 {
+fn IsEasyChatIndexAndGroupUnlocked(wordIndex: u16, groupId: u8) -> u8 {
     match groupId {
         EC_GROUP_POKEMON => {
             return GetSetPokedexFlag(SpeciesToNationalPokedexNum(wordIndex), FLAG_GET_SEEN) as u8;
@@ -5009,7 +5219,8 @@ unsafe fn IsEasyChatIndexAndGroupUnlocked(wordIndex: u16, groupId: u8) -> u8 {
             return IsTrendySayingUnlocked(wordIndex as u8);
         }
         _ => {
-            return (*gEasyChatGroups[groupId].wordData.words.at(wordIndex)).enabled as u8;
+            return crate::gl!((gEasyChatGroups[groupId].wordData.words.at(wordIndex).r()).enabled)
+                as u8;
         }
     }
     #[allow(unreachable_code)]
@@ -5025,7 +5236,7 @@ fn IsRestrictedWordSpecies(species: u16) -> i32 {
     }
     FALSE as i32
 }
-unsafe fn IsEasyChatWordUnlocked(easyChatWord: u16) -> u8 {
+fn IsEasyChatWordUnlocked(easyChatWord: u16) -> u8 {
     let groupId: u8 = (easyChatWord >> 9) as u8;
     let index: u32 = easyChatWord as u32 & 511;
     if IsEasyChatGroupUnlocked2(groupId) == 0 {
@@ -5038,7 +5249,7 @@ unsafe fn IsEasyChatWordUnlocked(easyChatWord: u16) -> u8 {
         0
     }
 }
-pub unsafe fn InitializeEasyChatWordArray(mut words: *mut u16, length: u16) {
+pub fn InitializeEasyChatWordArray(mut words: crate::global::Loan<'_, u16>, length: u16) {
     let mut i: u16 = length - 1;
     while i != EC_EMPTY_WORD {
         *({
@@ -5049,13 +5260,13 @@ pub unsafe fn InitializeEasyChatWordArray(mut words: *mut u16, length: u16) {
         i -= 1;
     }
 }
-pub unsafe fn InitQuestionnaireWords() {
-    let words: *mut u16 = GetQuestionnaireWordsPtr();
+pub fn InitQuestionnaireWords() {
+    let words: crate::global::Loan<'_, u16> = GetQuestionnaireWordsPtr();
     for i in 0..NUM_QUESTIONNAIRE_WORDS {
         *words.at(i) = EC_EMPTY_WORD;
     }
 }
-pub unsafe fn IsEasyChatAnswerUnlocked(easyChatWord: i32) -> u32 {
+pub fn IsEasyChatAnswerUnlocked(easyChatWord: i32) -> u32 {
     let groupId: i32 = easyChatWord >> 9;
     let mask: i32 = EC_MASK_GROUP;
     let index: i32 = easyChatWord & 511;

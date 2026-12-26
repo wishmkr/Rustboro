@@ -2,6 +2,8 @@
 //! another game, run it and save. The script itself runs in
 //! mystery_event_script.c.
 
+use crate::agb_main::DoSoftReset;
+use crate::agb_main::SetVBlankCallback;
 use crate::bg::{
     FillBgTilemapBufferRect_Palette0, InitBgsFromTemplates, ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
@@ -11,8 +13,26 @@ use crate::ffi::{
     WindowTemplate, gStringVar4, joy_new, main_state, palette_fade_active,
 };
 use crate::gpu_regs::SetGpuReg;
+use crate::link::CheckShouldAdvanceLinkState;
+use crate::link::CloseLink;
+use crate::link::GetBlockReceivedStatus;
+use crate::link::GetLinkPlayerCount_2;
+use crate::link::GetLinkPlayerDataExchangeStatusTimed;
+use crate::link::IsLinkConnectionEstablished;
+use crate::link::IsLinkMaster;
+use crate::link::OpenLink;
+use crate::link::ResetBlockReceivedFlags;
+use crate::link::SetCloseLinkCallback;
+use crate::link::Task_DestroySelf;
 use crate::link::{gLinkType, gReceivedRemoteLinkPlayers};
+use crate::menu::Menu_LoadStdPalAt;
 use crate::mystery_event_script::RunMysteryEventScript;
+use crate::palette::BeginNormalPaletteFade;
+use crate::palette::FillPalette;
+use crate::palette::TransferPlttBuffer;
+use crate::palette::UpdatePaletteFade;
+use crate::save::TrySavingData;
+use crate::sound::StopMapMusic;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
     ResetSpriteData,
@@ -52,230 +72,178 @@ static BG_TEMPLATES: [BgTemplate; 1] = [BgTemplate::new(0, 2, 31, 0, 0, 0, 0)];
 static WINDOW_TEMPLATES: [WindowTemplate; 3] = [
     WindowTemplate {
         bg: 0,
-        tilemap_left: 4,
-        tilemap_top: 15,
+        tilemapLeft: 4,
+        tilemapTop: 15,
         width: 22,
         height: 4,
-        palette_num: 14,
-        base_block: 20,
+        paletteNum: 14,
+        baseBlock: 20,
     },
     WindowTemplate {
         bg: 0,
-        tilemap_left: 7,
-        tilemap_top: 6,
+        tilemapLeft: 7,
+        tilemapTop: 6,
         width: 16,
         height: 4,
-        palette_num: 14,
-        base_block: 0x6c,
+        paletteNum: 14,
+        baseBlock: 0x6c,
     },
     DUMMY_WIN_TEMPLATE,
 ];
 
 static TEXT_COLOR: [u8; 3] = [1, 2, 3];
 
-/// `SetVBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetVBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetVBlankCallback(a0);
-    }
-}
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `TransferPlttBuffer` with this module's view of its types.
-#[inline]
-unsafe fn TransferPlttBuffer() {
-    unsafe {
-        crate::palette::TransferPlttBuffer();
-    }
-}
-/// `UpdatePaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn UpdatePaletteFade() -> u8 {
-    unsafe { crate::palette::UpdatePaletteFade() }
-}
-/// `BeginNormalPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn BeginNormalPaletteFade(a0: u32, a1: i8, a2: u8, a3: u8, a4: u16) -> u8 {
-    unsafe { crate::palette::BeginNormalPaletteFade(a0, a1, a2, a3, a4) }
-}
-/// `FillPalette` with this module's view of its types.
-#[inline]
-unsafe fn FillPalette(a0: u16, a1: u16, a2: u16) {
-    unsafe {
-        crate::palette::FillPalette(a0, a1, a2);
-    }
-}
-/// `Menu_LoadStdPalAt` with this module's view of its types.
-#[inline]
-unsafe fn Menu_LoadStdPalAt(a0: u16) {
-    unsafe {
-        crate::menu::Menu_LoadStdPalAt(a0);
-    }
-}
-/// `Task_DestroySelf` with this module's view of its types.
-#[inline]
-unsafe fn Task_DestroySelf(a0: u8) {
-    crate::link::Task_DestroySelf(a0);
-}
-/// `StopMapMusic` with this module's view of its types.
-#[inline]
-unsafe fn StopMapMusic() {
+fn SetMainCallback2(a0: MainCallback) {
     {
-        crate::sound::StopMapMusic();
-    }
-}
-/// `DoSoftReset` with this module's view of its types.
-#[inline]
-unsafe fn DoSoftReset() {
-    unsafe {
-        crate::agb_main::DoSoftReset();
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 /// `AddTextPrinterParameterized4` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized4(
+fn AddTextPrinterParameterized4(
     a0: u8,
     a1: u8,
     a2: u8,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: *const u8,
+    a6: crate::global::Rom<u8>,
     a7: i8,
-    a8: *const u8,
+    a8: crate::global::Rom<u8>,
 ) {
-    unsafe {
-        crate::menu::AddTextPrinterParameterized4(a0, a1, a2, a3, a4, a5, a6 as _, a7, a8 as _);
+    {
+        crate::menu::AddTextPrinterParameterized4(
+            a0,
+            a1,
+            a2,
+            a3,
+            a4,
+            a5,
+            a6.link().cast(),
+            a7,
+            a8.link().cast(),
+        );
     }
-}
-/// `OpenLink` with this module's view of its types.
-#[inline]
-unsafe fn OpenLink() {
-    unsafe {
-        crate::link::OpenLink();
-    }
-}
-/// `CloseLink` with this module's view of its types.
-#[inline]
-unsafe fn CloseLink() {
-    unsafe {
-        crate::link::CloseLink();
-    }
-}
-/// `GetLinkPlayerCount_2` with this module's view of its types.
-#[inline]
-unsafe fn GetLinkPlayerCount_2() -> u8 {
-    unsafe { crate::link::GetLinkPlayerCount_2() }
-}
-/// `CheckShouldAdvanceLinkState` with this module's view of its types.
-#[inline]
-unsafe fn CheckShouldAdvanceLinkState() {
-    crate::link::CheckShouldAdvanceLinkState();
-}
-/// `IsLinkConnectionEstablished` with this module's view of its types.
-#[inline]
-unsafe fn IsLinkConnectionEstablished() -> u8 {
-    crate::link::IsLinkConnectionEstablished()
-}
-/// `GetLinkPlayerDataExchangeStatusTimed` with this module's view of its types.
-#[inline]
-unsafe fn GetLinkPlayerDataExchangeStatusTimed(a0: i32, a1: i32) -> u8 {
-    unsafe { crate::link::GetLinkPlayerDataExchangeStatusTimed(a0, a1) }
-}
-/// `SetCloseLinkCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetCloseLinkCallback() {
-    unsafe {
-        crate::link::SetCloseLinkCallback();
-    }
-}
-/// `GetBlockReceivedStatus` with this module's view of its types.
-#[inline]
-unsafe fn GetBlockReceivedStatus() -> u8 {
-    unsafe { crate::link::GetBlockReceivedStatus() }
-}
-/// `ResetBlockReceivedFlags` with this module's view of its types.
-#[inline]
-unsafe fn ResetBlockReceivedFlags() {
-    crate::link::ResetBlockReceivedFlags();
-}
-/// `IsLinkMaster` with this module's view of its types.
-#[inline]
-unsafe fn IsLinkMaster() -> u8 {
-    unsafe { crate::link::IsLinkMaster() }
-}
-/// `TrySavingData` with this module's view of its types.
-#[inline]
-unsafe fn TrySavingData(a0: u8) -> u8 {
-    unsafe { crate::save::TrySavingData(a0) }
 }
 
-unsafe fn vblank_cb() {
-    unsafe { LoadOam() };
-    unsafe { ProcessSpriteCopyRequests() };
-    unsafe { TransferPlttBuffer() };
+fn vblank_cb() {
+    {
+        LoadOam()
+    };
+    {
+        ProcessSpriteCopyRequests()
+    };
+    {
+        TransferPlttBuffer()
+    };
 }
 
-unsafe fn language_matches() -> bool {
+fn language_matches() -> bool {
     let players =
-        &raw const (*(crate::gl!(&raw @at crate::link::gLinkPlayers;).cast_const()).cast::<u8>());
-    let first = unsafe { players.add(LINK_PLAYER_LANGUAGE).cast::<u16>().read() };
-    let second = unsafe {
-        players
-            .add(LINK_PLAYER_SIZE + LINK_PLAYER_LANGUAGE)
-            .cast::<u16>()
-            .read()
+        &raw const (*crate::global::Loan::to(crate::gl!(&@at crate::link::gLinkPlayers;))
+            .cast::<u8>());
+    let first = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            players.add(LINK_PLAYER_LANGUAGE).cast::<u16>().read()
+        }
+    };
+    let second = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            players
+                .add(LINK_PLAYER_SIZE + LINK_PLAYER_LANGUAGE)
+                .cast::<u16>()
+                .read()
+        }
     };
     first == second
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_InitMysteryEventMenu() {
-    unsafe { ResetSpriteData() };
-    unsafe { FreeAllSpritePalettes() };
+pub fn CB2_InitMysteryEventMenu() {
+    {
+        ResetSpriteData()
+    };
+    {
+        FreeAllSpritePalettes()
+    };
     ResetTasks();
-    unsafe { SetVBlankCallback(Some(vblank_cb)) };
-    unsafe { ResetBgsAndClearDma3BusyFlags(0) };
-    unsafe { InitBgsFromTemplates(0, BG_TEMPLATES.as_ptr().cast(), 1) };
-    if unsafe { InitWindows(WINDOW_TEMPLATES.as_ptr()) } == 0 {
+    {
+        SetVBlankCallback(Some(vblank_cb))
+    };
+    {
+        ResetBgsAndClearDma3BusyFlags(0)
+    };
+    {
+        InitBgsFromTemplates(0, crate::global::Rom::of(&BG_TEMPLATES).cast(), 1)
+    };
+    if { InitWindows(crate::global::Rom::of(&WINDOW_TEMPLATES[0])) } == 0 {
         return;
     }
-    unsafe { DeactivateAllTextPrinters() };
+    {
+        DeactivateAllTextPrinters()
+    };
     for window in 0..(WINDOW_TEMPLATES.len() - 1) as u8 {
-        unsafe { FillWindowPixelBuffer(window, 0) };
+        {
+            FillWindowPixelBuffer(window, 0)
+        };
     }
-    unsafe { FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20) };
-    unsafe { LoadUserWindowBorderGfx(0, 1, 13 * 16) };
-    unsafe { Menu_LoadStdPalAt(14 * 16) };
-    unsafe { SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE0_OBJ1D_BG0) };
-    unsafe { SetGpuReg(REG_OFFSET_BLDCNT, 0) };
-    unsafe { CreateTask(Task_DestroySelf, 0) };
-    unsafe { StopMapMusic() };
+    {
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20)
+    };
+    {
+        LoadUserWindowBorderGfx(0, 1, 13 * 16)
+    };
+    {
+        Menu_LoadStdPalAt(14 * 16)
+    };
+    {
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE0_OBJ1D_BG0)
+    };
+    {
+        SetGpuReg(REG_OFFSET_BLDCNT, 0)
+    };
+    {
+        CreateTask(Task_DestroySelf, 0)
+    };
+    {
+        StopMapMusic()
+    };
     RunTasks();
-    unsafe { AnimateSprites() };
-    unsafe { BuildOamBuffer() };
-    unsafe { RunTextPrinters() };
-    unsafe { UpdatePaletteFade() };
-    unsafe { FillPalette(RGB_BLACK, 0, 2) };
-    unsafe { SetMainCallback2(cb2_mystery_event_menu) };
+    {
+        AnimateSprites()
+    };
+    {
+        BuildOamBuffer()
+    };
+    {
+        RunTextPrinters()
+    };
+    {
+        UpdatePaletteFade()
+    };
+    {
+        FillPalette(RGB_BLACK, 0, 2)
+    };
+    {
+        SetMainCallback2(cb2_mystery_event_menu)
+    };
 }
 
 /// Copies the message for `status` into `dest` (if it has one) and says
 /// whether the load failed.
-unsafe fn get_event_load_message(dest: *mut u8, status: u32) -> bool {
+fn get_event_load_message(dest: crate::global::Loan<'_, u8>, status: u32) -> bool {
     let mut failed = true;
     if status == MEVENT_STATUS_LOAD_OK {
-        unsafe {
+        {
             StringCopy(
                 dest,
-                &raw const (*(&raw const crate::data::strings::gText_EventSafelyLoaded)
-                    .cast::<u8>()),
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_EventSafelyLoaded,
+                )),
             )
         };
         failed = false;
@@ -284,20 +252,23 @@ unsafe fn get_event_load_message(dest: *mut u8, status: u32) -> bool {
         failed = false;
     }
     if status == MEVENT_STATUS_LOAD_ERROR {
-        unsafe {
+        {
             StringCopy(
                 dest,
-                &raw const (*(&raw const crate::data::strings::gText_LoadErrorEndingSession)
-                    .cast::<u8>()),
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_LoadErrorEndingSession,
+                )),
             )
         };
     }
     failed
 }
 
-unsafe fn print_text(window_id: u8, text: *const u8, speed: i8) {
-    unsafe { FillWindowPixelBuffer(window_id, (TEXT_COLOR[0] << 4) | TEXT_COLOR[0]) };
-    unsafe {
+fn print_text(window_id: u8, text: crate::global::Rom<u8>, speed: i8) {
+    {
+        FillWindowPixelBuffer(window_id, (TEXT_COLOR[0] << 4) | TEXT_COLOR[0])
+    };
+    {
         AddTextPrinterParameterized4(
             window_id,
             FONT_NORMAL,
@@ -305,49 +276,90 @@ unsafe fn print_text(window_id: u8, text: *const u8, speed: i8) {
             2,
             0,
             1,
-            TEXT_COLOR.as_ptr(),
+            crate::global::Rom::of(&TEXT_COLOR).cast(),
             speed,
             text,
         )
     };
 }
 
-unsafe fn fail_with_load_error() -> u8 {
-    let buffer = (&raw mut gStringVar4).cast::<u8>();
-    unsafe { get_event_load_message(buffer, MEVENT_STATUS_LOAD_ERROR) };
-    unsafe { print_text(WIN_MSG, buffer, 1) };
+fn fail_with_load_error() -> u8 {
+    let buffer = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+    {
+        get_event_load_message(
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(buffer)
+            },
+            MEVENT_STATUS_LOAD_ERROR,
+        )
+    };
+    {
+        print_text(
+            WIN_MSG,
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(buffer)
+            },
+            1,
+        )
+    };
     13
 }
 
-unsafe fn cancel() -> u8 {
-    unsafe { PlaySE(SE_SELECT) };
-    unsafe { CloseLink() };
+fn cancel() -> u8 {
+    {
+        PlaySE(SE_SELECT)
+    };
+    {
+        CloseLink()
+    };
     15
 }
 
-unsafe fn cb2_mystery_event_menu() {
-    let state = unsafe { main_state() };
-    let current = unsafe { state.read() };
-    let link_status =
-        || unsafe { (&raw const (*crate::link::gLinkStatus.as_ptr().cast::<u32>())).read() };
+fn cb2_mystery_event_menu() {
+    let state = { main_state() };
+    let current = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            state.read()
+        }
+    };
+    let link_status = || {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (&raw const (*crate::link::gLinkStatus.as_ptr().cast::<u32>())).read()
+        }
+    };
     let mut next = current;
 
     match current {
         0 => {
-            unsafe { DrawStdFrameWithCustomTileAndPalette(WIN_MSG, 1, 1, 0xd) };
-            unsafe { PutWindowTilemap(WIN_MSG) };
-            unsafe { CopyWindowToVram(WIN_MSG, COPYWIN_FULL_MODE) };
-            unsafe { ShowBg(0) };
-            unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK) };
+            {
+                DrawStdFrameWithCustomTileAndPalette(WIN_MSG, 1, 1, 0xd)
+            };
+            {
+                PutWindowTilemap(WIN_MSG)
+            };
+            {
+                CopyWindowToVram(WIN_MSG, COPYWIN_FULL_MODE)
+            };
+            {
+                ShowBg(0)
+            };
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK)
+            };
             next = 1;
         }
         1 => {
-            if !unsafe { palette_fade_active() } {
-                unsafe {
+            if !{ palette_fade_active() } {
+                {
                     print_text(
                         WIN_MSG,
-                        &raw const (*(&raw const crate::data::strings::gText_LinkStandby2)
-                            .cast::<u8>()),
+                        crate::global::Rom::of(crate::c::view::<u8, _>(
+                            &crate::data::strings::gText_LinkStandby2,
+                        )),
                         1,
                     )
                 };
@@ -355,147 +367,226 @@ unsafe fn cb2_mystery_event_menu() {
             }
         }
         2 => {
-            if unsafe { IsTextPrinterActive(WIN_MSG) } == 0 {
+            if { IsTextPrinterActive(WIN_MSG) } == 0 {
                 next = 3;
-                unsafe { (gLinkType.as_ptr()).write(LINKTYPE_MYSTERY_EVENT) };
-                unsafe { OpenLink() };
+                {
+                    crate::global::Loan::to(&gLinkType).write(LINKTYPE_MYSTERY_EVENT)
+                };
+                {
+                    OpenLink()
+                };
             }
         }
         3 => {
             if link_status() & LINK_STAT_MASTER != 0 && link_status() & LINK_STAT_PLAYER_COUNT > 4 {
-                unsafe { PlaySE(SE_PIN) };
-                unsafe {
+                {
+                    PlaySE(SE_PIN)
+                };
+                {
                     print_text(
                         WIN_MSG,
-                        &raw const (*(&raw const crate::data::strings::gText_PressAToLoadEvent)
-                            .cast::<u8>()),
+                        crate::global::Rom::of(crate::c::view::<u8, _>(
+                            &crate::data::strings::gText_PressAToLoadEvent,
+                        )),
                         1,
                     )
                 };
                 next = 4;
             }
-            if unsafe { joy_new(B_BUTTON) } {
-                next = unsafe { cancel() };
+            if joy_new(B_BUTTON) {
+                next = cancel();
             }
         }
         4 => {
-            if unsafe { IsTextPrinterActive(WIN_MSG) } == 0 {
+            if { IsTextPrinterActive(WIN_MSG) } == 0 {
                 next = 5;
             }
         }
         5 => {
-            if unsafe { GetLinkPlayerCount_2() } == 2 {
-                if unsafe { joy_new(A_BUTTON) } {
-                    unsafe { PlaySE(SE_SELECT) };
-                    unsafe { CheckShouldAdvanceLinkState() };
-                    unsafe { DrawStdFrameWithCustomTileAndPalette(WIN_LOADING, 1, 1, 0xd) };
-                    unsafe {
+            if { GetLinkPlayerCount_2() } == 2 {
+                if joy_new(A_BUTTON) {
+                    {
+                        PlaySE(SE_SELECT)
+                    };
+                    {
+                        CheckShouldAdvanceLinkState()
+                    };
+                    {
+                        DrawStdFrameWithCustomTileAndPalette(WIN_LOADING, 1, 1, 0xd)
+                    };
+                    {
                         print_text(
                             WIN_LOADING,
-                            &raw const (*(&raw const crate::data::strings::gText_LoadingEvent)
-                                .cast::<u8>()),
+                            crate::global::Rom::of(crate::c::view::<u8, _>(
+                                &crate::data::strings::gText_LoadingEvent,
+                            )),
                             0,
                         )
                     };
-                    unsafe { PutWindowTilemap(WIN_LOADING) };
-                    unsafe { CopyWindowToVram(WIN_LOADING, COPYWIN_FULL_MODE) };
+                    {
+                        PutWindowTilemap(WIN_LOADING)
+                    };
+                    {
+                        CopyWindowToVram(WIN_LOADING, COPYWIN_FULL_MODE)
+                    };
                     next = 6;
-                } else if unsafe { joy_new(B_BUTTON) } {
-                    next = unsafe { cancel() };
+                } else if joy_new(B_BUTTON) {
+                    next = cancel();
                 }
             } else {
-                next = unsafe { fail_with_load_error() };
+                next = fail_with_load_error();
             }
         }
         6 => {
-            if unsafe { IsLinkConnectionEstablished() } != 0 {
-                if unsafe { (gReceivedRemoteLinkPlayers.as_ptr().cast_const()).read() } != 0 {
-                    if unsafe { GetLinkPlayerDataExchangeStatusTimed(2, 2) }
-                        == EXCHANGE_DIFF_SELECTIONS
-                    {
-                        unsafe { SetCloseLinkCallback() };
-                        next = unsafe { fail_with_load_error() };
-                    } else if unsafe { language_matches() } {
-                        unsafe {
-                            print_text(WIN_MSG, &raw const (*(&raw const crate::data::strings::gText_DontRemoveCableTurnOff).cast::<u8>()), 1)
+            if { IsLinkConnectionEstablished() } != 0 {
+                if { gReceivedRemoteLinkPlayers.get() } != 0 {
+                    if { GetLinkPlayerDataExchangeStatusTimed(2, 2) } == EXCHANGE_DIFF_SELECTIONS {
+                        {
+                            SetCloseLinkCallback()
+                        };
+                        next = fail_with_load_error();
+                    } else if language_matches() {
+                        {
+                            print_text(
+                                WIN_MSG,
+                                crate::global::Rom::of(crate::c::view::<u8, _>(
+                                    &crate::data::strings::gText_DontRemoveCableTurnOff,
+                                )),
+                                1,
+                            )
                         };
                         next = 7;
                     } else {
-                        unsafe { CloseLink() };
-                        next = unsafe { fail_with_load_error() };
+                        {
+                            CloseLink()
+                        };
+                        next = fail_with_load_error();
                     }
                 }
-            } else if unsafe { joy_new(B_BUTTON) } {
-                next = unsafe { cancel() };
+            } else if joy_new(B_BUTTON) {
+                next = cancel();
             }
         }
         7 => {
-            if unsafe { IsTextPrinterActive(WIN_MSG) } == 0 {
+            if { IsTextPrinterActive(WIN_MSG) } == 0 {
                 next = 8;
             }
         }
         8 => {
-            if unsafe { GetBlockReceivedStatus() } != 0 {
-                unsafe { ResetBlockReceivedFlags() };
+            if { GetBlockReceivedStatus() } != 0 {
+                {
+                    ResetBlockReceivedFlags()
+                };
                 next = 9;
             }
         }
         9 => next = 10,
         10 => {
-            unsafe { SetCloseLinkCallback() };
+            {
+                SetCloseLinkCallback()
+            };
             next = 11;
         }
         11 => {
-            if unsafe { (gReceivedRemoteLinkPlayers.as_ptr().cast_const()).read() } == 0 {
+            if { gReceivedRemoteLinkPlayers.get() } == 0 {
                 let buffer =
                     (crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)).cast::<u8>();
-                let status = unsafe { RunMysteryEventScript(buffer) } as u16;
-                unsafe { buffer.write_bytes(0, 0x7d4) };
-                if !unsafe {
-                    get_event_load_message((&raw mut gStringVar4).cast(), u32::from(status))
+                let status = {
+                    RunMysteryEventScript(unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(buffer)
+                    })
+                } as u16;
+                {
+                    unsafe {
+                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        buffer.write_bytes(0, 0x7d4)
+                    }
+                };
+                if !{
+                    get_event_load_message(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4)).cast(),
+                        u32::from(status),
+                    )
                 } {
-                    unsafe { TrySavingData(SAVE_NORMAL) };
+                    {
+                        TrySavingData(SAVE_NORMAL)
+                    };
                 }
                 next = 12;
             }
         }
         12 => {
-            unsafe { print_text(WIN_MSG, (&raw const gStringVar4).cast(), 1) };
+            {
+                print_text(
+                    WIN_MSG,
+                    crate::global::View::of_cell(crate::gl!(&gStringVar4)).cast(),
+                    1,
+                )
+            };
             next = 13;
         }
         13 => {
-            if unsafe { IsTextPrinterActive(WIN_MSG) } == 0 {
+            if { IsTextPrinterActive(WIN_MSG) } == 0 {
                 next = 14;
-                unsafe { (crate::gl!(&raw UNUSED)).write(0) };
+                {
+                    crate::global::Loan::to(crate::gl!(&UNUSED)).write(0)
+                };
             }
         }
         14 => {
-            if unsafe { joy_new(A_BUTTON) } {
-                unsafe { PlaySE(SE_SELECT) };
+            if joy_new(A_BUTTON) {
+                {
+                    PlaySE(SE_SELECT)
+                };
                 next = 15;
             }
         }
         15 => {
-            unsafe { BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK) };
+            {
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK)
+            };
             next = 16;
         }
         16 => {
-            if !unsafe { palette_fade_active() } {
-                unsafe { DoSoftReset() };
+            if !{ palette_fade_active() } {
+                {
+                    DoSoftReset()
+                };
             }
         }
         _ => {}
     }
-    unsafe { state.write(next) };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            state.write(next)
+        }
+    };
 
-    if link_status() & LINK_STAT_CONN_ESTABLISHED != 0 && unsafe { IsLinkMaster() } == 0 {
-        unsafe { CloseLink() };
-        let failed = unsafe { fail_with_load_error() };
-        unsafe { state.write(failed) };
+    if link_status() & LINK_STAT_CONN_ESTABLISHED != 0 && { IsLinkMaster() } == 0 {
+        {
+            CloseLink()
+        };
+        let failed = { fail_with_load_error() };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                state.write(failed)
+            }
+        };
     }
     RunTasks();
-    unsafe { AnimateSprites() };
-    unsafe { BuildOamBuffer() };
-    unsafe { RunTextPrinters() };
-    unsafe { UpdatePaletteFade() };
+    {
+        AnimateSprites()
+    };
+    {
+        BuildOamBuffer()
+    };
+    {
+        RunTextPrinters()
+    };
+    {
+        UpdatePaletteFade()
+    };
 }

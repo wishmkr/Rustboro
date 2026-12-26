@@ -21,6 +21,9 @@ pub struct ConditionGraph {
     pub scanlineResetState: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ConditionGraph {}
+
 unsafe impl Sync for ConditionGraph {}
 
 #[cfg(target_arch = "arm")]

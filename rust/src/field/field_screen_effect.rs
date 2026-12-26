@@ -16,6 +16,9 @@
 )]
 
 #[allow(unused_imports)]
+use crate::agb_main::SetMainCallback2;
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 use crate::cable_club::CreateTask_ReestablishCableClubLink;
 #[allow(unused_imports)]
@@ -51,7 +54,6 @@ use crate::link::{
 };
 use crate::link_rfu_2::RfuSetErrorParams;
 use crate::load_save::SaveObjectEvents;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu::{BgDmaFill, ScheduleBgCopyTilemapToVram, SetBgTilemapPalette};
 use crate::metatile_behavior::{MetatileBehavior_IsDoor, MetatileBehavior_IsNonAnimDoor};
 use crate::mirage_tower::ClearMirageTowerPulseBlendEffect;
@@ -76,30 +78,26 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `ScanlineEffect_SetParams` with this module's view of its types.
 #[inline]
 fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
-    unsafe {
-        crate::scanline_effect::ScanlineEffect_SetParams(core::mem::transmute(a0));
-    }
+    crate::scanline_effect::ScanlineEffect_SetParams(a0.into());
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -112,42 +110,35 @@ static sFlashLevelToRadius: Table<CArray<u16, 9>> =
 
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 
-unsafe fn FillPalBufferWhite() {
+fn FillPalBufferWhite() {
     {
         let mut tmp: u32 = 0;
-        volatile_write(&raw mut tmp, 0x7fff7fff);
+        crate::store!(tmp, 0x7fff7fff);
         CpuFastSet(
-            &raw mut tmp as *mut c_void,
-            (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void,
+            crate::global::Loan::of(&mut tmp).cast(),
+            crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast(),
             0x1000100,
         );
     }
 }
-unsafe fn FillPalBufferBlack() {
+fn FillPalBufferBlack() {
     {
         let mut tmp: u32 = 0;
-        volatile_write(&raw mut tmp, 0);
+        crate::store!(tmp, 0);
         CpuFastSet(
-            &raw mut tmp as *mut c_void,
-            (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void,
+            crate::global::Loan::of(&mut tmp).cast(),
+            crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast(),
             0x1000100,
         );
     }
 }
-pub unsafe fn WarpFadeInScreen() {
+pub fn WarpFadeInScreen() {
     let previousMapType: u8 = GetLastUsedWarpMapType();
     match GetMapPairFadeFromType(previousMapType, GetCurrentMapType()) {
         0 => {
@@ -161,16 +152,16 @@ pub unsafe fn WarpFadeInScreen() {
         _ => {}
     }
 }
-pub unsafe fn FadeInFromWhite() {
+pub fn FadeInFromWhite() {
     FillPalBufferWhite();
     FadeScreen(FADE_FROM_WHITE, 8);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FadeInFromBlack() {
+pub fn FadeInFromBlack() {
     FillPalBufferBlack();
     FadeScreen(0, 0);
 }
-pub unsafe fn WarpFadeOutScreen() {
+pub fn WarpFadeOutScreen() {
     let currentMapType: u8 = GetCurrentMapType();
     match GetMapPairFadeToType(currentMapType, (*GetDestinationWarpMapHeader()).mapType) {
         0 => {
@@ -182,49 +173,49 @@ pub unsafe fn WarpFadeOutScreen() {
         _ => {}
     }
 }
-unsafe fn SetPlayerVisibility(visible: u8) {
+fn SetPlayerVisibility(visible: u8) {
     SetPlayerInvisibility((visible == 0) as u8);
 }
-pub(crate) unsafe fn Task_WaitForUnionRoomFade(taskId: u8) {
+pub(crate) fn Task_WaitForUnionRoomFade(taskId: u8) {
     if WaitForWeatherFadeIn() == TRUE as u32 {
         DestroyTask(taskId);
     }
 }
-pub unsafe fn FieldCB_ContinueScriptUnionRoom() {
+pub fn FieldCB_ContinueScriptUnionRoom() {
     LockPlayerFieldControls();
     Overworld_PlaySpecialMapMusic();
     FadeInFromBlack();
     CreateTask(Some(Task_WaitForUnionRoomFade), 10);
 }
-pub(crate) unsafe fn Task_WaitForFadeAndEnableScriptCtx(taskID: u8) {
+pub(crate) fn Task_WaitForFadeAndEnableScriptCtx(taskID: u8) {
     if WaitForWeatherFadeIn() == TRUE as u32 {
         DestroyTask(taskID);
         ScriptContext_Enable();
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FieldCB_ContinueScriptHandleMusic() {
+pub fn FieldCB_ContinueScriptHandleMusic() {
     LockPlayerFieldControls();
     Overworld_PlaySpecialMapMusic();
     FadeInFromBlack();
     CreateTask(Some(Task_WaitForFadeAndEnableScriptCtx), 10);
 }
-pub unsafe fn FieldCB_ContinueScript() {
+pub fn FieldCB_ContinueScript() {
     LockPlayerFieldControls();
     FadeInFromBlack();
     CreateTask(Some(Task_WaitForFadeAndEnableScriptCtx), 10);
 }
-pub(crate) unsafe fn Task_ReturnToFieldCableLink(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_ReturnToFieldCableLink(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[1] = CreateTask_ReestablishCableClubLink() as i16;
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[1] = CreateTask_ReestablishCableClubLink() as i16);
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
-            if (*gTasks.as_ptr())[(*task).data[1]].isActive != 1 {
+            if crate::gl!(gTasks[crate::gl!(task.data[1])].isActive) != 1 {
                 WarpFadeInScreen();
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 if WaitForWeatherFadeIn() == TRUE as u32 => {
@@ -234,31 +225,31 @@ pub(crate) unsafe fn Task_ReturnToFieldCableLink(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn FieldCB_ReturnToFieldCableLink() {
+pub fn FieldCB_ReturnToFieldCableLink() {
     LockPlayerFieldControls();
     Overworld_PlaySpecialMapMusic();
     FillPalBufferBlack();
     CreateTask(Some(Task_ReturnToFieldCableLink), 10);
 }
-pub(crate) unsafe fn Task_ReturnToFieldWirelessLink(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_ReturnToFieldWirelessLink(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             SetLinkStandbyCallback();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if IsLinkTaskFinished() == 0 {
                 if ({
-                    (*task).data[1] += 1;
-                    (*task).data[1]
+                    crate::gl!(task.data[1] += 1);
+                    crate::gl!(task.data[1])
                 }) > 1800
                 {
                     RfuSetErrorParams(24576);
                 }
             } else {
                 WarpFadeInScreen();
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 if WaitForWeatherFadeIn() == TRUE as u32 => {
@@ -269,16 +260,16 @@ pub(crate) unsafe fn Task_ReturnToFieldWirelessLink(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn Task_ReturnToFieldRecordMixing(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub fn Task_ReturnToFieldRecordMixing(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             SetLinkStandbyCallback();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if IsLinkTaskFinished() != 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
@@ -290,17 +281,20 @@ pub unsafe fn Task_ReturnToFieldRecordMixing(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn FieldCB_ReturnToFieldWirelessLink() {
+pub fn FieldCB_ReturnToFieldWirelessLink() {
     LockPlayerFieldControls();
     Overworld_PlaySpecialMapMusic();
     FillPalBufferBlack();
     CreateTask(Some(Task_ReturnToFieldWirelessLink), 10);
 }
-unsafe fn SetUpWarpExitTask() {
+fn SetUpWarpExitTask() {
     let mut x: i16 = 0;
     let mut y: i16 = 0;
-    let mut func: Option<unsafe fn(u8)> = None;
-    PlayerGetDestCoords(&raw mut x, &raw mut y);
+    let mut func: Option<fn(u8)> = None;
+    PlayerGetDestCoords(
+        crate::global::Loan::of(&mut x),
+        crate::global::Loan::of(&mut y),
+    );
     let behavior: u8 = MapGridGetMetatileBehaviorAt(x as i32, y as i32) as u8;
     if MetatileBehavior_IsDoor(behavior) == TRUE {
         func = Some(Task_ExitDoor);
@@ -311,19 +305,19 @@ unsafe fn SetUpWarpExitTask() {
     }
     CreateTask(func, 10);
 }
-pub unsafe fn FieldCB_DefaultWarpExit() {
+pub fn FieldCB_DefaultWarpExit() {
     Overworld_PlaySpecialMapMusic();
     WarpFadeInScreen();
     SetUpWarpExitTask();
     LockPlayerFieldControls();
 }
-pub unsafe fn FieldCB_WarpExitFadeFromWhite() {
+pub fn FieldCB_WarpExitFadeFromWhite() {
     Overworld_PlaySpecialMapMusic();
     FadeInFromWhite();
     SetUpWarpExitTask();
     LockPlayerFieldControls();
 }
-pub unsafe fn FieldCB_WarpExitFadeFromBlack() {
+pub fn FieldCB_WarpExitFadeFromBlack() {
     if OnTrainerHillEReaderChallengeFloor() == 0 {
         Overworld_PlaySpecialMapMusic();
     }
@@ -331,14 +325,14 @@ pub unsafe fn FieldCB_WarpExitFadeFromBlack() {
     SetUpWarpExitTask();
     LockPlayerFieldControls();
 }
-pub(crate) unsafe fn FieldCB_SpinEnterWarp() {
+pub(crate) fn FieldCB_SpinEnterWarp() {
     Overworld_PlaySpecialMapMusic();
     WarpFadeInScreen();
     PlaySE(SE_WARP_OUT);
     CreateTask(Some(Task_SpinEnterWarp), 10);
     LockPlayerFieldControls();
 }
-pub(crate) unsafe fn FieldCB_MossdeepGymWarpExit() {
+pub(crate) fn FieldCB_MossdeepGymWarpExit() {
     Overworld_PlaySpecialMapMusic();
     WarpFadeInScreen();
     PlaySE(SE_WARP_OUT);
@@ -346,41 +340,43 @@ pub(crate) unsafe fn FieldCB_MossdeepGymWarpExit() {
     LockPlayerFieldControls();
     SetObjectEventLoadFlag(14);
 }
-pub(crate) unsafe fn Task_ExitDoor(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    let x: *mut i16 = &raw mut (*task).data[2];
-    let y: *mut i16 = &raw mut (*task).data[3];
-    match (*task).data[tState] {
+pub(crate) fn Task_ExitDoor(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    let x: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[2]));
+    let y: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[3]));
+    match crate::gl!(task.data[tState]) {
         0 => {
             SetPlayerVisibility(FALSE);
             FreezeObjectEvents();
             PlayerGetDestCoords(x, y);
             FieldSetDoorOpened(*x as u32, *y as u32);
-            (*task).data[tState] = 1;
+            crate::gl!(task.data[tState] = 1);
         }
         1 => {
             if WaitForWeatherFadeIn() != 0 {
                 SetPlayerVisibility(TRUE);
                 let objEventId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
                 ObjectEventSetHeldMovement(
-                    crate::gl!(&raw gObjectEvents[objEventId]),
+                    crate::gl!(&gObjectEvents[objEventId]),
                     MOVEMENT_ACTION_WALK_NORMAL_DOWN,
                 );
-                (*task).data[tState] = 2;
+                crate::gl!(task.data[tState] = 2);
             }
         }
         2 => {
             if IsPlayerStandingStill() != 0 {
-                (*task).data[1] = FieldAnimateDoorClose(*x as u32, *y as u32) as i16;
+                crate::gl!(task.data[1] = FieldAnimateDoorClose(*x as u32, *y as u32) as i16);
                 let objEventId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-                ObjectEventClearHeldMovementIfFinished(crate::gl!(&raw gObjectEvents[objEventId]));
-                (*task).data[tState] = 3;
+                ObjectEventClearHeldMovementIfFinished(crate::gl!(&gObjectEvents[objEventId]));
+                crate::gl!(task.data[tState] = 3);
             }
         }
         3 => {
-            if (*task).data[1] < 0 || (*gTasks.as_ptr())[(*task).data[1]].isActive != 1 {
+            if crate::gl!(task.data[1]) < 0
+                || crate::gl!(gTasks[crate::gl!(task.data[1])].isActive) != 1
+            {
                 UnfreezeObjectEvents();
-                (*task).data[tState] = 4;
+                crate::gl!(task.data[tState] = 4);
             }
         }
         4 => {
@@ -390,32 +386,32 @@ pub(crate) unsafe fn Task_ExitDoor(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ExitNonAnimDoor(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    let x: *mut i16 = &raw mut (*task).data[2];
-    let y: *mut i16 = &raw mut (*task).data[3];
-    match (*task).data[tState] {
+pub(crate) fn Task_ExitNonAnimDoor(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    let x: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[2]));
+    let y: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[3]));
+    match crate::gl!(task.data[tState]) {
         0 => {
             SetPlayerVisibility(FALSE);
             FreezeObjectEvents();
             PlayerGetDestCoords(x, y);
-            (*task).data[tState] = 1;
+            crate::gl!(task.data[tState] = 1);
         }
         1 => {
             if WaitForWeatherFadeIn() != 0 {
                 SetPlayerVisibility(TRUE);
                 let objEventId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
                 ObjectEventSetHeldMovement(
-                    crate::gl!(&raw gObjectEvents[objEventId]),
+                    crate::gl!(&gObjectEvents[objEventId]),
                     GetWalkNormalMovementAction(GetPlayerFacingDirection() as u32),
                 );
-                (*task).data[tState] = 2;
+                crate::gl!(task.data[tState] = 2);
             }
         }
         2 => {
             if IsPlayerStandingStill() != 0 {
                 UnfreezeObjectEvents();
-                (*task).data[tState] = 3;
+                crate::gl!(task.data[tState] = 3);
             }
         }
         3 => {
@@ -425,7 +421,7 @@ pub(crate) unsafe fn Task_ExitNonAnimDoor(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_ExitNonDoor(taskId: u8) {
+pub(crate) fn Task_ExitNonDoor(taskId: u8) {
     match task_get(taskId, tState) {
         0 => {
             FreezeObjectEvents();
@@ -440,13 +436,13 @@ pub(crate) unsafe fn Task_ExitNonDoor(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_WaitForFadeShowStartMenu(taskId: u8) {
+pub(crate) fn Task_WaitForFadeShowStartMenu(taskId: u8) {
     if WaitForWeatherFadeIn() == TRUE as u32 {
         DestroyTask(taskId);
         CreateTask(Some(Task_ShowStartMenu), 80);
     }
 }
-pub unsafe fn ReturnToFieldOpenStartMenu() {
+pub fn ReturnToFieldOpenStartMenu() {
     FadeInFromBlack();
     CreateTask(Some(Task_WaitForFadeShowStartMenu), 0x50);
     LockPlayerFieldControls();
@@ -455,29 +451,29 @@ pub fn FieldCB_ReturnToFieldOpenStartMenu() -> u8 {
     ShowReturnToFieldStartMenu();
     FALSE
 }
-pub(crate) unsafe fn Task_ReturnToFieldNoScript(taskId: u8) {
+pub(crate) fn Task_ReturnToFieldNoScript(taskId: u8) {
     if WaitForWeatherFadeIn() == 1 {
         UnlockPlayerFieldControls();
         DestroyTask(taskId);
         ScriptUnfreezeObjectEvents();
     }
 }
-pub unsafe fn FieldCB_ReturnToFieldNoScript() {
+pub fn FieldCB_ReturnToFieldNoScript() {
     LockPlayerFieldControls();
     FadeInFromBlack();
     CreateTask(Some(Task_ReturnToFieldNoScript), 10);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FieldCB_ReturnToFieldNoScriptCheckMusic() {
+pub fn FieldCB_ReturnToFieldNoScriptCheckMusic() {
     LockPlayerFieldControls();
     Overworld_PlaySpecialMapMusic();
     FadeInFromBlack();
     CreateTask(Some(Task_ReturnToFieldNoScript), 10);
 }
-unsafe fn PaletteFadeActive() -> u32 {
-    (*gPaletteFade.as_ptr()).active() as u32
+fn PaletteFadeActive() -> u32 {
+    crate::gl!(gPaletteFade.active()) as u32
 }
-unsafe fn WaitForWeatherFadeIn() -> u32 {
+fn WaitForWeatherFadeIn() -> u32 {
     if IsWeatherNotFadingIn() == TRUE {
         return TRUE as u32;
     } else {
@@ -488,7 +484,7 @@ unsafe fn WaitForWeatherFadeIn() -> u32 {
         0
     }
 }
-pub unsafe fn DoWarp() {
+pub fn DoWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     WarpFadeOutScreen();
@@ -498,7 +494,7 @@ pub unsafe fn DoWarp() {
     CreateTask(Some(Task_WarpAndLoadMap), 10);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoDiveWarp() {
+pub fn DoDiveWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     WarpFadeOutScreen();
@@ -506,7 +502,7 @@ pub unsafe fn DoDiveWarp() {
     crate::gl!(gFieldCallback = Some(FieldCB_DefaultWarpExit));
     CreateTask(Some(Task_WarpAndLoadMap), 10);
 }
-pub unsafe fn DoWhiteFadeWarp() {
+pub fn DoWhiteFadeWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     FadeScreen(FADE_TO_WHITE, 8);
@@ -514,29 +510,29 @@ pub unsafe fn DoWhiteFadeWarp() {
     crate::gl!(gFieldCallback = Some(FieldCB_WarpExitFadeFromWhite));
     CreateTask(Some(Task_WarpAndLoadMap), 10);
 }
-pub unsafe fn DoDoorWarp() {
+pub fn DoDoorWarp() {
     LockPlayerFieldControls();
     crate::gl!(gFieldCallback = Some(FieldCB_DefaultWarpExit));
     CreateTask(Some(Task_DoDoorWarp), 10);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoFallWarp() {
+pub fn DoFallWarp() {
     DoDiveWarp();
     crate::gl!(gFieldCallback = Some(FieldCB_FallWarpExit));
 }
-pub unsafe fn DoEscalatorWarp(metatileBehavior: u8) {
+pub fn DoEscalatorWarp(metatileBehavior: u8) {
     LockPlayerFieldControls();
     StartEscalatorWarp(metatileBehavior, 10);
 }
-pub unsafe fn DoLavaridgeGymB1FWarp() {
+pub fn DoLavaridgeGymB1FWarp() {
     LockPlayerFieldControls();
     StartLavaridgeGymB1FWarp(10);
 }
-pub unsafe fn DoLavaridgeGym1FWarp() {
+pub fn DoLavaridgeGym1FWarp() {
     LockPlayerFieldControls();
     StartLavaridgeGym1FWarp(10);
 }
-pub unsafe fn DoTeleportTileWarp() {
+pub fn DoTeleportTileWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     WarpFadeOutScreen();
@@ -544,7 +540,7 @@ pub unsafe fn DoTeleportTileWarp() {
     CreateTask(Some(Task_WarpAndLoadMap), 10);
     crate::gl!(gFieldCallback = Some(FieldCB_SpinEnterWarp));
 }
-pub unsafe fn DoMossdeepGymWarp() {
+pub fn DoMossdeepGymWarp() {
     SetObjectEventLoadFlag(SKIP_OBJECT_EVENT_LOAD);
     LockPlayerFieldControls();
     SaveObjectEvents();
@@ -555,22 +551,22 @@ pub unsafe fn DoMossdeepGymWarp() {
     crate::gl!(gFieldCallback = Some(FieldCB_MossdeepGymWarpExit));
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoPortholeWarp() {
+pub fn DoPortholeWarp() {
     LockPlayerFieldControls();
     WarpFadeOutScreen();
     CreateTask(Some(Task_WarpAndLoadMap), 10);
     crate::gl!(gFieldCallback = Some(FieldCB_ShowPortholeView));
 }
-pub(crate) unsafe fn Task_DoCableClubWarp(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_DoCableClubWarp(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             LockPlayerFieldControls();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if PaletteFadeActive() == 0 && BGMusicStopped() != 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
@@ -582,15 +578,16 @@ pub(crate) unsafe fn Task_DoCableClubWarp(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoCableClubWarp() {
+pub fn DoCableClubWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     WarpFadeOutScreen();
     PlaySE(SE_EXIT);
     CreateTask(Some(Task_DoCableClubWarp), 10);
 }
-pub(crate) unsafe fn Task_ReturnToWorldFromLinkRoom(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_ReturnToWorldFromLinkRoom(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             ClearLinkCallback_2();
@@ -614,25 +611,25 @@ pub(crate) unsafe fn Task_ReturnToWorldFromLinkRoom(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ReturnFromLinkRoom() {
+pub fn ReturnFromLinkRoom() {
     CreateTask(Some(Task_ReturnToWorldFromLinkRoom), 10);
 }
-pub(crate) unsafe fn Task_WarpAndLoadMap(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_WarpAndLoadMap(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             FreezeObjectEvents();
             LockPlayerFieldControls();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if PaletteFadeActive() == 0 {
-                if (*task).data[1] == 0 {
+                if crate::gl!(task.data[1]) == 0 {
                     ClearMirageTowerPulseBlendEffect();
-                    (*task).data[1] = 1;
+                    crate::gl!(task.data[1] = 1);
                 }
                 if BGMusicStopped() != 0 {
-                    (*task).data[tState] += 1;
+                    crate::gl!(task.data[tState] += 1);
                 }
             }
         }
@@ -644,65 +641,69 @@ pub(crate) unsafe fn Task_WarpAndLoadMap(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_DoDoorWarp(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    let x: *mut i16 = &raw mut (*task).data[2];
-    let y: *mut i16 = &raw mut (*task).data[3];
-    match (*task).data[tState] {
+pub(crate) fn Task_DoDoorWarp(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    let x: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[2]));
+    let y: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&task.data[3]));
+    match crate::gl!(task.data[tState]) {
         0 => {
             FreezeObjectEvents();
             PlayerGetDestCoords(x, y);
             PlaySE(GetDoorSoundEffect(*x as u32, *y as u32 - 1) as u16);
-            (*task).data[1] = FieldAnimateDoorOpen(*x as u32, *y as u32 - 1) as i16;
-            (*task).data[tState] = 1;
+            crate::gl!(task.data[1] = FieldAnimateDoorOpen(*x as u32, *y as u32 - 1) as i16);
+            crate::gl!(task.data[tState] = 1);
         }
         1 => {
-            if (*task).data[1] < 0 || (*gTasks.as_ptr())[(*task).data[1]].isActive != 1 {
+            if crate::gl!(task.data[1]) < 0
+                || crate::gl!(gTasks[crate::gl!(task.data[1])].isActive) != 1
+            {
                 let mut objEventId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-                ObjectEventClearHeldMovementIfActive(crate::gl!(&raw gObjectEvents[objEventId]));
+                ObjectEventClearHeldMovementIfActive(crate::gl!(&gObjectEvents[objEventId]));
                 objEventId = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
                 ObjectEventSetHeldMovement(
-                    crate::gl!(&raw gObjectEvents[objEventId]),
+                    crate::gl!(&gObjectEvents[objEventId]),
                     MOVEMENT_ACTION_WALK_NORMAL_UP,
                 );
-                (*task).data[tState] = 2;
+                crate::gl!(task.data[tState] = 2);
             }
         }
         2 => {
             if IsPlayerStandingStill() != 0 {
-                (*task).data[1] = FieldAnimateDoorClose(*x as u32, *y as u32 - 1) as i16;
+                crate::gl!(task.data[1] = FieldAnimateDoorClose(*x as u32, *y as u32 - 1) as i16);
                 let objEventId: u8 = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-                ObjectEventClearHeldMovementIfFinished(crate::gl!(&raw gObjectEvents[objEventId]));
+                ObjectEventClearHeldMovementIfFinished(crate::gl!(&gObjectEvents[objEventId]));
                 SetPlayerVisibility(FALSE);
-                (*task).data[tState] = 3;
+                crate::gl!(task.data[tState] = 3);
             }
         }
         3 => {
-            if (*task).data[1] < 0 || (*gTasks.as_ptr())[(*task).data[1]].isActive != 1 {
-                (*task).data[tState] = 4;
+            if crate::gl!(task.data[1]) < 0
+                || crate::gl!(gTasks[crate::gl!(task.data[1])].isActive) != 1
+            {
+                crate::gl!(task.data[tState] = 4);
             }
         }
         4 => {
             TryFadeOutOldMapMusic();
             WarpFadeOutScreen();
             PlayRainStoppingSoundEffect();
-            (*task).data[tState] = 0;
-            (*task).func = Some(Task_WarpAndLoadMap);
+            crate::gl!(task.data[tState] = 0);
+            crate::gl!(task.func = Some(Task_WarpAndLoadMap));
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_DoContestHallWarp(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_DoContestHallWarp(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             FreezeObjectEvents();
             LockPlayerFieldControls();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if PaletteFadeActive() == 0 && BGMusicStopped() != 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
@@ -714,7 +715,7 @@ pub(crate) unsafe fn Task_DoContestHallWarp(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoContestHallWarp() {
+pub fn DoContestHallWarp() {
     LockPlayerFieldControls();
     TryFadeOutOldMapMusic();
     WarpFadeOutScreen();
@@ -723,8 +724,8 @@ pub unsafe fn DoContestHallWarp() {
     crate::gl!(gFieldCallback = Some(FieldCB_WarpExitFadeFromBlack));
     CreateTask(Some(Task_DoContestHallWarp), 10);
 }
-unsafe fn SetFlashScanlineEffectWindowBoundary(
-    dest: *mut u16,
+fn SetFlashScanlineEffectWindowBoundary(
+    dest: crate::global::Loan<'_, u16>,
     y: u32,
     mut left: i32,
     mut right: i32,
@@ -745,8 +746,8 @@ unsafe fn SetFlashScanlineEffectWindowBoundary(
         *dest.at(y) = (left as u16) << 8 | right as u16;
     }
 }
-unsafe fn SetFlashScanlineEffectWindowBoundaries(
-    dest: *mut u16,
+fn SetFlashScanlineEffectWindowBoundaries(
+    dest: crate::global::Loan<'_, u16>,
     centerX: i32,
     centerY: i32,
     radius: i32,
@@ -787,8 +788,8 @@ unsafe fn SetFlashScanlineEffectWindowBoundaries(
         }
     }
 }
-unsafe fn SetOrbFlashScanlineEffectWindowBoundary(
-    dest: *mut u16,
+fn SetOrbFlashScanlineEffectWindowBoundary(
+    dest: crate::global::Loan<'_, u16>,
     y: u32,
     mut left: i32,
     mut right: i32,
@@ -809,8 +810,8 @@ unsafe fn SetOrbFlashScanlineEffectWindowBoundary(
         *dest.at(y) = (left as u16) << 8 | right as u16;
     }
 }
-unsafe fn SetOrbFlashScanlineEffectWindowBoundaries(
-    dest: *mut u16,
+fn SetOrbFlashScanlineEffectWindowBoundaries(
+    dest: crate::global::Loan<'_, u16>,
     centerX: i32,
     centerY: i32,
     radius: i32,
@@ -851,20 +852,19 @@ unsafe fn SetOrbFlashScanlineEffectWindowBoundaries(
         }
     }
 }
-pub(crate) unsafe fn UpdateFlashLevelEffect(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn UpdateFlashLevelEffect(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             SetFlashScanlineEffectWindowBoundaries(
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
-                .srcBuffer]
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::scanline_buffers())[(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::scanline_effect::gScanlineEffect;)
+                    )
+                    .cast::<ScanlineEffect>())
+                    .srcBuffer][0]
+                )),
                 *data.at(1) as i32,
                 *data.at(2) as i32,
                 *data.at(3) as i32,
@@ -873,15 +873,13 @@ pub(crate) unsafe fn UpdateFlashLevelEffect(taskId: u8) {
         }
         1 => {
             SetFlashScanlineEffectWindowBoundaries(
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
-                .srcBuffer]
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::scanline_buffers())[(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::scanline_effect::gScanlineEffect;)
+                    )
+                    .cast::<ScanlineEffect>())
+                    .srcBuffer][0]
+                )),
                 *data.at(1) as i32,
                 *data.at(2) as i32,
                 *data.at(3) as i32,
@@ -904,20 +902,19 @@ pub(crate) unsafe fn UpdateFlashLevelEffect(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn UpdateOrbFlashEffect(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn UpdateOrbFlashEffect(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
             SetOrbFlashScanlineEffectWindowBoundaries(
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
-                .srcBuffer]
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::scanline_buffers())[(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::scanline_effect::gScanlineEffect;)
+                    )
+                    .cast::<ScanlineEffect>())
+                    .srcBuffer][0]
+                )),
                 *data.at(1) as i32,
                 *data.at(2) as i32,
                 *data.at(3) as i32,
@@ -926,15 +923,13 @@ pub(crate) unsafe fn UpdateOrbFlashEffect(taskId: u8) {
         }
         1 => {
             SetOrbFlashScanlineEffectWindowBoundaries(
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                    .cast_const())
-                .cast::<CArray<CArray<u16, 960>, 2>>()
-                .cast_mut())[(*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;)
-                    .cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
-                .srcBuffer]
-                    .as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::scanline_buffers())[(*crate::global::Loan::to(
+                        crate::gl!(&@at crate::scanline_effect::gScanlineEffect;)
+                    )
+                    .cast::<ScanlineEffect>())
+                    .srcBuffer][0]
+                )),
                 *data.at(1) as i32,
                 *data.at(2) as i32,
                 *data.at(3) as i32,
@@ -957,18 +952,18 @@ pub(crate) unsafe fn UpdateOrbFlashEffect(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_WaitForFlashUpdate(taskId: u8) {
+pub(crate) fn Task_WaitForFlashUpdate(taskId: u8) {
     if FuncIsActiveTask(Some(UpdateFlashLevelEffect)) == 0 {
         ScriptContext_Enable();
         DestroyTask(taskId);
     }
 }
-unsafe fn StartWaitForFlashUpdate() {
+fn StartWaitForFlashUpdate() {
     if FuncIsActiveTask(Some(Task_WaitForFlashUpdate)) == 0 {
         CreateTask(Some(Task_WaitForFlashUpdate), 80);
     }
 }
-unsafe fn StartUpdateFlashLevelEffect(
+fn StartUpdateFlashLevelEffect(
     centerX: i32,
     centerY: i32,
     initialFlashRadius: i32,
@@ -977,7 +972,8 @@ unsafe fn StartUpdateFlashLevelEffect(
     delta: u8,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(UpdateFlashLevelEffect), 80);
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(3) = initialFlashRadius as i16;
     *data.at(4) = destFlashRadius as i16;
     *data.at(1) = centerX as i16;
@@ -990,7 +986,7 @@ unsafe fn StartUpdateFlashLevelEffect(
     }
     taskId
 }
-unsafe fn StartUpdateOrbFlashEffect(
+fn StartUpdateOrbFlashEffect(
     centerX: i32,
     centerY: i32,
     initialFlashRadius: i32,
@@ -999,7 +995,8 @@ unsafe fn StartUpdateOrbFlashEffect(
     delta: u8,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(UpdateOrbFlashEffect), 80);
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(3) = initialFlashRadius as i16;
     *data.at(4) = destFlashRadius as i16;
     *data.at(1) = centerX as i16;
@@ -1012,7 +1009,7 @@ unsafe fn StartUpdateOrbFlashEffect(
     }
     taskId
 }
-pub unsafe fn AnimateFlash(newFlashLevel: u8) {
+pub fn AnimateFlash(newFlashLevel: u8) {
     let curFlashLevel: u8 = GetFlashLevel();
     let mut fullBrightness: u8 = FALSE;
     if newFlashLevel == 0 {
@@ -1029,53 +1026,35 @@ pub unsafe fn AnimateFlash(newFlashLevel: u8) {
     StartWaitForFlashUpdate();
     LockPlayerFieldControls();
 }
-pub unsafe fn WriteFlashScanlineEffectBuffer(flashLevel: u8) {
+pub fn WriteFlashScanlineEffectBuffer(flashLevel: u8) {
     if flashLevel != 0 {
         SetFlashScanlineEffectWindowBoundaries(
-            &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0][0],
+            crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0][0])),
             120,
             80,
             sFlashLevelToRadius[flashLevel] as i32,
         );
         CpuFastSet(
-            &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[0] as *mut c_void,
-            &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-                .cast_const())
-            .cast::<CArray<CArray<u16, 960>, 2>>()
-            .cast_mut())[1] as *mut c_void,
+            crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0])).cast(),
+            crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[1])).cast(),
             480,
         );
     }
 }
-pub unsafe fn WriteBattlePyramidViewScanlineEffectBuffer() {
+pub fn WriteBattlePyramidViewScanlineEffectBuffer() {
     SetFlashScanlineEffectWindowBoundaries(
-        &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-            .cast_const())
-        .cast::<CArray<CArray<u16, 960>, 2>>()
-        .cast_mut())[0][0],
+        crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0][0])),
         120,
         80,
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.pyramidLightRadius as i32,
+        crate::gl!((crate::save_blocks::save2()).frontier.pyramidLightRadius) as i32,
     );
     CpuFastSet(
-        &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-            .cast_const())
-        .cast::<CArray<CArray<u16, 960>, 2>>()
-        .cast_mut())[0] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;)
-            .cast_const())
-        .cast::<CArray<CArray<u16, 960>, 2>>()
-        .cast_mut())[1] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0])).cast(),
+        crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[1])).cast(),
         480,
     );
 }
-pub(crate) unsafe fn Task_SpinEnterWarp(taskId: u8) {
+pub(crate) fn Task_SpinEnterWarp(taskId: u8) {
     match task_get(taskId, tState) {
         0 => {
             FreezeObjectEvents();
@@ -1091,25 +1070,25 @@ pub(crate) unsafe fn Task_SpinEnterWarp(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_SpinExitWarp(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_SpinExitWarp(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
             FreezeObjectEvents();
             LockPlayerFieldControls();
             PlaySE(SE_WARP_IN);
             DoPlayerSpinExit();
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {
             if IsPlayerSpinExitActive() == 0 {
                 WarpFadeOutScreen();
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         2 => {
             if PaletteFadeActive() == 0 && BGMusicStopped() != 0 {
-                (*task).data[tState] += 1;
+                crate::gl!(task.data[tState] += 1);
             }
         }
         3 => {
@@ -1120,17 +1099,17 @@ pub(crate) unsafe fn Task_SpinExitWarp(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn DoSpinEnterWarp() {
+pub fn DoSpinEnterWarp() {
     LockPlayerFieldControls();
     CreateTask(Some(Task_WarpAndLoadMap), 10);
     crate::gl!(gFieldCallback = Some(FieldCB_SpinEnterWarp));
 }
-pub unsafe fn DoSpinExitWarp() {
+pub fn DoSpinExitWarp() {
     LockPlayerFieldControls();
     crate::gl!(gFieldCallback = Some(FieldCB_DefaultWarpExit));
     CreateTask(Some(Task_SpinExitWarp), 10);
 }
-unsafe fn LoadOrbEffectPalette(blueOrb: u8) {
+fn LoadOrbEffectPalette(blueOrb: u8) {
     let mut color: CArray<u16, 1> = zeroed();
     if blueOrb == 0 {
         color[0] = 31;
@@ -1138,12 +1117,16 @@ unsafe fn LoadOrbEffectPalette(blueOrb: u8) {
         color[0] = 31744;
     }
     for i in 0..16i32 {
-        LoadPalette(color.as_mut_ptr() as *mut c_void, 240 + i as u16, 2);
+        LoadPalette(
+            crate::global::Loan::items(&mut color).cast(),
+            240 + i as u16,
+            2,
+        );
     }
 }
-unsafe fn UpdateOrbEffectBlend(shakeDir: u16) -> u8 {
-    let mut lo: u8 = (67108946_usize as *mut u16).read_volatile() as u8;
-    let mut hi: u8 = ((67108946_usize as *mut u16).read_volatile() >> 8) as u8;
+fn UpdateOrbEffectBlend(shakeDir: u16) -> u8 {
+    let mut lo: u8 = crate::global::Link::<u16>::io(67108946_).read_volatile() as u8;
+    let mut hi: u8 = (crate::global::Link::<u16>::io(67108946_).read_volatile() >> 8) as u8;
     if shakeDir != 0 {
         lo = lo.saturating_sub(1);
     } else {
@@ -1162,20 +1145,22 @@ unsafe fn UpdateOrbEffectBlend(shakeDir: u16) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn Task_OrbEffect(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_OrbEffect(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     match *data {
         0 => {
-            *data.at(6) = (0x4000000_usize as *mut u16).read_volatile() as i16;
-            *data.at(7) = (67108944_usize as *mut u16).read_volatile() as i16;
-            *data.at(8) = (67108946_usize as *mut u16).read_volatile() as i16;
-            *data.at(9) = (67108936_usize as *mut u16).read_volatile() as i16;
-            *data.at(10) = (67108938_usize as *mut u16).read_volatile() as i16;
+            *data.at(6) = crate::global::Link::<u16>::io(0x4000000_).read_volatile() as i16;
+            *data.at(7) = crate::global::Link::<u16>::io(67108944_).read_volatile() as i16;
+            *data.at(8) = crate::global::Link::<u16>::io(67108946_).read_volatile() as i16;
+            *data.at(9) = crate::global::Link::<u16>::io(67108936_).read_volatile() as i16;
+            *data.at(10) = crate::global::Link::<u16>::io(67108938_).read_volatile() as i16;
             ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN1_ON);
             SetGpuRegBits(
                 REG_OFFSET_BLDCNT,
-                (*(&raw const crate::io_reg::gOrbEffectBackgroundLayerFlags)
-                    .cast::<CArray<u16, 0>>())[0],
+                (*crate::c::view::<CArray<u16, 0>, _>(
+                    &crate::io_reg::gOrbEffectBackgroundLayerFlags,
+                ))[0],
             );
             SetGpuReg(REG_OFFSET_BLDALPHA, 1804);
             SetGpuReg(REG_OFFSET_WININ, 63);
@@ -1183,20 +1168,14 @@ pub(crate) unsafe fn Task_OrbEffect(taskId: u8) {
             SetBgTilemapPalette(0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT, 0xF);
             ScheduleBgCopyTilemapToVram(0);
             SetOrbFlashScanlineEffectWindowBoundaries(
-                &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-                    .cast::<CArray<CArray<u16, 960>, 2>>()
-                    .cast_mut())[0][0],
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0][0])),
                 *data.at(2) as i32,
                 *data.at(3) as i32,
                 1,
             );
             CpuFastSet(
-                &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-                    .cast::<CArray<CArray<u16, 960>, 2>>()
-                    .cast_mut())[0] as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffectRegBuffers;).cast_const())
-                    .cast::<CArray<CArray<u16, 960>, 2>>()
-                    .cast_mut())[1] as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[0])).cast(),
+                crate::global::Loan::to(crate::gl!(&(crate::global::scanline_buffers())[1])).cast(),
                 480,
             );
             ScanlineEffect_SetParams(*sFlashEffectParams);
@@ -1271,16 +1250,17 @@ pub(crate) unsafe fn Task_OrbEffect(taskId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn DoOrbEffect() {
+pub fn DoOrbEffect() {
     let taskId: u8 = CreateTask(Some(Task_OrbEffect), 80);
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if gSpecialVar_Result == 0 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if gSpecialVar_Result.get() == 0 {
         *data.at(1) = FALSE as i16;
         *data.at(2) = 104;
-    } else if gSpecialVar_Result == 1 {
+    } else if gSpecialVar_Result.get() == 1 {
         *data.at(1) = TRUE as i16;
         *data.at(2) = 136;
-    } else if gSpecialVar_Result == 2 {
+    } else if gSpecialVar_Result.get() == 2 {
         *data.at(1) = FALSE as i16;
         *data.at(2) = 120;
     } else {
@@ -1290,16 +1270,16 @@ pub unsafe fn DoOrbEffect() {
     *data.at(3) = 80;
 }
 #[unsafe(no_mangle)]
-pub unsafe fn FadeOutOrbEffect() {
+pub fn FadeOutOrbEffect() {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_OrbEffect));
     task_set(taskId, tState, 6);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn Script_FadeOutMapMusic() {
+pub fn Script_FadeOutMapMusic() {
     Overworld_FadeOutMapMusic();
     CreateTask(Some(Task_EnableScriptAfterMusicFade), 80);
 }
-pub(crate) unsafe fn Task_EnableScriptAfterMusicFade(taskId: u8) {
+pub(crate) fn Task_EnableScriptAfterMusicFade(taskId: u8) {
     if BGMusicStopped() == TRUE {
         DestroyTask(taskId);
         ScriptContext_Enable();

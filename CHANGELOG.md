@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased (2026-11-25)
+## Unreleased
+
+**The project is now called Rustboro** (it was PokeRustboro). The ROM names and the build commands are unchanged.
+
+**Battles fixed**
+
+- Wild battles froze at the start or began with empty Pokémon data. Callbacks had one copy per module and never
+  compared equal, some loop counters lost their final value, and some writes went to a temporary copy.
+- The lost loop counters are also fixed in trainer names, switching Pokémon, contests, roulette and the Pokédex.
+
+**Less `unsafe`**
+
+- 59 functions are `unsafe` (18,040 before), with 1,541 `unsafe` blocks.
 
 **Safer globals**
 

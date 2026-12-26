@@ -15,6 +15,9 @@ pub struct EReaderTrainerHillTrainer {
     pub checksum: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EReaderTrainerHillTrainer {}
+
 unsafe impl Sync for EReaderTrainerHillTrainer {}
 
 /// `struct EReaderTrainerHillSet`
@@ -28,6 +31,9 @@ pub struct EReaderTrainerHillSet {
     pub trainers: CArray<EReaderTrainerHillTrainer, 6>,
     pub unk_ec0: CArray<u8, 40>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EReaderTrainerHillSet {}
 
 unsafe impl Sync for EReaderTrainerHillSet {}
 

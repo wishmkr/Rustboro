@@ -84,20 +84,19 @@ pub fn set_to_max(save: &mut SaveBlock2) {
 
 unsafe extern "C" {}
 
-/// # Safety
-/// The save blocks must be set up and not in use elsewhere meanwhile.
-unsafe fn save() -> &'static mut SaveBlock2 {
-    unsafe { crate::save_blocks::save_block2() }
+/// The save block; the page of zeros before the save blocks are set up.
+fn save() -> crate::global::Link<SaveBlock2> {
+    crate::save_blocks::save_block2()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PlayTimeCounter_Reset() {
-    reset(unsafe { save() });
+pub fn PlayTimeCounter_Reset() {
+    reset(&mut *save());
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PlayTimeCounter_Start() {
-    start(unsafe { save() });
+pub fn PlayTimeCounter_Start() {
+    start(&mut *save());
 }
 
 #[unsafe(no_mangle)]
@@ -106,13 +105,13 @@ pub fn PlayTimeCounter_Stop() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PlayTimeCounter_Update() {
-    update(unsafe { save() });
+pub fn PlayTimeCounter_Update() {
+    update(&mut *save());
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PlayTimeCounter_SetToMax() {
-    set_to_max(unsafe { save() });
+pub fn PlayTimeCounter_SetToMax() {
+    set_to_max(&mut *save());
 }
 
 #[cfg(test)]
@@ -121,7 +120,7 @@ mod tests {
 
     fn save_at(hours: u16, minutes: u8, seconds: u8, vblanks: u8) -> SaveBlock2 {
         // SAFETY: SaveBlock2 is plain data; all zeroes is a valid value.
-        let mut save: SaveBlock2 = unsafe { core::mem::zeroed() };
+        let mut save: SaveBlock2 = crate::c::zeroed();
         set_time(&mut save, hours, minutes, seconds, vblanks);
         save
     }

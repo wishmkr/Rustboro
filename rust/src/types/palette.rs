@@ -18,6 +18,9 @@ pub struct PaletteFadeControl {
     bits_11: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PaletteFadeControl {}
+
 impl PaletteFadeControl {
     #[inline(always)]
     pub fn delayCounter(&self) -> u8 {
@@ -140,6 +143,9 @@ impl PaletteFadeControl {
         self.bits_11 = (self.bits_11 & !(0xf << 0)) | ((v as u8 & 0xf) << 0);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PaletteFadeControl {}
 
 unsafe impl Sync for PaletteFadeControl {}
 

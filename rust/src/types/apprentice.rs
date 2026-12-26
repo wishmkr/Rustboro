@@ -17,6 +17,9 @@ pub struct ApprenticeTrainer {
     pub speechLost: CArray<u16, 6>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ApprenticeTrainer {}
+
 unsafe impl Sync for ApprenticeTrainer {}
 
 #[cfg(target_arch = "arm")]

@@ -17,6 +17,9 @@ pub struct PlayerPCItemPageStruct {
     pub scrollIndicatorTaskId: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PlayerPCItemPageStruct {}
+
 unsafe impl Sync for PlayerPCItemPageStruct {}
 
 #[cfg(target_arch = "arm")]

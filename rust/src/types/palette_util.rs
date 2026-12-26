@@ -17,6 +17,9 @@ pub struct PulseBlendSettings {
     bits_7: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PulseBlendSettings {}
+
 impl PulseBlendSettings {
     #[inline(always)]
     pub fn maxBlendCoeff(&self) -> i8 {
@@ -52,6 +55,9 @@ impl PulseBlendSettings {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PulseBlendSettings {}
+
 unsafe impl Sync for PulseBlendSettings {}
 
 /// `struct PulseBlendPalette`
@@ -64,6 +70,9 @@ pub struct PulseBlendPalette {
     pub fadeCycleCounter: u8,
     pub pulseBlendSettings: PulseBlendSettings,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PulseBlendPalette {}
 
 impl PulseBlendPalette {
     #[inline(always)]
@@ -108,6 +117,9 @@ impl PulseBlendPalette {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PulseBlendPalette {}
+
 unsafe impl Sync for PulseBlendPalette {}
 
 /// `struct PulseBlend`
@@ -117,6 +129,9 @@ pub struct PulseBlend {
     pub usedPulseBlendPalettes: u16,
     pub pulseBlendPalettes: CArray<PulseBlendPalette, 16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PulseBlend {}
 
 unsafe impl Sync for PulseBlend {}
 
@@ -131,6 +146,9 @@ pub struct RouletteFlashSettings {
     pub unk6: i8,
     bits_7: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RouletteFlashSettings {}
 
 impl RouletteFlashSettings {
     #[inline(always)]
@@ -159,6 +177,9 @@ impl RouletteFlashSettings {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RouletteFlashSettings {}
+
 unsafe impl Sync for RouletteFlashSettings {}
 
 /// `struct RouletteFlashPalette`
@@ -171,6 +192,9 @@ pub struct RouletteFlashPalette {
     pub colorDelta: i8,
     pub settings: RouletteFlashSettings,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RouletteFlashPalette {}
 
 impl RouletteFlashPalette {
     #[inline(always)]
@@ -191,6 +215,9 @@ impl RouletteFlashPalette {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RouletteFlashPalette {}
+
 unsafe impl Sync for RouletteFlashPalette {}
 
 /// `struct RouletteFlashUtil`
@@ -202,6 +229,9 @@ pub struct RouletteFlashUtil {
     pub flags: u16,
     pub palettes: CArray<RouletteFlashPalette, 16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RouletteFlashUtil {}
 
 unsafe impl Sync for RouletteFlashUtil {}
 

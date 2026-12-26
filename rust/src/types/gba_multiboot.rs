@@ -18,16 +18,19 @@ pub struct MultiBootParam {
     pub response_bit: u8,
     pub client_bit: u8,
     pub reserved1: u8,
-    pub boot_srcp: *mut u8,
-    pub boot_endp: *mut u8,
-    pub masterp: *mut u8,
-    pub reserved2: CArray<*mut u8, 3>,
+    pub boot_srcp: crate::global::Link<u8>,
+    pub boot_endp: crate::global::Link<u8>,
+    pub masterp: crate::global::Link<u8>,
+    pub reserved2: CArray<crate::global::Link<u8>, 3>,
     pub system_work2: CArray<u32, 4>,
     pub sendflag: u8,
     pub probe_target_bit: u8,
     pub check_wait: u8,
     pub server_type: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MultiBootParam {}
 
 unsafe impl Sync for MultiBootParam {}
 

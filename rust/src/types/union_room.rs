@@ -14,6 +14,9 @@ pub struct RfuPlayerData {
     pub name: CArray<u8, 8>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPlayerData {}
+
 unsafe impl Sync for RfuPlayerData {}
 
 /// `struct RfuPlayer`
@@ -26,6 +29,9 @@ pub struct RfuPlayer {
     pub newPlayerCountdown: u8,
     pub unused: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPlayer {}
 
 impl RfuPlayer {
     #[inline(always)]
@@ -46,6 +52,9 @@ impl RfuPlayer {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RfuPlayer {}
+
 unsafe impl Sync for RfuPlayer {}
 
 /// `struct RfuPlayerList`
@@ -54,6 +63,9 @@ unsafe impl Sync for RfuPlayer {}
 pub struct RfuPlayerList {
     pub players: CArray<RfuPlayer, 16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuPlayerList {}
 
 unsafe impl Sync for RfuPlayerList {}
 
@@ -64,6 +76,9 @@ pub struct RfuIncomingPlayer {
     pub rfu: RfuPlayerData,
     bits_24: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuIncomingPlayer {}
 
 impl RfuIncomingPlayer {
     #[inline(always)]
@@ -76,6 +91,9 @@ impl RfuIncomingPlayer {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RfuIncomingPlayer {}
+
 unsafe impl Sync for RfuIncomingPlayer {}
 
 /// `struct RfuIncomingPlayerList`
@@ -85,15 +103,18 @@ pub struct RfuIncomingPlayerList {
     pub players: CArray<RfuIncomingPlayer, 5>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RfuIncomingPlayerList {}
+
 unsafe impl Sync for RfuIncomingPlayerList {}
 
 /// `struct WirelessLink_Leader`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct WirelessLink_Leader {
-    pub playerList: *mut RfuPlayerList,
-    pub incomingPlayerList: *mut RfuIncomingPlayerList,
-    pub playerListBackup: *mut RfuPlayerList,
+    pub playerList: crate::global::Link<RfuPlayerList>,
+    pub incomingPlayerList: crate::global::Link<RfuIncomingPlayerList>,
+    pub playerListBackup: crate::global::Link<RfuPlayerList>,
     pub state: u8,
     pub textState: u8,
     pub delayTimerAfterOk: u8,
@@ -110,14 +131,17 @@ pub struct WirelessLink_Leader {
     pub memberConfirmTimeout: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WirelessLink_Leader {}
+
 unsafe impl Sync for WirelessLink_Leader {}
 
 /// `struct WirelessLink_Group`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct WirelessLink_Group {
-    pub playerList: *mut RfuPlayerList,
-    pub incomingPlayerList: *mut RfuIncomingPlayerList,
+    pub playerList: crate::global::Link<RfuPlayerList>,
+    pub incomingPlayerList: crate::global::Link<RfuIncomingPlayerList>,
     pub state: u8,
     pub textState: u8,
     pub delayTimerAfterOk: u8,
@@ -134,6 +158,9 @@ pub struct WirelessLink_Group {
     pub delayBeforePrint: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WirelessLink_Group {}
+
 unsafe impl Sync for WirelessLink_Group {}
 
 /// `struct UnionRoomObject`
@@ -146,16 +173,19 @@ pub struct UnionRoomObject {
     pub schedAnim: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UnionRoomObject {}
+
 unsafe impl Sync for UnionRoomObject {}
 
 /// `struct WirelessLink_URoom`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct WirelessLink_URoom {
-    pub playerList: *mut RfuPlayerList,
-    pub incomingChildList: *mut RfuIncomingPlayerList,
-    pub spawnPlayer: *mut RfuPlayerList,
-    pub incomingParentList: *mut RfuIncomingPlayerList,
+    pub playerList: crate::global::Link<RfuPlayerList>,
+    pub incomingChildList: crate::global::Link<RfuIncomingPlayerList>,
+    pub spawnPlayer: crate::global::Link<RfuPlayerList>,
+    pub incomingParentList: crate::global::Link<RfuIncomingPlayerList>,
     pub unknown: u16,
     pub unreadPlayerId: u16,
     pub state: u8,
@@ -181,6 +211,9 @@ pub struct WirelessLink_URoom {
     pub trainerCardMsgStrBuffer: CArray<u8, 200>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WirelessLink_URoom {}
+
 unsafe impl Sync for WirelessLink_URoom {}
 
 /// `struct UnionRoomTrade`
@@ -197,6 +230,9 @@ pub struct UnionRoomTrade {
     pub level: u16,
     pub personality: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UnionRoomTrade {}
 
 unsafe impl Sync for UnionRoomTrade {}
 

@@ -14,6 +14,9 @@ pub struct RecordMixingDaycareMail {
     pub cantHoldItem: CArray<u16, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RecordMixingDaycareMail {}
+
 unsafe impl Sync for RecordMixingDaycareMail {}
 
 #[cfg(target_arch = "arm")]

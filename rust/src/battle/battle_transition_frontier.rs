@@ -17,11 +17,17 @@
 use crate::battle_transition::GetBg0TilesDst;
 use crate::bg::{ChangeBgX, ChangeBgY};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::gpu_regs::{ClearGpuRegBits, SetGpuReg, SetGpuRegBits};
 use crate::palette::{BeginNormalPaletteFade, LoadPalette, gPaletteFade};
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{FreeSpritePaletteByTag, FreeSpriteTilesByTag};
 use crate::task::DestroyTask;
@@ -32,49 +38,21 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 // The C's names for task and sprite data slots.
 const sTargetX: usize = 0;
@@ -101,33 +79,34 @@ const sDelayY: usize = 7;
 
 const PALTAG_LOGO_CIRCLES: u16 = 11920;
 
-static sFrontierCirclesAsymmetricSpiralInSeq_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiralInSeq_Funcs).cast());
+static sFrontierCirclesAsymmetricSpiralInSeq_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiralInSeq_Funcs).cast());
 static sFrontierCirclesAsymmetricSpiral_Funcs: Table<
-    CArray<Option<unsafe fn(*mut Task) -> u8>, 5>,
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
 > = Table(
     (&raw const crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiral_Funcs)
         .cast(),
 );
-static sFrontierCirclesCrossInSeq_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> =
-    Table(
-        (&raw const crate::data::battle_transition_frontier::sFrontierCirclesCrossInSeq_Funcs)
-            .cast(),
-    );
-static sFrontierCirclesCross_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> =
+static sFrontierCirclesCrossInSeq_Funcs: Table<
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
+> = Table(
+    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesCrossInSeq_Funcs).cast(),
+);
+static sFrontierCirclesCross_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
     Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesCross_Funcs).cast());
-static sFrontierCirclesMeetInSeq_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> =
-    Table(
-        (&raw const crate::data::battle_transition_frontier::sFrontierCirclesMeetInSeq_Funcs)
-            .cast(),
-    );
-static sFrontierCirclesMeet_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> =
+static sFrontierCirclesMeetInSeq_Funcs: Table<
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
+> = Table(
+    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesMeetInSeq_Funcs).cast(),
+);
+static sFrontierCirclesMeet_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
     Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesMeet_Funcs).cast());
-static sFrontierCirclesSymmetricSpiralInSeq_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiralInSeq_Funcs).cast());
-static sFrontierCirclesSymmetricSpiral_Funcs: Table<CArray<Option<unsafe fn(*mut Task) -> u8>, 5>> =
-    Table(
-        (&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiral_Funcs)
-            .cast(),
-    );
+static sFrontierCirclesSymmetricSpiralInSeq_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiralInSeq_Funcs).cast());
+static sFrontierCirclesSymmetricSpiral_Funcs: Table<
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
+> = Table(
+    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiral_Funcs)
+        .cast(),
+);
 static sLogoCenter_Gfx: Table<CArray<u32, 119>> =
     Table((&raw const crate::data::battle_transition_frontier::sLogoCenter_Gfx).cast());
 static sLogoCenter_Tilemap: Table<CArray<u32, 107>> =
@@ -143,26 +122,31 @@ static sSpriteTemplate_LogoCircles: Table<SpriteTemplate> =
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-unsafe fn LoadLogoGfx() {
-    let mut tilemap: *mut u16 = null_mut();
-    let mut tileset: *mut u16 = null_mut();
-    GetBg0TilesDst(&raw mut tilemap, &raw mut tileset);
-    LZ77UnCompVram(sLogoCenter_Gfx.as_ptr().cast_mut(), tileset as *mut c_void);
-    LZ77UnCompVram(
-        sLogoCenter_Tilemap.as_ptr().cast_mut(),
-        tilemap as *mut c_void,
+fn LoadLogoGfx() {
+    let mut tilemap: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut tileset: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    GetBg0TilesDst(
+        crate::global::Loan::of(&mut tilemap),
+        crate::global::Loan::of(&mut tileset),
     );
-    LoadPalette(sLogo_Pal.as_ptr().cast_mut() as *mut c_void, 240, 32);
-    LoadCompressedSpriteSheet((&raw const *sSpriteSheet_LogoCircles).cast_mut());
-    LoadSpritePalette((&raw const *sSpritePalette_LogoCircles).cast_mut());
+    LZ77UnCompVram(crate::global::Link::first(&sLogoCenter_Gfx), tileset.cast());
+    LZ77UnCompVram(
+        crate::global::Link::first(&sLogoCenter_Tilemap),
+        tilemap.cast(),
+    );
+    LoadPalette(crate::global::Rom::of(&*sLogo_Pal).link().cast(), 240, 32);
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::of(&*sSpriteSheet_LogoCircles)
+            .link()
+            .r(),
+    );
+    LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_LogoCircles).link());
 }
-unsafe fn CreateSlidingLogoCircleSprite(
+fn CreateSlidingLogoCircleSprite(
     x: i16,
     y: i16,
     delayX: u8,
@@ -172,7 +156,7 @@ unsafe fn CreateSlidingLogoCircleSprite(
     spriteAnimNum: u8,
 ) -> u8 {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_LogoCircles).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_LogoCircles),
         x,
         y,
         0,
@@ -234,30 +218,30 @@ unsafe fn CreateSlidingLogoCircleSprite(
         let gl_i11 = sTimerY;
         crate::gl!(gSprites[spriteId].data[gl_i11] = 0)
     };
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), spriteAnimNum);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), spriteAnimNum);
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_LogoCircleSlide));
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_LogoCircleSlide(sprite: *mut Sprite) {
-    let data: *mut i16 = (*sprite).data.as_mut_ptr();
-    if (*sprite).x == *data && (*sprite).y == *data.at(1) {
-        (*sprite).callback = Some(SpriteCallbackDummy);
+pub(crate) fn SpriteCB_LogoCircleSlide(sprite: &crate::global::Global<Sprite>) {
+    let data: crate::global::Loan<'_, i16> = crate::global::Loan::to(crate::gl!(&sprite.data[0]));
+    if crate::gl!(sprite.x) == *data && crate::gl!(sprite.y) == *data.at(1) {
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     } else {
         if *data.at(4) == *data.at(6) {
-            (*sprite).x += *data.at(2);
+            crate::gl!(sprite.x += *data.at(2));
             *data.at(4) = 0;
         } else {
             *data.at(4) += 1;
         }
         if *data.at(5) == *data.at(7) {
-            (*sprite).y += *data.at(3);
+            crate::gl!(sprite.y += *data.at(3));
             *data.at(5) = 0;
         } else {
             *data.at(5) += 1;
         }
     }
 }
-unsafe fn CreateSpiralingLogoCircleSprite(
+fn CreateSpiralingLogoCircleSprite(
     x: i16,
     y: i16,
     angle: i16,
@@ -268,7 +252,7 @@ unsafe fn CreateSpiralingLogoCircleSprite(
     spriteAnimNum: u8,
 ) -> u8 {
     let spriteId: u8 = CreateSprite(
-        (&raw const *sSpriteTemplate_LogoCircles).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_LogoCircles),
         x,
         y,
         0,
@@ -326,52 +310,61 @@ unsafe fn CreateSpiralingLogoCircleSprite(
         let gl_i22 = sRadiusDelta;
         crate::gl!(gSprites[spriteId].data[gl_i22] = radiusDelta)
     };
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), spriteAnimNum);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), spriteAnimNum);
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_LogoCircleSpiral));
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_LogoCircleSpiral(sprite: *mut Sprite) {
-    (*sprite).x2 = ((Sin2((*sprite).data[sAngle] as u16) as i32 * (*sprite).data[sRadius] as i32)
-        >> 12) as i16;
-    (*sprite).y2 = ((Cos2((*sprite).data[sAngle] as u16) as i32 * (*sprite).data[sRadius] as i32)
-        >> 12) as i16;
-    (*sprite).data[sAngle] =
-        (((*sprite).data[sAngle] as i32 + (*sprite).data[sRotateSpeed] as i32) % 360) as i16;
-    if (*sprite).data[sRadius] != (*sprite).data[sTargetRadius] {
-        (*sprite).data[sRadius] += (*sprite).data[sRadiusDelta];
+pub(crate) fn SpriteCB_LogoCircleSpiral(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(
+        sprite.x2 = ((Sin2(crate::gl!(sprite.data[sAngle]) as u16) as i32
+            * crate::gl!(sprite.data[sRadius]) as i32)
+            >> 12) as i16
+    );
+    crate::gl!(
+        sprite.y2 = ((Cos2(crate::gl!(sprite.data[sAngle]) as u16) as i32
+            * crate::gl!(sprite.data[sRadius]) as i32)
+            >> 12) as i16
+    );
+    crate::gl!(
+        sprite.data[sAngle] = ((crate::gl!(sprite.data[sAngle]) as i32
+            + crate::gl!(sprite.data[sRotateSpeed]) as i32)
+            % 360) as i16
+    );
+    if crate::gl!(sprite.data[sRadius]) != crate::gl!(sprite.data[sTargetRadius]) {
+        crate::gl!(sprite.data[sRadius] += crate::gl!(sprite.data[sRadiusDelta]));
     } else {
-        (*sprite).callback = Some(SpriteCallbackDummy);
+        crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-unsafe fn DestroyLogoCirclesGfx(task: *mut Task) {
+fn DestroyLogoCirclesGfx(task: &crate::global::Global<Task>) {
     FreeSpriteTilesByTag(PALTAG_LOGO_CIRCLES);
     FreeSpritePaletteByTag(PALTAG_LOGO_CIRCLES);
     DestroySprite({
-        let gl_i23 = (*task).data[tCircle1SpriteId];
-        crate::gl!(&raw gSprites[gl_i23])
+        let gl_i23 = crate::gl!(task.data[tCircle1SpriteId]);
+        crate::gl!(&gSprites[gl_i23])
     });
     DestroySprite({
-        let gl_i24 = (*task).data[tCircle2SpriteId];
-        crate::gl!(&raw gSprites[gl_i24])
+        let gl_i24 = crate::gl!(task.data[tCircle2SpriteId]);
+        crate::gl!(&gSprites[gl_i24])
     });
     DestroySprite({
-        let gl_i25 = (*task).data[tCircle3SpriteId];
-        crate::gl!(&raw gSprites[gl_i25])
+        let gl_i25 = crate::gl!(task.data[tCircle3SpriteId]);
+        crate::gl!(&gSprites[gl_i25])
     });
 }
-unsafe fn IsLogoCirclesAnimFinished(task: *mut Task) -> u8 {
+fn IsLogoCirclesAnimFinished(task: &crate::global::Global<Task>) -> u8 {
     if ({
-        let gl_i26 = (*task).data[tCircle1SpriteId];
+        let gl_i26 = crate::gl!(task.data[tCircle1SpriteId]);
         crate::gl!(gSprites[gl_i26].callback)
-    }) == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+    }) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         && ({
-            let gl_i27 = (*task).data[tCircle2SpriteId];
+            let gl_i27 = crate::gl!(task.data[tCircle2SpriteId]);
             crate::gl!(gSprites[gl_i27].callback)
-        }) == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        }) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         && ({
-            let gl_i28 = (*task).data[tCircle3SpriteId];
+            let gl_i28 = crate::gl!(task.data[tCircle3SpriteId]);
             crate::gl!(gSprites[gl_i28].callback)
-        }) == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        }) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         return TRUE;
     } else {
@@ -382,12 +375,12 @@ unsafe fn IsLogoCirclesAnimFinished(task: *mut Task) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn Circles_Init(task: *mut Task) -> u8 {
-    if (*task).data[tTimer] == 0 {
+pub(crate) fn Circles_Init(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tTimer]) == 0 {
         ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
         ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN1_ON);
         ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG0_ON);
-        (*task).data[tTimer] += 1;
+        crate::gl!(task.data[tTimer] += 1);
         return FALSE;
     } else {
         LoadLogoGfx();
@@ -396,8 +389,8 @@ pub(crate) unsafe fn Circles_Init(task: *mut Task) -> u8 {
         ChangeBgX(0, 0, BG_COORD_SET);
         ChangeBgY(0, 0, BG_COORD_SET);
         ChangeBgY(0, 0x500, BG_COORD_SUB);
-        (*task).data[tTimer] = 0;
-        (*task).data[tState] += 1;
+        crate::gl!(task.data[tTimer] = 0);
+        crate::gl!(task.data[tState] += 1);
         return TRUE;
     }
     #[allow(unreachable_code)]
@@ -405,196 +398,239 @@ pub(crate) unsafe fn Circles_Init(task: *mut Task) -> u8 {
         0
     }
 }
-pub(crate) unsafe fn FadeInCenterLogoCircle(task: *mut Task) -> u8 {
-    if (*task).data[tBlend] == 0 {
+pub(crate) fn FadeInCenterLogoCircle(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tBlend]) == 0 {
         SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_BG0_ON);
     }
-    if (*task).data[tBlend] == 16 {
-        if (*task).data[tFadeTimer] == 31 {
+    if crate::gl!(task.data[tBlend]) == 16 {
+        if crate::gl!(task.data[tFadeTimer]) == 31 {
             BeginNormalPaletteFade(PALETTES_ALL, -1, 0, 0x10, 0);
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         } else {
-            (*task).data[tFadeTimer] += 1;
+            crate::gl!(task.data[tFadeTimer] += 1);
         }
     } else {
-        (*task).data[tBlend] += 1;
-        let blnd: u16 = (*task).data[tBlend] as u16;
+        crate::gl!(task.data[tBlend] += 1);
+        let blnd: u16 = crate::gl!(task.data[tBlend]) as u16;
         SetGpuReg(REG_OFFSET_BLDALPHA, (16 - blnd) << 8 | blnd);
     }
     FALSE
 }
-pub(crate) unsafe fn WaitForLogoCirclesAnim(task: *mut Task) -> u8 {
+pub(crate) fn WaitForLogoCirclesAnim(task: &crate::global::Global<Task>) -> u8 {
     if IsLogoCirclesAnimFinished(task) == TRUE {
-        (*task).data[tState] += 1;
+        crate::gl!(task.data[tState] += 1);
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesMeet(taskId: u8) {
-    while sFrontierCirclesMeet_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesMeet(taskId: u8) {
+    while sFrontierCirclesMeet_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesMeet_CreateSprites(task: *mut Task) -> u8 {
-    (*task).data[tCircle1SpriteId] = CreateSlidingLogoCircleSprite(120, -51, 0, 0, 0, 2, 0) as i16;
-    (*task).data[tCircle2SpriteId] = CreateSlidingLogoCircleSprite(-7, 193, 0, 0, 2, -2, 1) as i16;
-    (*task).data[tCircle3SpriteId] =
-        CreateSlidingLogoCircleSprite(247, 193, 0, 0, -2, -2, 2) as i16;
-    (*task).data[tState] += 1;
+pub(crate) fn CirclesMeet_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    crate::gl!(
+        task.data[tCircle1SpriteId] = CreateSlidingLogoCircleSprite(120, -51, 0, 0, 0, 2, 0) as i16
+    );
+    crate::gl!(
+        task.data[tCircle2SpriteId] = CreateSlidingLogoCircleSprite(-7, 193, 0, 0, 2, -2, 1) as i16
+    );
+    crate::gl!(
+        task.data[tCircle3SpriteId] =
+            CreateSlidingLogoCircleSprite(247, 193, 0, 0, -2, -2, 2) as i16
+    );
+    crate::gl!(task.data[tState] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesMeet_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesMeet_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesMeet)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesCross(taskId: u8) {
-    while sFrontierCirclesCross_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesCross(taskId: u8) {
+    while sFrontierCirclesCross_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesCross_CreateSprites(task: *mut Task) -> u8 {
-    (*task).data[tCircle1SpriteId] = CreateSlidingLogoCircleSprite(120, 197, 0, 0, 0, -4, 0) as i16;
-    (*task).data[tCircle2SpriteId] = CreateSlidingLogoCircleSprite(241, 59, 0, 1, -4, 2, 1) as i16;
-    (*task).data[tCircle3SpriteId] = CreateSlidingLogoCircleSprite(-1, 59, 0, 1, 4, 2, 2) as i16;
-    (*task).data[tState] += 1;
+pub(crate) fn CirclesCross_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    crate::gl!(
+        task.data[tCircle1SpriteId] =
+            CreateSlidingLogoCircleSprite(120, 197, 0, 0, 0, -4, 0) as i16
+    );
+    crate::gl!(
+        task.data[tCircle2SpriteId] = CreateSlidingLogoCircleSprite(241, 59, 0, 1, -4, 2, 1) as i16
+    );
+    crate::gl!(
+        task.data[tCircle3SpriteId] = CreateSlidingLogoCircleSprite(-1, 59, 0, 1, 4, 2, 2) as i16
+    );
+    crate::gl!(task.data[tState] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesCross_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesCross_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesCross)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesAsymmetricSpiral(taskId: u8) {
-    while sFrontierCirclesAsymmetricSpiral_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesAsymmetricSpiral(taskId: u8) {
+    while sFrontierCirclesAsymmetricSpiral_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesAsymmetricSpiral_CreateSprites(task: *mut Task) -> u8 {
-    (*task).data[tCircle1SpriteId] =
-        CreateSpiralingLogoCircleSprite(120, 45, 12, 4, 128, 0, -4, 0) as i16;
-    (*task).data[tCircle2SpriteId] =
-        CreateSpiralingLogoCircleSprite(89, 97, 252, 4, 128, 0, -4, 1) as i16;
-    (*task).data[tCircle3SpriteId] =
-        CreateSpiralingLogoCircleSprite(151, 97, 132, 4, 128, 0, -4, 2) as i16;
-    (*task).data[tState] += 1;
+pub(crate) fn CirclesAsymmetricSpiral_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    crate::gl!(
+        task.data[tCircle1SpriteId] =
+            CreateSpiralingLogoCircleSprite(120, 45, 12, 4, 128, 0, -4, 0) as i16
+    );
+    crate::gl!(
+        task.data[tCircle2SpriteId] =
+            CreateSpiralingLogoCircleSprite(89, 97, 252, 4, 128, 0, -4, 1) as i16
+    );
+    crate::gl!(
+        task.data[tCircle3SpriteId] =
+            CreateSpiralingLogoCircleSprite(151, 97, 132, 4, 128, 0, -4, 2) as i16
+    );
+    crate::gl!(task.data[tState] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesAsymmetricSpiral_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesAsymmetricSpiral_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesAsymmetricSpiral)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesSymmetricSpiral(taskId: u8) {
-    while sFrontierCirclesSymmetricSpiral_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesSymmetricSpiral(taskId: u8) {
+    while sFrontierCirclesSymmetricSpiral_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesSymmetricSpiral_CreateSprites(task: *mut Task) -> u8 {
-    (*task).data[tCircle1SpriteId] =
-        CreateSpiralingLogoCircleSprite(120, 80, 284, 8, 131, 35, -3, 0) as i16;
-    (*task).data[tCircle2SpriteId] =
-        CreateSpiralingLogoCircleSprite(120, 80, 44, 8, 131, 35, -3, 1) as i16;
-    (*task).data[tCircle3SpriteId] =
-        CreateSpiralingLogoCircleSprite(121, 80, 164, 8, 131, 35, -3, 2) as i16;
-    (*task).data[tState] += 1;
+pub(crate) fn CirclesSymmetricSpiral_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    crate::gl!(
+        task.data[tCircle1SpriteId] =
+            CreateSpiralingLogoCircleSprite(120, 80, 284, 8, 131, 35, -3, 0) as i16
+    );
+    crate::gl!(
+        task.data[tCircle2SpriteId] =
+            CreateSpiralingLogoCircleSprite(120, 80, 44, 8, 131, 35, -3, 1) as i16
+    );
+    crate::gl!(
+        task.data[tCircle3SpriteId] =
+            CreateSpiralingLogoCircleSprite(121, 80, 164, 8, 131, 35, -3, 2) as i16
+    );
+    crate::gl!(task.data[tState] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesSymmetricSpiral_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesSymmetricSpiral_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesSymmetricSpiral)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesMeetInSeq(taskId: u8) {
-    while sFrontierCirclesMeetInSeq_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesMeetInSeq(taskId: u8) {
+    while sFrontierCirclesMeetInSeq_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesMeetInSeq_CreateSprites(task: *mut Task) -> u8 {
-    if (*task).data[tTimer] == 0 {
-        (*task).data[tCircle1SpriteId] =
-            CreateSlidingLogoCircleSprite(120, -51, 0, 0, 0, 4, 0) as i16;
-    } else if (*task).data[tTimer] == 16 {
-        (*task).data[tCircle2SpriteId] =
-            CreateSlidingLogoCircleSprite(-7, 193, 0, 0, 4, -4, 1) as i16;
-    } else if (*task).data[tTimer] == 32 {
-        (*task).data[tCircle3SpriteId] =
-            CreateSlidingLogoCircleSprite(247, 193, 0, 0, -4, -4, 2) as i16;
-        (*task).data[tState] += 1;
+pub(crate) fn CirclesMeetInSeq_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tTimer]) == 0 {
+        crate::gl!(
+            task.data[tCircle1SpriteId] =
+                CreateSlidingLogoCircleSprite(120, -51, 0, 0, 0, 4, 0) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 16 {
+        crate::gl!(
+            task.data[tCircle2SpriteId] =
+                CreateSlidingLogoCircleSprite(-7, 193, 0, 0, 4, -4, 1) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 32 {
+        crate::gl!(
+            task.data[tCircle3SpriteId] =
+                CreateSlidingLogoCircleSprite(247, 193, 0, 0, -4, -4, 2) as i16
+        );
+        crate::gl!(task.data[tState] += 1);
     }
-    (*task).data[tTimer] += 1;
+    crate::gl!(task.data[tTimer] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesMeetInSeq_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesMeetInSeq_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesMeetInSeq)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesCrossInSeq(taskId: u8) {
-    while sFrontierCirclesCrossInSeq_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesCrossInSeq(taskId: u8) {
+    while sFrontierCirclesCrossInSeq_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesCrossInSeq_CreateSprites(task: *mut Task) -> u8 {
-    if (*task).data[tTimer] == 0 {
-        (*task).data[tCircle1SpriteId] =
-            CreateSlidingLogoCircleSprite(120, 197, 0, 0, 0, -8, 0) as i16;
-    } else if (*task).data[tTimer] == 16 {
-        (*task).data[tCircle2SpriteId] =
-            CreateSlidingLogoCircleSprite(241, 78, 0, 0, -8, 1, 1) as i16;
-    } else if (*task).data[tTimer] == 32 {
-        (*task).data[tCircle3SpriteId] =
-            CreateSlidingLogoCircleSprite(-1, 78, 0, 0, 8, 1, 2) as i16;
-        (*task).data[tState] += 1;
+pub(crate) fn CirclesCrossInSeq_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tTimer]) == 0 {
+        crate::gl!(
+            task.data[tCircle1SpriteId] =
+                CreateSlidingLogoCircleSprite(120, 197, 0, 0, 0, -8, 0) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 16 {
+        crate::gl!(
+            task.data[tCircle2SpriteId] =
+                CreateSlidingLogoCircleSprite(241, 78, 0, 0, -8, 1, 1) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 32 {
+        crate::gl!(
+            task.data[tCircle3SpriteId] =
+                CreateSlidingLogoCircleSprite(-1, 78, 0, 0, 8, 1, 2) as i16
+        );
+        crate::gl!(task.data[tState] += 1);
     }
-    (*task).data[tTimer] += 1;
+    crate::gl!(task.data[tTimer] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesCrossInSeq_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesCrossInSeq_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(Task_FrontierCirclesCrossInSeq)));
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesAsymmetricSpiralInSeq(taskId: u8) {
-    while sFrontierCirclesAsymmetricSpiralInSeq_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesAsymmetricSpiralInSeq(taskId: u8) {
+    while sFrontierCirclesAsymmetricSpiralInSeq_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesAsymmetricSpiralInSeq_CreateSprites(task: *mut Task) -> u8 {
-    if (*task).data[tTimer] == 0 {
-        (*task).data[tCircle1SpriteId] =
-            CreateSpiralingLogoCircleSprite(120, 45, 12, 4, 128, 0, -4, 0) as i16;
-    } else if (*task).data[tTimer] == 16 {
-        (*task).data[tCircle2SpriteId] =
-            CreateSpiralingLogoCircleSprite(89, 97, 252, 4, 128, 0, -4, 1) as i16;
-    } else if (*task).data[tTimer] == 32 {
-        (*task).data[tCircle3SpriteId] =
-            CreateSpiralingLogoCircleSprite(151, 97, 132, 4, 128, 0, -4, 2) as i16;
-        (*task).data[tState] += 1;
+pub(crate) fn CirclesAsymmetricSpiralInSeq_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tTimer]) == 0 {
+        crate::gl!(
+            task.data[tCircle1SpriteId] =
+                CreateSpiralingLogoCircleSprite(120, 45, 12, 4, 128, 0, -4, 0) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 16 {
+        crate::gl!(
+            task.data[tCircle2SpriteId] =
+                CreateSpiralingLogoCircleSprite(89, 97, 252, 4, 128, 0, -4, 1) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 32 {
+        crate::gl!(
+            task.data[tCircle3SpriteId] =
+                CreateSpiralingLogoCircleSprite(151, 97, 132, 4, 128, 0, -4, 2) as i16
+        );
+        crate::gl!(task.data[tState] += 1);
     }
-    (*task).data[tTimer] += 1;
+    crate::gl!(task.data[tTimer] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesAsymmetricSpiralInSeq_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesAsymmetricSpiralInSeq_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(
             Task_FrontierCirclesAsymmetricSpiralInSeq,
@@ -602,29 +638,35 @@ pub(crate) unsafe fn CirclesAsymmetricSpiralInSeq_End(task: *mut Task) -> u8 {
     }
     FALSE
 }
-pub unsafe fn Task_FrontierCirclesSymmetricSpiralInSeq(taskId: u8) {
-    while sFrontierCirclesSymmetricSpiralInSeq_Funcs[task_get(taskId, tState)].unwrap_unchecked()(
-        &raw mut (*gTasks.as_ptr())[taskId],
-    ) != 0
+pub fn Task_FrontierCirclesSymmetricSpiralInSeq(taskId: u8) {
+    while sFrontierCirclesSymmetricSpiralInSeq_Funcs[task_get(taskId, tState)]
+        .unwrap_or_else(|| crate::c::missing())(crate::gl!(&gTasks[taskId]))
+        != 0
     {}
 }
-pub(crate) unsafe fn CirclesSymmetricSpiralInSeq_CreateSprites(task: *mut Task) -> u8 {
-    if (*task).data[tTimer] == 0 {
-        (*task).data[tCircle1SpriteId] =
-            CreateSpiralingLogoCircleSprite(120, 80, 284, 8, 131, 35, -3, 0) as i16;
-    } else if (*task).data[tTimer] == 16 {
-        (*task).data[tCircle2SpriteId] =
-            CreateSpiralingLogoCircleSprite(120, 80, 44, 8, 131, 35, -3, 1) as i16;
-    } else if (*task).data[tTimer] == 32 {
-        (*task).data[tCircle3SpriteId] =
-            CreateSpiralingLogoCircleSprite(121, 80, 164, 8, 131, 35, -3, 2) as i16;
-        (*task).data[tState] += 1;
+pub(crate) fn CirclesSymmetricSpiralInSeq_CreateSprites(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(task.data[tTimer]) == 0 {
+        crate::gl!(
+            task.data[tCircle1SpriteId] =
+                CreateSpiralingLogoCircleSprite(120, 80, 284, 8, 131, 35, -3, 0) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 16 {
+        crate::gl!(
+            task.data[tCircle2SpriteId] =
+                CreateSpiralingLogoCircleSprite(120, 80, 44, 8, 131, 35, -3, 1) as i16
+        );
+    } else if crate::gl!(task.data[tTimer]) == 32 {
+        crate::gl!(
+            task.data[tCircle3SpriteId] =
+                CreateSpiralingLogoCircleSprite(121, 80, 164, 8, 131, 35, -3, 2) as i16
+        );
+        crate::gl!(task.data[tState] += 1);
     }
-    (*task).data[tTimer] += 1;
+    crate::gl!(task.data[tTimer] += 1);
     FALSE
 }
-pub(crate) unsafe fn CirclesSymmetricSpiralInSeq_End(task: *mut Task) -> u8 {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn CirclesSymmetricSpiralInSeq_End(task: &crate::global::Global<Task>) -> u8 {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyLogoCirclesGfx(task);
         DestroyTask(FindTaskIdByFunc(Some(
             Task_FrontierCirclesSymmetricSpiralInSeq,

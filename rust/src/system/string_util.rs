@@ -96,8 +96,8 @@ static EXT_CTRL_CODE_LENGTHS: [u8; 25] = [
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static mut gStringVar1: crate::c::Aligned<crate::c::CArray<u8, 0x100>> =
-    crate::c::Aligned(crate::c::CArray([0; 0x100]));
+pub static gStringVar1: crate::global::Global<crate::c::Aligned<crate::c::CArray<u8, 0x100>>> =
+    crate::global::Global::new(crate::c::Aligned(crate::c::CArray([0; 0x100])));
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -111,150 +111,190 @@ pub static gStringVar3: crate::global::Global<crate::c::Aligned<crate::c::CArray
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static mut gStringVar4: crate::c::Aligned<crate::c::CArray<u8, 0x3e8>> =
-    crate::c::Aligned(crate::c::CArray([0; 0x3e8]));
+pub static gStringVar4: crate::global::Global<crate::c::Aligned<crate::c::CArray<u8, 0x3e8>>> =
+    crate::global::Global::new(crate::c::Aligned(crate::c::CArray([0; 0x3e8])));
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static UNKNOWN_STRING_VAR: crate::global::Global<[u8; 16]> = crate::global::Global::new([0; 16]);
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopy_Nickname(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringCopy_Nickname<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
     while i < POKEMON_NAME_LENGTH {
-        let c = unsafe { src.add(i).read() };
-        unsafe { dest.add(i).write(c) };
+        let c = { src.at(i).get() };
+        {
+            *dest.at(i) = c
+        };
         if c == EOS {
-            return unsafe { dest.add(i) };
+            return dest.at(i);
         }
         i += 1;
     }
 
-    unsafe { dest.add(i).write(EOS) };
-    unsafe { dest.add(i) }
+    {
+        *dest.at(i) = EOS
+    };
+    dest.at(i)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringGet_Nickname(string: *mut u8) -> *mut u8 {
+pub fn StringGet_Nickname<'a>(string: crate::global::Loan<'a, u8>) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
     while i < POKEMON_NAME_LENGTH {
-        if unsafe { string.add(i).read() } == EOS {
-            return unsafe { string.add(i) };
+        if { *string.at(i) } == EOS {
+            return string.at(i);
         }
         i += 1;
     }
 
-    unsafe { string.add(i).write(EOS) };
-    unsafe { string.add(i) }
+    {
+        *string.at(i) = EOS
+    };
+    string.at(i)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopy_PlayerName(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringCopy_PlayerName<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
     while i < PLAYER_NAME_LENGTH {
-        let c = unsafe { src.add(i).read() };
-        unsafe { dest.add(i).write(c) };
+        let c = { src.at(i).get() };
+        {
+            *dest.at(i) = c
+        };
         if c == EOS {
-            return unsafe { dest.add(i) };
+            return dest.at(i);
         }
         i += 1;
     }
 
-    unsafe { dest.add(i).write(EOS) };
-    unsafe { dest.add(i) }
+    {
+        *dest.at(i) = EOS
+    };
+    dest.at(i)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopy(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringCopy<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
     loop {
-        let c = unsafe { src.read() };
+        let c = { src.get() };
         if c == EOS {
             break;
         }
-        unsafe { dest.write(c) };
-        dest = unsafe { dest.add(1) };
-        src = unsafe { src.add(1) };
+        {
+            *dest = c
+        };
+        dest = dest.at(1);
+        src = src.at(1);
     }
-    unsafe { dest.write(EOS) };
+    {
+        *dest = EOS
+    };
     dest
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringAppend(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringAppend<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
-    while unsafe { dest.read() } != EOS {
-        dest = unsafe { dest.add(1) };
+    while { *dest } != EOS {
+        dest = dest.at(1);
     }
-    unsafe { StringCopy(dest, src) }
+    StringCopy(dest, src)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopyN(dest: *mut u8, src: *const u8, n: u8) -> *mut u8 {
+pub fn StringCopyN<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+    n: u8,
+) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
     while i < n as usize {
-        unsafe { dest.add(i).write(src.add(i).read()) };
+        {
+            *dest.at(i) = src.at(i).get()
+        };
         i += 1;
     }
-    unsafe { dest.add(n as usize) }
+    dest.at(n as usize)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringAppendN(dest: *mut u8, src: *const u8, n: u8) -> *mut u8 {
+pub fn StringAppendN<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+    n: u8,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
-    while unsafe { dest.read() } != EOS {
-        dest = unsafe { dest.add(1) };
+    while { *dest } != EOS {
+        dest = dest.at(1);
     }
-    unsafe { StringCopyN(dest, src, n) }
+    StringCopyN(dest, src, n)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringLength(string: *const u8) -> u16 {
+pub fn StringLength(string: crate::global::View<'_, u8>) -> u16 {
     let mut length = 0u16;
-    while unsafe { string.add(length as usize).read() } != EOS {
+    while { string.at(length as usize).get() } != EOS {
         length += 1;
     }
     length
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCompare(str1: *const u8, str2: *const u8) -> i32 {
+pub fn StringCompare(str1: crate::global::View<'_, u8>, str2: crate::global::View<'_, u8>) -> i32 {
     let mut str1 = str1;
     let mut str2 = str2;
-    while unsafe { str1.read() } == unsafe { str2.read() } {
-        if unsafe { str1.read() } == EOS {
+    while { str1.get() } == { str2.get() } {
+        if { str1.get() } == EOS {
             return 0;
         }
-        str1 = unsafe { str1.add(1) };
-        str2 = unsafe { str2.add(1) };
+        str1 = str1.at(1);
+        str2 = str2.at(1);
     }
-    i32::from(unsafe { str1.read() }) - i32::from(unsafe { str2.read() })
+    i32::from(str1.get()) - i32::from(str2.get())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCompareN(str1: *const u8, str2: *const u8, n: u32) -> i32 {
+pub fn StringCompareN(
+    str1: crate::global::View<'_, u8>,
+    str2: crate::global::View<'_, u8>,
+    n: u32,
+) -> i32 {
     let mut str1 = str1;
     let mut str2 = str2;
     let mut n = n;
-    while unsafe { str1.read() } == unsafe { str2.read() } {
-        if unsafe { str1.read() } == EOS {
+    while { str1.get() } == { str2.get() } {
+        if { str1.get() } == EOS {
             return 0;
         }
-        str1 = unsafe { str1.add(1) };
-        str2 = unsafe { str2.add(1) };
+        str1 = str1.at(1);
+        str2 = str2.at(1);
         n = n.wrapping_sub(1);
         if n == 0 {
             return 0;
         }
     }
-    i32::from(unsafe { str1.read() }) - i32::from(unsafe { str2.read() })
+    i32::from(str1.get()) - i32::from(str2.get())
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsStringLengthAtLeast(string: *const u8, n: i32) -> u8 {
+pub fn IsStringLengthAtLeast(string: crate::global::View<'_, u8>, n: i32) -> u8 {
     let mut i = 0i32;
     while i < n {
-        let c = unsafe { string.offset(i as isize).read() };
+        let c = { string.offset(i as isize).get() };
         if c != 0 && c != EOS {
             return 1;
         }
@@ -268,14 +308,14 @@ pub unsafe fn IsStringLengthAtLeast(string: *const u8, n: i32) -> u8 {
 /// `radix_powers` walks from the largest place value down to one, and the
 /// three-state machine decides whether a leading zero is skipped, padded with
 /// a spacer, or written out.
-unsafe fn convert_to_string(
-    dest: *mut u8,
+fn convert_to_string<'a>(
+    dest: crate::global::Loan<'a, u8>,
     mut value: u32,
     mode: c_int,
     largest_power: u32,
     radix: u32,
     max_digit: u32,
-) -> *mut u8 {
+) -> crate::global::Loan<'a, u8> {
     const WAITING_FOR_NONZERO_DIGIT: u8 = 0;
     const WRITING_DIGITS: u8 = 1;
     const WRITING_SPACES: u8 = 2;
@@ -300,18 +340,24 @@ unsafe fn convert_to_string(
             } else {
                 CHAR_QUESTION_MARK
             };
-            unsafe { dest.write(c) };
-            dest = unsafe { dest.add(1) };
+            {
+                *dest = c
+            };
+            dest = dest.at(1);
         } else if state == WRITING_SPACES {
-            unsafe { dest.write(CHAR_SPACER) };
-            dest = unsafe { dest.add(1) };
+            {
+                *dest = CHAR_SPACER
+            };
+            dest = dest.at(1);
         }
 
         value = remainder;
         power /= radix;
     }
 
-    unsafe { dest.write(EOS) };
+    {
+        *dest = EOS
+    };
     dest
 }
 
@@ -323,54 +369,71 @@ fn largest_power_of_ten(n: u8) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertIntToDecimalStringN(dest: *mut u8, value: i32, mode: c_int, n: u8) -> *mut u8 {
-    unsafe { convert_to_string(dest, value as u32, mode, largest_power_of_ten(n), 10, 9) }
+pub fn ConvertIntToDecimalStringN<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    value: i32,
+    mode: c_int,
+    n: u8,
+) -> crate::global::Loan<'a, u8> {
+    convert_to_string(dest, value as u32, mode, largest_power_of_ten(n), 10, 9)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertUIntToDecimalStringN(
-    dest: *mut u8,
+pub fn ConvertUIntToDecimalStringN<'a>(
+    dest: crate::global::Loan<'a, u8>,
     value: u32,
     mode: c_int,
     n: u8,
-) -> *mut u8 {
-    unsafe { convert_to_string(dest, value, mode, largest_power_of_ten(n), 10, 9) }
+) -> crate::global::Loan<'a, u8> {
+    convert_to_string(dest, value, mode, largest_power_of_ten(n), 10, 9)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertIntToHexStringN(dest: *mut u8, value: i32, mode: c_int, n: u8) -> *mut u8 {
+pub fn ConvertIntToHexStringN<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    value: i32,
+    mode: c_int,
+    n: u8,
+) -> crate::global::Loan<'a, u8> {
     let mut largest = 1u32;
     let mut i = 1u8;
     while i < n {
         largest = largest.wrapping_mul(16);
         i += 1;
     }
-    unsafe { convert_to_string(dest, value as u32, mode, largest, 16, 0xf) }
+    convert_to_string(dest, value as u32, mode, largest, 16, 0xf)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringExpandPlaceholders(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringExpandPlaceholders<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
 
     loop {
-        let c = unsafe { src.read() };
-        src = unsafe { src.add(1) };
+        let c = { src.get() };
+        src = src.at(1);
 
         match c {
             PLACEHOLDER_BEGIN => {
-                let placeholder_id = unsafe { src.read() };
-                src = unsafe { src.add(1) };
-                let expanded = unsafe { GetExpandedPlaceholder(u32::from(placeholder_id)) };
-                dest = unsafe { StringExpandPlaceholders(dest, expanded) };
+                let placeholder_id = { src.get() };
+                src = src.at(1);
+                let expanded = { GetExpandedPlaceholder(u32::from(placeholder_id)) };
+                dest = StringExpandPlaceholders(dest, expanded);
             }
             EXT_CTRL_CODE_BEGIN => {
-                unsafe { dest.write(c) };
-                dest = unsafe { dest.add(1) };
-                let code = unsafe { src.read() };
-                src = unsafe { src.add(1) };
-                unsafe { dest.write(code) };
-                dest = unsafe { dest.add(1) };
+                {
+                    *dest = c
+                };
+                dest = dest.at(1);
+                let code = { src.get() };
+                src = src.at(1);
+                {
+                    *dest = code
+                };
+                dest = dest.at(1);
 
                 // The original relies on fallthrough: a colour triple copies
                 // three more bytes, a BGM id two, and everything unlisted one.
@@ -388,29 +451,38 @@ pub unsafe fn StringExpandPlaceholders(dest: *mut u8, src: *const u8) -> *mut u8
                 };
                 let mut i = 0;
                 while i < extra {
-                    unsafe { dest.write(src.read()) };
-                    dest = unsafe { dest.add(1) };
-                    src = unsafe { src.add(1) };
+                    {
+                        *dest = src.get()
+                    };
+                    dest = dest.at(1);
+                    src = src.at(1);
                     i += 1;
                 }
             }
             EOS => {
-                unsafe { dest.write(EOS) };
+                {
+                    *dest = EOS
+                };
                 return dest;
             }
             // CHAR_PROMPT_SCROLL, CHAR_PROMPT_CLEAR and CHAR_NEWLINE are
             // listed as their own cases in the original switch but do exactly
             // what the default does: copy the byte through.
             _ => {
-                unsafe { dest.write(c) };
-                dest = unsafe { dest.add(1) };
+                {
+                    *dest = c
+                };
+                dest = dest.at(1);
             }
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringBraille(dest: *mut u8, src: *const u8) -> *mut u8 {
+pub fn StringBraille(
+    dest: crate::global::Link<u8>,
+    src: crate::global::Rom<u8>,
+) -> crate::global::Link<u8> {
     let set_braille_font = [EXT_CTRL_CODE_BEGIN, EXT_CTRL_CODE_FONT, FONT_BRAILLE, EOS];
     let goto_line2 = [
         CHAR_NEWLINE,
@@ -420,125 +492,148 @@ pub unsafe fn StringBraille(dest: *mut u8, src: *const u8) -> *mut u8 {
         EOS,
     ];
 
-    let mut dest = unsafe { StringCopy(dest, set_braille_font.as_ptr()) };
+    let mut dest = {
+        StringCopy(dest, {
+            /* SAFETY: a local, which `StringCopy` doesn't keep. */
+            unsafe { crate::global::Rom::new(set_braille_font.as_ptr()) }
+        })
+    };
     let mut src = src;
 
     loop {
-        let c = unsafe { src.read() };
-        src = unsafe { src.add(1) };
+        let c = { src.get() };
+        src = src.at(1);
 
         match c {
             EOS => {
-                unsafe { dest.write(c) };
+                {
+                    *dest = c
+                };
                 return dest;
             }
             CHAR_NEWLINE => {
-                dest = unsafe { StringCopy(dest, goto_line2.as_ptr()) };
+                dest = {
+                    StringCopy(dest, {
+                        /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                        unsafe { crate::global::Rom::new(goto_line2.as_ptr()) }
+                    })
+                };
             }
             _ => {
                 // Each braille glyph is drawn as a dot pattern followed by
                 // its outline, which sits NUM_BRAILLE_CHARS later.
-                unsafe { dest.write(c) };
-                dest = unsafe { dest.add(1) };
-                unsafe { dest.write(c.wrapping_add(NUM_BRAILLE_CHARS)) };
-                dest = unsafe { dest.add(1) };
+                {
+                    *dest = c
+                };
+                dest = dest.at(1);
+                {
+                    *dest = c.wrapping_add(NUM_BRAILLE_CHARS)
+                };
+                dest = dest.at(1);
             }
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetExpandedPlaceholder(id: u32) -> *const u8 {
-    let save = unsafe {
-        *(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-            .cast::<*mut u8>()
-            .cast_mut()
-    };
-    let gender = unsafe { save.add(SAVE2_PLAYER_GENDER).read() };
+pub fn GetExpandedPlaceholder(id: u32) -> crate::global::Rom<u8> {
+    let save = crate::global::Loan::to(crate::save_blocks::save2()).cast::<u8>();
+    let gender = save.add(SAVE2_PLAYER_GENDER).read();
 
     match id {
-        0 => (crate::gl!(&raw UNKNOWN_STRING_VAR).cast_const()).cast::<u8>(),
-        1 => unsafe { save.add(SAVE2_PLAYER_NAME) },
-        2 => (&raw const gStringVar1).cast::<u8>(),
-        3 => (crate::gl!(&raw gStringVar2).cast_const()).cast::<u8>(),
-        4 => (crate::gl!(&raw gStringVar3).cast_const()).cast::<u8>(),
+        0 => crate::global::View::of_cell(crate::gl!(&UNKNOWN_STRING_VAR)).cast(),
+        1 => save.add(SAVE2_PLAYER_NAME).rom(),
+        2 => crate::global::View::of_cell(crate::gl!(&gStringVar1)).cast(),
+        3 => crate::global::View::of_cell(crate::gl!(&gStringVar2)).cast(),
+        4 => crate::global::View::of_cell(crate::gl!(&gStringVar3)).cast(),
         5 => {
             if gender == MALE {
-                &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Kun)
-                    .cast::<u8>())
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_ExpandedPlaceholder_Kun,
+                ))
             } else {
-                &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Chan)
-                    .cast::<u8>())
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_ExpandedPlaceholder_Chan,
+                ))
             }
         }
         // The rival is the opposite gender to the player.
         6 => {
             if gender == MALE {
-                &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_May)
-                    .cast::<u8>())
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_ExpandedPlaceholder_May,
+                ))
             } else {
-                &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Brendan)
-                    .cast::<u8>())
+                crate::global::Rom::of(crate::c::view::<u8, _>(
+                    &crate::data::strings::gText_ExpandedPlaceholder_Brendan,
+                ))
             }
         }
-        7 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Emerald)
-                .cast::<u8>())
-        }
-        8 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Aqua)
-                .cast::<u8>())
-        }
-        9 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Magma)
-                .cast::<u8>())
-        }
-        10 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Archie)
-                .cast::<u8>())
-        }
-        11 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Maxie)
-                .cast::<u8>())
-        }
-        12 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Kyogre)
-                .cast::<u8>())
-        }
-        13 => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Groudon)
-                .cast::<u8>())
-        }
-        _ => {
-            &raw const (*(&raw const crate::data::strings::gText_ExpandedPlaceholder_Empty)
-                .cast::<u8>())
-        }
+        7 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Emerald,
+        )),
+        8 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Aqua,
+        )),
+        9 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Magma,
+        )),
+        10 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Archie,
+        )),
+        11 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Maxie,
+        )),
+        12 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Kyogre,
+        )),
+        13 => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Groudon,
+        )),
+        _ => crate::global::Rom::of(crate::c::view::<u8, _>(
+            &crate::data::strings::gText_ExpandedPlaceholder_Empty,
+        )),
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringFill(dest: *mut u8, c: u8, n: u16) -> *mut u8 {
+pub fn StringFill<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    c: u8,
+    n: u16,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut i = 0u16;
     while i < n {
-        unsafe { dest.write(c) };
-        dest = unsafe { dest.add(1) };
+        {
+            *dest = c
+        };
+        dest = dest.at(1);
         i += 1;
     }
-    unsafe { dest.write(EOS) };
+    {
+        *dest = EOS
+    };
     dest
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopyPadded(dest: *mut u8, src: *const u8, c: u8, n: u16) -> *mut u8 {
+pub fn StringCopyPadded<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::View<'a, u8>,
+    c: u8,
+    n: u16,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
     let mut n = n;
 
-    while unsafe { src.read() } != EOS {
-        unsafe { dest.write(src.read()) };
-        dest = unsafe { dest.add(1) };
-        src = unsafe { src.add(1) };
+    while { src.get() } != EOS {
+        {
+            *dest = src.get()
+        };
+        dest = dest.at(1);
+        src = src.at(1);
         if n != 0 {
             n -= 1;
         }
@@ -548,56 +643,73 @@ pub unsafe fn StringCopyPadded(dest: *mut u8, src: *const u8, c: u8, n: u16) -> 
     // wraparound, so a zero remainder writes no padding at all.
     n = n.wrapping_sub(1);
     while n != u16::MAX {
-        unsafe { dest.write(c) };
-        dest = unsafe { dest.add(1) };
+        {
+            *dest = c
+        };
+        dest = dest.at(1);
         n = n.wrapping_sub(1);
     }
 
-    unsafe { dest.write(EOS) };
+    {
+        *dest = EOS
+    };
     dest
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringFillWithTerminator(dest: *mut u8, n: u16) -> *mut u8 {
-    unsafe { StringFill(dest, EOS, n) }
+pub fn StringFillWithTerminator<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    n: u16,
+) -> crate::global::Loan<'a, u8> {
+    StringFill(dest, EOS, n)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCopyN_Multibyte(dest: *mut u8, src: *mut u8, n: u32) -> *mut u8 {
+pub fn StringCopyN_Multibyte<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    src: crate::global::Loan<'a, u8>,
+    n: u32,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
 
     let mut i = n.wrapping_sub(1);
     while i != u32::MAX {
-        if unsafe { src.read() } == EOS {
+        if { *src } == EOS {
             break;
         }
-        let c = unsafe { src.read() };
-        unsafe { dest.write(c) };
-        dest = unsafe { dest.add(1) };
-        src = unsafe { src.add(1) };
+        let c = { *src };
+        {
+            *dest = c
+        };
+        dest = dest.at(1);
+        src = src.at(1);
         if c == CHAR_EXTRA_SYMBOL {
-            unsafe { dest.write(src.read()) };
-            dest = unsafe { dest.add(1) };
-            src = unsafe { src.add(1) };
+            {
+                *dest = *src
+            };
+            dest = dest.at(1);
+            src = src.at(1);
         }
         i = i.wrapping_sub(1);
     }
 
-    unsafe { dest.write(EOS) };
+    {
+        *dest = EOS
+    };
     dest
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringLength_Multibyte(string: *const u8) -> u32 {
+pub fn StringLength_Multibyte(string: crate::global::View<'_, u8>) -> u32 {
     let mut string = string;
     let mut length = 0u32;
 
-    while unsafe { string.read() } != EOS {
-        if unsafe { string.read() } == CHAR_EXTRA_SYMBOL {
-            string = unsafe { string.add(1) };
+    while { string.get() } != EOS {
+        if { string.get() } == CHAR_EXTRA_SYMBOL {
+            string = string.at(1);
         }
-        string = unsafe { string.add(1) };
+        string = string.at(1);
         length += 1;
     }
 
@@ -605,10 +717,16 @@ pub unsafe fn StringLength_Multibyte(string: *const u8) -> u32 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn WriteColorChangeControlCode(dest: *mut u8, color_type: u32, color: u8) -> *mut u8 {
+pub fn WriteColorChangeControlCode<'a>(
+    dest: crate::global::Loan<'a, u8>,
+    color_type: u32,
+    color: u8,
+) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
-    unsafe { dest.write(EXT_CTRL_CODE_BEGIN) };
-    dest = unsafe { dest.add(1) };
+    {
+        *dest = EXT_CTRL_CODE_BEGIN
+    };
+    dest = dest.at(1);
 
     let code = match color_type {
         0 => Some(EXT_CTRL_CODE_COLOR),
@@ -617,46 +735,52 @@ pub unsafe fn WriteColorChangeControlCode(dest: *mut u8, color_type: u32, color:
         _ => None,
     };
     if let Some(code) = code {
-        unsafe { dest.write(code) };
-        dest = unsafe { dest.add(1) };
+        {
+            *dest = code
+        };
+        dest = dest.at(1);
     }
 
-    unsafe { dest.write(color) };
-    dest = unsafe { dest.add(1) };
-    unsafe { dest.write(EOS) };
+    {
+        *dest = color
+    };
+    dest = dest.at(1);
+    {
+        *dest = EOS
+    };
     dest
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsStringJapanese(string: *mut u8) -> u32 {
+pub fn IsStringJapanese(string: crate::global::Loan<'_, u8>) -> u32 {
     let mut string = string;
-    while unsafe { string.read() } != EOS {
-        let c = unsafe { string.read() };
+    while { *string } != EOS {
+        let c = { *string };
         if c <= JAPANESE_CHAR_END && c != CHAR_SPACE {
             return 1;
         }
-        string = unsafe { string.add(1) };
+        string = string.at(1);
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsStringNJapanese(string: *mut u8, n: i32) -> u32 {
+pub fn IsStringNJapanese(string: crate::global::Loan<'_, u8>, n: i32) -> u32 {
     let mut string = string;
     let mut i = 0i32;
-    while unsafe { string.read() } != EOS && i < n {
-        let c = unsafe { string.read() };
+    while { *string } != EOS && i < n {
+        let c = { *string };
         if c <= JAPANESE_CHAR_END && c != CHAR_SPACE {
             return 1;
         }
-        string = unsafe { string.add(1) };
+        string = string.at(1);
         i += 1;
     }
     0
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetExtCtrlCodeLength(code: u8) -> u8 {
+pub fn GetExtCtrlCodeLength(code: u8) -> u8 {
     if (code as usize) < EXT_CTRL_CODE_LENGTHS.len() {
         EXT_CTRL_CODE_LENGTHS[code as usize]
     } else {
@@ -664,27 +788,30 @@ pub unsafe fn GetExtCtrlCodeLength(code: u8) -> u8 {
     }
 }
 
-unsafe fn skip_ext_ctrl_code(string: *const u8) -> *const u8 {
+fn skip_ext_ctrl_code(string: crate::global::Rom<u8>) -> crate::global::Rom<u8> {
     let mut string = string;
-    while unsafe { string.read() } == EXT_CTRL_CODE_BEGIN {
-        string = unsafe { string.add(1) };
-        string = unsafe { string.add(GetExtCtrlCodeLength(string.read()) as usize) };
+    while { string.get() } == EXT_CTRL_CODE_BEGIN {
+        string = string.at(1);
+        string = string.at(GetExtCtrlCodeLength(string.get()) as usize);
     }
     string
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StringCompareWithoutExtCtrlCodes(str1: *const u8, str2: *const u8) -> i32 {
+pub fn StringCompareWithoutExtCtrlCodes(
+    str1: crate::global::Rom<u8>,
+    str2: crate::global::Rom<u8>,
+) -> i32 {
     let mut str1 = str1;
     let mut str2 = str2;
     let mut result = 0i32;
 
     loop {
-        str1 = unsafe { skip_ext_ctrl_code(str1) };
-        str2 = unsafe { skip_ext_ctrl_code(str2) };
+        str1 = skip_ext_ctrl_code(str1);
+        str2 = skip_ext_ctrl_code(str2);
 
-        let c1 = unsafe { str1.read() };
-        let c2 = unsafe { str2.read() };
+        let c1 = { str1.get() };
+        let c2 = { str2.get() };
 
         if c1 > c2 {
             break;
@@ -696,60 +823,74 @@ pub unsafe fn StringCompareWithoutExtCtrlCodes(str1: *const u8, str2: *const u8)
             return result;
         }
 
-        str1 = unsafe { str1.add(1) };
-        str2 = unsafe { str2.add(1) };
+        str1 = str1.at(1);
+        str2 = str2.at(1);
     }
 
-    if unsafe { str1.read() } == EOS { -1 } else { 1 }
+    if { str1.get() } == EOS { -1 } else { 1 }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertInternationalString(string: *mut u8, language: u8) {
+pub fn ConvertInternationalString(mut string: crate::global::Loan<'_, u8>, language: u8) {
     if language != LANGUAGE_JAPANESE {
         return;
     }
 
-    unsafe { StripExtCtrlCodes(string) };
-    let mut i = unsafe { StringLength(string) } as u8;
-    unsafe { string.add(i as usize).write(EXT_CTRL_CODE_BEGIN) };
+    {
+        StripExtCtrlCodes(string)
+    };
+    let mut i = { StringLength(string.rom()) } as u8;
+    {
+        *string.at(i as usize) = EXT_CTRL_CODE_BEGIN
+    };
     i = i.wrapping_add(1);
-    unsafe { string.add(i as usize).write(EXT_CTRL_CODE_ENG) };
+    {
+        *string.at(i as usize) = EXT_CTRL_CODE_ENG
+    };
     i = i.wrapping_add(1);
-    unsafe { string.add(i as usize).write(EOS) };
+    {
+        *string.at(i as usize) = EOS
+    };
 
     // Shift everything two bytes along to make room for the language marker.
     i = i.wrapping_sub(1);
     while i != u8::MAX {
-        unsafe {
-            string
-                .add(i as usize + 2)
-                .write(string.add(i as usize).read())
+        {
+            *string.at(i as usize + 2) = *string.at(i as usize)
         };
         i = i.wrapping_sub(1);
     }
 
-    unsafe { string.write(EXT_CTRL_CODE_BEGIN) };
-    unsafe { string.add(1).write(EXT_CTRL_CODE_JPN) };
+    {
+        *string = EXT_CTRL_CODE_BEGIN
+    };
+    {
+        *string.at(1) = EXT_CTRL_CODE_JPN
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn StripExtCtrlCodes(string: *mut u8) {
+pub fn StripExtCtrlCodes(string: crate::global::Loan<'_, u8>) {
     let mut src_index = 0usize;
     let mut dest_index = 0usize;
 
-    while unsafe { string.add(src_index).read() } != EOS {
-        if unsafe { string.add(src_index).read() } == EXT_CTRL_CODE_BEGIN {
+    while { *string.at(src_index) } != EOS {
+        if { *string.at(src_index) } == EXT_CTRL_CODE_BEGIN {
             src_index += 1;
-            src_index += unsafe { GetExtCtrlCodeLength(string.add(src_index).read()) } as usize;
+            src_index += { GetExtCtrlCodeLength(*string.at(src_index)) } as usize;
         } else {
-            let c = unsafe { string.add(src_index).read() };
-            unsafe { string.add(dest_index).write(c) };
+            let c = { *string.at(src_index) };
+            {
+                *string.at(dest_index) = c
+            };
             dest_index += 1;
             src_index += 1;
         }
     }
 
-    unsafe { string.add(dest_index).write(EOS) };
+    {
+        *string.at(dest_index) = EOS
+    };
 }
 
 #[cfg(test)]
@@ -782,41 +923,50 @@ mod tests {
     #[test]
     fn control_code_lengths_match_the_designated_initialisers() {
         assert_eq!(EXT_CTRL_CODE_LENGTHS.len(), 25);
-        assert_eq!(unsafe { GetExtCtrlCodeLength(0) }, 1);
-        assert_eq!(unsafe { GetExtCtrlCodeLength(EXT_CTRL_CODE_COLOR) }, 2);
+        assert_eq!({ GetExtCtrlCodeLength(0) }, 1);
+        assert_eq!({ GetExtCtrlCodeLength(EXT_CTRL_CODE_COLOR) }, 2);
         assert_eq!(
-            unsafe { GetExtCtrlCodeLength(EXT_CTRL_CODE_COLOR_HIGHLIGHT_SHADOW) },
+            { GetExtCtrlCodeLength(EXT_CTRL_CODE_COLOR_HIGHLIGHT_SHADOW) },
             4
         );
-        assert_eq!(unsafe { GetExtCtrlCodeLength(EXT_CTRL_CODE_PLAY_BGM) }, 3);
-        assert_eq!(
-            unsafe { GetExtCtrlCodeLength(EXT_CTRL_CODE_RESUME_MUSIC) },
-            1
-        );
+        assert_eq!({ GetExtCtrlCodeLength(EXT_CTRL_CODE_PLAY_BGM) }, 3);
+        assert_eq!({ GetExtCtrlCodeLength(EXT_CTRL_CODE_RESUME_MUSIC) }, 1);
         // Anything past the table is zero length.
-        assert_eq!(unsafe { GetExtCtrlCodeLength(25) }, 0);
-        assert_eq!(unsafe { GetExtCtrlCodeLength(0xff) }, 0);
+        assert_eq!({ GetExtCtrlCodeLength(25) }, 0);
+        assert_eq!({ GetExtCtrlCodeLength(0xff) }, 0);
     }
 
     #[test]
     fn decimal_conversion_matches_each_alignment_mode() {
         let mut buffer = [0u8; 16];
 
-        let end = unsafe { ConvertIntToDecimalStringN(buffer.as_mut_ptr(), 42, 0, 4) };
+        let end = unsafe {
+            ConvertIntToDecimalStringN(crate::global::Link::new(buffer.as_mut_ptr()), 42, 0, 4)
+        };
         assert_eq!(&buffer[..2], &[DIGITS[4], DIGITS[2]]);
         assert_eq!(buffer[2], EOS);
-        assert_eq!(unsafe { end.offset_from(buffer.as_mut_ptr()) }, 2);
+        assert_eq!(unsafe { end.ptr().offset_from(buffer.as_mut_ptr()) }, 2);
 
-        let _ = unsafe {
-            ConvertIntToDecimalStringN(buffer.as_mut_ptr(), 42, STR_CONV_MODE_RIGHT_ALIGN, 4)
+        let _ = {
+            ConvertIntToDecimalStringN(
+                crate::global::Loan::items(&mut buffer),
+                42,
+                STR_CONV_MODE_RIGHT_ALIGN,
+                4,
+            )
         };
         assert_eq!(
             &buffer[..5],
             &[CHAR_SPACER, CHAR_SPACER, DIGITS[4], DIGITS[2], EOS]
         );
 
-        let _ = unsafe {
-            ConvertIntToDecimalStringN(buffer.as_mut_ptr(), 42, STR_CONV_MODE_LEADING_ZEROS, 4)
+        let _ = {
+            ConvertIntToDecimalStringN(
+                crate::global::Loan::items(&mut buffer),
+                42,
+                STR_CONV_MODE_LEADING_ZEROS,
+                4,
+            )
         };
         assert_eq!(
             &buffer[..5],
@@ -827,14 +977,14 @@ mod tests {
     #[test]
     fn zero_always_prints_a_single_digit() {
         let mut buffer = [0u8; 16];
-        let _ = unsafe { ConvertIntToDecimalStringN(buffer.as_mut_ptr(), 0, 0, 6) };
+        let _ = { ConvertIntToDecimalStringN(crate::global::Loan::items(&mut buffer), 0, 0, 6) };
         assert_eq!(&buffer[..2], &[DIGITS[0], EOS]);
     }
 
     #[test]
     fn hex_conversion_uses_the_letter_digits() {
         let mut buffer = [0u8; 16];
-        let _ = unsafe { ConvertIntToHexStringN(buffer.as_mut_ptr(), 0xbeef, 0, 4) };
+        let _ = { ConvertIntToHexStringN(crate::global::Loan::items(&mut buffer), 0xbeef, 0, 4) };
         assert_eq!(
             &buffer[..5],
             &[DIGITS[0xb], DIGITS[0xe], DIGITS[0xe], DIGITS[0xf], EOS]
@@ -845,10 +995,23 @@ mod tests {
     fn copy_and_length_agree_on_eos_termination() {
         let src = [1u8, 2, 3, EOS];
         let mut dest = [0u8; 8];
-        let end = unsafe { StringCopy(dest.as_mut_ptr(), src.as_ptr()) };
+        let end = unsafe {
+            StringCopy(crate::global::Link::new(dest.as_mut_ptr()), {
+                /* SAFETY: a local, which `StringCopy` doesn't keep. */
+                crate::global::Rom::new(src.as_ptr())
+            })
+        };
         assert_eq!(&dest[..4], &[1, 2, 3, EOS]);
-        assert_eq!(unsafe { end.offset_from(dest.as_mut_ptr()) }, 3);
-        assert_eq!(unsafe { StringLength(dest.as_ptr()) }, 3);
+        assert_eq!(unsafe { end.ptr().offset_from(dest.as_mut_ptr()) }, 3);
+        assert_eq!(
+            {
+                StringLength({
+                    /* SAFETY: a local, which `StringLength` doesn't keep. */
+                    crate::global::Loan::items(&mut dest).rom()
+                })
+            },
+            3
+        );
     }
 
     #[test]
@@ -862,7 +1025,7 @@ mod tests {
             0xbc,
             EOS,
         ];
-        unsafe { StripExtCtrlCodes(string.as_mut_ptr()) };
+        StripExtCtrlCodes(crate::global::Loan::items(&mut string));
         assert_eq!(&string[..3], &[0xbb, 0xbc, EOS]);
     }
 }

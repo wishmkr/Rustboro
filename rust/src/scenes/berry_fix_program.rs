@@ -12,12 +12,16 @@
     clippy::useless_transmute
 )]
 
+use crate::agb_main::DoSoftReset;
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::SetVBlankCallback;
 use crate::agb_main::gMain;
 use crate::bg::{
     ChangeBgX, ChangeBgY, CopyBgTilemapBufferToVram, FillBgTilemapBufferRect_Palette0, HideBg,
     ResetBgsAndClearDma3BusyFlags, ShowBg,
 };
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -33,29 +37,21 @@ use crate::text::DeactivateAllTextPrinters;
 use crate::text::GetStringWidth;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::InitWindows;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `InitBgsFromTemplates` with this module's view of its types.
 #[inline]
-fn InitBgsFromTemplates(a0: u8, a1: *mut BgTemplate, a2: u8) {
-    unsafe {
-        crate::bg::InitBgsFromTemplates(a0, a1 as _, a2);
-    }
-}
-/// `InitWindows` with this module's view of its types.
-#[inline]
-fn InitWindows(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::InitWindows(a0 as _) }
+fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8) {
+    crate::bg::InitBgsFromTemplates(a0, a1.rom().cast(), a2);
 }
 /// `MultiBootMain` with this module's view of its types.
 #[inline]
-unsafe fn MultiBootMain(a0: *mut MultiBootParam) -> i32 {
-    unsafe { crate::multiboot::MultiBootMain(a0 as _) }
+fn MultiBootMain(a0: crate::global::Loan<'_, MultiBootParam>) -> i32 {
+    crate::multiboot::MultiBootMain(a0.cast())
 }
 // Data tables (translate with cdata.py): sText_BerryProgramUpdate sText_RubySapphire sText_Emerald sText_BerryProgramWillBeUpdatedPressA sText_EnsureGBAConnectionMatches sText_TurnOffPowerHoldingStartSelect sText_TransmittingPleaseWait sText_PleaseFollowInstructionsOnScreen sText_TransmissionFailureTryAgain sBerryFixBgTemplates sBerryFixWindowTemplates sText_Pal sBerryProgramTextColors sGameTitleTextColors sBerryProgramTexts sBerryFixGraphics
 
@@ -69,16 +65,22 @@ pub struct typeof___sBerryFix_0_t {
     pub mb: MultiBootParam,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for typeof___sBerryFix_0_t {}
+
 unsafe impl Sync for typeof___sBerryFix_0_t {}
 
 /// `__typeof__(sBerryFixGraphics[0])`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct sBerryFixGraphics_0_t {
-    pub gfx: *mut u32,
-    pub tilemap: *mut u32,
-    pub palette: *mut u16,
+    pub gfx: crate::global::Link<u32>,
+    pub tilemap: crate::global::Link<u32>,
+    pub palette: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for sBerryFixGraphics_0_t {}
 
 unsafe impl Sync for sBerryFixGraphics_0_t {}
 
@@ -125,7 +127,7 @@ static sBerryFixWindowTemplates: Table<CArray<WindowTemplate, 5>> =
     Table((&raw const crate::data::berry_fix_program::sBerryFixWindowTemplates).cast());
 static sBerryProgramTextColors: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::berry_fix_program::sBerryProgramTextColors).cast());
-static sBerryProgramTexts: Table<CArray<*mut u8, 6>> =
+static sBerryProgramTexts: Table<CArray<crate::global::Link<u8>, 6>> =
     Table((&raw const crate::data::berry_fix_program::sBerryProgramTexts).cast());
 static sGameTitleTextColors: Table<CArray<u8, 3>> =
     Table((&raw const crate::data::berry_fix_program::sGameTitleTextColors).cast());
@@ -138,44 +140,21 @@ static sText_Pal: Table<CArray<u16, 16>> =
 static sText_RubySapphire: Table<CArray<u8, 14>> =
     Table((&raw const crate::data::berry_fix_program::sText_RubySapphire).cast());
 
-pub(crate) static sBerryFix: crate::global::Global<*mut typeof___sBerryFix_0_t> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sBerryFix: crate::global::Slot<typeof___sBerryFix_0_t> =
+    crate::global::Slot::new();
 
-/// `AllocZeroed` with this module's view of its types.
-#[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
-}
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `DoSoftReset` with this module's view of its types.
-#[inline]
-fn DoSoftReset() {
-    unsafe {
-        crate::agb_main::DoSoftReset();
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub unsafe fn CB2_InitBerryFixProgram() {
+pub fn CB2_InitBerryFixProgram() {
     DisableInterrupts(0xFFFF);
     EnableInterrupts(INTR_FLAG_VBLANK);
     m4aSoundVSyncOff();
@@ -184,67 +163,82 @@ pub unsafe fn CB2_InitBerryFixProgram() {
     ResetTasks();
     ScanlineEffect_Stop();
     SetGpuReg(0x0, 0);
-    crate::gl!(sBerryFix = AllocZeroed(80) as *mut typeof___sBerryFix_0_t);
-    (*crate::gl!(sBerryFix)).state = MAINSTATE_INIT;
-    (*crate::gl!(sBerryFix)).curScene = SCENE_NONE;
+    sBerryFix.alloc_zeroed(80);
+    crate::gl!((sBerryFix.r()).state = MAINSTATE_INIT);
+    crate::gl!((sBerryFix.r()).curScene = SCENE_NONE);
     SetMainCallback2(Some(BerryFix_Main));
 }
-pub(crate) unsafe fn BerryFix_Main() {
-    match (*crate::gl!(sBerryFix)).state {
+pub(crate) fn BerryFix_Main() {
+    match crate::gl!((sBerryFix.r()).state) {
         MAINSTATE_INIT => {
             BerryFix_GpuSet();
-            (*crate::gl!(sBerryFix)).state = MAINSTATE_BEGIN;
+            crate::gl!((sBerryFix.r()).state = MAINSTATE_BEGIN);
         }
         MAINSTATE_BEGIN => {
             if BerryFix_TrySetScene(SCENE_BEGIN) == SCENE_BEGIN
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
             {
-                (*crate::gl!(sBerryFix)).state = MAINSTATE_CONNECT;
+                crate::gl!((sBerryFix.r()).state = MAINSTATE_CONNECT);
             }
         }
         MAINSTATE_CONNECT => {
             if BerryFix_TrySetScene(SCENE_ENSURE_CONNECT) == SCENE_ENSURE_CONNECT
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
             {
-                (*crate::gl!(sBerryFix)).state = MAINSTATE_INIT_MULTIBOOT;
+                crate::gl!((sBerryFix.r()).state = MAINSTATE_INIT_MULTIBOOT);
             }
         }
         MAINSTATE_INIT_MULTIBOOT => {
             if BerryFix_TrySetScene(SCENE_TURN_OFF_POWER) == SCENE_TURN_OFF_POWER {
-                (*crate::gl!(sBerryFix)).mb.masterp =
-                    (*crate::asmdata::gMultiBootProgram_BerryGlitchFix_Start
-                        .cast::<CArray<u8, 15348>>())
-                    .as_ptr()
-                    .cast_mut();
-                (*crate::gl!(sBerryFix)).mb.server_type = 0;
-                MultiBootInit(&raw mut (*crate::gl!(sBerryFix)).mb);
-                (*crate::gl!(sBerryFix)).timer = 0;
-                (*crate::gl!(sBerryFix)).state = MAINSTATE_MULTIBOOT;
+                crate::gl!(
+                    (sBerryFix.r()).mb.masterp =
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (*crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
+                                    .cast::<CArray<u8, 15348>>())
+                                .as_ptr()
+                                .cast_mut(),
+                            )
+                        }
+                );
+                crate::gl!((sBerryFix.r()).mb.server_type = 0);
+                MultiBootInit(crate::gl!(&(sBerryFix.r()).mb));
+                crate::gl!((sBerryFix.r()).timer = 0);
+                crate::gl!((sBerryFix.r()).state = MAINSTATE_MULTIBOOT);
             }
         }
         MAINSTATE_MULTIBOOT => {
-            MultiBootMain(&raw mut (*crate::gl!(sBerryFix)).mb);
-            if (*crate::gl!(sBerryFix)).mb.probe_count != 0
-                || ((*crate::gl!(sBerryFix)).mb.response_bit as i32 & 2 == 0
-                    || (*crate::gl!(sBerryFix)).mb.client_bit as i32 & 2 == 0)
+            MultiBootMain(crate::global::Loan::to(crate::gl!(&(sBerryFix.r()).mb)));
+            if crate::gl!((sBerryFix.r()).mb.probe_count) != 0
+                || (crate::gl!((sBerryFix.r()).mb.response_bit) as i32 & 2 == 0
+                    || crate::gl!((sBerryFix.r()).mb.client_bit) as i32 & 2 == 0)
             {
-                (*crate::gl!(sBerryFix)).timer = 0;
+                crate::gl!((sBerryFix.r()).timer = 0);
             } else if ({
-                (*crate::gl!(sBerryFix)).timer += 1;
-                (*crate::gl!(sBerryFix)).timer
+                crate::gl!((sBerryFix.r()).timer += 1);
+                crate::gl!((sBerryFix.r()).timer)
             }) > 180
             {
                 MultiBootStartMaster(
-                    &raw mut (*crate::gl!(sBerryFix)).mb,
-                    (*crate::asmdata::gMultiBootProgram_BerryGlitchFix_Start
-                        .cast::<CArray<u8, 15348>>())
-                    .as_ptr()
-                    .cast_mut()
-                    .at(192),
-                    ((*crate::asmdata::gMultiBootProgram_BerryGlitchFix_End.cast::<CArray<u8, 0>>())
+                    crate::gl!(&(sBerryFix.r()).mb),
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (*crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
+                                    .cast::<CArray<u8, 15348>>())
+                                .as_ptr()
+                                .cast_mut()
+                                .at(192),
+                            )
+                        }
+                    },
+                    ((*crate::label!(gMultiBootProgram_BerryGlitchFix_End).cast::<CArray<u8, 0>>())
                         .as_ptr()
                         .cast_mut() as usize)
-                        .wrapping_sub(
+                        .wrapping_sub(unsafe {
+                            /* SAFETY: a pointer the game made itself, as in C. */
                             (*crate::asmdata::gMultiBootProgram_BerryGlitchFix_Start.cast::<CArray<
                                 u8,
                                 15348,
@@ -252,21 +246,21 @@ pub(crate) unsafe fn BerryFix_Main() {
                             ))
                             .as_ptr()
                             .cast_mut()
-                            .at(192) as usize,
-                        ) as i32 as u32 as i32,
+                            .at(192)
+                        } as usize) as i32 as u32 as i32,
                     4,
                     1,
                 );
-                (*crate::gl!(sBerryFix)).state = MAINSTATE_TRANSMIT;
+                crate::gl!((sBerryFix.r()).state = MAINSTATE_TRANSMIT);
             }
         }
         MAINSTATE_TRANSMIT => {
             if BerryFix_TrySetScene(SCENE_TRANSMITTING) == SCENE_TRANSMITTING {
-                MultiBootMain(&raw mut (*crate::gl!(sBerryFix)).mb);
-                if MultiBootCheckComplete(&raw mut (*crate::gl!(sBerryFix)).mb) != 0 {
-                    (*crate::gl!(sBerryFix)).state = MAINSTATE_EXIT;
-                } else if (*crate::gl!(sBerryFix)).mb.client_bit as i32 & 2 == 0 {
-                    (*crate::gl!(sBerryFix)).state = MAINSTATE_FAILED;
+                MultiBootMain(crate::global::Loan::to(crate::gl!(&(sBerryFix.r()).mb)));
+                if MultiBootCheckComplete(crate::gl!(&(sBerryFix.r()).mb)) != 0 {
+                    crate::gl!((sBerryFix.r()).state = MAINSTATE_EXIT);
+                } else if crate::gl!((sBerryFix.r()).mb.client_bit) as i32 & 2 == 0 {
+                    crate::gl!((sBerryFix.r()).state = MAINSTATE_FAILED);
                 }
             }
         }
@@ -281,12 +275,12 @@ pub(crate) unsafe fn BerryFix_Main() {
             if BerryFix_TrySetScene(SCENE_TRANSMIT_FAILED) == SCENE_TRANSMIT_FAILED
                 && crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 =>
         {
-            (*crate::gl!(sBerryFix)).state = MAINSTATE_BEGIN;
+            crate::gl!((sBerryFix.r()).state = MAINSTATE_BEGIN);
         }
         _ => {}
     }
 }
-unsafe fn BerryFix_GpuSet() {
+fn BerryFix_GpuSet() {
     SetGpuReg(REG_OFFSET_BG0CNT, 0);
     SetGpuReg(REG_OFFSET_BG1CNT, 0);
     SetGpuReg(REG_OFFSET_BG0HOFS, 0);
@@ -297,13 +291,14 @@ unsafe fn BerryFix_GpuSet() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), VRAM as u32);
-                    volatile_write(dmaRegs.at(2), 0x85006000);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(VRAM as u32);
+                    dmaRegs.at(2).write_volatile(0x85006000);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -312,13 +307,14 @@ unsafe fn BerryFix_GpuSet() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), OAM);
-                    volatile_write(dmaRegs.at(2), 0x85000100);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(OAM);
+                    dmaRegs.at(2).write_volatile(0x85000100);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
@@ -327,33 +323,35 @@ unsafe fn BerryFix_GpuSet() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             {
                 {
-                    let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                    volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                    volatile_write(dmaRegs.at(1), PLTT);
-                    volatile_write(dmaRegs.at(2), 0x85000100);
+                    let dmaRegs: crate::global::Loan<'_, u32> =
+                        crate::global::Link::<u32>::io(67109076_);
+                    dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                    (dmaRegs.at(1)).write_volatile(PLTT);
+                    dmaRegs.at(2).write_volatile(0x85000100);
                     let _ = (dmaRegs.at(2)).read_volatile();
                 }
             }
         }
     }
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBerryFixBgTemplates.as_ptr().cast_mut(), 2);
+    InitBgsFromTemplates(0, crate::global::Link::first(&sBerryFixBgTemplates), 2);
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
     ChangeBgY(1, 0, BG_COORD_SET);
-    InitWindows(sBerryFixWindowTemplates.as_ptr().cast_mut());
+    InitWindows(crate::global::Rom::of(&sBerryFixWindowTemplates[0]));
     DeactivateAllTextPrinters();
     {
         {
             {
-                let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                volatile_write(dmaRegs, sText_Pal.as_ptr().cast_mut() as usize as u32);
-                volatile_write(dmaRegs.at(1), 0x50001e0);
-                volatile_write(dmaRegs.at(2), 0x84000008);
+                let dmaRegs: crate::global::Loan<'_, u32> =
+                    crate::global::Link::<u32>::io(67109076_);
+                dmaRegs.write_volatile(sText_Pal.as_ptr().cast_mut() as usize as u32);
+                dmaRegs.at(1).write_volatile(0x50001e0);
+                dmaRegs.at(2).write_volatile(0x84000008);
                 let _ = (dmaRegs.at(2)).read_volatile();
             }
         }
@@ -362,68 +360,80 @@ unsafe fn BerryFix_GpuSet() {
     FillWindowPixelBuffer(WIN_GAME_NAMES, 0);
     FillWindowPixelBuffer(WIN_TURN_OFF_TITLE, 0);
     FillWindowPixelBuffer(WIN_TITLE, 170);
-    let mut width: i32 = GetStringWidth(FONT_SMALL, sText_Emerald.as_ptr().cast_mut(), 0);
+    let mut width: i32 = GetStringWidth(FONT_SMALL, crate::global::Rom::first(&sText_Emerald), 0);
     let mut left: i32 = (120 - width) / 2;
     AddTextPrinterParameterized3(
         WIN_GAME_NAMES,
         FONT_SMALL,
         left as u8,
         3,
-        sGameTitleTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sGameTitleTextColors),
         TEXT_SKIP_DRAW as i8,
-        sText_Emerald.as_ptr().cast_mut(),
+        crate::global::Link::first(&sText_Emerald),
     );
-    width = GetStringWidth(FONT_SMALL, sText_RubySapphire.as_ptr().cast_mut(), 0);
+    width = GetStringWidth(
+        FONT_SMALL,
+        crate::global::Rom::first(&sText_RubySapphire),
+        0,
+    );
     left = (120 - width) / 2 + 120;
     AddTextPrinterParameterized3(
         WIN_GAME_NAMES,
         FONT_SMALL,
         left as u8,
         3,
-        sGameTitleTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sGameTitleTextColors),
         TEXT_SKIP_DRAW as i8,
-        sText_RubySapphire.as_ptr().cast_mut(),
+        crate::global::Link::first(&sText_RubySapphire),
     );
-    width = GetStringWidth(FONT_SMALL, sText_RubySapphire.as_ptr().cast_mut(), 0);
+    width = GetStringWidth(
+        FONT_SMALL,
+        crate::global::Rom::first(&sText_RubySapphire),
+        0,
+    );
     left = (112 - width) / 2;
     AddTextPrinterParameterized3(
         WIN_TURN_OFF_TITLE,
         FONT_SMALL,
         left as u8,
         0,
-        sGameTitleTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sGameTitleTextColors),
         TEXT_SKIP_DRAW as i8,
-        sText_RubySapphire.as_ptr().cast_mut(),
+        crate::global::Link::first(&sText_RubySapphire),
     );
-    width = GetStringWidth(FONT_NORMAL, sText_BerryProgramUpdate.as_ptr().cast_mut(), 0);
+    width = GetStringWidth(
+        FONT_NORMAL,
+        crate::global::Rom::first(&sText_BerryProgramUpdate),
+        0,
+    );
     left = (208 - width) / 2;
     AddTextPrinterParameterized3(
         WIN_TITLE,
         FONT_NORMAL,
         left as u8,
         2,
-        sBerryProgramTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sBerryProgramTextColors),
         TEXT_SKIP_DRAW as i8,
-        sText_BerryProgramUpdate.as_ptr().cast_mut(),
+        crate::global::Link::first(&sText_BerryProgramUpdate),
     );
     CopyWindowToVram(WIN_GAME_NAMES, COPYWIN_GFX);
     CopyWindowToVram(WIN_TURN_OFF_TITLE, COPYWIN_GFX);
     CopyWindowToVram(WIN_TITLE, COPYWIN_GFX);
 }
-unsafe fn BerryFix_TrySetScene(scene: i32) -> i32 {
-    if (*crate::gl!(sBerryFix)).curScene as i32 == scene {
+fn BerryFix_TrySetScene(scene: i32) -> i32 {
+    if crate::gl!((sBerryFix.r()).curScene) as i32 == scene {
         return scene;
     }
-    if (*crate::gl!(sBerryFix)).curScene == SCENE_NONE {
+    if crate::gl!((sBerryFix.r()).curScene) == SCENE_NONE {
         BerryFix_SetScene(scene);
-        (*crate::gl!(sBerryFix)).curScene = scene as u8;
+        crate::gl!((sBerryFix.r()).curScene = scene as u8);
     } else {
         BerryFix_HideScene();
-        (*crate::gl!(sBerryFix)).curScene = SCENE_NONE;
+        crate::gl!((sBerryFix.r()).curScene = SCENE_NONE);
     }
-    (*crate::gl!(sBerryFix)).curScene as i32
+    crate::gl!((sBerryFix.r()).curScene) as i32
 }
-unsafe fn BerryFix_SetScene(scene: i32) {
+fn BerryFix_SetScene(scene: i32) {
     FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 32, 32);
     FillWindowPixelBuffer(WIN_MSG_BODY, 170);
     AddTextPrinterParameterized3(
@@ -431,7 +441,7 @@ unsafe fn BerryFix_SetScene(scene: i32) {
         FONT_NORMAL,
         0,
         0,
-        sBerryProgramTextColors.as_ptr().cast_mut(),
+        crate::global::Link::first(&sBerryProgramTextColors),
         TEXT_SKIP_DRAW as i8,
         sBerryProgramTexts[scene],
     );
@@ -453,20 +463,23 @@ unsafe fn BerryFix_SetScene(scene: i32) {
         _ => {}
     }
     CopyBgTilemapBufferToVram(0);
-    LZ77UnCompVram(sBerryFixGraphics[scene].gfx, 0x6004000_usize as *mut c_void);
+    LZ77UnCompVram(
+        sBerryFixGraphics[scene].gfx,
+        crate::global::Link::<u8>::vram(0x6004000),
+    );
     LZ77UnCompVram(
         sBerryFixGraphics[scene].tilemap,
-        0x600f800_usize as *mut c_void,
+        crate::global::Link::<u8>::vram(0x600f800),
     );
     CpuSet(
-        sBerryFixGraphics[scene].palette as *mut c_void,
-        BG_PLTT as i32 as usize as *mut c_void,
+        sBerryFixGraphics[scene].palette.cast(),
+        crate::global::Link::<u8>::video(BG_PLTT as usize).cast(),
         0x4000040,
     );
     ShowBg(0);
     ShowBg(1);
 }
-unsafe fn BerryFix_HideScene() {
+fn BerryFix_HideScene() {
     HideBg(0);
     HideBg(1);
 }

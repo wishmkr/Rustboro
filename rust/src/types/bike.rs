@@ -13,10 +13,13 @@ pub struct BikeHistoryInputInfo {
     pub abStartSelectHistoryMatch: u32,
     pub dirHistoryMask: u32,
     pub abStartSelectHistoryMask: u32,
-    pub dirTimerHistoryList: *mut u8,
-    pub abStartSelectHistoryList: *mut u8,
+    pub dirTimerHistoryList: crate::global::Link<u8>,
+    pub abStartSelectHistoryList: crate::global::Link<u8>,
     pub direction: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BikeHistoryInputInfo {}
 
 unsafe impl Sync for BikeHistoryInputInfo {}
 

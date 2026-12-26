@@ -16,16 +16,19 @@ pub struct MonMarkingsMenu {
     pub markingsArray: CArray<u8, 4>,
     pub cursorBaseY: u8,
     pub spriteSheetLoadRequired: u8,
-    pub windowSprites: CArray<*mut Sprite, 2>,
-    pub markingSprites: CArray<*mut Sprite, 4>,
-    pub cursorSprite: *mut Sprite,
-    pub textSprite: *mut Sprite,
-    pub frameTiles: *mut u8,
-    pub framePalette: *mut u16,
+    pub windowSprites: CArray<crate::global::Link<Sprite>, 2>,
+    pub markingSprites: CArray<crate::global::Link<Sprite>, 4>,
+    pub cursorSprite: crate::global::Link<Sprite>,
+    pub textSprite: crate::global::Link<Sprite>,
+    pub frameTiles: crate::global::Link<u8>,
+    pub framePalette: crate::global::Link<u16>,
     pub windowSpriteTiles: CArray<u8, 4096>,
     pub unused: CArray<u8, 128>,
     pub tileLoadState: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MonMarkingsMenu {}
 
 unsafe impl Sync for MonMarkingsMenu {}
 

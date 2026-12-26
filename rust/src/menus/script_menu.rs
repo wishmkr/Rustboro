@@ -17,6 +17,8 @@
 
 use crate::agb_main::gMain;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -25,7 +27,6 @@ use crate::ffi::{gSpecialVar_0x8004, gSpecialVar_Result};
 use crate::field_effect::{CreateMonSprite_PicBox, FreeResourcesAndDestroySprite};
 use crate::field_specials::ShowScrollableMultichoice;
 use crate::item::CheckBagHasItem;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::menu::{
     AddTextPrinterParameterized2, ClearStdWindowAndFrameToTransparent, CreateWindowTemplate,
     DisplayYesNoMenuDefaultYes, InitMenuActionGrid, InitMenuInUpperLeftCornerNormal,
@@ -37,6 +38,7 @@ use crate::menu::{
 use crate::palette::gPaletteFade;
 use crate::script::ScriptContext_Enable;
 use crate::sound::PlaySE;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::string_util::gStringVar4;
 use crate::string_util::{StringExpandPlaceholders, StringLength};
@@ -47,39 +49,26 @@ use crate::text::GetFontAttribute;
 use crate::text::GetStringWidth;
 #[allow(unused_imports)]
 use crate::types::*;
+use crate::window::AddWindow;
 use crate::window::{CopyWindowToVram, FillWindowPixelBuffer, PutWindowTilemap, RemoveWindow};
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `AddWindow` with this module's view of its types.
-#[inline]
-unsafe fn AddWindow(a0: *mut WindowTemplate) -> u16 {
-    unsafe { crate::window::AddWindow(a0 as _) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -95,9 +84,12 @@ const tMultichoiceId: usize = 7;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MultichoiceListStruct {
-    pub list: *mut MenuAction,
+    pub list: crate::global::Link<MenuAction>,
     pub count: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MultichoiceListStruct {}
 
 unsafe impl Sync for MultichoiceListStruct {}
 
@@ -112,61 +104,51 @@ const _: () = {
 
 static MultichoiceList_ForcedStartMenu: Table<CArray<MenuAction, 8>> =
     Table((&raw const crate::data::script_menu::MultichoiceList_ForcedStartMenu).cast());
-static sCableClubOptions_NoRecordMix: Table<CArray<*mut u8, 3>> =
+static sCableClubOptions_NoRecordMix: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::script_menu::sCableClubOptions_NoRecordMix).cast());
-static sCableClubOptions_WithRecordMix: Table<CArray<*mut u8, 4>> =
+static sCableClubOptions_WithRecordMix: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::script_menu::sCableClubOptions_WithRecordMix).cast());
-static sLilycoveSSTidalDestinations: Table<CArray<*mut u8, 7>> =
+static sLilycoveSSTidalDestinations: Table<CArray<crate::global::Link<u8>, 7>> =
     Table((&raw const crate::data::script_menu::sLilycoveSSTidalDestinations).cast());
 static sLinkServicesMultichoiceIds: Table<CArray<u8, 6>> =
     Table((&raw const crate::data::script_menu::sLinkServicesMultichoiceIds).cast());
 static sMultichoiceLists: Table<CArray<MultichoiceListStruct, 114>> =
     Table((&raw const crate::data::script_menu::sMultichoiceLists).cast());
-static sPCNameStrings: Table<CArray<*mut u8, 4>> =
+static sPCNameStrings: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::script_menu::sPCNameStrings).cast());
-static sWirelessOptionsNoBerryCrush: Table<CArray<*mut u8, 4>> =
+static sWirelessOptionsNoBerryCrush: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::script_menu::sWirelessOptionsNoBerryCrush).cast());
-static sWirelessOptions_AllServices: Table<CArray<*mut u8, 5>> =
+static sWirelessOptions_AllServices: Table<CArray<crate::global::Link<u8>, 5>> =
     Table((&raw const crate::data::script_menu::sWirelessOptions_AllServices).cast());
-static sWirelessOptions_NoRecordMix: Table<CArray<*mut u8, 4>> =
+static sWirelessOptions_NoRecordMix: Table<CArray<crate::global::Link<u8>, 4>> =
     Table((&raw const crate::data::script_menu::sWirelessOptions_NoRecordMix).cast());
-static sWirelessOptions_NoRecordMixBerryCrush: Table<CArray<*mut u8, 3>> =
+static sWirelessOptions_NoRecordMixBerryCrush: Table<CArray<crate::global::Link<u8>, 3>> =
     Table((&raw const crate::data::script_menu::sWirelessOptions_NoRecordMixBerryCrush).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sProcessInputDelay: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sLilycoveSSTidalSelections: crate::global::Global<Aligned<CArray<u8, 7>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-unsafe fn AddTextPrinterParameterized(
+fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *mut u8,
+    a2: crate::global::Link<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: Option<unsafe fn(*mut TextPrinterTemplate, u16)>,
+    a6: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            a2 as _,
-            a3,
-            a4,
-            a5,
-            core::mem::transmute(a6),
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2.rom().cast(), a3, a4, a5, a6)
 }
 
-pub unsafe fn ScriptMenu_Multichoice(left: u8, top: u8, multichoiceId: u8, ignoreBPress: u8) -> u8 {
+pub fn ScriptMenu_Multichoice(left: u8, top: u8, multichoiceId: u8, ignoreBPress: u8) -> u8 {
     if FuncIsActiveTask(Some(Task_HandleMultichoiceInput)) == TRUE {
         return FALSE;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         DrawMultichoiceMenu(left, top, multichoiceId, ignoreBPress, 0);
         return TRUE;
     }
@@ -175,7 +157,7 @@ pub unsafe fn ScriptMenu_Multichoice(left: u8, top: u8, multichoiceId: u8, ignor
         0
     }
 }
-pub unsafe fn ScriptMenu_MultichoiceWithDefault(
+pub fn ScriptMenu_MultichoiceWithDefault(
     left: u8,
     top: u8,
     multichoiceId: u8,
@@ -185,7 +167,7 @@ pub unsafe fn ScriptMenu_MultichoiceWithDefault(
     if FuncIsActiveTask(Some(Task_HandleMultichoiceInput)) == TRUE {
         return FALSE;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         DrawMultichoiceMenu(left, top, multichoiceId, ignoreBPress, defaultChoice);
         return TRUE;
     }
@@ -194,13 +176,15 @@ pub unsafe fn ScriptMenu_MultichoiceWithDefault(
         0
     }
 }
-unsafe fn GetLengthWithExpandedPlayerName(mut str: *mut u8) -> u16 {
+fn GetLengthWithExpandedPlayerName(mut str: crate::global::Loan<'_, u8>) -> u16 {
     let mut length: u16 = 0;
     while *str != EOS {
         if *str == PLACEHOLDER_BEGIN {
             str = str.at(1);
             if *str == PLACEHOLDER_ID_PLAYER {
-                length += StringLength((*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr());
+                length += StringLength(crate::global::View::of_cell(crate::gl!(
+                    &(crate::save_blocks::save2()).playerName[0]
+                )));
                 str = str.at(1);
             }
         } else {
@@ -210,15 +194,9 @@ unsafe fn GetLengthWithExpandedPlayerName(mut str: *mut u8) -> u16 {
     }
     length
 }
-unsafe fn DrawMultichoiceMenu(
-    mut left: u8,
-    top: u8,
-    multichoiceId: u8,
-    ignoreBPress: u8,
-    cursorPos: u8,
-) {
+fn DrawMultichoiceMenu(mut left: u8, top: u8, multichoiceId: u8, ignoreBPress: u8, cursorPos: u8) {
     let count: u8 = sMultichoiceLists[multichoiceId].count;
-    let actions: *mut MenuAction = sMultichoiceLists[multichoiceId].list;
+    let actions: crate::global::Loan<'_, MenuAction> = sMultichoiceLists[multichoiceId].list;
     let mut width: i32 = 0;
     for i in 0..(count as i32) {
         width = DisplayTextAndGetWidth((*actions.at(i)).text, width);
@@ -232,7 +210,7 @@ unsafe fn DrawMultichoiceMenu(
     ScheduleBgCopyTilemapToVram(0);
     InitMultichoiceCheckWrap(ignoreBPress, count, windowId, multichoiceId);
 }
-unsafe fn InitMultichoiceCheckWrap(ignoreBPress: u8, count: u8, windowId: u8, multichoiceId: u8) {
+fn InitMultichoiceCheckWrap(ignoreBPress: u8, count: u8, windowId: u8, multichoiceId: u8) {
     sProcessInputDelay.set(2);
     for i in 0..6u8 {
         if sLinkServicesMultichoiceIds[i] == multichoiceId {
@@ -250,10 +228,11 @@ unsafe fn InitMultichoiceCheckWrap(ignoreBPress: u8, count: u8, windowId: u8, mu
     task_set(taskId, tMultichoiceId, multichoiceId as i16);
     DrawLinkServicesMultichoiceMenu(multichoiceId);
 }
-pub(crate) unsafe fn Task_HandleMultichoiceInput(taskId: u8) {
+pub(crate) fn Task_HandleMultichoiceInput(taskId: u8) {
     let mut selection: i8 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if sProcessInputDelay.get() != 0 {
             sProcessInputDelay.set(sProcessInputDelay.get() - 1);
         } else {
@@ -271,9 +250,9 @@ pub(crate) unsafe fn Task_HandleMultichoiceInput(taskId: u8) {
                         return;
                     }
                     PlaySE(SE_SELECT);
-                    gSpecialVar_Result = MULTI_B_PRESSED;
+                    gSpecialVar_Result.set(MULTI_B_PRESSED);
                 } else {
-                    gSpecialVar_Result = selection as u16;
+                    gSpecialVar_Result.set(selection as u16);
                 }
                 ClearToTransparentAndRemoveWindow(*data.at(6) as u8);
                 DestroyTask(taskId);
@@ -282,12 +261,12 @@ pub(crate) unsafe fn Task_HandleMultichoiceInput(taskId: u8) {
         }
     }
 }
-pub unsafe fn ScriptMenu_YesNo(left: u8, top: u8) -> u8 {
+pub fn ScriptMenu_YesNo(left: u8, top: u8) -> u8 {
     let mut taskId: u8 = 0;
     if FuncIsActiveTask(Some(Task_HandleYesNoInput)) == TRUE {
         return FALSE;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         DisplayYesNoMenuDefaultYes();
         taskId = CreateTask(Some(Task_HandleYesNoInput), 0x50);
         return TRUE;
@@ -297,8 +276,8 @@ pub unsafe fn ScriptMenu_YesNo(left: u8, top: u8) -> u8 {
         0
     }
 }
-pub unsafe fn IsScriptActive() -> u8 {
-    if gSpecialVar_Result == 0xFF {
+pub fn IsScriptActive() -> u8 {
+    if gSpecialVar_Result.get() == 0xFF {
         return FALSE;
     } else {
         return TRUE;
@@ -308,7 +287,7 @@ pub unsafe fn IsScriptActive() -> u8 {
         0
     }
 }
-pub(crate) unsafe fn Task_HandleYesNoInput(taskId: u8) {
+pub(crate) fn Task_HandleYesNoInput(taskId: u8) {
     if task_get(taskId, tRight) < 5 {
         task_set(taskId, tRight, task_get(taskId, tRight) + 1);
         return;
@@ -319,17 +298,17 @@ pub(crate) unsafe fn Task_HandleYesNoInput(taskId: u8) {
         }
         MENU_B_PRESSED | 1 => {
             PlaySE(SE_SELECT);
-            gSpecialVar_Result = 0;
+            gSpecialVar_Result.set(0);
         }
         0 => {
-            gSpecialVar_Result = 1;
+            gSpecialVar_Result.set(1);
         }
         _ => {}
     }
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
-pub unsafe fn ScriptMenu_MultichoiceGrid(
+pub fn ScriptMenu_MultichoiceGrid(
     mut left: u8,
     top: u8,
     multichoiceId: u8,
@@ -339,7 +318,7 @@ pub unsafe fn ScriptMenu_MultichoiceGrid(
     if FuncIsActiveTask(Some(Task_HandleMultichoiceGridInput)) == TRUE {
         return FALSE;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         let mut width: i32 = 0;
         let mut i: i32 = 0;
         while i < sMultichoiceLists[multichoiceId].count as i32 {
@@ -385,8 +364,9 @@ pub unsafe fn ScriptMenu_MultichoiceGrid(
         0
     }
 }
-pub(crate) unsafe fn Task_HandleMultichoiceGridInput(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_HandleMultichoiceGridInput(taskId: u8) {
+    let data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let selection: i8 = Menu_ProcessGridInput();
     match selection {
         MENU_NOTHING_CHOSEN => {
@@ -397,10 +377,10 @@ pub(crate) unsafe fn Task_HandleMultichoiceGridInput(taskId: u8) {
                 return;
             }
             PlaySE(SE_SELECT);
-            gSpecialVar_Result = MULTI_B_PRESSED;
+            gSpecialVar_Result.set(MULTI_B_PRESSED);
         }
         _ => {
-            gSpecialVar_Result = selection as u16;
+            gSpecialVar_Result.set(selection as u16);
         }
     }
     ClearToTransparentAndRemoveWindow(*data.at(6) as u8);
@@ -408,11 +388,11 @@ pub(crate) unsafe fn Task_HandleMultichoiceGridInput(taskId: u8) {
     ScriptContext_Enable();
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMenu_CreatePCMultichoice() -> u16 {
+pub fn ScriptMenu_CreatePCMultichoice() -> u16 {
     if FuncIsActiveTask(Some(Task_HandleMultichoiceInput)) == TRUE {
         return FALSE as u16;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         CreatePCMultichoice();
         return TRUE as u16;
     }
@@ -421,7 +401,7 @@ pub unsafe fn ScriptMenu_CreatePCMultichoice() -> u16 {
         0
     }
 }
-unsafe fn CreatePCMultichoice() {
+fn CreatePCMultichoice() {
     let x: u8 = 8;
     let mut pixelWidth: u32 = 0;
     let mut numChoices: u8 = 0;
@@ -431,9 +411,7 @@ unsafe fn CreatePCMultichoice() {
     }
     if FlagGet(FLAG_SYS_GAME_CLEAR) != 0 {
         pixelWidth = DisplayTextAndGetWidth(
-            (*(&raw const crate::data::strings::gText_HallOfFame).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_HallOfFame),
             pixelWidth as i32,
         ) as u32;
     }
@@ -445,9 +423,7 @@ unsafe fn CreatePCMultichoice() {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_HallOfFame).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_HallOfFame),
             x,
             33,
             TEXT_SKIP_DRAW,
@@ -456,9 +432,7 @@ unsafe fn CreatePCMultichoice() {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_LogOff).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_LogOff),
             x,
             49,
             TEXT_SKIP_DRAW,
@@ -471,9 +445,7 @@ unsafe fn CreatePCMultichoice() {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_LogOff).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_LogOff),
             x,
             33,
             TEXT_SKIP_DRAW,
@@ -484,9 +456,7 @@ unsafe fn CreatePCMultichoice() {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_LanettesPC).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_LanettesPC),
             x,
             1,
             TEXT_SKIP_DRAW,
@@ -496,9 +466,7 @@ unsafe fn CreatePCMultichoice() {
         AddTextPrinterParameterized(
             windowId,
             FONT_NORMAL,
-            (*(&raw const crate::data::strings::gText_SomeonesPC).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::strings::gText_SomeonesPC),
             x,
             1,
             TEXT_SKIP_DRAW,
@@ -506,25 +474,26 @@ unsafe fn CreatePCMultichoice() {
         );
     }
     StringExpandPlaceholders(
-        gStringVar4.as_mut_ptr(),
-        (*(&raw const crate::data::strings::gText_PlayersPC).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        crate::global::Rom::table(&crate::data::strings::gText_PlayersPC),
     );
-    PrintPlayerNameOnWindow(windowId, gStringVar4.as_mut_ptr(), x as u16, 17);
+    PrintPlayerNameOnWindow(
+        windowId,
+        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+        x as u16,
+        17,
+    );
     InitMenuInUpperLeftCornerNormal(windowId, numChoices, 0);
     CopyWindowToVram(windowId, COPYWIN_FULL);
     InitMultichoiceCheckWrap(FALSE, numChoices, windowId, MULTI_PC);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMenu_DisplayPCStartupPrompt() {
+pub fn ScriptMenu_DisplayPCStartupPrompt() {
     LoadMessageBoxAndFrameGfx(0, TRUE);
     AddTextPrinterParameterized2(
         0,
         FONT_NORMAL,
-        (*crate::asmdata::gText_WhichPCShouldBeAccessed.cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::label!(gText_WhichPCShouldBeAccessed).link(),
         0,
         None,
         TEXT_COLOR_DARK_GRAY,
@@ -533,11 +502,11 @@ pub unsafe fn ScriptMenu_DisplayPCStartupPrompt() {
     );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMenu_CreateLilycoveSSTidalMultichoice() -> u8 {
+pub fn ScriptMenu_CreateLilycoveSSTidalMultichoice() -> u8 {
     if FuncIsActiveTask(Some(Task_HandleMultichoiceInput)) == TRUE {
         return FALSE;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         CreateLilycoveSSTidalMultichoice();
         return TRUE;
     }
@@ -546,7 +515,7 @@ pub unsafe fn ScriptMenu_CreateLilycoveSSTidalMultichoice() -> u8 {
         0
     }
 }
-unsafe fn CreateLilycoveSSTidalMultichoice() {
+fn CreateLilycoveSSTidalMultichoice() {
     let mut selectionCount: u8 = 0;
     let mut count: u8 = 0;
     let mut pixelWidth: u32 = 0;
@@ -558,7 +527,7 @@ unsafe fn CreateLilycoveSSTidalMultichoice() {
         i += 1;
     }
     GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH);
-    if gSpecialVar_0x8004 == 0 {
+    if gSpecialVar_0x8004.get() == 0 {
         crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_SLATEPORT);
         selectionCount += 1;
         if FlagGet(FLAG_MET_SCOTT_ON_SS_TIDAL) == TRUE {
@@ -569,13 +538,13 @@ unsafe fn CreateLilycoveSSTidalMultichoice() {
         }
     }
     if CheckBagHasItem(ITEM_EON_TICKET, 1) == 1 && FlagGet(FLAG_ENABLE_SHIP_SOUTHERN_ISLAND) == 1 {
-        if gSpecialVar_0x8004 == 0 {
+        if gSpecialVar_0x8004.get() == 0 {
             crate::gl!(
                 sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_SOUTHERN_ISLAND
             );
             selectionCount += 1;
         }
-        if gSpecialVar_0x8004 == 1 && FlagGet(FLAG_SHOWN_EON_TICKET) == FALSE {
+        if gSpecialVar_0x8004.get() == 1 && FlagGet(FLAG_SHOWN_EON_TICKET) == FALSE {
             crate::gl!(
                 sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_SOUTHERN_ISLAND
             );
@@ -584,35 +553,35 @@ unsafe fn CreateLilycoveSSTidalMultichoice() {
         }
     }
     if CheckBagHasItem(ITEM_MYSTIC_TICKET, 1) == 1 && FlagGet(FLAG_ENABLE_SHIP_NAVEL_ROCK) == 1 {
-        if gSpecialVar_0x8004 == 0 {
+        if gSpecialVar_0x8004.get() == 0 {
             crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_NAVEL_ROCK);
             selectionCount += 1;
         }
-        if gSpecialVar_0x8004 == 1 && FlagGet(FLAG_SHOWN_MYSTIC_TICKET) == FALSE {
+        if gSpecialVar_0x8004.get() == 1 && FlagGet(FLAG_SHOWN_MYSTIC_TICKET) == FALSE {
             crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_NAVEL_ROCK);
             selectionCount += 1;
             FlagSet(FLAG_SHOWN_MYSTIC_TICKET);
         }
     }
     if CheckBagHasItem(ITEM_AURORA_TICKET, 1) == 1 && FlagGet(FLAG_ENABLE_SHIP_BIRTH_ISLAND) == 1 {
-        if gSpecialVar_0x8004 == 0 {
+        if gSpecialVar_0x8004.get() == 0 {
             crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_BIRTH_ISLAND);
             selectionCount += 1;
         }
-        if gSpecialVar_0x8004 == 1 && FlagGet(FLAG_SHOWN_AURORA_TICKET) == FALSE {
+        if gSpecialVar_0x8004.get() == 1 && FlagGet(FLAG_SHOWN_AURORA_TICKET) == FALSE {
             crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_BIRTH_ISLAND);
             selectionCount += 1;
             FlagSet(FLAG_SHOWN_AURORA_TICKET);
         }
     }
     if CheckBagHasItem(ITEM_OLD_SEA_MAP, 1) == 1 && FlagGet(FLAG_ENABLE_SHIP_FARAWAY_ISLAND) == 1 {
-        if gSpecialVar_0x8004 == 0 {
+        if gSpecialVar_0x8004.get() == 0 {
             crate::gl!(
                 sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_FARAWAY_ISLAND
             );
             selectionCount += 1;
         }
-        if gSpecialVar_0x8004 == 1 && FlagGet(FLAG_SHOWN_OLD_SEA_MAP) == FALSE {
+        if gSpecialVar_0x8004.get() == 1 && FlagGet(FLAG_SHOWN_OLD_SEA_MAP) == FALSE {
             crate::gl!(
                 sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_FARAWAY_ISLAND
             );
@@ -622,12 +591,12 @@ unsafe fn CreateLilycoveSSTidalMultichoice() {
     }
     crate::gl!(sLilycoveSSTidalSelections[selectionCount] = SSTIDAL_SELECTION_EXIT);
     selectionCount += 1;
-    if gSpecialVar_0x8004 == 0 && FlagGet(FLAG_MET_SCOTT_ON_SS_TIDAL) == TRUE {
+    if gSpecialVar_0x8004.get() == 0 && FlagGet(FLAG_MET_SCOTT_ON_SS_TIDAL) == TRUE {
         count = selectionCount;
     }
     count = selectionCount;
     if count == SSTIDAL_SELECTION_COUNT {
-        gSpecialVar_0x8004 = SCROLL_MULTI_SS_TIDAL_DESTINATION;
+        gSpecialVar_0x8004.set(SCROLL_MULTI_SS_TIDAL_DESTINATION);
         ShowScrollableMultichoice();
     } else {
         pixelWidth = 0;
@@ -669,41 +638,39 @@ unsafe fn CreateLilycoveSSTidalMultichoice() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn GetLilycoveSSTidalSelection() {
-    if gSpecialVar_Result != MULTI_B_PRESSED {
-        gSpecialVar_Result = {
-            let gl_i0 = *(&raw const crate::ffi::gSpecialVar_Result)
-                .cast::<u16>()
-                .cast_mut();
+pub fn GetLilycoveSSTidalSelection() {
+    if gSpecialVar_Result.get() != MULTI_B_PRESSED {
+        gSpecialVar_Result.set({
+            let gl_i0 = crate::ffi::gSpecialVar_Result.get();
             crate::gl!(sLilycoveSSTidalSelections[gl_i0])
-        } as u16;
+        } as u16);
     }
 }
-pub(crate) unsafe fn Task_PokemonPicWindow(taskId: u8) {
-    let task: *mut Task = &raw mut (*gTasks.as_ptr())[taskId];
-    match (*task).data[tState] {
+pub(crate) fn Task_PokemonPicWindow(taskId: u8) {
+    let task: &crate::global::Global<Task> = crate::gl!(&gTasks[taskId]);
+    match crate::gl!(task.data[tState]) {
         0 => {
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         1 => {}
         2 => {
             FreeResourcesAndDestroySprite(
                 {
-                    let gl_i0 = (*task).data[tMonSpriteId];
-                    crate::gl!(&raw gSprites[gl_i0])
+                    let gl_i0 = crate::gl!(task.data[tMonSpriteId]);
+                    crate::gl!(&gSprites[gl_i0])
                 },
-                (*task).data[tMonSpriteId] as u8,
+                crate::gl!(task.data[tMonSpriteId]) as u8,
             );
-            (*task).data[tState] += 1;
+            crate::gl!(task.data[tState] += 1);
         }
         3 => {
-            ClearToTransparentAndRemoveWindow((*task).data[5] as u8);
+            ClearToTransparentAndRemoveWindow(crate::gl!(task.data[5]) as u8);
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
-pub unsafe fn ScriptMenu_ShowPokemonPic(species: u16, x: u8, y: u8) -> u8 {
+pub fn ScriptMenu_ShowPokemonPic(species: u16, x: u8, y: u8) -> u8 {
     let mut taskId: u8 = 0;
     let mut spriteId: u8 = 0;
     if FindTaskIdByFunc(Some(Task_PokemonPicWindow)) != TASK_NONE {
@@ -716,7 +683,7 @@ pub unsafe fn ScriptMenu_ShowPokemonPic(species: u16, x: u8, y: u8) -> u8 {
         task_set(taskId, tMonSpecies, species as i16);
         task_set(taskId, tMonSpriteId, spriteId as i16);
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCallbackDummy));
-        (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+        crate::gl!(gSprites[spriteId].oam.set_priority(0));
         SetStandardWindowBorderStyle(task_get(taskId, 5) as u8, TRUE);
         ScheduleBgCopyTilemapToVram(0);
         return TRUE;
@@ -727,7 +694,7 @@ pub unsafe fn ScriptMenu_ShowPokemonPic(species: u16, x: u8, y: u8) -> u8 {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMenu_HidePokemonPic() -> Option<unsafe fn() -> u8> {
+pub fn ScriptMenu_HidePokemonPic() -> Option<fn() -> u8> {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_PokemonPicWindow));
     if taskId == TASK_NONE {
         return None;
@@ -735,7 +702,7 @@ pub unsafe fn ScriptMenu_HidePokemonPic() -> Option<unsafe fn() -> u8> {
     task_set(taskId, 0, task_get(taskId, 0) + 1);
     Some(IsPicboxClosed)
 }
-pub(crate) unsafe fn IsPicboxClosed() -> u8 {
+pub(crate) fn IsPicboxClosed() -> u8 {
     if FindTaskIdByFunc(Some(Task_PokemonPicWindow)) == TASK_NONE {
         return TRUE;
     } else {
@@ -746,18 +713,17 @@ pub(crate) unsafe fn IsPicboxClosed() -> u8 {
         0
     }
 }
-pub unsafe fn CreateWindowFromRect(x: u8, y: u8, width: u8, height: u8) -> u8 {
-    let mut template: WindowTemplate =
-        CreateWindowTemplate(0, x + 1, y + 1, width, height, 15, 100);
-    let windowId: u8 = AddWindow(&raw mut template) as u8;
+pub fn CreateWindowFromRect(x: u8, y: u8, width: u8, height: u8) -> u8 {
+    let template: WindowTemplate = CreateWindowTemplate(0, x + 1, y + 1, width, height, 15, 100);
+    let windowId: u8 = AddWindow(&template) as u8;
     PutWindowTilemap(windowId);
     windowId
 }
-pub unsafe fn ClearToTransparentAndRemoveWindow(windowId: u8) {
+pub fn ClearToTransparentAndRemoveWindow(windowId: u8) {
     ClearStdWindowAndFrameToTransparent(windowId, TRUE);
     RemoveWindow(windowId);
 }
-unsafe fn DrawLinkServicesMultichoiceMenu(multichoiceId: u8) {
+fn DrawLinkServicesMultichoiceMenu(multichoiceId: u8) {
     match multichoiceId {
         MULTI_WIRELESS_NO_BERRY => {
             FillWindowPixelBuffer(0, 17);
@@ -841,11 +807,11 @@ unsafe fn DrawLinkServicesMultichoiceMenu(multichoiceId: u8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ScriptMenu_CreateStartMenuForPokenavTutorial() -> u16 {
+pub fn ScriptMenu_CreateStartMenuForPokenavTutorial() -> u16 {
     if FuncIsActiveTask(Some(Task_HandleMultichoiceInput)) == TRUE {
         return FALSE as u16;
     } else {
-        gSpecialVar_Result = 0xFF;
+        gSpecialVar_Result.set(0xFF);
         CreateStartMenuForPokenavTutorial();
         return TRUE as u16;
     }
@@ -854,15 +820,13 @@ pub unsafe fn ScriptMenu_CreateStartMenuForPokenavTutorial() -> u16 {
         0
     }
 }
-unsafe fn CreateStartMenuForPokenavTutorial() {
+fn CreateStartMenuForPokenavTutorial() {
     let windowId: u8 = CreateWindowFromRect(21, 0, 7, 18);
     SetStandardWindowBorderStyle(windowId, FALSE);
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionPokedex).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionPokedex),
         8,
         9,
         TEXT_SKIP_DRAW,
@@ -871,9 +835,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionPokemon).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionPokemon),
         8,
         25,
         TEXT_SKIP_DRAW,
@@ -882,9 +844,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionBag).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionBag),
         8,
         41,
         TEXT_SKIP_DRAW,
@@ -893,9 +853,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionPokenav).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionPokenav),
         8,
         57,
         TEXT_SKIP_DRAW,
@@ -904,7 +862,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*crate::gl!(gSaveBlock2Ptr)).playerName.as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
         8,
         73,
         TEXT_SKIP_DRAW,
@@ -913,9 +871,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionSave).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionSave),
         8,
         89,
         TEXT_SKIP_DRAW,
@@ -924,9 +880,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionOption).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionOption),
         8,
         105,
         TEXT_SKIP_DRAW,
@@ -935,9 +889,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     AddTextPrinterParameterized(
         windowId,
         FONT_NORMAL,
-        (*(&raw const crate::data::strings::gText_MenuOptionExit).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::strings::gText_MenuOptionExit),
         8,
         121,
         TEXT_SKIP_DRAW,
@@ -947,12 +899,7 @@ unsafe fn CreateStartMenuForPokenavTutorial() {
     InitMultichoiceNoWrap(FALSE, 8, windowId, MULTI_FORCED_START_MENU);
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
-unsafe fn InitMultichoiceNoWrap(
-    ignoreBPress: u8,
-    unusedCount: u8,
-    windowId: u8,
-    multichoiceId: u8,
-) {
+fn InitMultichoiceNoWrap(ignoreBPress: u8, unusedCount: u8, windowId: u8, multichoiceId: u8) {
     sProcessInputDelay.set(2);
     let taskId: u8 = CreateTask(Some(Task_HandleMultichoiceInput), 80);
     task_set(taskId, tIgnoreBPress, ignoreBPress as i16);
@@ -960,12 +907,12 @@ unsafe fn InitMultichoiceNoWrap(
     task_set(taskId, 6, windowId as i16);
     task_set(taskId, tMultichoiceId, multichoiceId as i16);
 }
-unsafe fn DisplayTextAndGetWidthInternal(str: *mut u8) -> i32 {
+fn DisplayTextAndGetWidthInternal(str: crate::global::Loan<'_, u8>) -> i32 {
     let mut temp: CArray<u8, 64> = zeroed();
-    StringExpandPlaceholders(temp.as_mut_ptr(), str);
-    GetStringWidth(FONT_NORMAL, temp.as_mut_ptr(), 0)
+    StringExpandPlaceholders(crate::global::Loan::items(&mut temp), str.rom());
+    GetStringWidth(FONT_NORMAL, crate::global::Loan::items(&mut temp).rom(), 0)
 }
-pub unsafe fn DisplayTextAndGetWidth(str: *mut u8, prevWidth: i32) -> i32 {
+pub fn DisplayTextAndGetWidth(str: crate::global::Loan<'_, u8>, prevWidth: i32) -> i32 {
     let mut width: i32 = DisplayTextAndGetWidthInternal(str);
     if width < prevWidth {
         width = prevWidth;
@@ -973,7 +920,7 @@ pub unsafe fn DisplayTextAndGetWidth(str: *mut u8, prevWidth: i32) -> i32 {
     width
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ConvertPixelWidthToTileWidth(width: i32) -> i32 {
+pub fn ConvertPixelWidthToTileWidth(width: i32) -> i32 {
     if (width + 9) / 8 + 1 > MAX_MULTICHOICE_WIDTH {
         MAX_MULTICHOICE_WIDTH
     } else {

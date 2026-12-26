@@ -125,40 +125,42 @@ const MPT_FLG_PITCHG: u8 = 0x0C;
 const MPT_FLG_START: u8 = 0x40;
 const MPT_FLG_EXIST: u8 = 0x80;
 
-const SOUND_INFO_PTR: *const *mut u8 = 0x0300_7FF0 as *const *mut u8;
+// SAFETY: the word of work RAM the BIOS keeps free for this pointer.
+const SOUND_INFO_PTR: crate::global::Link<crate::global::Link<u8>> =
+    unsafe { crate::global::Link::new(0x0300_7FF0 as *mut crate::global::Link<u8>) };
 
-type Ptr = *mut u8;
+type Ptr = crate::global::Link<u8>;
 
-unsafe fn r8(p: Ptr, off: usize) -> u8 {
-    unsafe { p.add(off).read() }
+fn r8(p: Ptr, off: usize) -> u8 {
+    p.add(off).read()
 }
-unsafe fn w8(p: Ptr, off: usize, v: u8) {
-    unsafe { p.add(off).write(v) }
+fn w8(p: Ptr, off: usize, v: u8) {
+    p.add(off).write(v)
 }
-unsafe fn r16(p: Ptr, off: usize) -> u16 {
-    unsafe { p.add(off).cast::<u16>().read() }
+fn r16(p: Ptr, off: usize) -> u16 {
+    p.add(off).cast::<u16>().read()
 }
-unsafe fn w16(p: Ptr, off: usize, v: u16) {
-    unsafe { p.add(off).cast::<u16>().write(v) }
+fn w16(p: Ptr, off: usize, v: u16) {
+    p.add(off).cast::<u16>().write(v)
 }
-unsafe fn r32(p: Ptr, off: usize) -> u32 {
-    unsafe { p.add(off).cast::<u32>().read() }
+fn r32(p: Ptr, off: usize) -> u32 {
+    p.add(off).cast::<u32>().read()
 }
-unsafe fn w32(p: Ptr, off: usize, v: u32) {
-    unsafe { p.add(off).cast::<u32>().write(v) }
+fn w32(p: Ptr, off: usize, v: u32) {
+    p.add(off).cast::<u32>().write(v)
 }
-unsafe fn rp(p: Ptr, off: usize) -> Ptr {
-    unsafe { p.add(off).cast::<Ptr>().read() }
+fn rp(p: Ptr, off: usize) -> Ptr {
+    p.add(off).cast::<Ptr>().read()
 }
-unsafe fn wp(p: Ptr, off: usize, v: Ptr) {
-    unsafe { p.add(off).cast::<Ptr>().write(v) }
+fn wp(p: Ptr, off: usize, v: Ptr) {
+    p.add(off).cast::<Ptr>().write(v)
 }
-unsafe fn or8(p: Ptr, off: usize, bits: u8) {
-    unsafe { w8(p, off, r8(p, off) | bits) }
+fn or8(p: Ptr, off: usize, bits: u8) {
+    w8(p, off, r8(p, off) | bits)
 }
 
-unsafe fn sound_info() -> Ptr {
-    unsafe { SOUND_INFO_PTR.read_volatile() }
+pub(crate) fn sound_info() -> Ptr {
+    SOUND_INFO_PTR.read_volatile()
 }
 
 /// `chk_adr_r2`: reads through a song pointer are refused (read as 0) when
@@ -168,8 +170,9 @@ fn checked(addr: usize, value: u32) -> u32 {
     if addr >> 25 != 0 {
         return value;
     }
-    let template = (&raw const (*(&raw const crate::data::m4a_tables::gMPlayJumpTableTemplate)
-        .cast::<u8>())) as usize;
+    let template =
+        (&raw const (*crate::c::view::<u8, _>(&crate::data::m4a_tables::gMPlayJumpTableTemplate)))
+            as usize;
     if addr >= template && addr >> 14 == 0 {
         value
     } else {
@@ -178,17 +181,17 @@ fn checked(addr: usize, value: u32) -> u32 {
 }
 
 /// `ld_r3_tp_adr_i`: the next command byte (checked).
-unsafe fn next_byte(track: Ptr) -> u8 {
-    unsafe {
+fn next_byte(track: Ptr) -> u8 {
+    {
         let p = rp(track, T_CMD_PTR);
         wp(track, T_CMD_PTR, p.add(1));
-        checked(p as usize, u32::from(p.read())) as u8
+        checked(p.addr(), u32::from(p.read())) as u8
     }
 }
 
 /// `ld_r3_tp_adr_i_unchecked`
-unsafe fn next_byte_unchecked(track: Ptr) -> u8 {
-    unsafe {
+fn next_byte_unchecked(track: Ptr) -> u8 {
+    {
         let p = rp(track, T_CMD_PTR);
         wp(track, T_CMD_PTR, p.add(1));
         p.read()
@@ -203,18 +206,16 @@ pub fn umul3232H32(a: u32, b: u32) -> u32 {
 
 /// `SoundMainBTM`: clear 64 bytes (jump table entry 35, Clear64byte).
 #[unsafe(no_mangle)]
-pub unsafe fn SoundMainBTM(p: *mut u32) {
-    unsafe {
-        for i in 0..16 {
-            p.add(i).write(0);
-        }
+pub fn SoundMainBTM(p: crate::global::Loan<'_, u32>) {
+    for i in 0..16 {
+        p.add(i).write(0);
     }
 }
 
 /// `RealClearChain`: unlink a channel from its track's chain (entry 34).
 #[unsafe(no_mangle)]
-pub unsafe fn RealClearChain(chan: Ptr) {
-    unsafe {
+pub fn RealClearChain(chan: Ptr) {
+    {
         let track = rp(chan, C_TRACK);
         if track.is_null() {
             return;
@@ -229,14 +230,14 @@ pub unsafe fn RealClearChain(chan: Ptr) {
         if !next.is_null() {
             wp(next, C_PREV, prev);
         }
-        wp(chan, C_TRACK, core::ptr::null_mut());
+        wp(chan, C_TRACK, Ptr::NULL);
     }
 }
 
 /// `ply_fine` (FINE): stop the track's notes and the track.
 #[unsafe(no_mangle)]
-pub unsafe fn ply_fine(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_fine(_mplay: Ptr, track: Ptr) {
+    {
         let mut chan = rp(track, T_CHAN);
         while !chan.is_null() {
             let sf = r8(chan, C_STATUS);
@@ -252,39 +253,49 @@ pub unsafe fn ply_fine(_mplay: Ptr, track: Ptr) {
 
 /// `MPlayJumpTableCopy(dest)`: the 36 command handlers into `dest`.
 #[unsafe(no_mangle)]
-pub unsafe fn MPlayJumpTableCopy(dest: *mut u32) {
-    unsafe {
-        let src = (&raw const (*(&raw const crate::data::m4a_tables::gMPlayJumpTableTemplate)
-            .cast::<u8>()))
+pub fn MPlayJumpTableCopy(dest: crate::global::Loan<'_, u32>) {
+    {
+        let src = (&raw const (*crate::c::view::<u8, _>(
+            &crate::data::m4a_tables::gMPlayJumpTableTemplate,
+        )))
             .cast::<u32>();
         for i in 0..0x24 {
-            let addr = src.add(i);
-            dest.add(i).write(checked(addr as usize, addr.read()));
+            let addr = unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                src.add(i)
+            };
+            dest.add(i).write(checked(addr as usize, unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                addr.read()
+            }));
         }
     }
 }
 
 /// GOTO: jump to the 32-bit address that follows.
-unsafe fn goto_target(track: Ptr) {
-    unsafe {
+fn goto_target(track: Ptr) {
+    {
         let p = rp(track, T_CMD_PTR);
         let hi = (u32::from(p.add(3).read()) << 24)
             | (u32::from(p.add(2).read()) << 16)
             | (u32::from(p.add(1).read()) << 8);
-        let lo = checked(p as usize, u32::from(p.read()));
-        wp(track, T_CMD_PTR, (hi | lo) as usize as Ptr);
+        let lo = checked(p.addr(), u32::from(p.read()));
+        wp(track, T_CMD_PTR, unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new((hi | lo) as usize as *mut u8)
+        });
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_goto(_mplay: Ptr, track: Ptr) {
-    unsafe { goto_target(track) }
+pub fn ply_goto(_mplay: Ptr, track: Ptr) {
+    goto_target(track)
 }
 
 /// PATT: call a pattern (three levels deep at most; deeper ends the track).
 #[unsafe(no_mangle)]
-pub unsafe fn ply_patt(mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_patt(mplay: Ptr, track: Ptr) {
+    {
         let level = r8(track, T_PATTERN_LEVEL);
         if level >= 3 {
             ply_fine(mplay, track);
@@ -302,8 +313,8 @@ pub unsafe fn ply_patt(mplay: Ptr, track: Ptr) {
 
 /// PEND: return from a pattern.
 #[unsafe(no_mangle)]
-pub unsafe fn ply_pend(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_pend(_mplay: Ptr, track: Ptr) {
+    {
         let level = r8(track, T_PATTERN_LEVEL);
         if level == 0 {
             return;
@@ -320,8 +331,8 @@ pub unsafe fn ply_pend(_mplay: Ptr, track: Ptr) {
 
 /// REPT count, address: repeat `count` times (0 = forever).
 #[unsafe(no_mangle)]
-pub unsafe fn ply_rept(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_rept(_mplay: Ptr, track: Ptr) {
+    {
         let p = rp(track, T_CMD_PTR);
         if p.read() == 0 {
             wp(track, T_CMD_PTR, p.add(1));
@@ -341,13 +352,13 @@ pub unsafe fn ply_rept(_mplay: Ptr, track: Ptr) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_prio(_mplay: Ptr, track: Ptr) {
-    unsafe { w8(track, T_PRIORITY, next_byte(track)) }
+pub fn ply_prio(_mplay: Ptr, track: Ptr) {
+    w8(track, T_PRIORITY, next_byte(track))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_tempo(mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_tempo(mplay: Ptr, track: Ptr) {
+    {
         let d = u32::from(next_byte(track)) << 1;
         w16(mplay, MPI_TEMPO_D, d as u16);
         w16(
@@ -359,8 +370,8 @@ pub unsafe fn ply_tempo(mplay: Ptr, track: Ptr) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_keysh(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_keysh(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_KEY_SHIFT, next_byte(track));
         or8(track, T_FLAGS, MPT_FLG_PITCHG);
     }
@@ -368,8 +379,8 @@ pub unsafe fn ply_keysh(_mplay: Ptr, track: Ptr) {
 
 /// VOICE n: copy tone n of the player's voice group into the track.
 #[unsafe(no_mangle)]
-pub unsafe fn ply_voice(mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_voice(mplay: Ptr, track: Ptr) {
+    {
         let p = rp(track, T_CMD_PTR);
         let n = usize::from(p.read());
         wp(track, T_CMD_PTR, p.add(1));
@@ -377,51 +388,51 @@ pub unsafe fn ply_voice(mplay: Ptr, track: Ptr) {
         // (the address check looks at the tone's base address each time)
         for off in [TD_TYPE, TD_WAV, TD_ATTACK] {
             let word = tone.add(off).cast::<u32>().read();
-            w32(track, T_TONE + off, checked(tone as usize, word));
+            w32(track, T_TONE + off, checked(tone.addr(), word));
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_vol(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_vol(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_VOL, next_byte(track));
         or8(track, T_FLAGS, MPT_FLG_VOLCHG);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_pan(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_pan(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_PAN, next_byte(track).wrapping_sub(C_V));
         or8(track, T_FLAGS, MPT_FLG_VOLCHG);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_bend(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_bend(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_BEND, next_byte(track).wrapping_sub(C_V));
         or8(track, T_FLAGS, MPT_FLG_PITCHG);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_bendr(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_bendr(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_BEND_RANGE, next_byte(track));
         or8(track, T_FLAGS, MPT_FLG_PITCHG);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_lfodl(_mplay: Ptr, track: Ptr) {
-    unsafe { w8(track, T_LFO_DELAY, next_byte(track)) }
+pub fn ply_lfodl(_mplay: Ptr, track: Ptr) {
+    w8(track, T_LFO_DELAY, next_byte(track))
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_modt(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_modt(_mplay: Ptr, track: Ptr) {
+    {
         let v = next_byte(track);
         if r8(track, T_MOD_T) != v {
             w8(track, T_MOD_T, v);
@@ -431,8 +442,8 @@ pub unsafe fn ply_modt(_mplay: Ptr, track: Ptr) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_tune(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_tune(_mplay: Ptr, track: Ptr) {
+    {
         w8(track, T_TUNE, next_byte(track).wrapping_sub(C_V));
         or8(track, T_FLAGS, MPT_FLG_PITCHG);
     }
@@ -440,25 +451,28 @@ pub unsafe fn ply_tune(_mplay: Ptr, track: Ptr) {
 
 /// PORT reg, value: write a sound register (REG_SOUND1CNT_L + reg).
 #[unsafe(no_mangle)]
-pub unsafe fn ply_port(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_port(_mplay: Ptr, track: Ptr) {
+    {
         let p = rp(track, T_CMD_PTR);
         let reg = (0x0400_0060usize + usize::from(p.read())) as *mut u8;
         let vp = p.add(1);
         wp(track, T_CMD_PTR, p.add(2));
-        let value = checked(vp as usize, u32::from(vp.read())) as u8;
-        crate::c::volatile_write(reg, value);
+        let value = checked(vp.addr(), u32::from(vp.read())) as u8;
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::c::volatile_write(reg, value)
+        };
     }
 }
 
 /// Restart the Direct Sound FIFO DMAs every `pcmDmaPeriod` frames.
 #[unsafe(no_mangle)]
-pub unsafe fn m4aSoundVSync() {
-    const REG_DMA1CNT: *mut u32 = 0x0400_00C4 as *mut u32;
-    const REG_DMA2CNT: *mut u32 = 0x0400_00D0 as *mut u32;
+pub fn m4aSoundVSync() {
+    const REG_DMA1CNT: crate::global::Link<u32> = crate::global::Link::<u32>::io(0x0400_00C4);
+    const REG_DMA2CNT: crate::global::Link<u32> = crate::global::Link::<u32>::io(0x0400_00D0);
     const DMA_REPEAT_BIT: u32 = 1 << 25;
     const RESET: u32 = 0x8440_0004; // ENABLE | START_NOW | 32BIT | DEST_FIXED, 4 words
-    unsafe {
+    {
         let si = sound_info();
         if r32(si, SI_IDENT).wrapping_sub(ID_NUMBER) > 1 {
             return;
@@ -471,19 +485,19 @@ pub unsafe fn m4aSoundVSync() {
         w8(si, SI_PCM_DMA_COUNTER, r8(si, SI_PCM_DMA_PERIOD));
         for cnt in [REG_DMA1CNT, REG_DMA2CNT] {
             if cnt.read_volatile() & DMA_REPEAT_BIT != 0 {
-                crate::c::volatile_write(cnt, RESET);
+                cnt.write_volatile(RESET);
             }
         }
         for cnt in [REG_DMA1CNT, REG_DMA2CNT] {
             let hi = cnt.cast::<u16>().add(1);
-            crate::c::volatile_write(hi, 0x0400); // off
-            crate::c::volatile_write(hi, 0xB600); // ENABLE | SPECIAL | 32BIT | REPEAT
+            hi.write_volatile(0x0400); // off
+            hi.write_volatile(0xB600); // ENABLE | SPECIAL | 32BIT | REPEAT
         }
     }
 }
 
-unsafe fn clear_mod_m(track: Ptr) {
-    unsafe {
+fn clear_mod_m(track: Ptr) {
+    {
         w8(track, T_MOD_M, 0);
         w8(track, T_LFO_SPEED_C, 0);
         or8(
@@ -499,8 +513,8 @@ unsafe fn clear_mod_m(track: Ptr) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_lfos(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_lfos(_mplay: Ptr, track: Ptr) {
+    {
         let v = next_byte_unchecked(track);
         w8(track, T_LFO_SPEED, v);
         if v == 0 {
@@ -510,8 +524,8 @@ pub unsafe fn ply_lfos(_mplay: Ptr, track: Ptr) {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ply_mod(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_mod(_mplay: Ptr, track: Ptr) {
+    {
         let v = next_byte_unchecked(track);
         w8(track, T_MOD, v);
         if v == 0 {
@@ -522,8 +536,8 @@ pub unsafe fn ply_mod(_mplay: Ptr, track: Ptr) {
 
 /// EOT [key]: release the tied note (the first matching one).
 #[unsafe(no_mangle)]
-pub unsafe fn ply_endtie(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_endtie(_mplay: Ptr, track: Ptr) {
+    {
         let p = rp(track, T_CMD_PTR);
         let key = if p.read() < 0x80 {
             let k = p.read();
@@ -547,8 +561,8 @@ pub unsafe fn ply_endtie(_mplay: Ptr, track: Ptr) {
 
 /// `TrackStop(mplayInfo, track)`: silence and unlink every channel.
 #[unsafe(no_mangle)]
-pub unsafe fn TrackStop(_mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn TrackStop(_mplay: Ptr, track: Ptr) {
+    {
         if r8(track, T_FLAGS) & MPT_FLG_EXIST == 0 {
             return;
         }
@@ -558,23 +572,25 @@ pub unsafe fn TrackStop(_mplay: Ptr, track: Ptr) {
             if sf != 0 {
                 let cgb = r8(chan, C_TYPE) & TONEDATA_TYPE_CGB;
                 if cgb != 0 {
-                    let osc_off: unsafe fn(u8) =
-                        core::mem::transmute(rp(sound_info(), SI_CGB_OSC_OFF));
+                    let osc_off: fn(u8) = unsafe {
+                        /* SAFETY: a pointer of the same size, stored as a number. */
+                        core::mem::transmute(rp(sound_info(), SI_CGB_OSC_OFF))
+                    };
                     osc_off(cgb);
                 }
                 w8(chan, C_STATUS, 0);
             }
-            wp(chan, C_TRACK, core::ptr::null_mut());
+            wp(chan, C_TRACK, Ptr::NULL);
             chan = rp(chan, C_NEXT);
         }
-        wp(track, T_CHAN, core::ptr::null_mut());
+        wp(track, T_CHAN, Ptr::NULL);
     }
 }
 
 /// `ChnVolSetAsm`: channel volumes from velocity, rhythm pan and the
 /// track's left/right volume.
-unsafe fn chn_vol_set(chan: Ptr, track: Ptr) {
-    unsafe {
+fn chn_vol_set(chan: Ptr, track: Ptr) {
+    {
         let velocity = i32::from(r8(chan, C_VELOCITY));
         let pan = i32::from(r8(chan, C_RHYTHM_PAN) as i8);
         let right = (i32::from(r8(track, T_VOL_MR)) * ((0x80 + pan) * velocity)) >> 14;
@@ -599,12 +615,15 @@ unsafe fn chn_vol_set(chan: Ptr, track: Ptr) {
 /// Note commands 0xCF..: `ply_note(noteLengthIndex, mplayInfo, track)`,
 /// reached through SoundInfo.plynote.
 #[unsafe(no_mangle)]
-pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
-    unsafe {
+pub fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
+    {
         let si = sound_info();
-        let clock = (&raw const (*(&raw const crate::data::m4a_tables::gClockTable).cast::<u8>()))
+        let clock = (&raw const (*crate::c::view::<u8, _>(&crate::data::m4a_tables::gClockTable)))
             .cast::<u8>();
-        w8(track, T_GATE_TIME, clock.add(length_index as usize).read());
+        w8(track, T_GATE_TIME, unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            clock.add(length_index as usize).read()
+        });
 
         // key [velocity [gate time extension]]
         let mut p = rp(track, T_CMD_PTR);
@@ -675,8 +694,7 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
                 let p = u32::from(r8(c, C_PRIORITY));
                 // take it from a lower priority, or an equal one on a
                 // track at or after this one
-                let take =
-                    p < priority || (p == priority && rp(c, C_TRACK) as usize >= track as usize);
+                let take = p < priority || (p == priority && rp(c, C_TRACK).addr() >= track.addr());
                 if !take {
                     return;
                 }
@@ -685,11 +703,11 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
         } else {
             // a free channel, else the lowest-priority (stopping ones first)
             let mut best_prio = priority;
-            let mut best_track = track as usize;
+            let mut best_track = track.addr();
             let mut stopping = false;
-            let mut best: Ptr = core::ptr::null_mut();
+            let mut best: Ptr = Ptr::NULL;
             let mut c = si.add(SI_CHANS);
-            let mut found_free: Ptr = core::ptr::null_mut();
+            let mut found_free: Ptr = Ptr::NULL;
             // do-while in the assembly: one channel is looked at even if
             // maxChans is 0
             let mut count = i32::from(r8(si, SI_MAX_CHANS));
@@ -703,7 +721,7 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
                     if !stopping {
                         stopping = true;
                         best_prio = u32::from(r8(c, C_PRIORITY));
-                        best_track = rp(c, C_TRACK) as usize;
+                        best_track = rp(c, C_TRACK).addr();
                         best = c;
                         false
                     } else {
@@ -714,7 +732,7 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
                 };
                 if compare {
                     let p = u32::from(r8(c, C_PRIORITY));
-                    let t = rp(c, C_TRACK) as usize;
+                    let t = rp(c, C_TRACK).addr();
                     if p < best_prio {
                         best_prio = p;
                         best_track = t;
@@ -746,7 +764,7 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
 
         // Put it at the head of the track's chain and set it up.
         crate::m4a::ClearChain(chan.cast());
-        wp(chan, C_PREV, core::ptr::null_mut());
+        wp(chan, C_PREV, Ptr::NULL);
         let head = rp(track, T_CHAN);
         wp(chan, C_NEXT, head);
         if !head.is_null() {
@@ -759,7 +777,7 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
         if lfo_delay != 0 {
             clear_mod_m(track);
         }
-        crate::m4a::TrkVolPitSet(mplay.cast(), track.cast());
+        crate::m4a::TrkVolPitSet(mplay.seen(), track.seen());
         // gate time, key, velocity, running status in one word; the last
         // three land on midiKey, velocity and priority (then overwritten)
         w32(chan, C_GATE_TIME, r32(track, T_GATE_TIME));
@@ -789,12 +807,14 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
                     ps
                 },
             );
-            let to_freq: unsafe fn(u8, u8, u8) -> u32 =
-                core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ));
+            let to_freq: fn(u8, u8, u8) -> u32 = unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ))
+            };
             to_freq(cgb, k as u8, r8(track, T_PIT_M))
         } else {
             w32(chan, C_COUNT, r32(track, T_UNK_3C));
-            crate::m4a::MidiKeyToFreq(wav.cast(), k as u8, r8(track, T_PIT_M))
+            crate::m4a::MidiKeyToFreq(wav.seen(), k as u8, r8(track, T_PIT_M))
         };
         w32(chan, C_FREQUENCY, frequency);
         w8(chan, C_STATUS, SF_START);
@@ -805,15 +825,18 @@ pub unsafe fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
 /// `MPlayMain(mplayInfo)`: one frame of a music player: run as many ticks
 /// as the tempo allows, then push volume/pitch changes to the channels.
 #[unsafe(no_mangle)]
-pub unsafe fn MPlayMain(mplay: Ptr) {
-    unsafe {
+pub fn MPlayMain(mplay: Ptr) {
+    {
         if r32(mplay, MPI_IDENT) != ID_NUMBER {
             return;
         }
         w32(mplay, MPI_IDENT, ID_NUMBER + 1);
         let func = r32(mplay, MPI_FUNC);
         if func != 0 {
-            let f: unsafe fn(u32) = core::mem::transmute(func as usize);
+            let f: fn(u32) = unsafe {
+                /* SAFETY: a pointer of the same size, stored as a number. */
+                core::mem::transmute(func as usize)
+            };
             f(r32(mplay, MPI_INTP));
         }
         run(mplay);
@@ -821,13 +844,13 @@ pub unsafe fn MPlayMain(mplay: Ptr) {
     }
 }
 
-unsafe fn run(mplay: Ptr) {
-    unsafe {
+fn run(mplay: Ptr) {
+    {
         if (r32(mplay, MPI_STATUS) as i32) < 0 {
             return;
         }
         let si = sound_info();
-        crate::m4a::FadeOutBody(mplay.cast());
+        crate::m4a::FadeOutBody(mplay.seen());
         if (r32(mplay, MPI_STATUS) as i32) < 0 {
             return;
         }
@@ -870,7 +893,7 @@ unsafe fn run(mplay: Ptr) {
         loop {
             let flags = r8(track, T_FLAGS);
             if flags & 0x80 != 0 && flags & (MPT_FLG_VOLCHG | MPT_FLG_PITCHG) != 0 {
-                crate::m4a::TrkVolPitSet(mplay.cast(), track.cast());
+                crate::m4a::TrkVolPitSet(mplay.seen(), track.seen());
                 let mut chan = rp(track, T_CHAN);
                 while !chan.is_null() {
                     if r8(chan, C_STATUS) & SF_ON == 0 {
@@ -890,13 +913,15 @@ unsafe fn run(mplay: Ptr) {
                                 k = 0;
                             }
                             if cgb != 0 {
-                                let to_freq: unsafe fn(u8, u8, u8) -> u32 =
-                                    core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ));
+                                let to_freq: fn(u8, u8, u8) -> u32 = unsafe {
+                                    /* SAFETY: a pointer of the same size, stored as a number. */
+                                    core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ))
+                                };
                                 w32(chan, C_FREQUENCY, to_freq(cgb, k as u8, r8(track, T_PIT_M)));
                                 or8(chan, CGB_MODIFY, CGB_MO_PIT);
                             } else {
                                 let f = crate::m4a::MidiKeyToFreq(
-                                    rp(chan, C_WAV).cast(),
+                                    rp(chan, C_WAV).seen(),
                                     k as u8,
                                     r8(track, T_PIT_M),
                                 );
@@ -918,8 +943,8 @@ unsafe fn run(mplay: Ptr) {
 }
 
 /// One tick of one (existing) track.
-unsafe fn tick_track(si: Ptr, mplay: Ptr, track: Ptr) {
-    unsafe {
+fn tick_track(si: Ptr, mplay: Ptr, track: Ptr) {
+    {
         // Gate times: stop notes whose time is up; unlink finished channels.
         let mut chan = rp(track, T_CHAN);
         while !chan.is_null() {
@@ -961,23 +986,31 @@ unsafe fn tick_track(si: Ptr, mplay: Ptr, track: Ptr) {
                 }
             }
             if cmd >= 0xCF {
-                let note: unsafe fn(u32, Ptr, Ptr) = core::mem::transmute(rp(si, SI_PLYNOTE));
+                let note: fn(u32, Ptr, Ptr) = unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute(rp(si, SI_PLYNOTE))
+                };
                 note(u32::from(cmd - 0xCF), mplay, track);
             } else if cmd > 0xB0 {
                 let n = cmd - 0xB1;
                 w8(mplay, MPI_CMD, n);
                 let table = rp(si, SI_MPLAY_JUMP_TABLE).cast::<u32>();
-                let handler: unsafe fn(Ptr, Ptr) =
-                    core::mem::transmute(table.add(usize::from(n)).read() as usize);
+                let handler: fn(Ptr, Ptr) = unsafe {
+                    /* SAFETY: a pointer of the same size, stored as a number. */
+                    core::mem::transmute(table.add(usize::from(n)).read() as usize)
+                };
                 handler(mplay, track);
                 if r8(track, T_FLAGS) == 0 {
                     return; // the track ended
                 }
             } else {
-                let clock = (&raw const (*(&raw const crate::data::m4a_tables::gClockTable)
-                    .cast::<u8>()))
-                    .cast::<u8>();
-                w8(track, T_WAIT, clock.add(usize::from(cmd - 0x80)).read());
+                let clock =
+                    (&raw const (*crate::c::view::<u8, _>(&crate::data::m4a_tables::gClockTable)))
+                        .cast::<u8>();
+                w8(track, T_WAIT, unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    clock.add(usize::from(cmd - 0x80)).read()
+                });
             }
         }
         w8(track, T_WAIT, r8(track, T_WAIT) - 1);

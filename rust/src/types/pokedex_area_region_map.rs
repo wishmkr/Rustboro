@@ -12,6 +12,9 @@ pub struct PokedexAreaMapTemplate {
     bits_0: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokedexAreaMapTemplate {}
+
 impl PokedexAreaMapTemplate {
     #[inline(always)]
     pub fn bg(&self) -> u32 {
@@ -46,6 +49,9 @@ impl PokedexAreaMapTemplate {
         self.bits_0 = (self.bits_0 & !(0xfffff << 12)) | ((v as u32 & 0xfffff) << 12);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PokedexAreaMapTemplate {}
 
 unsafe impl Sync for PokedexAreaMapTemplate {}
 

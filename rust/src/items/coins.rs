@@ -12,6 +12,7 @@ use crate::ffi::{
     RemoveWindow, SetWindowTemplateFields, StringExpandPlaceholders, WindowTemplate, gStringVar1,
     gStringVar4,
 };
+use crate::menu::ClearStdWindowAndFrame;
 use crate::save_blocks::{save_block1, save_block2};
 use crate::types::{SaveBlock1, SaveBlock2};
 use core::ffi::c_int;
@@ -78,15 +79,8 @@ impl<'a> Coins<'a> {
 
 /// `GetStringRightAlignXOffset` with this module's view of its types.
 #[inline]
-unsafe fn GetStringRightAlignXOffset(a0: c_int, a1: *const u8, a2: c_int) -> c_int {
-    unsafe { crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2) }
-}
-/// `ClearStdWindowAndFrame` with this module's view of its types.
-#[inline]
-unsafe fn ClearStdWindowAndFrame(a0: u8, a1: u8) {
-    unsafe {
-        crate::menu::ClearStdWindowAndFrame(a0, a1);
-    }
+fn GetStringRightAlignXOffset(a0: c_int, a1: crate::global::View<'_, u8>, a2: c_int) -> c_int {
+    crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2)
 }
 
 /// The save's coins.
@@ -95,27 +89,53 @@ unsafe fn ClearStdWindowAndFrame(a0: u8, a1: u8) {
 /// The save blocks must be set up (they are, from boot on), and nothing else
 /// may be using them while the result lives.
 unsafe fn save_coins() -> Coins<'static> {
-    unsafe { Coins::new(save_block1(), save_block2()) }
+    unsafe { Coins::new(&mut *save_block1().ptr(), &*save_block2().ptr()) }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetCoins() -> u16 {
-    unsafe { save_coins() }.get()
+pub fn GetCoins() -> u16 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            save_coins()
+        }
+    }
+    .get()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetCoins(amount: u16) {
-    unsafe { save_coins() }.set(amount);
+pub fn SetCoins(amount: u16) {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            save_coins()
+        }
+    }
+    .set(amount);
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddCoins(amount: u16) -> u8 {
-    unsafe { save_coins() }.add(amount).into()
+pub fn AddCoins(amount: u16) -> u8 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            save_coins()
+        }
+    }
+    .add(amount)
+    .into()
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveCoins(amount: u16) -> u8 {
-    unsafe { save_coins() }.remove(amount).into()
+pub fn RemoveCoins(amount: u16) -> u8 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            save_coins()
+        }
+    }
+    .remove(amount)
+    .into()
 }
 
 // ------------------------------------------------------------ coins window
@@ -128,39 +148,58 @@ const STR_CONV_MODE_RIGHT_ALIGN: c_int = 1;
 
 /// Prints "`amount` COINS" right-aligned in the coins window.
 #[unsafe(no_mangle)]
-pub unsafe fn PrintCoinsString(amount: u32) {
-    unsafe {
+pub fn PrintCoinsString(amount: u32) {
+    {
         ConvertIntToDecimalStringN(
-            (&raw mut gStringVar1).cast(),
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
             amount as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             4,
         );
         StringExpandPlaceholders(
-            (&raw mut gStringVar4).cast(),
-            &raw const (*(&raw const crate::data::strings::gText_Coins).cast::<u8>()),
+            crate::global::Loan::to(crate::gl!(&gStringVar4)).cast(),
+            crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Coins)),
         );
-        let text = (&raw const gStringVar4).cast::<u8>();
-        let x = GetStringRightAlignXOffset(c_int::from(FONT_NORMAL), text, 0x40);
-        AddTextPrinterParameterized(
-            COINS_WINDOW_ID.get(),
-            FONT_NORMAL,
-            text,
-            x as u8,
-            1,
-            0,
-            None,
+        let text = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+        let x = GetStringRightAlignXOffset(
+            c_int::from(FONT_NORMAL),
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(text)
+            },
+            0x40,
         );
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            AddTextPrinterParameterized(
+                COINS_WINDOW_ID.get(),
+                FONT_NORMAL,
+                text,
+                x as u8,
+                1,
+                0,
+                None,
+            )
+        };
     }
 }
 
 /// Opens the coins window at tile (x, y), showing `amount`.
 #[unsafe(no_mangle)]
-pub unsafe fn ShowCoinsWindow(amount: u32, x: u8, y: u8) {
+pub fn ShowCoinsWindow(amount: u32, x: u8, y: u8) {
     let mut template = WindowTemplate::default();
-    unsafe {
-        SetWindowTemplateFields(&raw mut template, 0, x, y, 8, 2, 0xf, 0x141);
-        COINS_WINDOW_ID.set(AddWindow(&raw const template) as u8);
+    {
+        SetWindowTemplateFields(
+            crate::global::lend(&mut template),
+            0,
+            x,
+            y,
+            8,
+            2,
+            0xf,
+            0x141,
+        );
+        COINS_WINDOW_ID.set(AddWindow(&template) as u8);
         FillWindowPixelBuffer(COINS_WINDOW_ID.get(), 0);
         PutWindowTilemap(COINS_WINDOW_ID.get());
         DrawStdFrameWithCustomTileAndPalette(COINS_WINDOW_ID.get(), 0, 0x214, 0xe);
@@ -170,8 +209,8 @@ pub unsafe fn ShowCoinsWindow(amount: u32, x: u8, y: u8) {
 
 /// Closes the coins window.
 #[unsafe(no_mangle)]
-pub unsafe fn HideCoinsWindow() {
-    unsafe {
+pub fn HideCoinsWindow() {
+    {
         ClearStdWindowAndFrame(COINS_WINDOW_ID.get(), 1);
         RemoveWindow(COINS_WINDOW_ID.get());
     }

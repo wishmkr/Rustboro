@@ -55,31 +55,36 @@ pub static gSineTable: [i16; 320] = build_sine_table();
 #[cfg_attr(target_os = "none", unsafe(link_section = ".rodata"))]
 pub static gSineDegreeTable: [i16; 180] = build_sine_degree_table();
 
+/// `gSineTable[index]`. C doesn't check the index, and animations do go past
+/// the end; on the GBA they get what the ROM has there.
+#[cfg(target_os = "none")]
+fn sine(index: i16) -> i16 {
+    let p = (&raw const gSineTable).cast::<i16>();
+    // SAFETY: an index is at most 64 KiB either way, which in this ROM is
+    // still ROM.
+    unsafe { p.wrapping_offset(index as isize).read_volatile() }
+}
+
+#[cfg(not(target_os = "none"))]
+fn sine(index: i16) -> i16 {
+    gSineTable.get(index as usize).copied().unwrap_or(0)
+}
+
 #[unsafe(no_mangle)]
-pub unsafe fn Sin(index: i16, amplitude: i16) -> i16 {
-    let value = unsafe {
-        (&raw const gSineTable)
-            .cast::<i16>()
-            .add(index as usize)
-            .read()
-    };
+pub fn Sin(index: i16, amplitude: i16) -> i16 {
+    let value = sine(index);
     ((i32::from(amplitude) * i32::from(value)) >> 8) as i16
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Cos(index: i16, amplitude: i16) -> i16 {
-    unsafe { Sin(index.wrapping_add(64), amplitude) }
+pub fn Cos(index: i16, amplitude: i16) -> i16 {
+    Sin(index.wrapping_add(64), amplitude)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Sin2(angle: u16) -> i16 {
+pub fn Sin2(angle: u16) -> i16 {
     let angle_mod = usize::from(angle % 180);
-    let value = unsafe {
-        (&raw const gSineDegreeTable)
-            .cast::<i16>()
-            .add(angle_mod)
-            .read()
-    };
+    let value = gSineDegreeTable[angle_mod];
     if ((angle / 180) & 1) != 0 {
         -value
     } else {
@@ -88,8 +93,8 @@ pub unsafe fn Sin2(angle: u16) -> i16 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Cos2(angle: u16) -> i16 {
-    unsafe { Sin2(angle.wrapping_add(90)) }
+pub fn Cos2(angle: u16) -> i16 {
+    Sin2(angle.wrapping_add(90))
 }
 
 #[cfg(test)]
@@ -115,13 +120,11 @@ mod tests {
 
     #[test]
     fn fixed_point_trig_functions_match_cardinal_angles() {
-        unsafe {
-            assert_eq!(Sin(64, 100), 100);
-            assert_eq!(Cos(0, 100), 100);
-            assert_eq!(Sin2(90), 4096);
-            assert_eq!(Sin2(270), -4096);
-            assert_eq!(Cos2(0), 4096);
-            assert_eq!(Cos2(180), -4096);
-        }
+        assert_eq!(Sin(64, 100), 100);
+        assert_eq!(Cos(0, 100), 100);
+        assert_eq!(Sin2(90), 4096);
+        assert_eq!(Sin2(270), -4096);
+        assert_eq!(Cos2(0), 4096);
+        assert_eq!(Cos2(180), -4096);
     }
 }

@@ -4,10 +4,18 @@
 //! reaches 0 faints (and is cured); if the whole party faints, the player
 //! whites out.
 
+use crate::battle_pike::InBattlePike;
+use crate::battle_pyramid::CurrentBattlePyramidLocation;
 use crate::box_mon::POKEMON_NAME_LENGTH;
 use crate::event_data::var_set;
+use crate::field_message_box::IsFieldMessageBoxHidden;
+use crate::fldeff_misc::FldEffPoison_Start;
 use crate::party::{PARTY_SIZE, player_party};
+use crate::party_menu::GetAilmentFromStatus;
+use crate::script::ScriptContext_Enable;
+use crate::script::ScriptContext_Stop;
 use crate::task::{create_task, destroy_task, task_data};
+use crate::trainer_hill::InTrainerHillChallenge;
 use crate::types::Pokemon;
 
 const SPECIES_EGG: u16 = 412;
@@ -27,66 +35,20 @@ const FLDPSN_FRONTIER_WHITEOUT: u16 = 2;
 
 /// `AdjustFriendship` with this module's view of its types.
 #[inline]
-unsafe fn AdjustFriendship(a0: *mut Pokemon, a1: u8) {
-    unsafe {
+fn AdjustFriendship(a0: &crate::global::Global<Pokemon>, a1: u8) {
+    {
         crate::pokemon::AdjustFriendship(a0 as _, a1);
     }
 }
-/// `GetAilmentFromStatus` with this module's view of its types.
-#[inline]
-unsafe fn GetAilmentFromStatus(a0: u32) -> u8 {
-    crate::party_menu::GetAilmentFromStatus(a0)
-}
 /// `ShowFieldMessage` with this module's view of its types.
 #[inline]
-unsafe fn ShowFieldMessage(a0: *const u8) -> u8 {
-    unsafe { crate::field_message_box::ShowFieldMessage(a0 as _) }
-}
-/// `IsFieldMessageBoxHidden` with this module's view of its types.
-#[inline]
-unsafe fn IsFieldMessageBoxHidden() -> u8 {
-    unsafe { crate::field_message_box::IsFieldMessageBoxHidden() }
-}
-/// `CurrentBattlePyramidLocation` with this module's view of its types.
-#[inline]
-unsafe fn CurrentBattlePyramidLocation() -> u8 {
-    unsafe { crate::battle_pyramid::CurrentBattlePyramidLocation() }
-}
-/// `InBattlePike` with this module's view of its types.
-#[inline]
-unsafe fn InBattlePike() -> u8 {
-    unsafe { crate::battle_pike::InBattlePike() }
-}
-/// `InTrainerHillChallenge` with this module's view of its types.
-#[inline]
-unsafe fn InTrainerHillChallenge() -> u8 {
-    unsafe { crate::trainer_hill::InTrainerHillChallenge() }
-}
-/// `ScriptContext_Enable` with this module's view of its types.
-#[inline]
-unsafe fn ScriptContext_Enable() {
-    unsafe {
-        crate::script::ScriptContext_Enable();
-    }
-}
-/// `ScriptContext_Stop` with this module's view of its types.
-#[inline]
-unsafe fn ScriptContext_Stop() {
-    unsafe {
-        crate::script::ScriptContext_Stop();
-    }
+fn ShowFieldMessage(a0: crate::global::View<'_, u8>) -> u8 {
+    crate::field_message_box::ShowFieldMessage(a0 as _)
 }
 /// `StringGet_Nickname` with this module's view of its types.
 #[inline]
-unsafe fn StringGet_Nickname(a0: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringGet_Nickname(a0 as _) as *mut u8 }
-}
-/// `FldEffPoison_Start` with this module's view of its types.
-#[inline]
-unsafe fn FldEffPoison_Start() {
-    unsafe {
-        crate::fldeff_misc::FldEffPoison_Start();
-    }
+fn StringGet_Nickname<'a>(a0: crate::global::Loan<'a, u8>) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringGet_Nickname(a0 as _).cast()
 }
 
 /// Party slot `i`.
@@ -94,7 +56,7 @@ unsafe fn FldEffPoison_Start() {
 /// # Safety
 /// The party must not be in use elsewhere while the result lives.
 unsafe fn party_mon<'a>(i: usize) -> &'a mut Pokemon {
-    unsafe { &mut player_party()[i] }
+    unsafe { &mut *player_party().cast::<Pokemon>().at(i).ptr() }
 }
 
 /// A Pokémon that can faint: one that isn't an egg (or an empty slot).
@@ -105,7 +67,7 @@ fn is_valid_species(mon: &mut Pokemon) -> bool {
 
 fn is_poisoned(mon: &Pokemon) -> bool {
     // SAFETY: a plain C function.
-    unsafe { GetAilmentFromStatus(mon.status) == AILMENT_PSN }
+    GetAilmentFromStatus(mon.status) == AILMENT_PSN
 }
 
 fn all_mons_fainted() -> bool {
@@ -127,17 +89,24 @@ fn mon_fainted_from_poison(i: usize) -> bool {
 fn faint_from_field_poison(i: usize) {
     // SAFETY: as in all_mons_fainted; AdjustFriendship takes a party mon.
     let mon = unsafe { party_mon(i) };
-    unsafe { AdjustFriendship(mon, FRIENDSHIP_EVENT_FAINT_FIELD_PSN) };
+    {
+        AdjustFriendship(crate::global::cell(mon), FRIENDSHIP_EVENT_FAINT_FIELD_PSN)
+    };
     mon.status = 0;
     let mut name = [0u8; POKEMON_NAME_LENGTH + 1];
     mon.r#box.nickname(&mut name);
     // SAFETY: gStringVar1 is a 256-byte string buffer, used only here now.
     unsafe {
-        let buffer = &mut (*(&raw mut crate::string_util::gStringVar1)).0.0;
+        let buffer = &mut (*(crate::gl!(&raw @at crate::string_util::gStringVar1;)))
+            .0
+            .0;
         for (dst, src) in buffer.iter_mut().zip(name) {
             *dst = src;
         }
-        StringGet_Nickname(buffer.as_mut_ptr());
+        StringGet_Nickname({
+            /* SAFETY: a local, which `StringGet_Nickname` doesn't keep. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        });
     }
 }
 
@@ -150,7 +119,7 @@ fn faint_from_field_poison(i: usize) {
 fn Task_TryFieldPoisonWhiteOut(task_id: u8) {
     // SAFETY: copied out; the borrow ends before any other code runs.
     let (mut state, mut slot) = {
-        let data = unsafe { task_data(task_id) };
+        let data = { task_data(task_id) };
         (data[0], data[1])
     };
     match state {
@@ -159,9 +128,9 @@ fn Task_TryFieldPoisonWhiteOut(task_id: u8) {
                 if mon_fainted_from_poison(slot as usize) {
                     faint_from_field_poison(slot as usize);
                     // SAFETY: a plain C function showing static text.
-                    unsafe {
-                        ShowFieldMessage(&raw const (*(&raw const crate::data::strings::gText_PkmnFainted_FldPsn).cast::<u8>()))
-                    };
+                    ShowFieldMessage(crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_PkmnFainted_FldPsn,
+                    )));
                     state += 1;
                     break;
                 }
@@ -173,14 +142,14 @@ fn Task_TryFieldPoisonWhiteOut(task_id: u8) {
         }
         1 => {
             // SAFETY: plain C function.
-            if unsafe { IsFieldMessageBoxHidden() } != 0 {
+            if { IsFieldMessageBoxHidden() } != 0 {
                 state -= 1;
             }
         }
         2 => {
             let result = if !all_mons_fainted() {
                 FLDPSN_NO_WHITEOUT
-            } else if unsafe {
+            } else if {
                 CurrentBattlePyramidLocation() != 0
                     || InBattlePike() != 0
                     || InTrainerHillChallenge() != 0
@@ -192,14 +161,16 @@ fn Task_TryFieldPoisonWhiteOut(task_id: u8) {
             };
             var_set(VAR_RESULT, result);
             // SAFETY: plain C function.
-            unsafe { ScriptContext_Enable() };
+            {
+                ScriptContext_Enable()
+            };
             destroy_task(task_id);
             return;
         }
         _ => {}
     }
     // SAFETY: as above.
-    let data = unsafe { task_data(task_id) };
+    let mut data = { task_data(task_id) };
     data[0] = state;
     data[1] = slot;
 }
@@ -220,7 +191,9 @@ pub fn do_poison_field_effect() -> i32 {
     }
     if fainted != 0 || poisoned != 0 {
         // SAFETY: plain C function.
-        unsafe { FldEffPoison_Start() };
+        {
+            FldEffPoison_Start()
+        };
     }
     if fainted != 0 {
         FLDPSN_FNT
@@ -238,7 +211,9 @@ pub fn do_poison_field_effect() -> i32 {
 pub fn TryFieldPoisonWhiteOut() {
     create_task(Task_TryFieldPoisonWhiteOut, 80);
     // SAFETY: plain C function.
-    unsafe { ScriptContext_Stop() };
+    {
+        ScriptContext_Stop()
+    };
 }
 
 #[unsafe(no_mangle)]

@@ -86,7 +86,7 @@ pub fn pick_lottery_corner_ticket() {
     };
 
     // SAFETY: nothing else uses the party or the PC during this special.
-    let party = unsafe { player_party() };
+    let mut party = { player_party() };
     for i in 0..PARTY_SIZE {
         let mon = &mut party[i].r#box;
         if mon.species() == 0 {
@@ -95,7 +95,7 @@ pub fn pick_lottery_corner_ticket() {
         check(mon, Winner::Party(i));
     }
     // SAFETY: as above.
-    let storage = unsafe { pc_storage() };
+    let mut storage = { pc_storage() };
     for b in 0..TOTAL_BOXES_COUNT {
         for slot in 0..IN_BOX_COUNT {
             check(&mut storage.boxes[b][slot], Winner::Box(b, slot));
@@ -126,18 +126,23 @@ pub fn pick_lottery_corner_ticket() {
     }
     // SAFETY: gStringVar1 is a 256-byte string buffer, used only here now.
     unsafe {
-        let buffer = &mut (*(&raw mut crate::string_util::gStringVar1)).0.0;
+        let buffer = &mut (*(crate::gl!(&raw @at crate::string_util::gStringVar1;)))
+            .0
+            .0;
         for (dst, src) in buffer.iter_mut().zip(name) {
             *dst = src;
         }
-        StringGet_Nickname(buffer.as_mut_ptr());
+        StringGet_Nickname({
+            /* SAFETY: a local, which `StringGet_Nickname` doesn't keep. */
+            crate::global::Link::new(buffer.as_mut_ptr())
+        });
     }
 }
 
 /// `StringGet_Nickname` with this module's view of its types.
 #[inline]
-unsafe fn StringGet_Nickname(a0: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringGet_Nickname(a0 as _) as *mut u8 }
+fn StringGet_Nickname<'a>(a0: crate::global::Loan<'a, u8>) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringGet_Nickname(a0 as _).cast()
 }
 
 // ------------------------------------------------------------------ C names

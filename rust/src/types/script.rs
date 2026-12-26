@@ -12,13 +12,16 @@ pub struct ScriptContext {
     pub stackDepth: u8,
     pub mode: u8,
     pub comparisonResult: u8,
-    pub nativePtr: Option<unsafe fn() -> u8>,
-    pub scriptPtr: *mut u8,
-    pub stack: CArray<*mut u8, 20>,
-    pub cmdTable: *mut Option<unsafe fn(*mut ScriptContext) -> u8>,
-    pub cmdTableEnd: *mut Option<unsafe fn(*mut ScriptContext) -> u8>,
+    pub nativePtr: Option<fn() -> u8>,
+    pub scriptPtr: crate::global::Link<u8>,
+    pub stack: CArray<crate::global::Link<u8>, 20>,
+    pub cmdTable: *mut Option<fn(crate::global::Ref<ScriptContext>) -> u8>,
+    pub cmdTableEnd: *mut Option<fn(crate::global::Ref<ScriptContext>) -> u8>,
     pub data: CArray<u32, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ScriptContext {}
 
 unsafe impl Sync for ScriptContext {}
 

@@ -1,6 +1,8 @@
 //! The Mauville trader: four decorations offered for swap, each remembering
 //! who last traded it in.
 
+use crate::decoration::IsSelectedDecorInThePC;
+use crate::decoration::ShowDecorationCategoriesWindow;
 use crate::decoration::gCurDecorationItems;
 use crate::decoration_inventory::{
     DecorationAdd, DecorationRemove, GetFirstEmptyDecorSlot, GetNumOwnedDecorationsInCategory,
@@ -12,7 +14,11 @@ use crate::ffi::{
     WindowTemplate, gSpecialVar_0x8004, gSpecialVar_0x8005, gSpecialVar_0x8006, gSpecialVar_Result,
     gStringVar1, gStringVar2, gStringVar3, set_task_data, task_data,
 };
-use core::ffi::c_int;
+use crate::menu::InitMenuInUpperLeftCornerNormal;
+use crate::menu::Menu_ProcessInput;
+use crate::menu::ScheduleBgCopyTilemapToVram;
+use crate::script::ScriptContext_Enable;
+use crate::script_menu::ConvertPixelWidthToTileWidth;
 
 const NUM_TRADER_ITEMS: usize = 4;
 const MAUVILLE_MAN_TRADER: u8 = 2;
@@ -52,113 +58,92 @@ const T_WINDOW_ID: usize = 3;
 
 /// `GetStringWidth` with this module's view of its types.
 #[inline]
-unsafe fn GetStringWidth(a0: u8, a1: *const u8, a2: i16) -> i32 {
-    unsafe { crate::text::GetStringWidth(a0, a1 as _, a2) }
-}
-/// `ConvertPixelWidthToTileWidth` with this module's view of its types.
-#[inline]
-unsafe fn ConvertPixelWidthToTileWidth(a0: c_int) -> c_int {
-    unsafe { crate::script_menu::ConvertPixelWidthToTileWidth(a0) }
-}
-/// `InitMenuInUpperLeftCornerNormal` with this module's view of its types.
-#[inline]
-unsafe fn InitMenuInUpperLeftCornerNormal(a0: u8, a1: u8, a2: u8) -> u8 {
-    unsafe { crate::menu::InitMenuInUpperLeftCornerNormal(a0, a1, a2) }
-}
-/// `Menu_ProcessInput` with this module's view of its types.
-#[inline]
-unsafe fn Menu_ProcessInput() -> i8 {
-    unsafe { crate::menu::Menu_ProcessInput() }
-}
-/// `ScheduleBgCopyTilemapToVram` with this module's view of its types.
-#[inline]
-unsafe fn ScheduleBgCopyTilemapToVram(a0: u8) {
-    crate::menu::ScheduleBgCopyTilemapToVram(a0);
-}
-/// `ScriptContext_Enable` with this module's view of its types.
-#[inline]
-unsafe fn ScriptContext_Enable() {
-    unsafe {
-        crate::script::ScriptContext_Enable();
-    }
+fn GetStringWidth(a0: u8, a1: crate::global::View<'_, u8>, a2: i16) -> i32 {
+    crate::text::GetStringWidth(a0, a1 as _, a2)
 }
 /// `CopyDecorationCategoryName` with this module's view of its types.
 #[inline]
-unsafe fn CopyDecorationCategoryName(a0: *mut u8, a1: u8) {
-    unsafe {
+fn CopyDecorationCategoryName(a0: crate::global::Loan<'_, u8>, a1: u8) {
+    {
         crate::decoration::CopyDecorationCategoryName(a0 as _, a1);
     }
-}
-/// `ShowDecorationCategoriesWindow` with this module's view of its types.
-#[inline]
-unsafe fn ShowDecorationCategoriesWindow(a0: u8) {
-    unsafe {
-        crate::decoration::ShowDecorationCategoriesWindow(a0);
-    }
-}
-/// `IsSelectedDecorInThePC` with this module's view of its types.
-#[inline]
-unsafe fn IsSelectedDecorInThePC() -> u8 {
-    crate::decoration::IsSelectedDecorInThePC()
 }
 
 /// `&gSaveBlock1Ptr->oldMan.trader`
 #[inline]
-unsafe fn trader() -> *mut u8 {
-    unsafe {
-        (*(crate::gl!(&raw @at crate::load_save::gSaveBlock1Ptr;).cast_const())
-            .cast::<*mut u8>()
-            .cast_mut())
-        .add(SAVE1_TRADER_OFFSET)
+fn trader() -> crate::global::Link<u8> {
+    {
+        unsafe {
+            /* SAFETY: a pointer the game made itself, as in C. */
+            (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
+                .cast::<crate::global::Link<u8>>()
+                .cast_mut())
+            .add(SAVE1_TRADER_OFFSET)
+        }
     }
 }
 
 #[inline]
-unsafe fn trader_decoration(index: usize) -> u8 {
-    unsafe { trader().add(TRADER_DECORATIONS + index).read_volatile() }
+fn trader_decoration(index: usize) -> u8 {
+    trader().add(TRADER_DECORATIONS + index).read_volatile()
 }
 
 #[inline]
-unsafe fn player_name(index: usize) -> *mut u8 {
-    unsafe { trader().add(TRADER_PLAYER_NAMES + index * TRADER_PLAYER_NAME_STRIDE) }
+fn player_name(index: usize) -> crate::global::Link<u8> {
+    trader().add(TRADER_PLAYER_NAMES + index * TRADER_PLAYER_NAME_STRIDE)
 }
 
 /// `&gDecorations[id]`
 #[inline]
-unsafe fn decoration(id: u16) -> *const u8 {
-    unsafe {
-        (&raw const (*(&raw const crate::data::decoration::gDecorations).cast::<u8>()))
-            .add(id as usize * DECORATION_STRIDE)
+fn decoration(id: u16) -> crate::global::Rom<u8> {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (&raw const (*crate::c::view::<u8, _>(&crate::data::decoration::gDecorations)))
+                    .add(id as usize * DECORATION_STRIDE),
+            )
+        }
     }
 }
 
 #[inline]
-unsafe fn decoration_name(id: u16) -> *const u8 {
-    unsafe { decoration(id).add(DECORATION_NAME) }
+fn decoration_name(id: u16) -> crate::global::Rom<u8> {
+    decoration(id).at(DECORATION_NAME)
 }
 
 #[inline]
-unsafe fn decoration_category(id: u16) -> u8 {
-    unsafe { decoration(id).add(DECORATION_CATEGORY).read_volatile() }
+fn decoration_category(id: u16) -> u8 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            decoration(id)
+                .at(DECORATION_CATEGORY)
+                .as_ptr()
+                .read_volatile()
+        }
+    }
 }
 
 #[inline]
-unsafe fn window_id(task_id: u8) -> u8 {
-    let stored = unsafe { task_data(task_id, T_WINDOW_ID) };
+fn window_id(task_id: u8) -> u8 {
+    let stored = { task_data(task_id, T_WINDOW_ID) };
     stored as u8
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TraderSetup() {
-    let trader = unsafe { trader() };
-    unsafe { trader.add(TRADER_ID).write_volatile(MAUVILLE_MAN_TRADER) };
-    unsafe { trader.add(TRADER_ALREADY_TRADED).write_volatile(0) };
+pub fn TraderSetup() {
+    let trader = { trader() };
+    trader.add(TRADER_ID).write_volatile(MAUVILLE_MAN_TRADER);
+    {
+        trader.add(TRADER_ALREADY_TRADED).write_volatile(0)
+    };
 
     let names = [
-        &raw const (*(&raw const crate::data::strings::gText_Tristan).cast::<u8>()),
-        &raw const (*(&raw const crate::data::strings::gText_Philip).cast::<u8>()),
-        &raw const (*(&raw const crate::data::strings::gText_Dennis).cast::<u8>()),
-        &raw const (*(&raw const crate::data::strings::gText_Roberto).cast::<u8>()),
+        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Tristan)),
+        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Philip)),
+        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Dennis)),
+        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Roberto)),
     ];
     let decorations = [
         DECOR_DUSKULL_DOLL,
@@ -168,126 +153,159 @@ pub unsafe fn TraderSetup() {
     ];
 
     for i in 0..NUM_TRADER_ITEMS {
-        let _ = unsafe { StringCopy(player_name(i), names[i]) };
-        unsafe {
-            trader
-                .add(TRADER_DECORATIONS + i)
-                .write_volatile(decorations[i])
+        let _ = {
+            StringCopy(player_name(i), unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                crate::global::Rom::new(names[i])
+            })
         };
-        unsafe {
-            trader
-                .add(TRADER_LANGUAGE + i)
-                .write_volatile(GAME_LANGUAGE)
-        };
+        trader
+            .add(TRADER_DECORATIONS + i)
+            .write_volatile(decorations[i]);
+        trader
+            .add(TRADER_LANGUAGE + i)
+            .write_volatile(GAME_LANGUAGE);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Trader_ResetFlag() {
-    unsafe { trader().add(TRADER_ALREADY_TRADED).write_volatile(0) };
+pub fn Trader_ResetFlag() {
+    {
+        trader().add(TRADER_ALREADY_TRADED).write_volatile(0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CreateAvailableDecorationsMenu(task_id: u8) {
+pub fn CreateAvailableDecorationsMenu(task_id: u8) {
     let mut template = WindowTemplate {
         bg: 0,
-        tilemap_left: 1,
-        tilemap_top: 1,
+        tilemapLeft: 1,
+        tilemapTop: 1,
         width: 10,
         height: 10,
-        palette_num: 15,
-        base_block: 1,
+        paletteNum: 15,
+        baseBlock: 1,
     };
 
     // The window is only as wide as its widest entry.
-    let five_marks_width = unsafe {
+    let five_marks_width = {
         GetStringWidth(
             FONT_NORMAL,
-            &raw const (*(&raw const crate::data::strings::gText_FiveMarks).cast::<u8>()),
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_FiveMarks,
+            )),
             0,
         )
     };
-    let mut widest = unsafe {
+    let mut widest = {
         GetStringWidth(
             FONT_NORMAL,
-            &raw const (*(&raw const crate::data::strings::gText_Exit).cast::<u8>()),
+            crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Exit)),
             0,
         )
     };
     for i in 0..NUM_TRADER_ITEMS {
-        let id = u16::from(unsafe { trader_decoration(i) });
+        let id = u16::from(trader_decoration(i));
         let width = if id > NUM_DECORATIONS {
             five_marks_width
         } else {
-            unsafe { GetStringWidth(FONT_NORMAL, decoration_name(id), 0) }
+            GetStringWidth(FONT_NORMAL, decoration_name(id), 0)
         };
         if width > widest {
             widest = width;
         }
     }
-    template.width = unsafe { ConvertPixelWidthToTileWidth(widest) } as u8;
+    template.width = { ConvertPixelWidthToTileWidth(widest) } as u8;
 
-    let window = unsafe { AddWindow(&raw const template) } as u8;
-    unsafe { set_task_data(task_id, T_WINDOW_ID, i16::from(window)) };
-    unsafe { DrawStdFrameWithCustomTileAndPalette(window, 0, 0x214, 14) };
+    let window = { AddWindow(&template) } as u8;
+    {
+        set_task_data(task_id, T_WINDOW_ID, i16::from(window))
+    };
+    {
+        DrawStdFrameWithCustomTileAndPalette(window, 0, 0x214, 14)
+    };
 
     for i in 0..NUM_TRADER_ITEMS {
-        let id = u16::from(unsafe { trader_decoration(i) });
+        let id = u16::from(trader_decoration(i));
         // An id past the table means the slot has never been traded into.
         let text = if id > NUM_DECORATIONS {
-            &raw const (*(&raw const crate::data::strings::gText_FiveMarks).cast::<u8>())
+            &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_FiveMarks))
         } else {
-            unsafe { decoration_name(id) }
+            (decoration_name(id)).as_ptr()
         };
-        let _ = unsafe {
+        let _ = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                AddTextPrinterParameterized(
+                    window,
+                    FONT_NORMAL,
+                    text,
+                    8,
+                    (16 * i + 1) as u8,
+                    TEXT_SKIP_DRAW,
+                    None,
+                )
+            }
+        };
+    }
+    let _ = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             AddTextPrinterParameterized(
                 window,
                 FONT_NORMAL,
-                text,
+                &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Exit)),
                 8,
-                (16 * i + 1) as u8,
+                (16 * NUM_TRADER_ITEMS + 1) as u8,
                 TEXT_SKIP_DRAW,
                 None,
             )
-        };
-    }
-    let _ = unsafe {
-        AddTextPrinterParameterized(
-            window,
-            FONT_NORMAL,
-            &raw const (*(&raw const crate::data::strings::gText_Exit).cast::<u8>()),
-            8,
-            (16 * NUM_TRADER_ITEMS + 1) as u8,
-            TEXT_SKIP_DRAW,
-            None,
-        )
+        }
     };
 
-    unsafe { InitMenuInUpperLeftCornerNormal(window, NUM_TRADER_ITEMS as u8 + 1, 0) };
-    unsafe { ScheduleBgCopyTilemapToVram(0) };
+    {
+        InitMenuInUpperLeftCornerNormal(window, NUM_TRADER_ITEMS as u8 + 1, 0)
+    };
+    {
+        ScheduleBgCopyTilemapToVram(0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Task_BufferDecorSelectionAndCloseWindow(task_id: u8, decoration_id: u8) {
+pub fn Task_BufferDecorSelectionAndCloseWindow(task_id: u8, decoration_id: u8) {
     let selected = if u16::from(decoration_id) > NUM_DECORATIONS {
         0xffff
     } else {
         u16::from(decoration_id)
     };
-    unsafe { (&raw mut gSpecialVar_0x8004).write_volatile(selected) };
+    {
+        gSpecialVar_0x8004.write_volatile(selected)
+    };
 
-    let window = unsafe { window_id(task_id) };
-    unsafe { ClearStdWindowAndFrameToTransparent(window, 0) };
-    unsafe { ClearWindowTilemap(window) };
-    unsafe { RemoveWindow(window) };
-    unsafe { ScheduleBgCopyTilemapToVram(0) };
-    unsafe { DestroyTask(task_id) };
-    unsafe { ScriptContext_Enable() };
+    let window = { window_id(task_id) };
+    {
+        ClearStdWindowAndFrameToTransparent(window, 0)
+    };
+    {
+        ClearWindowTilemap(window)
+    };
+    {
+        RemoveWindow(window)
+    };
+    {
+        ScheduleBgCopyTilemapToVram(0)
+    };
+    {
+        DestroyTask(task_id)
+    };
+    {
+        ScriptContext_Enable()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Task_HandleGetDecorationMenuInput(task_id: u8) {
-    let input = unsafe { Menu_ProcessInput() };
+pub fn Task_HandleGetDecorationMenuInput(task_id: u8) {
+    let input = { Menu_ProcessInput() };
 
     if input == MENU_NOTHING_CHOSEN {
         return;
@@ -295,140 +313,188 @@ pub unsafe fn Task_HandleGetDecorationMenuInput(task_id: u8) {
 
     // The entry past the four decorations is the Exit line.
     if input == MENU_B_PRESSED || input == NUM_TRADER_ITEMS as i8 {
-        unsafe { PlaySE(SE_SELECT) };
-        unsafe { Task_BufferDecorSelectionAndCloseWindow(task_id, 0) };
+        {
+            PlaySE(SE_SELECT)
+        };
+        {
+            Task_BufferDecorSelectionAndCloseWindow(task_id, 0)
+        };
         return;
     }
 
-    unsafe { PlaySE(SE_SELECT) };
+    {
+        PlaySE(SE_SELECT)
+    };
     let slot = input as usize;
-    unsafe { (&raw mut gSpecialVar_0x8005).write_volatile(input as u16) };
-    let _ = unsafe { StringCopy((&raw mut gStringVar1).cast::<u8>(), player_name(slot)) };
-    let language = unsafe { trader().add(TRADER_LANGUAGE + slot).read_volatile() };
-    unsafe { ConvertInternationalString((&raw mut gStringVar1).cast::<u8>(), language) };
-    unsafe { Task_BufferDecorSelectionAndCloseWindow(task_id, trader_decoration(slot)) };
+    {
+        gSpecialVar_0x8005.write_volatile(input as u16)
+    };
+    let _ = {
+        StringCopy(
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+            (player_name(slot)).rom(),
+        )
+    };
+    let language = { trader().add(TRADER_LANGUAGE + slot).read_volatile() };
+    ConvertInternationalString(
+        crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+        language,
+    );
+    {
+        Task_BufferDecorSelectionAndCloseWindow(task_id, trader_decoration(slot))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetTraderTradedFlag() {
-    let traded = unsafe { trader().add(TRADER_ALREADY_TRADED).read_volatile() };
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(u16::from(traded)) };
+pub fn GetTraderTradedFlag() {
+    let traded = { trader().add(TRADER_ALREADY_TRADED).read_volatile() };
+    {
+        gSpecialVar_Result.write_volatile(u16::from(traded))
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DoesPlayerHaveNoDecorations() {
+pub fn DoesPlayerHaveNoDecorations() {
     for category in 0..DECORCAT_COUNT {
         if GetNumOwnedDecorationsInCategory(category) != 0 {
-            unsafe { (&raw mut gSpecialVar_Result).write_volatile(0) };
+            {
+                gSpecialVar_Result.write_volatile(0)
+            };
             return;
         }
     }
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(1) };
+    {
+        gSpecialVar_Result.write_volatile(1)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn IsDecorationCategoryFull() {
-    unsafe { (&raw mut gSpecialVar_Result).write_volatile(0) };
+pub fn IsDecorationCategoryFull() {
+    {
+        gSpecialVar_Result.write_volatile(0)
+    };
 
-    let offered = unsafe { (&raw const gSpecialVar_0x8004).read_volatile() };
-    let owned = unsafe { (&raw const gSpecialVar_0x8006).read_volatile() };
-    let offered_category = unsafe { decoration_category(offered) };
+    let offered = { gSpecialVar_0x8004.read_volatile() };
+    let owned = { gSpecialVar_0x8006.read_volatile() };
+    let offered_category = { decoration_category(offered) };
 
     // Only a problem when the trade would move the decoration into a
     // different, already full category.
-    if offered_category != unsafe { decoration_category(owned) }
+    if offered_category != { decoration_category(owned) }
         && GetFirstEmptyDecorSlot(offered_category) == -1
     {
-        unsafe {
-            CopyDecorationCategoryName(
-                (crate::gl!(&raw gStringVar2)).cast::<u8>(),
-                offered_category,
-            )
+        CopyDecorationCategoryName(
+            crate::global::Loan::to(crate::gl!(&gStringVar2)).cast(),
+            offered_category,
+        );
+        {
+            gSpecialVar_Result.write_volatile(1)
         };
-        unsafe { (&raw mut gSpecialVar_Result).write_volatile(1) };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TraderShowDecorationMenu() {
+pub fn TraderShowDecorationMenu() {
     let callback: TaskFunc = ShowDecorationCategoriesWindow;
-    unsafe { CreateTask(callback, 0) };
+    {
+        CreateTask(callback, 0)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn DecorationItemsMenuAction_Trade(task_id: u8) {
-    if unsafe { IsSelectedDecorInThePC() } == 1 {
-        let index = unsafe {
-            (&raw const (*crate::decoration::gCurDecorationIndex.as_ptr().cast::<u8>()))
-                .read_volatile()
+pub fn DecorationItemsMenuAction_Trade(task_id: u8) {
+    if { IsSelectedDecorInThePC() } == 1 {
+        let index = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                (&raw const (*crate::decoration::gCurDecorationIndex.as_ptr().cast::<u8>()))
+                    .read_volatile()
+            }
         } as usize;
-        let owned = unsafe { (*gCurDecorationItems.as_ptr()).add(index).read_volatile() };
-        unsafe { (&raw mut gSpecialVar_0x8006).write_volatile(u16::from(owned)) };
+        let owned = { gCurDecorationItems.get().add(index).read_volatile() };
+        {
+            gSpecialVar_0x8006.write_volatile(u16::from(owned))
+        };
 
-        let offered = unsafe { (&raw const gSpecialVar_0x8004).read_volatile() };
-        let _ = unsafe {
+        let offered = { gSpecialVar_0x8004.read_volatile() };
+        let _ = {
             StringCopy(
-                (crate::gl!(&raw gStringVar3)).cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&gStringVar3)).cast(),
                 decoration_name(offered),
             )
         };
-        let _ = unsafe {
+        let _ = {
             StringCopy(
-                (crate::gl!(&raw gStringVar2)).cast::<u8>(),
+                crate::global::Loan::to(crate::gl!(&gStringVar2)).cast(),
                 decoration_name(u16::from(owned)),
             )
         };
     } else {
-        unsafe { (&raw mut gSpecialVar_0x8006).write_volatile(0xffff) };
+        {
+            gSpecialVar_0x8006.write_volatile(0xffff)
+        };
     }
 
-    unsafe { DestroyTask(task_id) };
-    unsafe { ScriptContext_Enable() };
+    {
+        DestroyTask(task_id)
+    };
+    {
+        ScriptContext_Enable()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ExitTraderMenu(task_id: u8) {
-    unsafe { (&raw mut gSpecialVar_0x8006).write_volatile(0) };
-    unsafe { DestroyTask(task_id) };
-    unsafe { ScriptContext_Enable() };
+pub fn ExitTraderMenu(task_id: u8) {
+    {
+        gSpecialVar_0x8006.write_volatile(0)
+    };
+    {
+        DestroyTask(task_id)
+    };
+    {
+        ScriptContext_Enable()
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TraderDoDecorationTrade() {
-    let offered = unsafe { (&raw const gSpecialVar_0x8004).read_volatile() };
-    let owned = unsafe { (&raw const gSpecialVar_0x8006).read_volatile() };
-    let slot = unsafe { (&raw const gSpecialVar_0x8005).read_volatile() } as usize;
+pub fn TraderDoDecorationTrade() {
+    let offered = { gSpecialVar_0x8004.read_volatile() };
+    let owned = { gSpecialVar_0x8006.read_volatile() };
+    let slot = { gSpecialVar_0x8005.read_volatile() } as usize;
 
     let _ = DecorationRemove(owned as u8);
     let _ = DecorationAdd(offered as u8);
 
     // The trader now remembers the player as the previous owner.
-    let trader = unsafe { trader() };
-    let _ = unsafe {
-        StringCopy(
-            player_name(slot),
-            *(crate::gl!(&raw @at crate::load_save::gSaveBlock2Ptr;).cast_const())
-                .cast::<*mut u8>()
-                .cast_mut(),
-        )
+    let trader = { trader() };
+    let _ = {
+        StringCopy(player_name(slot), unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(
+                (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
+                    .cast::<crate::global::Link<u8>>()
+                    .cast_mut())
+                .ptr(),
+            )
+        })
     };
-    unsafe {
-        trader
-            .add(TRADER_DECORATIONS + slot)
-            .write_volatile(owned as u8)
+    trader
+        .add(TRADER_DECORATIONS + slot)
+        .write_volatile(owned as u8);
+    trader
+        .add(TRADER_LANGUAGE + slot)
+        .write_volatile(GAME_LANGUAGE);
+    {
+        trader.add(TRADER_ALREADY_TRADED).write_volatile(1)
     };
-    unsafe {
-        trader
-            .add(TRADER_LANGUAGE + slot)
-            .write_volatile(GAME_LANGUAGE)
-    };
-    unsafe { trader.add(TRADER_ALREADY_TRADED).write_volatile(1) };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn TraderMenuGetDecoration() {
-    let task_id = unsafe { CreateTask(Task_HandleGetDecorationMenuInput, 0) };
-    unsafe { CreateAvailableDecorationsMenu(task_id) };
+pub fn TraderMenuGetDecoration() {
+    let task_id = { CreateTask(Task_HandleGetDecorationMenuInput, 0) };
+    {
+        CreateAvailableDecorationsMenu(task_id)
+    };
 }
 
 #[cfg(test)]

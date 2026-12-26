@@ -17,6 +17,9 @@ pub struct PokemonSubstruct0 {
     pub filler: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonSubstruct0 {}
+
 unsafe impl Sync for PokemonSubstruct0 {}
 
 /// `struct PokemonSubstruct1`
@@ -26,6 +29,9 @@ pub struct PokemonSubstruct1 {
     pub moves: CArray<u16, 4>,
     pub pp: CArray<u8, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonSubstruct1 {}
 
 unsafe impl Sync for PokemonSubstruct1 {}
 
@@ -47,6 +53,9 @@ pub struct PokemonSubstruct2 {
     pub sheen: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonSubstruct2 {}
+
 unsafe impl Sync for PokemonSubstruct2 {}
 
 /// `struct PokemonSubstruct3`
@@ -61,6 +70,9 @@ pub struct PokemonSubstruct3 {
     bits_10: u8,
     bits_11: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonSubstruct3 {}
 
 impl PokemonSubstruct3 {
     #[inline(always)]
@@ -313,6 +325,9 @@ impl PokemonSubstruct3 {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PokemonSubstruct3 {}
+
 unsafe impl Sync for PokemonSubstruct3 {}
 
 /// `union PokemonSubstruct`
@@ -325,6 +340,9 @@ pub union PokemonSubstruct {
     pub type3: PokemonSubstruct3,
     pub raw: CArray<u16, 6>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PokemonSubstruct {}
 
 unsafe impl Sync for PokemonSubstruct {}
 
@@ -343,6 +361,9 @@ pub struct BoxPokemon {
     pub unknown: u16,
     pub secure: BoxPokemon_secure,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BoxPokemon {}
 
 impl BoxPokemon {
     #[inline(always)]
@@ -387,6 +408,9 @@ impl BoxPokemon {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BoxPokemon {}
+
 unsafe impl Sync for BoxPokemon {}
 
 /// `struct Pokemon`
@@ -406,6 +430,9 @@ pub struct Pokemon {
     pub spDefense: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Pokemon {}
+
 unsafe impl Sync for Pokemon {}
 
 /// `struct MonSpritesGfxManager`
@@ -416,11 +443,14 @@ pub struct MonSpritesGfxManager {
     bits_1: u8,
     bits_2: u8,
     bits_3: u8,
-    pub spriteBuffer: *mut core::ffi::c_void,
-    pub spritePointers: *mut *mut u8,
-    pub templates: *mut SpriteTemplate,
-    pub frameImages: *mut SpriteFrameImage,
+    pub spriteBuffer: crate::global::Link<u8>,
+    pub spritePointers: crate::global::Link<crate::global::Link<u8>>,
+    pub templates: crate::global::Link<SpriteTemplate>,
+    pub frameImages: crate::global::Link<SpriteFrameImage>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MonSpritesGfxManager {}
 
 impl MonSpritesGfxManager {
     #[inline(always)]
@@ -473,6 +503,9 @@ impl MonSpritesGfxManager {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for MonSpritesGfxManager {}
+
 unsafe impl Sync for MonSpritesGfxManager {}
 
 /// `struct BattlePokemon`
@@ -506,6 +539,9 @@ pub struct BattlePokemon {
     pub status2: u32,
     pub otId: u32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattlePokemon {}
 
 impl BattlePokemon {
     #[inline(always)]
@@ -574,6 +610,9 @@ impl BattlePokemon {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattlePokemon {}
+
 unsafe impl Sync for BattlePokemon {}
 
 /// `struct SpeciesInfo`
@@ -602,6 +641,9 @@ pub struct SpeciesInfo {
     pub safariZoneFleeRate: u8,
     bits_25: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpeciesInfo {}
 
 impl SpeciesInfo {
     #[inline(always)]
@@ -670,6 +712,9 @@ impl SpeciesInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for SpeciesInfo {}
+
 unsafe impl Sync for SpeciesInfo {}
 
 /// `struct BattleMove`
@@ -687,6 +732,9 @@ pub struct BattleMove {
     pub flags: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleMove {}
+
 unsafe impl Sync for BattleMove {}
 
 /// `struct SpindaSpot`
@@ -698,6 +746,9 @@ pub struct SpindaSpot {
     pub image: CArray<u16, 16>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpindaSpot {}
+
 unsafe impl Sync for SpindaSpot {}
 
 /// `struct LevelUpMove`
@@ -706,6 +757,9 @@ unsafe impl Sync for SpindaSpot {}
 pub struct LevelUpMove {
     bits_0: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LevelUpMove {}
 
 impl LevelUpMove {
     #[inline(always)]
@@ -726,6 +780,9 @@ impl LevelUpMove {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for LevelUpMove {}
+
 unsafe impl Sync for LevelUpMove {}
 
 /// `struct Evolution`
@@ -737,6 +794,9 @@ pub struct Evolution {
     pub targetSpecies: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Evolution {}
+
 unsafe impl Sync for Evolution {}
 
 /// The anonymous type of `BoxPokemon::secure`.
@@ -746,6 +806,9 @@ pub union BoxPokemon_secure {
     pub raw: CArray<u32, 12>,
     pub substructs: CArray<PokemonSubstruct, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BoxPokemon_secure {}
 
 unsafe impl Sync for BoxPokemon_secure {}
 

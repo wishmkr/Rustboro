@@ -19,6 +19,7 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::battle_anim::{
     DoMoveAnim, gAnimDisableStructPtr, gAnimFriendship, gAnimMoveDmg, gAnimMovePower,
@@ -81,6 +82,8 @@ use crate::battle_tv::{
 };
 use crate::bg::{CopyBgTilemapBufferToVram, IsDma3ManagerBusyWithBgCopy};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -90,7 +93,6 @@ use crate::link::{
     GetMultiplayerId, IsLinkTaskFinished, SetCloseLinkCallback, SetLinkStandbyCallback,
     gLinkPlayers, gReceivedRemoteLinkPlayers, gWirelessCommType,
 };
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::{gMPlayInfo_BGM, m4aMPlayContinue, m4aMPlayVolumeControl, m4aSongNumStop};
 use crate::palette::{
     BeginFastPaletteFade, BeginNormalPaletteFade, LoadCompressedPalette, gPaletteFade,
@@ -114,6 +116,11 @@ use crate::sound::{
     FadeOutMapMusic, IsCryPlayingOrClearCrySongs, PlayBGM, PlayCry_ByMode, PlayFanfare, PlaySE,
     PlaySE12WithPanning,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::FreeSpriteOamMatrix;
+use crate::sprite::SpriteCallbackDummy;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AllocSpritePalette, FreeOamMatrix, FreeSpritePaletteByTag, FreeSpriteTilesByTag,
@@ -129,81 +136,57 @@ use crate::window::FreeAllWindowBuffers;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
-unsafe fn ConvertIntToDecimalStringN(a0: *mut u8, a1: i32, a2: i32, a3: u8) -> *mut u8 {
-    unsafe { crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3) as *mut u8 }
+fn ConvertIntToDecimalStringN<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: i32,
+    a2: i32,
+    a3: u8,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::ConvertIntToDecimalStringN(a0 as _, a1, a2, a3).cast()
 }
 /// `CopyToBgTilemapBufferRect_ChangePalette` with this module's view of its types.
 #[inline]
-unsafe fn CopyToBgTilemapBufferRect_ChangePalette(
+fn CopyToBgTilemapBufferRect_ChangePalette(
     a0: u8,
-    a1: *mut c_void,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u8,
     a4: u8,
     a5: u8,
     a6: u8,
 ) {
-    unsafe {
-        crate::bg::CopyToBgTilemapBufferRect_ChangePalette(a0, a1 as _, a2, a3, a4, a5, a6);
+    {
+        crate::bg::CopyToBgTilemapBufferRect_ChangePalette(a0, a1.rom().cast(), a2, a3, a4, a5, a6);
     }
 }
 /// `CreateInvisibleSpriteWithCallback` with this module's view of its types.
 #[inline]
-fn CreateInvisibleSpriteWithCallback(a0: Option<unsafe fn(*mut Sprite)>) -> u8 {
-    unsafe { crate::util::CreateInvisibleSpriteWithCallback(core::mem::transmute(a0)) }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
+fn CreateInvisibleSpriteWithCallback(a0: Option<fn(crate::global::Ref<Sprite>)>) -> u8 {
+    crate::util::CreateInvisibleSpriteWithCallback(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
-/// `FreeSpriteOamMatrix` with this module's view of its types.
-#[inline]
-unsafe fn FreeSpriteOamMatrix(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::FreeSpriteOamMatrix(a0 as _);
-    }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `StringCopy` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCopy_Nickname` with this module's view of its types.
 #[inline]
-unsafe fn StringCopy_Nickname(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe { crate::string_util::StringCopy_Nickname(a0 as _, a1 as _) as *mut u8 }
+fn StringCopy_Nickname<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
 // The C's names for task and sprite data slots.
 const tBattlerId: usize = 0;
@@ -216,21 +199,13 @@ const sBattlerId: usize = 5;
 const tExpTask_frames: usize = 10;
 // Data tables (translate with cdata.py): sPlayerBufferCommands sTargetIdentities sUnused
 
-static sPlayerBufferCommands: Table<CArray<Option<unsafe fn()>, 57>> =
+static sPlayerBufferCommands: Table<CArray<Option<fn()>, 57>> =
     Table((&raw const crate::data::battle_controller_player::sPlayerBufferCommands).cast());
 static sTargetIdentities: Table<CArray<u8, 4>> =
     Table((&raw const crate::data::battle_controller_player::sTargetIdentities).cast());
 
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-
 pub fn BattleControllerDummy() {}
-pub unsafe fn SetControllerToPlayer() {
+pub fn SetControllerToPlayer() {
     {
         let gl_i0 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i0] = Some(PlayerBufferRunCommand))
@@ -238,14 +213,18 @@ pub unsafe fn SetControllerToPlayer() {
     gDoingBattleAnim.set(FALSE);
     gPlayerDpadHoldFrames.set(0);
 }
-unsafe fn PlayerBufferExecCompleted() {
+fn PlayerBufferExecCompleted() {
     {
         let gl_i1 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i1] = Some(PlayerBufferRunCommand))
     };
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
         let mut playerId: u8 = GetMultiplayerId();
-        PrepareBufferDataTransferLink(B_COMM_CONTROLLER_IS_DONE, 4, &raw mut playerId);
+        PrepareBufferDataTransferLink(
+            B_COMM_CONTROLLER_IS_DONE,
+            4,
+            crate::global::Loan::of(&mut playerId),
+        );
         {
             let gl_i2 = gActiveBattler.get();
             crate::gl!(gBattleBufferA[gl_i2][0] = CONTROLLER_TERMINATOR_NOP)
@@ -255,9 +234,9 @@ unsafe fn PlayerBufferExecCompleted() {
             .set(gBattleControllerExecFlags.get() & (!gBitTable[gActiveBattler.get()]));
     }
 }
-pub(crate) unsafe fn PlayerBufferRunCommand() {
+pub(crate) fn PlayerBufferRunCommand() {
     if gBattleControllerExecFlags.get()
-        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[gActiveBattler.get()]
+        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[gActiveBattler.get()]
         != 0
     {
         if ({
@@ -269,23 +248,25 @@ pub(crate) unsafe fn PlayerBufferRunCommand() {
                 let gl_i4 = gActiveBattler.get();
                 crate::gl!(gBattleBufferA[gl_i4][0])
             }]
-            .unwrap_unchecked()();
+            .unwrap_or_else(|| crate::c::missing())();
         } else {
             PlayerBufferExecCompleted();
         }
     }
 }
-pub(crate) unsafe fn CompleteOnBankSpritePosX_0() {
-    if (*gSprites.as_ptr())[{
-        let gl_i5 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i5])
-    }]
-    .x2 == 0
+pub(crate) fn CompleteOnBankSpritePosX_0() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i5 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i5])
+        }]
+        .x2
+    ) == 0
     {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn HandleInputChooseAction() {
+pub(crate) fn HandleInputChooseAction() {
     let itemId: u16 = ({
         let gl_i6 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i6][2])
@@ -298,7 +279,8 @@ pub(crate) unsafe fn HandleInputChooseAction() {
     DoBounceEffect(gActiveBattler.get(), 0x1, 7, 1);
     DoBounceEffect(gActiveBattler.get(), BOUNCE_MON, 7, 1);
     if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_ANY != 0
-        && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A
+        && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+            == OPTIONS_BUTTON_MODE_L_EQUALS_A
     {
         gPlayerDpadHoldFrames.set(gPlayerDpadHoldFrames.get() + (1));
     } else {
@@ -429,7 +411,7 @@ pub(crate) unsafe fn HandleInputChooseAction() {
         if gBattleTypeFlags.get() & BATTLE_TYPE_DOUBLE != 0
             && GetBattlerPosition(gActiveBattler.get()) == B_POSITION_PLAYER_RIGHT
             && gAbsentBattlerFlags.get() as u32
-                & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+                & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                     [GetBattlerAtPosition(B_POSITION_PLAYER_LEFT)]
                 == 0
             && gBattleTypeFlags.get() & BATTLE_TYPE_MULTI == 0
@@ -453,7 +435,7 @@ pub(crate) unsafe fn HandleInputChooseAction() {
         SwapHpBarsWithHpText();
     }
 }
-unsafe fn UnusedEndBounceEffect() {
+fn UnusedEndBounceEffect() {
     EndBounceEffect(gActiveBattler.get(), BOUNCE_HEALTHBOX);
     EndBounceEffect(gActiveBattler.get(), BOUNCE_MON);
     {
@@ -461,13 +443,9 @@ unsafe fn UnusedEndBounceEffect() {
         crate::gl!(gBattlerControllerFuncs[gl_i26] = Some(HandleInputChooseTarget))
     };
 }
-pub(crate) unsafe fn HandleInputChooseTarget() {
+pub(crate) fn HandleInputChooseTarget() {
     let mut identities: CArray<u8, 4> = zeroed();
-    memcpy(
-        identities.as_mut_ptr(),
-        sTargetIdentities.as_ptr().cast_mut(),
-        4,
-    );
+    crate::c::copy(&mut identities, &sTargetIdentities, 4);
     DoBounceEffect(gMultiUsePlayerCursor.get(), 0x1, 15, 1);
     let mut i: i32 = 0;
     if gBattlersCount.get() != 0 {
@@ -482,7 +460,8 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
         }
     }
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_ANY != 0
-        && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A
+        && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+            == OPTIONS_BUTTON_MODE_L_EQUALS_A
     {
         gPlayerDpadHoldFrames.set(gPlayerDpadHoldFrames.get() + (1));
     } else {
@@ -490,11 +469,13 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
-        (*gSprites.as_ptr())[{
-            let gl_i27 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i27])
-        }]
-        .callback = Some(SpriteCB_HideAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i27 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i27])
+            }]
+            .callback = Some(SpriteCB_HideAsMoveTarget)
+        );
         BtlController_EmitTwoReturnValues(
             B_COMM_TO_ENGINE,
             B_ACTION_EXEC_SCRIPT,
@@ -508,11 +489,13 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
         PlayerBufferExecCompleted();
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 || gPlayerDpadHoldFrames.get() > 59 {
         PlaySE(SE_SELECT);
-        (*gSprites.as_ptr())[{
-            let gl_i29 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i29])
-        }]
-        .callback = Some(SpriteCB_HideAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i29 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i29])
+            }]
+            .callback = Some(SpriteCB_HideAsMoveTarget)
+        );
         {
             let gl_i30 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i30] = Some(HandleInputChooseMove))
@@ -522,11 +505,13 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
         EndBounceEffect(gMultiUsePlayerCursor.get(), BOUNCE_HEALTHBOX);
     } else if crate::gl!(gMain.newKeys) as i32 & 96 != 0 {
         PlaySE(SE_SELECT);
-        (*gSprites.as_ptr())[{
-            let gl_i31 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i31])
-        }]
-        .callback = Some(SpriteCB_HideAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i31 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i31])
+            }]
+            .callback = Some(SpriteCB_HideAsMoveTarget)
+        );
         loop {
             let currSelIdentity: u8 = GetBattlerPosition(gMultiUsePlayerCursor.get());
             i = 0;
@@ -554,15 +539,15 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 B_POSITION_PLAYER_LEFT | B_POSITION_PLAYER_RIGHT => {
                     if gActiveBattler.get() != gMultiUsePlayerCursor.get() {
                         i += 1;
-                    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<
-                        BattleMove,
-                        0,
-                    >>(
+                    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(
+                        &crate::data::pokemon::gBattleMoves,
                     ))[GetMonData2(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i32 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i32])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i32 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i32])
+                            }]
+                        ),
                         MON_DATA_MOVE1
                             + ({
                                 let gl_i33 = gActiveBattler.get();
@@ -582,7 +567,7 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 _ => {}
             }
             if gAbsentBattlerFlags.get() as u32
-                & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+                & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                     [gMultiUsePlayerCursor.get()]
                 != 0
             {
@@ -592,18 +577,22 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 break;
             }
         }
-        (*gSprites.as_ptr())[{
-            let gl_i34 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i34])
-        }]
-        .callback = Some(SpriteCB_ShowAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i34 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i34])
+            }]
+            .callback = Some(SpriteCB_ShowAsMoveTarget)
+        );
     } else if crate::gl!(gMain.newKeys) as i32 & 144 != 0 {
         PlaySE(SE_SELECT);
-        (*gSprites.as_ptr())[{
-            let gl_i35 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i35])
-        }]
-        .callback = Some(SpriteCB_HideAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i35 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i35])
+            }]
+            .callback = Some(SpriteCB_HideAsMoveTarget)
+        );
         loop {
             let currSelIdentity: u8 = GetBattlerPosition(gMultiUsePlayerCursor.get());
             i = 0;
@@ -631,15 +620,15 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 B_POSITION_PLAYER_LEFT | B_POSITION_PLAYER_RIGHT => {
                     if gActiveBattler.get() != gMultiUsePlayerCursor.get() {
                         i += 1;
-                    } else if (*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<
-                        BattleMove,
-                        0,
-                    >>(
+                    } else if (*crate::c::view::<CArray<BattleMove, 0>, _>(
+                        &crate::data::pokemon::gBattleMoves,
                     ))[GetMonData2(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i36 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i36])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i36 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i36])
+                            }]
+                        ),
                         MON_DATA_MOVE1
                             + ({
                                 let gl_i37 = gActiveBattler.get();
@@ -659,7 +648,7 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 _ => {}
             }
             if gAbsentBattlerFlags.get() as u32
-                & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+                & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                     [gMultiUsePlayerCursor.get()]
                 != 0
             {
@@ -669,21 +658,24 @@ pub(crate) unsafe fn HandleInputChooseTarget() {
                 break;
             }
         }
-        (*gSprites.as_ptr())[{
-            let gl_i38 = gMultiUsePlayerCursor.get();
-            crate::gl!(gBattlerSpriteIds[gl_i38])
-        }]
-        .callback = Some(SpriteCB_ShowAsMoveTarget);
+        crate::gl!(
+            gSprites[{
+                let gl_i38 = gMultiUsePlayerCursor.get();
+                crate::gl!(gBattlerSpriteIds[gl_i38])
+            }]
+            .callback = Some(SpriteCB_ShowAsMoveTarget)
+        );
     }
 }
-pub(crate) unsafe fn HandleInputChooseMove() {
+pub(crate) fn HandleInputChooseMove() {
     let mut canSelectTarget: u32 = FALSE as u32;
-    let moveInfo: *mut ChooseMoveStruct =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][4] as *mut ChooseMoveStruct;
+    let moveInfo: &crate::global::Global<ChooseMoveStruct> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+    )
+    .seen();
     if crate::gl!(gMain.heldKeys) as i32 & DPAD_ANY != 0
-        && (*crate::gl!(gSaveBlock2Ptr)).optionsButtonMode == OPTIONS_BUTTON_MODE_L_EQUALS_A
+        && crate::gl!((crate::save_blocks::save2()).optionsButtonMode)
+            == OPTIONS_BUTTON_MODE_L_EQUALS_A
     {
         gPlayerDpadHoldFrames.set(gPlayerDpadHoldFrames.get() + (1));
     } else {
@@ -692,23 +684,30 @@ pub(crate) unsafe fn HandleInputChooseMove() {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         let mut moveTarget: u8 = 0;
         PlaySE(SE_SELECT);
-        if (*moveInfo).moves[{
-            let gl_i39 = gActiveBattler.get();
-            crate::gl!(gMoveSelectionCursor[gl_i39])
-        }] == MOVE_CURSE
+        if crate::gl!(
+            moveInfo.moves[{
+                let gl_i39 = gActiveBattler.get();
+                crate::gl!(gMoveSelectionCursor[gl_i39])
+            }]
+        ) == MOVE_CURSE
         {
-            if (*moveInfo).monTypes[0] != TYPE_GHOST && (*moveInfo).monTypes[1] != TYPE_GHOST {
+            if crate::gl!(moveInfo.monTypes[0]) != TYPE_GHOST
+                && crate::gl!(moveInfo.monTypes[1]) != TYPE_GHOST
+            {
                 moveTarget = MOVE_TARGET_USER;
             } else {
                 moveTarget = MOVE_TARGET_SELECTED;
             }
         } else {
-            moveTarget = (*(&raw const crate::data::pokemon::gBattleMoves)
-                .cast::<CArray<BattleMove, 0>>())[(*moveInfo).moves[{
-                let gl_i40 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i40])
-            }]]
-            .target;
+            moveTarget =
+                (*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
+                    [crate::gl!(
+                        moveInfo.moves[{
+                            let gl_i40 = gActiveBattler.get();
+                            crate::gl!(gMoveSelectionCursor[gl_i40])
+                        }]
+                    )]
+                .target;
         }
         if moveTarget as i32 & MOVE_TARGET_USER as i32 != 0 {
             gMultiUsePlayerCursor.set(gActiveBattler.get());
@@ -723,10 +722,7 @@ pub(crate) unsafe fn HandleInputChooseMove() {
         }) == 0
         {
             if moveTarget as i32 & 2 != 0
-                && (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][2]
-                    == 0
+                && crate::gl!(@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][2]) == 0
             {
                 canSelectTarget += 1;
             }
@@ -734,10 +730,12 @@ pub(crate) unsafe fn HandleInputChooseMove() {
             if moveTarget as i32 & 125 == 0 {
                 canSelectTarget += 1;
             }
-            if (*moveInfo).currentPP[{
-                let gl_i42 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i42])
-            }] == 0
+            if crate::gl!(
+                moveInfo.currentPP[{
+                    let gl_i42 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i42])
+                }]
+            ) == 0
             {
                 canSelectTarget = FALSE as u32;
             } else if moveTarget as i32 & 18 == 0
@@ -766,7 +764,7 @@ pub(crate) unsafe fn HandleInputChooseMove() {
             if moveTarget as i32 & 18 != 0 {
                 gMultiUsePlayerCursor.set(gActiveBattler.get());
             } else if gAbsentBattlerFlags.get() as u32
-                & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())
+                & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))
                     [GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT)]
                 != 0
             {
@@ -774,11 +772,13 @@ pub(crate) unsafe fn HandleInputChooseMove() {
             } else {
                 gMultiUsePlayerCursor.set(GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT));
             }
-            (*gSprites.as_ptr())[{
-                let gl_i45 = gMultiUsePlayerCursor.get();
-                crate::gl!(gBattlerSpriteIds[gl_i45])
-            }]
-            .callback = Some(SpriteCB_ShowAsMoveTarget);
+            crate::gl!(
+                gSprites[{
+                    let gl_i45 = gMultiUsePlayerCursor.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i45])
+                }]
+                .callback = Some(SpriteCB_ShowAsMoveTarget)
+            );
         }
     } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 || gPlayerDpadHoldFrames.get() > 59 {
         PlaySE(SE_SELECT);
@@ -818,9 +818,8 @@ pub(crate) unsafe fn HandleInputChooseMove() {
         }) as i32
             & 1
             == 0
-            && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-                .cast::<CArray<u8, 4>>()
-                .cast_mut())[gActiveBattler.get()] as i32
+            && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()])
+                as i32
                 ^ 1
                 < gNumberOfMovesToChoose.get() as i32
         {
@@ -877,9 +876,8 @@ pub(crate) unsafe fn HandleInputChooseMove() {
         }) as i32
             & 2
             == 0
-            && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-                .cast::<CArray<u8, 4>>()
-                .cast_mut())[gActiveBattler.get()] as i32
+            && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()])
+                as i32
                 ^ 2
                 < gNumberOfMovesToChoose.get() as i32
         {
@@ -929,10 +927,7 @@ pub(crate) unsafe fn HandleInputChooseMove() {
         }
         MoveSelectionCreateCursorAt(gMultiUsePlayerCursor.get(), 27);
         BattlePutTextOnWindow(
-            (*(&raw const crate::data::battle_message::gText_BattleSwitchWhich)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::battle_message::gText_BattleSwitchWhich),
             B_WIN_SWITCH_PROMPT,
         );
         {
@@ -941,7 +936,7 @@ pub(crate) unsafe fn HandleInputChooseMove() {
         };
     }
 }
-unsafe fn HandleMoveInputUnused() -> u32 {
+fn HandleMoveInputUnused() -> u32 {
     let mut var: u32 = 0;
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
@@ -954,9 +949,7 @@ unsafe fn HandleMoveInputUnused() -> u32 {
         var = 0xFF;
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_LEFT != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             & 1
             != 0
     {
@@ -978,14 +971,10 @@ unsafe fn HandleMoveInputUnused() -> u32 {
         );
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_RIGHT != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             & 1
             == 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             ^ 1
             < gNumberOfMovesToChoose.get() as i32
     {
@@ -1007,9 +996,7 @@ unsafe fn HandleMoveInputUnused() -> u32 {
         );
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             & 2
             != 0
     {
@@ -1031,14 +1018,10 @@ unsafe fn HandleMoveInputUnused() -> u32 {
         );
     }
     if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             & 2
             == 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gMoveSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gMoveSelectionCursor;[gActiveBattler.get()]) as i32
             ^ 2
             < gNumberOfMovesToChoose.get() as i32
     {
@@ -1061,7 +1044,7 @@ unsafe fn HandleMoveInputUnused() -> u32 {
     }
     var
 }
-pub(crate) unsafe fn HandleMoveSwitching() {
+pub(crate) fn HandleMoveSwitching() {
     let mut perMovePPBonuses: CArray<u8, 4> = zeroed();
     let mut moveStruct: ChooseMoveStruct = zeroed();
     let mut totalPPBonuses: u8 = 0;
@@ -1072,55 +1055,67 @@ pub(crate) unsafe fn HandleMoveSwitching() {
             crate::gl!(gMoveSelectionCursor[gl_i78])
         }) != gMultiUsePlayerCursor.get()
         {
-            let moveInfo: *mut ChooseMoveStruct =
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][4] as *mut ChooseMoveStruct;
-            let mut i: i32 = (*moveInfo).moves[{
-                let gl_i79 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i79])
-            }] as i32;
-            (*moveInfo).moves[{
-                let gl_i80 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i80])
-            }] = (*moveInfo).moves[gMultiUsePlayerCursor.get()];
-            (*moveInfo).moves[gMultiUsePlayerCursor.get()] = i as u16;
-            i = (*moveInfo).currentPP[{
-                let gl_i81 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i81])
-            }] as i32;
-            (*moveInfo).currentPP[{
-                let gl_i82 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i82])
-            }] = (*moveInfo).currentPP[gMultiUsePlayerCursor.get()];
-            (*moveInfo).currentPP[gMultiUsePlayerCursor.get()] = i as u8;
-            i = (*moveInfo).maxPP[{
-                let gl_i83 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i83])
-            }] as i32;
-            (*moveInfo).maxPP[{
-                let gl_i84 = gActiveBattler.get();
-                crate::gl!(gMoveSelectionCursor[gl_i84])
-            }] = (*moveInfo).maxPP[gMultiUsePlayerCursor.get()];
-            (*moveInfo).maxPP[gMultiUsePlayerCursor.get()] = i as u8;
-            if (*gDisableStructs.as_ptr())[gActiveBattler.get()].mimickedMoves() as u32
-                & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[{
+            let moveInfo: &crate::global::Global<ChooseMoveStruct> = crate::global::Loan::to(
+                crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+            )
+            .seen();
+            let mut i: i32 = crate::gl!(
+                moveInfo.moves[{
+                    let gl_i79 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i79])
+                }]
+            ) as i32;
+            crate::gl!(
+                moveInfo.moves[{
+                    let gl_i80 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i80])
+                }] = crate::gl!(moveInfo.moves[gMultiUsePlayerCursor.get()])
+            );
+            crate::gl!(moveInfo.moves[gMultiUsePlayerCursor.get()] = i as u16);
+            i = crate::gl!(
+                moveInfo.currentPP[{
+                    let gl_i81 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i81])
+                }]
+            ) as i32;
+            crate::gl!(
+                moveInfo.currentPP[{
+                    let gl_i82 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i82])
+                }] = crate::gl!(moveInfo.currentPP[gMultiUsePlayerCursor.get()])
+            );
+            crate::gl!(moveInfo.currentPP[gMultiUsePlayerCursor.get()] = i as u8);
+            i = crate::gl!(
+                moveInfo.maxPP[{
+                    let gl_i83 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i83])
+                }]
+            ) as i32;
+            crate::gl!(
+                moveInfo.maxPP[{
+                    let gl_i84 = gActiveBattler.get();
+                    crate::gl!(gMoveSelectionCursor[gl_i84])
+                }] = crate::gl!(moveInfo.maxPP[gMultiUsePlayerCursor.get()])
+            );
+            crate::gl!(moveInfo.maxPP[gMultiUsePlayerCursor.get()] = i as u8);
+            if crate::gl!(gDisableStructs[gActiveBattler.get()].mimickedMoves()) as u32
+                & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[{
                     let gl_i85 = gActiveBattler.get();
                     crate::gl!(gMoveSelectionCursor[gl_i85])
                 }]
                 != 0
             {
-                (*gDisableStructs.as_ptr())[gActiveBattler.get()].set_mimickedMoves(
-                    (*gDisableStructs.as_ptr())[gActiveBattler.get()].mimickedMoves()
+                crate::gl!(gDisableStructs[gActiveBattler.get()].set_mimickedMoves(
+                    crate::gl!(gDisableStructs[gActiveBattler.get()].mimickedMoves())
                         & !(gBitTable[{
                             let gl_i86 = gActiveBattler.get();
                             crate::gl!(gMoveSelectionCursor[gl_i86])
                         }] as u8),
-                );
-                (*gDisableStructs.as_ptr())[gActiveBattler.get()].set_mimickedMoves(
-                    (*gDisableStructs.as_ptr())[gActiveBattler.get()].mimickedMoves()
+                ));
+                crate::gl!(gDisableStructs[gActiveBattler.get()].set_mimickedMoves(
+                    crate::gl!(gDisableStructs[gActiveBattler.get()].mimickedMoves())
                         | gBitTable[gMultiUsePlayerCursor.get()] as u8,
-                );
+                ));
             }
             MoveSelectionDisplayMoveNames();
             for i in 0..MAX_MON_MOVES {
@@ -1154,11 +1149,11 @@ pub(crate) unsafe fn HandleMoveSwitching() {
             while i < MAX_MON_MOVES {
                 {
                     let gl_i91 = gActiveBattler.get();
-                    crate::gl!(gBattleMons[gl_i91].moves[i] = (*moveInfo).moves[i])
+                    crate::gl!(gBattleMons[gl_i91].moves[i] = crate::gl!(moveInfo.moves[i]))
                 };
                 {
                     let gl_i92 = gActiveBattler.get();
-                    crate::gl!(gBattleMons[gl_i92].pp[i] = (*moveInfo).currentPP[i])
+                    crate::gl!(gBattleMons[gl_i92].pp[i] = crate::gl!(moveInfo.currentPP[i]))
                 };
                 i += 1;
             }
@@ -1170,25 +1165,31 @@ pub(crate) unsafe fn HandleMoveSwitching() {
             {
                 for i in 0..MAX_MON_MOVES {
                     moveStruct.moves[i] = GetMonData2(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i94 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i94])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i94 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i94])
+                            }]
+                        ),
                         MON_DATA_MOVE1 + i,
                     ) as u16;
                     moveStruct.currentPP[i] = GetMonData2(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i95 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i95])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i95 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i95])
+                            }]
+                        ),
                         MON_DATA_PP1 + i,
                     ) as u8;
                 }
                 totalPPBonuses = GetMonData2(
-                    &raw mut (*gPlayerParty.as_ptr())[{
-                        let gl_i96 = gActiveBattler.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i96])
-                    }],
+                    crate::gl!(
+                        &gPlayerParty[{
+                            let gl_i96 = gActiveBattler.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i96])
+                        }]
+                    ),
                     MON_DATA_PP_BONUSES,
                 ) as u8;
                 for i in 0..MAX_MON_MOVES {
@@ -1232,29 +1233,39 @@ pub(crate) unsafe fn HandleMoveSwitching() {
                 }
                 for i in 0..MAX_MON_MOVES {
                     SetMonData(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i103 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i103])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i103 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i103])
+                            }]
+                        ),
                         MON_DATA_MOVE1 + i,
-                        &raw mut moveStruct.moves[i] as *mut c_void,
+                        crate::global::Loan::items(&mut moveStruct.moves)
+                            .at(i)
+                            .cast(),
                     );
                     SetMonData(
-                        &raw mut (*gPlayerParty.as_ptr())[{
-                            let gl_i104 = gActiveBattler.get();
-                            crate::gl!(gBattlerPartyIndexes[gl_i104])
-                        }],
+                        crate::gl!(
+                            &gPlayerParty[{
+                                let gl_i104 = gActiveBattler.get();
+                                crate::gl!(gBattlerPartyIndexes[gl_i104])
+                            }]
+                        ),
                         MON_DATA_PP1 + i,
-                        &raw mut moveStruct.currentPP[i] as *mut c_void,
+                        crate::global::Loan::items(&mut moveStruct.currentPP)
+                            .at(i)
+                            .cast(),
                     );
                 }
                 SetMonData(
-                    &raw mut (*gPlayerParty.as_ptr())[{
-                        let gl_i105 = gActiveBattler.get();
-                        crate::gl!(gBattlerPartyIndexes[gl_i105])
-                    }],
+                    crate::gl!(
+                        &gPlayerParty[{
+                            let gl_i105 = gActiveBattler.get();
+                            crate::gl!(gBattlerPartyIndexes[gl_i105])
+                        }]
+                    ),
                     MON_DATA_PP_BONUSES,
-                    &raw mut totalPPBonuses as *mut c_void,
+                    crate::global::Loan::of(&mut totalPPBonuses).cast(),
                 );
             }
         }
@@ -1422,11 +1433,11 @@ pub(crate) unsafe fn HandleMoveSwitching() {
         }
     }
 }
-pub(crate) unsafe fn SetLinkBattleEndCallbacks() {
+pub(crate) fn SetLinkBattleEndCallbacks() {
     if gWirelessCommType.get() == 0 {
         if gReceivedRemoteLinkPlayers.get() == 0 {
             m4aSongNumStop(SE_LOW_HEALTH);
-            (*gMain.as_ptr()).set_inBattle(FALSE);
+            crate::gl!(gMain.set_inBattle(FALSE));
             crate::gl!(gMain.callback1 = crate::gl!(gPreBattleCallback1));
             SetMainCallback2(Some(CB2_InitEndLinkBattle));
             if gBattleOutcome.get() == B_OUTCOME_WON {
@@ -1437,7 +1448,7 @@ pub(crate) unsafe fn SetLinkBattleEndCallbacks() {
     } else {
         if IsLinkTaskFinished() != 0 {
             m4aSongNumStop(SE_LOW_HEALTH);
-            (*gMain.as_ptr()).set_inBattle(FALSE);
+            crate::gl!(gMain.set_inBattle(FALSE));
             crate::gl!(gMain.callback1 = crate::gl!(gPreBattleCallback1));
             SetMainCallback2(Some(CB2_InitEndLinkBattle));
             if gBattleOutcome.get() == B_OUTCOME_WON {
@@ -1447,8 +1458,8 @@ pub(crate) unsafe fn SetLinkBattleEndCallbacks() {
         }
     }
 }
-pub unsafe fn SetBattleEndCallbacks() {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub fn SetBattleEndCallbacks() {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
             if IsLinkTaskFinished() != 0 {
                 if gWirelessCommType.get() == 0 {
@@ -1463,221 +1474,260 @@ pub unsafe fn SetBattleEndCallbacks() {
             }
         } else {
             m4aSongNumStop(SE_LOW_HEALTH);
-            (*gMain.as_ptr()).set_inBattle(FALSE);
+            crate::gl!(gMain.set_inBattle(FALSE));
             crate::gl!(gMain.callback1 = crate::gl!(gPreBattleCallback1));
             SetMainCallback2(crate::gl!(gMain.savedCallback));
         }
     }
 }
-pub(crate) unsafe fn CompleteOnBattlerSpriteCallbackDummy() {
-    if (*gSprites.as_ptr())[{
-        let gl_i124 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i124])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+pub(crate) fn CompleteOnBattlerSpriteCallbackDummy() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i124 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i124])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnBankSpriteCallbackDummy2() {
-    if (*gSprites.as_ptr())[{
-        let gl_i125 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i125])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+pub(crate) fn CompleteOnBankSpriteCallbackDummy2() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i125 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i125])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn FreeTrainerSpriteAfterSlide() {
-    if (*gSprites.as_ptr())[{
-        let gl_i126 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i126])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+pub(crate) fn FreeTrainerSpriteAfterSlide() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i126 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i126])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
-        BattleGfxSfxDummy3((*crate::gl!(gSaveBlock2Ptr)).playerGender);
-        FreeSpriteOamMatrix(
-            &raw mut (*gSprites.as_ptr())[{
+        BattleGfxSfxDummy3(crate::gl!((crate::save_blocks::save2()).playerGender));
+        FreeSpriteOamMatrix(crate::gl!(
+            &gSprites[{
                 let gl_i127 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i127])
-            }],
-        );
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+            }]
+        ));
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i128 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i128])
-            }],
+            }]
+        ));
+        PlayerBufferExecCompleted();
+    }
+}
+pub(crate) fn Intro_DelayAndEnd() {
+    if ({
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .introEndDelay -= 1
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .introEndDelay
+        )
+    }) == 255
+    {
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .introEndDelay = 0
         );
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn Intro_DelayAndEnd() {
-    if ({
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .introEndDelay -= 1;
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .introEndDelay
-    }) == 255
-    {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .introEndDelay = 0;
-        PlayerBufferExecCompleted();
-    }
-}
-pub(crate) unsafe fn Intro_WaitForShinyAnimAndHealthbox() {
+pub(crate) fn Intro_WaitForShinyAnimAndHealthbox() {
     let mut healthboxAnimDone: u8 = FALSE;
     if IsDoubleBattle() == 0
         || IsDoubleBattle() != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0
     {
-        if (*gSprites.as_ptr())[{
-            let gl_i129 = gActiveBattler.get();
-            crate::gl!(gHealthboxSpriteIds[gl_i129])
-        }]
-        .callback
-            == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        if crate::gl!(
+            gSprites[{
+                let gl_i129 = gActiveBattler.get();
+                crate::gl!(gHealthboxSpriteIds[gl_i129])
+            }]
+            .callback
+        ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         {
             healthboxAnimDone = TRUE;
         }
     } else {
-        if (*gSprites.as_ptr())[{
-            let gl_i130 = gActiveBattler.get();
-            crate::gl!(gHealthboxSpriteIds[gl_i130])
-        }]
-        .callback
-            == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-            && (*gSprites.as_ptr())[{
-                let gl_i131 = gActiveBattler.get() as i32 ^ 2;
-                crate::gl!(gHealthboxSpriteIds[gl_i131])
+        if crate::gl!(
+            gSprites[{
+                let gl_i130 = gActiveBattler.get();
+                crate::gl!(gHealthboxSpriteIds[gl_i130])
             }]
             .callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(
+                gSprites[{
+                    let gl_i131 = gActiveBattler.get() as i32 ^ 2;
+                    crate::gl!(gHealthboxSpriteIds[gl_i131])
+                }]
+                .callback
+            ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         {
             healthboxAnimDone = TRUE;
         }
     }
     if healthboxAnimDone != 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .finishedShinyMonAnim()
-            != 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
-        .finishedShinyMonAnim()
-            != 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .finishedShinyMonAnim()
+        ) != 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .finishedShinyMonAnim()
+        ) != 0
     {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_triedShinyMonAnim(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_finishedShinyMonAnim(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
-        .set_triedShinyMonAnim(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
-        .set_finishedShinyMonAnim(FALSE);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_triedShinyMonAnim(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_finishedShinyMonAnim(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .set_triedShinyMonAnim(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .set_finishedShinyMonAnim(FALSE)
+        );
         FreeSpriteTilesByTag(ANIM_TAG_GOLD_STARS);
         FreeSpritePaletteByTag(ANIM_TAG_GOLD_STARS);
         HandleLowHpMusicChange(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i132 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i132])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i132 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i132])
+                }]
+            ),
             gActiveBattler.get(),
         );
         if IsDoubleBattle() != 0 {
             HandleLowHpMusicChange(
-                &raw mut (*gPlayerParty.as_ptr())[{
-                    let gl_i133 = gActiveBattler.get() as i32 ^ 2;
-                    crate::gl!(gBattlerPartyIndexes[gl_i133])
-                }],
+                crate::gl!(
+                    &gPlayerParty[{
+                        let gl_i133 = gActiveBattler.get() as i32 ^ 2;
+                        crate::gl!(gBattlerPartyIndexes[gl_i133])
+                    }]
+                ),
                 gActiveBattler.get() ^ 2,
             );
         }
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .introEndDelay = 3;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .introEndDelay = 3
+        );
         {
             let gl_i134 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i134] = Some(Intro_DelayAndEnd))
         };
     }
 }
-pub(crate) unsafe fn Intro_TryShinyAnimShowHealthbox() {
+pub(crate) fn Intro_TryShinyAnimShowHealthbox() {
     let mut bgmRestored: u32 = FALSE as u32;
     let mut battlerAnimsDone: u32 = FALSE as u32;
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .triedShinyMonAnim()
-        == 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .ballAnimActive()
-            == 0
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .triedShinyMonAnim()
+    ) == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .ballAnimActive()
+        ) == 0
     {
         TryShinyAnimation(
             gActiveBattler.get(),
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i135 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i135])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i135 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i135])
+                }]
+            ),
         );
     }
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get() as i32 ^ 2))
-    .triedShinyMonAnim()
-        == 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
-        .ballAnimActive()
-            == 0
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get() as i32 ^ 2)
+            .r())
+        .triedShinyMonAnim()
+    ) == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .ballAnimActive()
+        ) == 0
     {
         TryShinyAnimation(
             gActiveBattler.get() ^ 2,
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i136 = gActiveBattler.get() as i32 ^ 2;
-                crate::gl!(gBattlerPartyIndexes[gl_i136])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i136 = gActiveBattler.get() as i32 ^ 2;
+                    crate::gl!(gBattlerPartyIndexes[gl_i136])
+                }]
+            ),
         );
     }
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .ballAnimActive()
-        == 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
         .ballAnimActive()
-            == 0
+    ) == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .ballAnimActive()
+        ) == 0
     {
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .healthboxSlideInStarted()
-            == 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .healthboxSlideInStarted()
+        ) == 0
         {
             if IsDoubleBattle() != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_MULTI == 0 {
                 UpdateHealthboxAttribute(
@@ -1685,10 +1735,12 @@ pub(crate) unsafe fn Intro_TryShinyAnimShowHealthbox() {
                         let gl_i137 = gActiveBattler.get() as i32 ^ 2;
                         crate::gl!(gHealthboxSpriteIds[gl_i137])
                     },
-                    &raw mut (*gPlayerParty.as_ptr())[{
-                        let gl_i138 = gActiveBattler.get() as i32 ^ 2;
-                        crate::gl!(gBattlerPartyIndexes[gl_i138])
-                    }],
+                    crate::gl!(
+                        &gPlayerParty[{
+                            let gl_i138 = gActiveBattler.get() as i32 ^ 2;
+                            crate::gl!(gBattlerPartyIndexes[gl_i138])
+                        }]
+                    ),
                     HEALTHBOX_ALL,
                 );
                 StartHealthboxSlideIn(gActiveBattler.get() ^ 2);
@@ -1702,10 +1754,12 @@ pub(crate) unsafe fn Intro_TryShinyAnimShowHealthbox() {
                     let gl_i140 = gActiveBattler.get();
                     crate::gl!(gHealthboxSpriteIds[gl_i140])
                 },
-                &raw mut (*gPlayerParty.as_ptr())[{
-                    let gl_i141 = gActiveBattler.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i141])
-                }],
+                crate::gl!(
+                    &gPlayerParty[{
+                        let gl_i141 = gActiveBattler.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i141])
+                    }]
+                ),
                 HEALTHBOX_ALL,
             );
             StartHealthboxSlideIn(gActiveBattler.get());
@@ -1714,160 +1768,188 @@ pub(crate) unsafe fn Intro_TryShinyAnimShowHealthbox() {
                 crate::gl!(gHealthboxSpriteIds[gl_i142])
             });
         }
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_healthboxSlideInStarted(TRUE);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_healthboxSlideInStarted(TRUE)
+        );
     }
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .waitForCry()
-        == 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .healthboxSlideInStarted()
-            != 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get() as i32 ^ 2))
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
         .waitForCry()
-            == 0
+    ) == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .healthboxSlideInStarted()
+        ) != 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get() as i32 ^ 2)
+                .r())
+            .waitForCry()
+        ) == 0
         && IsCryPlayingOrClearCrySongs() == 0
     {
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .bgmRestored()
-            == 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .bgmRestored()
+        ) == 0
         {
             if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0
                 && gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0
             {
-                m4aMPlayContinue(crate::gl!(&raw gMPlayInfo_BGM));
+                m4aMPlayContinue(crate::gl!(&gMPlayInfo_BGM));
             } else {
-                m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+                m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
             }
         }
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_bgmRestored(TRUE);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_bgmRestored(TRUE)
+        );
         bgmRestored = TRUE as u32;
     }
     if IsDoubleBattle() == 0
         || IsDoubleBattle() != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0
     {
-        if (*gSprites.as_ptr())[{
-            let gl_i143 = gActiveBattler.get();
-            crate::gl!(gBattleControllerData[gl_i143])
-        }]
-        .callback
-            == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-            && (*gSprites.as_ptr())[{
-                let gl_i144 = gActiveBattler.get();
-                crate::gl!(gBattlerSpriteIds[gl_i144])
+        if crate::gl!(
+            gSprites[{
+                let gl_i143 = gActiveBattler.get();
+                crate::gl!(gBattleControllerData[gl_i143])
             }]
             .callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(
+                gSprites[{
+                    let gl_i144 = gActiveBattler.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i144])
+                }]
+                .callback
+            ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         {
             battlerAnimsDone = TRUE as u32;
         }
     } else {
-        if (*gSprites.as_ptr())[{
-            let gl_i145 = gActiveBattler.get();
-            crate::gl!(gBattleControllerData[gl_i145])
-        }]
-        .callback
-            == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-            && (*gSprites.as_ptr())[{
-                let gl_i146 = gActiveBattler.get();
-                crate::gl!(gBattlerSpriteIds[gl_i146])
+        if crate::gl!(
+            gSprites[{
+                let gl_i145 = gActiveBattler.get();
+                crate::gl!(gBattleControllerData[gl_i145])
             }]
             .callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-            && (*gSprites.as_ptr())[{
-                let gl_i147 = gActiveBattler.get() as i32 ^ 2;
-                crate::gl!(gBattleControllerData[gl_i147])
-            }]
-            .callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-            && (*gSprites.as_ptr())[{
-                let gl_i148 = gActiveBattler.get() as i32 ^ 2;
-                crate::gl!(gBattlerSpriteIds[gl_i148])
-            }]
-            .callback
-                == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(
+                gSprites[{
+                    let gl_i146 = gActiveBattler.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i146])
+                }]
+                .callback
+            ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(
+                gSprites[{
+                    let gl_i147 = gActiveBattler.get() as i32 ^ 2;
+                    crate::gl!(gBattleControllerData[gl_i147])
+                }]
+                .callback
+            ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+            && crate::gl!(
+                gSprites[{
+                    let gl_i148 = gActiveBattler.get() as i32 ^ 2;
+                    crate::gl!(gBattlerSpriteIds[gl_i148])
+                }]
+                .callback
+            ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
         {
             battlerAnimsDone = TRUE as u32;
         }
     }
     if bgmRestored != 0 && battlerAnimsDone != 0 {
         if IsDoubleBattle() != 0 && gBattleTypeFlags.get() & BATTLE_TYPE_MULTI == 0 {
-            DestroySprite(
-                &raw mut (*gSprites.as_ptr())[{
+            DestroySprite(crate::gl!(
+                &gSprites[{
                     let gl_i149 = gActiveBattler.get() as i32 ^ 2;
                     crate::gl!(gBattleControllerData[gl_i149])
-                }],
-            );
+                }]
+            ));
         }
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i150 = gActiveBattler.get();
                 crate::gl!(gBattleControllerData[gl_i150])
-            }],
+            }]
+        ));
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).set_introAnimActive(FALSE)
         );
-        (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).set_introAnimActive(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_bgmRestored(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_healthboxSlideInStarted(FALSE);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_bgmRestored(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_healthboxSlideInStarted(FALSE)
+        );
         {
             let gl_i151 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i151] = Some(Intro_WaitForShinyAnimAndHealthbox))
         };
     }
 }
-pub(crate) unsafe fn SwitchIn_CleanShinyAnimShowSubstitute() {
-    if (*gSprites.as_ptr())[{
-        let gl_i152 = gActiveBattler.get();
-        crate::gl!(gHealthboxSpriteIds[gl_i152])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .finishedShinyMonAnim()
-            != 0
-        && (*gSprites.as_ptr())[{
-            let gl_i153 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i153])
+pub(crate) fn SwitchIn_CleanShinyAnimShowSubstitute() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i152 = gActiveBattler.get();
+            crate::gl!(gHealthboxSpriteIds[gl_i152])
         }]
         .callback
-            == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .finishedShinyMonAnim()
+        ) != 0
+        && crate::gl!(
+            gSprites[{
+                let gl_i153 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i153])
+            }]
+            .callback
+        ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         CopyBattleSpriteInvisibility(gActiveBattler.get());
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_triedShinyMonAnim(FALSE);
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_finishedShinyMonAnim(FALSE);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_triedShinyMonAnim(FALSE)
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_finishedShinyMonAnim(FALSE)
+        );
         FreeSpriteTilesByTag(ANIM_TAG_GOLD_STARS);
         FreeSpritePaletteByTag(ANIM_TAG_GOLD_STARS);
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .battlerData
-            .at(gActiveBattler.get()))
-        .behindSubstitute()
-            != 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(gActiveBattler.get())
+                .r())
+            .behindSubstitute()
+        ) != 0
         {
             InitAndLaunchSpecialAnimation(
                 gActiveBattler.get(),
@@ -1882,72 +1964,83 @@ pub(crate) unsafe fn SwitchIn_CleanShinyAnimShowSubstitute() {
         };
     }
 }
-pub(crate) unsafe fn SwitchIn_HandleSoundAndEnd() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .specialAnimActive()
-        == 0
+pub(crate) fn SwitchIn_HandleSoundAndEnd() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .specialAnimActive()
+    ) == 0
         && IsCryPlayingOrClearCrySongs() == 0
     {
-        m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+        m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
         HandleLowHpMusicChange(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i155 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i155])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i155 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i155])
+                }]
+            ),
             gActiveBattler.get(),
         );
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn SwitchIn_TryShinyAnimShowHealthbox() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .triedShinyMonAnim()
-        == 0
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .ballAnimActive()
-            == 0
+pub(crate) fn SwitchIn_TryShinyAnimShowHealthbox() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .triedShinyMonAnim()
+    ) == 0
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .ballAnimActive()
+        ) == 0
     {
         TryShinyAnimation(
             gActiveBattler.get(),
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i156 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i156])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i156 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i156])
+                }]
+            ),
         );
     }
-    if (*gSprites.as_ptr())[{
-        let gl_i157 = gActiveBattler.get();
-        crate::gl!(gBattleControllerData[gl_i157])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
-        && (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .ballAnimActive()
-            == 0
+    if crate::gl!(
+        gSprites[{
+            let gl_i157 = gActiveBattler.get();
+            crate::gl!(gBattleControllerData[gl_i157])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
+        && crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .ballAnimActive()
+        ) == 0
     {
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i158 = gActiveBattler.get();
                 crate::gl!(gBattleControllerData[gl_i158])
-            }],
-        );
+            }]
+        ));
         UpdateHealthboxAttribute(
             {
                 let gl_i159 = gActiveBattler.get();
                 crate::gl!(gHealthboxSpriteIds[gl_i159])
             },
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i160 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i160])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i160 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i160])
+                }]
+            ),
             HEALTHBOX_ALL,
         );
         StartHealthboxSlideIn(gActiveBattler.get());
@@ -1963,13 +2056,13 @@ pub(crate) unsafe fn SwitchIn_TryShinyAnimShowHealthbox() {
         };
     }
 }
-pub unsafe fn Task_PlayerController_RestoreBgmAfterCry(taskId: u8) {
+pub fn Task_PlayerController_RestoreBgmAfterCry(taskId: u8) {
     if IsCryPlayingOrClearCrySongs() == 0 {
-        m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 0x100);
+        m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 0x100);
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn CompleteOnHealthbarDone() {
+pub(crate) fn CompleteOnHealthbarDone() {
     let hpValue: i16 = MoveBattleBar(
         gActiveBattler.get(),
         {
@@ -1994,36 +2087,42 @@ pub(crate) unsafe fn CompleteOnHealthbarDone() {
         );
     } else {
         HandleLowHpMusicChange(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i166 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i166])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i166 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i166])
+                }]
+            ),
             gActiveBattler.get(),
         );
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnInactiveTextPrinter() {
+pub(crate) fn CompleteOnInactiveTextPrinter() {
     if IsTextPrinterActive(B_WIN_MSG) == 0 {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn Task_GiveExpToMon(taskId: u8) {
+pub(crate) fn Task_GiveExpToMon(taskId: u8) {
     let monId: u32 = task_get(taskId, tExpTask_monId) as u8 as u32;
     let battler: u8 = task_get(taskId, tExpTask_battler) as u8;
     let mut gainedExp: i16 = task_get(taskId, tExpTask_gainedExp);
     if IsDoubleBattle() == TRUE || monId != crate::gl!(gBattlerPartyIndexes[battler]) as u32 {
-        let mon: *mut Pokemon = crate::gl!(&raw gPlayerParty[monId]);
+        let mon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[monId]);
         let species: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
         let level: u8 = GetMonData2(mon, MON_DATA_LEVEL) as u8;
         let mut currExp: u32 = GetMonData2(mon, MON_DATA_EXP);
-        let mut nextLvlExp: u32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-            .cast::<CArray<CArray<u32, 101>, 0>>())
-            [(*(&raw const crate::data::pokemon::gSpeciesInfo).cast::<CArray<SpeciesInfo, 0>>())
-                [species]
-                .growthRate][level as i32 + 1];
+        let mut nextLvlExp: u32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+            &crate::data::pokemon::gExperienceTables,
+        ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+            [species]
+            .growthRate][level as i32 + 1];
         if currExp + gainedExp as u32 >= nextLvlExp {
-            SetMonData(mon, MON_DATA_EXP, &raw mut nextLvlExp as *mut c_void);
+            SetMonData(
+                mon,
+                MON_DATA_EXP,
+                crate::global::Loan::of(&mut nextLvlExp).cast(),
+            );
             CalculateMonStats(mon);
             gainedExp -= nextLvlExp as i16 - currExp as i16;
             let savedActiveBattler: u8 = gActiveBattler.get();
@@ -2048,7 +2147,11 @@ pub(crate) unsafe fn Task_GiveExpToMon(taskId: u8) {
             }
         } else {
             currExp += gainedExp as u32;
-            SetMonData(mon, MON_DATA_EXP, &raw mut currExp as *mut c_void);
+            SetMonData(
+                mon,
+                MON_DATA_EXP,
+                crate::global::Loan::of(&mut currExp).cast(),
+            );
             crate::gl!(gBattlerControllerFuncs[battler] = Some(CompleteOnInactiveTextPrinter));
             DestroyTask(taskId);
         }
@@ -2056,22 +2159,24 @@ pub(crate) unsafe fn Task_GiveExpToMon(taskId: u8) {
         task_set_func(taskId, Some(Task_PrepareToGiveExpWithExpBar));
     }
 }
-pub(crate) unsafe fn Task_PrepareToGiveExpWithExpBar(taskId: u8) {
+pub(crate) fn Task_PrepareToGiveExpWithExpBar(taskId: u8) {
     let monIndex: u8 = task_get(taskId, tExpTask_monId) as u8;
     let gainedExp: i32 = task_get(taskId, tExpTask_gainedExp) as i32;
     let battler: u8 = task_get(taskId, tExpTask_battler) as u8;
-    let mon: *mut Pokemon = crate::gl!(&raw gPlayerParty[monIndex]);
+    let mon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[monIndex]);
     let level: u8 = GetMonData2(mon, MON_DATA_LEVEL) as u8;
     let species: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
     let mut exp: u32 = GetMonData2(mon, MON_DATA_EXP);
-    let currLvlExp: u32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-        .cast::<CArray<CArray<u32, 101>, 0>>())[(*(&raw const crate::data::pokemon::gSpeciesInfo)
-        .cast::<CArray<SpeciesInfo, 0>>())[species]
+    let currLvlExp: u32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+        &crate::data::pokemon::gExperienceTables,
+    ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+        [species]
         .growthRate][level];
     exp -= currLvlExp;
-    let expToNextLvl: u32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-        .cast::<CArray<CArray<u32, 101>, 0>>())[(*(&raw const crate::data::pokemon::gSpeciesInfo)
-        .cast::<CArray<SpeciesInfo, 0>>())[species]
+    let expToNextLvl: u32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+        &crate::data::pokemon::gExperienceTables,
+    ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+        [species]
         .growthRate][level as i32 + 1]
         - currLvlExp;
     SetBattleBarStruct(
@@ -2084,7 +2189,7 @@ pub(crate) unsafe fn Task_PrepareToGiveExpWithExpBar(taskId: u8) {
     PlaySE(SE_EXP);
     task_set_func(taskId, Some(Task_GiveExpWithExpBar));
 }
-pub(crate) unsafe fn Task_GiveExpWithExpBar(taskId: u8) {
+pub(crate) fn Task_GiveExpWithExpBar(taskId: u8) {
     if task_get(taskId, tExpTask_frames) < 13 {
         task_set(
             taskId,
@@ -2104,23 +2209,23 @@ pub(crate) unsafe fn Task_GiveExpWithExpBar(taskId: u8) {
         SetHealthboxSpriteVisible(crate::gl!(gHealthboxSpriteIds[battler]));
         if newExpPoints == -1 {
             m4aSongNumStop(SE_EXP);
-            let level: u8 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
+            let level: u8 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
             let mut currExp: i32 =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_EXP) as i32;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_EXP) as i32;
             let species: u16 =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPECIES) as u16;
-            let mut expOnNextLvl: i32 = (*(&raw const crate::data::pokemon::gExperienceTables)
-                .cast::<CArray<CArray<u32, 101>, 0>>())
-                [(*(&raw const crate::data::pokemon::gSpeciesInfo)
-                    .cast::<CArray<SpeciesInfo, 0>>())[species]
-                    .growthRate][level as i32 + 1] as i32;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES) as u16;
+            let mut expOnNextLvl: i32 = (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                &crate::data::pokemon::gExperienceTables,
+            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [species]
+                .growthRate][level as i32 + 1] as i32;
             if currExp + gainedExp as i32 >= expOnNextLvl {
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_EXP,
-                    &raw mut expOnNextLvl as *mut c_void,
+                    crate::global::Loan::of(&mut expOnNextLvl).cast(),
                 );
-                CalculateMonStats(crate::gl!(&raw gPlayerParty[monId]));
+                CalculateMonStats(crate::gl!(&gPlayerParty[monId]));
                 gainedExp -= expOnNextLvl as i16 - currExp as i16;
                 let savedActiveBattler: u8 = gActiveBattler.get();
                 gActiveBattler.set(battler);
@@ -2134,9 +2239,9 @@ pub(crate) unsafe fn Task_GiveExpWithExpBar(taskId: u8) {
             } else {
                 currExp += gainedExp as i32;
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_EXP,
-                    &raw mut currExp as *mut c_void,
+                    crate::global::Loan::of(&mut currExp).cast(),
                 );
                 crate::gl!(gBattlerControllerFuncs[battler] = Some(CompleteOnInactiveTextPrinter));
                 DestroyTask(taskId);
@@ -2144,7 +2249,7 @@ pub(crate) unsafe fn Task_GiveExpWithExpBar(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_LaunchLvlUpAnim(taskId: u8) {
+pub(crate) fn Task_LaunchLvlUpAnim(taskId: u8) {
     let mut battler: u8 = task_get(taskId, tExpTask_battler) as u8;
     let monIndex: u8 = task_get(taskId, tExpTask_monId) as u8;
     if IsDoubleBattle() == TRUE
@@ -2159,16 +2264,17 @@ pub(crate) unsafe fn Task_LaunchLvlUpAnim(taskId: u8) {
     InitAndLaunchSpecialAnimation(battler, battler, battler, B_ANIM_LVL_UP);
     task_set_func(taskId, Some(Task_UpdateLvlInHealthbox));
 }
-pub(crate) unsafe fn Task_UpdateLvlInHealthbox(taskId: u8) {
+pub(crate) fn Task_UpdateLvlInHealthbox(taskId: u8) {
     let battler: u8 = task_get(taskId, tExpTask_battler) as u8;
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(battler))
-    .specialAnimActive()
-        == 0
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(battler)
+            .r())
+        .specialAnimActive()
+    ) == 0
     {
         let monIndex: u8 = task_get(taskId, tExpTask_monId) as u8;
-        GetMonData2(crate::gl!(&raw gPlayerParty[monIndex]), MON_DATA_LEVEL);
+        GetMonData2(crate::gl!(&gPlayerParty[monIndex]), MON_DATA_LEVEL);
         if IsDoubleBattle() == TRUE
             && monIndex as u16
                 == ({
@@ -2181,61 +2287,67 @@ pub(crate) unsafe fn Task_UpdateLvlInHealthbox(taskId: u8) {
                     let gl_i170 = battler as i32 ^ 2;
                     crate::gl!(gHealthboxSpriteIds[gl_i170])
                 },
-                crate::gl!(&raw gPlayerParty[monIndex]),
+                crate::gl!(&gPlayerParty[monIndex]),
                 HEALTHBOX_ALL,
             );
         } else {
             UpdateHealthboxAttribute(
                 crate::gl!(gHealthboxSpriteIds[battler]),
-                crate::gl!(&raw gPlayerParty[monIndex]),
+                crate::gl!(&gPlayerParty[monIndex]),
                 HEALTHBOX_ALL,
             );
         }
         task_set_func(taskId, Some(DestroyExpTaskAndCompleteOnInactiveTextPrinter));
     }
 }
-pub(crate) unsafe fn DestroyExpTaskAndCompleteOnInactiveTextPrinter(taskId: u8) {
+pub(crate) fn DestroyExpTaskAndCompleteOnInactiveTextPrinter(taskId: u8) {
     let monIndex: u8 = task_get(taskId, tExpTask_monId) as u8;
-    GetMonData2(crate::gl!(&raw gPlayerParty[monIndex]), MON_DATA_LEVEL);
+    GetMonData2(crate::gl!(&gPlayerParty[monIndex]), MON_DATA_LEVEL);
     let battler: u8 = task_get(taskId, tExpTask_battler) as u8;
     crate::gl!(gBattlerControllerFuncs[battler] = Some(CompleteOnInactiveTextPrinter));
     DestroyTask(taskId);
 }
-pub(crate) unsafe fn FreeMonSpriteAfterFaintAnim() {
-    if (*gSprites.as_ptr())[{
-        let gl_i171 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i171])
-    }]
-    .y as i32
-        + (*gSprites.as_ptr())[{
-            let gl_i172 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i172])
+pub(crate) fn FreeMonSpriteAfterFaintAnim() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i171 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i171])
         }]
-        .y2 as i32
+        .y
+    ) as i32
+        + crate::gl!(
+            gSprites[{
+                let gl_i172 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i172])
+            }]
+            .y2
+        ) as i32
         > DISPLAY_HEIGHT as i32
     {
         let species: u16 = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i173 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i173])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i173 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i173])
+                }]
+            ),
             MON_DATA_SPECIES,
         ) as u16;
         BattleGfxSfxDummy2(species);
-        FreeOamMatrix(
-            (*gSprites.as_ptr())[{
+        FreeOamMatrix(crate::gl!(
+            gSprites[{
                 let gl_i174 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i174])
             }]
             .oam
-            .matrixNum() as u8,
-        );
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+            .matrixNum()
+        ) as u8);
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i175 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i175])
-            }],
-        );
+            }]
+        ));
         SetHealthboxSpriteInvisible({
             let gl_i176 = gActiveBattler.get();
             crate::gl!(gHealthboxSpriteIds[gl_i176])
@@ -2243,25 +2355,26 @@ pub(crate) unsafe fn FreeMonSpriteAfterFaintAnim() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn FreeMonSpriteAfterSwitchOutAnim() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .specialAnimActive()
-        == 0
+pub(crate) fn FreeMonSpriteAfterSwitchOutAnim() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .specialAnimActive()
+    ) == 0
     {
-        FreeSpriteOamMatrix(
-            &raw mut (*gSprites.as_ptr())[{
+        FreeSpriteOamMatrix(crate::gl!(
+            &gSprites[{
                 let gl_i177 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i177])
-            }],
-        );
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+            }]
+        ));
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i178 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i178])
-            }],
-        );
+            }]
+        ));
         SetHealthboxSpriteInvisible({
             let gl_i179 = gActiveBattler.get();
             crate::gl!(gHealthboxSpriteIds[gl_i179])
@@ -2269,13 +2382,13 @@ pub(crate) unsafe fn FreeMonSpriteAfterSwitchOutAnim() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnInactiveTextPrinter2() {
+pub(crate) fn CompleteOnInactiveTextPrinter2() {
     if IsTextPrinterActive(B_WIN_MSG) == 0 {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn OpenPartyMenuToChooseMon() {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn OpenPartyMenuToChooseMon() {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         {
             let gl_i180 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i180] = Some(WaitForMonSelection))
@@ -2295,18 +2408,22 @@ pub(crate) unsafe fn OpenPartyMenuToChooseMon() {
         OpenPartyMenuInBattle(caseId);
     }
 }
-pub(crate) unsafe fn WaitForMonSelection() {
-    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as unsafe fn())
-        && (*gPaletteFade.as_ptr()).active() == 0
+pub(crate) fn WaitForMonSelection() {
+    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as fn())
+        && crate::gl!(gPaletteFade.active()) == 0
     {
         if gPartyMenuUseExitCallback.get() == TRUE {
             BtlController_EmitChosenMonReturnValue(
                 B_COMM_TO_ENGINE,
                 gSelectedMonPartyId.get(),
-                (*gBattlePartyCurrentOrder.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gBattlePartyCurrentOrder[0])),
             );
         } else {
-            BtlController_EmitChosenMonReturnValue(B_COMM_TO_ENGINE, PARTY_SIZE as u8, null_mut());
+            BtlController_EmitChosenMonReturnValue(
+                B_COMM_TO_ENGINE,
+                PARTY_SIZE as u8,
+                crate::global::Link::NULL,
+            );
         }
         if ({
             let gl_i183 = gActiveBattler.get();
@@ -2320,8 +2437,8 @@ pub(crate) unsafe fn WaitForMonSelection() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn OpenBagAndChooseItem() {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn OpenBagAndChooseItem() {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         {
             let gl_i184 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i184] = Some(CompleteWhenChoseItem))
@@ -2331,44 +2448,46 @@ pub(crate) unsafe fn OpenBagAndChooseItem() {
         CB2_BagMenuFromBattle();
     }
 }
-pub(crate) unsafe fn CompleteWhenChoseItem() {
-    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as unsafe fn())
-        && (*gPaletteFade.as_ptr()).active() == 0
+pub(crate) fn CompleteWhenChoseItem() {
+    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as fn())
+        && crate::gl!(gPaletteFade.active()) == 0
     {
         BtlController_EmitOneReturnValue(B_COMM_TO_ENGINE, gSpecialVar_ItemId.get());
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnSpecialAnimDone() {
+pub(crate) fn CompleteOnSpecialAnimDone() {
     if gDoingBattleAnim.get() == 0
-        || (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .specialAnimActive()
-            == 0
+        || crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .specialAnimActive()
+        ) == 0
     {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn DoHitAnimBlinkSpriteEffect() {
+pub(crate) fn DoHitAnimBlinkSpriteEffect() {
     let spriteId: u8 = {
         let gl_i185 = gActiveBattler.get();
         crate::gl!(gBattlerSpriteIds[gl_i185])
     };
     if crate::gl!(gSprites[spriteId].data[1]) == 32 {
         crate::gl!(gSprites[spriteId].data[1] = 0);
-        (*gSprites.as_ptr())[spriteId].set_invisible(FALSE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(FALSE as u16));
         gDoingBattleAnim.set(FALSE);
         PlayerBufferExecCompleted();
     } else {
         if crate::gl!(gSprites[spriteId].data[1]) % 4 == 0 {
-            (*gSprites.as_ptr())[spriteId]
-                .set_invisible((*gSprites.as_ptr())[spriteId].invisible() ^ 1);
+            crate::gl!(
+                gSprites[spriteId].set_invisible(crate::gl!(gSprites[spriteId].invisible()) ^ 1)
+            );
         }
         crate::gl!(gSprites[spriteId].data[1] += 1);
     }
 }
-pub(crate) unsafe fn PlayerHandleYesNoInput() {
+pub(crate) fn PlayerHandleYesNoInput() {
     if crate::gl!(gMain.newKeys) as i32 & DPAD_UP != 0 && gMultiUsePlayerCursor.get() != 0 {
         PlaySE(SE_SELECT);
         BattleDestroyYesNoCursorAt(gMultiUsePlayerCursor.get());
@@ -2397,40 +2516,42 @@ pub(crate) unsafe fn PlayerHandleYesNoInput() {
         PlayerBufferExecCompleted();
     }
 }
-unsafe fn MoveSelectionDisplayMoveNames() {
-    let moveInfo: *mut ChooseMoveStruct =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][4] as *mut ChooseMoveStruct;
+fn MoveSelectionDisplayMoveNames() {
+    let moveInfo: &crate::global::Global<ChooseMoveStruct> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+    )
+    .seen();
     gNumberOfMovesToChoose.set(0);
     for i in 0..MAX_MON_MOVES {
         MoveSelectionDestroyCursorAt(i as u8);
         StringCopy(
-            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-            (*(&raw const crate::data::data_tables::gMoveNames)
-                .cast::<CArray<CArray<u8, 13>, 355>>())[(*moveInfo).moves[i]]
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+            crate::global::Link::first(
+                &(*crate::c::view::<CArray<CArray<u8, 13>, 355>, _>(
+                    &crate::data::data_tables::gMoveNames,
+                ))[crate::gl!(moveInfo.moves[i])],
+            ),
         );
         BattlePutTextOnWindow(
-            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
             i as u8 + B_WIN_MOVE_NAME_1,
         );
-        if (*moveInfo).moves[i] != MOVE_NONE {
+        if crate::gl!(moveInfo.moves[i]) != MOVE_NONE {
             gNumberOfMovesToChoose.set(gNumberOfMovesToChoose.get() + (1));
         }
     }
 }
-unsafe fn MoveSelectionDisplayPPString() {
+fn MoveSelectionDisplayPPString() {
     StringCopy(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::battle_message::gText_MoveInterfacePP).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        crate::global::Link::table(&crate::data::battle_message::gText_MoveInterfacePP),
     );
-    BattlePutTextOnWindow((*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), B_WIN_PP);
+    BattlePutTextOnWindow(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        B_WIN_PP,
+    );
 }
-unsafe fn MoveSelectionDisplayPPNumber() {
+fn MoveSelectionDisplayPPNumber() {
     if ({
         let gl_i186 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i186][2])
@@ -2439,16 +2560,18 @@ unsafe fn MoveSelectionDisplayPPNumber() {
         return;
     }
     SetPPNumbersPaletteInMoveSelection();
-    let moveInfo: *mut ChooseMoveStruct =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][4] as *mut ChooseMoveStruct;
-    let mut txtPtr: *mut u8 = ConvertIntToDecimalStringN(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        (*moveInfo).currentPP[{
-            let gl_i187 = gActiveBattler.get();
-            crate::gl!(gMoveSelectionCursor[gl_i187])
-        }] as i32,
+    let moveInfo: &crate::global::Global<ChooseMoveStruct> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+    )
+    .seen();
+    let mut txtPtr: crate::global::Loan<'_, u8> = ConvertIntToDecimalStringN(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        crate::gl!(
+            moveInfo.currentPP[{
+                let gl_i187 = gActiveBattler.get();
+                crate::gl!(gMoveSelectionCursor[gl_i187])
+            }]
+        ) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
@@ -2459,29 +2582,28 @@ unsafe fn MoveSelectionDisplayPPNumber() {
     }) = CHAR_SLASH;
     ConvertIntToDecimalStringN(
         txtPtr,
-        (*moveInfo).maxPP[{
-            let gl_i188 = gActiveBattler.get();
-            crate::gl!(gMoveSelectionCursor[gl_i188])
-        }] as i32,
+        crate::gl!(
+            moveInfo.maxPP[{
+                let gl_i188 = gActiveBattler.get();
+                crate::gl!(gMoveSelectionCursor[gl_i188])
+            }]
+        ) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     BattlePutTextOnWindow(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         B_WIN_PP_REMAINING,
     );
 }
-unsafe fn MoveSelectionDisplayMoveType() {
-    let moveInfo: *mut ChooseMoveStruct =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][4] as *mut ChooseMoveStruct;
-    let mut txtPtr: *mut u8 = StringCopy(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::battle_message::gText_MoveInterfaceType)
-            .cast::<CArray<u8, 0>>())
-        .as_ptr()
-        .cast_mut(),
+fn MoveSelectionDisplayMoveType() {
+    let moveInfo: &crate::global::Global<ChooseMoveStruct> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+    )
+    .seen();
+    let mut txtPtr: crate::global::Loan<'_, u8> = StringCopy(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        crate::global::Link::table(&crate::data::battle_message::gText_MoveInterfaceType),
     );
     *({
         let t1 = txtPtr;
@@ -2500,28 +2622,31 @@ unsafe fn MoveSelectionDisplayMoveType() {
     }) = FONT_NORMAL;
     StringCopy(
         txtPtr,
-        (*(&raw const crate::data::battle_main::gTypeNames).cast::<CArray<CArray<u8, 7>, 18>>())
-            [(*(&raw const crate::data::pokemon::gBattleMoves).cast::<CArray<BattleMove, 0>>())
-                [(*moveInfo).moves[{
-                    let gl_i189 = gActiveBattler.get();
-                    crate::gl!(gMoveSelectionCursor[gl_i189])
-                }]]
-            .r#type]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::first(
+            &(*crate::c::view::<CArray<CArray<u8, 7>, 18>, _>(
+                &crate::data::battle_main::gTypeNames,
+            ))[(*crate::c::view::<CArray<BattleMove, 0>, _>(&crate::data::pokemon::gBattleMoves))
+                [crate::gl!(
+                    moveInfo.moves[{
+                        let gl_i189 = gActiveBattler.get();
+                        crate::gl!(gMoveSelectionCursor[gl_i189])
+                    }]
+                )]
+            .r#type],
+        ),
     );
     BattlePutTextOnWindow(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         B_WIN_MOVE_TYPE,
     );
 }
-unsafe fn MoveSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8) {
+fn MoveSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8) {
     let mut src: CArray<u16, 2> = zeroed();
     src[0] = baseTileNum as u16 + 1;
     src[1] = baseTileNum as u16 + 2;
     CopyToBgTilemapBufferRect_ChangePalette(
         0,
-        src.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::items(&mut src).cast(),
         9 * (cursorPosition & 1) + 1,
         55 + (cursorPosition & 2),
         1,
@@ -2530,13 +2655,13 @@ unsafe fn MoveSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8) {
     );
     CopyBgTilemapBufferToVram(0);
 }
-unsafe fn MoveSelectionDestroyCursorAt(cursorPosition: u8) {
+fn MoveSelectionDestroyCursorAt(cursorPosition: u8) {
     let mut src: CArray<u16, 2> = zeroed();
     src[0] = 0x1016;
     src[1] = 0x1016;
     CopyToBgTilemapBufferRect_ChangePalette(
         0,
-        src.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::items(&mut src).cast(),
         9 * (cursorPosition & 1) + 1,
         55 + (cursorPosition & 2),
         1,
@@ -2546,13 +2671,13 @@ unsafe fn MoveSelectionDestroyCursorAt(cursorPosition: u8) {
     CopyBgTilemapBufferToVram(0);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn ActionSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8) {
+pub fn ActionSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8) {
     let mut src: CArray<u16, 2> = zeroed();
     src[0] = 1;
     src[1] = 2;
     CopyToBgTilemapBufferRect_ChangePalette(
         0,
-        src.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::items(&mut src).cast(),
         7 * (cursorPosition & 1) + 16,
         35 + (cursorPosition & 2),
         1,
@@ -2561,13 +2686,13 @@ pub unsafe fn ActionSelectionCreateCursorAt(cursorPosition: u8, baseTileNum: u8)
     );
     CopyBgTilemapBufferToVram(0);
 }
-pub unsafe fn ActionSelectionDestroyCursorAt(cursorPosition: u8) {
+pub fn ActionSelectionDestroyCursorAt(cursorPosition: u8) {
     let mut src: CArray<u16, 2> = zeroed();
     src[0] = 0x1016;
     src[1] = 0x1016;
     CopyToBgTilemapBufferRect_ChangePalette(
         0,
-        src.as_mut_ptr() as *mut c_void,
+        crate::global::Loan::items(&mut src).cast(),
         7 * (cursorPosition & 1) + 16,
         35 + (cursorPosition & 2),
         1,
@@ -2576,45 +2701,45 @@ pub unsafe fn ActionSelectionDestroyCursorAt(cursorPosition: u8) {
     );
     CopyBgTilemapBufferToVram(0);
 }
-pub unsafe fn CB2_SetUpReshowBattleScreenAfterMenu() {
+pub fn CB2_SetUpReshowBattleScreenAfterMenu() {
     SetMainCallback2(Some(ReshowBattleScreenAfterMenu));
 }
-pub unsafe fn CB2_SetUpReshowBattleScreenAfterMenu2() {
+pub fn CB2_SetUpReshowBattleScreenAfterMenu2() {
     SetMainCallback2(Some(ReshowBattleScreenAfterMenu));
 }
-pub(crate) unsafe fn CompleteOnFinishedStatusAnimation() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .statusAnimActive()
-        == 0
+pub(crate) fn CompleteOnFinishedStatusAnimation() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .statusAnimActive()
+    ) == 0
     {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnFinishedBattleAnimation() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .animFromTableActive()
-        == 0
+pub(crate) fn CompleteOnFinishedBattleAnimation() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .animFromTableActive()
+    ) == 0
     {
         PlayerBufferExecCompleted();
     }
 }
-unsafe fn PrintLinkStandbyMsg() {
+fn PrintLinkStandbyMsg() {
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
         gBattle_BG0_X.set(0);
         gBattle_BG0_Y.set(0);
         BattlePutTextOnWindow(
-            (*(&raw const crate::data::battle_message::gText_LinkStandby).cast::<CArray<u8, 0>>())
-                .as_ptr()
-                .cast_mut(),
+            crate::global::Link::table(&crate::data::battle_message::gText_LinkStandby),
             B_WIN_MSG,
         );
     }
 }
-pub(crate) unsafe fn PlayerHandleGetMonData() {
+pub(crate) fn PlayerHandleGetMonData() {
     let mut monData: CArray<u8, 256> = zeroed();
     let mut size: u32 = 0;
     let mut monToCheck: u8 = 0;
@@ -2628,7 +2753,7 @@ pub(crate) unsafe fn PlayerHandleGetMonData() {
                 let gl_i191 = gActiveBattler.get();
                 crate::gl!(gBattlerPartyIndexes[gl_i191])
             }) as u8,
-            monData.as_mut_ptr(),
+            crate::global::Loan::items(&mut monData),
         );
     } else {
         monToCheck = {
@@ -2637,23 +2762,22 @@ pub(crate) unsafe fn PlayerHandleGetMonData() {
         };
         for i in 0..PARTY_SIZE {
             if monToCheck as i32 & 1 != 0 {
-                size += CopyPlayerMonData(i as u8, monData.as_mut_ptr().at(size));
+                size +=
+                    CopyPlayerMonData(i as u8, crate::global::Loan::items(&mut monData).at(size));
             }
             monToCheck >>= 1;
         }
     }
-    BtlController_EmitDataTransfer(
-        B_COMM_TO_ENGINE,
-        size as u16,
-        monData.as_mut_ptr() as *mut c_void,
-    );
+    BtlController_EmitDataTransfer(B_COMM_TO_ENGINE, size as u16, {
+        crate::global::Loan::items(&mut monData).cast()
+    });
     PlayerBufferExecCompleted();
 }
-unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
+fn CopyPlayerMonData(monId: u8, mut dst: crate::global::Loan<'_, u8>) -> u32 {
     let mut battleMon: BattlePokemon = zeroed();
     let mut moveData: MovePPInfo = zeroed();
     let mut nickname: CArray<u8, 20> = zeroed();
-    let mut src: *mut u8 = null_mut();
+    let mut src: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut data16: i16 = 0;
     let mut data32: u32 = 0;
     let mut size: i32 = 0;
@@ -2663,116 +2787,122 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
     } {
         REQUEST_ALL_BATTLE => {
             battleMon.species =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPECIES) as u16;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES) as u16;
             battleMon.item =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HELD_ITEM) as u16;
-            for size in 0..MAX_MON_MOVES {
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HELD_ITEM) as u16;
+            size = 0;
+            while size < MAX_MON_MOVES {
                 battleMon.moves[size] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MOVE1 + size) as u16;
+                    GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MOVE1 + size) as u16;
                 battleMon.pp[size] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
+                    GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
+                size += 1;
             }
             battleMon.ppBonuses =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
             battleMon.friendship =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_FRIENDSHIP) as u8;
-            battleMon.experience = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_EXP);
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_FRIENDSHIP) as u8;
+            battleMon.experience = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_EXP);
             battleMon.set_hpIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP_IV,
             ));
             battleMon.set_attackIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK_IV,
             ));
             battleMon.set_defenseIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF_IV,
             ));
             battleMon.set_speedIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED_IV,
             ));
             battleMon.set_spAttackIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK_IV,
             ));
             battleMon.set_spDefenseIV(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF_IV,
             ));
             battleMon.personality =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PERSONALITY);
-            battleMon.status1 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_STATUS);
-            battleMon.level =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
-            battleMon.hp = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HP) as u16;
-            battleMon.maxHP =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MAX_HP) as u16;
-            battleMon.attack =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_ATK) as u16;
-            battleMon.defense =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_DEF) as u16;
-            battleMon.speed =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPEED) as u16;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PERSONALITY);
+            battleMon.status1 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_STATUS);
+            battleMon.level = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
+            battleMon.hp = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HP) as u16;
+            battleMon.maxHP = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MAX_HP) as u16;
+            battleMon.attack = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_ATK) as u16;
+            battleMon.defense = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_DEF) as u16;
+            battleMon.speed = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPEED) as u16;
             battleMon.spAttack =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPATK) as u16;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPATK) as u16;
             battleMon.spDefense =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPDEF) as u16;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPDEF) as u16;
             battleMon.set_isEgg(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_IS_EGG,
             ));
             battleMon.set_abilityNum(GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ABILITY_NUM,
             ));
-            battleMon.otId = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_OT_ID);
+            battleMon.otId = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_OT_ID);
             GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_NICKNAME,
-                nickname.as_mut_ptr(),
+                crate::global::Loan::items(&mut nickname),
             );
-            StringCopy_Nickname(battleMon.nickname.as_mut_ptr(), nickname.as_mut_ptr());
+            StringCopy_Nickname(
+                crate::global::Loan::items(&mut battleMon.nickname),
+                crate::global::Loan::items(&mut nickname),
+            );
             GetMonData3(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_OT_NAME,
-                battleMon.otName.as_mut_ptr(),
+                crate::global::Loan::items(&mut battleMon.otName),
             );
-            src = &raw mut battleMon as *mut u8;
-            for size in 0..88i32 {
+            src = crate::global::Loan::of(&mut battleMon).cast();
+            size = 0;
+            while size < 88 {
                 *dst.at(size) = *src.at(size);
+                size += 1;
             }
         }
         REQUEST_SPECIES_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPECIES) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_HELDITEM_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HELD_ITEM) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HELD_ITEM) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_MOVES_PP_BATTLE => {
-            for size in 0..MAX_MON_MOVES {
+            size = 0;
+            while size < MAX_MON_MOVES {
                 moveData.moves[size] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MOVE1 + size) as u16;
+                    GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MOVE1 + size) as u16;
                 moveData.pp[size] =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
+                    GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
+                size += 1;
             }
             moveData.ppBonuses =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
-            src = &raw mut moveData as *mut u8;
-            for size in 0..16i32 {
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
+            src = crate::global::Loan::of(&mut moveData).cast();
+            size = 0;
+            while size < 16 {
                 *dst.at(size) = *src.at(size);
+                size += 1;
             }
         }
         4 | REQUEST_MOVE2_BATTLE | REQUEST_MOVE3_BATTLE | REQUEST_MOVE4_BATTLE => {
             data16 = GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MOVE1
                     + ({
                         let gl_i194 = gActiveBattler.get();
@@ -2788,11 +2918,11 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
             size = 0;
             while size < MAX_MON_MOVES {
                 *dst.at(size) =
-                    GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
+                    GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP1 + size) as u8;
                 size += 1;
             }
             *dst.at(size) =
-                GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
+                GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PP_BONUSES) as u8;
             size += 1;
         }
         REQUEST_PPMOVE1_BATTLE
@@ -2800,7 +2930,7 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
         | REQUEST_PPMOVE3_BATTLE
         | REQUEST_PPMOVE4_BATTLE => {
             *dst = GetMonData2(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP1
                     + ({
                         let gl_i195 = gActiveBattler.get();
@@ -2811,102 +2941,102 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
             size = 1;
         }
         REQUEST_OTID_BATTLE => {
-            data32 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_OT_ID);
+            data32 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_OT_ID);
             *dst = data32 as u8;
             *dst.at(1) = ((data32 & 0x0000FF00) >> 8) as u8;
             *dst.at(2) = ((data32 & 0x00FF0000) >> 16) as u8;
             size = 3;
         }
         REQUEST_EXP_BATTLE => {
-            data32 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_EXP);
+            data32 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_EXP);
             *dst = data32 as u8;
             *dst.at(1) = ((data32 & 0x0000FF00) >> 8) as u8;
             *dst.at(2) = ((data32 & 0x00FF0000) >> 16) as u8;
             size = 3;
         }
         REQUEST_HP_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HP_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HP_EV) as u8;
             size = 1;
         }
         REQUEST_ATK_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_ATK_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_ATK_EV) as u8;
             size = 1;
         }
         REQUEST_DEF_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_DEF_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_DEF_EV) as u8;
             size = 1;
         }
         REQUEST_SPEED_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPEED_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPEED_EV) as u8;
             size = 1;
         }
         REQUEST_SPATK_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPATK_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPATK_EV) as u8;
             size = 1;
         }
         REQUEST_SPDEF_EV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPDEF_EV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPDEF_EV) as u8;
             size = 1;
         }
         REQUEST_FRIENDSHIP_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_FRIENDSHIP) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_FRIENDSHIP) as u8;
             size = 1;
         }
         REQUEST_POKERUS_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_POKERUS) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_POKERUS) as u8;
             size = 1;
         }
         REQUEST_MET_LOCATION_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MET_LOCATION) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MET_LOCATION) as u8;
             size = 1;
         }
         REQUEST_MET_LEVEL_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MET_LEVEL) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MET_LEVEL) as u8;
             size = 1;
         }
         REQUEST_MET_GAME_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MET_GAME) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MET_GAME) as u8;
             size = 1;
         }
         REQUEST_POKEBALL_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_POKEBALL) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_POKEBALL) as u8;
             size = 1;
         }
         REQUEST_ALL_IVS_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HP_IV) as u8;
-            *dst.at(1) = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_ATK_IV) as u8;
-            *dst.at(2) = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_DEF_IV) as u8;
-            *dst.at(3) = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPEED_IV) as u8;
-            *dst.at(4) = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPATK_IV) as u8;
-            *dst.at(5) = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPDEF_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HP_IV) as u8;
+            *dst.at(1) = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_ATK_IV) as u8;
+            *dst.at(2) = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_DEF_IV) as u8;
+            *dst.at(3) = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPEED_IV) as u8;
+            *dst.at(4) = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPATK_IV) as u8;
+            *dst.at(5) = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPDEF_IV) as u8;
             size = 6;
         }
         REQUEST_HP_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HP_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HP_IV) as u8;
             size = 1;
         }
         REQUEST_ATK_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_ATK_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_ATK_IV) as u8;
             size = 1;
         }
         REQUEST_DEF_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_DEF_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_DEF_IV) as u8;
             size = 1;
         }
         REQUEST_SPEED_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPEED_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPEED_IV) as u8;
             size = 1;
         }
         REQUEST_SPATK_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPATK_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPATK_IV) as u8;
             size = 1;
         }
         REQUEST_SPDEF_IV_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPDEF_IV) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPDEF_IV) as u8;
             size = 1;
         }
         REQUEST_PERSONALITY_BATTLE => {
-            data32 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_PERSONALITY);
+            data32 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_PERSONALITY);
             *dst = data32 as u8;
             *dst.at(1) = ((data32 & 0x0000FF00) >> 8) as u8;
             *dst.at(2) = ((data32 & 0x00FF0000) >> 16) as u8;
@@ -2914,13 +3044,13 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
             size = 4;
         }
         REQUEST_CHECKSUM_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_CHECKSUM) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_CHECKSUM) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_STATUS_BATTLE => {
-            data32 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_STATUS);
+            data32 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_STATUS);
             *dst = data32 as u8;
             *dst.at(1) = ((data32 & 0x0000FF00) >> 8) as u8;
             *dst.at(2) = ((data32 & 0x00FF0000) >> 16) as u8;
@@ -2928,113 +3058,117 @@ unsafe fn CopyPlayerMonData(monId: u8, dst: *mut u8) -> u32 {
             size = 4;
         }
         REQUEST_LEVEL_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) as u8;
             size = 1;
         }
         REQUEST_HP_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_HP) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_HP) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_MAX_HP_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_MAX_HP) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_MAX_HP) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_ATK_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_ATK) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_ATK) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_DEF_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_DEF) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_DEF) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_SPEED_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPEED) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPEED) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_SPATK_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPATK) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPATK) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_SPDEF_BATTLE => {
-            data16 = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPDEF) as i16;
+            data16 = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPDEF) as i16;
             *dst = data16 as u8;
             *dst.at(1) = (data16 >> 8) as u8;
             size = 2;
         }
         REQUEST_COOL_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_COOL) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_COOL) as u8;
             size = 1;
         }
         REQUEST_BEAUTY_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_BEAUTY) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_BEAUTY) as u8;
             size = 1;
         }
         REQUEST_CUTE_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_CUTE) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_CUTE) as u8;
             size = 1;
         }
         REQUEST_SMART_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SMART) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SMART) as u8;
             size = 1;
         }
         REQUEST_TOUGH_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_TOUGH) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_TOUGH) as u8;
             size = 1;
         }
         REQUEST_SHEEN_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SHEEN) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SHEEN) as u8;
             size = 1;
         }
         REQUEST_COOL_RIBBON_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_COOL_RIBBON) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_COOL_RIBBON) as u8;
             size = 1;
         }
         REQUEST_BEAUTY_RIBBON_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_BEAUTY_RIBBON) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_BEAUTY_RIBBON) as u8;
             size = 1;
         }
         REQUEST_CUTE_RIBBON_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_CUTE_RIBBON) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_CUTE_RIBBON) as u8;
             size = 1;
         }
         REQUEST_SMART_RIBBON_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SMART_RIBBON) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SMART_RIBBON) as u8;
             size = 1;
         }
         REQUEST_TOUGH_RIBBON_BATTLE => {
-            *dst = GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_TOUGH_RIBBON) as u8;
+            *dst = GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_TOUGH_RIBBON) as u8;
             size = 1;
         }
         _ => {}
     }
     size as u32
 }
-pub unsafe fn PlayerHandleGetRawMonData() {
+pub fn PlayerHandleGetRawMonData() {
     let mut battleMon: BattlePokemon = zeroed();
-    let src: *mut u8 = (&raw mut (*gPlayerParty.as_ptr())[{
-        let gl_i196 = gActiveBattler.get();
-        crate::gl!(gBattlerPartyIndexes[gl_i196])
-    }] as *mut u8)
-        .at({
-            let gl_i197 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i197][1])
-        });
-    let dst: *mut u8 = (&raw mut battleMon as *mut u8).at({
-        let gl_i198 = gActiveBattler.get();
-        crate::gl!(gBattleBufferA[gl_i198][1])
+    let src: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+        &gPlayerParty[{
+            let gl_i196 = gActiveBattler.get();
+            crate::gl!(gBattlerPartyIndexes[gl_i196])
+        }]
+    ))
+    .cast::<u8>()
+    .at({
+        let gl_i197 = gActiveBattler.get();
+        crate::gl!(gBattleBufferA[gl_i197][1])
     });
+    let dst: crate::global::Loan<'_, u8> =
+        crate::global::Loan::of(&mut battleMon).cast::<u8>().at({
+            let gl_i198 = gActiveBattler.get();
+            crate::gl!(gBattleBufferA[gl_i198][1])
+        });
     for i in 0..({
         let gl_i199 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i199][2])
@@ -3047,11 +3181,11 @@ pub unsafe fn PlayerHandleGetRawMonData() {
             let gl_i200 = gActiveBattler.get();
             crate::gl!(gBattleBufferA[gl_i200][2])
         }) as u16,
-        dst as *mut c_void,
+        dst.cast(),
     );
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleSetMonData() {
+pub(crate) fn PlayerHandleSetMonData() {
     let mut monToCheck: u8 = 0;
     if ({
         let gl_i201 = gActiveBattler.get();
@@ -3078,230 +3212,238 @@ pub(crate) unsafe fn PlayerHandleSetMonData() {
     }
     PlayerBufferExecCompleted();
 }
-unsafe fn SetPlayerMonData(monId: u8) {
-    let battlePokemon: *mut BattlePokemon =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][3] as *mut BattlePokemon;
-    let moveData: *mut MovePPInfo =
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][3] as *mut MovePPInfo;
+fn SetPlayerMonData(monId: u8) {
+    let battlePokemon: &crate::global::Global<BattlePokemon> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+    )
+    .seen();
+    let moveData: &crate::global::Global<MovePPInfo> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+    )
+    .seen();
     match {
         let gl_i204 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i204][1])
     } {
         REQUEST_ALL_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                &raw mut (*battlePokemon).species as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.species)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HELD_ITEM,
-                &raw mut (*battlePokemon).item as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.item)).cast(),
             );
             for i in 0..MAX_MON_MOVES {
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_MOVE1 + i,
-                    &raw mut (*battlePokemon).moves[i] as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&battlePokemon.moves[i])).cast(),
                 );
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_PP1 + i,
-                    &raw mut (*battlePokemon).pp[i] as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&battlePokemon.pp[i])).cast(),
                 );
             }
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP_BONUSES,
-                &raw mut (*battlePokemon).ppBonuses as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.ppBonuses)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_FRIENDSHIP,
-                &raw mut (*battlePokemon).friendship as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.friendship)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_EXP,
-                &raw mut (*battlePokemon).experience as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.experience)).cast(),
             );
-            let mut iv: u8 = (*battlePokemon).hpIV() as u8;
+            let mut iv: u8 = crate::gl!(battlePokemon.hpIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
-            iv = (*battlePokemon).attackIV() as u8;
+            iv = crate::gl!(battlePokemon.attackIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
-            iv = (*battlePokemon).defenseIV() as u8;
+            iv = crate::gl!(battlePokemon.defenseIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
-            iv = (*battlePokemon).speedIV() as u8;
+            iv = crate::gl!(battlePokemon.speedIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
-            iv = (*battlePokemon).spAttackIV() as u8;
+            iv = crate::gl!(battlePokemon.spAttackIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
-            iv = (*battlePokemon).spDefenseIV() as u8;
+            iv = crate::gl!(battlePokemon.spDefenseIV()) as u8;
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF_IV,
-                &raw mut iv as *mut c_void,
+                crate::global::Loan::of(&mut iv).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PERSONALITY,
-                &raw mut (*battlePokemon).personality as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.personality)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_STATUS,
-                &raw mut (*battlePokemon).status1 as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.status1)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_LEVEL,
-                &raw mut (*battlePokemon).level as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.level)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP,
-                &raw mut (*battlePokemon).hp as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.hp)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MAX_HP,
-                &raw mut (*battlePokemon).maxHP as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.maxHP)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK,
-                &raw mut (*battlePokemon).attack as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.attack)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF,
-                &raw mut (*battlePokemon).defense as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.defense)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED,
-                &raw mut (*battlePokemon).speed as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.speed)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK,
-                &raw mut (*battlePokemon).spAttack as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.spAttack)).cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF,
-                &raw mut (*battlePokemon).spDefense as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&battlePokemon.spDefense)).cast(),
             );
         }
         REQUEST_SPECIES_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPECIES,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_HELDITEM_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HELD_ITEM,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_MOVES_PP_BATTLE => {
             for i in 0..MAX_MON_MOVES {
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_MOVE1 + i,
-                    &raw mut (*moveData).moves[i] as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&moveData.moves[i])).cast(),
                 );
                 SetMonData(
-                    crate::gl!(&raw gPlayerParty[monId]),
+                    crate::gl!(&gPlayerParty[monId]),
                     MON_DATA_PP1 + i,
-                    &raw mut (*moveData).pp[i] as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&moveData.pp[i])).cast(),
                 );
             }
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP_BONUSES,
-                &raw mut (*moveData).ppBonuses as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&moveData.ppBonuses)).cast(),
             );
         }
         4 | REQUEST_MOVE2_BATTLE | REQUEST_MOVE3_BATTLE | REQUEST_MOVE4_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MOVE1
                     + ({
                         let gl_i205 = gActiveBattler.get();
                         crate::gl!(gBattleBufferA[gl_i205][1])
                     }) as i32
                     - REQUEST_MOVE1_BATTLE,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_PP_DATA_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP1,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP2,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][4] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP3,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][5] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][5]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP4,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][6] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][6]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP_BONUSES,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][7] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][7]),
+                )
+                .cast(),
             );
         }
         REQUEST_PPMOVE1_BATTLE
@@ -3309,459 +3451,513 @@ unsafe fn SetPlayerMonData(monId: u8) {
         | REQUEST_PPMOVE3_BATTLE
         | REQUEST_PPMOVE4_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PP1
                     + ({
                         let gl_i206 = gActiveBattler.get();
                         crate::gl!(gBattleBufferA[gl_i206][1])
                     }) as i32
                     - REQUEST_PPMOVE1_BATTLE as i32,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_OTID_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_OT_ID,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_EXP_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_EXP,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_HP_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_ATK_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_DEF_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPEED_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPATK_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPDEF_EV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF_EV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_FRIENDSHIP_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_FRIENDSHIP,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_POKERUS_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_POKERUS,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_MET_LOCATION_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MET_LOCATION,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_MET_LEVEL_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MET_LEVEL,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_MET_GAME_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MET_GAME,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_POKEBALL_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_POKEBALL,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_ALL_IVS_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][4] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][5] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][5]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][6] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][6]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][7] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][7]),
+                )
+                .cast(),
             );
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][8] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][8]),
+                )
+                .cast(),
             );
         }
         REQUEST_HP_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_ATK_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_DEF_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPEED_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPATK_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPDEF_IV_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF_IV,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_PERSONALITY_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_PERSONALITY,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_CHECKSUM_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_CHECKSUM,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_STATUS_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_STATUS,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_LEVEL_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_LEVEL,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_HP_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_HP,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_MAX_HP_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_MAX_HP,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_ATK_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_ATK,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_DEF_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_DEF,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPEED_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPEED,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPATK_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPATK,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SPDEF_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SPDEF,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_COOL_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_COOL,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_BEAUTY_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_BEAUTY,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_CUTE_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_CUTE,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SMART_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SMART,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_TOUGH_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_TOUGH,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SHEEN_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SHEEN,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_COOL_RIBBON_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_COOL_RIBBON,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_BEAUTY_RIBBON_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_BEAUTY_RIBBON,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_CUTE_RIBBON_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_CUTE_RIBBON,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_SMART_RIBBON_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_SMART_RIBBON,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         REQUEST_TOUGH_RIBBON_BATTLE => {
             SetMonData(
-                crate::gl!(&raw gPlayerParty[monId]),
+                crate::gl!(&gPlayerParty[monId]),
                 MON_DATA_TOUGH_RIBBON,
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][3] as *mut c_void,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][3]),
+                )
+                .cast(),
             );
         }
         _ => {}
     }
     HandleLowHpMusicChange(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i207 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i207])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i207 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i207])
+            }]
+        ),
         gActiveBattler.get(),
     );
 }
-pub(crate) unsafe fn PlayerHandleSetRawMonData() {
-    let dst: *mut u8 = (&raw mut (*gPlayerParty.as_ptr())[{
-        let gl_i208 = gActiveBattler.get();
-        crate::gl!(gBattlerPartyIndexes[gl_i208])
-    }] as *mut u8)
-        .at({
-            let gl_i209 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i209][1])
-        });
+pub(crate) fn PlayerHandleSetRawMonData() {
+    let dst: crate::global::Loan<'_, u8> = crate::global::Loan::to(crate::gl!(
+        &gPlayerParty[{
+            let gl_i208 = gActiveBattler.get();
+            crate::gl!(gBattlerPartyIndexes[gl_i208])
+        }]
+    ))
+    .cast::<u8>()
+    .at({
+        let gl_i209 = gActiveBattler.get();
+        crate::gl!(gBattleBufferA[gl_i209][1])
+    });
     for i in 0..({
         let gl_i210 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i210][2])
@@ -3774,26 +3970,30 @@ pub(crate) unsafe fn PlayerHandleSetRawMonData() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleLoadMonSprite() {
+pub(crate) fn PlayerHandleLoadMonSprite() {
     BattleLoadPlayerMonSpriteGfx(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i213 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i213])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i213 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i213])
+            }]
+        ),
         gActiveBattler.get(),
     );
-    (*gSprites.as_ptr())[{
-        let gl_i214 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i214])
-    }]
-    .oam
-    .set_paletteNum(gActiveBattler.get() as u16);
+    crate::gl!(
+        gSprites[{
+            let gl_i214 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i214])
+        }]
+        .oam
+        .set_paletteNum(gActiveBattler.get() as u16)
+    );
     {
         let gl_i215 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i215] = Some(CompleteOnBankSpritePosX_0))
     };
 }
-pub(crate) unsafe fn PlayerHandleSwitchInAnim() {
+pub(crate) fn PlayerHandleSwitchInAnim() {
     ClearTemporarySpeciesSpriteData(gActiveBattler.get(), {
         let gl_i216 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i216][2])
@@ -3808,10 +4008,12 @@ pub(crate) unsafe fn PlayerHandleSwitchInAnim() {
         )
     };
     BattleLoadPlayerMonSpriteGfx(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i219 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i219])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i219 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i219])
+            }]
+        ),
         gActiveBattler.get(),
     );
     {
@@ -3831,11 +4033,11 @@ pub(crate) unsafe fn PlayerHandleSwitchInAnim() {
         crate::gl!(gBattlerControllerFuncs[gl_i223] = Some(SwitchIn_TryShinyAnimShowHealthbox))
     };
 }
-pub(crate) unsafe fn StartSendOutAnim(battler: u8, dontClearSubstituteBit: u8) {
+pub(crate) fn StartSendOutAnim(battler: u8, dontClearSubstituteBit: u8) {
     ClearTemporarySpeciesSpriteData(battler, dontClearSubstituteBit);
     crate::gl!(gBattlerPartyIndexes[battler] = crate::gl!(gBattleBufferA[battler][1]) as u16);
     let species: u16 = GetMonData2(
-        &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+        crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
         MON_DATA_SPECIES,
     ) as u16;
     crate::gl!(
@@ -3845,57 +4047,66 @@ pub(crate) unsafe fn StartSendOutAnim(battler: u8, dontClearSubstituteBit: u8) {
     SetMultiuseSpriteTemplateToPokemon(species, GetBattlerPosition(battler));
     crate::gl!(
         gBattlerSpriteIds[battler] = CreateSprite(
-            crate::gl!(&raw gMultiuseSpriteTemplate),
+            crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
             GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2) as i16,
             GetBattlerSpriteDefault_Y(battler) as i16,
             GetBattlerSpriteSubpriority(battler),
         )
     );
-    (*gSprites.as_ptr())[crate::gl!(gBattleControllerData[battler])].data[1] =
-        crate::gl!(gBattlerSpriteIds[battler]) as i16;
-    (*gSprites.as_ptr())[crate::gl!(gBattleControllerData[battler])].data[2] = battler as i16;
-    (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])].data[0] = battler as i16;
-    (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])].data[2] = species as i16;
-    (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])]
-        .oam
-        .set_paletteNum(battler as u16);
+    crate::gl!(
+        gSprites[crate::gl!(gBattleControllerData[battler])].data[1] =
+            crate::gl!(gBattlerSpriteIds[battler]) as i16
+    );
+    crate::gl!(gSprites[crate::gl!(gBattleControllerData[battler])].data[2] = battler as i16);
+    crate::gl!(gSprites[crate::gl!(gBattlerSpriteIds[battler])].data[0] = battler as i16);
+    crate::gl!(gSprites[crate::gl!(gBattlerSpriteIds[battler])].data[2] = species as i16);
+    crate::gl!(
+        gSprites[crate::gl!(gBattlerSpriteIds[battler])]
+            .oam
+            .set_paletteNum(battler as u16)
+    );
     StartSpriteAnim(
-        &raw mut (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])],
+        crate::gl!(&gSprites[crate::gl!(gBattlerSpriteIds[battler])]),
         crate::gl!(gBattleMonForms[battler]),
     );
-    (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])].set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])].callback =
-        Some(SpriteCallbackDummy);
-    (*gSprites.as_ptr())[crate::gl!(gBattleControllerData[battler])].data[0] =
-        DoPokeballSendOutAnimation(0, POKEBALL_PLAYER_SENDOUT) as i16;
+    crate::gl!(gSprites[crate::gl!(gBattlerSpriteIds[battler])].set_invisible(TRUE as u16));
+    crate::gl!(
+        gSprites[crate::gl!(gBattlerSpriteIds[battler])].callback = Some(SpriteCallbackDummy)
+    );
+    crate::gl!(
+        gSprites[crate::gl!(gBattleControllerData[battler])].data[0] =
+            DoPokeballSendOutAnimation(0, POKEBALL_PLAYER_SENDOUT) as i16
+    );
 }
-pub(crate) unsafe fn PlayerHandleReturnMonToBall() {
+pub(crate) fn PlayerHandleReturnMonToBall() {
     if ({
         let gl_i224 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i224][1])
     }) == 0
     {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .animationState = 0;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .animationState = 0
+        );
         {
             let gl_i225 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i225] = Some(DoSwitchOutAnimation))
         };
     } else {
-        FreeSpriteOamMatrix(
-            &raw mut (*gSprites.as_ptr())[{
+        FreeSpriteOamMatrix(crate::gl!(
+            &gSprites[{
                 let gl_i226 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i226])
-            }],
-        );
-        DestroySprite(
-            &raw mut (*gSprites.as_ptr())[{
+            }]
+        ));
+        DestroySprite(crate::gl!(
+            &gSprites[{
                 let gl_i227 = gActiveBattler.get();
                 crate::gl!(gBattlerSpriteIds[gl_i227])
-            }],
-        );
+            }]
+        ));
         SetHealthboxSpriteInvisible({
             let gl_i228 = gActiveBattler.get();
             crate::gl!(gHealthboxSpriteIds[gl_i228])
@@ -3903,18 +4114,20 @@ pub(crate) unsafe fn PlayerHandleReturnMonToBall() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn DoSwitchOutAnimation() {
-    match (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .animationState
-    {
+pub(crate) fn DoSwitchOutAnimation() {
+    match crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .animationState
+    ) {
         0 => {
-            if (*(*crate::gl!(gBattleSpritesDataPtr))
-                .battlerData
-                .at(gActiveBattler.get()))
-            .behindSubstitute()
-                != 0
+            if crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .behindSubstitute()
+            ) != 0
             {
                 InitAndLaunchSpecialAnimation(
                     gActiveBattler.get(),
@@ -3923,21 +4136,26 @@ pub(crate) unsafe fn DoSwitchOutAnimation() {
                     B_ANIM_SUBSTITUTE_TO_MON,
                 );
             }
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 1;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 1
+            );
         }
-        1 if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .specialAnimActive()
-            == 0 =>
+        1 if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .specialAnimActive()
+        ) == 0 =>
         {
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 0;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 0
+            );
             InitAndLaunchSpecialAnimation(
                 gActiveBattler.get(),
                 gActiveBattler.get(),
@@ -3952,7 +4170,7 @@ pub(crate) unsafe fn DoSwitchOutAnimation() {
         _ => {}
     }
 }
-pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
+pub(crate) fn PlayerHandleDrawTrainerPic() {
     let mut xPos: i16 = 0;
     let mut yPos: i16 = 0;
     let mut trainerPicId: u32 = 0;
@@ -4001,7 +4219,7 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
                 + TRAINER_BACK_PIC_BRENDAN;
         }
     } else {
-        trainerPicId = (*crate::gl!(gSaveBlock2Ptr)).playerGender as u32;
+        trainerPicId = crate::gl!((crate::save_blocks::save2()).playerGender) as u32;
     }
     if gBattleTypeFlags.get() & BATTLE_TYPE_MULTI != 0 {
         if GetBattlerPosition(gActiveBattler.get()) as i32 & BIT_FLANK as i32 != B_FLANK_LEFT {
@@ -4014,20 +4232,16 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
         {
             xPos = 90;
             yPos = (8
-                - (*(&raw const crate::data::data_tables::gTrainerFrontPicCoords).cast::<CArray<
-                    MonCoords,
-                    0,
-                >>(
+                - (*crate::c::view::<CArray<MonCoords, 0>, _>(
+                    &crate::data::data_tables::gTrainerFrontPicCoords,
                 ))[trainerPicId]
                     .size as i16)
                 * 4
                 + 80;
         } else {
             yPos = (8
-                - (*(&raw const crate::data::data_tables::gTrainerBackPicCoords).cast::<CArray<
-                    MonCoords,
-                    0,
-                >>(
+                - (*crate::c::view::<CArray<MonCoords, 0>, _>(
+                    &crate::data::data_tables::gTrainerBackPicCoords,
                 ))[trainerPicId]
                     .size as i16)
                 * 4
@@ -4036,8 +4250,9 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
     } else {
         xPos = 80;
         yPos = (8
-            - (*(&raw const crate::data::data_tables::gTrainerBackPicCoords)
-                .cast::<CArray<MonCoords, 0>>())[trainerPicId]
+            - (*crate::c::view::<CArray<MonCoords, 0>, _>(
+                &crate::data::data_tables::gTrainerBackPicCoords,
+            ))[trainerPicId]
                 .size as i16)
             * 4
             + 80;
@@ -4046,7 +4261,8 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
         && gPartnerTrainerId.get() != TRAINER_STEVEN_PARTNER
     {
         trainerPicId =
-            PlayerGenderToFrontTrainerPicId((*crate::gl!(gSaveBlock2Ptr)).playerGender) as u32;
+            PlayerGenderToFrontTrainerPicId(crate::gl!((crate::save_blocks::save2()).playerGender))
+                as u32;
         DecompressTrainerFrontPic(trainerPicId as u16, gActiveBattler.get());
         SetMultiuseSpriteTemplateToTrainerFront(
             trainerPicId as u16,
@@ -4054,7 +4270,7 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
         );
         {
             let gl_v = CreateSprite(
-                crate::gl!(&raw gMultiuseSpriteTemplate),
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
                 xPos,
                 yPos,
                 GetBattlerSpriteSubpriority(gActiveBattler.get()),
@@ -4062,47 +4278,62 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
             let gl_i237 = gActiveBattler.get();
             crate::gl!(gBattlerSpriteIds[gl_i237] = gl_v)
         };
-        (*gSprites.as_ptr())[{
-            let gl_i238 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i238])
-        }]
-        .oam
-        .set_paletteNum(IndexOfSpritePaletteTag(
-            (*(&raw const crate::data::data_tables::gTrainerFrontPicPaletteTable)
-                .cast::<CArray<CompressedSpritePalette, 0>>())[trainerPicId]
-                .tag,
-        ) as u16);
-        (*gSprites.as_ptr())[{
-            let gl_i239 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i239])
-        }]
-        .x2 = DISPLAY_WIDTH as i16;
-        (*gSprites.as_ptr())[{
-            let gl_i240 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i240])
-        }]
-        .y2 = 48;
-        (*gSprites.as_ptr())[{
-            let gl_i241 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i241])
-        }]
-        .data[0] = -2;
-        (*gSprites.as_ptr())[{
-            let gl_i242 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i242])
-        }]
-        .callback = Some(SpriteCB_TrainerSlideIn);
-        (*gSprites.as_ptr())[{
-            let gl_i243 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i243])
-        }]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_OFF);
-        (*gSprites.as_ptr())[{
-            let gl_i244 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i244])
-        }]
-        .set_hFlip(1);
+        crate::gl!(
+            gSprites[{
+                let gl_i238 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i238])
+            }]
+            .oam
+            .set_paletteNum(IndexOfSpritePaletteTag(
+                (*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                    &crate::data::data_tables::gTrainerFrontPicPaletteTable,
+                ))[trainerPicId]
+                    .tag,
+            ) as u16)
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i239 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i239])
+            }]
+            .x2 = DISPLAY_WIDTH as i16
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i240 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i240])
+            }]
+            .y2 = 48
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i241 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i241])
+            }]
+            .data[0] = -2
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i242 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i242])
+            }]
+            .callback = Some(SpriteCB_TrainerSlideIn)
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i243 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i243])
+            }]
+            .oam
+            .set_affineMode(ST_OAM_AFFINE_OFF)
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i244 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i244])
+            }]
+            .set_hFlip(1)
+        );
     } else {
         DecompressTrainerBackPic(trainerPicId as u16, gActiveBattler.get());
         SetMultiuseSpriteTemplateToTrainerBack(
@@ -4111,7 +4342,7 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
         );
         {
             let gl_v = CreateSprite(
-                crate::gl!(&raw gMultiuseSpriteTemplate),
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
                 xPos,
                 yPos,
                 GetBattlerSpriteSubpriority(gActiveBattler.get()),
@@ -4119,34 +4350,42 @@ pub(crate) unsafe fn PlayerHandleDrawTrainerPic() {
             let gl_i245 = gActiveBattler.get();
             crate::gl!(gBattlerSpriteIds[gl_i245] = gl_v)
         };
-        (*gSprites.as_ptr())[{
-            let gl_i246 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i246])
-        }]
-        .oam
-        .set_paletteNum(gActiveBattler.get() as u16);
-        (*gSprites.as_ptr())[{
-            let gl_i247 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i247])
-        }]
-        .x2 = DISPLAY_WIDTH as i16;
-        (*gSprites.as_ptr())[{
-            let gl_i248 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i248])
-        }]
-        .data[0] = -2;
-        (*gSprites.as_ptr())[{
-            let gl_i249 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i249])
-        }]
-        .callback = Some(SpriteCB_TrainerSlideIn);
+        crate::gl!(
+            gSprites[{
+                let gl_i246 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i246])
+            }]
+            .oam
+            .set_paletteNum(gActiveBattler.get() as u16)
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i247 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i247])
+            }]
+            .x2 = DISPLAY_WIDTH as i16
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i248 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i248])
+            }]
+            .data[0] = -2
+        );
+        crate::gl!(
+            gSprites[{
+                let gl_i249 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i249])
+            }]
+            .callback = Some(SpriteCB_TrainerSlideIn)
+        );
     }
     {
         let gl_i250 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i250] = Some(CompleteOnBattlerSpriteCallbackDummy))
     };
 }
-pub(crate) unsafe fn PlayerHandleTrainerSlide() {
+pub(crate) fn PlayerHandleTrainerSlide() {
     let mut trainerPicId: u32 = 0;
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
         if ({
@@ -4193,7 +4432,8 @@ pub(crate) unsafe fn PlayerHandleTrainerSlide() {
                 + TRAINER_BACK_PIC_BRENDAN;
         }
     } else {
-        trainerPicId = (*crate::gl!(gSaveBlock2Ptr)).playerGender as u32 + TRAINER_BACK_PIC_BRENDAN;
+        trainerPicId = crate::gl!((crate::save_blocks::save2()).playerGender) as u32
+            + TRAINER_BACK_PIC_BRENDAN;
     }
     DecompressTrainerBackPic(trainerPicId as u16, gActiveBattler.get());
     SetMultiuseSpriteTemplateToTrainerBack(
@@ -4202,10 +4442,11 @@ pub(crate) unsafe fn PlayerHandleTrainerSlide() {
     );
     {
         let gl_v = CreateSprite(
-            crate::gl!(&raw gMultiuseSpriteTemplate),
+            crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
             80,
-            (8 - (*(&raw const crate::data::data_tables::gTrainerBackPicCoords)
-                .cast::<CArray<MonCoords, 0>>())[trainerPicId]
+            (8 - (*crate::c::view::<CArray<MonCoords, 0>, _>(
+                &crate::data::data_tables::gTrainerBackPicCoords,
+            ))[trainerPicId]
                 .size as i16)
                 * 4
                 + 80,
@@ -4214,75 +4455,97 @@ pub(crate) unsafe fn PlayerHandleTrainerSlide() {
         let gl_i258 = gActiveBattler.get();
         crate::gl!(gBattlerSpriteIds[gl_i258] = gl_v)
     };
-    (*gSprites.as_ptr())[{
-        let gl_i259 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i259])
-    }]
-    .oam
-    .set_paletteNum(gActiveBattler.get() as u16);
-    (*gSprites.as_ptr())[{
-        let gl_i260 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i260])
-    }]
-    .x2 = -96;
-    (*gSprites.as_ptr())[{
-        let gl_i261 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i261])
-    }]
-    .data[0] = 2;
-    (*gSprites.as_ptr())[{
-        let gl_i262 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i262])
-    }]
-    .callback = Some(SpriteCB_TrainerSlideIn);
+    crate::gl!(
+        gSprites[{
+            let gl_i259 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i259])
+        }]
+        .oam
+        .set_paletteNum(gActiveBattler.get() as u16)
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i260 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i260])
+        }]
+        .x2 = -96
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i261 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i261])
+        }]
+        .data[0] = 2
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i262 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i262])
+        }]
+        .callback = Some(SpriteCB_TrainerSlideIn)
+    );
     {
         let gl_i263 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i263] = Some(CompleteOnBankSpriteCallbackDummy2))
     };
 }
-pub(crate) unsafe fn PlayerHandleTrainerSlideBack() {
-    SetSpritePrimaryCoordsFromSecondaryCoords(
-        &raw mut (*gSprites.as_ptr())[{
+pub(crate) fn PlayerHandleTrainerSlideBack() {
+    SetSpritePrimaryCoordsFromSecondaryCoords(crate::gl!(
+        &gSprites[{
             let gl_i264 = gActiveBattler.get();
             crate::gl!(gBattlerSpriteIds[gl_i264])
-        }],
+        }]
+    ));
+    crate::gl!(
+        gSprites[{
+            let gl_i265 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i265])
+        }]
+        .data[0] = 50
     );
-    (*gSprites.as_ptr())[{
-        let gl_i265 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i265])
-    }]
-    .data[0] = 50;
-    (*gSprites.as_ptr())[{
-        let gl_i266 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i266])
-    }]
-    .data[2] = -40;
-    (*gSprites.as_ptr())[{
-        let gl_i267 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i267])
-    }]
-    .data[4] = (*gSprites.as_ptr())[{
-        let gl_i268 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i268])
-    }]
-    .y;
-    (*gSprites.as_ptr())[{
-        let gl_i269 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i269])
-    }]
-    .callback = Some(StartAnimLinearTranslation);
+    crate::gl!(
+        gSprites[{
+            let gl_i266 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i266])
+        }]
+        .data[2] = -40
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i267 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i267])
+        }]
+        .data[4] = crate::gl!(
+            gSprites[{
+                let gl_i268 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i268])
+            }]
+            .y
+        )
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i269 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i269])
+        }]
+        .callback = Some(StartAnimLinearTranslation)
+    );
     StoreSpriteCallbackInData6(
-        &raw mut (*gSprites.as_ptr())[{
-            let gl_i270 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i270])
-        }],
+        crate::gl!(
+            &gSprites[{
+                let gl_i270 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i270])
+            }]
+        ),
         Some(SpriteCallbackDummy),
     );
     StartSpriteAnim(
-        &raw mut (*gSprites.as_ptr())[{
-            let gl_i271 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i271])
-        }],
+        crate::gl!(
+            &gSprites[{
+                let gl_i271 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i271])
+            }]
+        ),
         1,
     );
     {
@@ -4290,18 +4553,20 @@ pub(crate) unsafe fn PlayerHandleTrainerSlideBack() {
         crate::gl!(gBattlerControllerFuncs[gl_i272] = Some(FreeTrainerSpriteAfterSlide))
     };
 }
-pub(crate) unsafe fn PlayerHandleFaintAnimation() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .animationState
-        == 0
+pub(crate) fn PlayerHandleFaintAnimation() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .animationState
+    ) == 0
     {
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .battlerData
-            .at(gActiveBattler.get()))
-        .behindSubstitute()
-            != 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                .at(gActiveBattler.get())
+                .r())
+            .behindSubstitute()
+        ) != 0
         {
             InitAndLaunchSpecialAnimation(
                 gActiveBattler.get(),
@@ -4310,44 +4575,57 @@ pub(crate) unsafe fn PlayerHandleFaintAnimation() {
                 B_ANIM_SUBSTITUTE_TO_MON,
             );
         }
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .animationState += 1;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .animationState += 1
+        );
     } else {
-        if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .specialAnimActive()
-            == 0
+        if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .specialAnimActive()
+        ) == 0
         {
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 0;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 0
+            );
             HandleLowHpMusicChange(
-                &raw mut (*gPlayerParty.as_ptr())[{
-                    let gl_i273 = gActiveBattler.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i273])
-                }],
+                crate::gl!(
+                    &gPlayerParty[{
+                        let gl_i273 = gActiveBattler.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i273])
+                    }]
+                ),
                 gActiveBattler.get(),
             );
             PlaySE12WithPanning(SE_FAINT, SOUND_PAN_ATTACKER);
-            (*gSprites.as_ptr())[{
-                let gl_i274 = gActiveBattler.get();
-                crate::gl!(gBattlerSpriteIds[gl_i274])
-            }]
-            .data[1] = 0;
-            (*gSprites.as_ptr())[{
-                let gl_i275 = gActiveBattler.get();
-                crate::gl!(gBattlerSpriteIds[gl_i275])
-            }]
-            .data[sSpeedY] = 5;
-            (*gSprites.as_ptr())[{
-                let gl_i276 = gActiveBattler.get();
-                crate::gl!(gBattlerSpriteIds[gl_i276])
-            }]
-            .callback = Some(SpriteCB_FaintSlideAnim);
+            crate::gl!(
+                gSprites[{
+                    let gl_i274 = gActiveBattler.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i274])
+                }]
+                .data[1] = 0
+            );
+            crate::gl!(
+                gSprites[{
+                    let gl_i275 = gActiveBattler.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i275])
+                }]
+                .data[sSpeedY] = 5
+            );
+            crate::gl!(
+                gSprites[{
+                    let gl_i276 = gActiveBattler.get();
+                    crate::gl!(gBattlerSpriteIds[gl_i276])
+                }]
+                .callback = Some(SpriteCB_FaintSlideAnim)
+            );
             {
                 let gl_i277 = gActiveBattler.get();
                 crate::gl!(gBattlerControllerFuncs[gl_i277] = Some(FreeMonSpriteAfterFaintAnim))
@@ -4355,12 +4633,15 @@ pub(crate) unsafe fn PlayerHandleFaintAnimation() {
         }
     }
 }
-pub(crate) unsafe fn PlayerHandlePaletteFade() {
+pub(crate) fn PlayerHandlePaletteFade() {
     BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleSuccessBallThrowAnim() {
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId = BALL_3_SHAKES_SUCCESS;
+pub(crate) fn PlayerHandleSuccessBallThrowAnim() {
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId =
+            BALL_3_SHAKES_SUCCESS
+    );
     gDoingBattleAnim.set(TRUE);
     InitAndLaunchSpecialAnimation(
         gActiveBattler.get(),
@@ -4373,12 +4654,15 @@ pub(crate) unsafe fn PlayerHandleSuccessBallThrowAnim() {
         crate::gl!(gBattlerControllerFuncs[gl_i278] = Some(CompleteOnSpecialAnimDone))
     };
 }
-pub(crate) unsafe fn PlayerHandleBallThrowAnim() {
+pub(crate) fn PlayerHandleBallThrowAnim() {
     let ballThrowCaseId: u8 = {
         let gl_i279 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i279][1])
     };
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId = ballThrowCaseId;
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId =
+            ballThrowCaseId
+    );
     gDoingBattleAnim.set(TRUE);
     InitAndLaunchSpecialAnimation(
         gActiveBattler.get(),
@@ -4391,7 +4675,7 @@ pub(crate) unsafe fn PlayerHandleBallThrowAnim() {
         crate::gl!(gBattlerControllerFuncs[gl_i280] = Some(CompleteOnSpecialAnimDone))
     };
 }
-pub(crate) unsafe fn PlayerHandlePause() {
+pub(crate) fn PlayerHandlePause() {
     let mut timer: u8 = {
         let gl_i281 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i281][1])
@@ -4401,7 +4685,7 @@ pub(crate) unsafe fn PlayerHandlePause() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleMoveAnimation() {
+pub(crate) fn PlayerHandleMoveAnimation() {
     if IsBattleSEPlaying(gActiveBattler.get()) == 0 {
         let r#move: u16 = ({
             let gl_i282 = gActiveBattler.get();
@@ -4463,39 +4747,37 @@ pub(crate) unsafe fn PlayerHandleMoveAnimation() {
                 }) as u16)
                     << 8,
         );
-        crate::gl!(
-            gAnimDisableStructPtr =
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][16] as *mut DisableStruct
+        gAnimDisableStructPtr.follow(
+            crate::global::Loan::to(
+                crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][16]),
+            )
+            .cast::<DisableStruct>(),
         );
         {
             let gl_i294 = gActiveBattler.get();
             crate::gl!(
                 gTransformedPersonalities[gl_i294] =
-                    (*crate::gl!(gAnimDisableStructPtr)).transformedMonPersonality
+                    crate::gl!((gAnimDisableStructPtr.r()).transformedMonPersonality)
             )
         };
         if IsMoveWithoutAnimation(r#move, gAnimMoveTurn.get()) != 0 {
             PlayerBufferExecCompleted();
         } else {
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 0;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 0
+            );
             {
                 let gl_i295 = gActiveBattler.get();
                 crate::gl!(gBattlerControllerFuncs[gl_i295] = Some(PlayerDoMoveAnimation))
             };
-            BattleTv_SetDataBasedOnMove(
-                r#move,
-                gWeatherMoveAnim.get(),
-                crate::gl!(gAnimDisableStructPtr),
-            );
+            BattleTv_SetDataBasedOnMove(r#move, gWeatherMoveAnim.get(), gAnimDisableStructPtr.r());
         }
     }
 }
-pub(crate) unsafe fn PlayerDoMoveAnimation() {
+pub(crate) fn PlayerDoMoveAnimation() {
     let r#move: u16 = ({
         let gl_i296 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i296][1])
@@ -4509,27 +4791,32 @@ pub(crate) unsafe fn PlayerDoMoveAnimation() {
         let gl_i298 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i298][11])
     };
-    match (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .animationState
-    {
+    match crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .animationState
+    ) {
         0 => {
-            if (*(*crate::gl!(gBattleSpritesDataPtr))
-                .battlerData
-                .at(gActiveBattler.get()))
-            .behindSubstitute()
-                != 0
-                && (*(*crate::gl!(gBattleSpritesDataPtr))
-                    .battlerData
-                    .at(gActiveBattler.get()))
-                .flag_x8()
-                    == 0
+            if crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .behindSubstitute()
+            ) != 0
+                && crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                        .at(gActiveBattler.get())
+                        .r())
+                    .flag_x8()
+                ) == 0
             {
-                (*(*crate::gl!(gBattleSpritesDataPtr))
-                    .battlerData
-                    .at(gActiveBattler.get()))
-                .set_flag_x8(1);
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                        .at(gActiveBattler.get())
+                        .r())
+                    .set_flag_x8(1)
+                );
                 InitAndLaunchSpecialAnimation(
                     gActiveBattler.get(),
                     gActiveBattler.get(),
@@ -4537,35 +4824,43 @@ pub(crate) unsafe fn PlayerDoMoveAnimation() {
                     B_ANIM_SUBSTITUTE_TO_MON,
                 );
             }
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 1;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 1
+            );
         }
         1 => {
-            if (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .specialAnimActive()
-                == 0
+            if crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .specialAnimActive()
+            ) == 0
             {
                 SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF as u8);
                 DoMoveAnim(r#move);
-                (*(*crate::gl!(gBattleSpritesDataPtr))
-                    .healthBoxesData
-                    .at(gActiveBattler.get()))
-                .animationState = 2;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                        .at(gActiveBattler.get())
+                        .r())
+                    .animationState = 2
+                );
             }
         }
         2 => {
-            (*gAnimScriptCallback.as_ptr()).unwrap_unchecked()();
+            gAnimScriptCallback
+                .get()
+                .unwrap_or_else(|| crate::c::missing())();
             if gAnimScriptActive.get() == 0 {
                 SetBattlerSpriteAffineMode(ST_OAM_AFFINE_NORMAL as u8);
-                if (*(*crate::gl!(gBattleSpritesDataPtr))
-                    .battlerData
-                    .at(gActiveBattler.get()))
-                .behindSubstitute()
-                    != 0
+                if crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                        .at(gActiveBattler.get())
+                        .r())
+                    .behindSubstitute()
+                ) != 0
                     && multihit < 2
                 {
                     InitAndLaunchSpecialAnimation(
@@ -4574,22 +4869,27 @@ pub(crate) unsafe fn PlayerDoMoveAnimation() {
                         gActiveBattler.get(),
                         B_ANIM_MON_TO_SUBSTITUTE,
                     );
-                    (*(*crate::gl!(gBattleSpritesDataPtr))
-                        .battlerData
-                        .at(gActiveBattler.get()))
-                    .set_flag_x8(0);
+                    crate::gl!(
+                        (crate::gl!((gBattleSpritesDataPtr.r()).battlerData)
+                            .at(gActiveBattler.get())
+                            .r())
+                        .set_flag_x8(0)
+                    );
                 }
-                (*(*crate::gl!(gBattleSpritesDataPtr))
-                    .healthBoxesData
-                    .at(gActiveBattler.get()))
-                .animationState = 3;
+                crate::gl!(
+                    (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                        .at(gActiveBattler.get())
+                        .r())
+                    .animationState = 3
+                );
             }
         }
-        3 if (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .specialAnimActive()
-            == 0 =>
+        3 if crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .specialAnimActive()
+        ) == 0 =>
         {
             CopyAllBattleSpritesInvisibilities();
             TrySetBehindSubstituteSpriteBit(
@@ -4604,24 +4904,29 @@ pub(crate) unsafe fn PlayerDoMoveAnimation() {
                     }) as u16)
                         << 8,
             );
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .animationState = 0;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .animationState = 0
+            );
             PlayerBufferExecCompleted();
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn PlayerHandlePrintString() {
+pub(crate) fn PlayerHandlePrintString() {
     gBattle_BG0_X.set(0);
     gBattle_BG0_Y.set(0);
-    let stringId: *mut u16 = &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;)
-        .cast_const())
-    .cast::<CArray<CArray<u8, 512>, 4>>()
-    .cast_mut())[gActiveBattler.get()][2] as *mut u16;
+    let stringId: crate::global::Loan<'_, u16> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][2]),
+    )
+    .cast();
     BufferStringBattle(*stringId);
-    BattlePutTextOnWindow((*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), B_WIN_MSG);
+    BattlePutTextOnWindow(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        B_WIN_MSG,
+    );
     {
         let gl_i301 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i301] = Some(CompleteOnInactiveTextPrinter2))
@@ -4629,14 +4934,14 @@ pub(crate) unsafe fn PlayerHandlePrintString() {
     BattleTv_SetDataBasedOnString(*stringId);
     BattleArena_DeductSkillPoints(gActiveBattler.get(), *stringId);
 }
-pub(crate) unsafe fn PlayerHandlePrintSelectionString() {
+pub(crate) fn PlayerHandlePrintSelectionString() {
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
         PlayerHandlePrintString();
     } else {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn HandleChooseActionAfterDma3() {
+pub(crate) fn HandleChooseActionAfterDma3() {
     if IsDma3ManagerBusyWithBgCopy() == 0 {
         gBattle_BG0_X.set(0);
         gBattle_BG0_Y.set(DISPLAY_HEIGHT);
@@ -4646,16 +4951,14 @@ pub(crate) unsafe fn HandleChooseActionAfterDma3() {
         };
     }
 }
-pub(crate) unsafe fn PlayerHandleChooseAction() {
+pub(crate) fn PlayerHandleChooseAction() {
     {
         let gl_i303 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i303] = Some(HandleChooseActionAfterDma3))
     };
     BattleTv_ClearExplosionFaintCause();
     BattlePutTextOnWindow(
-        (*(&raw const crate::data::battle_message::gText_BattleMenu).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::battle_message::gText_BattleMenu),
         B_WIN_ACTION_MENU,
     );
     for i in 0..4i32 {
@@ -4668,24 +4971,19 @@ pub(crate) unsafe fn PlayerHandleChooseAction() {
         },
         0,
     );
-    BattleStringExpandPlaceholdersToDisplayedString(
-        (*(&raw const crate::data::battle_message::gText_WhatWillPkmnDo).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+        &crate::data::battle_message::gText_WhatWillPkmnDo,
+    ));
     BattlePutTextOnWindow(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         B_WIN_ACTION_PROMPT,
     );
 }
-pub(crate) unsafe fn PlayerHandleYesNoBox() {
+pub(crate) fn PlayerHandleYesNoBox() {
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
         HandleBattleWindow(24, 8, 29, 13, 0);
         BattlePutTextOnWindow(
-            (*(&raw const crate::data::battle_message::gText_BattleYesNoChoice)
-                .cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+            crate::global::Link::table(&crate::data::battle_message::gText_BattleYesNoChoice),
             B_WIN_YESNO,
         );
         gMultiUsePlayerCursor.set(1);
@@ -4698,7 +4996,7 @@ pub(crate) unsafe fn PlayerHandleYesNoBox() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn HandleChooseMoveAfterDma3() {
+pub(crate) fn HandleChooseMoveAfterDma3() {
     if IsDma3ManagerBusyWithBgCopy() == 0 {
         gBattle_BG0_X.set(0);
         gBattle_BG0_Y.set(320);
@@ -4708,19 +5006,19 @@ pub(crate) unsafe fn HandleChooseMoveAfterDma3() {
         };
     }
 }
-pub(crate) unsafe fn PlayerChooseMoveInBattlePalace() {
+pub(crate) fn PlayerChooseMoveInBattlePalace() {
     if ({
-        *(*crate::gl!(gBattleStruct))
-            .arenaMindPoints
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaMindPoints[0]))
             .at(gActiveBattler.get()) -= 1;
-        *(*crate::gl!(gBattleStruct))
-            .arenaMindPoints
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaMindPoints[0]))
             .at(gActiveBattler.get())
     }) == 0
     {
-        gBattlePalaceMoveSelectionRngValue.set(*crate::random::gRngValue.as_ptr().cast::<u32>());
+        gBattlePalaceMoveSelectionRngValue.set(
+            crate::global::Loan::to(&crate::random::gRngValue)
+                .cast::<u32>()
+                .read(),
+        );
         BtlController_EmitTwoReturnValues(
             B_COMM_TO_ENGINE,
             B_ACTION_EXEC_SCRIPT,
@@ -4729,11 +5027,9 @@ pub(crate) unsafe fn PlayerChooseMoveInBattlePalace() {
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn PlayerHandleChooseMove() {
+pub(crate) fn PlayerHandleChooseMove() {
     if gBattleTypeFlags.get() & BATTLE_TYPE_PALACE != 0 {
-        *(*crate::gl!(gBattleStruct))
-            .arenaMindPoints
-            .as_mut_ptr()
+        *crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaMindPoints[0]))
             .at(gActiveBattler.get()) = 8;
         {
             let gl_i307 = gActiveBattler.get();
@@ -4747,7 +5043,7 @@ pub(crate) unsafe fn PlayerHandleChooseMove() {
         };
     }
 }
-pub unsafe fn InitMoveSelectionsVarsAndStrings() {
+pub fn InitMoveSelectionsVarsAndStrings() {
     MoveSelectionDisplayMoveNames();
     gMultiUsePlayerCursor.set(0xFF);
     MoveSelectionCreateCursorAt(
@@ -4761,7 +5057,7 @@ pub unsafe fn InitMoveSelectionsVarsAndStrings() {
     MoveSelectionDisplayPPNumber();
     MoveSelectionDisplayMoveType();
 }
-pub(crate) unsafe fn PlayerHandleChooseItem() {
+pub(crate) fn PlayerHandleChooseItem() {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
     {
         let gl_i310 = gActiveBattler.get();
@@ -4778,7 +5074,7 @@ pub(crate) unsafe fn PlayerHandleChooseItem() {
         );
     }
 }
-pub(crate) unsafe fn PlayerHandleChoosePokemon() {
+pub(crate) fn PlayerHandleChoosePokemon() {
     for i in 0..3i32 {
         crate::gl!(
             gBattlePartyCurrentOrder[i] = ({
@@ -4789,10 +5085,7 @@ pub(crate) unsafe fn PlayerHandleChoosePokemon() {
         );
     }
     if gBattleTypeFlags.get() & BATTLE_TYPE_ARENA != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][1] as i32
-            & 0xF
+        && crate::gl!(@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][1]) as i32 & 0xF
             != PARTY_ACTION_CANT_SWITCH as i32
     {
         BtlController_EmitChosenMonReturnValue(
@@ -4802,7 +5095,7 @@ pub(crate) unsafe fn PlayerHandleChoosePokemon() {
                 crate::gl!(gBattlerPartyIndexes[gl_i315])
             }) as u8
                 + 1,
-            (*gBattlePartyCurrentOrder.as_ptr()).as_mut_ptr(),
+            crate::global::Loan::to(crate::gl!(&gBattlePartyCurrentOrder[0])),
         );
         PlayerBufferExecCompleted();
     } else {
@@ -4823,18 +5116,24 @@ pub(crate) unsafe fn PlayerHandleChoosePokemon() {
             }) as i16
                 & 0xF,
         );
-        (*crate::gl!(gBattleStruct)).battlerPreventingSwitchout = ({
-            let gl_i319 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i319][1])
-        }) >> 4;
-        (*crate::gl!(gBattleStruct)).prevSelectedPartySlot = {
-            let gl_i320 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i320][2])
-        };
-        (*crate::gl!(gBattleStruct)).abilityPreventingSwitchout = {
-            let gl_i321 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i321][3])
-        };
+        crate::gl!(
+            (gBattleStruct.r()).battlerPreventingSwitchout = ({
+                let gl_i319 = gActiveBattler.get();
+                crate::gl!(gBattleBufferA[gl_i319][1])
+            }) >> 4
+        );
+        crate::gl!(
+            (gBattleStruct.r()).prevSelectedPartySlot = {
+                let gl_i320 = gActiveBattler.get();
+                crate::gl!(gBattleBufferA[gl_i320][2])
+            }
+        );
+        crate::gl!(
+            (gBattleStruct.r()).abilityPreventingSwitchout = {
+                let gl_i321 = gActiveBattler.get();
+                crate::gl!(gBattleBufferA[gl_i321][3])
+            }
+        );
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
         {
             let gl_i322 = gActiveBattler.get();
@@ -4843,12 +5142,12 @@ pub(crate) unsafe fn PlayerHandleChoosePokemon() {
         gBattlerInMenuId.set(gActiveBattler.get());
     }
 }
-pub(crate) unsafe fn PlayerHandleCmd23() {
+pub(crate) fn PlayerHandleCmd23() {
     BattleStopLowHpSound();
     BeginNormalPaletteFade(PALETTES_ALL, 2, 0, 16, 0);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleHealthBarUpdate() {
+pub(crate) fn PlayerHandleHealthBarUpdate() {
     LoadBattleBarGfx(0);
     let hpVal: i16 = ({
         let gl_i323 = gActiveBattler.get();
@@ -4864,17 +5163,21 @@ pub(crate) unsafe fn PlayerHandleHealthBarUpdate() {
     }
     if hpVal != INSTANT_HP_BAR_DROP {
         let maxHP: u32 = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i325 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i325])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i325 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i325])
+                }]
+            ),
             MON_DATA_MAX_HP,
         );
         let curHP: u32 = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i326 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i326])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i326 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i326])
+                }]
+            ),
             MON_DATA_HP,
         );
         SetBattleBarStruct(
@@ -4889,10 +5192,12 @@ pub(crate) unsafe fn PlayerHandleHealthBarUpdate() {
         );
     } else {
         let maxHP: u32 = GetMonData2(
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i328 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i328])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i328 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i328])
+                }]
+            ),
             MON_DATA_MAX_HP,
         );
         SetBattleBarStruct(
@@ -4919,25 +5224,25 @@ pub(crate) unsafe fn PlayerHandleHealthBarUpdate() {
         crate::gl!(gBattlerControllerFuncs[gl_i331] = Some(CompleteOnHealthbarDone))
     };
 }
-pub(crate) unsafe fn PlayerHandleExpUpdate() {
+pub(crate) fn PlayerHandleExpUpdate() {
     let monId: u8 = {
         let gl_i332 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i332][1])
     };
-    if GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_LEVEL) >= MAX_LEVEL {
+    if GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_LEVEL) >= MAX_LEVEL {
         PlayerBufferExecCompleted();
     } else {
         LoadBattleBarGfx(1);
-        GetMonData2(crate::gl!(&raw gPlayerParty[monId]), MON_DATA_SPECIES);
+        GetMonData2(crate::gl!(&gPlayerParty[monId]), MON_DATA_SPECIES);
         let expPointsToGive: i16 = ({
             let gl_i333 = gActiveBattler.get();
             crate::gl!(gBattleBufferA[gl_i333][2])
         }) as i16
-            | (*(&raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;)
-                .cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][2])
-                .at(1) as i16)
+            | (crate::global::Loan::to(
+                crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][2]),
+            )
+            .at(1)
+            .read() as i16)
                 << 8;
         let taskId: u8 = CreateTask(Some(Task_GiveExpToMon), 10);
         task_set(taskId, tExpTask_monId, monId as i16);
@@ -4949,31 +5254,35 @@ pub(crate) unsafe fn PlayerHandleExpUpdate() {
         };
     }
 }
-pub(crate) unsafe fn PlayerHandleStatusIconUpdate() {
+pub(crate) fn PlayerHandleStatusIconUpdate() {
     if IsBattleSEPlaying(gActiveBattler.get()) == 0 {
         UpdateHealthboxAttribute(
             {
                 let gl_i335 = gActiveBattler.get();
                 crate::gl!(gHealthboxSpriteIds[gl_i335])
             },
-            &raw mut (*gPlayerParty.as_ptr())[{
-                let gl_i336 = gActiveBattler.get();
-                crate::gl!(gBattlerPartyIndexes[gl_i336])
-            }],
+            crate::gl!(
+                &gPlayerParty[{
+                    let gl_i336 = gActiveBattler.get();
+                    crate::gl!(gBattlerPartyIndexes[gl_i336])
+                }]
+            ),
             HEALTHBOX_STATUS_ICON,
         );
         let battler: u8 = gActiveBattler.get();
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(battler))
-        .set_statusAnimActive(0);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(battler)
+                .r())
+            .set_statusAnimActive(0)
+        );
         {
             let gl_i337 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i337] = Some(CompleteOnFinishedStatusAnimation))
         };
     }
 }
-pub(crate) unsafe fn PlayerHandleStatusAnimation() {
+pub(crate) fn PlayerHandleStatusAnimation() {
     if IsBattleSEPlaying(gActiveBattler.get()) == 0 {
         InitAndLaunchChosenStatusAnimation(
             {
@@ -5006,12 +5315,14 @@ pub(crate) unsafe fn PlayerHandleStatusAnimation() {
         };
     }
 }
-pub(crate) unsafe fn PlayerHandleStatusXor() {
+pub(crate) fn PlayerHandleStatusXor() {
     let mut val: u8 = GetMonData2(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i344 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i344])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i344 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i344])
+            }]
+        ),
         MON_DATA_STATUS,
     ) as u8
         ^ ({
@@ -5019,19 +5330,21 @@ pub(crate) unsafe fn PlayerHandleStatusXor() {
             crate::gl!(gBattleBufferA[gl_i345][1])
         });
     SetMonData(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i346 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i346])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i346 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i346])
+            }]
+        ),
         MON_DATA_STATUS,
-        &raw mut val as *mut c_void,
+        crate::global::Loan::of(&mut val).cast(),
     );
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleDataTransfer() {
+pub(crate) fn PlayerHandleDataTransfer() {
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleDMA3Transfer() {
+pub(crate) fn PlayerHandleDMA3Transfer() {
     let dstArg: u32 = ({
         let gl_i347 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i347][1])
@@ -5061,21 +5374,27 @@ pub(crate) unsafe fn PlayerHandleDMA3Transfer() {
         }) as u16)
             << 8;
     {
-        let mut _src: *mut c_void =
-            &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                .cast::<CArray<CArray<u8, 512>, 4>>()
-                .cast_mut())[gActiveBattler.get()][7] as *mut c_void;
-        let mut _dest: *mut c_void = dstArg as usize as *mut c_void;
+        let mut _src: crate::global::Loan<'_, u8> = crate::global::Loan::to(
+            crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][7]),
+        )
+        .cast();
+        let mut _dest: crate::global::Loan<'_, u8> = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new((dstArg as usize as *mut c_void).cast())
+            }
+        };
         let mut _size: u32 = sizeArg as u32;
         loop {
             if _size <= 0x1000 {
                 {
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, _src as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x80000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(_src.addr() as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                            (dmaRegs.at(2)).write_volatile(0x80000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -5085,22 +5404,23 @@ pub(crate) unsafe fn PlayerHandleDMA3Transfer() {
             {
                 {
                     {
-                        let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                        volatile_write(dmaRegs, _src as usize as u32);
-                        volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                        volatile_write(dmaRegs.at(2), 0x80000800);
+                        let dmaRegs: crate::global::Loan<'_, u32> =
+                            crate::global::Link::<u32>::io(67109076_);
+                        dmaRegs.write_volatile(_src.addr() as u32);
+                        (dmaRegs.at(1)).write_volatile(_dest.addr() as u32);
+                        dmaRegs.at(2).write_volatile(0x80000800);
                         let _ = (dmaRegs.at(2)).read_volatile();
                     }
                 }
             }
-            _src = (_src as *mut u8).at(4096) as *mut c_void;
-            _dest = (_dest as *mut u8).at(4096) as *mut c_void;
+            _src = _src.cast::<u8>().at(4096).cast();
+            _dest = _dest.cast::<u8>().at(4096).cast();
             _size -= 0x1000;
         }
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandlePlayBGM() {
+pub(crate) fn PlayerHandlePlayBGM() {
     PlayBGM(
         ({
             let gl_i353 = gActiveBattler.get();
@@ -5114,60 +5434,63 @@ pub(crate) unsafe fn PlayerHandlePlayBGM() {
     );
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleCmd32() {
+pub(crate) fn PlayerHandleCmd32() {
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleTwoReturnValues() {
+pub(crate) fn PlayerHandleTwoReturnValues() {
     BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, 0, 0);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleChosenMonReturnValue() {
-    BtlController_EmitChosenMonReturnValue(B_COMM_TO_ENGINE, 0, null_mut());
+pub(crate) fn PlayerHandleChosenMonReturnValue() {
+    BtlController_EmitChosenMonReturnValue(B_COMM_TO_ENGINE, 0, crate::global::Link::NULL);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleOneReturnValue() {
+pub(crate) fn PlayerHandleOneReturnValue() {
     BtlController_EmitOneReturnValue(B_COMM_TO_ENGINE, 0);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleOneReturnValue_Duplicate() {
+pub(crate) fn PlayerHandleOneReturnValue_Duplicate() {
     BtlController_EmitOneReturnValue_Duplicate(B_COMM_TO_ENGINE, 0);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleClearUnkVar() {
-    (*gUnusedControllerStruct.as_ptr()).set_unk(0);
+pub(crate) fn PlayerHandleClearUnkVar() {
+    crate::gl!(gUnusedControllerStruct.set_unk(0));
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleSetUnkVar() {
-    (*gUnusedControllerStruct.as_ptr()).set_unk({
+pub(crate) fn PlayerHandleSetUnkVar() {
+    crate::gl!(gUnusedControllerStruct.set_unk({
         let gl_i355 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i355][1])
-    });
+    }));
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleClearUnkFlag() {
-    (*gUnusedControllerStruct.as_ptr()).set_flag(0);
+pub(crate) fn PlayerHandleClearUnkFlag() {
+    crate::gl!(gUnusedControllerStruct.set_flag(0));
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleToggleUnkFlag() {
-    (*gUnusedControllerStruct.as_ptr()).set_flag((*gUnusedControllerStruct.as_ptr()).flag() ^ 1);
+pub(crate) fn PlayerHandleToggleUnkFlag() {
+    crate::gl!(gUnusedControllerStruct.set_flag(crate::gl!(gUnusedControllerStruct.flag()) ^ 1));
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleHitAnimation() {
-    if (*gSprites.as_ptr())[{
-        let gl_i356 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i356])
-    }]
-    .invisible()
-        == TRUE as u16
+pub(crate) fn PlayerHandleHitAnimation() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i356 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i356])
+        }]
+        .invisible()
+    ) == TRUE as u16
     {
         PlayerBufferExecCompleted();
     } else {
         gDoingBattleAnim.set(TRUE);
-        (*gSprites.as_ptr())[{
-            let gl_i357 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i357])
-        }]
-        .data[1] = 0;
+        crate::gl!(
+            gSprites[{
+                let gl_i357 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i357])
+            }]
+            .data[1] = 0
+        );
         DoHitAnimHealthboxEffect(gActiveBattler.get());
         {
             let gl_i358 = gActiveBattler.get();
@@ -5175,10 +5498,10 @@ pub(crate) unsafe fn PlayerHandleHitAnimation() {
         };
     }
 }
-pub(crate) unsafe fn PlayerHandleCantSwitch() {
+pub(crate) fn PlayerHandleCantSwitch() {
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandlePlaySE() {
+pub(crate) fn PlayerHandlePlaySE() {
     let mut pan: i8 = 0;
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
         pan = SOUND_PAN_ATTACKER;
@@ -5199,7 +5522,7 @@ pub(crate) unsafe fn PlayerHandlePlaySE() {
     );
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandlePlayFanfareOrBGM() {
+pub(crate) fn PlayerHandlePlayFanfareOrBGM() {
     if ({
         let gl_i361 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i361][3])
@@ -5232,18 +5555,20 @@ pub(crate) unsafe fn PlayerHandlePlayFanfareOrBGM() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleFaintingCry() {
+pub(crate) fn PlayerHandleFaintingCry() {
     let species: u16 = GetMonData2(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i366 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i366])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i366 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i366])
+            }]
+        ),
         MON_DATA_SPECIES,
     ) as u16;
     PlayCry_ByMode(species, -25, CRY_MODE_FAINT);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleIntroSlide() {
+pub(crate) fn PlayerHandleIntroSlide() {
     HandleIntroSlide({
         let gl_i367 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i367][1])
@@ -5251,78 +5576,97 @@ pub(crate) unsafe fn PlayerHandleIntroSlide() {
     gIntroSlideFlags.set(gIntroSlideFlags.get() | (1));
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleIntroTrainerBallThrow() {
-    SetSpritePrimaryCoordsFromSecondaryCoords(
-        &raw mut (*gSprites.as_ptr())[{
+pub(crate) fn PlayerHandleIntroTrainerBallThrow() {
+    SetSpritePrimaryCoordsFromSecondaryCoords(crate::gl!(
+        &gSprites[{
             let gl_i368 = gActiveBattler.get();
             crate::gl!(gBattlerSpriteIds[gl_i368])
-        }],
+        }]
+    ));
+    crate::gl!(
+        gSprites[{
+            let gl_i369 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i369])
+        }]
+        .data[0] = 50
     );
-    (*gSprites.as_ptr())[{
-        let gl_i369 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i369])
-    }]
-    .data[0] = 50;
-    (*gSprites.as_ptr())[{
-        let gl_i370 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i370])
-    }]
-    .data[2] = -40;
-    (*gSprites.as_ptr())[{
-        let gl_i371 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i371])
-    }]
-    .data[4] = (*gSprites.as_ptr())[{
-        let gl_i372 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i372])
-    }]
-    .y;
-    (*gSprites.as_ptr())[{
-        let gl_i373 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i373])
-    }]
-    .callback = Some(StartAnimLinearTranslation);
-    (*gSprites.as_ptr())[{
-        let gl_i374 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i374])
-    }]
-    .data[sBattlerId] = gActiveBattler.get() as i16;
+    crate::gl!(
+        gSprites[{
+            let gl_i370 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i370])
+        }]
+        .data[2] = -40
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i371 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i371])
+        }]
+        .data[4] = crate::gl!(
+            gSprites[{
+                let gl_i372 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i372])
+            }]
+            .y
+        )
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i373 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i373])
+        }]
+        .callback = Some(StartAnimLinearTranslation)
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i374 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i374])
+        }]
+        .data[sBattlerId] = gActiveBattler.get() as i16
+    );
     StoreSpriteCallbackInData6(
-        &raw mut (*gSprites.as_ptr())[{
-            let gl_i375 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i375])
-        }],
+        crate::gl!(
+            &gSprites[{
+                let gl_i375 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i375])
+            }]
+        ),
         Some(SpriteCB_FreePlayerSpriteLoadMonSprite),
     );
     StartSpriteAnim(
-        &raw mut (*gSprites.as_ptr())[{
-            let gl_i376 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i376])
-        }],
+        crate::gl!(
+            &gSprites[{
+                let gl_i376 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i376])
+            }]
+        ),
         1,
     );
     let paletteNum: u8 = AllocSpritePalette(0xD6F8);
     LoadCompressedPalette(
-        (*(&raw const crate::data::data_tables::gTrainerBackPicPaletteTable)
-            .cast::<CArray<CompressedSpritePalette, 0>>())
-            [(*crate::gl!(gSaveBlock2Ptr)).playerGender]
-            .data,
+        (*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+            &crate::data::data_tables::gTrainerBackPicPaletteTable,
+        ))[crate::gl!((crate::save_blocks::save2()).playerGender)]
+        .data,
         0x100 + paletteNum as u16 * 16,
         32,
     );
-    (*gSprites.as_ptr())[{
-        let gl_i377 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i377])
-    }]
-    .oam
-    .set_paletteNum(paletteNum as u16);
+    crate::gl!(
+        gSprites[{
+            let gl_i377 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i377])
+        }]
+        .oam
+        .set_paletteNum(paletteNum as u16)
+    );
     let taskId: u8 = CreateTask(Some(Task_StartSendOutAnim), 5);
     task_set(taskId, 0, gActiveBattler.get() as i16);
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .partyStatusSummaryShown()
-        != 0
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .partyStatusSummaryShown()
+    ) != 0
     {
         task_set_func(
             {
@@ -5332,29 +5676,31 @@ pub(crate) unsafe fn PlayerHandleIntroTrainerBallThrow() {
             Some(Task_HidePartyStatusSummary),
         );
     }
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).set_introAnimActive(TRUE);
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).set_introAnimActive(TRUE)
+    );
     {
         let gl_i379 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i379] = Some(BattleControllerDummy))
     };
 }
-pub unsafe fn SpriteCB_FreePlayerSpriteLoadMonSprite(sprite: *mut Sprite) {
-    let battler: u8 = (*sprite).data[sBattlerId] as u8;
+pub fn SpriteCB_FreePlayerSpriteLoadMonSprite(sprite: &crate::global::Global<Sprite>) {
+    let battler: u8 = crate::gl!(sprite.data[sBattlerId]) as u8;
     FreeSpriteOamMatrix(sprite);
     FreeSpritePaletteByTag(GetSpritePaletteTagByPaletteNum(
-        (*sprite).oam.paletteNum() as u8
+        crate::gl!(sprite.oam.paletteNum()) as u8,
     ));
     DestroySprite(sprite);
     BattleLoadPlayerMonSpriteGfx(
-        &raw mut (*gPlayerParty.as_ptr())[crate::gl!(gBattlerPartyIndexes[battler])],
+        crate::gl!(&gPlayerParty[crate::gl!(gBattlerPartyIndexes[battler])]),
         battler,
     );
     StartSpriteAnim(
-        &raw mut (*gSprites.as_ptr())[crate::gl!(gBattlerSpriteIds[battler])],
+        crate::gl!(&gSprites[crate::gl!(gBattlerSpriteIds[battler])]),
         0,
     );
 }
-pub(crate) unsafe fn Task_StartSendOutAnim(taskId: u8) {
+pub(crate) fn Task_StartSendOutAnim(taskId: u8) {
     if task_get(taskId, tStartTimer) < 31 {
         task_set(taskId, tStartTimer, task_get(taskId, tStartTimer) + 1);
     } else {
@@ -5393,10 +5739,12 @@ pub(crate) unsafe fn Task_StartSendOutAnim(taskId: u8) {
                 )
             };
             BattleLoadPlayerMonSpriteGfx(
-                &raw mut (*gPlayerParty.as_ptr())[{
-                    let gl_i386 = gActiveBattler.get();
-                    crate::gl!(gBattlerPartyIndexes[gl_i386])
-                }],
+                crate::gl!(
+                    &gPlayerParty[{
+                        let gl_i386 = gActiveBattler.get();
+                        crate::gl!(gBattlerPartyIndexes[gl_i386])
+                    }]
+                ),
                 gActiveBattler.get(),
             );
             StartSendOutAnim(gActiveBattler.get(), FALSE);
@@ -5410,7 +5758,7 @@ pub(crate) unsafe fn Task_StartSendOutAnim(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn PlayerHandleDrawPartyStatusSummary() {
+pub(crate) fn PlayerHandleDrawPartyStatusSummary() {
     if ({
         let gl_i388 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i388][1])
@@ -5419,16 +5767,19 @@ pub(crate) unsafe fn PlayerHandleDrawPartyStatusSummary() {
     {
         PlayerBufferExecCompleted();
     } else {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .set_partyStatusSummaryShown(1);
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .set_partyStatusSummaryShown(1)
+        );
         {
             let gl_v = CreatePartyStatusSummarySprites(
                 gActiveBattler.get(),
-                &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-                    .cast::<CArray<CArray<u8, 512>, 4>>()
-                    .cast_mut())[gActiveBattler.get()][4] as *mut HpAndStatus,
+                crate::global::Loan::to(
+                    crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+                )
+                .cast(),
                 {
                     let gl_i390 = gActiveBattler.get();
                     crate::gl!(gBattleBufferA[gl_i390][1])
@@ -5441,19 +5792,23 @@ pub(crate) unsafe fn PlayerHandleDrawPartyStatusSummary() {
             let gl_i389 = gActiveBattler.get();
             crate::gl!(gBattlerStatusSummaryTaskId[gl_i389] = gl_v)
         };
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .partyStatusDelayTimer = 0;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .partyStatusDelayTimer = 0
+        );
         if ({
             let gl_i392 = gActiveBattler.get();
             crate::gl!(gBattleBufferA[gl_i392][2])
         }) != 0
         {
-            (*(*crate::gl!(gBattleSpritesDataPtr))
-                .healthBoxesData
-                .at(gActiveBattler.get()))
-            .partyStatusDelayTimer = 93;
+            crate::gl!(
+                (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                    .at(gActiveBattler.get())
+                    .r())
+                .partyStatusDelayTimer = 93
+            );
         }
         {
             let gl_i393 = gActiveBattler.get();
@@ -5461,32 +5816,39 @@ pub(crate) unsafe fn PlayerHandleDrawPartyStatusSummary() {
         };
     }
 }
-pub(crate) unsafe fn EndDrawPartyStatusSummary() {
+pub(crate) fn EndDrawPartyStatusSummary() {
     if ({
-        let t1 = (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .partyStatusDelayTimer;
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .partyStatusDelayTimer += 1;
+        let t1 = crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .partyStatusDelayTimer
+        );
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .partyStatusDelayTimer += 1
+        );
         t1
     }) > 92
     {
-        (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .partyStatusDelayTimer = 0;
+        crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .partyStatusDelayTimer = 0
+        );
         PlayerBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn PlayerHandleHidePartyStatusSummary() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .partyStatusSummaryShown()
-        != 0
+pub(crate) fn PlayerHandleHidePartyStatusSummary() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .partyStatusSummaryShown()
+    ) != 0
     {
         task_set_func(
             {
@@ -5498,28 +5860,30 @@ pub(crate) unsafe fn PlayerHandleHidePartyStatusSummary() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleEndBounceEffect() {
+pub(crate) fn PlayerHandleEndBounceEffect() {
     EndBounceEffect(gActiveBattler.get(), BOUNCE_HEALTHBOX);
     EndBounceEffect(gActiveBattler.get(), BOUNCE_MON);
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleSpriteInvisibility() {
+pub(crate) fn PlayerHandleSpriteInvisibility() {
     if IsBattlerSpritePresent(gActiveBattler.get()) != 0 {
-        (*gSprites.as_ptr())[{
-            let gl_i395 = gActiveBattler.get();
-            crate::gl!(gBattlerSpriteIds[gl_i395])
-        }]
-        .set_invisible(
-            ({
-                let gl_i396 = gActiveBattler.get();
-                crate::gl!(gBattleBufferA[gl_i396][1])
-            }) as u16,
+        crate::gl!(
+            gSprites[{
+                let gl_i395 = gActiveBattler.get();
+                crate::gl!(gBattlerSpriteIds[gl_i395])
+            }]
+            .set_invisible(
+                ({
+                    let gl_i396 = gActiveBattler.get();
+                    crate::gl!(gBattleBufferA[gl_i396][1])
+                }) as u16,
+            )
         );
         CopyBattleSpriteInvisibility(gActiveBattler.get());
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleBattleAnimation() {
+pub(crate) fn PlayerHandleBattleAnimation() {
     if IsBattleSEPlaying(gActiveBattler.get()) == 0 {
         let animationId: u8 = {
             let gl_i397 = gActiveBattler.get();
@@ -5554,12 +5918,10 @@ pub(crate) unsafe fn PlayerHandleBattleAnimation() {
         BattleTv_SetDataBasedOnAnimation(animationId);
     }
 }
-pub(crate) unsafe fn PlayerHandleLinkStandbyMsg() {
-    RecordedBattle_RecordAllBattlerData(
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][2],
-    );
+pub(crate) fn PlayerHandleLinkStandbyMsg() {
+    RecordedBattle_RecordAllBattlerData(crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][2]),
+    ));
     'l1: {
         let sw1: u8 = {
             let gl_i401 = gActiveBattler.get();
@@ -5582,7 +5944,7 @@ pub(crate) unsafe fn PlayerHandleLinkStandbyMsg() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleResetActionMoveSelection() {
+pub(crate) fn PlayerHandleResetActionMoveSelection() {
     match {
         let gl_i402 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i402][1])
@@ -5613,22 +5975,22 @@ pub(crate) unsafe fn PlayerHandleResetActionMoveSelection() {
     }
     PlayerBufferExecCompleted();
 }
-pub(crate) unsafe fn PlayerHandleEndLinkBattle() {
-    RecordedBattle_RecordAllBattlerData(
-        &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;).cast_const())
-            .cast::<CArray<CArray<u8, 512>, 4>>()
-            .cast_mut())[gActiveBattler.get()][4],
-    );
+pub(crate) fn PlayerHandleEndLinkBattle() {
+    RecordedBattle_RecordAllBattlerData(crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][4]),
+    ));
     gBattleOutcome.set({
         let gl_i407 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i407][1])
     });
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_disableRecordBattle({
-            let gl_i408 = gActiveBattler.get();
-            crate::gl!(gBattleBufferA[gl_i408][2])
-        });
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_disableRecordBattle({
+                let gl_i408 = gActiveBattler.get();
+                crate::gl!(gBattleBufferA[gl_i408][2])
+            })
+    );
     FadeOutMapMusic(5);
     BeginFastPaletteFade(3);
     PlayerBufferExecCompleted();

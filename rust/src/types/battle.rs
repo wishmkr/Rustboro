@@ -12,6 +12,9 @@ pub struct ResourceFlags {
     pub flags: CArray<u32, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ResourceFlags {}
+
 unsafe impl Sync for ResourceFlags {}
 
 /// `struct DisableStruct`
@@ -40,6 +43,9 @@ pub struct DisableStruct {
     bits_24: u8,
     pub rechargeTimer: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for DisableStruct {}
 
 impl DisableStruct {
     #[inline(always)]
@@ -172,6 +178,9 @@ impl DisableStruct {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for DisableStruct {}
+
 unsafe impl Sync for DisableStruct {}
 
 /// `struct ProtectStruct`
@@ -186,6 +195,9 @@ pub struct ProtectStruct {
     pub physicalBattlerId: u8,
     pub specialBattlerId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ProtectStruct {}
 
 impl ProtectStruct {
     #[inline(always)]
@@ -350,6 +362,9 @@ impl ProtectStruct {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ProtectStruct {}
+
 unsafe impl Sync for ProtectStruct {}
 
 /// `struct SpecialStatus`
@@ -363,6 +378,9 @@ pub struct SpecialStatus {
     pub physicalBattlerId: u8,
     pub specialBattlerId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SpecialStatus {}
 
 impl SpecialStatus {
     #[inline(always)]
@@ -431,6 +449,9 @@ impl SpecialStatus {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for SpecialStatus {}
+
 unsafe impl Sync for SpecialStatus {}
 
 /// `struct SideTimer`
@@ -450,6 +471,9 @@ pub struct SideTimer {
     pub spikesAmount: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SideTimer {}
+
 unsafe impl Sync for SideTimer {}
 
 /// `struct WishFutureKnock`
@@ -465,6 +489,9 @@ pub struct WishFutureKnock {
     pub weatherDuration: u8,
     pub knockedOffMons: CArray<u8, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WishFutureKnock {}
 
 unsafe impl Sync for WishFutureKnock {}
 
@@ -484,6 +511,9 @@ pub struct AI_ThinkingStruct {
     pub simulatedRNG: CArray<u8, 4>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for AI_ThinkingStruct {}
+
 unsafe impl Sync for AI_ThinkingStruct {}
 
 /// `struct UsedMoves`
@@ -493,6 +523,9 @@ pub struct UsedMoves {
     pub moves: CArray<u16, 4>,
     pub unknown: CArray<u16, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for UsedMoves {}
 
 unsafe impl Sync for UsedMoves {}
 
@@ -507,15 +540,21 @@ pub struct BattleHistory {
     pub itemsNo: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleHistory {}
+
 unsafe impl Sync for BattleHistory {}
 
 /// `struct BattleScriptsStack`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleScriptsStack {
-    pub ptr: CArray<*mut u8, 8>,
+    pub ptr: CArray<crate::global::Script, 8>,
     pub size: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleScriptsStack {}
 
 unsafe impl Sync for BattleScriptsStack {}
 
@@ -523,9 +562,12 @@ unsafe impl Sync for BattleScriptsStack {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleCallbacksStack {
-    pub function: CArray<Option<unsafe fn()>, 8>,
+    pub function: CArray<Option<fn()>, 8>,
     pub size: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleCallbacksStack {}
 
 unsafe impl Sync for BattleCallbacksStack {}
 
@@ -536,21 +578,27 @@ pub struct StatsArray {
     pub stats: CArray<u16, 6>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for StatsArray {}
+
 unsafe impl Sync for StatsArray {}
 
 /// `struct BattleResources`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleResources {
-    pub secretBase: *mut SecretBase,
-    pub flags: *mut ResourceFlags,
-    pub battleScriptsStack: *mut BattleScriptsStack,
-    pub battleCallbackStack: *mut BattleCallbacksStack,
-    pub beforeLvlUp: *mut StatsArray,
-    pub ai: *mut AI_ThinkingStruct,
-    pub battleHistory: *mut BattleHistory,
-    pub AI_ScriptsStack: *mut BattleScriptsStack,
+    pub secretBase: crate::global::Link<SecretBase>,
+    pub flags: crate::global::Link<ResourceFlags>,
+    pub battleScriptsStack: crate::global::Link<BattleScriptsStack>,
+    pub battleCallbackStack: crate::global::Link<BattleCallbacksStack>,
+    pub beforeLvlUp: crate::global::Link<StatsArray>,
+    pub ai: crate::global::Link<AI_ThinkingStruct>,
+    pub battleHistory: crate::global::Link<BattleHistory>,
+    pub AI_ScriptsStack: crate::global::Link<BattleScriptsStack>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleResources {}
 
 unsafe impl Sync for BattleResources {}
 
@@ -578,6 +626,9 @@ pub struct BattleResults {
     pub filler35: u8,
     pub catchAttempts: CArray<u8, 11>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleResults {}
 
 impl BattleResults {
     #[inline(always)]
@@ -614,6 +665,9 @@ impl BattleResults {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleResults {}
+
 unsafe impl Sync for BattleResults {}
 
 /// `struct BattleTv_Side`
@@ -627,6 +681,9 @@ pub struct BattleTv_Side {
     bits_6: u16,
     bits_8: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTv_Side {}
 
 impl BattleTv_Side {
     #[inline(always)]
@@ -863,6 +920,9 @@ impl BattleTv_Side {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleTv_Side {}
+
 unsafe impl Sync for BattleTv_Side {}
 
 /// `struct BattleTv_Position`
@@ -875,6 +935,9 @@ pub struct BattleTv_Position {
     bits_5: u8,
     bits_6: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTv_Position {}
 
 impl BattleTv_Position {
     #[inline(always)]
@@ -1039,6 +1102,9 @@ impl BattleTv_Position {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleTv_Position {}
+
 unsafe impl Sync for BattleTv_Position {}
 
 /// `struct BattleTv_Mon`
@@ -1048,6 +1114,9 @@ pub struct BattleTv_Mon {
     bits_0: [u8; 3],
     bits_3: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTv_Mon {}
 
 impl BattleTv_Mon {
     #[inline(always)]
@@ -1148,6 +1217,9 @@ impl BattleTv_Mon {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleTv_Mon {}
+
 unsafe impl Sync for BattleTv_Mon {}
 
 /// `struct BattleTv`
@@ -1159,6 +1231,9 @@ pub struct BattleTv {
     pub side: CArray<BattleTv_Side, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTv {}
+
 unsafe impl Sync for BattleTv {}
 
 /// `struct BattleTvMovePoints`
@@ -1167,6 +1242,9 @@ unsafe impl Sync for BattleTv {}
 pub struct BattleTvMovePoints {
     pub points: CArray<CArray<i16, 24>, 2>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleTvMovePoints {}
 
 unsafe impl Sync for BattleTvMovePoints {}
 
@@ -1180,6 +1258,9 @@ pub struct LinkBattlerHeader {
     pub vsScreenHealthFlagsHi: u8,
     pub battleEnigmaBerry: BattleEnigmaBerry,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for LinkBattlerHeader {}
 
 unsafe impl Sync for LinkBattlerHeader {}
 
@@ -1245,7 +1326,7 @@ pub struct BattleStruct {
     pub hpScale: u8,
     pub synchronizeMoveEffect: u8,
     pub anyMonHasTransformed: u8,
-    pub savedCallback: Option<unsafe fn()>,
+    pub savedCallback: Option<fn()>,
     pub usedHeldItems: CArray<u16, 4>,
     pub chosenItem: CArray<u8, 4>,
     pub AI_itemType: CArray<u8, 2>,
@@ -1276,6 +1357,9 @@ pub struct BattleStruct {
     pub arenaLostOpponentMons: u8,
     pub alreadyStatusedMoveAttempt: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleStruct {}
 
 unsafe impl Sync for BattleStruct {}
 
@@ -1312,6 +1396,9 @@ pub struct BattleScripting {
     pub specialTrainerBattleType: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleScripting {}
+
 unsafe impl Sync for BattleScripting {}
 
 /// `struct BattleSpriteInfo`
@@ -1321,6 +1408,9 @@ pub struct BattleSpriteInfo {
     bits_0: u8,
     pub transformSpecies: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleSpriteInfo {}
 
 impl BattleSpriteInfo {
     #[inline(always)]
@@ -1365,6 +1455,9 @@ impl BattleSpriteInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleSpriteInfo {}
+
 unsafe impl Sync for BattleSpriteInfo {}
 
 /// `struct BattleAnimationInfo`
@@ -1386,6 +1479,9 @@ pub struct BattleAnimationInfo {
     pub field_E: u8,
     pub field_F: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleAnimationInfo {}
 
 impl BattleAnimationInfo {
     #[inline(always)]
@@ -1438,6 +1534,9 @@ impl BattleAnimationInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleAnimationInfo {}
+
 unsafe impl Sync for BattleAnimationInfo {}
 
 /// `struct BattleHealthboxInfo`
@@ -1457,6 +1556,9 @@ pub struct BattleHealthboxInfo {
     pub field_A: u8,
     pub field_B: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleHealthboxInfo {}
 
 impl BattleHealthboxInfo {
     #[inline(always)]
@@ -1565,6 +1667,9 @@ impl BattleHealthboxInfo {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BattleHealthboxInfo {}
+
 unsafe impl Sync for BattleHealthboxInfo {}
 
 /// `struct BattleBarInfo`
@@ -1578,17 +1683,23 @@ pub struct BattleBarInfo {
     pub currValue: i32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleBarInfo {}
+
 unsafe impl Sync for BattleBarInfo {}
 
 /// `struct BattleSpriteData`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct BattleSpriteData {
-    pub battlerData: *mut BattleSpriteInfo,
-    pub healthBoxesData: *mut BattleHealthboxInfo,
-    pub animationData: *mut BattleAnimationInfo,
-    pub battleBars: *mut BattleBarInfo,
+    pub battlerData: crate::global::Link<BattleSpriteInfo>,
+    pub healthBoxesData: crate::global::Link<BattleHealthboxInfo>,
+    pub animationData: crate::global::Link<BattleAnimationInfo>,
+    pub battleBars: crate::global::Link<BattleBarInfo>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleSpriteData {}
 
 unsafe impl Sync for BattleSpriteData {}
 
@@ -1596,15 +1707,18 @@ unsafe impl Sync for BattleSpriteData {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct MonSpritesGfx {
-    pub firstDecompressed: *mut core::ffi::c_void,
+    pub firstDecompressed: crate::global::Link<u8>,
     pub sprites: MonSpritesGfx_sprites,
     pub templates: CArray<SpriteTemplate, 4>,
     pub frameImages: CArray<CArray<SpriteFrameImage, 4>, 4>,
     pub unusedArr: CArray<u8, 128>,
-    pub barFontGfx: *mut u8,
-    pub unusedPtr: *mut core::ffi::c_void,
-    pub buffer: *mut u16,
+    pub barFontGfx: crate::global::Link<u8>,
+    pub unusedPtr: crate::global::Link<u8>,
+    pub buffer: crate::global::Link<u16>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MonSpritesGfx {}
 
 unsafe impl Sync for MonSpritesGfx {}
 
@@ -1616,15 +1730,21 @@ pub union BattleStruct_multiBuffer {
     pub battleVideo: CArray<u32, 2>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BattleStruct_multiBuffer {}
+
 unsafe impl Sync for BattleStruct_multiBuffer {}
 
 /// The anonymous type of `MonSpritesGfx::sprites`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union MonSpritesGfx_sprites {
-    pub ptr: CArray<*mut core::ffi::c_void, 4>,
-    pub byte: CArray<*mut u8, 4>,
+    pub ptr: CArray<crate::global::Link<u8>, 4>,
+    pub byte: CArray<crate::global::Link<u8>, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for MonSpritesGfx_sprites {}
 
 unsafe impl Sync for MonSpritesGfx_sprites {}
 

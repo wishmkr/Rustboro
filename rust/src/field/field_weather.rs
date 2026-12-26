@@ -17,6 +17,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -33,18 +35,16 @@ use crate::util::BlendPalette;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 // Data tables (translate with cdata.py): sDroughtWeatherColors gWeatherPtr sWeatherFuncs gWeatherPalStateFuncs sBasePaletteColorMapTypes gFogPalette
 
@@ -54,6 +54,9 @@ unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
 pub struct RGBColor {
     bits_0: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for RGBColor {}
 
 impl RGBColor {
     #[inline(always)]
@@ -82,17 +85,23 @@ impl RGBColor {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for RGBColor {}
+
 unsafe impl Sync for RGBColor {}
 
 /// `struct WeatherCallbacks`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct WeatherCallbacks {
-    pub initVars: Option<unsafe fn()>,
-    pub main: Option<unsafe fn()>,
-    pub initAll: Option<unsafe fn()>,
-    pub finish: Option<unsafe fn() -> u8>,
+    pub initVars: Option<fn()>,
+    pub main: Option<fn()>,
+    pub initAll: Option<fn()>,
+    pub finish: Option<fn() -> u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for WeatherCallbacks {}
 
 unsafe impl Sync for WeatherCallbacks {}
 
@@ -115,7 +124,7 @@ const COLOR_MAP_NONE: u8 = 0;
 
 static gFogPalette: Table<CArray<u16, 16>> =
     Table((&raw const crate::data::field_weather::gFogPalette).cast());
-static gWeatherPalStateFuncs: Table<CArray<Option<unsafe fn()>, 4>> =
+static gWeatherPalStateFuncs: Table<CArray<Option<fn()>, 4>> =
     Table((&raw const crate::data::field_weather::gWeatherPalStateFuncs).cast());
 static gWeatherPtr: Table<*mut Weather> =
     Table((&raw const crate::data::field_weather::gWeatherPtr).cast());
@@ -127,139 +136,171 @@ static sWeatherFuncs: Table<CArray<WeatherCallbacks, 15>> =
     Table((&raw const crate::data::field_weather::sWeatherFuncs).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gWeather: crate::global::Global<Weather> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gWeather: crate::global::Global<Weather> = crate::global::Global::new(zeroed());
+
+/// `*gWeatherPtr`
+#[inline(always)]
+pub fn weather() -> crate::global::Ref<Weather> {
+    &gWeather
+}
+
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sFieldEffectPaletteColorMapTypes: crate::global::Global<Aligned<CArray<u8, 32>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
-pub(crate) static sPaletteColorMapTypes: crate::global::Global<*mut u8> =
-    crate::global::Global::new(null_mut());
+    crate::global::Global::new(Aligned(zeroed()));
+pub(crate) static sPaletteColorMapTypes: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
-unsafe fn CpuFastSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
+fn CpuFastSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    {
+        crate::c::CpuFastSet(a0.rom().cast(), a1.cast(), a2);
     }
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 
-pub unsafe fn StartWeather() {
+pub fn StartWeather() {
     if FuncIsActiveTask(Some(Task_WeatherMain)) == 0 {
         let index: u8 = AllocSpritePalette(PALTAG_WEATHER);
         CpuSet(
-            gFogPalette.as_ptr().cast_mut() as *mut c_void,
+            crate::global::Link::first(&*gFogPalette).cast(),
             {
-                let gl_i0 = 0x100 + index as i32 * 16;
-                crate::gl!(&raw gPlttBufferUnfaded[gl_i0])
-            } as *mut c_void,
+                crate::global::Loan::to({
+                    let gl_i0 = 0x100 + index as i32 * 16;
+                    crate::gl!(&gPlttBufferUnfaded[gl_i0])
+                })
+                .cast()
+            },
             0x4000008,
         );
         BuildColorMaps();
-        (*(*gWeatherPtr)).contrastColorMapSpritePalIndex = index;
-        (*(*gWeatherPtr)).weatherPicSpritePalIndex = AllocSpritePalette(PALTAG_WEATHER_2);
-        (*(*gWeatherPtr)).rainSpriteCount = 0;
-        (*(*gWeatherPtr)).curRainSpriteIndex = 0;
-        (*(*gWeatherPtr)).cloudSpritesCreated = 0;
-        (*(*gWeatherPtr)).snowflakeSpriteCount = 0;
-        (*(*gWeatherPtr)).ashSpritesCreated = 0;
-        (*(*gWeatherPtr)).fogHSpritesCreated = 0;
-        (*(*gWeatherPtr)).fogDSpritesCreated = 0;
-        (*(*gWeatherPtr)).sandstormSpritesCreated = 0;
-        (*(*gWeatherPtr)).sandstormSwirlSpritesCreated = 0;
-        (*(*gWeatherPtr)).bubblesSpritesCreated = 0;
-        (*(*gWeatherPtr)).lightenedFogSpritePalsCount = 0;
+        crate::gl!((crate::field_weather::weather()).contrastColorMapSpritePalIndex = index);
+        crate::gl!(
+            (crate::field_weather::weather()).weatherPicSpritePalIndex =
+                AllocSpritePalette(PALTAG_WEATHER_2)
+        );
+        crate::gl!((crate::field_weather::weather()).rainSpriteCount = 0);
+        crate::gl!((crate::field_weather::weather()).curRainSpriteIndex = 0);
+        crate::gl!((crate::field_weather::weather()).cloudSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).snowflakeSpriteCount = 0);
+        crate::gl!((crate::field_weather::weather()).ashSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).fogHSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).fogDSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).sandstormSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).sandstormSwirlSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).bubblesSpritesCreated = 0);
+        crate::gl!((crate::field_weather::weather()).lightenedFogSpritePalsCount = 0);
         Weather_SetBlendCoeffs(16, 0);
-        (*(*gWeatherPtr)).currWeather = 0;
-        (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
-        (*(*gWeatherPtr)).readyForInit = FALSE;
-        (*(*gWeatherPtr)).weatherChangeComplete = TRUE;
-        (*(*gWeatherPtr)).taskId = CreateTask(Some(Task_WeatherInit), 80);
+        crate::gl!((crate::field_weather::weather()).currWeather = 0);
+        crate::gl!((crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE);
+        crate::gl!((crate::field_weather::weather()).readyForInit = FALSE);
+        crate::gl!((crate::field_weather::weather()).weatherChangeComplete = TRUE);
+        crate::gl!(
+            (crate::field_weather::weather()).taskId = CreateTask(Some(Task_WeatherInit), 80)
+        );
     }
 }
-pub unsafe fn SetNextWeather(weather: u8) {
+pub fn SetNextWeather(weather: u8) {
     if weather != WEATHER_RAIN
         && weather != WEATHER_RAIN_THUNDERSTORM
         && weather != WEATHER_DOWNPOUR
     {
         PlayRainStoppingSoundEffect();
     }
-    if (*(*gWeatherPtr)).nextWeather != weather && (*(*gWeatherPtr)).currWeather == weather {
-        sWeatherFuncs[weather].initVars.unwrap_unchecked()();
+    if crate::gl!((crate::field_weather::weather()).nextWeather) != weather
+        && crate::gl!((crate::field_weather::weather()).currWeather) == weather
+    {
+        sWeatherFuncs[weather]
+            .initVars
+            .unwrap_or_else(|| crate::c::missing())();
     }
-    (*(*gWeatherPtr)).weatherChangeComplete = FALSE;
-    (*(*gWeatherPtr)).nextWeather = weather;
-    (*(*gWeatherPtr)).finishStep = 0;
+    crate::gl!((crate::field_weather::weather()).weatherChangeComplete = FALSE);
+    crate::gl!((crate::field_weather::weather()).nextWeather = weather);
+    crate::gl!((crate::field_weather::weather()).finishStep = 0);
 }
-pub unsafe fn SetCurrentAndNextWeather(weather: u8) {
+pub fn SetCurrentAndNextWeather(weather: u8) {
     PlayRainStoppingSoundEffect();
-    (*(*gWeatherPtr)).currWeather = weather;
-    (*(*gWeatherPtr)).nextWeather = weather;
+    crate::gl!((crate::field_weather::weather()).currWeather = weather);
+    crate::gl!((crate::field_weather::weather()).nextWeather = weather);
 }
-pub unsafe fn SetCurrentAndNextWeatherNoDelay(weather: u8) {
+pub fn SetCurrentAndNextWeatherNoDelay(weather: u8) {
     PlayRainStoppingSoundEffect();
-    (*(*gWeatherPtr)).currWeather = weather;
-    (*(*gWeatherPtr)).nextWeather = weather;
-    (*(*gWeatherPtr)).readyForInit = TRUE;
+    crate::gl!((crate::field_weather::weather()).currWeather = weather);
+    crate::gl!((crate::field_weather::weather()).nextWeather = weather);
+    crate::gl!((crate::field_weather::weather()).readyForInit = TRUE);
 }
-pub(crate) unsafe fn Task_WeatherInit(taskId: u8) {
-    if (*(*gWeatherPtr)).readyForInit != 0 {
-        sWeatherFuncs[(*(*gWeatherPtr)).currWeather]
+pub(crate) fn Task_WeatherInit(taskId: u8) {
+    if crate::gl!((crate::field_weather::weather()).readyForInit) != 0 {
+        sWeatherFuncs[crate::gl!((crate::field_weather::weather()).currWeather)]
             .initAll
-            .unwrap_unchecked()();
+            .unwrap_or_else(|| crate::c::missing())();
         task_set_func(taskId, Some(Task_WeatherMain));
     }
 }
-pub(crate) unsafe fn Task_WeatherMain(taskId: u8) {
-    if (*(*gWeatherPtr)).currWeather != (*(*gWeatherPtr)).nextWeather {
-        if sWeatherFuncs[(*(*gWeatherPtr)).currWeather]
+pub(crate) fn Task_WeatherMain(taskId: u8) {
+    if crate::gl!((crate::field_weather::weather()).currWeather)
+        != crate::gl!((crate::field_weather::weather()).nextWeather)
+    {
+        if sWeatherFuncs[crate::gl!((crate::field_weather::weather()).currWeather)]
             .finish
-            .unwrap_unchecked()()
+            .unwrap_or_else(|| crate::c::missing())()
             == 0
-            && (*(*gWeatherPtr)).palProcessingState != WEATHER_PAL_STATE_SCREEN_FADING_OUT
+            && crate::gl!((crate::field_weather::weather()).palProcessingState)
+                != WEATHER_PAL_STATE_SCREEN_FADING_OUT
         {
-            sWeatherFuncs[(*(*gWeatherPtr)).nextWeather]
+            sWeatherFuncs[crate::gl!((crate::field_weather::weather()).nextWeather)]
                 .initVars
-                .unwrap_unchecked()();
-            (*(*gWeatherPtr)).colorMapStepCounter = 0;
-            (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_CHANGING_WEATHER;
-            (*(*gWeatherPtr)).currWeather = (*(*gWeatherPtr)).nextWeather;
-            (*(*gWeatherPtr)).weatherChangeComplete = TRUE;
+                .unwrap_or_else(|| crate::c::missing())();
+            crate::gl!((crate::field_weather::weather()).colorMapStepCounter = 0);
+            crate::gl!(
+                (crate::field_weather::weather()).palProcessingState =
+                    WEATHER_PAL_STATE_CHANGING_WEATHER
+            );
+            crate::gl!(
+                (crate::field_weather::weather()).currWeather =
+                    crate::gl!((crate::field_weather::weather()).nextWeather)
+            );
+            crate::gl!((crate::field_weather::weather()).weatherChangeComplete = TRUE);
         }
     } else {
-        sWeatherFuncs[(*(*gWeatherPtr)).currWeather]
+        sWeatherFuncs[crate::gl!((crate::field_weather::weather()).currWeather)]
             .main
-            .unwrap_unchecked()();
+            .unwrap_or_else(|| crate::c::missing())();
     }
-    gWeatherPalStateFuncs[(*(*gWeatherPtr)).palProcessingState].unwrap_unchecked()();
+    gWeatherPalStateFuncs[crate::gl!((crate::field_weather::weather()).palProcessingState)]
+        .unwrap_or_else(|| crate::c::missing())();
 }
-pub(crate) unsafe fn None_Init() {
-    (*(*gWeatherPtr)).targetColorMapIndex = 0;
-    (*(*gWeatherPtr)).colorMapStepDelay = 0;
+pub(crate) fn None_Init() {
+    crate::gl!((crate::field_weather::weather()).targetColorMapIndex = 0);
+    crate::gl!((crate::field_weather::weather()).colorMapStepDelay = 0);
 }
 pub(crate) fn None_Main() {}
 pub(crate) fn None_Finish() -> u8 {
     0
 }
-unsafe fn BuildColorMaps() {
-    let mut colorMaps: *mut CArray<u8, 32> = null_mut();
+fn BuildColorMaps() {
+    let mut colorMaps: crate::global::Loan<'_, CArray<u8, 32>> = crate::global::Link::NULL;
     let mut curBrightness: u16 = 0;
     let mut brightnessDelta: u16 = 0;
     let mut colorMapIndex: u16 = 0;
     let mut baseBrightness: u16 = 0;
     let mut diff: i16 = 0;
-    crate::gl!(sPaletteColorMapTypes = sBasePaletteColorMapTypes.as_ptr().cast_mut());
+    crate::gl!(sPaletteColorMapTypes = crate::global::Link::first(&sBasePaletteColorMapTypes));
     for i in 0..2u16 {
         if i == 0 {
-            colorMaps = (*(*gWeatherPtr)).darkenedContrastColorMaps.as_mut_ptr();
+            colorMaps = crate::global::Loan::to(crate::gl!(
+                &(crate::field_weather::weather()).darkenedContrastColorMaps[0]
+            ))
+            .cast();
         } else {
-            colorMaps = (*(*gWeatherPtr)).contrastColorMaps.as_mut_ptr();
+            colorMaps = crate::global::Loan::to(crate::gl!(
+                &(crate::field_weather::weather()).contrastColorMaps[0]
+            ))
+            .cast();
         }
         for colorVal in 0..32u16 {
             curBrightness = colorVal << 8;
@@ -302,132 +343,155 @@ unsafe fn BuildColorMaps() {
         }
     }
 }
-pub(crate) unsafe fn UpdateWeatherColorMap() {
-    if (*(*gWeatherPtr)).palProcessingState != WEATHER_PAL_STATE_SCREEN_FADING_OUT {
-        if (*(*gWeatherPtr)).colorMapIndex == (*(*gWeatherPtr)).targetColorMapIndex {
-            (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+pub(crate) fn UpdateWeatherColorMap() {
+    if crate::gl!((crate::field_weather::weather()).palProcessingState)
+        != WEATHER_PAL_STATE_SCREEN_FADING_OUT
+    {
+        if crate::gl!((crate::field_weather::weather()).colorMapIndex)
+            == crate::gl!((crate::field_weather::weather()).targetColorMapIndex)
+        {
+            crate::gl!(
+                (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE
+            );
         } else {
             if ({
-                (*(*gWeatherPtr)).colorMapStepCounter += 1;
-                (*(*gWeatherPtr)).colorMapStepCounter
-            }) >= (*(*gWeatherPtr)).colorMapStepDelay
+                crate::gl!((crate::field_weather::weather()).colorMapStepCounter += 1);
+                crate::gl!((crate::field_weather::weather()).colorMapStepCounter)
+            }) >= crate::gl!((crate::field_weather::weather()).colorMapStepDelay)
             {
-                (*(*gWeatherPtr)).colorMapStepCounter = 0;
-                if (*(*gWeatherPtr)).colorMapIndex < (*(*gWeatherPtr)).targetColorMapIndex {
-                    (*(*gWeatherPtr)).colorMapIndex += 1;
+                crate::gl!((crate::field_weather::weather()).colorMapStepCounter = 0);
+                if crate::gl!((crate::field_weather::weather()).colorMapIndex)
+                    < crate::gl!((crate::field_weather::weather()).targetColorMapIndex)
+                {
+                    crate::gl!((crate::field_weather::weather()).colorMapIndex += 1);
                 } else {
-                    (*(*gWeatherPtr)).colorMapIndex -= 1;
+                    crate::gl!((crate::field_weather::weather()).colorMapIndex -= 1);
                 }
-                ApplyColorMap(0, 32, (*(*gWeatherPtr)).colorMapIndex);
+                ApplyColorMap(
+                    0,
+                    32,
+                    crate::gl!((crate::field_weather::weather()).colorMapIndex),
+                );
             }
         }
     }
 }
-pub(crate) unsafe fn FadeInScreenWithWeather() {
+pub(crate) fn FadeInScreenWithWeather() {
     if ({
-        (*(*gWeatherPtr)).fadeInTimer += 1;
-        (*(*gWeatherPtr)).fadeInTimer
+        crate::gl!((crate::field_weather::weather()).fadeInTimer += 1);
+        crate::gl!((crate::field_weather::weather()).fadeInTimer)
     }) > 1
     {
-        (*(*gWeatherPtr)).fadeInFirstFrame = FALSE;
+        crate::gl!((crate::field_weather::weather()).fadeInFirstFrame = FALSE);
     }
-    match (*(*gWeatherPtr)).currWeather {
+    match crate::gl!((crate::field_weather::weather()).currWeather) {
         WEATHER_RAIN
         | WEATHER_RAIN_THUNDERSTORM
         | WEATHER_DOWNPOUR
         | WEATHER_SNOW
         | WEATHER_SHADE => {
             if FadeInScreen_RainShowShade() == FALSE {
-                (*(*gWeatherPtr)).colorMapIndex = 3;
-                (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+                crate::gl!((crate::field_weather::weather()).colorMapIndex = 3);
+                crate::gl!(
+                    (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE
+                );
             }
         }
         WEATHER_DROUGHT => {
             if FadeInScreen_Drought() == FALSE {
-                (*(*gWeatherPtr)).colorMapIndex = -6;
-                (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+                crate::gl!((crate::field_weather::weather()).colorMapIndex = -6);
+                crate::gl!(
+                    (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE
+                );
             }
         }
         WEATHER_FOG_HORIZONTAL => {
             if FadeInScreen_FogHorizontal() == FALSE {
-                (*(*gWeatherPtr)).colorMapIndex = 0;
-                (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+                crate::gl!((crate::field_weather::weather()).colorMapIndex = 0);
+                crate::gl!(
+                    (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE
+                );
             }
         }
         _ => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
-                (*(*gWeatherPtr)).colorMapIndex = (*(*gWeatherPtr)).targetColorMapIndex;
-                (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+            if crate::gl!(gPaletteFade.active()) == 0 {
+                crate::gl!(
+                    (crate::field_weather::weather()).colorMapIndex =
+                        crate::gl!((crate::field_weather::weather()).targetColorMapIndex)
+                );
+                crate::gl!(
+                    (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE
+                );
             }
         }
     }
 }
-unsafe fn FadeInScreen_RainShowShade() -> u8 {
-    if (*(*gWeatherPtr)).fadeScreenCounter == 16 {
+fn FadeInScreen_RainShowShade() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).fadeScreenCounter) == 16 {
         return FALSE;
     }
     if ({
-        (*(*gWeatherPtr)).fadeScreenCounter += 1;
-        (*(*gWeatherPtr)).fadeScreenCounter
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter += 1);
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter)
     }) >= 16
     {
         ApplyColorMap(0, 32, 3);
-        (*(*gWeatherPtr)).fadeScreenCounter = 16;
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter = 16);
         return FALSE;
     }
     ApplyColorMapWithBlend(
         0,
         32,
         3,
-        16 - (*(*gWeatherPtr)).fadeScreenCounter,
-        (*(*gWeatherPtr)).fadeDestColor,
+        16 - crate::gl!((crate::field_weather::weather()).fadeScreenCounter),
+        crate::gl!((crate::field_weather::weather()).fadeDestColor),
     );
     TRUE
 }
-unsafe fn FadeInScreen_Drought() -> u8 {
-    if (*(*gWeatherPtr)).fadeScreenCounter == 16 {
+fn FadeInScreen_Drought() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).fadeScreenCounter) == 16 {
         return FALSE;
     }
     if ({
-        (*(*gWeatherPtr)).fadeScreenCounter += 1;
-        (*(*gWeatherPtr)).fadeScreenCounter
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter += 1);
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter)
     }) >= 16
     {
         ApplyColorMap(0, 32, -6);
-        (*(*gWeatherPtr)).fadeScreenCounter = 16;
+        crate::gl!((crate::field_weather::weather()).fadeScreenCounter = 16);
         return FALSE;
     }
     ApplyDroughtColorMapWithBlend(
         -6,
-        16 - (*(*gWeatherPtr)).fadeScreenCounter,
-        (*(*gWeatherPtr)).fadeDestColor,
+        16 - crate::gl!((crate::field_weather::weather()).fadeScreenCounter),
+        crate::gl!((crate::field_weather::weather()).fadeDestColor),
     );
     TRUE
 }
-unsafe fn FadeInScreen_FogHorizontal() -> u8 {
-    if (*(*gWeatherPtr)).fadeScreenCounter == 16 {
+fn FadeInScreen_FogHorizontal() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).fadeScreenCounter) == 16 {
         return FALSE;
     }
-    (*(*gWeatherPtr)).fadeScreenCounter += 1;
+    crate::gl!((crate::field_weather::weather()).fadeScreenCounter += 1);
     ApplyFogBlend(
-        16 - (*(*gWeatherPtr)).fadeScreenCounter,
-        (*(*gWeatherPtr)).fadeDestColor,
+        16 - crate::gl!((crate::field_weather::weather()).fadeScreenCounter),
+        crate::gl!((crate::field_weather::weather()).fadeDestColor),
     );
     TRUE
 }
 pub(crate) fn DoNothing() {}
-unsafe fn ApplyColorMap(startPalIndex: u8, mut numPalettes: u8, mut colorMapIndex: i8) {
+fn ApplyColorMap(startPalIndex: u8, mut numPalettes: u8, mut colorMapIndex: i8) {
     let mut palOffset: u16 = 0;
-    let mut colorMap: *mut u8 = null_mut();
+    let mut colorMap: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if colorMapIndex > 0 {
         colorMapIndex -= 1;
         palOffset = startPalIndex as u16 * 16;
         numPalettes += startPalIndex;
         for curPalIndex in (startPalIndex as u16)..(numPalettes as u16) {
-            if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_NONE {
+            if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_NONE {
                 CpuFastSet(
-                    crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut c_void,
-                    crate::gl!(&raw gPlttBufferFaded[palOffset]) as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset])).cast(),
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[palOffset])).cast(),
                     8,
                 );
                 palOffset += 16;
@@ -435,18 +499,26 @@ unsafe fn ApplyColorMap(startPalIndex: u8, mut numPalettes: u8, mut colorMapInde
                 let mut r: u8 = 0;
                 let mut g: u8 = 0;
                 let mut b: u8 = 0;
-                if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_CONTRAST
+                if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_CONTRAST
                     || curPalIndex as i32 - 16
-                        == (*(*gWeatherPtr)).contrastColorMapSpritePalIndex as i32
+                        == crate::gl!(
+                            (crate::field_weather::weather()).contrastColorMapSpritePalIndex
+                        ) as i32
                 {
-                    colorMap = (*(*gWeatherPtr)).contrastColorMaps[colorMapIndex].as_mut_ptr();
+                    colorMap = crate::global::Loan::to(crate::gl!(
+                        &(crate::field_weather::weather()).contrastColorMaps[colorMapIndex][0]
+                    ));
                 } else {
-                    colorMap =
-                        (*(*gWeatherPtr)).darkenedContrastColorMaps[colorMapIndex].as_mut_ptr();
+                    colorMap = crate::global::Loan::to(crate::gl!(
+                        &(crate::field_weather::weather()).darkenedContrastColorMaps[colorMapIndex]
+                            [0]
+                    ));
                 }
                 for i in 0..16u16 {
                     let baseColor: RGBColor =
-                        *(crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut RGBColor);
+                        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset]))
+                            .cast::<RGBColor>()
+                            .read();
                     r = *colorMap.at(baseColor.r());
                     g = *colorMap.at(baseColor.g());
                     b = *colorMap.at(baseColor.b());
@@ -467,10 +539,10 @@ unsafe fn ApplyColorMap(startPalIndex: u8, mut numPalettes: u8, mut colorMapInde
         palOffset = startPalIndex as u16 * 16;
         numPalettes += startPalIndex;
         for curPalIndex in (startPalIndex as u16)..(numPalettes as u16) {
-            if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_NONE {
+            if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_NONE {
                 CpuFastSet(
-                    crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut c_void,
-                    crate::gl!(&raw gPlttBufferFaded[palOffset]) as *mut c_void,
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset])).cast(),
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[palOffset])).cast(),
                     8,
                 );
                 palOffset += 16;
@@ -492,25 +564,31 @@ unsafe fn ApplyColorMap(startPalIndex: u8, mut numPalettes: u8, mut colorMapInde
     } else {
         CpuFastSet(
             {
-                let gl_i2 = startPalIndex as i32 * 16;
-                crate::gl!(&raw gPlttBufferUnfaded[gl_i2])
-            } as *mut c_void,
+                crate::global::Loan::to({
+                    let gl_i2 = startPalIndex as i32 * 16;
+                    crate::gl!(&gPlttBufferUnfaded[gl_i2])
+                })
+                .cast()
+            },
             {
-                let gl_i3 = startPalIndex as i32 * 16;
-                crate::gl!(&raw gPlttBufferFaded[gl_i3])
-            } as *mut c_void,
+                crate::global::Loan::to({
+                    let gl_i3 = startPalIndex as i32 * 16;
+                    crate::gl!(&gPlttBufferFaded[gl_i3])
+                })
+                .cast()
+            },
             (numPalettes as u32 * 32 / 4) & 0x1FFFFF,
         );
     }
 }
-unsafe fn ApplyColorMapWithBlend(
+fn ApplyColorMapWithBlend(
     startPalIndex: u8,
     mut numPalettes: u8,
     mut colorMapIndex: i8,
     blendCoeff: u8,
     mut blendColor: u16,
 ) {
-    let color: RGBColor = *(&raw mut blendColor as *mut RGBColor);
+    let color: RGBColor = *crate::global::Loan::of(&mut blendColor).cast::<RGBColor>();
     let rBlend: u8 = color.r() as u8;
     let gBlend: u8 = color.g() as u8;
     let bBlend: u8 = color.b() as u8;
@@ -518,19 +596,25 @@ unsafe fn ApplyColorMapWithBlend(
     numPalettes += startPalIndex;
     colorMapIndex -= 1;
     for curPalIndex in (startPalIndex as u16)..(numPalettes as u16) {
-        if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_NONE {
+        if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_NONE {
             BlendPalette(palOffset, 16, blendCoeff, blendColor);
             palOffset += 16;
         } else {
-            let mut colorMap: *mut u8 = null_mut();
-            if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_DARK_CONTRAST {
-                colorMap = (*(*gWeatherPtr)).darkenedContrastColorMaps[colorMapIndex].as_mut_ptr();
+            let mut colorMap: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
+            if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_DARK_CONTRAST {
+                colorMap = crate::global::Loan::to(crate::gl!(
+                    &(crate::field_weather::weather()).darkenedContrastColorMaps[colorMapIndex][0]
+                ));
             } else {
-                colorMap = (*(*gWeatherPtr)).contrastColorMaps[colorMapIndex].as_mut_ptr();
+                colorMap = crate::global::Loan::to(crate::gl!(
+                    &(crate::field_weather::weather()).contrastColorMaps[colorMapIndex][0]
+                ));
             }
             for i in 0..16u16 {
                 let baseColor: RGBColor =
-                    *(crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut RGBColor);
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset]))
+                        .cast::<RGBColor>()
+                        .read();
                 let mut r: u8 = *colorMap.at(baseColor.r());
                 let mut g: u8 = *colorMap.at(baseColor.g());
                 let mut b: u8 = *colorMap.at(baseColor.b());
@@ -550,33 +634,33 @@ unsafe fn ApplyColorMapWithBlend(
         }
     }
 }
-unsafe fn ApplyDroughtColorMapWithBlend(
-    mut colorMapIndex: i8,
-    blendCoeff: u8,
-    mut blendColor: u16,
-) {
+fn ApplyDroughtColorMapWithBlend(mut colorMapIndex: i8, blendCoeff: u8, mut blendColor: u16) {
     colorMapIndex = -colorMapIndex - 1;
-    let color: RGBColor = *(&raw mut blendColor as *mut RGBColor);
+    let color: RGBColor = *crate::global::Loan::of(&mut blendColor).cast::<RGBColor>();
     let rBlend: u8 = color.r() as u8;
     let gBlend: u8 = color.g() as u8;
     let bBlend: u8 = color.b() as u8;
     let mut palOffset: u16 = 0;
     for curPalIndex in 0..32u16 {
-        if *(*sPaletteColorMapTypes.as_ptr()).at(curPalIndex) == COLOR_MAP_NONE {
+        if *sPaletteColorMapTypes.get().at(curPalIndex) == COLOR_MAP_NONE {
             BlendPalette(palOffset, 16, blendCoeff, blendColor);
             palOffset += 16;
         } else {
             for i in 0..16u16 {
                 let color1: RGBColor =
-                    *(crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut RGBColor);
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset]))
+                        .cast::<RGBColor>()
+                        .read();
                 let r1: u8 = color1.r() as u8;
                 let g1: u8 = color1.g() as u8;
                 let b1: u8 = color1.b() as u8;
                 let offset: u32 = (b1 as u32 & 0x1E) << 7
                     | (g1 as u32 & 0x1E) << 3
                     | ((r1 as i32 & 0x1E) >> 1) as u32;
-                let color2: RGBColor = *((&raw const sDroughtWeatherColors[colorMapIndex][offset])
-                    .cast_mut() as *mut RGBColor);
+                let color2: RGBColor =
+                    *crate::global::Rom::of(&sDroughtWeatherColors[colorMapIndex][offset])
+                        .link()
+                        .cast::<RGBColor>();
                 let mut r2: u8 = color2.r() as u8;
                 let mut g2: u8 = color2.g() as u8;
                 let mut b2: u8 = color2.b() as u8;
@@ -596,9 +680,9 @@ unsafe fn ApplyDroughtColorMapWithBlend(
         }
     }
 }
-unsafe fn ApplyFogBlend(blendCoeff: u8, mut blendColor: u16) {
+fn ApplyFogBlend(blendCoeff: u8, mut blendColor: u16) {
     BlendPalette(0, 256, blendCoeff, blendColor);
-    let color: RGBColor = *(&raw mut blendColor as *mut RGBColor);
+    let color: RGBColor = *crate::global::Loan::of(&mut blendColor).cast::<RGBColor>();
     let rBlend: u8 = color.r() as u8;
     let gBlend: u8 = color.g() as u8;
     let bBlend: u8 = color.b() as u8;
@@ -607,7 +691,9 @@ unsafe fn ApplyFogBlend(blendCoeff: u8, mut blendColor: u16) {
             let palEnd: u16 = (curPalIndex + 1) * 16;
             for palOffset in (curPalIndex * 16)..palEnd {
                 let color: RGBColor =
-                    *(crate::gl!(&raw gPlttBufferUnfaded[palOffset]) as *mut RGBColor);
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[palOffset]))
+                        .cast::<RGBColor>()
+                        .read();
                 let mut r: u8 = color.r() as u8;
                 let mut g: u8 = color.g() as u8;
                 let mut b: u8 = color.b() as u8;
@@ -626,42 +712,50 @@ unsafe fn ApplyFogBlend(blendCoeff: u8, mut blendColor: u16) {
         }
     }
 }
-unsafe fn MarkFogSpritePalToLighten(paletteIndex: u8) {
-    if (*(*gWeatherPtr)).lightenedFogSpritePalsCount < 6 {
-        (*(*gWeatherPtr)).lightenedFogSpritePals[(*(*gWeatherPtr)).lightenedFogSpritePalsCount] =
-            paletteIndex;
-        (*(*gWeatherPtr)).lightenedFogSpritePalsCount += 1;
+fn MarkFogSpritePalToLighten(paletteIndex: u8) {
+    if crate::gl!((crate::field_weather::weather()).lightenedFogSpritePalsCount) < 6 {
+        crate::gl!(
+            (crate::field_weather::weather()).lightenedFogSpritePals
+                [crate::gl!((crate::field_weather::weather()).lightenedFogSpritePalsCount)] =
+                paletteIndex
+        );
+        crate::gl!((crate::field_weather::weather()).lightenedFogSpritePalsCount += 1);
     }
 }
-unsafe fn LightenSpritePaletteInFog(paletteIndex: u8) -> u8 {
-    for i in 0..((*(*gWeatherPtr)).lightenedFogSpritePalsCount as u16) {
-        if (*(*gWeatherPtr)).lightenedFogSpritePals[i] == paletteIndex {
+fn LightenSpritePaletteInFog(paletteIndex: u8) -> u8 {
+    for i in 0..(crate::gl!((crate::field_weather::weather()).lightenedFogSpritePalsCount) as u16) {
+        if crate::gl!((crate::field_weather::weather()).lightenedFogSpritePals[i]) == paletteIndex {
             return TRUE;
         }
     }
     FALSE
 }
-pub unsafe fn ApplyWeatherColorMapIfIdle(colorMapIndex: i8) {
-    if (*(*gWeatherPtr)).palProcessingState == WEATHER_PAL_STATE_IDLE {
+pub fn ApplyWeatherColorMapIfIdle(colorMapIndex: i8) {
+    if crate::gl!((crate::field_weather::weather()).palProcessingState) == WEATHER_PAL_STATE_IDLE {
         ApplyColorMap(0, 32, colorMapIndex);
-        (*(*gWeatherPtr)).colorMapIndex = colorMapIndex;
+        crate::gl!((crate::field_weather::weather()).colorMapIndex = colorMapIndex);
     }
 }
-pub unsafe fn ApplyWeatherColorMapIfIdle_Gradual(
+pub fn ApplyWeatherColorMapIfIdle_Gradual(
     colorMapIndex: u8,
     targetColorMapIndex: u8,
     colorMapStepDelay: u8,
 ) {
-    if (*(*gWeatherPtr)).palProcessingState == WEATHER_PAL_STATE_IDLE {
-        (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_CHANGING_WEATHER;
-        (*(*gWeatherPtr)).colorMapIndex = colorMapIndex as i8;
-        (*(*gWeatherPtr)).targetColorMapIndex = targetColorMapIndex as i8;
-        (*(*gWeatherPtr)).colorMapStepCounter = 0;
-        (*(*gWeatherPtr)).colorMapStepDelay = colorMapStepDelay;
+    if crate::gl!((crate::field_weather::weather()).palProcessingState) == WEATHER_PAL_STATE_IDLE {
+        crate::gl!(
+            (crate::field_weather::weather()).palProcessingState =
+                WEATHER_PAL_STATE_CHANGING_WEATHER
+        );
+        crate::gl!((crate::field_weather::weather()).colorMapIndex = colorMapIndex as i8);
+        crate::gl!(
+            (crate::field_weather::weather()).targetColorMapIndex = targetColorMapIndex as i8
+        );
+        crate::gl!((crate::field_weather::weather()).colorMapStepCounter = 0);
+        crate::gl!((crate::field_weather::weather()).colorMapStepDelay = colorMapStepDelay);
         ApplyWeatherColorMapIfIdle(colorMapIndex as i8);
     }
 }
-pub unsafe fn FadeScreen(mode: u8, delay: i8) {
+pub fn FadeScreen(mode: u8, delay: i8) {
     let mut fadeColor: u32 = 0;
     let mut fadeOut: u8 = 0;
     let mut useWeatherPal: u8 = 0;
@@ -686,7 +780,7 @@ pub unsafe fn FadeScreen(mode: u8, delay: i8) {
             return;
         }
     }
-    match (*(*gWeatherPtr)).currWeather {
+    match crate::gl!((crate::field_weather::weather()).currWeather) {
         WEATHER_RAIN
         | WEATHER_RAIN_THUNDERSTORM
         | WEATHER_DOWNPOUR
@@ -703,45 +797,54 @@ pub unsafe fn FadeScreen(mode: u8, delay: i8) {
     if fadeOut != 0 {
         if useWeatherPal != 0 {
             CpuFastSet(
-                (*gPlttBufferFaded.as_ptr()).as_mut_ptr() as *mut c_void,
-                (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast(),
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
                 256,
             );
         }
         BeginNormalPaletteFade(PALETTES_ALL, delay, 0, 16, fadeColor as u16);
-        (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_SCREEN_FADING_OUT;
+        crate::gl!(
+            (crate::field_weather::weather()).palProcessingState =
+                WEATHER_PAL_STATE_SCREEN_FADING_OUT
+        );
     } else {
-        (*(*gWeatherPtr)).fadeDestColor = fadeColor as u16;
+        crate::gl!((crate::field_weather::weather()).fadeDestColor = fadeColor as u16);
         if useWeatherPal != 0 {
-            (*(*gWeatherPtr)).fadeScreenCounter = 0;
+            crate::gl!((crate::field_weather::weather()).fadeScreenCounter = 0);
         } else {
             BeginNormalPaletteFade(PALETTES_ALL, delay, 16, 0, fadeColor as u16);
         }
-        (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_SCREEN_FADING_IN;
-        (*(*gWeatherPtr)).fadeInFirstFrame = TRUE;
-        (*(*gWeatherPtr)).fadeInTimer = 0;
-        Weather_SetBlendCoeffs(
-            (*(*gWeatherPtr)).currBlendEVA as u8,
-            (*(*gWeatherPtr)).currBlendEVB as u8,
+        crate::gl!(
+            (crate::field_weather::weather()).palProcessingState =
+                WEATHER_PAL_STATE_SCREEN_FADING_IN
         );
-        (*(*gWeatherPtr)).readyForInit = TRUE;
+        crate::gl!((crate::field_weather::weather()).fadeInFirstFrame = TRUE);
+        crate::gl!((crate::field_weather::weather()).fadeInTimer = 0);
+        Weather_SetBlendCoeffs(
+            crate::gl!((crate::field_weather::weather()).currBlendEVA) as u8,
+            crate::gl!((crate::field_weather::weather()).currBlendEVB) as u8,
+        );
+        crate::gl!((crate::field_weather::weather()).readyForInit = TRUE);
     }
 }
-pub unsafe fn IsWeatherNotFadingIn() -> u8 {
-    ((*(*gWeatherPtr)).palProcessingState != WEATHER_PAL_STATE_SCREEN_FADING_IN) as u8
+pub fn IsWeatherNotFadingIn() -> u8 {
+    (crate::gl!((crate::field_weather::weather()).palProcessingState)
+        != WEATHER_PAL_STATE_SCREEN_FADING_IN) as u8
 }
-pub unsafe fn UpdateSpritePaletteWithWeather(spritePaletteIndex: u8) {
+pub fn UpdateSpritePaletteWithWeather(spritePaletteIndex: u8) {
     let mut paletteIndex: u16 = 16 + spritePaletteIndex as u16;
-    match (*(*gWeatherPtr)).palProcessingState {
+    match crate::gl!((crate::field_weather::weather()).palProcessingState) {
         WEATHER_PAL_STATE_SCREEN_FADING_IN => {
-            if (*(*gWeatherPtr)).fadeInFirstFrame != 0 {
-                if (*(*gWeatherPtr)).currWeather == WEATHER_FOG_HORIZONTAL {
+            if crate::gl!((crate::field_weather::weather()).fadeInFirstFrame) != 0 {
+                if crate::gl!((crate::field_weather::weather()).currWeather)
+                    == WEATHER_FOG_HORIZONTAL
+                {
                     MarkFogSpritePalToLighten(paletteIndex as u8);
                 }
                 paletteIndex *= 16;
                 for i in 0..16u16 {
                     {
-                        let gl_v = (*(*gWeatherPtr)).fadeDestColor;
+                        let gl_v = crate::gl!((crate::field_weather::weather()).fadeDestColor);
                         let gl_i6 = paletteIndex as i32 + i as i32;
                         crate::gl!(gPlttBufferFaded[gl_i6] = gl_v)
                     };
@@ -751,20 +854,24 @@ pub unsafe fn UpdateSpritePaletteWithWeather(spritePaletteIndex: u8) {
         WEATHER_PAL_STATE_SCREEN_FADING_OUT => {
             paletteIndex *= 16;
             CpuFastSet(
-                crate::gl!(&raw gPlttBufferFaded[paletteIndex]) as *mut c_void,
-                crate::gl!(&raw gPlttBufferUnfaded[paletteIndex]) as *mut c_void,
+                crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[paletteIndex])).cast(),
+                crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[paletteIndex])).cast(),
                 8,
             );
             BlendPalette(
                 paletteIndex,
                 16,
-                (*gPaletteFade.as_ptr()).y() as u8,
-                (*gPaletteFade.as_ptr()).blendColor(),
+                crate::gl!(gPaletteFade.y()) as u8,
+                crate::gl!(gPaletteFade.blendColor()),
             );
         }
         _ => {
-            if (*(*gWeatherPtr)).currWeather != WEATHER_FOG_HORIZONTAL {
-                ApplyColorMap(paletteIndex as u8, 1, (*(*gWeatherPtr)).colorMapIndex);
+            if crate::gl!((crate::field_weather::weather()).currWeather) != WEATHER_FOG_HORIZONTAL {
+                ApplyColorMap(
+                    paletteIndex as u8,
+                    1,
+                    crate::gl!((crate::field_weather::weather()).colorMapIndex),
+                );
             } else {
                 paletteIndex *= 16;
                 BlendPalette(paletteIndex, 16, 12, 29692);
@@ -772,12 +879,18 @@ pub unsafe fn UpdateSpritePaletteWithWeather(spritePaletteIndex: u8) {
         }
     }
 }
-pub unsafe fn ApplyWeatherColorMapToPal(paletteIndex: u8) {
-    ApplyColorMap(paletteIndex, 1, (*(*gWeatherPtr)).colorMapIndex);
+pub fn ApplyWeatherColorMapToPal(paletteIndex: u8) {
+    ApplyColorMap(
+        paletteIndex,
+        1,
+        crate::gl!((crate::field_weather::weather()).colorMapIndex),
+    );
 }
-unsafe fn IsFirstFrameOfWeatherFadeIn() -> u8 {
-    if (*(*gWeatherPtr)).palProcessingState == WEATHER_PAL_STATE_SCREEN_FADING_IN {
-        return (*(*gWeatherPtr)).fadeInFirstFrame;
+fn IsFirstFrameOfWeatherFadeIn() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).palProcessingState)
+        == WEATHER_PAL_STATE_SCREEN_FADING_IN
+    {
+        return crate::gl!((crate::field_weather::weather()).fadeInFirstFrame);
     } else {
         return FALSE;
     }
@@ -786,154 +899,191 @@ unsafe fn IsFirstFrameOfWeatherFadeIn() -> u8 {
         0
     }
 }
-pub unsafe fn LoadCustomWeatherSpritePalette(palette: *mut u16) {
+pub fn LoadCustomWeatherSpritePalette(palette: crate::global::Loan<'_, u16>) {
     LoadPalette(
-        palette as *mut c_void,
-        0x100 + (*(*gWeatherPtr)).weatherPicSpritePalIndex as u16 * 16,
+        palette.cast(),
+        0x100 + crate::gl!((crate::field_weather::weather()).weatherPicSpritePalIndex) as u16 * 16,
         32,
     );
-    UpdateSpritePaletteWithWeather((*(*gWeatherPtr)).weatherPicSpritePalIndex);
+    UpdateSpritePaletteWithWeather(crate::gl!(
+        (crate::field_weather::weather()).weatherPicSpritePalIndex
+    ));
 }
-unsafe fn LoadDroughtWeatherPalette(palsIndex: *mut u8, palsOffset: *mut u8) {
+fn LoadDroughtWeatherPalette(
+    mut palsIndex: crate::global::Loan<'_, u8>,
+    mut palsOffset: crate::global::Loan<'_, u8>,
+) {
     *palsIndex = 0x20;
     *palsOffset = 0x20;
 }
-pub unsafe fn ResetDroughtWeatherPaletteLoading() {
-    (*(*gWeatherPtr)).loadDroughtPalsIndex = 1;
-    (*(*gWeatherPtr)).loadDroughtPalsOffset = 1;
+pub fn ResetDroughtWeatherPaletteLoading() {
+    crate::gl!((crate::field_weather::weather()).loadDroughtPalsIndex = 1);
+    crate::gl!((crate::field_weather::weather()).loadDroughtPalsOffset = 1);
 }
-pub unsafe fn LoadDroughtWeatherPalettes() -> u8 {
-    if (*(*gWeatherPtr)).loadDroughtPalsIndex < 32 {
+pub fn LoadDroughtWeatherPalettes() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).loadDroughtPalsIndex) < 32 {
         LoadDroughtWeatherPalette(
-            &raw mut (*(*gWeatherPtr)).loadDroughtPalsIndex as *mut u8,
-            &raw mut (*(*gWeatherPtr)).loadDroughtPalsOffset,
+            crate::global::Loan::to(crate::gl!(
+                &(crate::field_weather::weather()).loadDroughtPalsIndex
+            ))
+            .cast(),
+            crate::global::Loan::to(crate::gl!(
+                &(crate::field_weather::weather()).loadDroughtPalsOffset
+            )),
         );
-        if (*(*gWeatherPtr)).loadDroughtPalsIndex < 32 {
+        if crate::gl!((crate::field_weather::weather()).loadDroughtPalsIndex) < 32 {
             return TRUE;
         }
     }
     FALSE
 }
-unsafe fn SetDroughtColorMap(colorMapIndex: i8) {
+fn SetDroughtColorMap(colorMapIndex: i8) {
     ApplyWeatherColorMapIfIdle(-colorMapIndex - 1);
 }
-pub unsafe fn DroughtStateInit() {
-    (*(*gWeatherPtr)).droughtBrightnessStage = 0;
-    (*(*gWeatherPtr)).droughtTimer = 0;
-    (*(*gWeatherPtr)).droughtState = 0;
-    (*(*gWeatherPtr)).droughtLastBrightnessStage = 0;
+pub fn DroughtStateInit() {
+    crate::gl!((crate::field_weather::weather()).droughtBrightnessStage = 0);
+    crate::gl!((crate::field_weather::weather()).droughtTimer = 0);
+    crate::gl!((crate::field_weather::weather()).droughtState = 0);
+    crate::gl!((crate::field_weather::weather()).droughtLastBrightnessStage = 0);
 }
-pub unsafe fn DroughtStateRun() {
-    match (*(*gWeatherPtr)).droughtState {
+pub fn DroughtStateRun() {
+    match crate::gl!((crate::field_weather::weather()).droughtState) {
         0 => {
             if ({
-                (*(*gWeatherPtr)).droughtTimer += 1;
-                (*(*gWeatherPtr)).droughtTimer
+                crate::gl!((crate::field_weather::weather()).droughtTimer += 1);
+                crate::gl!((crate::field_weather::weather()).droughtTimer)
             }) > 5
             {
-                (*(*gWeatherPtr)).droughtTimer = 0;
+                crate::gl!((crate::field_weather::weather()).droughtTimer = 0);
                 SetDroughtColorMap(
                     ({
-                        let t2 = (*(*gWeatherPtr)).droughtBrightnessStage;
-                        (*(*gWeatherPtr)).droughtBrightnessStage += 1;
+                        let t2 =
+                            crate::gl!((crate::field_weather::weather()).droughtBrightnessStage);
+                        crate::gl!((crate::field_weather::weather()).droughtBrightnessStage += 1);
                         t2
                     }) as i8,
                 );
-                if (*(*gWeatherPtr)).droughtBrightnessStage > 5 {
-                    (*(*gWeatherPtr)).droughtLastBrightnessStage =
-                        (*(*gWeatherPtr)).droughtBrightnessStage;
-                    (*(*gWeatherPtr)).droughtState = 1;
-                    (*(*gWeatherPtr)).droughtTimer = 60;
+                if crate::gl!((crate::field_weather::weather()).droughtBrightnessStage) > 5 {
+                    crate::gl!(
+                        (crate::field_weather::weather()).droughtLastBrightnessStage =
+                            crate::gl!((crate::field_weather::weather()).droughtBrightnessStage)
+                    );
+                    crate::gl!((crate::field_weather::weather()).droughtState = 1);
+                    crate::gl!((crate::field_weather::weather()).droughtTimer = 60);
                 }
             }
         }
         1 => {
-            (*(*gWeatherPtr)).droughtTimer = ((*(*gWeatherPtr)).droughtTimer + 3) & 0x7F;
-            (*(*gWeatherPtr)).droughtBrightnessStage = (((*(&raw const crate::trig::gSineTable)
-                .cast::<CArray<i16, 0>>())[(*(*gWeatherPtr)).droughtTimer]
-                as i32
-                - 1)
-                >> 6) as i16
-                + 2;
-            if (*(*gWeatherPtr)).droughtBrightnessStage
-                != (*(*gWeatherPtr)).droughtLastBrightnessStage
+            crate::gl!(
+                (crate::field_weather::weather()).droughtTimer =
+                    (crate::gl!((crate::field_weather::weather()).droughtTimer) + 3) & 0x7F
+            );
+            crate::gl!(
+                (crate::field_weather::weather()).droughtBrightnessStage =
+                    (((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                        [crate::gl!((crate::field_weather::weather()).droughtTimer)]
+                        as i32
+                        - 1)
+                        >> 6) as i16
+                        + 2
+            );
+            if crate::gl!((crate::field_weather::weather()).droughtBrightnessStage)
+                != crate::gl!((crate::field_weather::weather()).droughtLastBrightnessStage)
             {
-                SetDroughtColorMap((*(*gWeatherPtr)).droughtBrightnessStage as i8);
+                SetDroughtColorMap(crate::gl!(
+                    (crate::field_weather::weather()).droughtBrightnessStage
+                ) as i8);
             }
-            (*(*gWeatherPtr)).droughtLastBrightnessStage = (*(*gWeatherPtr)).droughtBrightnessStage;
+            crate::gl!(
+                (crate::field_weather::weather()).droughtLastBrightnessStage =
+                    crate::gl!((crate::field_weather::weather()).droughtBrightnessStage)
+            );
         }
         2 if ({
-            (*(*gWeatherPtr)).droughtTimer += 1;
-            (*(*gWeatherPtr)).droughtTimer
+            crate::gl!((crate::field_weather::weather()).droughtTimer += 1);
+            crate::gl!((crate::field_weather::weather()).droughtTimer)
         }) > 5 =>
         {
-            (*(*gWeatherPtr)).droughtTimer = 0;
+            crate::gl!((crate::field_weather::weather()).droughtTimer = 0);
             SetDroughtColorMap(
                 ({
-                    (*(*gWeatherPtr)).droughtBrightnessStage -= 1;
-                    (*(*gWeatherPtr)).droughtBrightnessStage
+                    crate::gl!((crate::field_weather::weather()).droughtBrightnessStage -= 1);
+                    crate::gl!((crate::field_weather::weather()).droughtBrightnessStage)
                 }) as i8,
             );
-            if (*(*gWeatherPtr)).droughtBrightnessStage == 3 {
-                (*(*gWeatherPtr)).droughtState = 0;
+            if crate::gl!((crate::field_weather::weather()).droughtBrightnessStage) == 3 {
+                crate::gl!((crate::field_weather::weather()).droughtState = 0);
             }
         }
         _ => {}
     }
 }
-pub unsafe fn Weather_SetBlendCoeffs(eva: u8, evb: u8) {
-    (*(*gWeatherPtr)).currBlendEVA = eva as u16;
-    (*(*gWeatherPtr)).currBlendEVB = evb as u16;
-    (*(*gWeatherPtr)).targetBlendEVA = eva as u16;
-    (*(*gWeatherPtr)).targetBlendEVB = evb as u16;
+pub fn Weather_SetBlendCoeffs(eva: u8, evb: u8) {
+    crate::gl!((crate::field_weather::weather()).currBlendEVA = eva as u16);
+    crate::gl!((crate::field_weather::weather()).currBlendEVB = evb as u16);
+    crate::gl!((crate::field_weather::weather()).targetBlendEVA = eva as u16);
+    crate::gl!((crate::field_weather::weather()).targetBlendEVB = evb as u16);
     SetGpuReg(REG_OFFSET_BLDALPHA, (evb as u16) << 8 | eva as u16);
 }
-pub unsafe fn Weather_SetTargetBlendCoeffs(eva: u8, evb: u8, delay: i32) {
-    (*(*gWeatherPtr)).targetBlendEVA = eva as u16;
-    (*(*gWeatherPtr)).targetBlendEVB = evb as u16;
-    (*(*gWeatherPtr)).blendDelay = delay as u8;
-    (*(*gWeatherPtr)).blendFrameCounter = 0;
-    (*(*gWeatherPtr)).blendUpdateCounter = 0;
+pub fn Weather_SetTargetBlendCoeffs(eva: u8, evb: u8, delay: i32) {
+    crate::gl!((crate::field_weather::weather()).targetBlendEVA = eva as u16);
+    crate::gl!((crate::field_weather::weather()).targetBlendEVB = evb as u16);
+    crate::gl!((crate::field_weather::weather()).blendDelay = delay as u8);
+    crate::gl!((crate::field_weather::weather()).blendFrameCounter = 0);
+    crate::gl!((crate::field_weather::weather()).blendUpdateCounter = 0);
 }
-pub unsafe fn Weather_UpdateBlend() -> u8 {
-    if (*(*gWeatherPtr)).currBlendEVA == (*(*gWeatherPtr)).targetBlendEVA
-        && (*(*gWeatherPtr)).currBlendEVB == (*(*gWeatherPtr)).targetBlendEVB
+pub fn Weather_UpdateBlend() -> u8 {
+    if crate::gl!((crate::field_weather::weather()).currBlendEVA)
+        == crate::gl!((crate::field_weather::weather()).targetBlendEVA)
+        && crate::gl!((crate::field_weather::weather()).currBlendEVB)
+            == crate::gl!((crate::field_weather::weather()).targetBlendEVB)
     {
         return TRUE;
     }
     if ({
-        (*(*gWeatherPtr)).blendFrameCounter += 1;
-        (*(*gWeatherPtr)).blendFrameCounter
-    }) > (*(*gWeatherPtr)).blendDelay
+        crate::gl!((crate::field_weather::weather()).blendFrameCounter += 1);
+        crate::gl!((crate::field_weather::weather()).blendFrameCounter)
+    }) > crate::gl!((crate::field_weather::weather()).blendDelay)
     {
-        (*(*gWeatherPtr)).blendFrameCounter = 0;
-        (*(*gWeatherPtr)).blendUpdateCounter += 1;
-        if (*(*gWeatherPtr)).blendUpdateCounter as i32 & 1 != 0 {
-            if (*(*gWeatherPtr)).currBlendEVA < (*(*gWeatherPtr)).targetBlendEVA {
-                (*(*gWeatherPtr)).currBlendEVA += 1;
-            } else if (*(*gWeatherPtr)).currBlendEVA > (*(*gWeatherPtr)).targetBlendEVA {
-                (*(*gWeatherPtr)).currBlendEVA -= 1;
+        crate::gl!((crate::field_weather::weather()).blendFrameCounter = 0);
+        crate::gl!((crate::field_weather::weather()).blendUpdateCounter += 1);
+        if crate::gl!((crate::field_weather::weather()).blendUpdateCounter) as i32 & 1 != 0 {
+            if crate::gl!((crate::field_weather::weather()).currBlendEVA)
+                < crate::gl!((crate::field_weather::weather()).targetBlendEVA)
+            {
+                crate::gl!((crate::field_weather::weather()).currBlendEVA += 1);
+            } else if crate::gl!((crate::field_weather::weather()).currBlendEVA)
+                > crate::gl!((crate::field_weather::weather()).targetBlendEVA)
+            {
+                crate::gl!((crate::field_weather::weather()).currBlendEVA -= 1);
             }
         } else {
-            if (*(*gWeatherPtr)).currBlendEVB < (*(*gWeatherPtr)).targetBlendEVB {
-                (*(*gWeatherPtr)).currBlendEVB += 1;
-            } else if (*(*gWeatherPtr)).currBlendEVB > (*(*gWeatherPtr)).targetBlendEVB {
-                (*(*gWeatherPtr)).currBlendEVB -= 1;
+            if crate::gl!((crate::field_weather::weather()).currBlendEVB)
+                < crate::gl!((crate::field_weather::weather()).targetBlendEVB)
+            {
+                crate::gl!((crate::field_weather::weather()).currBlendEVB += 1);
+            } else if crate::gl!((crate::field_weather::weather()).currBlendEVB)
+                > crate::gl!((crate::field_weather::weather()).targetBlendEVB)
+            {
+                crate::gl!((crate::field_weather::weather()).currBlendEVB -= 1);
             }
         }
     }
     SetGpuReg(
         REG_OFFSET_BLDALPHA,
-        (*(*gWeatherPtr)).currBlendEVB << 8 | (*(*gWeatherPtr)).currBlendEVA,
+        crate::gl!((crate::field_weather::weather()).currBlendEVB) << 8
+            | crate::gl!((crate::field_weather::weather()).currBlendEVA),
     );
-    if (*(*gWeatherPtr)).currBlendEVA == (*(*gWeatherPtr)).targetBlendEVA
-        && (*(*gWeatherPtr)).currBlendEVB == (*(*gWeatherPtr)).targetBlendEVB
+    if crate::gl!((crate::field_weather::weather()).currBlendEVA)
+        == crate::gl!((crate::field_weather::weather()).targetBlendEVA)
+        && crate::gl!((crate::field_weather::weather()).currBlendEVB)
+            == crate::gl!((crate::field_weather::weather()).targetBlendEVB)
     {
         return TRUE;
     }
     FALSE
 }
-unsafe fn SetFieldWeather(weather: u8) {
+fn SetFieldWeather(weather: u8) {
     match weather {
         COORD_EVENT_WEATHER_SUNNY_CLOUDS => {
             SetWeather(WEATHER_SUNNY_CLOUDS as u32);
@@ -968,20 +1118,22 @@ unsafe fn SetFieldWeather(weather: u8) {
         _ => {}
     }
 }
-pub unsafe fn GetCurrentWeather() -> u8 {
-    (*(*gWeatherPtr)).currWeather
+pub fn GetCurrentWeather() -> u8 {
+    crate::gl!((crate::field_weather::weather()).currWeather)
 }
-pub unsafe fn SetRainStrengthFromSoundEffect(soundEffect: u16) {
-    if (*(*gWeatherPtr)).palProcessingState != WEATHER_PAL_STATE_SCREEN_FADING_OUT {
+pub fn SetRainStrengthFromSoundEffect(soundEffect: u16) {
+    if crate::gl!((crate::field_weather::weather()).palProcessingState)
+        != WEATHER_PAL_STATE_SCREEN_FADING_OUT
+    {
         match soundEffect {
             SE_RAIN => {
-                (*(*gWeatherPtr)).rainStrength = 0;
+                crate::gl!((crate::field_weather::weather()).rainStrength = 0);
             }
             SE_DOWNPOUR => {
-                (*(*gWeatherPtr)).rainStrength = 1;
+                crate::gl!((crate::field_weather::weather()).rainStrength = 1);
             }
             SE_THUNDERSTORM => {
-                (*(*gWeatherPtr)).rainStrength = 2;
+                crate::gl!((crate::field_weather::weather()).rainStrength = 2);
             }
             _ => {
                 return;
@@ -990,9 +1142,9 @@ pub unsafe fn SetRainStrengthFromSoundEffect(soundEffect: u16) {
         PlaySE(soundEffect);
     }
 }
-pub unsafe fn PlayRainStoppingSoundEffect() {
+pub fn PlayRainStoppingSoundEffect() {
     if IsSpecialSEPlaying() != 0 {
-        match (*(*gWeatherPtr)).rainStrength {
+        match crate::gl!((crate::field_weather::weather()).rainStrength) {
             0 => {
                 PlaySE(SE_RAIN_STOP);
             }
@@ -1006,26 +1158,33 @@ pub unsafe fn PlayRainStoppingSoundEffect() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn IsWeatherChangeComplete() -> u8 {
-    (*(*gWeatherPtr)).weatherChangeComplete
+pub fn IsWeatherChangeComplete() -> u8 {
+    crate::gl!((crate::field_weather::weather()).weatherChangeComplete)
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWeatherScreenFadeOut() {
-    (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_SCREEN_FADING_OUT;
+pub fn SetWeatherScreenFadeOut() {
+    crate::gl!(
+        (crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_SCREEN_FADING_OUT
+    );
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetWeatherPalStateIdle() {
-    (*(*gWeatherPtr)).palProcessingState = WEATHER_PAL_STATE_IDLE;
+pub fn SetWeatherPalStateIdle() {
+    crate::gl!((crate::field_weather::weather()).palProcessingState = WEATHER_PAL_STATE_IDLE);
 }
-pub unsafe fn PreservePaletteInWeather(preservedPalIndex: u8) {
+pub fn PreservePaletteInWeather(preservedPalIndex: u8) {
     CpuSet(
-        sBasePaletteColorMapTypes.as_ptr().cast_mut() as *mut c_void,
-        (*sFieldEffectPaletteColorMapTypes.as_ptr()).as_mut_ptr() as *mut c_void,
+        crate::global::Rom::of(&*sBasePaletteColorMapTypes)
+            .link()
+            .cast(),
+        crate::global::Loan::to(crate::gl!(&sFieldEffectPaletteColorMapTypes[0])).cast(),
         16,
     );
     crate::gl!(sFieldEffectPaletteColorMapTypes[preservedPalIndex] = COLOR_MAP_NONE);
-    crate::gl!(sPaletteColorMapTypes = (*sFieldEffectPaletteColorMapTypes.as_ptr()).as_mut_ptr());
+    crate::gl!(
+        sPaletteColorMapTypes =
+            crate::global::Loan::to(crate::gl!(&sFieldEffectPaletteColorMapTypes[0]))
+    );
 }
 pub fn ResetPreservedPalettesInWeather() {
-    crate::gl!(sPaletteColorMapTypes = sBasePaletteColorMapTypes.as_ptr().cast_mut());
+    crate::gl!(sPaletteColorMapTypes = crate::global::Link::first(&sBasePaletteColorMapTypes));
 }

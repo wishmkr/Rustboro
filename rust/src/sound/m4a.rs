@@ -19,6 +19,8 @@
 )]
 
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -29,59 +31,56 @@ use crate::types::*;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
 /// `MPlayJumpTableCopy` with this module's view of its types.
 #[inline]
-unsafe fn MPlayJumpTableCopy(a0: *mut Option<unsafe fn()>) {
+unsafe fn MPlayJumpTableCopy(a0: *mut Option<fn()>) {
     unsafe {
-        crate::m4a_engine::MPlayJumpTableCopy(a0 as _);
+        crate::m4a_engine::MPlayJumpTableCopy(crate::global::Link::new(a0.cast()));
     }
 }
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gSoundInfo: crate::global::Global<SoundInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gSoundInfo: crate::global::Global<SoundInfo> = crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gPokemonCrySongs: crate::global::Global<CArray<PokemonCrySong, 2>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gPokemonCryMusicPlayers: crate::global::Global<CArray<MusicPlayerInfo, 2>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMPlayInfo_BGM: crate::global::Global<MusicPlayerInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gMPlayJumpTable: crate::global::Global<CArray<Option<unsafe fn()>, 36>> =
-    crate::global::Global::new(unsafe { zeroed() });
+pub static gMPlayJumpTable: crate::global::Global<CArray<Option<fn()>, 36>> =
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCgbChans: crate::global::Global<CArray<CgbChannel, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMPlayInfo_SE1: crate::global::Global<MusicPlayerInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMPlayInfo_SE2: crate::global::Global<MusicPlayerInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gPokemonCryTracks: crate::global::Global<CArray<MusicPlayerTrack, 4>> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gPokemonCrySong: crate::global::Global<PokemonCrySong> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMPlayMemAccArea: crate::global::Global<Aligned<CArray<u8, 16>>> =
-    crate::global::Global::new(Aligned(unsafe { zeroed() }));
+    crate::global::Global::new(Aligned(zeroed()));
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMPlayInfo_SE3: crate::global::Global<MusicPlayerInfo> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// The music players the sound code runs (the linker script's
 /// `gNumMusicPlayers`).
@@ -91,270 +90,290 @@ const MAX_LINES: u8 = 0;
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `MPlayMain` with this module's view of its types.
 #[inline]
-unsafe fn MPlayMain(a0: *mut MusicPlayerInfo) {
-    unsafe {
-        crate::m4a_engine::MPlayMain(core::mem::transmute(a0));
+fn MPlayMain(a0: crate::global::Ref<MusicPlayerInfo>) {
+    {
+        crate::m4a_engine::MPlayMain(crate::global::Loan::to(a0).cast());
     }
 }
 /// `TrackStop` with this module's view of its types.
 #[inline]
-unsafe fn TrackStop(a0: *mut MusicPlayerInfo, a1: *mut MusicPlayerTrack) {
-    unsafe {
-        crate::m4a_engine::TrackStop(core::mem::transmute(a0), core::mem::transmute(a1));
+fn TrackStop(a0: crate::global::Ref<MusicPlayerInfo>, a1: crate::global::Ref<MusicPlayerTrack>) {
+    {
+        crate::m4a_engine::TrackStop(
+            crate::global::Loan::to(a0).cast(),
+            crate::global::Loan::to(a1).cast(),
+        );
     }
 }
 /// `ply_endtie` with this module's view of its types.
 #[inline]
-unsafe fn ply_endtie(a0: *mut MusicPlayerInfo, a1: *mut MusicPlayerTrack) {
-    unsafe {
-        crate::m4a_engine::ply_endtie(core::mem::transmute(a0), core::mem::transmute(a1));
+fn ply_endtie(a0: crate::global::Ref<MusicPlayerInfo>, a1: crate::global::Ref<MusicPlayerTrack>) {
+    {
+        crate::m4a_engine::ply_endtie(
+            crate::global::Loan::to(a0).cast(),
+            crate::global::Loan::to(a1).cast(),
+        );
     }
 }
 /// `ply_lfos` with this module's view of its types.
 #[inline]
-unsafe fn ply_lfos(a0: *mut MusicPlayerInfo, a1: *mut MusicPlayerTrack) {
-    unsafe {
-        crate::m4a_engine::ply_lfos(core::mem::transmute(a0), core::mem::transmute(a1));
+fn ply_lfos(a0: crate::global::Ref<MusicPlayerInfo>, a1: crate::global::Ref<MusicPlayerTrack>) {
+    {
+        crate::m4a_engine::ply_lfos(
+            crate::global::Loan::to(a0).cast(),
+            crate::global::Loan::to(a1).cast(),
+        );
     }
 }
 /// `ply_mod` with this module's view of its types.
 #[inline]
-unsafe fn ply_mod(a0: *mut MusicPlayerInfo, a1: *mut MusicPlayerTrack) {
-    unsafe {
-        crate::m4a_engine::ply_mod(core::mem::transmute(a0), core::mem::transmute(a1));
+fn ply_mod(a0: crate::global::Ref<MusicPlayerInfo>, a1: crate::global::Ref<MusicPlayerTrack>) {
+    {
+        crate::m4a_engine::ply_mod(
+            crate::global::Loan::to(a0).cast(),
+            crate::global::Loan::to(a1).cast(),
+        );
     }
 }
 /// `ply_note` with this module's view of its types.
 #[inline]
-unsafe fn ply_note(a0: u32, a1: *mut MusicPlayerInfo, a2: *mut MusicPlayerTrack) {
-    unsafe {
-        crate::m4a_engine::ply_note(a0, core::mem::transmute(a1), core::mem::transmute(a2));
+fn ply_note(
+    a0: u32,
+    a1: crate::global::Ref<MusicPlayerInfo>,
+    a2: crate::global::Ref<MusicPlayerTrack>,
+) {
+    {
+        crate::m4a_engine::ply_note(
+            a0,
+            crate::global::Loan::to(a1).cast(),
+            crate::global::Loan::to(a2).cast(),
+        );
     }
 }
 
-pub unsafe fn MidiKeyToFreq(wav: *mut WaveData, mut key: u8, fineAdjust: u8) -> u32 {
+pub fn MidiKeyToFreq(wav: &crate::global::Global<WaveData>, mut key: u8, fineAdjust: u8) -> u32 {
     let mut fineAdjustShifted: u32 = (fineAdjust as u32) << 24;
     if key > 178 {
         key = 178;
         fineAdjustShifted = 0xff000000;
     }
     let mut val1: u32 =
-        (*(&raw const crate::data::m4a_tables::gScaleTable).cast::<CArray<u8, 0>>())[key] as u32;
+        (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::m4a_tables::gScaleTable))[key] as u32;
     val1 = shr_u32(
-        (*(&raw const crate::data::m4a_tables::gFreqTable).cast::<CArray<u32, 0>>())[val1 & 0xF],
+        (*crate::c::view::<CArray<u32, 0>, _>(&crate::data::m4a_tables::gFreqTable))[val1 & 0xF],
         val1 >> 4,
     );
-    let mut val2: u32 = (*(&raw const crate::data::m4a_tables::gScaleTable).cast::<CArray<u8, 0>>())
+    let mut val2: u32 = (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::m4a_tables::gScaleTable))
         [key as i32 + 1] as u32;
     val2 = shr_u32(
-        (*(&raw const crate::data::m4a_tables::gFreqTable).cast::<CArray<u32, 0>>())[val2 & 0xF],
+        (*crate::c::view::<CArray<u32, 0>, _>(&crate::data::m4a_tables::gFreqTable))[val2 & 0xF],
         val2 >> 4,
     );
     umul3232H32(
-        (*wav).freq,
+        crate::gl!(wav.freq),
         val1 + umul3232H32(val2 - val1, fineAdjustShifted),
     )
 }
 fn UnusedDummyFunc() {}
-pub unsafe fn MPlayContinue(mplayInfo: *mut MusicPlayerInfo) {
-    if (*mplayInfo).ident == ID_NUMBER {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).status &= 0x7fffffff;
-        (*mplayInfo).ident = ID_NUMBER;
+pub fn MPlayContinue(mplayInfo: &crate::global::Global<MusicPlayerInfo>) {
+    if crate::gl!(mplayInfo.ident) == ID_NUMBER {
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.status &= 0x7fffffff);
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
-pub unsafe fn MPlayFadeOut(mplayInfo: *mut MusicPlayerInfo, speed: u16) {
-    if (*mplayInfo).ident == ID_NUMBER {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).fadeOC = speed;
-        (*mplayInfo).fadeOI = speed;
-        (*mplayInfo).fadeOV = 256;
-        (*mplayInfo).ident = ID_NUMBER;
+pub fn MPlayFadeOut(mplayInfo: &crate::global::Global<MusicPlayerInfo>, speed: u16) {
+    if crate::gl!(mplayInfo.ident) == ID_NUMBER {
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.fadeOC = speed);
+        crate::gl!(mplayInfo.fadeOI = speed);
+        crate::gl!(mplayInfo.fadeOV = 256);
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
 // hand-written: tools/rustport/overrides/m4a/m4aSoundInit.rs
 // c2rs-uses: SoundInit MPlayExtender m4aSoundMode MPlayOpen gSoundInfo gCgbChans gNumMusicPlayers gMPlayTable gMPlayMemAccArea gPokemonCrySong gPokemonCrySongTemplate gPokemonCryMusicPlayers gPokemonCryTracks
 #[unsafe(no_mangle)]
-pub unsafe fn m4aSoundInit() {
+pub fn m4aSoundInit() {
     // The mixer (m4a_mixer.rs) is linked into IWRAM and copied there by
     // Init: no SoundMainRAM_Buffer to copy it into.
-    SoundInit(crate::gl!(&raw gSoundInfo));
-    MPlayExtender((*gCgbChans.as_ptr()).as_mut_ptr());
+    SoundInit(crate::global::Loan::to(crate::gl!(&gSoundInfo)).cast());
+    MPlayExtender(crate::global::Loan::to(crate::gl!(&gCgbChans[0])).cast());
     m4aSoundMode(0x94c500);
     let mut i: i32 = 0;
     while i < NUM_MUSIC_PLAYERS {
-        let mplayInfo: *mut MusicPlayerInfo =
-            (*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].info;
+        let mplayInfo: &crate::global::Global<MusicPlayerInfo> =
+            ((*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].info).r();
         MPlayOpen(
-            mplayInfo,
-            (*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].track,
-            (*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].numTracks,
+            crate::global::Loan::to(mplayInfo),
+            ((*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].track).cast(),
+            (*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].numTracks,
         );
-        (*mplayInfo).unk_B =
-            (*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].unk_A as u8;
-        (*mplayInfo).memAccArea = (*gMPlayMemAccArea.as_ptr()).as_mut_ptr();
+        crate::gl!(
+            mplayInfo.unk_B =
+                (*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].unk_A as u8
+        );
+        crate::gl!(
+            mplayInfo.memAccArea = crate::global::Loan::to(crate::gl!(&gMPlayMemAccArea[0]))
+        );
         i += 1;
     }
     memcpy(
-        crate::gl!(&raw gPokemonCrySong) as *mut u8,
-        (&raw const (*(&raw const crate::data::m4a_tables::gPokemonCrySongTemplate)
-            .cast::<PokemonCrySong>()))
-            .cast_mut() as *mut u8,
+        crate::global::Loan::to(crate::gl!(&gPokemonCrySong)).cast(),
+        {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    (&raw const (*crate::c::view::<PokemonCrySong, _>(
+                        &crate::data::m4a_tables::gPokemonCrySongTemplate,
+                    )))
+                        .cast_mut() as *mut u8,
+                )
+            }
+        },
         52,
     );
     for i in 0..2i32 {
-        let mplayInfo: *mut MusicPlayerInfo = crate::gl!(&raw gPokemonCryMusicPlayers[i]);
-        let track: *mut MusicPlayerTrack = {
+        let mplayInfo: &crate::global::Global<MusicPlayerInfo> =
+            crate::gl!(&gPokemonCryMusicPlayers[i]);
+        let track: &crate::global::Global<MusicPlayerTrack> = {
             let gl_i0 = i * 2;
-            crate::gl!(&raw gPokemonCryTracks[gl_i0])
+            crate::gl!(&gPokemonCryTracks[gl_i0])
         };
-        MPlayOpen(mplayInfo, track, 2);
-        (*track).chan = null_mut();
+        MPlayOpen(
+            crate::global::Loan::to(mplayInfo),
+            crate::global::Loan::to(track),
+            2,
+        );
+        crate::gl!(track.chan = crate::global::Link::NULL);
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn m4aSoundMain() {
+pub fn m4aSoundMain() {
     SoundMain();
 }
-pub unsafe fn m4aSongNumStart(n: u16) {
-    let mplayTable: *mut MusicPlayer = (*crate::asmdata::gMPlayTable
-        .cast::<CArray<MusicPlayer, 0>>())
-    .as_ptr()
-    .cast_mut();
-    let songTable: *mut Song = (*crate::asmdata::gSongTable.cast::<CArray<Song, 0>>())
-        .as_ptr()
-        .cast_mut();
-    let song: *mut Song = songTable.at(n);
-    let mplay: *mut MusicPlayer = mplayTable.at((*song).ms);
-    MPlayStart((*mplay).info, (*song).header);
+pub fn m4aSongNumStart(n: u16) {
+    let mplayTable: crate::global::Loan<'_, MusicPlayer> =
+        { crate::label!(gMPlayTable).cast::<MusicPlayer>().link() };
+    let songTable: crate::global::Loan<'_, Song> =
+        { crate::label!(gSongTable).cast::<Song>().link() };
+    let song: &crate::global::Global<Song> = songTable.at(n).r();
+    let mplay: &crate::global::Global<MusicPlayer> = mplayTable.at(crate::gl!(song.ms)).r();
+    MPlayStart(crate::gl!(mplay.info).r(), crate::gl!(song.header).cast());
 }
-pub unsafe fn m4aSongNumStartOrChange(n: u16) {
-    let mplayTable: *mut MusicPlayer = (*crate::asmdata::gMPlayTable
-        .cast::<CArray<MusicPlayer, 0>>())
-    .as_ptr()
-    .cast_mut();
-    let songTable: *mut Song = (*crate::asmdata::gSongTable.cast::<CArray<Song, 0>>())
-        .as_ptr()
-        .cast_mut();
-    let song: *mut Song = songTable.at(n);
-    let mplay: *mut MusicPlayer = mplayTable.at((*song).ms);
-    if (*(*mplay).info).songHeader != (*song).header {
-        MPlayStart((*mplay).info, (*song).header);
+pub fn m4aSongNumStartOrChange(n: u16) {
+    let mplayTable: crate::global::Loan<'_, MusicPlayer> =
+        { crate::label!(gMPlayTable).cast::<MusicPlayer>().link() };
+    let songTable: crate::global::Loan<'_, Song> =
+        { crate::label!(gSongTable).cast::<Song>().link() };
+    let song: &crate::global::Global<Song> = songTable.at(n).r();
+    let mplay: &crate::global::Global<MusicPlayer> = mplayTable.at(crate::gl!(song.ms)).r();
+    if crate::gl!((crate::gl!(mplay.info).r()).songHeader) != crate::gl!(song.header) {
+        MPlayStart(crate::gl!(mplay.info).r(), crate::gl!(song.header).cast());
     } else {
-        if (*(*mplay).info).status & MUSICPLAYER_STATUS_TRACK == 0
-            || (*(*mplay).info).status & MUSICPLAYER_STATUS_PAUSE != 0
+        if crate::gl!((crate::gl!(mplay.info).r()).status) & MUSICPLAYER_STATUS_TRACK == 0
+            || crate::gl!((crate::gl!(mplay.info).r()).status) & MUSICPLAYER_STATUS_PAUSE != 0
         {
-            MPlayStart((*mplay).info, (*song).header);
+            MPlayStart(crate::gl!(mplay.info).r(), crate::gl!(song.header).cast());
         }
     }
 }
-unsafe fn m4aSongNumStartOrContinue(n: u16) {
-    let mplayTable: *mut MusicPlayer = (*crate::asmdata::gMPlayTable
-        .cast::<CArray<MusicPlayer, 0>>())
-    .as_ptr()
-    .cast_mut();
-    let songTable: *mut Song = (*crate::asmdata::gSongTable.cast::<CArray<Song, 0>>())
-        .as_ptr()
-        .cast_mut();
-    let song: *mut Song = songTable.at(n);
-    let mplay: *mut MusicPlayer = mplayTable.at((*song).ms);
-    if (*(*mplay).info).songHeader != (*song).header {
-        MPlayStart((*mplay).info, (*song).header);
-    } else if (*(*mplay).info).status & MUSICPLAYER_STATUS_TRACK == 0 {
-        MPlayStart((*mplay).info, (*song).header);
-    } else if (*(*mplay).info).status & MUSICPLAYER_STATUS_PAUSE != 0 {
-        MPlayContinue((*mplay).info);
+fn m4aSongNumStartOrContinue(n: u16) {
+    let mplayTable: crate::global::Loan<'_, MusicPlayer> =
+        { crate::label!(gMPlayTable).cast::<MusicPlayer>().link() };
+    let songTable: crate::global::Loan<'_, Song> =
+        { crate::label!(gSongTable).cast::<Song>().link() };
+    let song: &crate::global::Global<Song> = songTable.at(n).r();
+    let mplay: &crate::global::Global<MusicPlayer> = mplayTable.at(crate::gl!(song.ms)).r();
+    if crate::gl!((crate::gl!(mplay.info).r()).songHeader) != crate::gl!(song.header) {
+        MPlayStart(crate::gl!(mplay.info).r(), crate::gl!(song.header).cast());
+    } else if crate::gl!((crate::gl!(mplay.info).r()).status) & MUSICPLAYER_STATUS_TRACK == 0 {
+        MPlayStart(crate::gl!(mplay.info).r(), crate::gl!(song.header).cast());
+    } else if crate::gl!((crate::gl!(mplay.info).r()).status) & MUSICPLAYER_STATUS_PAUSE != 0 {
+        MPlayContinue(crate::gl!(mplay.info).r());
     }
 }
-pub unsafe fn m4aSongNumStop(n: u16) {
-    let mplayTable: *mut MusicPlayer = (*crate::asmdata::gMPlayTable
-        .cast::<CArray<MusicPlayer, 0>>())
-    .as_ptr()
-    .cast_mut();
-    let songTable: *mut Song = (*crate::asmdata::gSongTable.cast::<CArray<Song, 0>>())
-        .as_ptr()
-        .cast_mut();
-    let song: *mut Song = songTable.at(n);
-    let mplay: *mut MusicPlayer = mplayTable.at((*song).ms);
-    if (*(*mplay).info).songHeader == (*song).header {
-        m4aMPlayStop((*mplay).info);
+pub fn m4aSongNumStop(n: u16) {
+    let mplayTable: crate::global::Loan<'_, MusicPlayer> =
+        { crate::label!(gMPlayTable).cast::<MusicPlayer>().link() };
+    let songTable: crate::global::Loan<'_, Song> =
+        { crate::label!(gSongTable).cast::<Song>().link() };
+    let song: &crate::global::Global<Song> = songTable.at(n).r();
+    let mplay: &crate::global::Global<MusicPlayer> = mplayTable.at(crate::gl!(song.ms)).r();
+    if crate::gl!((crate::gl!(mplay.info).r()).songHeader) == crate::gl!(song.header) {
+        m4aMPlayStop(crate::gl!(mplay.info).r());
     }
 }
-unsafe fn m4aSongNumContinue(n: u16) {
-    let mplayTable: *mut MusicPlayer = (*crate::asmdata::gMPlayTable
-        .cast::<CArray<MusicPlayer, 0>>())
-    .as_ptr()
-    .cast_mut();
-    let songTable: *mut Song = (*crate::asmdata::gSongTable.cast::<CArray<Song, 0>>())
-        .as_ptr()
-        .cast_mut();
-    let song: *mut Song = songTable.at(n);
-    let mplay: *mut MusicPlayer = mplayTable.at((*song).ms);
-    if (*(*mplay).info).songHeader == (*song).header {
-        MPlayContinue((*mplay).info);
+fn m4aSongNumContinue(n: u16) {
+    let mplayTable: crate::global::Loan<'_, MusicPlayer> =
+        { crate::label!(gMPlayTable).cast::<MusicPlayer>().link() };
+    let songTable: crate::global::Loan<'_, Song> =
+        { crate::label!(gSongTable).cast::<Song>().link() };
+    let song: &crate::global::Global<Song> = songTable.at(n).r();
+    let mplay: &crate::global::Global<MusicPlayer> = mplayTable.at(crate::gl!(song.ms)).r();
+    if crate::gl!((crate::gl!(mplay.info).r()).songHeader) == crate::gl!(song.header) {
+        MPlayContinue(crate::gl!(mplay.info).r());
     }
 }
-pub unsafe fn m4aMPlayAllStop() {
+pub fn m4aMPlayAllStop() {
     let mut i: i32 = 0;
     while i < NUM_MUSIC_PLAYERS {
-        m4aMPlayStop((*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].info);
+        m4aMPlayStop(((*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].info).r());
         i += 1;
     }
     for i in 0..MAX_POKEMON_CRIES {
-        m4aMPlayStop(crate::gl!(&raw gPokemonCryMusicPlayers[i]));
+        m4aMPlayStop(crate::gl!(&gPokemonCryMusicPlayers[i]));
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn m4aMPlayContinue(mplayInfo: *mut MusicPlayerInfo) {
+pub fn m4aMPlayContinue(mplayInfo: &crate::global::Global<MusicPlayerInfo>) {
     MPlayContinue(mplayInfo);
 }
-pub unsafe fn m4aMPlayAllContinue() {
+pub fn m4aMPlayAllContinue() {
     let mut i: i32 = 0;
     while i < NUM_MUSIC_PLAYERS {
-        MPlayContinue((*crate::asmdata::gMPlayTable.cast::<CArray<MusicPlayer, 0>>())[i].info);
+        MPlayContinue(((*crate::label!(gMPlayTable).cast::<CArray<MusicPlayer, 0>>())[i].info).r());
         i += 1;
     }
     for i in 0..MAX_POKEMON_CRIES {
-        MPlayContinue(crate::gl!(&raw gPokemonCryMusicPlayers[i]));
+        MPlayContinue(crate::gl!(&gPokemonCryMusicPlayers[i]));
     }
 }
-pub unsafe fn m4aMPlayFadeOut(mplayInfo: *mut MusicPlayerInfo, speed: u16) {
+pub fn m4aMPlayFadeOut(mplayInfo: &crate::global::Global<MusicPlayerInfo>, speed: u16) {
     MPlayFadeOut(mplayInfo, speed);
 }
-pub unsafe fn m4aMPlayFadeOutTemporarily(mplayInfo: *mut MusicPlayerInfo, speed: u16) {
-    if (*mplayInfo).ident == ID_NUMBER {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).fadeOC = speed;
-        (*mplayInfo).fadeOI = speed;
-        (*mplayInfo).fadeOV = 257;
-        (*mplayInfo).ident = ID_NUMBER;
+pub fn m4aMPlayFadeOutTemporarily(mplayInfo: &crate::global::Global<MusicPlayerInfo>, speed: u16) {
+    if crate::gl!(mplayInfo.ident) == ID_NUMBER {
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.fadeOC = speed);
+        crate::gl!(mplayInfo.fadeOI = speed);
+        crate::gl!(mplayInfo.fadeOV = 257);
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
-pub unsafe fn m4aMPlayFadeIn(mplayInfo: *mut MusicPlayerInfo, speed: u16) {
-    if (*mplayInfo).ident == ID_NUMBER {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).fadeOC = speed;
-        (*mplayInfo).fadeOI = speed;
-        (*mplayInfo).fadeOV = 2;
-        (*mplayInfo).status &= 0x7fffffff;
-        (*mplayInfo).ident = ID_NUMBER;
+pub fn m4aMPlayFadeIn(mplayInfo: &crate::global::Global<MusicPlayerInfo>, speed: u16) {
+    if crate::gl!(mplayInfo.ident) == ID_NUMBER {
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.fadeOC = speed);
+        crate::gl!(mplayInfo.fadeOI = speed);
+        crate::gl!(mplayInfo.fadeOV = 2);
+        crate::gl!(mplayInfo.status &= 0x7fffffff);
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
-pub unsafe fn m4aMPlayImmInit(mplayInfo: *mut MusicPlayerInfo) {
-    let mut trackCount: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+pub fn m4aMPlayImmInit(mplayInfo: &crate::global::Global<MusicPlayerInfo>) {
+    let mut trackCount: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     while trackCount > 0 {
         if (*track).flags as i32 & MPT_FLG_EXIST != 0 && (*track).flags as i32 & MPT_FLG_START != 0
         {
-            Clear64byte(track as *mut c_void);
+            Clear64byte(track.cast());
             (*track).flags = MPT_FLG_EXIST as u8;
             (*track).bendRange = 2;
             (*track).volX = 64;
@@ -365,89 +384,127 @@ pub unsafe fn m4aMPlayImmInit(mplayInfo: *mut MusicPlayerInfo) {
         track = track.at(1);
     }
 }
-pub unsafe fn MPlayExtender(cgbChans: *mut CgbChannel) {
+pub fn MPlayExtender(mut cgbChans: crate::global::Link<CgbChannel>) {
     let mut ident: u32 = 0;
-    volatile_write(67108996_usize as *mut u16, 143);
-    volatile_write(67108992_usize as *mut u16, 0);
-    volatile_write(67108963_usize as *mut u8, 0x8);
-    volatile_write(67108969_usize as *mut u8, 0x8);
-    volatile_write(67108985_usize as *mut u8, 0x8);
-    volatile_write(67108965_usize as *mut u8, 0x80);
-    volatile_write(67108973_usize as *mut u8, 0x80);
-    volatile_write(67108989_usize as *mut u8, 0x80);
-    volatile_write(67108976_usize as *mut u8, 0);
-    volatile_write(67108992_usize as *mut u8, 0x77);
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    ident = (*soundInfo).ident;
+    crate::global::Link::<u16>::io(67108996_).write_volatile(143);
+    crate::global::Link::<u16>::io(67108992_).write_volatile(0);
+    crate::global::Link::<u8>::io(67108963_).write_volatile(0x8);
+    crate::global::Link::<u8>::io(67108969_).write_volatile(0x8);
+    crate::global::Link::<u8>::io(67108985_).write_volatile(0x8);
+    crate::global::Link::<u8>::io(67108965_).write_volatile(0x80);
+    crate::global::Link::<u8>::io(67108973_).write_volatile(0x80);
+    crate::global::Link::<u8>::io(67108989_).write_volatile(0x80);
+    crate::global::Link::<u8>::io(67108976_).write_volatile(0);
+    crate::global::Link::<u8>::io(67108992_).write_volatile(0x77);
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    ident = crate::gl!(soundInfo.ident);
     if ident != ID_NUMBER {
         return;
     }
-    (*soundInfo).ident += 1;
+    crate::gl!(soundInfo.ident += 1);
     crate::gl!(
-        gMPlayJumpTable[8] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(ply_memacc))
+        gMPlayJumpTable[8] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(ply_memacc))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[17] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(ply_lfos))
+        gMPlayJumpTable[17] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(ply_lfos))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[19] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(ply_mod))
+        gMPlayJumpTable[19] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(ply_mod))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[28] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(ply_xcmd))
+        gMPlayJumpTable[28] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(ply_xcmd))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[29] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(ply_endtie))
+        gMPlayJumpTable[29] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(ply_endtie))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[30] = core::mem::transmute::<Option<unsafe fn(u32)>, Option<unsafe fn()>>(
-            Some(SampleFreqSet)
-        )
+        gMPlayJumpTable[30] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<Option<fn(u32)>, Option<fn()>>(Some(SampleFreqSet))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[31] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(TrackStop))
+        gMPlayJumpTable[31] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(TrackStop))
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[32] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo)>,
-            Option<unsafe fn()>,
-        >(Some(FadeOutBody))
+        gMPlayJumpTable[32] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<Option<fn(crate::global::Ref<MusicPlayerInfo>)>, Option<fn()>>(
+                Some(FadeOutBody),
+            )
+        }
     );
     crate::gl!(
-        gMPlayJumpTable[33] = core::mem::transmute::<
-            Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>,
-            Option<unsafe fn()>,
-        >(Some(TrkVolPitSet))
+        gMPlayJumpTable[33] = unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                Option<
+                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+                >,
+                Option<fn()>,
+            >(Some(TrkVolPitSet))
+        }
     );
-    (*soundInfo).cgbChans = cgbChans;
-    (*soundInfo).CgbSound = Some(CgbSound);
-    (*soundInfo).CgbOscOff = Some(CgbOscOff);
-    (*soundInfo).MidiKeyToCgbFreq = Some(MidiKeyToCgbFreq);
-    (*soundInfo).maxLines = MAX_LINES;
+    crate::gl!(soundInfo.cgbChans = cgbChans);
+    crate::gl!(soundInfo.CgbSound = Some(CgbSound));
+    crate::gl!(soundInfo.CgbOscOff = Some(CgbOscOff));
+    crate::gl!(soundInfo.MidiKeyToCgbFreq = Some(MidiKeyToCgbFreq));
+    crate::gl!(soundInfo.maxLines = MAX_LINES);
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                cgbChans as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                cgbChans.cast(),
                 0x5000040,
             );
         }
@@ -460,7 +517,7 @@ pub unsafe fn MPlayExtender(cgbChans: *mut CgbChannel) {
     (*cgbChans.at(2)).panMask = 0x44;
     (*cgbChans.at(3)).r#type = 4;
     (*cgbChans.at(3)).panMask = 0x88;
-    (*soundInfo).ident = ident;
+    crate::gl!(soundInfo.ident = ident);
 }
 // hand-written: tools/rustport/overrides/m4a/MusicPlayerJumpTableCopy.rs
 /// `MusicPlayerJumpTableCopy`: the BIOS call `swi 0x2A` (unused by the game).
@@ -471,54 +528,54 @@ fn MusicPlayerJumpTableCopy() {
     };
 }
 
-pub unsafe fn ClearChain(x: *mut c_void) {
-    let func: Option<unsafe fn()> = crate::gl!(gMPlayJumpTable[34]);
-    core::mem::transmute::<_, unsafe fn(*mut c_void)>(func.unwrap_unchecked())(x);
+pub fn ClearChain(x: crate::global::Loan<'_, u8>) {
+    let func: Option<fn()> = crate::gl!(gMPlayJumpTable[34]);
+    (unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<_, fn(*mut c_void)>(func.unwrap_or_else(|| crate::c::missing()))
+    })(x.ptr().cast());
 }
-pub unsafe fn Clear64byte(x: *mut c_void) {
-    let func: Option<unsafe fn()> = crate::gl!(gMPlayJumpTable[35]);
-    core::mem::transmute::<_, unsafe fn(*mut c_void)>(func.unwrap_unchecked())(x);
+pub fn Clear64byte(x: crate::global::Loan<'_, u8>) {
+    let func: Option<fn()> = crate::gl!(gMPlayJumpTable[35]);
+    (unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<_, fn(*mut c_void)>(func.unwrap_or_else(|| crate::c::missing()))
+    })(x.ptr().cast());
 }
-pub unsafe fn SoundInit(soundInfo: *mut SoundInfo) {
+pub fn SoundInit(mut soundInfo: crate::global::Loan<'_, SoundInfo>) {
     (*soundInfo).ident = 0;
-    if (67109060_usize as *mut u32).read_volatile() & 0x2000000 != 0 {
-        volatile_write(67109060_usize as *mut u32, 0x84400004);
+    if crate::global::Link::<u32>::io(67109060_).read_volatile() & 0x2000000 != 0 {
+        crate::global::Link::<u32>::io(67109060_).write_volatile(0x84400004);
     }
-    if (67109072_usize as *mut u32).read_volatile() & 0x2000000 != 0 {
-        volatile_write(67109072_usize as *mut u32, 0x84400004);
+    if crate::global::Link::<u32>::io(67109072_).read_volatile() & 0x2000000 != 0 {
+        crate::global::Link::<u32>::io(67109072_).write_volatile(0x84400004);
     }
-    volatile_write(67109062_usize as *mut u16, DMA_32BIT);
-    volatile_write(67109074_usize as *mut u16, DMA_32BIT);
-    volatile_write(67108996_usize as *mut u16, 143);
-    volatile_write(67108994_usize as *mut u16, 43278);
-    volatile_write(
-        67109001_usize as *mut u8,
-        (67109001_usize as *mut u8).read_volatile() & 0x3F | 0x40,
-    );
-    volatile_write(
-        67109052_usize as *mut u32,
-        (*soundInfo).pcmBuffer.as_mut_ptr() as usize as i32 as u32,
-    );
-    volatile_write(
-        67109056_usize as *mut u32,
-        67109024_usize as *mut u32 as usize as i32 as u32,
-    );
-    volatile_write(
-        67109064_usize as *mut u32,
+    crate::global::Link::<u16>::io(67109062_).write_volatile(DMA_32BIT);
+    crate::global::Link::<u16>::io(67109074_).write_volatile(DMA_32BIT);
+    crate::global::Link::<u16>::io(67108996_).write_volatile(143);
+    crate::global::Link::<u16>::io(67108994_).write_volatile(43278);
+    crate::global::Link::<u8>::io(67109001_)
+        .write_volatile(crate::global::Link::<u8>::io(67109001_).read_volatile() & 0x3F | 0x40);
+    crate::global::Link::<u32>::io(67109052_)
+        .write_volatile((*soundInfo).pcmBuffer.as_mut_ptr() as usize as i32 as u32);
+    crate::global::Link::<u32>::io(67109056_)
+        .write_volatile(67109024_usize as *mut u32 as usize as i32 as u32);
+    crate::global::Link::<u32>::io(67109064_).write_volatile(
         (*soundInfo).pcmBuffer.as_mut_ptr() as usize as i32 as u32 + PCM_DMA_BUF_SIZE,
     );
-    volatile_write(
-        67109068_usize as *mut u32,
-        67109028_usize as *mut u32 as usize as i32 as u32,
-    );
-    *(0x3007FF0_usize as *mut *mut SoundInfo) = soundInfo;
+    crate::global::Link::<u32>::io(67109068_)
+        .write_volatile(67109028_usize as *mut u32 as usize as i32 as u32);
+    unsafe {
+        /* SAFETY: a pointer the game made itself, as in C. */
+        *(0x3007FF0_usize as *mut *mut SoundInfo) = soundInfo.ptr()
+    };
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                soundInfo as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                soundInfo.cast(),
                 0x50003ec,
             );
         }
@@ -527,54 +584,75 @@ pub unsafe fn SoundInit(soundInfo: *mut SoundInfo) {
     (*soundInfo).masterVolume = 15;
     (*soundInfo).plynote = Some(ply_note);
     (*soundInfo).CgbSound = Some(DummyFunc);
-    (*soundInfo).CgbOscOff =
-        core::mem::transmute::<Option<unsafe fn()>, Option<unsafe fn(u8)>>(Some(DummyFunc));
-    (*soundInfo).MidiKeyToCgbFreq = core::mem::transmute::<
-        Option<unsafe fn()>,
-        Option<unsafe fn(u8, u8, u8) -> u32>,
-    >(Some(DummyFunc));
+    (*soundInfo).CgbOscOff = unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<Option<fn()>, Option<fn(u8)>>(Some(DummyFunc))
+    };
+    (*soundInfo).MidiKeyToCgbFreq = unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<Option<fn()>, Option<fn(u8, u8, u8) -> u32>>(Some(DummyFunc))
+    };
     (*soundInfo).ExtVolPit = Some(DummyFunc);
-    MPlayJumpTableCopy((*gMPlayJumpTable.as_ptr()).as_mut_ptr());
-    (*soundInfo).MPlayJumpTable = (*gMPlayJumpTable.as_ptr()).as_mut_ptr();
+    unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        MPlayJumpTableCopy(crate::gl!(&raw gMPlayJumpTable[0]))
+    };
+    (*soundInfo).MPlayJumpTable = crate::gl!(&raw gMPlayJumpTable[0]);
     SampleFreqSet(SOUND_MODE_FREQ_13379);
     (*soundInfo).ident = ID_NUMBER;
 }
-pub unsafe fn SampleFreqSet(mut freq: u32) {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
+pub fn SampleFreqSet(mut freq: u32) {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
     freq = (freq & 0xF0000) >> 16;
-    (*soundInfo).freq = freq as u8;
-    (*soundInfo).pcmSamplesPerVBlank =
-        (*(&raw const crate::data::m4a_tables::gPcmSamplesPerVBlankTable).cast::<CArray<u16, 0>>())
-            [freq - 1] as i32;
-    (*soundInfo).pcmDmaPeriod =
-        div_i32(PCM_DMA_BUF_SIZE as i32, (*soundInfo).pcmSamplesPerVBlank) as u8;
-    (*soundInfo).pcmFreq = (597275 * (*soundInfo).pcmSamplesPerVBlank + 5000) / 10000;
-    (*soundInfo).divFreq = (div_i32(0x1000000, (*soundInfo).pcmFreq) + 1) >> 1;
-    volatile_write(67109122_usize as *mut u16, 0);
-    volatile_write(
-        0x4000100_usize as *mut u16,
-        (div_i32(280896, (*soundInfo).pcmSamplesPerVBlank) as u16).wrapping_neg(),
+    crate::gl!(soundInfo.freq = freq as u8);
+    crate::gl!(
+        soundInfo.pcmSamplesPerVBlank = (*crate::c::view::<CArray<u16, 0>, _>(
+            &crate::data::m4a_tables::gPcmSamplesPerVBlankTable
+        ))[freq - 1] as i32
+    );
+    crate::gl!(
+        soundInfo.pcmDmaPeriod = div_i32(
+            PCM_DMA_BUF_SIZE as i32,
+            crate::gl!(soundInfo.pcmSamplesPerVBlank)
+        ) as u8
+    );
+    crate::gl!(
+        soundInfo.pcmFreq = (597275 * crate::gl!(soundInfo.pcmSamplesPerVBlank) + 5000) / 10000
+    );
+    crate::gl!(soundInfo.divFreq = (div_i32(0x1000000, crate::gl!(soundInfo.pcmFreq)) + 1) >> 1);
+    crate::global::Link::<u16>::io(67109122_).write_volatile(0);
+    crate::global::Link::<u16>::io(0x4000100_).write_volatile(
+        (div_i32(280896, crate::gl!(soundInfo.pcmSamplesPerVBlank)) as u16).wrapping_neg(),
     );
     m4aSoundVSyncOn();
-    while (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile() == 159 {}
-    while (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile() != 159 {}
-    volatile_write(67109122_usize as *mut u16, TIMER_ENABLE);
+    while unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile()
+    } == 159
+    {}
+    while unsafe {
+        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile()
+    } != 159
+    {}
+    crate::global::Link::<u16>::io(67109122_).write_volatile(TIMER_ENABLE);
 }
-pub unsafe fn m4aSoundMode(mode: u32) {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    if (*soundInfo).ident != ID_NUMBER {
+pub fn m4aSoundMode(mode: u32) {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    if crate::gl!(soundInfo.ident) != ID_NUMBER {
         return;
     }
-    (*soundInfo).ident += 1;
+    crate::gl!(soundInfo.ident += 1);
     let mut temp: u32 = mode & 255;
     if temp != 0 {
-        (*soundInfo).reverb = temp as u8 & SOUND_MODE_REVERB_VAL;
+        crate::gl!(soundInfo.reverb = temp as u8 & SOUND_MODE_REVERB_VAL);
     }
     temp = mode & SOUND_MODE_MAXCHN;
     if temp != 0 {
-        (*soundInfo).maxChans = (temp >> 8) as u8;
+        crate::gl!(soundInfo.maxChans = (temp >> 8) as u8);
         temp = MAX_DIRECTSOUND_CHANNELS;
-        let mut chan: *mut SoundChannel = &raw mut (*soundInfo).chans[0];
+        let mut chan: crate::global::Loan<'_, SoundChannel> =
+            crate::global::Loan::to(crate::gl!(&soundInfo.chans[0])).cast();
         while temp != 0 {
             (*chan).statusFlags = 0;
             temp -= 1;
@@ -583,14 +661,13 @@ pub unsafe fn m4aSoundMode(mode: u32) {
     }
     temp = mode & SOUND_MODE_MASVOL;
     if temp != 0 {
-        (*soundInfo).masterVolume = (temp >> 12) as u8;
+        crate::gl!(soundInfo.masterVolume = (temp >> 12) as u8);
     }
     temp = mode & SOUND_MODE_DA_BIT;
     if temp != 0 {
         temp = (temp & 0x300000) >> 14;
-        volatile_write(
-            67109001_usize as *mut u8,
-            (67109001_usize as *mut u8).read_volatile() & 0x3F | temp as u8,
+        crate::global::Link::<u8>::io(67109001_).write_volatile(
+            crate::global::Link::<u8>::io(67109001_).read_volatile() & 0x3F | temp as u8,
         );
     }
     temp = mode & SOUND_MODE_FREQ;
@@ -598,73 +675,88 @@ pub unsafe fn m4aSoundMode(mode: u32) {
         m4aSoundVSyncOff();
         SampleFreqSet(temp);
     }
-    (*soundInfo).ident = ID_NUMBER;
+    crate::gl!(soundInfo.ident = ID_NUMBER);
 }
-pub unsafe fn SoundClear() {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    if (*soundInfo).ident != ID_NUMBER {
+pub fn SoundClear() {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    if crate::gl!(soundInfo.ident) != ID_NUMBER {
         return;
     }
-    (*soundInfo).ident += 1;
+    crate::gl!(soundInfo.ident += 1);
     let mut i: i32 = MAX_DIRECTSOUND_CHANNELS as i32;
-    let mut chan: *mut c_void = &raw mut (*soundInfo).chans[0] as *mut c_void;
+    let mut chan: crate::global::Loan<'_, u8> =
+        crate::global::Loan::to(crate::gl!(&soundInfo.chans[0])).cast();
     while i > 0 {
-        (*(chan as *mut SoundChannel)).statusFlags = 0;
+        (*chan.cast::<SoundChannel>()).statusFlags = 0;
         i -= 1;
-        chan = (chan as usize as i32 as u32 + 64) as usize as *mut c_void;
+        chan = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(
+                    ((chan.addr() as i32 as u32 + 64) as usize as *mut c_void).cast(),
+                )
+            }
+        };
     }
-    chan = (*soundInfo).cgbChans as *mut c_void;
+    chan = crate::gl!(soundInfo.cgbChans).cast();
     if !chan.is_null() {
         i = 1;
         while i <= 4 {
-            (*soundInfo).CgbOscOff.unwrap_unchecked()(i as u8);
-            (*(chan as *mut CgbChannel)).statusFlags = 0;
+            crate::gl!(soundInfo.CgbOscOff).unwrap_or_else(|| crate::c::missing())(i as u8);
+            (*chan.cast::<CgbChannel>()).statusFlags = 0;
             i += 1;
-            chan = (chan as usize as i32 as u32 + 64) as usize as *mut c_void;
+            chan = {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((chan.addr() as i32 as u32 + 64) as usize as *mut c_void).cast(),
+                    )
+                }
+            };
         }
     }
-    (*soundInfo).ident = ID_NUMBER;
+    crate::gl!(soundInfo.ident = ID_NUMBER);
 }
 #[unsafe(no_mangle)]
-pub unsafe fn m4aSoundVSyncOff() {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    if (*soundInfo).ident >= ID_NUMBER && (*soundInfo).ident <= 0x68736d54 {
-        (*soundInfo).ident += 10;
-        if (67109060_usize as *mut u32).read_volatile() & 0x2000000 != 0 {
-            volatile_write(67109060_usize as *mut u32, 0x84400004);
+pub fn m4aSoundVSyncOff() {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    if crate::gl!(soundInfo.ident) >= ID_NUMBER && crate::gl!(soundInfo.ident) <= 0x68736d54 {
+        crate::gl!(soundInfo.ident += 10);
+        if crate::global::Link::<u32>::io(67109060_).read_volatile() & 0x2000000 != 0 {
+            crate::global::Link::<u32>::io(67109060_).write_volatile(0x84400004);
         }
-        if (67109072_usize as *mut u32).read_volatile() & 0x2000000 != 0 {
-            volatile_write(67109072_usize as *mut u32, 0x84400004);
+        if crate::global::Link::<u32>::io(67109072_).read_volatile() & 0x2000000 != 0 {
+            crate::global::Link::<u32>::io(67109072_).write_volatile(0x84400004);
         }
-        volatile_write(67109062_usize as *mut u16, DMA_32BIT);
-        volatile_write(67109074_usize as *mut u16, DMA_32BIT);
+        crate::global::Link::<u16>::io(67109062_).write_volatile(DMA_32BIT);
+        crate::global::Link::<u16>::io(67109074_).write_volatile(DMA_32BIT);
         {
             {
                 let mut tmp: u32 = 0;
-                volatile_write(&raw mut tmp, 0);
+                crate::store!(tmp, 0);
                 CpuSet(
-                    &raw mut tmp as *mut c_void,
-                    (*soundInfo).pcmBuffer.as_mut_ptr() as *mut c_void,
+                    crate::global::Loan::of(&mut tmp).cast(),
+                    crate::global::Loan::to(crate::gl!(&soundInfo.pcmBuffer[0])).cast(),
                     0x5000318,
                 );
             }
         }
     }
 }
-pub unsafe fn m4aSoundVSyncOn() {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    let ident: u32 = (*soundInfo).ident;
+pub fn m4aSoundVSyncOn() {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    let ident: u32 = crate::gl!(soundInfo.ident);
     if ident == ID_NUMBER {
         return;
     }
-    volatile_write(67109062_usize as *mut u16, 46592);
-    volatile_write(67109074_usize as *mut u16, 46592);
-    volatile_write(&raw mut (*soundInfo).pcmDmaCounter, 0);
-    (*soundInfo).ident = ident - 10;
+    crate::global::Link::<u16>::io(67109062_).write_volatile(46592);
+    crate::global::Link::<u16>::io(67109074_).write_volatile(46592);
+    crate::gl!(&soundInfo.pcmDmaCounter).write_volatile(0);
+    crate::gl!(soundInfo.ident = ident - 10);
 }
-pub unsafe fn MPlayOpen(
-    mplayInfo: *mut MusicPlayerInfo,
-    mut tracks: *mut MusicPlayerTrack,
+pub fn MPlayOpen(
+    mut mplayInfo: crate::global::Link<MusicPlayerInfo>,
+    mut tracks: crate::global::Link<MusicPlayerTrack>,
     mut trackCount: u8,
 ) {
     if trackCount == 0 {
@@ -673,12 +765,12 @@ pub unsafe fn MPlayOpen(
     if trackCount > MAX_MUSICPLAYER_TRACKS {
         trackCount = MAX_MUSICPLAYER_TRACKS;
     }
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    if (*soundInfo).ident != ID_NUMBER {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    if crate::gl!(soundInfo.ident) != ID_NUMBER {
         return;
     }
-    (*soundInfo).ident += 1;
-    Clear64byte(mplayInfo as *mut c_void);
+    crate::gl!(soundInfo.ident += 1);
+    Clear64byte(mplayInfo.cast());
     (*mplayInfo).tracks = tracks;
     (*mplayInfo).trackCount = trackCount;
     (*mplayInfo).status = MUSICPLAYER_STATUS_PAUSE;
@@ -687,54 +779,57 @@ pub unsafe fn MPlayOpen(
         trackCount -= 1;
         tracks = tracks.at(1);
     }
-    if (*soundInfo).MPlayMainHead.is_some() {
-        (*mplayInfo).MPlayMainNext = (*soundInfo).MPlayMainHead;
-        (*mplayInfo).musicPlayerNext = (*soundInfo).musicPlayerHead;
-        (*soundInfo).MPlayMainHead = None;
+    if crate::gl!(soundInfo.MPlayMainHead).is_some() {
+        (*mplayInfo).MPlayMainNext = crate::gl!(soundInfo.MPlayMainHead);
+        (*mplayInfo).musicPlayerNext = crate::gl!(soundInfo.musicPlayerHead);
+        crate::gl!(soundInfo.MPlayMainHead = None);
     }
-    (*soundInfo).musicPlayerHead = mplayInfo;
-    (*soundInfo).MPlayMainHead = Some(MPlayMain);
-    (*soundInfo).ident = ID_NUMBER;
+    crate::gl!(soundInfo.musicPlayerHead = mplayInfo);
+    crate::gl!(soundInfo.MPlayMainHead = Some(MPlayMain));
+    crate::gl!(soundInfo.ident = ID_NUMBER);
     (*mplayInfo).ident = ID_NUMBER;
 }
-pub unsafe fn MPlayStart(mplayInfo: *mut MusicPlayerInfo, songHeader: *mut SongHeader) {
+pub fn MPlayStart(
+    mplayInfo: crate::global::Ref<MusicPlayerInfo>,
+    songHeader: crate::global::Link<SongHeader>,
+) {
     let mut i: i32 = 0;
     let mut unk_B: u8 = 0;
-    let mut track: *mut MusicPlayerTrack = null_mut();
-    if (*mplayInfo).ident != ID_NUMBER {
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::global::Link::NULL;
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    unk_B = (*mplayInfo).unk_B;
+    unk_B = crate::gl!(mplayInfo.unk_B);
     if unk_B == 0
-        || ((*mplayInfo).songHeader.is_null()
-            || (*(*mplayInfo).tracks).flags as i32 & MPT_FLG_START == 0)
-            && ((*mplayInfo).status & MUSICPLAYER_STATUS_TRACK == 0
-                || (*mplayInfo).status & MUSICPLAYER_STATUS_PAUSE != 0)
-        || (*mplayInfo).priority <= (*songHeader).priority
+        || (crate::gl!(mplayInfo.songHeader).is_null()
+            || crate::gl!((crate::gl!(mplayInfo.tracks).r()).flags) as i32 & MPT_FLG_START == 0)
+            && (crate::gl!(mplayInfo.status) & MUSICPLAYER_STATUS_TRACK == 0
+                || crate::gl!(mplayInfo.status) & MUSICPLAYER_STATUS_PAUSE != 0)
+        || crate::gl!(mplayInfo.priority) <= (*songHeader).priority
     {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).status = 0;
-        (*mplayInfo).songHeader = songHeader;
-        (*mplayInfo).tone = (*songHeader).tone;
-        (*mplayInfo).priority = (*songHeader).priority;
-        (*mplayInfo).clock = 0;
-        (*mplayInfo).tempoD = 150;
-        (*mplayInfo).tempoI = 150;
-        (*mplayInfo).tempoU = 0x100;
-        (*mplayInfo).tempoC = 0;
-        (*mplayInfo).fadeOI = 0;
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.status = 0);
+        crate::gl!(mplayInfo.songHeader = songHeader);
+        crate::gl!(mplayInfo.tone = (*songHeader).tone);
+        crate::gl!(mplayInfo.priority = (*songHeader).priority);
+        crate::gl!(mplayInfo.clock = 0);
+        crate::gl!(mplayInfo.tempoD = 150);
+        crate::gl!(mplayInfo.tempoI = 150);
+        crate::gl!(mplayInfo.tempoU = 0x100);
+        crate::gl!(mplayInfo.tempoC = 0);
+        crate::gl!(mplayInfo.fadeOI = 0);
         i = 0;
-        track = (*mplayInfo).tracks;
-        while i < (*songHeader).trackCount as i32 && i < (*mplayInfo).trackCount as i32 {
-            TrackStop(mplayInfo, track);
+        track = crate::gl!(mplayInfo.tracks).cast();
+        while i < (*songHeader).trackCount as i32 && i < crate::gl!(mplayInfo.trackCount) as i32 {
+            TrackStop(mplayInfo, track.r());
             (*track).flags = 192;
-            (*track).chan = null_mut();
+            (*track).chan = crate::global::Link::NULL;
             (*track).cmdPtr = (*songHeader).part[i];
             i += 1;
             track = track.at(1);
         }
-        while i < (*mplayInfo).trackCount as i32 {
-            TrackStop(mplayInfo, track);
+        while i < crate::gl!(mplayInfo.trackCount) as i32 {
+            TrackStop(mplayInfo, track.r());
             (*track).flags = 0;
             i += 1;
             track = track.at(1);
@@ -742,62 +837,62 @@ pub unsafe fn MPlayStart(mplayInfo: *mut MusicPlayerInfo, songHeader: *mut SongH
         if (*songHeader).reverb as i32 & SOUND_MODE_REVERB_SET != 0 {
             m4aSoundMode((*songHeader).reverb as u32);
         }
-        (*mplayInfo).ident = ID_NUMBER;
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn m4aMPlayStop(mplayInfo: *mut MusicPlayerInfo) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayStop(mplayInfo: crate::global::Ref<MusicPlayerInfo>) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    (*mplayInfo).status |= MUSICPLAYER_STATUS_PAUSE;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    crate::gl!(mplayInfo.status |= MUSICPLAYER_STATUS_PAUSE);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     while i > 0 {
-        TrackStop(mplayInfo, track);
+        TrackStop(mplayInfo, track.r());
         i -= 1;
         track = track.at(1);
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn FadeOutBody(mplayInfo: *mut MusicPlayerInfo) {
+pub fn FadeOutBody(mplayInfo: crate::global::Ref<MusicPlayerInfo>) {
     let mut i: i32 = 0;
-    let mut track: *mut MusicPlayerTrack = null_mut();
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::global::Link::NULL;
     let mut fadeOV: u16 = 0;
-    if (*mplayInfo).fadeOI == 0 {
+    if crate::gl!(mplayInfo.fadeOI) == 0 {
         return;
     }
     if ({
-        (*mplayInfo).fadeOC -= 1;
-        (*mplayInfo).fadeOC
+        crate::gl!(mplayInfo.fadeOC -= 1);
+        crate::gl!(mplayInfo.fadeOC)
     }) != 0
     {
         return;
     }
-    (*mplayInfo).fadeOC = (*mplayInfo).fadeOI;
-    if (*mplayInfo).fadeOV as i32 & FADE_IN != 0 {
+    crate::gl!(mplayInfo.fadeOC = crate::gl!(mplayInfo.fadeOI));
+    if crate::gl!(mplayInfo.fadeOV) as i32 & FADE_IN != 0 {
         if ({
-            (*mplayInfo).fadeOV += 16;
-            (*mplayInfo).fadeOV
+            crate::gl!(mplayInfo.fadeOV += 16);
+            crate::gl!(mplayInfo.fadeOV)
         }) >= 256
         {
-            (*mplayInfo).fadeOV = 256;
-            (*mplayInfo).fadeOI = 0;
+            crate::gl!(mplayInfo.fadeOV = 256);
+            crate::gl!(mplayInfo.fadeOI = 0);
         }
     } else {
         if ({
-            (*mplayInfo).fadeOV -= 16;
-            (*mplayInfo).fadeOV
+            crate::gl!(mplayInfo.fadeOV -= 16);
+            crate::gl!(mplayInfo.fadeOV)
         }) as i16
             <= 0
         {
-            i = (*mplayInfo).trackCount as i32;
-            track = (*mplayInfo).tracks;
+            i = crate::gl!(mplayInfo.trackCount) as i32;
+            track = crate::gl!(mplayInfo.tracks).cast();
             while i > 0 {
-                TrackStop(mplayInfo, track);
+                TrackStop(mplayInfo, track.r());
                 let mut val: u32 = TEMPORARY_FADE;
-                fadeOV = (*mplayInfo).fadeOV;
+                fadeOV = crate::gl!(mplayInfo.fadeOV);
                 val &= fadeOV as u32;
                 if val == 0 {
                     (*track).flags = 0;
@@ -805,20 +900,20 @@ pub unsafe fn FadeOutBody(mplayInfo: *mut MusicPlayerInfo) {
                 i -= 1;
                 track = track.at(1);
             }
-            if (*mplayInfo).fadeOV as i32 & TEMPORARY_FADE as i32 != 0 {
-                (*mplayInfo).status |= MUSICPLAYER_STATUS_PAUSE;
+            if crate::gl!(mplayInfo.fadeOV) as i32 & TEMPORARY_FADE as i32 != 0 {
+                crate::gl!(mplayInfo.status |= MUSICPLAYER_STATUS_PAUSE);
             } else {
-                (*mplayInfo).status = MUSICPLAYER_STATUS_PAUSE;
+                crate::gl!(mplayInfo.status = MUSICPLAYER_STATUS_PAUSE);
             }
-            (*mplayInfo).fadeOI = 0;
+            crate::gl!(mplayInfo.fadeOI = 0);
             return;
         }
     }
-    i = (*mplayInfo).trackCount as i32;
-    track = (*mplayInfo).tracks;
+    i = crate::gl!(mplayInfo.trackCount) as i32;
+    track = crate::gl!(mplayInfo.tracks).cast();
     while i > 0 {
         if (*track).flags as i32 & MPT_FLG_EXIST != 0 {
-            fadeOV = (*mplayInfo).fadeOV;
+            fadeOV = crate::gl!(mplayInfo.fadeOV);
             (*track).volX = (fadeOV >> 2) as u8;
             (*track).flags |= MPT_FLG_VOLCHG;
         }
@@ -826,39 +921,43 @@ pub unsafe fn FadeOutBody(mplayInfo: *mut MusicPlayerInfo) {
         track = track.at(1);
     }
 }
-pub unsafe fn TrkVolPitSet(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    if (*track).flags as i32 & MPT_FLG_VOLSET != 0 {
-        let mut x: i32 = (((*track).vol as u32 * (*track).volX as u32) >> 5) as i32;
-        if (*track).modT == 1 {
-            x = ((x as u32 * ((*track).modM as u32 + 128)) >> 7) as i32;
+pub fn TrkVolPitSet(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    if crate::gl!(track.flags) as i32 & MPT_FLG_VOLSET != 0 {
+        let mut x: i32 =
+            ((crate::gl!(track.vol) as u32 * crate::gl!(track.volX) as u32) >> 5) as i32;
+        if crate::gl!(track.modT) == 1 {
+            x = ((x as u32 * (crate::gl!(track.modM) as u32 + 128)) >> 7) as i32;
         }
-        let mut y: i32 = 2 * (*track).pan as i32 + (*track).panX as i32;
-        if (*track).modT == 2 {
-            y += (*track).modM as i32;
+        let mut y: i32 = 2 * crate::gl!(track.pan) as i32 + crate::gl!(track.panX) as i32;
+        if crate::gl!(track.modT) == 2 {
+            y += crate::gl!(track.modM) as i32;
         }
         if y < -128 {
             y = -128;
         } else if y > 127 {
             y = 127;
         }
-        (*track).volMR = (((y as u32 + 128) * x as u32) >> 8) as u8;
-        (*track).volML = (((127 - y as u32) * x as u32) >> 8) as u8;
+        crate::gl!(track.volMR = (((y as u32 + 128) * x as u32) >> 8) as u8);
+        crate::gl!(track.volML = (((127 - y as u32) * x as u32) >> 8) as u8);
     }
-    if (*track).flags as i32 & MPT_FLG_PITSET != 0 {
-        let bend: i32 = (*track).bend as i32 * (*track).bendRange as i32;
-        let mut x: i32 = ((*track).tune as i32 + bend) * 4
-            + (((*track).keyShift as i32) << 8)
-            + (((*track).keyShiftX as i32) << 8)
-            + (*track).pitX as i32;
-        if (*track).modT == 0 {
-            x += 16 * (*track).modM as i32;
+    if crate::gl!(track.flags) as i32 & MPT_FLG_PITSET != 0 {
+        let bend: i32 = crate::gl!(track.bend) as i32 * crate::gl!(track.bendRange) as i32;
+        let mut x: i32 = (crate::gl!(track.tune) as i32 + bend) * 4
+            + ((crate::gl!(track.keyShift) as i32) << 8)
+            + ((crate::gl!(track.keyShiftX) as i32) << 8)
+            + crate::gl!(track.pitX) as i32;
+        if crate::gl!(track.modT) == 0 {
+            x += 16 * crate::gl!(track.modM) as i32;
         }
-        (*track).keyM = (x >> 8) as u8;
-        (*track).pitM = x as u8;
+        crate::gl!(track.keyM = (x >> 8) as u8);
+        crate::gl!(track.pitM = x as u8);
     }
-    (*track).flags &= 250;
+    crate::gl!(track.flags &= 250);
 }
-pub unsafe fn MidiKeyToCgbFreq(chanNum: u8, mut key: u8, mut fineAdjust: u8) -> u32 {
+pub fn MidiKeyToCgbFreq(chanNum: u8, mut key: u8, mut fineAdjust: u8) -> u32 {
     if chanNum == 4 {
         if key <= 20 {
             key = 0;
@@ -868,7 +967,7 @@ pub unsafe fn MidiKeyToCgbFreq(chanNum: u8, mut key: u8, mut fineAdjust: u8) -> 
                 key = 59;
             }
         }
-        return (*(&raw const crate::data::m4a_tables::gNoiseTable).cast::<CArray<u8, 0>>())[key]
+        return (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::m4a_tables::gNoiseTable))[key]
             as u32;
     } else {
         if key <= 35 {
@@ -881,17 +980,19 @@ pub unsafe fn MidiKeyToCgbFreq(chanNum: u8, mut key: u8, mut fineAdjust: u8) -> 
                 fineAdjust = 255;
             }
         }
-        let mut val1: i32 = (*(&raw const crate::data::m4a_tables::gCgbScaleTable)
-            .cast::<CArray<u8, 0>>())[key] as i32;
+        let mut val1: i32 =
+            (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::m4a_tables::gCgbScaleTable))[key]
+                as i32;
         val1 = shr_i32(
-            (*(&raw const crate::data::m4a_tables::gCgbFreqTable).cast::<CArray<i16, 0>>())
+            (*crate::c::view::<CArray<i16, 0>, _>(&crate::data::m4a_tables::gCgbFreqTable))
                 [val1 & 0xF] as i32,
             (val1 >> 4) as u32,
         );
-        let mut val2: i32 = (*(&raw const crate::data::m4a_tables::gCgbScaleTable)
-            .cast::<CArray<u8, 0>>())[key as i32 + 1] as i32;
+        let mut val2: i32 =
+            (*crate::c::view::<CArray<u8, 0>, _>(&crate::data::m4a_tables::gCgbScaleTable))
+                [key as i32 + 1] as i32;
         val2 = shr_i32(
-            (*(&raw const crate::data::m4a_tables::gCgbFreqTable).cast::<CArray<i16, 0>>())
+            (*crate::c::view::<CArray<i16, 0>, _>(&crate::data::m4a_tables::gCgbFreqTable))
                 [val2 & 0xF] as i32,
             (val2 >> 4) as u32,
         );
@@ -902,28 +1003,28 @@ pub unsafe fn MidiKeyToCgbFreq(chanNum: u8, mut key: u8, mut fineAdjust: u8) -> 
         0
     }
 }
-pub unsafe fn CgbOscOff(chanNum: u8) {
+pub fn CgbOscOff(chanNum: u8) {
     match chanNum {
         1 => {
-            volatile_write(67108963_usize as *mut u8, 8);
-            volatile_write(67108965_usize as *mut u8, 0x80);
+            crate::global::Link::<u8>::io(67108963_).write_volatile(8);
+            crate::global::Link::<u8>::io(67108965_).write_volatile(0x80);
         }
         2 => {
-            volatile_write(67108969_usize as *mut u8, 8);
-            volatile_write(67108973_usize as *mut u8, 0x80);
+            crate::global::Link::<u8>::io(67108969_).write_volatile(8);
+            crate::global::Link::<u8>::io(67108973_).write_volatile(0x80);
         }
         3 => {
-            volatile_write(67108976_usize as *mut u8, 0);
+            crate::global::Link::<u8>::io(67108976_).write_volatile(0);
         }
         _ => {
-            volatile_write(67108985_usize as *mut u8, 8);
-            volatile_write(67108989_usize as *mut u8, 0x80);
+            crate::global::Link::<u8>::io(67108985_).write_volatile(8);
+            crate::global::Link::<u8>::io(67108989_).write_volatile(0x80);
         }
     }
 }
-unsafe fn CgbPan(chan: *mut CgbChannel) -> i32 {
-    let mut rightVolume: u32 = (*chan).rightVolume as u32;
-    let mut leftVolume: u32 = (*chan).leftVolume as u32;
+fn CgbPan(chan: &crate::global::Global<CgbChannel>) -> i32 {
+    let mut rightVolume: u32 = crate::gl!(chan.rightVolume) as u32;
+    let mut leftVolume: u32 = crate::gl!(chan.leftVolume) as u32;
     if ({
         rightVolume = rightVolume as u8 as u32;
         rightVolume
@@ -932,32 +1033,42 @@ unsafe fn CgbPan(chan: *mut CgbChannel) -> i32 {
         leftVolume
     }) {
         if rightVolume / 2 >= leftVolume {
-            (*chan).pan = 0x0F;
+            crate::gl!(chan.pan = 0x0F);
             return 1;
         }
     } else {
         if leftVolume / 2 >= rightVolume {
-            (*chan).pan = 0xF0;
+            crate::gl!(chan.pan = 0xF0);
             return 1;
         }
     }
     0
 }
-pub unsafe fn CgbModVol(chan: *mut CgbChannel) {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
-    if (*soundInfo).mode as i32 & 1 != 0 || CgbPan(chan) == 0 {
-        (*chan).pan = 0xFF;
-        (*chan).envelopeGoal = (*chan).leftVolume as u32 as u8 + (*chan).rightVolume as u32 as u8;
-        (*chan).envelopeGoal = ((*chan).envelopeGoal as i32 / 16) as u8;
+pub fn CgbModVol(chan: &crate::global::Global<CgbChannel>) {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
+    if crate::gl!(soundInfo.mode) as i32 & 1 != 0 || CgbPan(chan) == 0 {
+        crate::gl!(chan.pan = 0xFF);
+        crate::gl!(
+            chan.envelopeGoal = crate::gl!(chan.leftVolume) as u32 as u8
+                + crate::gl!(chan.rightVolume) as u32 as u8
+        );
+        crate::gl!(chan.envelopeGoal = (crate::gl!(chan.envelopeGoal) as i32 / 16) as u8);
     } else {
-        (*chan).envelopeGoal = (*chan).leftVolume as u32 as u8 + (*chan).rightVolume as u32 as u8;
-        (*chan).envelopeGoal = ((*chan).envelopeGoal as i32 / 16) as u8;
-        if (*chan).envelopeGoal > 15 {
-            (*chan).envelopeGoal = 15;
+        crate::gl!(
+            chan.envelopeGoal = crate::gl!(chan.leftVolume) as u32 as u8
+                + crate::gl!(chan.rightVolume) as u32 as u8
+        );
+        crate::gl!(chan.envelopeGoal = (crate::gl!(chan.envelopeGoal) as i32 / 16) as u8);
+        if crate::gl!(chan.envelopeGoal) > 15 {
+            crate::gl!(chan.envelopeGoal = 15);
         }
     }
-    (*chan).sustainGoal = (((*chan).envelopeGoal as i32 * (*chan).sustain as i32 + 15) >> 4) as u8;
-    (*chan).pan &= (*chan).panMask;
+    crate::gl!(
+        chan.sustainGoal =
+            ((crate::gl!(chan.envelopeGoal) as i32 * crate::gl!(chan.sustain) as i32 + 15) >> 4)
+                as u8
+    );
+    crate::gl!(chan.pan &= crate::gl!(chan.panMask));
 }
 // hand-written: tools/rustport/overrides/m4a/CgbSound.rs
 // c2rs-uses: CgbModVol CgbOscOff gCgb3Vol
@@ -968,7 +1079,7 @@ pub unsafe fn CgbModVol(chan: *mut CgbChannel) {
 /// `default`...). Here each label is a state of a small machine; the order
 /// of hardware writes is the C's. Offsets are GCC-probed:
 /// struct CgbChannel (0x40 bytes) and SoundInfo.c15 @0xA / cgbChans @0x1C.
-pub unsafe fn CgbSound() {
+pub fn CgbSound() {
     #[derive(Clone, Copy)]
     enum S {
         Entry,
@@ -1020,22 +1131,44 @@ pub unsafe fn CgbSound() {
     const ENV_DIR_INC: i32 = 0x08;
     const ENV_DIR_DEC: i32 = 0x00;
     const TONEDATA_TYPE_FIX: u8 = 0x08;
-    const REG_NR51: *mut u8 = 0x0400_0081 as *mut u8;
-    const REG_SOUNDBIAS_H: *mut u8 = 0x0400_0089 as *mut u8;
-    const REG_WAVE_RAM0: *mut u32 = 0x0400_0090 as *mut u32;
+    const REG_NR51: crate::global::Link<u8> = crate::global::Link::<u8>::io(0x0400_0081);
+    const REG_SOUNDBIAS_H: crate::global::Link<u8> = crate::global::Link::<u8>::io(0x0400_0089);
+    const REG_WAVE_RAM0: crate::global::Link<u32> = crate::global::Link::<u32>::io(0x0400_0090);
 
-    unsafe {
-        let sound_info = (0x0300_7FF0 as *const *mut u8).read();
-        let c15 = sound_info.add(0x0A);
-        if c15.read() != 0 {
-            c15.write(c15.read().wrapping_sub(1));
+    {
+        let sound_info = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (0x0300_7FF0 as *const *mut u8).read()
+        };
+        let c15 = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            sound_info.add(0x0A)
+        };
+        if unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            c15.read()
+        } != 0
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                c15.write(c15.read().wrapping_sub(1))
+            };
         } else {
-            c15.write(14);
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                c15.write(14)
+            };
         }
 
         let mut ch: i32 = 1;
         // soundInfo->cgbChans is a pointer (to gCgbChans), not the field.
-        let mut chan = sound_info.add(0x1C).cast::<*mut u8>().read();
+        let mut chan = unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            sound_info
+                .add(0x1C)
+                .cast::<crate::global::Link<u8>>()
+                .read()
+        };
         while ch <= 4 {
             let c = chan;
             let get = |off: usize| c.add(off).read();
@@ -1079,10 +1212,16 @@ pub unsafe fn CgbSound() {
                         0x0400_007D as _,
                     ),
                 };
-            let wr = |p: *mut u8, v: u8| crate::c::volatile_write(p, v);
+            let wr = |p: crate::global::Link<u8>, v: u8| p.write_volatile(v);
 
-            let mut prev_c15: i32 = i32::from(c15.read());
-            let mut env: i32 = i32::from(nrx2.read_volatile());
+            let mut prev_c15: i32 = i32::from(unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                c15.read()
+            });
+            let mut env: i32 = i32::from(unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                nrx2.read_volatile()
+            });
             let mut state = S::Entry;
 
             loop {
@@ -1093,49 +1232,86 @@ pub unsafe fn CgbSound() {
                             if sf & SF_STOP == 0 {
                                 set(STATUS, SF_ENV_ATTACK);
                                 set(MODIFY, MO_PIT | MO_VOL);
-                                CgbModVol(c.cast());
-                                let wave = c.add(WAVE_POINTER).cast::<*mut u32>().read();
+                                CgbModVol(c.seen());
+                                let wave = c
+                                    .add(WAVE_POINTER)
+                                    .cast::<crate::global::Link<u32>>()
+                                    .read();
                                 let init_env = match ch {
                                     1 | 2 => {
                                         if ch == 1 {
-                                            wr(nrx0, get(SWEEP));
+                                            wr(
+                                                unsafe {
+                                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                    crate::global::Link::new(nrx0)
+                                                },
+                                                get(SWEEP),
+                                            );
                                         }
                                         wr(
-                                            nrx1,
-                                            ((wave as u32) << 6)
+                                            unsafe {
+                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                crate::global::Link::new(nrx1)
+                                            },
+                                            ((wave.addr() as u32) << 6)
                                                 .wrapping_add(u32::from(get(LENGTH)))
                                                 as u8,
                                         );
                                         true
                                     }
                                     3 => {
-                                        let current =
-                                            c.add(CURRENT_POINTER).cast::<*mut u32>().read();
+                                        let current = c
+                                            .add(CURRENT_POINTER)
+                                            .cast::<crate::global::Link<u32>>()
+                                            .read();
                                         if wave != current {
-                                            wr(nrx0, 0x40);
-                                            crate::c::volatile_write(REG_WAVE_RAM0, wave.read());
-                                            crate::c::volatile_write(
-                                                REG_WAVE_RAM0.add(1),
-                                                wave.add(1).read(),
+                                            wr(
+                                                unsafe {
+                                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                    crate::global::Link::new(nrx0)
+                                                },
+                                                0x40,
                                             );
-                                            crate::c::volatile_write(
-                                                REG_WAVE_RAM0.add(2),
-                                                wave.add(2).read(),
-                                            );
-                                            crate::c::volatile_write(
-                                                REG_WAVE_RAM0.add(3),
-                                                wave.add(3).read(),
-                                            );
-                                            c.add(CURRENT_POINTER).cast::<*mut u32>().write(wave);
+                                            REG_WAVE_RAM0.write_volatile(wave.read());
+                                            REG_WAVE_RAM0.add(1).write_volatile(wave.add(1).read());
+                                            REG_WAVE_RAM0.add(2).write_volatile(wave.add(2).read());
+                                            REG_WAVE_RAM0.add(3).write_volatile(wave.add(3).read());
+                                            c.add(CURRENT_POINTER)
+                                                .cast::<crate::global::Link<u32>>()
+                                                .write(wave);
                                         }
-                                        wr(nrx0, 0);
-                                        wr(nrx1, get(LENGTH));
+                                        wr(
+                                            unsafe {
+                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                crate::global::Link::new(nrx0)
+                                            },
+                                            0,
+                                        );
+                                        wr(
+                                            unsafe {
+                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                crate::global::Link::new(nrx1)
+                                            },
+                                            get(LENGTH),
+                                        );
                                         set(N4, if get(LENGTH) != 0 { 0xC0 } else { 0x80 });
                                         false
                                     }
                                     _ => {
-                                        wr(nrx1, get(LENGTH));
-                                        wr(nrx3, ((wave as u32) << 3) as u8);
+                                        wr(
+                                            unsafe {
+                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                crate::global::Link::new(nrx1)
+                                            },
+                                            get(LENGTH),
+                                        );
+                                        wr(
+                                            unsafe {
+                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                                crate::global::Link::new(nrx3)
+                                            },
+                                            ((wave.addr() as u32) << 3) as u8,
+                                        );
                                         true
                                     }
                                 };
@@ -1184,7 +1360,7 @@ pub unsafe fn CgbSound() {
                             if ch == 3 {
                                 set(MODIFY, get(MODIFY) | MO_VOL);
                             }
-                            CgbModVol(c.cast());
+                            CgbModVol(c.seen());
                             match get(STATUS) & SF_ENV {
                                 SF_ENV_RELEASE => {
                                     set(ENV_VOLUME, get(ENV_VOLUME).wrapping_sub(1));
@@ -1292,40 +1468,104 @@ pub unsafe fn CgbSound() {
                                 }
                             }
                             if ch != 4 {
-                                wr(nrx3, freq.read() as u8);
+                                wr(
+                                    unsafe {
+                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                        crate::global::Link::new(nrx3)
+                                    },
+                                    freq.read() as u8,
+                                );
                             } else {
-                                wr(nrx3, (nrx3.read_volatile() & 0x08) | freq.read() as u8);
+                                wr(
+                                    unsafe {
+                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                        crate::global::Link::new(nrx3)
+                                    },
+                                    (unsafe {
+                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                        nrx3.read_volatile()
+                                    } & 0x08)
+                                        | freq.read() as u8,
+                                );
                             }
                             set(
                                 N4,
                                 (get(N4) & 0xC0).wrapping_add(c.add(FREQUENCY + 1).read()),
                             );
-                            wr(nrx4, get(N4));
+                            wr(
+                                unsafe {
+                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                    crate::global::Link::new(nrx4)
+                                },
+                                get(N4),
+                            );
                         }
                         // 4. envelope and volume
                         if get(MODIFY) & MO_VOL != 0 {
                             let nr51 = REG_NR51.read_volatile();
                             wr(REG_NR51, (nr51 & !get(PAN_MASK)) | get(PAN));
                             if ch == 3 {
-                                let table =
-                                    (&raw const (*(&raw const crate::data::m4a_tables::gCgb3Vol)
-                                        .cast::<CArray<u8, 0>>()))
-                                        .cast::<u8>();
-                                wr(nrx2, table.add(usize::from(get(ENV_VOLUME))).read());
+                                let table = (&raw const (*crate::c::view::<CArray<u8, 0>, _>(
+                                    &crate::data::m4a_tables::gCgb3Vol,
+                                )))
+                                    .cast::<u8>();
+                                wr(
+                                    unsafe {
+                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                        crate::global::Link::new(nrx2)
+                                    },
+                                    unsafe {
+                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                        table.add(usize::from(get(ENV_VOLUME))).read()
+                                    },
+                                );
                                 if get(N4) & 0x80 != 0 {
-                                    wr(nrx0, 0x80);
-                                    wr(nrx4, get(N4));
+                                    wr(
+                                        unsafe {
+                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                            crate::global::Link::new(nrx0)
+                                        },
+                                        0x80,
+                                    );
+                                    wr(
+                                        unsafe {
+                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                            crate::global::Link::new(nrx4)
+                                        },
+                                        get(N4),
+                                    );
                                     set(N4, get(N4) & 0x7F);
                                 }
                             } else {
                                 let env_mask = 0xF;
                                 wr(
-                                    nrx2,
+                                    unsafe {
+                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                        crate::global::Link::new(nrx2)
+                                    },
                                     ((env & env_mask) + (i32::from(get(ENV_VOLUME)) << 4)) as u8,
                                 );
-                                wr(nrx4, get(N4) | 0x80);
-                                if ch == 1 && nrx0.read_volatile() & 0x08 == 0 {
-                                    wr(nrx4, get(N4) | 0x80);
+                                wr(
+                                    unsafe {
+                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                        crate::global::Link::new(nrx4)
+                                    },
+                                    get(N4) | 0x80,
+                                );
+                                if ch == 1
+                                    && unsafe {
+                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                                        nrx0.read_volatile()
+                                    } & 0x08
+                                        == 0
+                                {
+                                    wr(
+                                        unsafe {
+                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                            crate::global::Link::new(nrx4)
+                                        },
+                                        get(N4) | 0x80,
+                                    );
                                 }
                             }
                         }
@@ -1344,22 +1584,29 @@ pub unsafe fn CgbSound() {
     }
 }
 
-pub unsafe fn m4aMPlayTempoControl(mplayInfo: *mut MusicPlayerInfo, tempo: u16) {
-    if (*mplayInfo).ident == ID_NUMBER {
-        (*mplayInfo).ident += 1;
-        (*mplayInfo).tempoU = tempo;
-        (*mplayInfo).tempoI =
-            (((*mplayInfo).tempoD as i32 * (*mplayInfo).tempoU as i32) >> 8) as u16;
-        (*mplayInfo).ident = ID_NUMBER;
+pub fn m4aMPlayTempoControl(mplayInfo: &crate::global::Global<MusicPlayerInfo>, tempo: u16) {
+    if crate::gl!(mplayInfo.ident) == ID_NUMBER {
+        crate::gl!(mplayInfo.ident += 1);
+        crate::gl!(mplayInfo.tempoU = tempo);
+        crate::gl!(
+            mplayInfo.tempoI = ((crate::gl!(mplayInfo.tempoD) as i32
+                * crate::gl!(mplayInfo.tempoU) as i32)
+                >> 8) as u16
+        );
+        crate::gl!(mplayInfo.ident = ID_NUMBER);
     }
 }
-pub unsafe fn m4aMPlayVolumeControl(mplayInfo: *mut MusicPlayerInfo, trackBits: u16, volume: u16) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayVolumeControl(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    trackBits: u16,
+    volume: u16,
+) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     let mut bit: u32 = 1;
     while i > 0 {
         if trackBits as u32 & bit != 0 && (*track).flags as i32 & MPT_FLG_EXIST != 0 {
@@ -1370,15 +1617,19 @@ pub unsafe fn m4aMPlayVolumeControl(mplayInfo: *mut MusicPlayerInfo, trackBits: 
         track = track.at(1);
         bit <<= 1;
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn m4aMPlayPitchControl(mplayInfo: *mut MusicPlayerInfo, trackBits: u16, pitch: i16) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayPitchControl(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    trackBits: u16,
+    pitch: i16,
+) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     let mut bit: u32 = 1;
     while i > 0 {
         if trackBits as u32 & bit != 0 && (*track).flags as i32 & MPT_FLG_EXIST != 0 {
@@ -1390,15 +1641,19 @@ pub unsafe fn m4aMPlayPitchControl(mplayInfo: *mut MusicPlayerInfo, trackBits: u
         track = track.at(1);
         bit <<= 1;
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn m4aMPlayPanpotControl(mplayInfo: *mut MusicPlayerInfo, trackBits: u16, pan: i8) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayPanpotControl(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    trackBits: u16,
+    pan: i8,
+) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     let mut bit: u32 = 1;
     while i > 0 {
         if trackBits as u32 & bit != 0 && (*track).flags as i32 & MPT_FLG_EXIST != 0 {
@@ -1409,66 +1664,79 @@ pub unsafe fn m4aMPlayPanpotControl(mplayInfo: *mut MusicPlayerInfo, trackBits: 
         track = track.at(1);
         bit <<= 1;
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn ClearModM(track: *mut MusicPlayerTrack) {
-    (*track).lfoSpeedC = 0;
-    (*track).modM = 0;
-    if (*track).modT == 0 {
-        (*track).flags |= MPT_FLG_PITCHG;
+pub fn ClearModM(track: &crate::global::Global<MusicPlayerTrack>) {
+    crate::gl!(track.lfoSpeedC = 0);
+    crate::gl!(track.modM = 0);
+    if crate::gl!(track.modT) == 0 {
+        crate::gl!(track.flags |= MPT_FLG_PITCHG);
     } else {
-        (*track).flags |= MPT_FLG_VOLCHG;
+        crate::gl!(track.flags |= MPT_FLG_VOLCHG);
     }
 }
-pub unsafe fn m4aMPlayModDepthSet(mplayInfo: *mut MusicPlayerInfo, trackBits: u16, modDepth: u8) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayModDepthSet(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    trackBits: u16,
+    modDepth: u8,
+) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     let mut bit: u32 = 1;
     while i > 0 {
         if trackBits as u32 & bit != 0 && (*track).flags as i32 & MPT_FLG_EXIST != 0 {
             (*track).r#mod = modDepth;
             if (*track).r#mod == 0 {
-                ClearModM(track);
+                ClearModM(track.r());
             }
         }
         i -= 1;
         track = track.at(1);
         bit <<= 1;
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn m4aMPlayLFOSpeedSet(mplayInfo: *mut MusicPlayerInfo, trackBits: u16, lfoSpeed: u8) {
-    if (*mplayInfo).ident != ID_NUMBER {
+pub fn m4aMPlayLFOSpeedSet(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    trackBits: u16,
+    lfoSpeed: u8,
+) {
+    if crate::gl!(mplayInfo.ident) != ID_NUMBER {
         return;
     }
-    (*mplayInfo).ident += 1;
-    let mut i: i32 = (*mplayInfo).trackCount as i32;
-    let mut track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
+    crate::gl!(mplayInfo.ident += 1);
+    let mut i: i32 = crate::gl!(mplayInfo.trackCount) as i32;
+    let mut track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
     let mut bit: u32 = 1;
     while i > 0 {
         if trackBits as u32 & bit != 0 && (*track).flags as i32 & MPT_FLG_EXIST != 0 {
             (*track).lfoSpeed = lfoSpeed;
             if (*track).lfoSpeed == 0 {
-                ClearModM(track);
+                ClearModM(track.r());
             }
         }
         i -= 1;
         track = track.at(1);
         bit <<= 1;
     }
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
 }
-pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    let op: u32 = *(*track).cmdPtr as u32;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
-    let addr: *mut u8 = (*mplayInfo).memAccArea.at(*(*track).cmdPtr);
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
-    let data: u8 = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_memacc(
+    mplayInfo: crate::global::Ref<MusicPlayerInfo>,
+    track: crate::global::Ref<MusicPlayerTrack>,
+) {
+    let op: u32 = *crate::gl!(track.cmdPtr) as u32;
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
+    let mut addr: crate::global::Loan<'_, u8> = crate::gl!(mplayInfo.memAccArea)
+        .at(*crate::gl!(track.cmdPtr))
+        .cast();
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
+    let data: u8 = *crate::gl!(track.cmdPtr);
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
     'cond_false: {
         'cond_true: {
             match op {
@@ -1485,15 +1753,15 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 3 => {
-                    *addr = *(*mplayInfo).memAccArea.at(data);
+                    *addr = *crate::gl!(mplayInfo.memAccArea).at(data);
                     return;
                 }
                 4 => {
-                    *addr += *(*mplayInfo).memAccArea.at(data);
+                    *addr += *crate::gl!(mplayInfo.memAccArea).at(data);
                     return;
                 }
                 5 => {
-                    *addr -= *(*mplayInfo).memAccArea.at(data);
+                    *addr -= *crate::gl!(mplayInfo.memAccArea).at(data);
                     return;
                 }
                 6 => {
@@ -1545,7 +1813,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 12 => {
-                    if *addr == *(*mplayInfo).memAccArea.at(data) {
+                    if *addr == *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1553,7 +1821,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 13 => {
-                    if *addr != *(*mplayInfo).memAccArea.at(data) {
+                    if *addr != *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1561,7 +1829,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 14 => {
-                    if *addr > *(*mplayInfo).memAccArea.at(data) {
+                    if *addr > *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1569,7 +1837,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 15 => {
-                    if *addr >= *(*mplayInfo).memAccArea.at(data) {
+                    if *addr >= *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1577,7 +1845,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 16 => {
-                    if *addr <= *(*mplayInfo).memAccArea.at(data) {
+                    if *addr <= *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1585,7 +1853,7 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                     return;
                 }
                 17 => {
-                    if *addr < *(*mplayInfo).memAccArea.at(data) {
+                    if *addr < *crate::gl!(mplayInfo.memAccArea).at(data) {
                         break 'cond_true;
                     } else {
                         break 'cond_false;
@@ -1597,154 +1865,216 @@ pub unsafe fn ply_memacc(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlaye
                 }
             }
         }
-        core::mem::transmute::<_, unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>(
-            (*gMPlayJumpTable.as_ptr())[1].unwrap_unchecked(),
-        )(mplayInfo, track);
+        (unsafe {
+            /* SAFETY: a pointer of the same size, stored as a number. */
+            core::mem::transmute::<
+                _,
+                fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+            >(crate::gl!(gMPlayJumpTable[1]).unwrap_or_else(|| crate::c::missing()))
+        })(mplayInfo, track);
         return;
     }
-    (*track).cmdPtr = (*track).cmdPtr.at(4);
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(4));
 }
-pub unsafe fn ply_xcmd(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    let n: u32 = *(*track).cmdPtr as u32;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
-    (*(&raw const crate::data::m4a_tables::gXcmdTable)
-        .cast::<CArray<Option<unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>, 0>>())[n]
-        .unwrap_unchecked()(mplayInfo, track);
+pub fn ply_xcmd(
+    mplayInfo: crate::global::Ref<MusicPlayerInfo>,
+    track: crate::global::Ref<MusicPlayerTrack>,
+) {
+    let n: u32 = *crate::gl!(track.cmdPtr) as u32;
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
+    (*crate::global::Rom::of(&crate::data::m4a_tables::gXcmdTable).cast::<CArray<
+        Option<fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>)>,
+        0,
+    >>())[n]
+        .unwrap_or_else(|| crate::c::missing())(mplayInfo, track);
 }
-pub unsafe fn ply_xxx(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    core::mem::transmute::<_, unsafe fn(*mut MusicPlayerInfo, *mut MusicPlayerTrack)>(
-        (*gMPlayJumpTable.as_ptr())[0].unwrap_unchecked(),
-    )(mplayInfo, track);
+pub fn ply_xxx(
+    mplayInfo: crate::global::Ref<MusicPlayerInfo>,
+    track: crate::global::Ref<MusicPlayerTrack>,
+) {
+    (unsafe {
+        /* SAFETY: a pointer of the same size, stored as a number. */
+        core::mem::transmute::<
+            _,
+            fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
+        >(crate::gl!(gMPlayJumpTable[0]).unwrap_or_else(|| crate::c::missing()))
+    })(mplayInfo, track);
 }
-pub unsafe fn ply_xwave(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
+pub fn ply_xwave(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
     let mut wav: u32 = 0;
     {
-        let mut byte: u32 = *(*track).cmdPtr as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr) as u32;
         byte <<= 0;
         wav &= 0xffffff00;
         wav |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(1) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(1) as u32;
         byte <<= 8;
         wav &= 0xffff00ff;
         wav |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(2) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(2) as u32;
         byte <<= 16;
         wav &= 0xff00ffff;
         wav |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(3) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(3) as u32;
         byte <<= 24;
         wav &= 0xffffff;
         wav |= byte;
     }
-    (*track).tone.wav = wav as usize as *mut WaveData;
-    (*track).cmdPtr = (*track).cmdPtr.at(4);
+    crate::gl!(
+        track.tone.wav = unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(wav as usize as *mut WaveData)
+        }
+    );
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(4));
 }
-pub unsafe fn ply_xtype(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.r#type = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xtype(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.r#type = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xatta(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.attack = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xatta(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.attack = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xdeca(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.decay = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xdeca(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.decay = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xsust(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.sustain = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xsust(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.sustain = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xrele(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.release = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xrele(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.release = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xiecv(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).pseudoEchoVolume = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xiecv(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.pseudoEchoVolume = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xiecl(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).pseudoEchoLength = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xiecl(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.pseudoEchoLength = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xleng(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.length = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xleng(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.length = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xswee(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
-    (*track).tone.pan_sweep = *(*track).cmdPtr;
-    (*track).cmdPtr = (*track).cmdPtr.at(1);
+pub fn ply_xswee(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
+    crate::gl!(track.tone.pan_sweep = *crate::gl!(track.cmdPtr));
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(1));
 }
-pub unsafe fn ply_xwait(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
+pub fn ply_xwait(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
     let mut len: u32 = 0;
     {
-        let mut byte: u32 = *(*track).cmdPtr as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr) as u32;
         byte <<= 0;
         len &= 0xffffff00;
         len |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(1) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(1) as u32;
         byte <<= 8;
         len &= 0xffff00ff;
         len |= byte;
     }
-    if (*track).timer < len as u16 {
-        (*track).timer += 1;
-        (*track).cmdPtr = (*track).cmdPtr.at(-2);
-        (*track).wait = 1;
+    if crate::gl!(track.timer) < len as u16 {
+        crate::gl!(track.timer += 1);
+        crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(-2));
+        crate::gl!(track.wait = 1);
     } else {
-        (*track).timer = 0;
-        (*track).cmdPtr = (*track).cmdPtr.at(2);
+        crate::gl!(track.timer = 0);
+        crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(2));
     }
 }
-pub unsafe fn ply_xcmd_0D(mplayInfo: *mut MusicPlayerInfo, track: *mut MusicPlayerTrack) {
+pub fn ply_xcmd_0D(
+    mplayInfo: &crate::global::Global<MusicPlayerInfo>,
+    track: &crate::global::Global<MusicPlayerTrack>,
+) {
     let mut unk: u32 = 0;
     {
-        let mut byte: u32 = *(*track).cmdPtr as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr) as u32;
         byte <<= 0;
         unk &= 0xffffff00;
         unk |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(1) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(1) as u32;
         byte <<= 8;
         unk &= 0xffff00ff;
         unk |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(2) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(2) as u32;
         byte <<= 16;
         unk &= 0xff00ffff;
         unk |= byte;
     }
     {
-        let mut byte: u32 = *(*track).cmdPtr.at(3) as u32;
+        let mut byte: u32 = *crate::gl!(track.cmdPtr).at(3) as u32;
         byte <<= 24;
         unk &= 0xffffff;
         unk |= byte;
     }
-    (*track).unk_3C = unk;
-    (*track).cmdPtr = (*track).cmdPtr.at(4);
+    crate::gl!(track.unk_3C = unk);
+    crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(4));
 }
-pub unsafe fn DummyFunc() {}
-pub unsafe fn SetPokemonCryTone(tone: *mut ToneData) -> *mut MusicPlayerInfo {
+pub fn DummyFunc() {}
+pub fn SetPokemonCryTone(
+    tone: crate::global::Ref<ToneData>,
+) -> crate::global::Link<MusicPlayerInfo> {
     let mut maxClock: u32 = 0;
     let mut maxClockIndex: i32 = 0;
     let mut i: i32 = 0;
     'start_song: {
         for i in 0..MAX_POKEMON_CRIES {
-            let track: *mut MusicPlayerTrack = {
+            let track: crate::global::Loan<'_, MusicPlayerTrack> = {
                 let gl_i1 = i * 2;
-                crate::gl!(&raw gPokemonCryTracks[gl_i1])
+                crate::global::Loan::to(crate::gl!(&gPokemonCryTracks[gl_i1])).cast()
             };
-            if (*track).flags == 0 && ((*track).chan.is_null() || (*(*track).chan).track != track) {
+            if (*track).flags == 0
+                && ((*track).chan.is_null()
+                    || crate::gl!(((*track).chan.r()).track).ptr() != track.ptr())
+            {
                 break 'start_song;
             }
             if maxClock < crate::gl!(gPokemonCryMusicPlayers[i].clock) {
@@ -1754,21 +2084,28 @@ pub unsafe fn SetPokemonCryTone(tone: *mut ToneData) -> *mut MusicPlayerInfo {
         }
         i = maxClockIndex;
     }
-    let mplayInfo: *mut MusicPlayerInfo = crate::gl!(&raw gPokemonCryMusicPlayers[i]);
-    (*mplayInfo).ident += 1;
+    let mplayInfo: &crate::global::Global<MusicPlayerInfo> =
+        crate::gl!(&gPokemonCryMusicPlayers[i]);
+    crate::gl!(mplayInfo.ident += 1);
     crate::gl!(gPokemonCrySongs[i] = crate::gl!(gPokemonCrySong));
-    crate::gl!(gPokemonCrySongs[i].tone = tone);
-    crate::gl!(gPokemonCrySongs[i].part[0] = crate::gl!(&raw gPokemonCrySongs[i].part0));
-    crate::gl!(gPokemonCrySongs[i].part[1] = crate::gl!(&raw gPokemonCrySongs[i].part1));
+    crate::gl!(gPokemonCrySongs[i].tone = crate::global::Loan::to(tone));
+    crate::gl!(
+        gPokemonCrySongs[i].part[0] =
+            crate::global::Loan::to(crate::gl!(&gPokemonCrySongs[i].part0))
+    );
+    crate::gl!(
+        gPokemonCrySongs[i].part[1] =
+            crate::global::Loan::to(crate::gl!(&gPokemonCrySongs[i].part1))
+    );
     crate::gl!(
         gPokemonCrySongs[i].gotoTarget = crate::gl!(&raw gPokemonCrySongs[i].cont) as usize as u32
     );
-    (*mplayInfo).ident = ID_NUMBER;
+    crate::gl!(mplayInfo.ident = ID_NUMBER);
     MPlayStart(
         mplayInfo,
-        crate::gl!(&raw gPokemonCrySongs[i]) as *mut SongHeader,
+        crate::global::Loan::to(crate::gl!(&gPokemonCrySongs[i])).cast(),
     );
-    mplayInfo
+    crate::global::Loan::to(mplayInfo)
 }
 pub fn SetPokemonCryVolume(val: u8) {
     crate::gl!(gPokemonCrySong.volumeValue = val & 0x7F);
@@ -1792,9 +2129,9 @@ pub fn SetPokemonCryRelease(val: u8) {
 pub fn SetPokemonCryProgress(val: u32) {
     crate::gl!(gPokemonCrySong.unkCmd0DParam = val);
 }
-pub unsafe fn IsPokemonCryPlaying(mplayInfo: *mut MusicPlayerInfo) -> u32 {
-    let track: *mut MusicPlayerTrack = (*mplayInfo).tracks;
-    if !(*track).chan.is_null() && (*(*track).chan).track == track {
+pub fn IsPokemonCryPlaying(mplayInfo: &crate::global::Global<MusicPlayerInfo>) -> u32 {
+    let track: crate::global::Loan<'_, MusicPlayerTrack> = crate::gl!(mplayInfo.tracks).cast();
+    if !(*track).chan.is_null() && crate::gl!(((*track).chan.r()).track).ptr() == track.ptr() {
         return TRUE as u32;
     } else {
         return FALSE as u32;
@@ -1815,14 +2152,14 @@ pub fn SetPokemonCryChorus(val: i8) {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetPokemonCryStereo(val: u32) {
-    let soundInfo: *mut SoundInfo = *(0x3007FF0_usize as *mut *mut SoundInfo);
+pub fn SetPokemonCryStereo(val: u32) {
+    let soundInfo: &crate::global::Global<SoundInfo> = crate::m4a_engine::sound_info().seen();
     if val != 0 {
-        volatile_write(67108994_usize as *mut u16, 8462);
-        (*soundInfo).mode &= 254;
+        crate::global::Link::<u16>::io(67108994_).write_volatile(8462);
+        crate::gl!(soundInfo.mode &= 254);
     } else {
-        volatile_write(67108994_usize as *mut u16, 13058);
-        (*soundInfo).mode |= 1;
+        crate::global::Link::<u16>::io(67108994_).write_volatile(13058);
+        crate::gl!(soundInfo.mode |= 1);
     }
 }
 pub fn SetPokemonCryPriority(val: u8) {

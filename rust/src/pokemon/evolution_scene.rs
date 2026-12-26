@@ -16,6 +16,7 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetHBlankCallback, SetVBlankCallback};
 use crate::battle_bg::{InitBattleBgsVideo, LoadBattleTextboxAndBackground};
@@ -37,6 +38,8 @@ use crate::battle_script_commands::{
 };
 use crate::bg::CopyToBgTilemapBuffer;
 use crate::bg::{CopyBgTilemapBufferToVram, FillBgTilemapBufferRect, SetBgAttribute, ShowBg};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -76,6 +79,8 @@ use crate::sound::{
     IsCryFinished, IsFanfareTaskInactive, IsSEPlaying, PlayBGM, PlayCry_Normal, PlayFanfare,
     PlayNewMapMusic, PlaySE, StopMapMusic,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -98,49 +103,37 @@ use crate::window::FreeAllWindowBuffers;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `DecompressPicFromTable_2` with this module's view of its types.
 #[inline]
-fn DecompressPicFromTable_2(a0: *mut CompressedSpriteSheet, a1: *mut c_void, a2: i32) {
-    unsafe {
-        crate::decompress::DecompressPicFromTable_2(a0 as _, a1 as _, a2);
-    }
+fn DecompressPicFromTable_2(
+    a0: &crate::global::Global<CompressedSpriteSheet>,
+    a1: crate::global::Loan<'_, u8>,
+    a2: i32,
+) {
+    crate::decompress::DecompressPicFromTable_2(crate::global::View::of_cell(a0).cast(), a1, a2);
 }
 /// `FindTaskIdByFunc` with this module's view of its types.
 #[inline]
-unsafe fn FindTaskIdByFunc(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FindTaskIdByFunc(core::mem::transmute(a0)) }
+fn FindTaskIdByFunc(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FindTaskIdByFunc(a0.unwrap_or_else(|| crate::c::missing()))
 }
 /// `Free` with this module's view of its types.
 #[inline]
-unsafe fn Free(a0: *mut c_void) {
-    unsafe {
-        crate::malloc::Free(a0 as _);
+fn Free(a0: crate::global::Loan<'_, u8>) {
+    {
+        crate::malloc::Free(a0.ptr());
     }
 }
 /// `FuncIsActiveTask` with this module's view of its types.
 #[inline]
-unsafe fn FuncIsActiveTask(a0: Option<unsafe fn(u8)>) -> u8 {
-    unsafe { crate::task::FuncIsActiveTask(core::mem::transmute(a0)) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
+fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
+    crate::task::FuncIsActiveTask(a0.unwrap_or_else(|| crate::c::missing()))
 }
 // The C's names for task and sprite data slots.
 const tState: usize = 0;
@@ -168,6 +161,9 @@ pub struct EvoInfo {
     pub delayTimer: u8,
     pub savedPalette: CArray<u16, 48>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for EvoInfo {}
 
 unsafe impl Sync for EvoInfo {}
 
@@ -273,55 +269,45 @@ static sText_ShedinjaJapaneseName: Table<CArray<u8, 5>> =
     Table((&raw const crate::data::evolution_scene::sText_ShedinjaJapaneseName).cast());
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sEvoStructPtr: crate::global::Global<*mut EvoInfo> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sEvoStructPtr: crate::global::Slot<EvoInfo> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sBgAnimPal: crate::global::Global<*mut u16> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sBgAnimPal: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gCB2_AfterEvolution: crate::global::Global<Option<unsafe fn()>> =
+pub static gCB2_AfterEvolution: crate::global::Global<Option<fn()>> =
     crate::global::Global::new(None);
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
-unsafe fn AllocZeroed(a0: u32) -> *mut c_void {
-    unsafe { crate::malloc::AllocZeroed(a0) as *mut c_void }
+fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
+    crate::global::Link::heap(true, a0)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `GetBgTilemapBuffer` with this module's view of its types.
 #[inline]
-unsafe fn GetBgTilemapBuffer(a0: u8) -> *mut c_void {
-    unsafe { crate::bg::GetBgTilemapBuffer(a0) as *mut c_void }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn GetBgTilemapBuffer(a0: u8) -> crate::global::Link<u8> {
+    crate::bg::GetBgTilemapBuffer(a0).cast()
 }
 
-pub(crate) unsafe fn CB2_BeginEvolutionScene() {
+pub(crate) fn CB2_BeginEvolutionScene() {
     UpdatePaletteFade();
     RunTasks();
 }
-pub(crate) unsafe fn Task_BeginEvolutionScene(taskId: u8) {
-    let mut mon: *mut Pokemon = null_mut();
+pub(crate) fn Task_BeginEvolutionScene(taskId: u8) {
+    let mut mon: &crate::global::Global<Pokemon> = crate::global::nothing();
     match task_get(taskId, tState) {
         0 => {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
             task_set(taskId, tState, task_get(taskId, tState) + 1);
         }
-        1 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        1 if crate::gl!(gPaletteFade.active()) == 0 => {
             mon = {
                 let gl_i0 = task_get(taskId, tPartyId);
-                crate::gl!(&raw gPlayerParty[gl_i0])
+                crate::gl!(&gPlayerParty[gl_i0])
             };
             let postEvoSpecies: u16 = task_get(taskId, tPostEvoSpecies) as u16;
             let canStopEvo: u8 = task_get(taskId, tCanStop) as u8;
@@ -332,8 +318,8 @@ pub(crate) unsafe fn Task_BeginEvolutionScene(taskId: u8) {
         _ => {}
     }
 }
-pub unsafe fn BeginEvolutionScene(
-    mon: *mut Pokemon,
+pub fn BeginEvolutionScene(
+    mon: &crate::global::Global<Pokemon>,
     postEvoSpecies: u16,
     canStopEvo: u8,
     partyId: u8,
@@ -345,7 +331,12 @@ pub unsafe fn BeginEvolutionScene(
     task_set(taskId, tPartyId, partyId as i16);
     SetMainCallback2(Some(CB2_BeginEvolutionScene));
 }
-pub unsafe fn EvolutionScene(mon: *mut Pokemon, postEvoSpecies: u16, canStopEvo: u8, partyId: u8) {
+pub fn EvolutionScene(
+    mon: &crate::global::Global<Pokemon>,
+    postEvoSpecies: u16,
+    canStopEvo: u8,
+    partyId: u8,
+) {
     let mut name: CArray<u8, 20> = zeroed();
     let mut id: u8 = 0;
     SetHBlankCallback(None);
@@ -353,10 +344,10 @@ pub unsafe fn EvolutionScene(mon: *mut Pokemon, postEvoSpecies: u16, canStopEvo:
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                VRAM as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 0x5006000,
             );
         }
@@ -385,74 +376,95 @@ pub unsafe fn EvolutionScene(mon: *mut Pokemon, postEvoSpecies: u16, canStopEvo:
     ResetTasks();
     FreeAllSpritePalettes();
     gReservedSpritePaletteCount.set(4);
-    crate::gl!(sEvoStructPtr = AllocZeroed(100) as *mut EvoInfo);
+    sEvoStructPtr.alloc_zeroed(100);
     AllocateMonSpritesGfx();
-    GetMonData3(mon, MON_DATA_NICKNAME, name.as_mut_ptr());
-    StringCopy_Nickname(gStringVar1.as_mut_ptr(), name.as_mut_ptr());
+    GetMonData3(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::items(&mut name),
+    );
+    StringCopy_Nickname(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::global::Loan::items(&mut name).rom(),
+    );
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [postEvoSpecies]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[postEvoSpecies],
+        ),
     );
     let currSpecies: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
     let trainerId: u32 = GetMonData2(mon, MON_DATA_OT_ID);
     let personality: u32 = GetMonData2(mon, MON_DATA_PERSONALITY);
     DecompressPicFromTable_2(
-        (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())[currSpecies])
-            .cast_mut(),
-        (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[1],
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            ))[currSpecies],
+        )
+        .link()
+        .r(),
+        crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[1]),
         currSpecies as i32,
     );
-    let mut pokePal: *mut CompressedSpritePalette =
-        GetMonSpritePalStructFromOtIdPersonality(currSpecies, trainerId, personality);
-    LoadCompressedPalette((*pokePal).data, 272, 32);
+    let mut pokePal: &crate::global::Global<CompressedSpritePalette> =
+        (GetMonSpritePalStructFromOtIdPersonality(currSpecies, trainerId, personality)).r();
+    LoadCompressedPalette(crate::gl!(pokePal.data), 272, 32);
     SetMultiuseSpriteTemplateToPokemon(currSpecies, B_POSITION_OPPONENT_LEFT);
+    crate::gl!(gMultiuseSpriteTemplate.affineAnims = crate::sprite::DUMMY_AFFINE_ANIMS);
     crate::gl!(
-        gMultiuseSpriteTemplate.affineAnims =
-            (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-                .cast::<CArray<*mut AffineAnimCmd, 0>>())
-            .as_ptr()
-            .cast_mut()
+        (sEvoStructPtr.r()).preEvoSpriteId = {
+            id = CreateSprite(
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+                120,
+                64,
+                30,
+            );
+            id
+        }
     );
-    (*crate::gl!(sEvoStructPtr)).preEvoSpriteId = {
-        id = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), 120, 64, 30);
-        id
-    };
     crate::gl!(gSprites[id].callback = Some(SpriteCallbackDummy_2));
-    (*gSprites.as_ptr())[id].oam.set_paletteNum(1);
-    (*gSprites.as_ptr())[id].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[id].oam.set_paletteNum(1));
+    crate::gl!(gSprites[id].set_invisible(TRUE as u16));
     DecompressPicFromTable_2(
-        (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())[postEvoSpecies])
-            .cast_mut(),
-        (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[3],
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            ))[postEvoSpecies],
+        )
+        .link()
+        .r(),
+        crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[3]),
         postEvoSpecies as i32,
     );
-    pokePal = GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality);
-    LoadCompressedPalette((*pokePal).data, 288, 32);
+    pokePal =
+        (GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality)).r();
+    LoadCompressedPalette(crate::gl!(pokePal.data), 288, 32);
     SetMultiuseSpriteTemplateToPokemon(postEvoSpecies, B_POSITION_OPPONENT_RIGHT);
+    crate::gl!(gMultiuseSpriteTemplate.affineAnims = crate::sprite::DUMMY_AFFINE_ANIMS);
     crate::gl!(
-        gMultiuseSpriteTemplate.affineAnims =
-            (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-                .cast::<CArray<*mut AffineAnimCmd, 0>>())
-            .as_ptr()
-            .cast_mut()
+        (sEvoStructPtr.r()).postEvoSpriteId = {
+            id = CreateSprite(
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+                120,
+                64,
+                30,
+            );
+            id
+        }
     );
-    (*crate::gl!(sEvoStructPtr)).postEvoSpriteId = {
-        id = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), 120, 64, 30);
-        id
-    };
     crate::gl!(gSprites[id].callback = Some(SpriteCallbackDummy_2));
-    (*gSprites.as_ptr())[id].oam.set_paletteNum(2);
-    (*gSprites.as_ptr())[id].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[id].oam.set_paletteNum(2));
+    crate::gl!(gSprites[id].set_invisible(TRUE as u16));
     LoadEvoSparkleSpriteAndPal();
-    (*crate::gl!(sEvoStructPtr)).evoTaskId = {
-        id = CreateTask(Some(Task_EvolutionScene), 0);
-        id
-    };
+    crate::gl!(
+        (sEvoStructPtr.r()).evoTaskId = {
+            id = CreateTask(Some(Task_EvolutionScene), 0);
+            id
+        }
+    );
     task_set(id, tState, 0);
     task_set(id, tPreEvoSpecies, currSpecies as i16);
     task_set(id, tPostEvoSpecies, postEvoSpecies as i16);
@@ -460,9 +472,9 @@ pub unsafe fn EvolutionScene(mon: *mut Pokemon, postEvoSpecies: u16, canStopEvo:
     task_set(id, tLearnsFirstMove, TRUE as i16);
     task_set(id, tEvoWasStopped, FALSE as i16);
     task_set(id, tPartyId, partyId as i16);
-    memcpy(
-        &raw mut (*crate::gl!(sEvoStructPtr)).savedPalette as *mut u8,
-        crate::gl!(&raw gPlttBufferUnfaded[32]) as *mut u8,
+    crate::c::copy(
+        crate::global::Loan::to(crate::gl!(&(sEvoStructPtr.r()).savedPalette)).cast::<u8>(),
+        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[32])).cast::<u8>(),
         96,
     );
     SetGpuReg(REG_OFFSET_DISPCNT, 8000);
@@ -471,14 +483,14 @@ pub unsafe fn EvolutionScene(mon: *mut Pokemon, postEvoSpecies: u16, canStopEvo:
     m4aMPlayAllStop();
     SetMainCallback2(Some(CB2_EvolutionSceneUpdate));
 }
-pub(crate) unsafe fn CB2_EvolutionSceneLoadGraphics() {
+pub(crate) fn CB2_EvolutionSceneLoadGraphics() {
     let mut id: u8 = 0;
-    let mon: *mut Pokemon = {
-        let gl_i1 = task_get((*crate::gl!(sEvoStructPtr)).evoTaskId, tPartyId);
-        crate::gl!(&raw gPlayerParty[gl_i1])
+    let mon: &crate::global::Global<Pokemon> = {
+        let gl_i1 = task_get(crate::gl!((sEvoStructPtr.r()).evoTaskId), tPartyId);
+        crate::gl!(&gPlayerParty[gl_i1])
     };
     let postEvoSpecies: u16 =
-        task_get((*crate::gl!(sEvoStructPtr)).evoTaskId, tPostEvoSpecies) as u16;
+        task_get(crate::gl!((sEvoStructPtr.r()).evoTaskId), tPostEvoSpecies) as u16;
     let trainerId: u32 = GetMonData2(mon, MON_DATA_OT_ID);
     let personality: u32 = GetMonData2(mon, MON_DATA_PERSONALITY);
     SetHBlankCallback(None);
@@ -486,10 +498,10 @@ pub(crate) unsafe fn CB2_EvolutionSceneLoadGraphics() {
     {
         {
             let mut tmp: u32 = 0;
-            volatile_write(&raw mut tmp, 0);
+            crate::store!(tmp, 0);
             CpuSet(
-                &raw mut tmp as *mut c_void,
-                VRAM as usize as *mut c_void,
+                crate::global::Loan::of(&mut tmp).cast(),
+                crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                 0x5006000,
             );
         }
@@ -517,29 +529,34 @@ pub(crate) unsafe fn CB2_EvolutionSceneLoadGraphics() {
     FreeAllSpritePalettes();
     gReservedSpritePaletteCount.set(4);
     DecompressPicFromTable_2(
-        (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())[postEvoSpecies])
-            .cast_mut(),
-        (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[3],
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            ))[postEvoSpecies],
+        )
+        .link()
+        .r(),
+        crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[3]),
         postEvoSpecies as i32,
     );
-    let pokePal: *mut CompressedSpritePalette =
-        GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality);
-    LoadCompressedPalette((*pokePal).data, 288, 32);
+    let pokePal: &crate::global::Global<CompressedSpritePalette> =
+        (GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality)).r();
+    LoadCompressedPalette(crate::gl!(pokePal.data), 288, 32);
     SetMultiuseSpriteTemplateToPokemon(postEvoSpecies, B_POSITION_OPPONENT_RIGHT);
+    crate::gl!(gMultiuseSpriteTemplate.affineAnims = crate::sprite::DUMMY_AFFINE_ANIMS);
     crate::gl!(
-        gMultiuseSpriteTemplate.affineAnims =
-            (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-                .cast::<CArray<*mut AffineAnimCmd, 0>>())
-            .as_ptr()
-            .cast_mut()
+        (sEvoStructPtr.r()).postEvoSpriteId = {
+            id = CreateSprite(
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+                120,
+                64,
+                30,
+            );
+            id
+        }
     );
-    (*crate::gl!(sEvoStructPtr)).postEvoSpriteId = {
-        id = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), 120, 64, 30);
-        id
-    };
     crate::gl!(gSprites[id].callback = Some(SpriteCallbackDummy_2));
-    (*gSprites.as_ptr())[id].oam.set_paletteNum(2);
+    crate::gl!(gSprites[id].oam.set_paletteNum(2));
     SetGpuReg(REG_OFFSET_DISPCNT, 8000);
     SetHBlankCallback(Some(EvoDummyFunc));
     SetVBlankCallback(Some(VBlankCB_EvolutionScene));
@@ -550,13 +567,13 @@ pub(crate) unsafe fn CB2_EvolutionSceneLoadGraphics() {
     ShowBg(2);
     ShowBg(3);
 }
-pub(crate) unsafe fn CB2_TradeEvolutionSceneLoadGraphics() {
-    let mon: *mut Pokemon = {
-        let gl_i2 = task_get((*crate::gl!(sEvoStructPtr)).evoTaskId, tPartyId);
-        crate::gl!(&raw gPlayerParty[gl_i2])
+pub(crate) fn CB2_TradeEvolutionSceneLoadGraphics() {
+    let mon: &crate::global::Global<Pokemon> = {
+        let gl_i2 = task_get(crate::gl!((sEvoStructPtr.r()).evoTaskId), tPartyId);
+        crate::gl!(&gPlayerParty[gl_i2])
     };
     let postEvoSpecies: u16 =
-        task_get((*crate::gl!(sEvoStructPtr)).evoTaskId, tPostEvoSpecies) as u16;
+        task_get(crate::gl!((sEvoStructPtr.r()).evoTaskId), tPostEvoSpecies) as u16;
     match crate::gl!(gMain.state) {
         0 => {
             SetGpuReg(0x0, 0);
@@ -594,36 +611,39 @@ pub(crate) unsafe fn CB2_TradeEvolutionSceneLoadGraphics() {
             let trainerId: u32 = GetMonData2(mon, MON_DATA_OT_ID);
             let personality: u32 = GetMonData2(mon, MON_DATA_PERSONALITY);
             DecompressPicFromTable_2(
-                (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-                    .cast::<CArray<CompressedSpriteSheet, 0>>())[postEvoSpecies])
-                    .cast_mut(),
-                (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[3],
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                        &crate::data::data_tables::gMonFrontPicTable,
+                    ))[postEvoSpecies],
+                )
+                .link()
+                .r(),
+                crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[3]),
                 postEvoSpecies as i32,
             );
-            let pokePal: *mut CompressedSpritePalette =
-                GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality);
-            LoadCompressedPalette((*pokePal).data, 288, 32);
+            let pokePal: &crate::global::Global<CompressedSpritePalette> =
+                (GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality))
+                    .r();
+            LoadCompressedPalette(crate::gl!(pokePal.data), 288, 32);
             crate::gl!(gMain.state += 1);
         }
         5 => {
             let mut id: u8 = 0;
             SetMultiuseSpriteTemplateToPokemon(postEvoSpecies, B_POSITION_OPPONENT_LEFT);
+            crate::gl!(gMultiuseSpriteTemplate.affineAnims = crate::sprite::DUMMY_AFFINE_ANIMS);
             crate::gl!(
-                gMultiuseSpriteTemplate.affineAnims =
-                    (*(&raw const crate::sprite::gDummySpriteAffineAnimTable).cast::<CArray<
-                        *mut AffineAnimCmd,
-                        0,
-                    >>(
-                    ))
-                    .as_ptr()
-                    .cast_mut()
+                (sEvoStructPtr.r()).postEvoSpriteId = {
+                    id = CreateSprite(
+                        crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+                        120,
+                        64,
+                        30,
+                    );
+                    id
+                }
             );
-            (*crate::gl!(sEvoStructPtr)).postEvoSpriteId = {
-                id = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), 120, 64, 30);
-                id
-            };
             crate::gl!(gSprites[id].callback = Some(SpriteCallbackDummy_2));
-            (*gSprites.as_ptr())[id].oam.set_paletteNum(2);
+            crate::gl!(gSprites[id].oam.set_paletteNum(2));
             crate::gl!(gMain.state += 1);
             LinkTradeDrawWindow();
         }
@@ -646,59 +666,74 @@ pub(crate) unsafe fn CB2_TradeEvolutionSceneLoadGraphics() {
         _ => {}
     }
 }
-pub unsafe fn TradeEvolutionScene(
-    mon: *mut Pokemon,
+pub fn TradeEvolutionScene(
+    mon: &crate::global::Global<Pokemon>,
     postEvoSpecies: u16,
     preEvoSpriteId: u8,
     partyId: u8,
 ) {
     let mut name: CArray<u8, 20> = zeroed();
     let mut id: u8 = 0;
-    GetMonData3(mon, MON_DATA_NICKNAME, name.as_mut_ptr());
-    StringCopy_Nickname(gStringVar1.as_mut_ptr(), name.as_mut_ptr());
+    GetMonData3(
+        mon,
+        MON_DATA_NICKNAME,
+        crate::global::Loan::items(&mut name),
+    );
+    StringCopy_Nickname(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        crate::global::Loan::items(&mut name).rom(),
+    );
     StringCopy(
-        (*gStringVar2.as_ptr()).as_mut_ptr(),
-        (*(&raw const crate::data::data_tables::gSpeciesNames).cast::<CArray<CArray<u8, 11>, 0>>())
-            [postEvoSpecies]
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Loan::to(crate::gl!(&gStringVar2[0])),
+        crate::global::Rom::first(
+            &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                &crate::data::data_tables::gSpeciesNames,
+            ))[postEvoSpecies],
+        ),
     );
     gAffineAnimsDisabled.set(TRUE);
     let currSpecies: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
     let personality: u32 = GetMonData2(mon, MON_DATA_PERSONALITY);
     let trainerId: u32 = GetMonData2(mon, MON_DATA_OT_ID);
-    crate::gl!(sEvoStructPtr = AllocZeroed(100) as *mut EvoInfo);
-    (*crate::gl!(sEvoStructPtr)).preEvoSpriteId = preEvoSpriteId;
+    sEvoStructPtr.alloc_zeroed(100);
+    crate::gl!((sEvoStructPtr.r()).preEvoSpriteId = preEvoSpriteId);
     DecompressPicFromTable_2(
-        (&raw const (*(&raw const crate::data::data_tables::gMonFrontPicTable)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())[postEvoSpecies])
-            .cast_mut(),
-        (*crate::gl!(gMonSpritesGfxPtr)).sprites.ptr[1],
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::data_tables::gMonFrontPicTable,
+            ))[postEvoSpecies],
+        )
+        .link()
+        .r(),
+        crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[1]),
         postEvoSpecies as i32,
     );
-    let pokePal: *mut CompressedSpritePalette =
-        GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality);
-    LoadCompressedPalette((*pokePal).data, 288, 32);
+    let pokePal: &crate::global::Global<CompressedSpritePalette> =
+        (GetMonSpritePalStructFromOtIdPersonality(postEvoSpecies, trainerId, personality)).r();
+    LoadCompressedPalette(crate::gl!(pokePal.data), 288, 32);
     SetMultiuseSpriteTemplateToPokemon(postEvoSpecies, B_POSITION_OPPONENT_LEFT);
+    crate::gl!(gMultiuseSpriteTemplate.affineAnims = crate::sprite::DUMMY_AFFINE_ANIMS);
     crate::gl!(
-        gMultiuseSpriteTemplate.affineAnims =
-            (*(&raw const crate::sprite::gDummySpriteAffineAnimTable)
-                .cast::<CArray<*mut AffineAnimCmd, 0>>())
-            .as_ptr()
-            .cast_mut()
+        (sEvoStructPtr.r()).postEvoSpriteId = {
+            id = CreateSprite(
+                crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
+                120,
+                64,
+                30,
+            );
+            id
+        }
     );
-    (*crate::gl!(sEvoStructPtr)).postEvoSpriteId = {
-        id = CreateSprite(crate::gl!(&raw gMultiuseSpriteTemplate), 120, 64, 30);
-        id
-    };
     crate::gl!(gSprites[id].callback = Some(SpriteCallbackDummy_2));
-    (*gSprites.as_ptr())[id].oam.set_paletteNum(2);
-    (*gSprites.as_ptr())[id].set_invisible(TRUE as u16);
+    crate::gl!(gSprites[id].oam.set_paletteNum(2));
+    crate::gl!(gSprites[id].set_invisible(TRUE as u16));
     LoadEvoSparkleSpriteAndPal();
-    (*crate::gl!(sEvoStructPtr)).evoTaskId = {
-        id = CreateTask(Some(Task_TradeEvolutionScene), 0);
-        id
-    };
+    crate::gl!(
+        (sEvoStructPtr.r()).evoTaskId = {
+            id = CreateTask(Some(Task_TradeEvolutionScene), 0);
+            id
+        }
+    );
     task_set(id, tState, 0);
     task_set(id, tPreEvoSpecies, currSpecies as i16);
     task_set(id, tPostEvoSpecies, postEvoSpecies as i16);
@@ -713,106 +748,119 @@ pub unsafe fn TradeEvolutionScene(
     gBattle_BG2_Y.set(0);
     gBattle_BG3_X.set(256);
     gBattle_BG3_Y.set(0);
-    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-        .cast::<TextFlags>()
-        .cast_mut())
-    .set_useAlternateDownArrow(TRUE);
+    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
+        .set_useAlternateDownArrow(TRUE);
     SetVBlankCallback(Some(VBlankCB_TradeEvolutionScene));
     SetMainCallback2(Some(CB2_TradeEvolutionSceneUpdate));
 }
-pub(crate) unsafe fn CB2_EvolutionSceneUpdate() {
+pub(crate) fn CB2_EvolutionSceneUpdate() {
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
 }
-pub(crate) unsafe fn CB2_TradeEvolutionSceneUpdate() {
+pub(crate) fn CB2_TradeEvolutionSceneUpdate() {
     AnimateSprites();
     BuildOamBuffer();
     RunTextPrinters();
     UpdatePaletteFade();
     RunTasks();
 }
-unsafe fn CreateShedinja(preEvoSpecies: u16, mon: *mut Pokemon) {
+fn CreateShedinja(preEvoSpecies: u16, mon: crate::global::Loan<'_, Pokemon>) {
     let mut data: u32 = 0;
-    if (*(&raw const crate::data::pokemon::gEvolutionTable)
-        .cast::<CArray<CArray<Evolution, 5>, 0>>()
-        .cast_mut())[preEvoSpecies][0]
+    if (*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+        &crate::data::pokemon::gEvolutionTable,
+    ))[preEvoSpecies][0]
         .method
         == EVO_LEVEL_NINJASK
         && gPlayerPartyCount.get() < PARTY_SIZE as u8
     {
-        let shedinja: *mut Pokemon = {
+        let shedinja: &crate::global::Global<Pokemon> = {
             let gl_i3 = gPlayerPartyCount.get();
-            crate::gl!(&raw gPlayerParty[gl_i3])
+            crate::gl!(&gPlayerParty[gl_i3])
         };
         CopyMon(
-            ({
-                let gl_i4 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i4])
-            }) as *mut c_void,
-            mon as *mut c_void,
+            {
+                crate::global::Loan::to({
+                    let gl_i4 = gPlayerPartyCount.get();
+                    crate::gl!(&gPlayerParty[gl_i4])
+                })
+                .cast()
+            },
+            mon.cast(),
             100,
         );
         SetMonData(
             {
                 let gl_i5 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i5])
+                crate::gl!(&gPlayerParty[gl_i5])
             },
             MON_DATA_SPECIES,
-            &raw mut (*(&raw const crate::data::pokemon::gEvolutionTable)
-                .cast::<CArray<CArray<Evolution, 5>, 0>>()
-                .cast_mut())[preEvoSpecies][1]
-                .targetSpecies as *mut c_void,
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((&raw const (*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+                            &crate::data::pokemon::gEvolutionTable,
+                        ))[preEvoSpecies][1]
+                            .targetSpecies)
+                            .cast_mut() as *mut c_void)
+                            .cast(),
+                    )
+                }
+            },
         );
         SetMonData(
             {
                 let gl_i6 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i6])
+                crate::gl!(&gPlayerParty[gl_i6])
             },
             MON_DATA_NICKNAME,
-            (*(&raw const crate::data::data_tables::gSpeciesNames)
-                .cast::<CArray<CArray<u8, 11>, 0>>())
-                [(*(&raw const crate::data::pokemon::gEvolutionTable)
-                    .cast::<CArray<CArray<Evolution, 5>, 0>>()
-                    .cast_mut())[preEvoSpecies][1]
-                    .targetSpecies]
-                .as_ptr()
-                .cast_mut() as *mut c_void,
+            {
+                crate::global::Link::first(
+                    &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
+                        &crate::data::data_tables::gSpeciesNames,
+                    ))[(*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+                        &crate::data::pokemon::gEvolutionTable,
+                    ))[preEvoSpecies][1]
+                        .targetSpecies],
+                )
+                .cast()
+            },
         );
         SetMonData(
             {
                 let gl_i7 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i7])
+                crate::gl!(&gPlayerParty[gl_i7])
             },
             MON_DATA_HELD_ITEM,
-            &raw mut data as *mut c_void,
+            crate::global::Loan::of(&mut data).cast(),
         );
         SetMonData(
             {
                 let gl_i8 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i8])
+                crate::gl!(&gPlayerParty[gl_i8])
             },
             MON_DATA_MARKINGS,
-            &raw mut data as *mut c_void,
+            crate::global::Loan::of(&mut data).cast(),
         );
         SetMonData(
             {
                 let gl_i9 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i9])
+                crate::gl!(&gPlayerParty[gl_i9])
             },
             MON_DATA_ENCRYPT_SEPARATOR,
-            &raw mut data as *mut c_void,
+            crate::global::Loan::of(&mut data).cast(),
         );
         for i in MON_DATA_COOL_RIBBON..55 {
             SetMonData(
                 {
                     let gl_i10 = gPlayerPartyCount.get();
-                    crate::gl!(&raw gPlayerParty[gl_i10])
+                    crate::gl!(&gPlayerParty[gl_i10])
                 },
                 i,
-                &raw mut data as *mut c_void,
+                crate::global::Loan::of(&mut data).cast(),
             );
         }
         let mut i: i32 = MON_DATA_CHAMPION_RIBBON;
@@ -820,74 +868,76 @@ unsafe fn CreateShedinja(preEvoSpecies: u16, mon: *mut Pokemon) {
             SetMonData(
                 {
                     let gl_i11 = gPlayerPartyCount.get();
-                    crate::gl!(&raw gPlayerParty[gl_i11])
+                    crate::gl!(&gPlayerParty[gl_i11])
                 },
                 i,
-                &raw mut data as *mut c_void,
+                crate::global::Loan::of(&mut data).cast(),
             );
             i += 1;
         }
         SetMonData(
             {
                 let gl_i12 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i12])
+                crate::gl!(&gPlayerParty[gl_i12])
             },
             MON_DATA_STATUS,
-            &raw mut data as *mut c_void,
+            crate::global::Loan::of(&mut data).cast(),
         );
         data = MAIL_NONE;
         SetMonData(
             {
                 let gl_i13 = gPlayerPartyCount.get();
-                crate::gl!(&raw gPlayerParty[gl_i13])
+                crate::gl!(&gPlayerParty[gl_i13])
             },
             MON_DATA_MAIL,
-            &raw mut data as *mut c_void,
+            crate::global::Loan::of(&mut data).cast(),
         );
         CalculateMonStats({
             let gl_i14 = gPlayerPartyCount.get();
-            crate::gl!(&raw gPlayerParty[gl_i14])
+            crate::gl!(&gPlayerParty[gl_i14])
         });
         CalculatePlayerPartyCount();
         GetSetPokedexFlag(
             SpeciesToNationalPokedexNum(
-                (*(&raw const crate::data::pokemon::gEvolutionTable)
-                    .cast::<CArray<CArray<Evolution, 5>, 0>>()
-                    .cast_mut())[preEvoSpecies][1]
+                (*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+                    &crate::data::pokemon::gEvolutionTable,
+                ))[preEvoSpecies][1]
                     .targetSpecies,
             ),
             FLAG_SET_SEEN,
         );
         GetSetPokedexFlag(
             SpeciesToNationalPokedexNum(
-                (*(&raw const crate::data::pokemon::gEvolutionTable)
-                    .cast::<CArray<CArray<Evolution, 5>, 0>>()
-                    .cast_mut())[preEvoSpecies][1]
+                (*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+                    &crate::data::pokemon::gEvolutionTable,
+                ))[preEvoSpecies][1]
                     .targetSpecies,
             ),
             FLAG_SET_CAUGHT,
         );
         if GetMonData2(shedinja, MON_DATA_SPECIES) == SPECIES_SHEDINJA as u32
             && GetMonData2(shedinja, MON_DATA_LANGUAGE) == LANGUAGE_JAPANESE as u32
-            && GetMonData2(mon, MON_DATA_SPECIES) == SPECIES_NINJASK
+            && GetMonData2(mon.r(), MON_DATA_SPECIES) == SPECIES_NINJASK
         {
             SetMonData(
                 shedinja,
                 MON_DATA_NICKNAME,
-                sText_ShedinjaJapaneseName.as_ptr().cast_mut() as *mut c_void,
+                crate::global::Rom::of(&*sText_ShedinjaJapaneseName)
+                    .link()
+                    .cast(),
             );
         }
     }
 }
-pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
+pub(crate) fn Task_EvolutionScene(taskId: u8) {
     let mut var: u32 = 0;
-    let mon: *mut Pokemon = {
+    let mon: &crate::global::Global<Pokemon> = {
         let gl_i15 = task_get(taskId, tPartyId);
-        crate::gl!(&raw gPlayerParty[gl_i15])
+        crate::gl!(&gPlayerParty[gl_i15])
     };
     if crate::gl!(gMain.heldKeys) == B_BUTTON as u16
         && task_get(taskId, tState) == EVOSTATE_WAIT_CYCLE_MON_SPRITE
-        && (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive != 0
+        && crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) != 0
         && task_get(taskId, tBits) as i32 & TASK_BIT_CAN_STOP != 0
     {
         task_set(taskId, tState, EVOSTATE_CANCEL);
@@ -899,8 +949,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
         match task_get(taskId, tState) {
             EVOSTATE_FADE_IN => {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, 0);
-                (*gSprites.as_ptr())[(*crate::gl!(sEvoStructPtr)).preEvoSpriteId]
-                    .set_invisible(FALSE as u16);
+                crate::gl!(
+                    gSprites[crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)]
+                        .set_invisible(FALSE as u16)
+                );
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
                 ShowBg(0);
                 ShowBg(1);
@@ -908,29 +960,31 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 ShowBg(3);
             }
             EVOSTATE_INTRO_MSG => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::battle_message::gText_PkmnIsEvolving)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::table(
+                            &crate::data::battle_message::gText_PkmnIsEvolving,
+                        ),
                     );
-                    BattlePutTextOnWindow(gStringVar4.as_mut_ptr(), B_WIN_MSG);
+                    BattlePutTextOnWindow(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        B_WIN_MSG,
+                    );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             EVOSTATE_INTRO_MON_ANIM => {
                 if IsTextPrinterActive(0) == 0 {
                     EvoScene_DoMonAnimAndCry(
-                        (*crate::gl!(sEvoStructPtr)).preEvoSpriteId,
+                        crate::gl!((sEvoStructPtr.r()).preEvoSpriteId),
                         task_get(taskId, tPreEvoSpecies) as u16,
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             EVOSTATE_INTRO_SOUND => {
-                if EvoScene_IsMonAnimFinished((*crate::gl!(sEvoStructPtr)).preEvoSpriteId) != 0 {
+                if EvoScene_IsMonAnimFinished(crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)) != 0 {
                     PlaySE(MUS_EVOLUTION_INTRO);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
@@ -943,25 +997,25 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
             }
             EVOSTATE_START_BG_AND_SPARKLE_SPIRAL => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     StartBgAnimation(FALSE);
                     crate::gl!(gBattleCommunication[2] = EvolutionSparkles_SpiralUpward(17));
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             EVOSTATE_SPARKLE_ARC => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
-                    (*crate::gl!(sEvoStructPtr)).delayTimer = 1;
+                    crate::gl!((sEvoStructPtr.r()).delayTimer = 1);
                     crate::gl!(gBattleCommunication[2] = EvolutionSparkles_ArcDown());
                 }
             }
             EVOSTATE_CYCLE_MON_SPRITE => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     crate::gl!(
                         gBattleCommunication[2] = CycleEvolutionMonSprite(
-                            (*crate::gl!(sEvoStructPtr)).preEvoSpriteId,
-                            (*crate::gl!(sEvoStructPtr)).postEvoSpriteId,
+                            crate::gl!((sEvoStructPtr.r()).preEvoSpriteId),
+                            crate::gl!((sEvoStructPtr.r()).postEvoSpriteId),
                         )
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -969,12 +1023,12 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
             }
             EVOSTATE_WAIT_CYCLE_MON_SPRITE => {
                 if ({
-                    (*crate::gl!(sEvoStructPtr)).delayTimer -= 1;
-                    (*crate::gl!(sEvoStructPtr)).delayTimer
+                    crate::gl!((sEvoStructPtr.r()).delayTimer -= 1);
+                    crate::gl!((sEvoStructPtr.r()).delayTimer)
                 }) == 0
                 {
-                    (*crate::gl!(sEvoStructPtr)).delayTimer = 3;
-                    if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                    crate::gl!((sEvoStructPtr.r()).delayTimer = 3);
+                    if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                         task_set(taskId, tState, task_get(taskId, tState) + 1);
                     }
                 }
@@ -984,7 +1038,7 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
             EVOSTATE_SPARKLE_SPRAY => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     crate::gl!(
                         gBattleCommunication[2] =
                             EvolutionSparkles_SprayAndFlash(
@@ -995,7 +1049,7 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
             }
             EVOSTATE_EVO_SOUND => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     PlaySE(SE_EXP);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
@@ -1003,9 +1057,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
             EVOSTATE_RESTORE_SCREEN => {
                 if IsSEPlaying() != 0 {
                     m4aMPlayAllStop();
-                    memcpy(
-                        crate::gl!(&raw gPlttBufferUnfaded[32]) as *mut u8,
-                        (*crate::gl!(sEvoStructPtr)).savedPalette.as_mut_ptr() as *mut u8,
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[32])).cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(&(sEvoStructPtr.r()).savedPalette[0]))
+                            .cast::<u8>(),
                         96,
                     );
                     RestoreBgAfterAnim();
@@ -1014,9 +1069,9 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
             }
             EVOSTATE_EVO_MON_ANIM => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     EvoScene_DoMonAnimAndCry(
-                        (*crate::gl!(sEvoStructPtr)).postEvoSpriteId,
+                        crate::gl!((sEvoStructPtr.r()).postEvoSpriteId),
                         task_get(taskId, tPostEvoSpecies) as u16,
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -1025,19 +1080,21 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
             EVOSTATE_SET_MON_EVOLVED => {
                 if IsCryFinished() != 0 {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::battle_message::gText_CongratsPkmnEvolved)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::table(
+                            &crate::data::battle_message::gText_CongratsPkmnEvolved,
+                        ),
                     );
-                    BattlePutTextOnWindow(gStringVar4.as_mut_ptr(), B_WIN_MSG);
+                    BattlePutTextOnWindow(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        B_WIN_MSG,
+                    );
                     PlayBGM(MUS_EVOLVED);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                     SetMonData(
                         mon,
                         MON_DATA_SPECIES,
-                        task_data_ptr(taskId, tPostEvoSpecies) as *mut c_void,
+                        (task_data_ptr(taskId, tPostEvoSpecies)).cast(),
                     );
                     CalculateMonStats(mon);
                     EvolutionRenameMon(
@@ -1073,10 +1130,14 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                         );
                         task_set(taskId, tLearnsFirstMove, FALSE as i16);
                         task_set(taskId, tLearnMoveState, MVSTATE_INTRO_MSG_1);
-                        GetMonData3(mon, MON_DATA_NICKNAME, nickname.as_mut_ptr());
+                        GetMonData3(
+                            mon,
+                            MON_DATA_NICKNAME,
+                            crate::global::Loan::items(&mut nickname),
+                        );
                         StringCopy_Nickname(
-                            (*gBattleTextBuff1.as_ptr()).as_mut_ptr(),
-                            nickname.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0])),
+                            crate::global::Loan::items(&mut nickname).rom(),
                         );
                         if var == MON_HAS_MAX_MOVES as u32 {
                             task_set(taskId, tState, EVOSTATE_REPLACE_MOVE);
@@ -1092,58 +1153,62 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
             }
             EVOSTATE_END => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     if task_get(taskId, tBits) as i32 & TASK_BIT_LEARN_MOVE == 0 {
                         StopMapMusic();
                         Overworld_PlaySpecialMapMusic();
                     }
                     if task_get(taskId, tEvoWasStopped) == 0 {
-                        CreateShedinja(task_get(taskId, tPreEvoSpecies) as u16, mon);
+                        CreateShedinja(
+                            task_get(taskId, tPreEvoSpecies) as u16,
+                            crate::global::Loan::to(mon),
+                        );
                     }
                     DestroyTask(taskId);
                     FreeMonSpritesGfx();
-                    Free(crate::gl!(sEvoStructPtr) as *mut c_void);
-                    crate::gl!(sEvoStructPtr = null_mut());
+                    Free(sEvoStructPtr.link().cast());
+                    sEvoStructPtr.clear();
                     FreeAllWindowBuffers();
                     SetMainCallback2(crate::gl!(gCB2_AfterEvolution));
                 }
             }
             EVOSTATE_CANCEL => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     m4aMPlayAllStop();
                     BeginNormalPaletteFade(0x6001C, 0, 0x10, 0, 32767);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             EVOSTATE_CANCEL_MON_ANIM => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     EvoScene_DoMonAnimAndCry(
-                        (*crate::gl!(sEvoStructPtr)).preEvoSpriteId,
+                        crate::gl!((sEvoStructPtr.r()).preEvoSpriteId),
                         task_get(taskId, tPreEvoSpecies) as u16,
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             EVOSTATE_CANCEL_MSG => {
-                if EvoScene_IsMonAnimFinished((*crate::gl!(sEvoStructPtr)).preEvoSpriteId) != 0 {
+                if EvoScene_IsMonAnimFinished(crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)) != 0 {
                     if task_get(taskId, tEvoWasStopped) != 0 {
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            (*(&raw const crate::data::battle_message::gText_EllipsisQuestionMark)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::global::Rom::table(
+                                &crate::data::battle_message::gText_EllipsisQuestionMark,
+                            ),
                         );
                     } else {
                         StringExpandPlaceholders(
-                            gStringVar4.as_mut_ptr(),
-                            (*(&raw const crate::data::battle_message::gText_PkmnStoppedEvolving)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                            crate::global::Rom::table(
+                                &crate::data::battle_message::gText_PkmnStoppedEvolving,
+                            ),
                         );
                     }
-                    BattlePutTextOnWindow(gStringVar4.as_mut_ptr(), B_WIN_MSG);
+                    BattlePutTextOnWindow(
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        B_WIN_MSG,
+                    );
                     task_set(taskId, tEvoWasStopped, TRUE as i16);
                     task_set(taskId, tState, EVOSTATE_TRY_LEARN_MOVE);
                 }
@@ -1153,11 +1218,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     BufferMoveToLearnIntoBattleTextBuff2();
                     PlayFanfare(MUS_LEVEL_UP);
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[3],
+                        crate::battle_message::gBattleStringsTable[3],
                     );
                     BattlePutTextOnWindow(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                         B_WIN_MSG,
                     );
                     task_set(taskId, tLearnsFirstMove, 0x40);
@@ -1186,11 +1250,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BufferMoveToLearnIntoBattleTextBuff2();
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[4],
+                            crate::battle_message::gBattleStringsTable[4],
                         );
                         BattlePutTextOnWindow(
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             B_WIN_MSG,
                         );
                         task_set(
@@ -1204,11 +1267,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 if sw3 == MVSTATE_INTRO_MSG_2 {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[5],
+                            crate::battle_message::gBattleStringsTable[5],
                         );
                         BattlePutTextOnWindow(
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             B_WIN_MSG,
                         );
                         task_set(
@@ -1223,11 +1285,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     fall = true;
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[6],
+                            crate::battle_message::gBattleStringsTable[6],
                         );
                         BattlePutTextOnWindow(
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             B_WIN_MSG,
                         );
                         task_set(taskId, tLearnMoveYesState, MVSTATE_SHOW_MOVE_SELECT);
@@ -1243,10 +1304,9 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         HandleBattleWindow(24, 8, 29, 13, 0);
                         BattlePutTextOnWindow(
-                            (*(&raw const crate::data::battle_message::gText_BattleYesNoChoice)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Link::table(
+                                &crate::data::battle_message::gText_BattleYesNoChoice,
+                            ),
                             B_WIN_YESNO,
                         );
                         task_set(
@@ -1300,10 +1360,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     break 'l2;
                 }
                 if sw3 == MVSTATE_SHOW_MOVE_SELECT {
-                    if (*gPaletteFade.as_ptr()).active() == 0 {
+                    if crate::gl!(gPaletteFade.active()) == 0 {
                         FreeAllWindowBuffers();
                         ShowSelectMovePokemonSummaryScreen(
-                            (*gPlayerParty.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gPlayerParty[0])),
                             task_get(taskId, tPartyId) as u8,
                             gPlayerPartyCount.get() - 1,
                             Some(CB2_EvolutionSceneLoadGraphics),
@@ -1318,9 +1378,8 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                     break 'l2;
                 }
                 if sw3 == MVSTATE_HANDLE_MOVE_SELECT {
-                    if (*gPaletteFade.as_ptr()).active() == 0
-                        && crate::gl!(gMain.callback2)
-                            == Some(CB2_EvolutionSceneUpdate as unsafe fn())
+                    if crate::gl!(gPaletteFade.active()) == 0
+                        && crate::gl!(gMain.callback2) == Some(CB2_EvolutionSceneUpdate as fn())
                     {
                         var = GetMoveSlotToReplace() as u32;
                         if var == MAX_MON_MOVES as u32 {
@@ -1329,10 +1388,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                             let r#move: u16 = GetMonData2(mon, var as i32 + MON_DATA_MOVE1) as u16;
                             if IsHMMove2(r#move) != 0 {
                                 BattleStringExpandPlaceholdersToDisplayedString(
-                                    (*(&raw const crate::data::battle_message::gBattleStringsTable).cast::<CArray<*mut u8, 0>>())[307],
+                                    crate::battle_message::gBattleStringsTable[307],
                                 );
                                 BattlePutTextOnWindow(
-                                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                                     B_WIN_MSG,
                                 );
                                 task_set(taskId, tLearnMoveState, MVSTATE_RETRY_AFTER_HM);
@@ -1358,11 +1417,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
                 if sw3 == MVSTATE_FORGET_MSG_1 {
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[207],
+                        crate::battle_message::gBattleStringsTable[207],
                     );
                     BattlePutTextOnWindow(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                         B_WIN_MSG,
                     );
                     task_set(
@@ -1375,11 +1433,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 if sw3 == MVSTATE_FORGET_MSG_2 {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[7],
+                            crate::battle_message::gBattleStringsTable[7],
                         );
                         BattlePutTextOnWindow(
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             B_WIN_MSG,
                         );
                         task_set(
@@ -1393,11 +1450,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 if sw3 == MVSTATE_LEARNED_MOVE {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[208],
+                            crate::battle_message::gBattleStringsTable[208],
                         );
                         BattlePutTextOnWindow(
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             B_WIN_MSG,
                         );
                         task_set(taskId, tState, EVOSTATE_LEARNED_MOVE);
@@ -1406,11 +1462,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
                 if sw3 == MVSTATE_ASK_CANCEL {
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[8],
+                        crate::battle_message::gBattleStringsTable[8],
                     );
                     BattlePutTextOnWindow(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                         B_WIN_MSG,
                     );
                     task_set(taskId, tLearnMoveYesState, MVSTATE_CANCEL);
@@ -1420,11 +1475,10 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
                 }
                 if sw3 == MVSTATE_CANCEL {
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[9],
+                        crate::battle_message::gBattleStringsTable[9],
                     );
                     BattlePutTextOnWindow(
-                        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                         B_WIN_MSG,
                     );
                     task_set(taskId, tState, EVOSTATE_TRY_LEARN_MOVE);
@@ -1441,23 +1495,20 @@ pub(crate) unsafe fn Task_EvolutionScene(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
+pub(crate) fn Task_TradeEvolutionScene(taskId: u8) {
     let mut var: u32 = 0;
-    let mon: *mut Pokemon = {
+    let mon: &crate::global::Global<Pokemon> = {
         let gl_i16 = task_get(taskId, tPartyId);
-        crate::gl!(&raw gPlayerParty[gl_i16])
+        crate::gl!(&gPlayerParty[gl_i16])
     };
     'l1: {
         match task_get(taskId, tState) {
             T_EVOSTATE_INTRO_MSG => {
                 StringExpandPlaceholders(
-                    gStringVar4.as_mut_ptr(),
-                    (*(&raw const crate::data::battle_message::gText_PkmnIsEvolving)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                    crate::global::Rom::table(&crate::data::battle_message::gText_PkmnIsEvolving),
                 );
-                DrawTextOnTradeWindow(0, gStringVar4.as_mut_ptr(), 1);
+                DrawTextOnTradeWindow(0, crate::global::Loan::to(crate::gl!(&gStringVar4[0])), 1);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
             T_EVOSTATE_INTRO_CRY => {
@@ -1481,11 +1532,13 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
             }
             T_EVOSTATE_START_BG_AND_SPARKLE_SPIRAL => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     StartBgAnimation(TRUE);
-                    var = (*gSprites.as_ptr())[(*crate::gl!(sEvoStructPtr)).preEvoSpriteId]
-                        .oam
-                        .paletteNum() as u32
+                    var = crate::gl!(
+                        gSprites[crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)]
+                            .oam
+                            .paletteNum()
+                    ) as u32
                         + 16;
                     crate::gl!(
                         gBattleCommunication[2] = EvolutionSparkles_SpiralUpward(var as u16)
@@ -1495,18 +1548,18 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
             }
             T_EVOSTATE_SPARKLE_ARC => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
-                    (*crate::gl!(sEvoStructPtr)).delayTimer = 1;
+                    crate::gl!((sEvoStructPtr.r()).delayTimer = 1);
                     crate::gl!(gBattleCommunication[2] = EvolutionSparkles_ArcDown());
                 }
             }
             T_EVOSTATE_CYCLE_MON_SPRITE => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     crate::gl!(
                         gBattleCommunication[2] = CycleEvolutionMonSprite(
-                            (*crate::gl!(sEvoStructPtr)).preEvoSpriteId,
-                            (*crate::gl!(sEvoStructPtr)).postEvoSpriteId,
+                            crate::gl!((sEvoStructPtr.r()).preEvoSpriteId),
+                            crate::gl!((sEvoStructPtr.r()).postEvoSpriteId),
                         )
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -1514,12 +1567,12 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
             }
             T_EVOSTATE_WAIT_CYCLE_MON_SPRITE => {
                 if ({
-                    (*crate::gl!(sEvoStructPtr)).delayTimer -= 1;
-                    (*crate::gl!(sEvoStructPtr)).delayTimer
+                    crate::gl!((sEvoStructPtr.r()).delayTimer -= 1);
+                    crate::gl!((sEvoStructPtr.r()).delayTimer)
                 }) == 0
                 {
-                    (*crate::gl!(sEvoStructPtr)).delayTimer = 3;
-                    if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                    crate::gl!((sEvoStructPtr.r()).delayTimer = 3);
+                    if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                         task_set(taskId, tState, task_get(taskId, tState) + 1);
                     }
                 }
@@ -1529,7 +1582,7 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
             }
             T_EVOSTATE_SPARKLE_SPRAY => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     crate::gl!(
                         gBattleCommunication[2] =
                             EvolutionSparkles_SprayAndFlash_Trade(
@@ -1540,21 +1593,22 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
             }
             T_EVOSTATE_EVO_SOUND => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     PlaySE(SE_EXP);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             T_EVOSTATE_EVO_MON_ANIM => {
                 if IsSEPlaying() != 0 {
-                    Free(crate::gl!(sBgAnimPal) as *mut c_void);
+                    Free(crate::gl!(sBgAnimPal).cast());
                     EvoScene_DoMonAnimAndCry(
-                        (*crate::gl!(sEvoStructPtr)).postEvoSpriteId,
+                        crate::gl!((sEvoStructPtr.r()).postEvoSpriteId),
                         task_get(taskId, tPostEvoSpecies) as u16,
                     );
-                    memcpy(
-                        crate::gl!(&raw gPlttBufferUnfaded[32]) as *mut u8,
-                        (*crate::gl!(sEvoStructPtr)).savedPalette.as_mut_ptr() as *mut u8,
+                    crate::c::copy(
+                        crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[32])).cast::<u8>(),
+                        crate::global::Loan::to(crate::gl!(&(sEvoStructPtr.r()).savedPalette[0]))
+                            .cast::<u8>(),
                         96,
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -1563,19 +1617,22 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
             T_EVOSTATE_SET_MON_EVOLVED => {
                 if IsCryFinished() != 0 {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::battle_message::gText_CongratsPkmnEvolved)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::table(
+                            &crate::data::battle_message::gText_CongratsPkmnEvolved,
+                        ),
                     );
-                    DrawTextOnTradeWindow(0, gStringVar4.as_mut_ptr(), 1);
+                    DrawTextOnTradeWindow(
+                        0,
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        1,
+                    );
                     PlayFanfare(MUS_EVOLVED);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                     SetMonData(
                         mon,
                         MON_DATA_SPECIES,
-                        task_data_ptr(taskId, tPostEvoSpecies) as *mut c_void,
+                        (task_data_ptr(taskId, tPostEvoSpecies)).cast(),
                     );
                     CalculateMonStats(mon);
                     EvolutionRenameMon(
@@ -1607,10 +1664,14 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                         );
                         task_set(taskId, tLearnsFirstMove, FALSE as i16);
                         task_set(taskId, tLearnMoveState, 0);
-                        GetMonData3(mon, MON_DATA_NICKNAME, nickname.as_mut_ptr());
+                        GetMonData3(
+                            mon,
+                            MON_DATA_NICKNAME,
+                            crate::global::Loan::items(&mut nickname),
+                        );
                         StringCopy_Nickname(
-                            (*gBattleTextBuff1.as_ptr()).as_mut_ptr(),
-                            nickname.as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gBattleTextBuff1[0])),
+                            crate::global::Loan::items(&mut nickname).rom(),
                         );
                         if var == MON_HAS_MAX_MOVES as u32 {
                             task_set(taskId, tState, T_EVOSTATE_REPLACE_MOVE);
@@ -1623,10 +1684,9 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                         PlayBGM(MUS_EVOLUTION);
                         DrawTextOnTradeWindow(
                             0,
-                            (*(&raw const crate::data::strings::gText_CommunicationStandby5)
-                                .cast::<CArray<u8, 0>>())
-                            .as_ptr()
-                            .cast_mut(),
+                            crate::global::Link::table(
+                                &crate::data::strings::gText_CommunicationStandby5,
+                            ),
                             1,
                         );
                         task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -1636,24 +1696,25 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
             T_EVOSTATE_END => {
                 if IsTextPrinterActive(0) == 0 {
                     DestroyTask(taskId);
-                    Free(crate::gl!(sEvoStructPtr) as *mut c_void);
-                    crate::gl!(sEvoStructPtr = null_mut());
-                    (*(crate::gl!(&raw @at crate::text::gTextFlags;).cast_const())
-                        .cast::<TextFlags>()
-                        .cast_mut())
+                    Free(sEvoStructPtr.link().cast());
+                    sEvoStructPtr.clear();
+                    (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;))
+                        .cast::<TextFlags>())
                     .set_useAlternateDownArrow(FALSE);
                     SetMainCallback2(crate::gl!(gCB2_AfterEvolution));
                 }
             }
             T_EVOSTATE_CANCEL => {
-                if (*gTasks.as_ptr())[crate::gl!(gBattleCommunication[2])].isActive == 0 {
+                if crate::gl!(gTasks[crate::gl!(gBattleCommunication[2])].isActive) == 0 {
                     m4aMPlayAllStop();
                     BeginNormalPaletteFade(
                         shl_i32(
                             1,
-                            (*gSprites.as_ptr())[(*crate::gl!(sEvoStructPtr)).preEvoSpriteId]
-                                .oam
-                                .paletteNum() as u32
+                            crate::gl!(
+                                gSprites[crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)]
+                                    .oam
+                                    .paletteNum()
+                            ) as u32
                                 + 16,
                         ) as u32
                             | 0x4001C,
@@ -1666,24 +1727,27 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
             }
             T_EVOSTATE_CANCEL_MON_ANIM => {
-                if (*gPaletteFade.as_ptr()).active() == 0 {
+                if crate::gl!(gPaletteFade.active()) == 0 {
                     EvoScene_DoMonAnimAndCry(
-                        (*crate::gl!(sEvoStructPtr)).preEvoSpriteId,
+                        crate::gl!((sEvoStructPtr.r()).preEvoSpriteId),
                         task_get(taskId, tPreEvoSpecies) as u16,
                     );
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
             }
             T_EVOSTATE_CANCEL_MSG => {
-                if EvoScene_IsMonAnimFinished((*crate::gl!(sEvoStructPtr)).preEvoSpriteId) != 0 {
+                if EvoScene_IsMonAnimFinished(crate::gl!((sEvoStructPtr.r()).preEvoSpriteId)) != 0 {
                     StringExpandPlaceholders(
-                        gStringVar4.as_mut_ptr(),
-                        (*(&raw const crate::data::battle_message::gText_EllipsisQuestionMark)
-                            .cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        crate::global::Rom::table(
+                            &crate::data::battle_message::gText_EllipsisQuestionMark,
+                        ),
                     );
-                    DrawTextOnTradeWindow(0, gStringVar4.as_mut_ptr(), 1);
+                    DrawTextOnTradeWindow(
+                        0,
+                        crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
+                        1,
+                    );
                     task_set(taskId, tEvoWasStopped, TRUE as i16);
                     task_set(taskId, tState, T_EVOSTATE_TRY_LEARN_MOVE);
                 }
@@ -1693,10 +1757,13 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     BufferMoveToLearnIntoBattleTextBuff2();
                     PlayFanfare(MUS_LEVEL_UP);
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[3],
+                        crate::battle_message::gBattleStringsTable[3],
                     );
-                    DrawTextOnTradeWindow(0, (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), 1);
+                    DrawTextOnTradeWindow(
+                        0,
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                        1,
+                    );
                     task_set(taskId, tLearnsFirstMove, 0x40);
                     task_set(taskId, tState, task_get(taskId, tState) + 1);
                 }
@@ -1723,12 +1790,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BufferMoveToLearnIntoBattleTextBuff2();
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[4],
+                            crate::battle_message::gBattleStringsTable[4],
                         );
                         DrawTextOnTradeWindow(
                             0,
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             1,
                         );
                         task_set(
@@ -1742,12 +1808,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 if sw3 == T_MVSTATE_INTRO_MSG_2 {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[5],
+                            crate::battle_message::gBattleStringsTable[5],
                         );
                         DrawTextOnTradeWindow(
                             0,
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             1,
                         );
                         task_set(
@@ -1762,12 +1827,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     fall = true;
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[6],
+                            crate::battle_message::gBattleStringsTable[6],
                         );
                         DrawTextOnTradeWindow(
                             0,
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             1,
                         );
                         task_set(taskId, tLearnMoveYesState, T_MVSTATE_SHOW_MOVE_SELECT);
@@ -1783,7 +1847,13 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         LoadUserWindowBorderGfx(0, 0xA8, 224);
                         CreateYesNoMenu(
-                            (&raw const (*(&raw const crate::data::trade::gTradeEvolutionSceneYesNoWindowTemplate).cast::<WindowTemplate>())).cast_mut(),
+                            crate::global::Rom::of(
+                                &(*crate::c::view::<WindowTemplate, _>(
+                                    &crate::data::trade::gTradeEvolutionSceneYesNoWindowTemplate,
+                                )),
+                            )
+                            .link()
+                            .r(),
                             0xA8,
                             0xE,
                             0,
@@ -1803,12 +1873,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                         0 => {
                             crate::gl!(gBattleCommunication[1] = 0);
                             BattleStringExpandPlaceholdersToDisplayedString(
-                                (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                    .cast::<CArray<*mut u8, 0>>())[292],
+                                crate::battle_message::gBattleStringsTable[292],
                             );
                             DrawTextOnTradeWindow(
                                 0,
-                                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                                 1,
                             );
                             task_set(
@@ -1823,12 +1892,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                         1 | MENU_B_PRESSED => {
                             crate::gl!(gBattleCommunication[1] = 1);
                             BattleStringExpandPlaceholdersToDisplayedString(
-                                (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                    .cast::<CArray<*mut u8, 0>>())[292],
+                                crate::battle_message::gBattleStringsTable[292],
                             );
                             DrawTextOnTradeWindow(
                                 0,
-                                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                                 1,
                             );
                             task_set(taskId, tLearnMoveState, task_get(taskId, tLearnMoveNoState));
@@ -1838,16 +1906,16 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     break 'l2;
                 }
                 if sw3 == T_MVSTATE_SHOW_MOVE_SELECT {
-                    if (*gPaletteFade.as_ptr()).active() == 0 {
+                    if crate::gl!(gPaletteFade.active()) == 0 {
                         if gWirelessCommType.get() != 0 {
                             DestroyWirelessStatusIndicatorSprite();
                         }
-                        Free(GetBgTilemapBuffer(3));
-                        Free(GetBgTilemapBuffer(1));
-                        Free(GetBgTilemapBuffer(0));
+                        Free(GetBgTilemapBuffer(3).cast());
+                        Free(GetBgTilemapBuffer(1).cast());
+                        Free(GetBgTilemapBuffer(0).cast());
                         FreeAllWindowBuffers();
                         ShowSelectMovePokemonSummaryScreen(
-                            (*gPlayerParty.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gPlayerParty[0])),
                             task_get(taskId, tPartyId) as u8,
                             gPlayerPartyCount.get() - 1,
                             Some(CB2_TradeEvolutionSceneLoadGraphics),
@@ -1862,9 +1930,9 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                     break 'l2;
                 }
                 if sw3 == T_MVSTATE_HANDLE_MOVE_SELECT {
-                    if (*gPaletteFade.as_ptr()).active() == 0
+                    if crate::gl!(gPaletteFade.active()) == 0
                         && crate::gl!(gMain.callback2)
-                            == Some(CB2_TradeEvolutionSceneUpdate as unsafe fn())
+                            == Some(CB2_TradeEvolutionSceneUpdate as fn())
                     {
                         var = GetMoveSlotToReplace() as u32;
                         if var == MAX_MON_MOVES as u32 {
@@ -1873,11 +1941,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                             let r#move: u16 = GetMonData2(mon, var as i32 + MON_DATA_MOVE1) as u16;
                             if IsHMMove2(r#move) != 0 {
                                 BattleStringExpandPlaceholdersToDisplayedString(
-                                    (*(&raw const crate::data::battle_message::gBattleStringsTable).cast::<CArray<*mut u8, 0>>())[307],
+                                    crate::battle_message::gBattleStringsTable[307],
                                 );
                                 DrawTextOnTradeWindow(
                                     0,
-                                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                                     1,
                                 );
                                 task_set(taskId, tLearnMoveState, T_MVSTATE_RETRY_AFTER_HM);
@@ -1892,11 +1960,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                                 RemoveMonPPBonus(mon, var as u8);
                                 SetMonMoveSlot(mon, gMoveToLearn.get(), var as u8);
                                 BattleStringExpandPlaceholdersToDisplayedString(
-                                    (*(&raw const crate::data::battle_message::gBattleStringsTable).cast::<CArray<*mut u8, 0>>())[207],
+                                    crate::battle_message::gBattleStringsTable[207],
                                 );
                                 DrawTextOnTradeWindow(
                                     0,
-                                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                                     1,
                                 );
                                 task_set(
@@ -1912,12 +1980,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 if sw3 == T_MVSTATE_FORGET_MSG {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[7],
+                            crate::battle_message::gBattleStringsTable[7],
                         );
                         DrawTextOnTradeWindow(
                             0,
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             1,
                         );
                         task_set(
@@ -1931,12 +1998,11 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 if sw3 == T_MVSTATE_LEARNED_MOVE {
                     if IsTextPrinterActive(0) == 0 && IsSEPlaying() == 0 {
                         BattleStringExpandPlaceholdersToDisplayedString(
-                            (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                                .cast::<CArray<*mut u8, 0>>())[208],
+                            crate::battle_message::gBattleStringsTable[208],
                         );
                         DrawTextOnTradeWindow(
                             0,
-                            (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                            crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                             1,
                         );
                         task_set(taskId, tState, T_EVOSTATE_LEARNED_MOVE);
@@ -1945,10 +2011,13 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
                 if sw3 == T_MVSTATE_ASK_CANCEL {
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[8],
+                        crate::battle_message::gBattleStringsTable[8],
                     );
-                    DrawTextOnTradeWindow(0, (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), 1);
+                    DrawTextOnTradeWindow(
+                        0,
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                        1,
+                    );
                     task_set(taskId, tLearnMoveYesState, T_MVSTATE_CANCEL);
                     task_set(taskId, tLearnMoveNoState, T_MVSTATE_INTRO_MSG_1);
                     task_set(taskId, tLearnMoveState, T_MVSTATE_PRINT_YES_NO);
@@ -1956,10 +2025,13 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
                 }
                 if sw3 == T_MVSTATE_CANCEL {
                     BattleStringExpandPlaceholdersToDisplayedString(
-                        (*(&raw const crate::data::battle_message::gBattleStringsTable)
-                            .cast::<CArray<*mut u8, 0>>())[9],
+                        crate::battle_message::gBattleStringsTable[9],
                     );
-                    DrawTextOnTradeWindow(0, (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), 1);
+                    DrawTextOnTradeWindow(
+                        0,
+                        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+                        1,
+                    );
                     task_set(taskId, tState, T_EVOSTATE_TRY_LEARN_MOVE);
                     break 'l2;
                 }
@@ -1974,8 +2046,8 @@ pub(crate) unsafe fn Task_TradeEvolutionScene(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn EvoDummyFunc() {}
-pub(crate) unsafe fn VBlankCB_EvolutionScene() {
+pub(crate) fn EvoDummyFunc() {}
+pub(crate) fn VBlankCB_EvolutionScene() {
     SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X.get());
     SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y.get());
     SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X.get());
@@ -1989,7 +2061,7 @@ pub(crate) unsafe fn VBlankCB_EvolutionScene() {
     TransferPlttBuffer();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-pub(crate) unsafe fn VBlankCB_TradeEvolutionScene() {
+pub(crate) fn VBlankCB_TradeEvolutionScene() {
     SetGpuReg(REG_OFFSET_BG0HOFS, gBattle_BG0_X.get());
     SetGpuReg(REG_OFFSET_BG0VOFS, gBattle_BG0_Y.get());
     SetGpuReg(REG_OFFSET_BG1HOFS, gBattle_BG1_X.get());
@@ -2003,8 +2075,9 @@ pub(crate) unsafe fn VBlankCB_TradeEvolutionScene() {
     TransferPlttBuffer();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-pub(crate) unsafe fn Task_UpdateBgPalette(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_UpdateBgPalette(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if *data.at(6) != 0 {
         return;
     }
@@ -2031,7 +2104,7 @@ pub(crate) unsafe fn Task_UpdateBgPalette(taskId: u8) {
             *data.at(1) = sBgAnim_PaletteControl[*data.at(2)][0] as i16;
         } else {
             LoadPalette(
-                (*sBgAnimPal.as_ptr()).at(*data.at(1) as i32 * 16) as *mut c_void,
+                (sBgAnimPal.get().at(*data.at(1) as i32 * 16)).cast(),
                 160,
                 32,
             );
@@ -2043,7 +2116,7 @@ pub(crate) unsafe fn Task_UpdateBgPalette(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-unsafe fn CreateBgAnimTask(isLink: u8) {
+fn CreateBgAnimTask(isLink: u8) {
     let taskId: u8 = CreateTask(Some(Task_AnimateBg), 7);
     if isLink == 0 {
         task_set(taskId, tIsLink, FALSE as i16);
@@ -2051,17 +2124,17 @@ unsafe fn CreateBgAnimTask(isLink: u8) {
         task_set(taskId, tIsLink, TRUE as i16);
     }
 }
-pub(crate) unsafe fn Task_AnimateBg(taskId: u8) {
-    let mut outer_X: *mut u16 = null_mut();
-    let mut outer_Y: *mut u16 = null_mut();
-    let inner_X: *mut u16 = gBattle_BG1_X.as_ptr();
-    let inner_Y: *mut u16 = gBattle_BG1_Y.as_ptr();
+pub(crate) fn Task_AnimateBg(taskId: u8) {
+    let mut outer_X: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut outer_Y: crate::global::Loan<'_, u16> = crate::global::Link::NULL;
+    let mut inner_X: crate::global::Loan<'_, u16> = crate::global::Loan::to(&gBattle_BG1_X);
+    let mut inner_Y: crate::global::Loan<'_, u16> = crate::global::Loan::to(&gBattle_BG1_Y);
     if task_get(taskId, tIsLink) == 0 {
-        outer_X = gBattle_BG2_X.as_ptr();
-        outer_Y = gBattle_BG2_Y.as_ptr();
+        outer_X = crate::global::Loan::to(&gBattle_BG2_X);
+        outer_Y = crate::global::Loan::to(&gBattle_BG2_Y);
     } else {
-        outer_X = gBattle_BG3_X.as_ptr();
-        outer_Y = gBattle_BG3_Y.as_ptr();
+        outer_X = crate::global::Loan::to(&gBattle_BG3_X);
+        outer_Y = crate::global::Loan::to(&gBattle_BG3_Y);
     }
     task_set(taskId, 0, (task_get(taskId, 0) + 5) & 0xFF);
     task_set(taskId, 1, (task_get(taskId, 0) + 0x80) & 0xFF);
@@ -2077,17 +2150,17 @@ pub(crate) unsafe fn Task_AnimateBg(taskId: u8) {
         *outer_Y = 0;
     }
 }
-unsafe fn InitMovingBgPalette(palette: *mut u16) {
+fn InitMovingBgPalette(palette: crate::global::Loan<'_, u16>) {
     for i in 0..50i32 {
         for j in 0..16i32 {
             *palette.at(i * 16 + j) = sBgAnim_Pal[sBgAnim_PalIndexes[i][j]];
         }
     }
 }
-unsafe fn StartBgAnimation(isLink: u8) {
+fn StartBgAnimation(isLink: u8) {
     let mut innerBgId: u8 = 0;
     let mut outerBgId: u8 = 0;
-    crate::gl!(sBgAnimPal = AllocZeroed(0x640) as *mut u16);
+    crate::gl!(sBgAnimPal = crate::global::Link::<u16>::alloc_zeroed(0x640));
     InitMovingBgPalette(crate::gl!(sBgAnimPal));
     if isLink == 0 {
         innerBgId = 1;
@@ -2097,20 +2170,26 @@ unsafe fn StartBgAnimation(isLink: u8) {
         outerBgId = 3;
     }
     LoadPalette(
-        sBgAnim_Intro_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sBgAnim_Intro_Pal).link().cast(),
         160,
         32,
     );
-    DecompressAndLoadBgGfxUsingHeap(1, sBgAnim_Gfx.as_ptr().cast_mut() as *mut c_void, 0, 0, 0);
+    DecompressAndLoadBgGfxUsingHeap(
+        1,
+        crate::global::Rom::of(&*sBgAnim_Gfx).link().cast(),
+        0,
+        0,
+        0,
+    );
     CopyToBgTilemapBuffer(
         innerBgId,
-        sBgAnim_Inner_Tilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sBgAnim_Inner_Tilemap).cast(),
         0,
         0,
     );
     CopyToBgTilemapBuffer(
         outerBgId,
-        sBgAnim_Outer_Tilemap.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sBgAnim_Outer_Tilemap).cast(),
         0,
         0,
     );
@@ -2132,14 +2211,14 @@ unsafe fn StartBgAnimation(isLink: u8) {
     CreateTask(Some(Task_UpdateBgPalette), 5);
     CreateBgAnimTask(isLink);
 }
-unsafe fn PauseBgPaletteAnim() {
+fn PauseBgPaletteAnim() {
     let taskId: u8 = FindTaskIdByFunc(Some(Task_UpdateBgPalette));
     if taskId != TASK_NONE {
         task_set(taskId, tPaused, TRUE as i16);
     }
     FillPalette(0, 160, 32);
 }
-unsafe fn StopBgAnimation() {
+fn StopBgAnimation() {
     let mut taskId: u8 = 0;
     if ({
         taskId = FindTaskIdByFunc(Some(Task_UpdateBgPalette));
@@ -2158,7 +2237,7 @@ unsafe fn StopBgAnimation() {
     FillPalette(0, 160, 32);
     RestoreBgAfterAnim();
 }
-unsafe fn RestoreBgAfterAnim() {
+fn RestoreBgAfterAnim() {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     gBattle_BG1_X.set(0);
     gBattle_BG1_Y.set(0);
@@ -2166,14 +2245,19 @@ unsafe fn RestoreBgAfterAnim() {
     SetBgAttribute(1, BG_ATTR_PRIORITY, GetBattleBgTemplateData(1, 5) as u8);
     SetBgAttribute(2, BG_ATTR_PRIORITY, GetBattleBgTemplateData(2, 5) as u8);
     SetGpuReg(REG_OFFSET_DISPCNT, 6464);
-    Free(crate::gl!(sBgAnimPal) as *mut c_void);
+    Free(crate::gl!(sBgAnimPal).cast());
 }
-unsafe fn EvoScene_DoMonAnimAndCry(monSpriteId: u8, speciesId: u16) {
-    DoMonFrontSpriteAnimation(crate::gl!(&raw gSprites[monSpriteId]), speciesId, 0, 0);
+fn EvoScene_DoMonAnimAndCry(monSpriteId: u8, speciesId: u16) {
+    DoMonFrontSpriteAnimation(
+        crate::global::Loan::to(crate::gl!(&gSprites[monSpriteId])),
+        speciesId,
+        0,
+        0,
+    );
 }
-unsafe fn EvoScene_IsMonAnimFinished(monSpriteId: u8) -> u32 {
+fn EvoScene_IsMonAnimFinished(monSpriteId: u8) -> u32 {
     if crate::gl!(gSprites[monSpriteId].callback)
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+        == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         return TRUE as u32;
     }

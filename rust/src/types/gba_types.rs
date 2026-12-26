@@ -13,6 +13,9 @@ pub struct BgCnt {
     bits_1: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgCnt {}
+
 impl BgCnt {
     #[inline(always)]
     pub fn priority(&self) -> u16 {
@@ -80,6 +83,9 @@ impl BgCnt {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for BgCnt {}
+
 unsafe impl Sync for BgCnt {}
 
 /// `struct PlttData`
@@ -88,6 +94,9 @@ unsafe impl Sync for BgCnt {}
 pub struct PlttData {
     bits_0: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for PlttData {}
 
 impl PlttData {
     #[inline(always)]
@@ -124,6 +133,9 @@ impl PlttData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for PlttData {}
+
 unsafe impl Sync for PlttData {}
 
 /// `struct OamData`
@@ -136,6 +148,9 @@ pub struct OamData {
     bits_4: u16,
     pub affineParam: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for OamData {}
 
 impl OamData {
     #[inline(always)]
@@ -236,6 +251,9 @@ impl OamData {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for OamData {}
+
 unsafe impl Sync for OamData {}
 
 /// `struct BgAffineSrcData`
@@ -251,6 +269,9 @@ pub struct BgAffineSrcData {
     pub alpha: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgAffineSrcData {}
+
 unsafe impl Sync for BgAffineSrcData {}
 
 /// `struct BgAffineDstData`
@@ -265,6 +286,9 @@ pub struct BgAffineDstData {
     pub dy: i32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for BgAffineDstData {}
+
 unsafe impl Sync for BgAffineDstData {}
 
 /// `struct ObjAffineSrcData`
@@ -276,6 +300,9 @@ pub struct ObjAffineSrcData {
     pub rotation: u16,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ObjAffineSrcData {}
+
 unsafe impl Sync for ObjAffineSrcData {}
 
 /// `struct SioMultiCnt`
@@ -286,6 +313,9 @@ pub struct SioMultiCnt {
     bits_1: u8,
     pub data: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for SioMultiCnt {}
 
 impl SioMultiCnt {
     #[inline(always)]
@@ -369,6 +399,9 @@ impl SioMultiCnt {
         self.bits_1 = (self.bits_1 & !(0x1 << 7)) | ((v as u8 & 0x1) << 7);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for SioMultiCnt {}
 
 unsafe impl Sync for SioMultiCnt {}
 

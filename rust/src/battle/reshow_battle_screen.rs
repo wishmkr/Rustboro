@@ -2,18 +2,52 @@
 //! backgrounds, battler and healthbox sprites, then fades back in. One step
 //! per frame, driven by `gBattleScripting.reshowMainState`.
 
+use crate::agb_main::SetHBlankCallback;
+use crate::agb_main::SetVBlankCallback;
+use crate::battle_anim_mons::GetBattlerAtPosition;
+use crate::battle_anim_mons::GetBattlerPosition;
+use crate::battle_anim_mons::GetBattlerSide;
+use crate::battle_anim_mons::GetBattlerSpriteCoord;
+use crate::battle_anim_mons::GetBattlerSpriteDefault_Y;
+use crate::battle_anim_mons::GetBattlerSpriteSubpriority;
+use crate::battle_anim_mons::GetSubstituteSpriteDefault_Y;
+use crate::battle_anim_mons::IsDoubleBattle;
+use crate::battle_bg::BattleInitBgsAndWindows;
+use crate::battle_bg::LoadBattleTextboxAndBackground;
+use crate::battle_controller_player::ActionSelectionCreateCursorAt;
+use crate::battle_gfx_sfx_util::BattleLoadAllHealthBoxesGfx;
+use crate::battle_gfx_sfx_util::BattleLoadSubstituteOrMonSpriteGfx;
+use crate::battle_gfx_sfx_util::ClearSpritesHealthboxAnimData;
+use crate::battle_gfx_sfx_util::DecompressTrainerBackPic;
+use crate::battle_gfx_sfx_util::FillAroundBattleWindows;
+use crate::battle_gfx_sfx_util::LoadAndCreateEnemyShadowSprites;
+use crate::battle_gfx_sfx_util::SetBattlerShadowSpriteCallback;
+use crate::battle_interface::CreateBattlerHealthboxSprites;
+use crate::battle_interface::CreateSafariPlayerHealthboxSprites;
+use crate::battle_interface::DummyBattleInterfaceFunc;
+use crate::battle_interface::InitBattlerHealthboxCoords;
+use crate::battle_interface::SetHealthboxSpriteInvisible;
+use crate::battle_interface::SetHealthboxSpriteVisible;
+use crate::battle_main::BattleMainCB2;
+use crate::battle_main::VBlankCB_Battle;
 use crate::battle_main::{
     gBattle_BG0_X, gBattle_BG0_Y, gBattle_BG1_X, gBattle_BG1_Y, gBattle_BG2_X, gBattle_BG2_Y,
     gBattle_BG3_X, gBattle_BG3_Y, gBattleTypeFlags, gBattlerInMenuId, gBattlersCount,
 };
 use crate::bg::{SetBgAttribute, ShowBg};
 use crate::ffi::{
-    CpuFastSet, GetMonData2, MainCallback, POKEMON_SIZE, SpriteTemplate, set_oam_palette_num,
-    set_sprite_callback, sprite, sprite_data,
+    CpuFastSet, GetMonData2, MainCallback, POKEMON_SIZE, set_oam_palette_num, set_sprite_callback,
+    sprite, sprite_data,
 };
 use crate::gpu_regs::SetGpuReg;
 use crate::link::{gReceivedRemoteLinkPlayers, gWirelessCommType};
+use crate::link_rfu_3::CreateWirelessStatusIndicatorSprite;
+use crate::link_rfu_3::LoadWirelessStatusIndicatorSpriteGfx;
 use crate::load_save::gSaveBlock2Ptr;
+use crate::palette::BeginHardwarePaletteFade;
+use crate::palette::ResetPaletteFade;
+use crate::pokemon::SetMultiuseSpriteTemplateToPokemon;
+use crate::pokemon::SetMultiuseSpriteTemplateToTrainerBack;
 use crate::scanline_effect::ScanlineEffect_Clear;
 use crate::sprite::gReservedSpritePaletteCount;
 use crate::sprite::{
@@ -62,359 +96,170 @@ const SPRITE_ANIMS: usize = 0x08;
 const SPRITE_FLAGS0: usize = 0x3e;
 const SPRITE_INVISIBLE: u8 = 0x04;
 
-/// `SetHBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetHBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetHBlankCallback(a0);
-    }
-}
-/// `SetVBlankCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetVBlankCallback(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetVBlankCallback(a0);
-    }
-}
 /// `SetMainCallback2` with this module's view of its types.
 #[inline]
-unsafe fn SetMainCallback2(a0: MainCallback) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
-/// `ResetPaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn ResetPaletteFade() {
-    unsafe {
-        crate::palette::ResetPaletteFade();
-    }
-}
-/// `BattleInitBgsAndWindows` with this module's view of its types.
-#[inline]
-unsafe fn BattleInitBgsAndWindows() {
-    unsafe {
-        crate::battle_bg::BattleInitBgsAndWindows();
-    }
-}
-/// `LoadBattleTextboxAndBackground` with this module's view of its types.
-#[inline]
-unsafe fn LoadBattleTextboxAndBackground() {
-    unsafe {
-        crate::battle_bg::LoadBattleTextboxAndBackground();
-    }
-}
-/// `ClearSpritesHealthboxAnimData` with this module's view of its types.
-#[inline]
-unsafe fn ClearSpritesHealthboxAnimData() {
-    unsafe {
-        crate::battle_gfx_sfx_util::ClearSpritesHealthboxAnimData();
-    }
-}
-/// `BattleLoadAllHealthBoxesGfx` with this module's view of its types.
-#[inline]
-unsafe fn BattleLoadAllHealthBoxesGfx(a0: u8) -> u8 {
-    unsafe { crate::battle_gfx_sfx_util::BattleLoadAllHealthBoxesGfx(a0) }
-}
-/// `LoadAndCreateEnemyShadowSprites` with this module's view of its types.
-#[inline]
-unsafe fn LoadAndCreateEnemyShadowSprites() {
-    unsafe {
-        crate::battle_gfx_sfx_util::LoadAndCreateEnemyShadowSprites();
-    }
-}
-/// `SetBattlerShadowSpriteCallback` with this module's view of its types.
-#[inline]
-unsafe fn SetBattlerShadowSpriteCallback(a0: u8, a1: u16) {
-    unsafe {
-        crate::battle_gfx_sfx_util::SetBattlerShadowSpriteCallback(a0, a1);
-    }
-}
-/// `ActionSelectionCreateCursorAt` with this module's view of its types.
-#[inline]
-unsafe fn ActionSelectionCreateCursorAt(a0: u8, a1: u8) {
-    unsafe {
-        crate::battle_controller_player::ActionSelectionCreateCursorAt(a0, a1);
-    }
-}
-/// `LoadWirelessStatusIndicatorSpriteGfx` with this module's view of its types.
-#[inline]
-unsafe fn LoadWirelessStatusIndicatorSpriteGfx() {
-    unsafe {
-        crate::link_rfu_3::LoadWirelessStatusIndicatorSpriteGfx();
-    }
-}
-/// `CreateWirelessStatusIndicatorSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateWirelessStatusIndicatorSprite(a0: u8, a1: u8) {
-    unsafe {
-        crate::link_rfu_3::CreateWirelessStatusIndicatorSprite(a0, a1);
-    }
-}
-/// `VBlankCB_Battle` with this module's view of its types.
-#[inline]
-unsafe fn VBlankCB_Battle() {
-    unsafe {
-        crate::battle_main::VBlankCB_Battle();
-    }
-}
-/// `BeginHardwarePaletteFade` with this module's view of its types.
-#[inline]
-unsafe fn BeginHardwarePaletteFade(a0: u8, a1: u8, a2: u8, a3: u8, a4: u8) {
-    unsafe {
-        crate::palette::BeginHardwarePaletteFade(a0, a1, a2, a3, a4);
-    }
-}
-/// `BattleMainCB2` with this module's view of its types.
-#[inline]
-unsafe fn BattleMainCB2() {
-    unsafe {
-        crate::battle_main::BattleMainCB2();
-    }
-}
-/// `FillAroundBattleWindows` with this module's view of its types.
-#[inline]
-unsafe fn FillAroundBattleWindows() {
-    unsafe {
-        crate::battle_gfx_sfx_util::FillAroundBattleWindows();
+fn SetMainCallback2(a0: MainCallback) {
+    {
+        crate::agb_main::SetMainCallback2(Some(a0));
     }
 }
 /// `BattleLoadOpponentMonSpriteGfx` with this module's view of its types.
 #[inline]
-unsafe fn BattleLoadOpponentMonSpriteGfx(a0: *mut u8, a1: u8) {
-    unsafe {
-        crate::battle_gfx_sfx_util::BattleLoadOpponentMonSpriteGfx(a0 as _, a1);
-    }
-}
-/// `BattleLoadSubstituteOrMonSpriteGfx` with this module's view of its types.
-#[inline]
-unsafe fn BattleLoadSubstituteOrMonSpriteGfx(a0: u8, a1: u8) {
-    unsafe {
-        crate::battle_gfx_sfx_util::BattleLoadSubstituteOrMonSpriteGfx(a0, a1);
-    }
-}
-/// `DecompressTrainerBackPic` with this module's view of its types.
-#[inline]
-unsafe fn DecompressTrainerBackPic(a0: u16, a1: u8) {
-    unsafe {
-        crate::battle_gfx_sfx_util::DecompressTrainerBackPic(a0, a1);
+fn BattleLoadOpponentMonSpriteGfx(a0: crate::global::Loan<'_, u8>, a1: u8) {
+    {
+        crate::battle_gfx_sfx_util::BattleLoadOpponentMonSpriteGfx(a0.seen(), a1);
     }
 }
 /// `BattleLoadPlayerMonSpriteGfx` with this module's view of its types.
 #[inline]
-unsafe fn BattleLoadPlayerMonSpriteGfx(a0: *mut u8, a1: u8) {
-    unsafe {
-        crate::battle_gfx_sfx_util::BattleLoadPlayerMonSpriteGfx(a0 as _, a1);
-    }
-}
-/// `GetSubstituteSpriteDefault_Y` with this module's view of its types.
-#[inline]
-unsafe fn GetSubstituteSpriteDefault_Y(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetSubstituteSpriteDefault_Y(a0) }
-}
-/// `GetBattlerSpriteDefault_Y` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerSpriteDefault_Y(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerSpriteDefault_Y(a0) }
-}
-/// `SetMultiuseSpriteTemplateToPokemon` with this module's view of its types.
-#[inline]
-unsafe fn SetMultiuseSpriteTemplateToPokemon(a0: u16, a1: u8) {
-    unsafe {
-        crate::pokemon::SetMultiuseSpriteTemplateToPokemon(a0, a1);
-    }
-}
-/// `SetMultiuseSpriteTemplateToTrainerBack` with this module's view of its types.
-#[inline]
-unsafe fn SetMultiuseSpriteTemplateToTrainerBack(a0: u16, a1: u8) {
-    unsafe {
-        crate::pokemon::SetMultiuseSpriteTemplateToTrainerBack(a0, a1);
-    }
-}
-/// `GetBattlerSpriteCoord` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerSpriteCoord(a0: u8, a1: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerSpriteCoord(a0, a1) }
-}
-/// `GetBattlerSpriteSubpriority` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerSpriteSubpriority(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerSpriteSubpriority(a0) }
-}
-/// `CreateSafariPlayerHealthboxSprites` with this module's view of its types.
-#[inline]
-unsafe fn CreateSafariPlayerHealthboxSprites() -> u8 {
-    unsafe { crate::battle_interface::CreateSafariPlayerHealthboxSprites() }
-}
-/// `CreateBattlerHealthboxSprites` with this module's view of its types.
-#[inline]
-unsafe fn CreateBattlerHealthboxSprites(a0: u8) -> u8 {
-    unsafe { crate::battle_interface::CreateBattlerHealthboxSprites(a0) }
-}
-/// `InitBattlerHealthboxCoords` with this module's view of its types.
-#[inline]
-unsafe fn InitBattlerHealthboxCoords(a0: u8) {
-    unsafe {
-        crate::battle_interface::InitBattlerHealthboxCoords(a0);
-    }
-}
-/// `SetHealthboxSpriteVisible` with this module's view of its types.
-#[inline]
-unsafe fn SetHealthboxSpriteVisible(a0: u8) {
-    unsafe {
-        crate::battle_interface::SetHealthboxSpriteVisible(a0);
-    }
-}
-/// `SetHealthboxSpriteInvisible` with this module's view of its types.
-#[inline]
-unsafe fn SetHealthboxSpriteInvisible(a0: u8) {
-    unsafe {
-        crate::battle_interface::SetHealthboxSpriteInvisible(a0);
+fn BattleLoadPlayerMonSpriteGfx(a0: crate::global::Loan<'_, u8>, a1: u8) {
+    {
+        crate::battle_gfx_sfx_util::BattleLoadPlayerMonSpriteGfx(a0.seen(), a1);
     }
 }
 /// `UpdateHealthboxAttribute` with this module's view of its types.
 #[inline]
-unsafe fn UpdateHealthboxAttribute(a0: u8, a1: *mut u8, a2: u8) {
-    unsafe {
-        crate::battle_interface::UpdateHealthboxAttribute(a0, a1 as _, a2);
+fn UpdateHealthboxAttribute(a0: u8, a1: crate::global::Link<u8>, a2: u8) {
+    {
+        crate::battle_interface::UpdateHealthboxAttribute(a0, a1.seen(), a2);
     }
-}
-/// `DummyBattleInterfaceFunc` with this module's view of its types.
-#[inline]
-unsafe fn DummyBattleInterfaceFunc(a0: u8, a1: u8) {
-    unsafe {
-        crate::battle_interface::DummyBattleInterfaceFunc(a0, a1);
-    }
-}
-/// `GetBattlerPosition` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerPosition(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerPosition(a0) }
-}
-/// `GetBattlerAtPosition` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerAtPosition(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerAtPosition(a0) }
-}
-/// `GetBattlerSide` with this module's view of its types.
-#[inline]
-unsafe fn GetBattlerSide(a0: u8) -> u8 {
-    unsafe { crate::battle_anim_mons::GetBattlerSide(a0) }
-}
-/// `IsDoubleBattle` with this module's view of its types.
-#[inline]
-unsafe fn IsDoubleBattle() -> u8 {
-    unsafe { crate::battle_anim_mons::IsDoubleBattle() }
 }
 
 #[inline]
-unsafe fn scripting(offset: usize) -> *mut u8 {
-    unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleScripting;).cast_const())
-            .cast::<u8>()
-            .cast_mut()))
-            .add(offset)
-    }
+fn scripting(offset: usize) -> crate::global::Link<u8> {
+    crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattleScripting;))
+        .cast::<u8>()
+        .add(offset)
 }
 
 #[inline]
 fn battle_type_has(flag: u32) -> bool {
-    let flags = unsafe { (gBattleTypeFlags.as_ptr().cast_const()).read() };
+    let flags = { gBattleTypeFlags.get() };
     flags & flag != 0
 }
 
 #[inline]
-unsafe fn set_buffer_transfer_disabled(disabled: bool) {
-    let byte = unsafe {
-        (&raw mut (*(crate::gl!(&raw @at crate::palette::gPaletteFade;).cast_const())
+fn set_buffer_transfer_disabled(disabled: bool) {
+    let byte = {
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPaletteFade;))
             .cast::<u8>()
-            .cast_mut()))
             .add(PALETTE_FADE_BUFFER_TRANSFER_BYTE)
     };
-    let value = unsafe { byte.read_volatile() };
+    let value = { byte.read_volatile() };
     let value = if disabled {
         value | PALETTE_FADE_BUFFER_TRANSFER_BIT
     } else {
         value & !PALETTE_FADE_BUFFER_TRANSFER_BIT
     };
-    unsafe { byte.write_volatile(value) };
+    {
+        byte.write_volatile(value)
+    };
 }
 
 /// `&gBattleSpritesDataPtr->battlerData[battler]`
 #[inline]
-unsafe fn sprite_info(battler: u8) -> *const u8 {
-    let data = unsafe {
-        (&raw const (*(crate::gl!(&raw @at crate::battle_main::gBattleSpritesDataPtr;)
-            .cast_const())
-        .cast::<*const *const u8>()))
-            .read()
+fn sprite_info(battler: u8) -> crate::global::Rom<u8> {
+    let data = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (&raw const (*(crate::battle_main::gBattleSpritesDataPtr
+                .as_ptr()
+                .cast_const())
+            .cast::<*const *const u8>()))
+                .read()
+        }
     };
-    let battler_data = unsafe { data.read() };
-    unsafe { battler_data.add(usize::from(battler) * SPRITE_INFO_SIZE) }
+    let battler_data = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            data.read()
+        }
+    };
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            crate::global::Rom::new(battler_data.add(usize::from(battler) * SPRITE_INFO_SIZE))
+        }
+    }
 }
 
 #[inline]
-unsafe fn behind_substitute(battler: u8) -> bool {
-    let flags = unsafe { sprite_info(battler).read() };
+fn behind_substitute(battler: u8) -> bool {
+    let flags = { sprite_info(battler).get() };
     flags & SPRITE_INFO_BEHIND_SUBSTITUTE != 0
 }
 
 #[inline]
-unsafe fn party_index(battler: u8) -> usize {
-    usize::from(unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gBattlerPartyIndexes;).cast_const())
+fn party_index(battler: u8) -> usize {
+    usize::from({
+        (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattlerPartyIndexes;))
             .cast::<[u16; 4]>())[usize::from(battler) % 4]
     })
 }
 
 #[inline]
-unsafe fn battler_mon(battler: u8, enemy: bool) -> *mut u8 {
+fn battler_mon(battler: u8, enemy: bool) -> crate::global::Link<u8> {
     let party = if enemy {
-        (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gEnemyParty;).cast_const())
+        crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gEnemyParty;))
             .cast::<u8>()
-            .cast_mut()))
             .cast::<u8>()
     } else {
-        (&raw mut (*(crate::gl!(&raw @at crate::pokemon::gPlayerParty;).cast_const())
+        crate::global::Loan::to(crate::gl!(&@at crate::pokemon::gPlayerParty;))
             .cast::<u8>()
-            .cast_mut()))
             .cast::<u8>()
     };
-    unsafe { party.add(party_index(battler) * POKEMON_SIZE) }
+    party.add(party_index(battler) * POKEMON_SIZE)
 }
 
 #[inline]
-unsafe fn player_gender() -> u8 {
-    unsafe {
-        (crate::gl!(&raw gSaveBlock2Ptr).cast_const())
-            .read()
-            .cast::<u8>()
-            .add(SB2_PLAYER_GENDER)
-            .read()
+fn player_gender() -> u8 {
+    {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (gSaveBlock2Ptr.as_ptr().cast_const())
+                .read()
+                .cast::<u8>()
+                .add(SB2_PLAYER_GENDER)
+                .read()
+        }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ReshowBattleScreenDummy() {}
+pub fn ReshowBattleScreenDummy() {}
 
 #[unsafe(no_mangle)]
-pub unsafe fn ReshowBattleScreenAfterMenu() {
-    unsafe { set_buffer_transfer_disabled(true) };
-    unsafe { SetHBlankCallback(None) };
-    unsafe { SetVBlankCallback(None) };
-    unsafe { SetGpuReg(REG_OFFSET_MOSAIC, 0) };
-    unsafe { scripting(SCRIPTING_RESHOW_MAIN_STATE).write(0) };
-    unsafe { scripting(SCRIPTING_RESHOW_HELPER_STATE).write(0) };
-    unsafe { SetMainCallback2(cb2_reshow_battle_screen_after_menu) };
+pub fn ReshowBattleScreenAfterMenu() {
+    {
+        set_buffer_transfer_disabled(true)
+    };
+    {
+        SetHBlankCallback(None)
+    };
+    {
+        SetVBlankCallback(None)
+    };
+    {
+        SetGpuReg(REG_OFFSET_MOSAIC, 0)
+    };
+    {
+        scripting(SCRIPTING_RESHOW_MAIN_STATE).write(0)
+    };
+    {
+        scripting(SCRIPTING_RESHOW_HELPER_STATE).write(0)
+    };
+    {
+        SetMainCallback2(cb2_reshow_battle_screen_after_menu)
+    };
 }
 
-unsafe fn cb2_reshow_battle_screen_after_menu() {
-    let main_state = unsafe { scripting(SCRIPTING_RESHOW_MAIN_STATE) };
-    let helper_state = unsafe { scripting(SCRIPTING_RESHOW_HELPER_STATE) };
-    let step_back = || unsafe { main_state.write(main_state.read().wrapping_sub(1)) };
+fn cb2_reshow_battle_screen_after_menu() {
+    let main_state = { scripting(SCRIPTING_RESHOW_MAIN_STATE) };
+    let helper_state = { scripting(SCRIPTING_RESHOW_HELPER_STATE) };
+    let step_back = || main_state.write(main_state.read().wrapping_sub(1));
 
-    match unsafe { main_state.read() } {
-        0 => unsafe {
+    match { main_state.read() } {
+        0 => {
             ScanlineEffect_Clear();
             BattleInitBgsAndWindows();
             SetBgAttribute(1, BG_ATTR_CHARBASEINDEX, 0);
@@ -433,281 +278,357 @@ unsafe fn cb2_reshow_battle_screen_after_menu() {
                 gBattle_BG3_X.as_ptr(),
                 gBattle_BG3_Y.as_ptr(),
             ] {
-                register.write(0);
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    register.write(0)
+                };
             }
-        },
+        }
         1 => {
             // CpuFastFill(0, VRAM, VRAM_SIZE)
             let zero = 0u32;
-            unsafe {
-                CpuFastSet(
-                    (&raw const zero).cast(),
-                    VRAM as *mut _,
-                    (1 << 24) | (VRAM_SIZE / 4),
-                )
+            {
+                unsafe {
+                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                    CpuFastSet(
+                        (&raw const zero).cast(),
+                        VRAM as *mut _,
+                        (1 << 24) | (VRAM_SIZE / 4),
+                    )
+                }
             };
         }
-        2 => unsafe { LoadBattleTextboxAndBackground() },
-        3 => unsafe { ResetSpriteData() },
+        2 => LoadBattleTextboxAndBackground(),
+        3 => ResetSpriteData(),
         4 => {
-            unsafe { FreeAllSpritePalettes() };
-            unsafe { (gReservedSpritePaletteCount.as_ptr()).write(MAX_BATTLERS_COUNT) };
+            {
+                FreeAllSpritePalettes()
+            };
+            {
+                crate::global::Loan::to(&gReservedSpritePaletteCount).write(MAX_BATTLERS_COUNT)
+            };
         }
-        5 => unsafe { ClearSpritesHealthboxAnimData() },
+        5 => ClearSpritesHealthboxAnimData(),
         6 => {
-            if unsafe { BattleLoadAllHealthBoxesGfx(helper_state.read()) } != 0 {
-                unsafe { helper_state.write(0) };
+            if { BattleLoadAllHealthBoxesGfx(helper_state.read()) } != 0 {
+                {
+                    helper_state.write(0)
+                };
             } else {
-                unsafe { helper_state.write(helper_state.read().wrapping_add(1)) };
+                helper_state.write(helper_state.read().wrapping_add(1));
                 step_back();
             }
         }
         state @ 7..=10 => {
-            if !unsafe { load_battler_sprite_gfx(state - 7) } {
+            if !{ load_battler_sprite_gfx(state - 7) } {
                 step_back();
             }
         }
-        state @ 11..=14 => unsafe { create_battler_sprite(state - 11) },
-        state @ 15..=18 => unsafe { create_healthbox_sprite(state - 15) },
-        19 => unsafe { reshow_shadows_and_cursor() },
+        state @ 11..=14 => create_battler_sprite(state - 11),
+        state @ 15..=18 => create_healthbox_sprite(state - 15),
+        19 => reshow_shadows_and_cursor(),
         _ => {
-            unsafe { SetVBlankCallback(Some(VBlankCB_Battle)) };
-            unsafe { clear_battle_bg_cnt_base_blocks() };
-            unsafe { BeginHardwarePaletteFade(0xff, 0, 0x10, 0, 1) };
-            unsafe { set_buffer_transfer_disabled(false) };
-            unsafe { SetMainCallback2(BattleMainCB2) };
-            unsafe { FillAroundBattleWindows() };
+            {
+                SetVBlankCallback(Some(VBlankCB_Battle))
+            };
+            {
+                clear_battle_bg_cnt_base_blocks()
+            };
+            {
+                BeginHardwarePaletteFade(0xff, 0, 0x10, 0, 1)
+            };
+            {
+                set_buffer_transfer_disabled(false)
+            };
+            {
+                SetMainCallback2(BattleMainCB2)
+            };
+            {
+                FillAroundBattleWindows()
+            };
         }
     }
-    unsafe { main_state.write(main_state.read().wrapping_add(1)) };
+    main_state.write(main_state.read().wrapping_add(1));
 }
 
-unsafe fn reshow_shadows_and_cursor() {
-    unsafe { LoadAndCreateEnemyShadowSprites() };
-    let mut positions = [B_POSITION_OPPONENT_LEFT, B_POSITION_OPPONENT_RIGHT].into_iter();
-    let count = if unsafe { IsDoubleBattle() } != 0 {
-        2
-    } else {
-        1
+fn reshow_shadows_and_cursor() {
+    {
+        LoadAndCreateEnemyShadowSprites()
     };
+    let mut positions = [B_POSITION_OPPONENT_LEFT, B_POSITION_OPPONENT_RIGHT].into_iter();
+    let count = if { IsDoubleBattle() } != 0 { 2 } else { 1 };
     for position in positions.by_ref().take(count) {
-        let opponent = unsafe { GetBattlerAtPosition(position) };
-        let species = unsafe { GetMonData2(battler_mon(opponent, true), MON_DATA_SPECIES) } as u16;
-        unsafe { SetBattlerShadowSpriteCallback(opponent, species) };
+        let opponent = { GetBattlerAtPosition(position) };
+        let species = { GetMonData2((battler_mon(opponent, true)).ptr(), MON_DATA_SPECIES) } as u16;
+        {
+            SetBattlerShadowSpriteCallback(opponent, species)
+        };
     }
-    let menu_battler = usize::from(unsafe { (gBattlerInMenuId.as_ptr().cast_const()).read() }) % 4;
-    unsafe {
+    let menu_battler = usize::from(gBattlerInMenuId.get()) % 4;
+    {
         ActionSelectionCreateCursorAt(
-            (*(crate::gl!(&raw @at crate::battle_main::gActionSelectionCursor;).cast_const())
-                .cast::<[u8; 4]>())[menu_battler],
+            (*crate::global::Loan::to(
+                crate::gl!(&@at crate::battle_main::gActionSelectionCursor;),
+            )
+            .cast::<[u8; 4]>())[menu_battler],
             0,
         )
     };
-    let wireless = unsafe { (gWirelessCommType.as_ptr().cast_const()).read() } != 0;
-    if wireless && unsafe { (gReceivedRemoteLinkPlayers.as_ptr().cast_const()).read() } != 0 {
-        unsafe { LoadWirelessStatusIndicatorSpriteGfx() };
-        unsafe { CreateWirelessStatusIndicatorSprite(0, 0) };
+    let wireless = { gWirelessCommType.get() } != 0;
+    if wireless && { gReceivedRemoteLinkPlayers.get() } != 0 {
+        {
+            LoadWirelessStatusIndicatorSpriteGfx()
+        };
+        {
+            CreateWirelessStatusIndicatorSprite(0, 0)
+        };
     }
 }
 
-unsafe fn clear_battle_bg_cnt_base_blocks() {
+fn clear_battle_bg_cnt_base_blocks() {
     for register in [REG_BG1CNT, REG_BG2CNT] {
         let register = register as *mut u16;
-        unsafe { register.write_volatile(register.read_volatile() & !BGCNT_CHAR_BASE_MASK) };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                register.write_volatile(register.read_volatile() & !BGCNT_CHAR_BASE_MASK)
+            }
+        };
     }
 }
 
-unsafe fn load_battler_sprite_gfx(battler: u8) -> bool {
-    if battler >= unsafe { (gBattlersCount.as_ptr().cast_const()).read() } {
+fn load_battler_sprite_gfx(battler: u8) -> bool {
+    if battler >= { gBattlersCount.get() } {
         return true;
     }
-    if unsafe { GetBattlerSide(battler) } != B_SIDE_PLAYER {
-        if !unsafe { behind_substitute(battler) } {
-            unsafe { BattleLoadOpponentMonSpriteGfx(battler_mon(battler, true), battler) };
+    if { GetBattlerSide(battler) } != B_SIDE_PLAYER {
+        if !{ behind_substitute(battler) } {
+            {
+                BattleLoadOpponentMonSpriteGfx(battler_mon(battler, true), battler)
+            };
         } else {
-            unsafe { BattleLoadSubstituteOrMonSpriteGfx(battler, 0) };
+            {
+                BattleLoadSubstituteOrMonSpriteGfx(battler, 0)
+            };
         }
     // These check the battler id where they mean the position, as in the original.
     } else if battle_type_has(BATTLE_TYPE_SAFARI) && battler == B_POSITION_PLAYER_LEFT {
-        unsafe { DecompressTrainerBackPic(u16::from(player_gender()), battler) };
+        {
+            DecompressTrainerBackPic(u16::from(player_gender()), battler)
+        };
     } else if battle_type_has(BATTLE_TYPE_WALLY_TUTORIAL) && battler == B_POSITION_PLAYER_LEFT {
-        unsafe { DecompressTrainerBackPic(TRAINER_BACK_PIC_WALLY, battler) };
-    } else if !unsafe { behind_substitute(battler) } {
-        unsafe { BattleLoadPlayerMonSpriteGfx(battler_mon(battler, false), battler) };
+        {
+            DecompressTrainerBackPic(TRAINER_BACK_PIC_WALLY, battler)
+        };
+    } else if !{ behind_substitute(battler) } {
+        {
+            BattleLoadPlayerMonSpriteGfx(battler_mon(battler, false), battler)
+        };
     } else {
-        unsafe { BattleLoadSubstituteOrMonSpriteGfx(battler, 0) };
+        {
+            BattleLoadSubstituteOrMonSpriteGfx(battler, 0)
+        };
     }
-    unsafe { scripting(SCRIPTING_RESHOW_HELPER_STATE).write(0) };
+    {
+        scripting(SCRIPTING_RESHOW_HELPER_STATE).write(0)
+    };
     true
 }
 
-unsafe fn finish_battler_sprite(battler: u8) -> *mut u8 {
-    let id = unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gBattlerSpriteIds;).cast_const())
-            .cast::<[u8; 4]>()
-            .cast_mut())[usize::from(battler) % 4]
+fn finish_battler_sprite(battler: u8) -> crate::global::Link<u8> {
+    let id = {
+        (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattlerSpriteIds;))
+            .cast::<[u8; 4]>())[usize::from(battler) % 4]
     };
-    let s = unsafe { sprite(usize::from(id)) };
-    unsafe { set_oam_palette_num(s, battler) };
-    unsafe { set_sprite_callback(s, SpriteCallbackDummy) };
-    unsafe { sprite_data(s, 0).write(i16::from(battler)) };
+    let s = { sprite(usize::from(id)) };
+    {
+        set_oam_palette_num(s, battler)
+    };
+    {
+        set_sprite_callback(s, SpriteCallbackDummy)
+    };
+    {
+        sprite_data(s, 0).write(i16::from(battler))
+    };
     s
 }
 
 /// A trainer back sprite at x 0x50, lowered by how short the picture is.
-unsafe fn create_trainer_back_sprite(battler: u8, pic_id: u16) {
-    unsafe {
+fn create_trainer_back_sprite(battler: u8, pic_id: u16) {
+    {
         SetMultiuseSpriteTemplateToTrainerBack(pic_id, GetBattlerPosition(B_POSITION_PLAYER_LEFT))
     };
-    let coords = unsafe {
-        (&raw const (*(&raw const crate::data::data_tables::gTrainerBackPicCoords).cast::<u8>()))
-            .add(usize::from(pic_id) * MON_COORDS_SIZE)
+    let coords = {
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            (&raw const (*crate::c::view::<u8, _>(
+                &crate::data::data_tables::gTrainerBackPicCoords,
+            )))
+                .add(usize::from(pic_id) * MON_COORDS_SIZE)
+        }
     };
-    let size = i16::from(unsafe { coords.read() });
+    let size = i16::from({
+        unsafe {
+            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            coords.read()
+        }
+    });
     let y = (8 - size) * 4 + 80;
-    let id = unsafe {
+    let id = {
         CreateSprite(
-            &raw const (*(crate::gl!(&raw @at crate::pokemon::gMultiuseSpriteTemplate;)
-                .cast_const())
-            .cast::<SpriteTemplate>()
-            .cast_mut()),
+            crate::global::View::of_cell(&crate::pokemon::gMultiuseSpriteTemplate),
             0x50,
             y,
             GetBattlerSpriteSubpriority(0),
         )
     };
-    unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gBattlerSpriteIds;).cast_const())
-            .cast::<[u8; 4]>()
-            .cast_mut())[usize::from(battler) % 4] = id
+    (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattlerSpriteIds;))
+        .cast::<[u8; 4]>())[usize::from(battler) % 4] = id;
+    {
+        finish_battler_sprite(battler)
     };
-    unsafe { finish_battler_sprite(battler) };
 }
 
-unsafe fn create_mon_sprite(battler: u8, enemy: bool, y: u8) -> bool {
-    let mon = unsafe { battler_mon(battler, enemy) };
-    if unsafe { GetMonData2(mon, MON_DATA_HP) } == 0 {
+fn create_mon_sprite(battler: u8, enemy: bool, y: u8) -> bool {
+    let mon = { battler_mon(battler, enemy) };
+    if { GetMonData2(mon.ptr(), MON_DATA_HP) } == 0 {
         return false;
     }
-    let species = unsafe { GetMonData2(mon, MON_DATA_SPECIES) } as u16;
-    unsafe { SetMultiuseSpriteTemplateToPokemon(species, GetBattlerPosition(battler)) };
-    let id = unsafe {
+    let species = { GetMonData2(mon.ptr(), MON_DATA_SPECIES) } as u16;
+    {
+        SetMultiuseSpriteTemplateToPokemon(species, GetBattlerPosition(battler))
+    };
+    let id = {
         CreateSprite(
-            &raw const (*(crate::gl!(&raw @at crate::pokemon::gMultiuseSpriteTemplate;)
-                .cast_const())
-            .cast::<SpriteTemplate>()
-            .cast_mut()),
+            crate::global::View::of_cell(&crate::pokemon::gMultiuseSpriteTemplate),
             i16::from(GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2)),
             i16::from(y),
             GetBattlerSpriteSubpriority(battler),
         )
     };
-    unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gBattlerSpriteIds;).cast_const())
-            .cast::<[u8; 4]>()
-            .cast_mut())[usize::from(battler) % 4] = id
+    (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattlerSpriteIds;))
+        .cast::<[u8; 4]>())[usize::from(battler) % 4] = id;
+    let s = { finish_battler_sprite(battler) };
+    let species_again = { GetMonData2(mon.ptr(), MON_DATA_SPECIES) };
+    {
+        sprite_data(s, 2).write(species_again as i16)
     };
-    let s = unsafe { finish_battler_sprite(battler) };
-    let species_again = unsafe { GetMonData2(mon, MON_DATA_SPECIES) };
-    unsafe { sprite_data(s, 2).write(species_again as i16) };
-    unsafe {
-        StartSpriteAnim(
-            s,
-            (*(crate::gl!(&raw @at crate::battle_main::gBattleMonForms;).cast_const())
-                .cast::<[u8; 4]>())[usize::from(battler) % 4],
-        )
-    };
-    let transform = unsafe {
+    StartSpriteAnim(
+        s.seen(),
+        (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattleMonForms;))
+            .cast::<[u8; 4]>())[usize::from(battler) % 4],
+    );
+    let transform = {
         sprite_info(battler)
-            .add(SPRITE_INFO_TRANSFORM_SPECIES)
+            .at(SPRITE_INFO_TRANSFORM_SPECIES)
             .cast::<u16>()
-            .read()
+            .get()
     };
     if transform == SPECIES_CASTFORM {
-        let anims = unsafe {
-            (&raw const (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
-                .cast::<[*const u8; 1]>()))
-                .cast::<*const u8>()
-                .add(usize::from(SPECIES_CASTFORM))
-                .read()
+        let anims = {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                (&raw const (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
+                    .cast::<[*const u8; 1]>()))
+                    .cast::<crate::global::Rom<u8>>()
+                    .add(usize::from(SPECIES_CASTFORM))
+                    .read()
+            }
         };
-        unsafe { s.add(SPRITE_ANIMS).cast::<*const u8>().write(anims) };
+        {
+            s.add(SPRITE_ANIMS)
+                .cast::<crate::global::Rom<u8>>()
+                .write(anims)
+        };
     }
     true
 }
 
-unsafe fn create_battler_sprite(battler: u8) {
-    if battler >= unsafe { (gBattlersCount.as_ptr().cast_const()).read() } {
+fn create_battler_sprite(battler: u8) {
+    if battler >= { gBattlersCount.get() } {
         return;
     }
-    let y = if unsafe { behind_substitute(battler) } {
-        unsafe { GetSubstituteSpriteDefault_Y(battler) }
+    let y = if behind_substitute(battler) {
+        GetSubstituteSpriteDefault_Y(battler)
     } else {
-        unsafe { GetBattlerSpriteDefault_Y(battler) }
+        GetBattlerSpriteDefault_Y(battler)
     };
 
-    if unsafe { GetBattlerSide(battler) } != B_SIDE_PLAYER {
-        if !unsafe { create_mon_sprite(battler, true, y) } {
+    if { GetBattlerSide(battler) } != B_SIDE_PLAYER {
+        if !{ create_mon_sprite(battler, true, y) } {
             return;
         }
     } else if battle_type_has(BATTLE_TYPE_SAFARI) && battler == B_POSITION_PLAYER_LEFT {
-        unsafe { create_trainer_back_sprite(battler, u16::from(player_gender())) };
+        {
+            create_trainer_back_sprite(battler, u16::from(player_gender()))
+        };
     } else if battle_type_has(BATTLE_TYPE_WALLY_TUTORIAL) && battler == B_POSITION_PLAYER_LEFT {
-        unsafe { create_trainer_back_sprite(battler, TRAINER_BACK_PIC_WALLY) };
-    } else if !unsafe { create_mon_sprite(battler, false, y) } {
+        {
+            create_trainer_back_sprite(battler, TRAINER_BACK_PIC_WALLY)
+        };
+    } else if !{ create_mon_sprite(battler, false, y) } {
         return;
     }
 
-    let id = unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gBattlerSpriteIds;).cast_const())
-            .cast::<[u8; 4]>()
-            .cast_mut())[usize::from(battler) % 4]
+    let id = {
+        (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gBattlerSpriteIds;))
+            .cast::<[u8; 4]>())[usize::from(battler) % 4]
     };
-    let s = unsafe { sprite(usize::from(id)) };
-    let invisible = unsafe { sprite_info(battler).read() } & SPRITE_INFO_INVISIBLE != 0;
-    let flags = unsafe { s.add(SPRITE_FLAGS0).read() };
+    let s = { sprite(usize::from(id)) };
+    let invisible = { sprite_info(battler).get() } & SPRITE_INFO_INVISIBLE != 0;
+    let flags = { s.add(SPRITE_FLAGS0).read() };
     let flags = if invisible {
         flags | SPRITE_INVISIBLE
     } else {
         flags & !SPRITE_INVISIBLE
     };
-    unsafe { s.add(SPRITE_FLAGS0).write(flags) };
+    {
+        s.add(SPRITE_FLAGS0).write(flags)
+    };
 }
 
-unsafe fn create_healthbox_sprite(battler: u8) {
-    if battler >= unsafe { (gBattlersCount.as_ptr().cast_const()).read() } {
+fn create_healthbox_sprite(battler: u8) {
+    if battler >= { gBattlersCount.get() } {
         return;
     }
     let safari = battle_type_has(BATTLE_TYPE_SAFARI);
     let healthbox = if safari && battler == B_POSITION_PLAYER_LEFT {
-        unsafe { CreateSafariPlayerHealthboxSprites() }
+        CreateSafariPlayerHealthboxSprites()
     } else if battle_type_has(BATTLE_TYPE_WALLY_TUTORIAL) && battler == B_POSITION_PLAYER_LEFT {
         return;
     } else {
-        unsafe { CreateBattlerHealthboxSprites(battler) }
+        CreateBattlerHealthboxSprites(battler)
     };
 
-    unsafe {
-        (*(crate::gl!(&raw @at crate::battle_main::gHealthboxSpriteIds;).cast_const())
-            .cast::<[u8; 4]>()
-            .cast_mut())[usize::from(battler) % 4] = healthbox
+    (*crate::global::Loan::to(crate::gl!(&@at crate::battle_main::gHealthboxSpriteIds;))
+        .cast::<[u8; 4]>())[usize::from(battler) % 4] = healthbox;
+    {
+        InitBattlerHealthboxCoords(battler)
     };
-    unsafe { InitBattlerHealthboxCoords(battler) };
-    unsafe { SetHealthboxSpriteVisible(healthbox) };
+    {
+        SetHealthboxSpriteVisible(healthbox)
+    };
 
-    let enemy = unsafe { GetBattlerSide(battler) } != B_SIDE_PLAYER;
+    let enemy = { GetBattlerSide(battler) } != B_SIDE_PLAYER;
     let element = if !enemy && safari {
         HEALTHBOX_SAFARI_ALL_TEXT
     } else {
         HEALTHBOX_ALL
     };
-    unsafe { UpdateHealthboxAttribute(healthbox, battler_mon(battler, enemy), element) };
+    {
+        UpdateHealthboxAttribute(healthbox, battler_mon(battler, enemy), element)
+    };
 
-    let position = unsafe { GetBattlerPosition(battler) };
+    let position = { GetBattlerPosition(battler) };
     let right = position == B_POSITION_OPPONENT_RIGHT || position == B_POSITION_PLAYER_RIGHT;
-    unsafe { DummyBattleInterfaceFunc(healthbox, u8::from(right)) };
+    {
+        DummyBattleInterfaceFunc(healthbox, u8::from(right))
+    };
 
-    if (enemy || !safari) && unsafe { GetMonData2(battler_mon(battler, enemy), MON_DATA_HP) } == 0 {
-        unsafe { SetHealthboxSpriteInvisible(healthbox) };
+    if (enemy || !safari) && { GetMonData2((battler_mon(battler, enemy)).ptr(), MON_DATA_HP) } == 0
+    {
+        {
+            SetHealthboxSpriteInvisible(healthbox)
+        };
     }
 }

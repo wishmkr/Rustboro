@@ -29,6 +29,9 @@ pub struct ContestPokemon {
     pub otId: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestPokemon {}
+
 impl ContestPokemon {
     #[inline(always)]
     pub fn whichRank(&self) -> u8 {
@@ -80,6 +83,9 @@ impl ContestPokemon {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestPokemon {}
+
 unsafe impl Sync for ContestPokemon {}
 
 /// `struct ContestTempSave`
@@ -91,6 +97,9 @@ pub struct ContestTempSave {
     pub cachedPlttBufferFaded: CArray<u16, 512>,
     pub savedJunk: CArray<u8, 2048>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestTempSave {}
 
 unsafe impl Sync for ContestTempSave {}
 
@@ -107,6 +116,9 @@ pub struct ContestMoveAnimData {
     pub targetPersonality: u32,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestMoveAnimData {}
+
 impl ContestMoveAnimData {
     #[inline(always)]
     pub fn hasTargetAnim(&self) -> u8 {
@@ -117,6 +129,9 @@ impl ContestMoveAnimData {
         self.bits_4 = (self.bits_4 & !(0x1 << 0)) | ((v as u8 & 0x1) << 0);
     }
 }
+
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestMoveAnimData {}
 
 unsafe impl Sync for ContestMoveAnimData {}
 
@@ -146,6 +161,9 @@ pub struct Contest {
     pub contestSetupState: u8,
     pub moveAnimTurnCount: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Contest {}
 
 impl Contest {
     #[inline(always)]
@@ -238,6 +256,9 @@ impl Contest {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for Contest {}
+
 unsafe impl Sync for Contest {}
 
 /// `struct ContestantStatus`
@@ -268,6 +289,9 @@ pub struct ContestantStatus {
     pub attentionLevel: u8,
     pub contestantAnimTarget: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestantStatus {}
 
 impl ContestantStatus {
     #[inline(always)]
@@ -464,6 +488,9 @@ impl ContestantStatus {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestantStatus {}
+
 unsafe impl Sync for ContestantStatus {}
 
 /// `struct ContestAppealMoveResults`
@@ -477,6 +504,9 @@ pub struct ContestAppealMoveResults {
     pub unnervedPokes: CArray<u8, 4>,
     pub contestant: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestAppealMoveResults {}
 
 unsafe impl Sync for ContestAppealMoveResults {}
 
@@ -494,10 +524,13 @@ pub struct ContestAIInfo {
     pub aiFlags: u32,
     pub scriptResult: i16,
     pub vars: CArray<i16, 3>,
-    pub stack: CArray<*mut u8, 8>,
+    pub stack: CArray<crate::global::Script, 8>,
     pub stackSize: u8,
     pub contestantId: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestAIInfo {}
 
 unsafe impl Sync for ContestAIInfo {}
 
@@ -509,6 +542,9 @@ pub struct ContestExcitement {
     bits_1: u8,
     pub excitementAppealBonus: i8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestExcitement {}
 
 impl ContestExcitement {
     #[inline(always)]
@@ -529,6 +565,9 @@ impl ContestExcitement {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestExcitement {}
+
 unsafe impl Sync for ContestExcitement {}
 
 /// `struct ContestGraphicsState`
@@ -539,6 +578,9 @@ pub struct ContestGraphicsState {
     pub nextTurnSpriteId: u8,
     bits_2: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestGraphicsState {}
 
 impl ContestGraphicsState {
     #[inline(always)]
@@ -567,6 +609,9 @@ impl ContestGraphicsState {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestGraphicsState {}
+
 unsafe impl Sync for ContestGraphicsState {}
 
 /// `struct ContestFinalStandings`
@@ -578,6 +623,9 @@ pub struct ContestFinalStandings {
     pub random: i32,
     pub contestant: i32,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestFinalStandings {}
 
 unsafe impl Sync for ContestFinalStandings {}
 
@@ -591,6 +639,9 @@ pub struct ContestTV {
     pub loserFlags: u8,
     bits_14: u8,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestTV {}
 
 impl ContestTV {
     #[inline(always)]
@@ -611,6 +662,9 @@ impl ContestTV {
     }
 }
 
+// SAFETY: only bitfield accessors.
+unsafe impl crate::global::BitFields for ContestTV {}
+
 unsafe impl Sync for ContestTV {}
 
 /// `struct ContestUnused`
@@ -620,26 +674,32 @@ pub struct ContestUnused {
     pub filler: CArray<u8, 12>,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestUnused {}
+
 unsafe impl Sync for ContestUnused {}
 
 /// `struct ContestResources`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ContestResources {
-    pub contest: *mut Contest,
-    pub status: *mut ContestantStatus,
-    pub appealResults: *mut ContestAppealMoveResults,
-    pub aiData: *mut ContestAIInfo,
-    pub excitement: *mut ContestExcitement,
-    pub gfxState: *mut ContestGraphicsState,
-    pub moveAnim: *mut ContestMoveAnimData,
-    pub tv: *mut ContestTV,
-    pub unused: *mut ContestUnused,
-    pub contestBgTilemaps: CArray<*mut u8, 4>,
-    pub boxBlinkTiles1: *mut core::ffi::c_void,
-    pub boxBlinkTiles2: *mut core::ffi::c_void,
-    pub animBgTileBuffer: *mut core::ffi::c_void,
+    pub contest: crate::global::Link<Contest>,
+    pub status: crate::global::Link<ContestantStatus>,
+    pub appealResults: crate::global::Link<ContestAppealMoveResults>,
+    pub aiData: crate::global::Link<ContestAIInfo>,
+    pub excitement: crate::global::Link<ContestExcitement>,
+    pub gfxState: crate::global::Link<ContestGraphicsState>,
+    pub moveAnim: crate::global::Link<ContestMoveAnimData>,
+    pub tv: crate::global::Link<ContestTV>,
+    pub unused: crate::global::Link<ContestUnused>,
+    pub contestBgTilemaps: CArray<crate::global::Link<u8>, 4>,
+    pub boxBlinkTiles1: crate::global::Link<u8>,
+    pub boxBlinkTiles2: crate::global::Link<u8>,
+    pub animBgTileBuffer: crate::global::Link<u8>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for ContestResources {}
 
 unsafe impl Sync for ContestResources {}
 

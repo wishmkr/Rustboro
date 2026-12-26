@@ -29,6 +29,8 @@ use crate::battle_setup::gTrainerBattleOpponent_A;
 use crate::battle_tower::GetFrontierTrainerName;
 use crate::bg::{CopyBgTilemapBufferToVram, FillBgTilemapBufferRect, IsDma3ManagerBusyWithBgCopy};
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
@@ -37,13 +39,15 @@ use crate::ffi::{gSpecialVar_0x8005, gSpecialVar_0x8006, gSpecialVar_Result};
 use crate::frontier_util::SaveGameFrontier;
 use crate::gpu_regs::SetGpuReg;
 use crate::item::{AddBagItem, CopyItemName};
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::m4a::{gMPlayInfo_BGM, m4aMPlayVolumeControl};
 use crate::overworld::SetDynamicWarp;
 use crate::palette::{BeginNormalPaletteFade, LoadCompressedPalette, gPaletteFade};
 use crate::random::Random;
 use crate::sound::PlaySE;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
 use crate::sprite::FreeSpriteTilesByTag;
+use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::string_util::gStringVar1;
 #[allow(unused_imports)]
@@ -52,32 +56,11 @@ use crate::util::gBitTable;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
-}
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 // Data tables (translate with cdata.py): sMindRatings sOam_JudgmentIcon sAnim_JudgmentIcon_X sAnim_JudgmentIcon_Triangle sAnim_JudgmentIcon_Circle sAnim_JudgmentIcon_Line sAnims_JudgmentIcon sSpriteTemplate_JudgmentIcon sBattleArenaJudgmentSymbolsSpriteSheet sArenaFunctions sShortStreakPrizeItems sLongStreakPrizeItems
 
@@ -88,7 +71,7 @@ const ANIM_ICON_X: i32 = 0;
 const JUDGMENT_STATE_FINISHED: u8 = 8;
 const TAG_JUDGMENT_ICON: u16 = 1000;
 
-static sArenaFunctions: Table<CArray<Option<unsafe fn()>, 7>> =
+static sArenaFunctions: Table<CArray<Option<fn()>, 7>> =
     Table((&raw const crate::data::battle_arena::sArenaFunctions).cast());
 static sBattleArenaJudgmentSymbolsSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
     Table((&raw const crate::data::battle_arena::sBattleArenaJudgmentSymbolsSpriteSheet).cast());
@@ -102,24 +85,24 @@ static sSpriteTemplate_JudgmentIcon: Table<SpriteTemplate> =
     Table((&raw const crate::data::battle_arena::sSpriteTemplate_JudgmentIcon).cast());
 
 #[unsafe(no_mangle)]
-pub unsafe fn CallBattleArenaFunction() {
-    sArenaFunctions[*(&raw const crate::ffi::gSpecialVar_0x8004)
-        .cast::<u16>()
-        .cast_mut()]
-    .unwrap_unchecked()();
+pub fn CallBattleArenaFunction() {
+    sArenaFunctions[crate::ffi::gSpecialVar_0x8004.get()].unwrap_or_else(|| crate::c::missing())();
 }
-pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
+pub fn BattleArena_ShowJudgmentWindow(mut state: crate::global::Loan<'_, u8>) -> u8 {
     let mut result: u8 = ARENA_RESULT_RUNNING;
     match *state {
         0 => {
             BeginNormalPaletteFade(0x7FFFFF1C, 4, 0, 8, 0);
             SetGpuReg(REG_OFFSET_WININ, 16190);
-            LoadCompressedSpriteSheet(sBattleArenaJudgmentSymbolsSpriteSheet.as_ptr().cast_mut());
+            LoadCompressedSpriteSheet(
+                crate::global::Rom::first(&sBattleArenaJudgmentSymbolsSpriteSheet)
+                    .link()
+                    .r(),
+            );
             LoadCompressedPalette(
-                (*(&raw const crate::data::graphics::gBattleArenaJudgmentSymbolsPalette)
-                    .cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
+                crate::global::Link::table(
+                    &crate::data::graphics::gBattleArenaJudgmentSymbolsPalette,
+                ),
                 496,
                 32,
             );
@@ -128,7 +111,7 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
             *state += 1;
         }
         1 => {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 HandleBattleWindow(5, 0, 24, 13, 0);
                 *state += 1;
             }
@@ -139,59 +122,41 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
                 crate::gl!(gBattleTextBuff1[1] = EOS);
                 crate::gl!(gBattleTextBuff2[0] = CHAR_0);
                 crate::gl!(gBattleTextBuff2[1] = EOS);
-                BattleStringExpandPlaceholdersToDisplayedString(
-                    (*(&raw const crate::data::battle_message::gText_PlayerMon1Name)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                    &crate::data::battle_message::gText_PlayerMon1Name,
+                ));
                 BattlePutTextOnWindow(
-                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                     ARENA_WIN_PLAYER_NAME,
                 );
                 BattlePutTextOnWindow(
-                    (*(&raw const crate::data::battle_message::gText_Vs).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Link::table(&crate::data::battle_message::gText_Vs),
                     ARENA_WIN_VS,
                 );
-                BattleStringExpandPlaceholdersToDisplayedString(
-                    (*(&raw const crate::data::battle_message::gText_OpponentMon1Name)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                    &crate::data::battle_message::gText_OpponentMon1Name,
+                ));
                 BattlePutTextOnWindow(
-                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                     ARENA_WIN_OPPONENT_NAME,
                 );
                 BattlePutTextOnWindow(
-                    (*(&raw const crate::data::battle_message::gText_Mind).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Link::table(&crate::data::battle_message::gText_Mind),
                     ARENA_WIN_MIND,
                 );
                 BattlePutTextOnWindow(
-                    (*(&raw const crate::data::battle_message::gText_Skill)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
+                    crate::global::Link::table(&crate::data::battle_message::gText_Skill),
                     ARENA_WIN_SKILL,
                 );
                 BattlePutTextOnWindow(
-                    (*(&raw const crate::data::battle_message::gText_Body).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut(),
+                    crate::global::Link::table(&crate::data::battle_message::gText_Body),
                     ARENA_WIN_BODY,
                 );
-                BattleStringExpandPlaceholdersToDisplayedString(
-                    (*(&raw const crate::data::battle_message::gText_Judgment)
-                        .cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-                );
+                BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                    &crate::data::battle_message::gText_Judgment,
+                ));
                 BattlePutTextOnWindow(
-                    (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                    crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                     ARENA_WIN_JUDGMENT_TITLE,
                 );
                 *state += 1;
@@ -202,12 +167,12 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
                 SetGpuReg(REG_OFFSET_WININ, 16191);
                 for i in 0..8i32 {
                     let spriteId: u8 = CreateSprite(
-                        (&raw const *sSpriteTemplate_JudgmentIcon).cast_mut(),
+                        crate::global::Rom::of(&*sSpriteTemplate_JudgmentIcon),
                         64 + i as i16 * 16,
                         84,
                         0,
                     );
-                    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), ANIM_ICON_LINE);
+                    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), ANIM_ICON_LINE);
                 }
                 result = ARENA_RESULT_STEP_DONE;
                 *state += 1;
@@ -217,13 +182,11 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
             PlaySE(SE_ARENA_TIMEUP1);
             ShowJudgmentSprite(80, 40, ARENA_CATEGORY_MIND, B_POSITION_PLAYER_LEFT);
             ShowJudgmentSprite(160, 40, ARENA_CATEGORY_MIND, B_POSITION_OPPONENT_LEFT);
-            BattleStringExpandPlaceholdersToDisplayedString(
-                (*(&raw const crate::data::battle_message::gText_Judgment).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                &crate::data::battle_message::gText_Judgment,
+            ));
             BattlePutTextOnWindow(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 ARENA_WIN_JUDGMENT_TITLE,
             );
             *state += 1;
@@ -233,13 +196,11 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
             PlaySE(SE_ARENA_TIMEUP1);
             ShowJudgmentSprite(80, 56, ARENA_CATEGORY_SKILL, B_POSITION_PLAYER_LEFT);
             ShowJudgmentSprite(160, 56, ARENA_CATEGORY_SKILL, B_POSITION_OPPONENT_LEFT);
-            BattleStringExpandPlaceholdersToDisplayedString(
-                (*(&raw const crate::data::battle_message::gText_Judgment).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                &crate::data::battle_message::gText_Judgment,
+            ));
             BattlePutTextOnWindow(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 ARENA_WIN_JUDGMENT_TITLE,
             );
             *state += 1;
@@ -249,13 +210,11 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
             PlaySE(SE_ARENA_TIMEUP1);
             ShowJudgmentSprite(80, 72, ARENA_CATEGORY_BODY, B_POSITION_PLAYER_LEFT);
             ShowJudgmentSprite(160, 72, ARENA_CATEGORY_BODY, B_POSITION_OPPONENT_LEFT);
-            BattleStringExpandPlaceholdersToDisplayedString(
-                (*(&raw const crate::data::battle_message::gText_Judgment).cast::<CArray<u8, 0>>())
-                    .as_ptr()
-                    .cast_mut(),
-            );
+            BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+                &crate::data::battle_message::gText_Judgment,
+            ));
             BattlePutTextOnWindow(
-                (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+                crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
                 ARENA_WIN_JUDGMENT_TITLE,
             );
             *state += 1;
@@ -281,11 +240,11 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
             SetGpuReg(REG_OFFSET_WININ, 16190);
             HandleBattleWindow(5, 0, 24, 13, WINDOW_CLEAR);
             CopyBgTilemapBufferToVram(0);
-            m4aMPlayVolumeControl(crate::gl!(&raw gMPlayInfo_BGM), TRACKS_ALL, 256);
+            m4aMPlayVolumeControl(crate::gl!(&gMPlayInfo_BGM), TRACKS_ALL, 256);
             BeginNormalPaletteFade(0x7FFFFF1C, 4, 8, 0, 0);
             *state += 1;
         }
-        10 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        10 if crate::gl!(gPaletteFade.active()) == 0 => {
             SetGpuReg(REG_OFFSET_WININ, 16191);
             FreeSpriteTilesByTag(TAG_JUDGMENT_ICON);
             result = ARENA_RESULT_STEP_DONE;
@@ -295,13 +254,16 @@ pub unsafe fn BattleArena_ShowJudgmentWindow(state: *mut u8) -> u8 {
     }
     result
 }
-unsafe fn ShowJudgmentSprite(x: u8, y: u8, category: u8, battler: u8) {
+fn ShowJudgmentSprite(x: u8, y: u8, category: u8, battler: u8) {
     let mut animNum: i32 = 0;
     let mut pointsPlayer: i32 = 0;
     let mut pointsOpponent: i32 = 0;
-    let mindPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaMindPoints.as_mut_ptr();
-    let skillPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaSkillPoints.as_mut_ptr();
-    let hpAtStart: *mut u16 = (*crate::gl!(gBattleStruct)).arenaStartHp.as_mut_ptr();
+    let mindPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaMindPoints[0]));
+    let skillPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaSkillPoints[0]));
+    let hpAtStart: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaStartHp[0]));
     match category {
         ARENA_CATEGORY_MIND => {
             pointsPlayer = *mindPoints.at(battler) as i32;
@@ -345,22 +307,25 @@ unsafe fn ShowJudgmentSprite(x: u8, y: u8, category: u8, battler: u8) {
         animNum = ANIM_ICON_X;
     }
     pointsPlayer = CreateSprite(
-        (&raw const *sSpriteTemplate_JudgmentIcon).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_JudgmentIcon),
         x as i16,
         y as i16,
         0,
     ) as i32;
-    StartSpriteAnim(crate::gl!(&raw gSprites[pointsPlayer]), animNum as u8);
+    StartSpriteAnim(crate::gl!(&gSprites[pointsPlayer]), animNum as u8);
 }
-pub(crate) unsafe fn SpriteCB_JudgmentIcon(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_JudgmentIcon(sprite: &crate::global::Global<Sprite>) {
     if crate::gl!(gBattleCommunication[0]) > JUDGMENT_STATE_FINISHED {
         DestroySprite(sprite);
     }
 }
-pub unsafe fn BattleArena_InitPoints() {
-    let mindPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaMindPoints.as_mut_ptr();
-    let skillPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaSkillPoints.as_mut_ptr();
-    let hpAtStart: *mut u16 = (*crate::gl!(gBattleStruct)).arenaStartHp.as_mut_ptr();
+pub fn BattleArena_InitPoints() {
+    let mut mindPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaMindPoints[0]));
+    let mut skillPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaSkillPoints[0]));
+    let mut hpAtStart: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaStartHp[0]));
     *mindPoints = 0;
     *mindPoints.at(1) = 0;
     *skillPoints = 0;
@@ -368,16 +333,17 @@ pub unsafe fn BattleArena_InitPoints() {
     *hpAtStart = crate::gl!(gBattleMons[0].hp);
     *hpAtStart.at(1) = crate::gl!(gBattleMons[1].hp);
 }
-pub unsafe fn BattleArena_AddMindPoints(battler: u8) {
-    (*crate::gl!(gBattleStruct)).arenaMindPoints[battler] += sMindRatings[gCurrentMove.get()];
+pub fn BattleArena_AddMindPoints(battler: u8) {
+    crate::gl!((gBattleStruct.r()).arenaMindPoints[battler] += sMindRatings[gCurrentMove.get()]);
 }
-pub unsafe fn BattleArena_AddSkillPoints(battler: u8) {
-    let skillPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaSkillPoints.as_mut_ptr();
+pub fn BattleArena_AddSkillPoints(battler: u8) {
+    let skillPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaSkillPoints[0]));
     if gHitMarker.get() & HITMARKER_OBEYS != 0 {
-        let failedMoveBits: *mut u8 =
-            &raw mut (*crate::gl!(gBattleStruct)).alreadyStatusedMoveAttempt;
+        let mut failedMoveBits: crate::global::Loan<'_, u8> =
+            crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).alreadyStatusedMoveAttempt));
         if *failedMoveBits as u32
-            & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[battler]
+            & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[battler]
             != 0
         {
             *failedMoveBits &= !(gBitTable[battler] as u8);
@@ -394,13 +360,14 @@ pub unsafe fn BattleArena_AddSkillPoints(battler: u8) {
             *skillPoints.at(battler) += 2;
         } else if gMoveResultFlags.get() as i32 & MOVE_RESULT_NOT_VERY_EFFECTIVE != 0 {
             *skillPoints.at(battler) -= 1;
-        } else if (*gProtectStructs.as_ptr())[battler].protected() == 0 {
+        } else if crate::gl!(gProtectStructs[battler].protected()) == 0 {
             *skillPoints.at(battler) += 1;
         }
     }
 }
-pub unsafe fn BattleArena_DeductSkillPoints(battler: u8, stringId: u16) {
-    let skillPoints: *mut i8 = (*crate::gl!(gBattleStruct)).arenaSkillPoints.as_mut_ptr();
+pub fn BattleArena_DeductSkillPoints(battler: u8, stringId: u16) {
+    let skillPoints: crate::global::Loan<'_, i8> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaSkillPoints[0]));
     match stringId {
         STRINGID_PKMNSXMADEYUSELESS
         | STRINGID_PKMNSXMADEITINEFFECTIVE
@@ -426,8 +393,9 @@ pub unsafe fn BattleArena_DeductSkillPoints(battler: u8, stringId: u16) {
         _ => {}
     }
 }
-unsafe fn UpdateHPAtStart(battler: u8) {
-    let hpAtStart: *mut u16 = (*crate::gl!(gBattleStruct)).arenaStartHp.as_mut_ptr();
+fn UpdateHPAtStart(battler: u8) {
+    let hpAtStart: crate::global::Loan<'_, u16> =
+        crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).arenaStartHp[0]));
     *hpAtStart.at(battler) = crate::gl!(gBattleMons[battler].hp);
     if *hpAtStart.at(battler as i32 ^ 1)
         > ({
@@ -441,128 +409,159 @@ unsafe fn UpdateHPAtStart(battler: u8) {
         };
     }
 }
-pub(crate) unsafe fn InitArenaChallenge() {
+pub(crate) fn InitArenaChallenge() {
     let mut isCurrent: u32 = 0;
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = 0;
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.curChallengeBattleNum = 0;
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(FALSE);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_disableRecordBattle(FALSE);
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    crate::gl!((crate::save_blocks::save2()).frontier.challengeStatus = 0);
+    crate::gl!((crate::save_blocks::save2()).frontier.curChallengeBattleNum = 0);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(FALSE)
+    );
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_disableRecordBattle(FALSE)
+    );
     if lvlMode != FRONTIER_LVL_50 as u32 {
-        isCurrent = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags & STREAK_ARENA_OPEN;
+        isCurrent = crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags)
+            & STREAK_ARENA_OPEN;
     } else {
-        isCurrent = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags & STREAK_ARENA_50;
+        isCurrent = crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags)
+            & STREAK_ARENA_50;
     }
     if isCurrent == 0 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaWinStreaks[lvlMode] = 0;
+        crate::gl!((crate::save_blocks::save2()).frontier.arenaWinStreaks[lvlMode] = 0);
     }
     SetDynamicWarp(
         0,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapGroup,
-        (*crate::gl!(gSaveBlock1Ptr)).location.mapNum,
+        crate::gl!((crate::save_blocks::save1()).location.mapGroup),
+        crate::gl!((crate::save_blocks::save1()).location.mapNum),
         WARP_ID_NONE,
     );
     gTrainerBattleOpponent_A.set(0);
 }
-pub(crate) unsafe fn GetArenaData() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    match *(&raw const crate::ffi::gSpecialVar_0x8005)
-        .cast::<u16>()
-        .cast_mut()
-    {
+pub(crate) fn GetArenaData() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    match crate::ffi::gSpecialVar_0x8005.get() {
         ARENA_DATA_PRIZE => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize;
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.arenaPrize
+            ));
         }
         ARENA_DATA_WIN_STREAK => {
-            gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaWinStreaks[lvlMode];
+            gSpecialVar_Result.set(crate::gl!(
+                (crate::save_blocks::save2()).frontier.arenaWinStreaks[lvlMode]
+            ));
         }
         ARENA_DATA_WIN_STREAK_ACTIVE => {
             if lvlMode != FRONTIER_LVL_50 as u32 {
-                gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags
-                    as u16
-                    & STREAK_ARENA_OPEN as u16;
+                gSpecialVar_Result.set(
+                    crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                        & STREAK_ARENA_OPEN as u16,
+                );
             } else {
-                gSpecialVar_Result = (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags
-                    as u16
-                    & STREAK_ARENA_50 as u16;
+                gSpecialVar_Result.set(
+                    crate::gl!((crate::save_blocks::save2()).frontier.winStreakActiveFlags) as u16
+                        & STREAK_ARENA_50 as u16,
+                );
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SetArenaData() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    match *(&raw const crate::ffi::gSpecialVar_0x8005)
-        .cast::<u16>()
-        .cast_mut()
-    {
+pub(crate) fn SetArenaData() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    match crate::ffi::gSpecialVar_0x8005.get() {
         ARENA_DATA_PRIZE => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize =
-                *(&raw const crate::ffi::gSpecialVar_0x8006)
-                    .cast::<u16>()
-                    .cast_mut();
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.arenaPrize =
+                    crate::ffi::gSpecialVar_0x8006.get()
+            );
         }
         ARENA_DATA_WIN_STREAK => {
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaWinStreaks[lvlMode] =
-                *(&raw const crate::ffi::gSpecialVar_0x8006)
-                    .cast::<u16>()
-                    .cast_mut();
+            crate::gl!(
+                (crate::save_blocks::save2()).frontier.arenaWinStreaks[lvlMode] =
+                    crate::ffi::gSpecialVar_0x8006.get()
+            );
         }
         ARENA_DATA_WIN_STREAK_ACTIVE => {
             if lvlMode != FRONTIER_LVL_50 as u32 {
-                if gSpecialVar_0x8006 != 0 {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags |=
-                        STREAK_ARENA_OPEN;
+                if gSpecialVar_0x8006.get() != 0 {
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags |=
+                            STREAK_ARENA_OPEN
+                    );
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags &= 0xffffff7f;
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags &= 0xffffff7f
+                    );
                 }
             } else {
-                if gSpecialVar_0x8006 != 0 {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags |= STREAK_ARENA_50;
+                if gSpecialVar_0x8006.get() != 0 {
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags |=
+                            STREAK_ARENA_50
+                    );
                 } else {
-                    (*crate::gl!(gSaveBlock2Ptr)).frontier.winStreakActiveFlags &= 0xffffffbf;
+                    crate::gl!(
+                        (crate::save_blocks::save2()).frontier.winStreakActiveFlags &= 0xffffffbf
+                    );
                 }
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SaveArenaChallenge() {
-    (*crate::gl!(gSaveBlock2Ptr)).frontier.challengeStatus = gSpecialVar_0x8005 as u8;
+pub(crate) fn SaveArenaChallenge() {
+    crate::gl!(
+        (crate::save_blocks::save2()).frontier.challengeStatus = gSpecialVar_0x8005.get() as u8
+    );
     VarSet(VAR_TEMP_CHALLENGE_STATUS, 0);
-    (*crate::gl!(gSaveBlock2Ptr))
-        .frontier
-        .set_challengePaused(TRUE);
+    crate::gl!(
+        (crate::save_blocks::save2())
+            .frontier
+            .set_challengePaused(TRUE)
+    );
     SaveGameFrontier();
 }
-pub(crate) unsafe fn SetArenaPrize() {
-    let lvlMode: u32 = (*crate::gl!(gSaveBlock2Ptr)).frontier.lvlMode() as u32;
-    if (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaWinStreaks[lvlMode] > 41 {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize = sLongStreakPrizeItems[Random() % 9];
-    } else {
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize = sShortStreakPrizeItems[Random() % 6];
-    }
-}
-pub(crate) unsafe fn GiveArenaPrize() {
-    if AddBagItem((*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize, 1) == 1 {
-        CopyItemName(
-            (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize,
-            gStringVar1.as_mut_ptr(),
+pub(crate) fn SetArenaPrize() {
+    let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;
+    if crate::gl!((crate::save_blocks::save2()).frontier.arenaWinStreaks[lvlMode]) > 41 {
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.arenaPrize = sLongStreakPrizeItems[Random() % 9]
         );
-        (*crate::gl!(gSaveBlock2Ptr)).frontier.arenaPrize = ITEM_NONE;
-        gSpecialVar_Result = TRUE as u16;
     } else {
-        gSpecialVar_Result = FALSE as u16;
+        crate::gl!(
+            (crate::save_blocks::save2()).frontier.arenaPrize =
+                sShortStreakPrizeItems[Random() % 6]
+        );
     }
 }
-pub(crate) unsafe fn BufferArenaOpponentName() {
-    GetFrontierTrainerName(gStringVar1.as_mut_ptr(), gTrainerBattleOpponent_A.get());
+pub(crate) fn GiveArenaPrize() {
+    if AddBagItem(
+        crate::gl!((crate::save_blocks::save2()).frontier.arenaPrize),
+        1,
+    ) == 1
+    {
+        CopyItemName(
+            crate::gl!((crate::save_blocks::save2()).frontier.arenaPrize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        );
+        crate::gl!((crate::save_blocks::save2()).frontier.arenaPrize = ITEM_NONE);
+        gSpecialVar_Result.set(TRUE as u16);
+    } else {
+        gSpecialVar_Result.set(FALSE as u16);
+    }
 }
-pub unsafe fn DrawArenaRefereeTextBox() {
+pub(crate) fn BufferArenaOpponentName() {
+    GetFrontierTrainerName(
+        crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
+        gTrainerBattleOpponent_A.get(),
+    );
+}
+pub fn DrawArenaRefereeTextBox() {
     let mut width: u8 = 27;
     let palNum: u8 = 7;
     FillBgTilemapBufferRect(0, 0, 254, 14, 1, 6, palNum);
@@ -582,7 +581,7 @@ pub unsafe fn DrawArenaRefereeTextBox() {
     FillBgTilemapBufferRect(0, 0x835, 28, 19, 1, 1, palNum);
     FillBgTilemapBufferRect(0, 0x836, 29, 19, 1, 1, palNum);
 }
-pub unsafe fn EraseArenaRefereeTextBox() {
+pub fn EraseArenaRefereeTextBox() {
     let palNum: u8 = 0;
     FillBgTilemapBufferRect(0, 3, 0, 14, 1, 1, palNum);
     let height: u8 = 4;

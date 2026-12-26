@@ -15,6 +15,7 @@
     unused_assignments
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::battle_anim_mons::{GetBattlerAtPosition, GetBattlerPosition, GetBattlerSide};
 use crate::battle_controller_player::{
@@ -44,12 +45,13 @@ use crate::battle_message::{
 };
 use crate::bg::IsDma3ManagerBusyWithBgCopy;
 #[allow(unused_imports)]
+use crate::c::zeroed;
+#[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
 use crate::consts::*;
 use crate::item_menu::gSpecialVar_ItemId;
 use crate::link::GetMultiplayerId;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::palette::{BeginFastPaletteFade, BeginNormalPaletteFade, gPaletteFade};
 use crate::pokeball::StartHealthboxSlideIn;
 use crate::pokeblock::OpenPokeblockCaseInBattle;
@@ -59,6 +61,8 @@ use crate::pokemon::{
 use crate::sound::{
     FadeOutMapMusic, PlayBGM, PlayCry_Normal, PlayFanfare, PlaySE, PlaySE12WithPanning,
 };
+use crate::sprite::CreateSprite;
+use crate::sprite::SpriteCallbackDummy;
 use crate::sprite::gSprites;
 use crate::text::IsTextPrinterActive;
 #[allow(unused_imports)]
@@ -68,35 +72,13 @@ use crate::window::FreeAllWindowBuffers;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
-/// `SpriteCallbackDummy` with this module's view of its types.
-#[inline]
-unsafe fn SpriteCallbackDummy(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::SpriteCallbackDummy(a0 as _);
-    }
-}
 // The C's names for task and sprite data slots.
 const sSpeedX: usize = 0;
 // Data tables (translate with cdata.py): sSafariBufferCommands
 
-static sSafariBufferCommands: Table<CArray<Option<unsafe fn()>, 57>> =
+static sSafariBufferCommands: Table<CArray<Option<fn()>, 57>> =
     Table((&raw const crate::data::battle_controller_safari::sSafariBufferCommands).cast());
-
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
-}
 
 fn SpriteCB_Null4() {}
 pub fn SetControllerToSafari() {
@@ -105,9 +87,9 @@ pub fn SetControllerToSafari() {
         crate::gl!(gBattlerControllerFuncs[gl_i0] = Some(SafariBufferRunCommand))
     };
 }
-pub(crate) unsafe fn SafariBufferRunCommand() {
+pub(crate) fn SafariBufferRunCommand() {
     if gBattleControllerExecFlags.get()
-        & (*(&raw const crate::util::gBitTable).cast::<CArray<u32, 0>>())[gActiveBattler.get()]
+        & (*crate::c::view::<CArray<u32, 0>, _>(&crate::util::gBitTable))[gActiveBattler.get()]
         != 0
     {
         if ({
@@ -119,13 +101,13 @@ pub(crate) unsafe fn SafariBufferRunCommand() {
                 let gl_i2 = gActiveBattler.get();
                 crate::gl!(gBattleBufferA[gl_i2][0])
             }]
-            .unwrap_unchecked()();
+            .unwrap_or_else(|| crate::c::missing())();
         } else {
             SafariBufferExecCompleted();
         }
     }
 }
-pub(crate) unsafe fn HandleInputChooseAction() {
+pub(crate) fn HandleInputChooseAction() {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
         match {
@@ -223,9 +205,7 @@ pub(crate) unsafe fn HandleInputChooseAction() {
             );
         }
     } else if crate::gl!(gMain.newKeys) as i32 & DPAD_DOWN != 0
-        && (*(crate::gl!(&raw @at crate::battle_main::gActionSelectionCursor;).cast_const())
-            .cast::<CArray<u8, 4>>()
-            .cast_mut())[gActiveBattler.get()] as i32
+        && crate::gl!(@at crate::battle_main::gActionSelectionCursor;[gActiveBattler.get()]) as i32
             & 2
             == 0
     {
@@ -247,53 +227,56 @@ pub(crate) unsafe fn HandleInputChooseAction() {
         );
     }
 }
-pub(crate) unsafe fn CompleteOnBattlerSpriteCallbackDummy() {
-    if (*gSprites.as_ptr())[{
-        let gl_i19 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i19])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+pub(crate) fn CompleteOnBattlerSpriteCallbackDummy() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i19 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i19])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnInactiveTextPrinter() {
+pub(crate) fn CompleteOnInactiveTextPrinter() {
     if IsTextPrinterActive(B_WIN_MSG) == 0 {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnHealthboxSpriteCallbackDummy() {
-    if (*gSprites.as_ptr())[{
-        let gl_i20 = gActiveBattler.get();
-        crate::gl!(gHealthboxSpriteIds[gl_i20])
-    }]
-    .callback
-        == Some(SpriteCallbackDummy as unsafe fn(*mut Sprite))
+pub(crate) fn CompleteOnHealthboxSpriteCallbackDummy() {
+    if crate::gl!(
+        gSprites[{
+            let gl_i20 = gActiveBattler.get();
+            crate::gl!(gHealthboxSpriteIds[gl_i20])
+        }]
+        .callback
+    ) == Some(SpriteCallbackDummy as fn(crate::global::Ref<Sprite>))
     {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn SafariSetBattleEndCallbacks() {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
-        (*gMain.as_ptr()).set_inBattle(FALSE);
+pub(crate) fn SafariSetBattleEndCallbacks() {
+    if crate::gl!(gPaletteFade.active()) == 0 {
+        crate::gl!(gMain.set_inBattle(FALSE));
         crate::gl!(gMain.callback1 = crate::gl!(gPreBattleCallback1));
         SetMainCallback2(crate::gl!(gMain.savedCallback));
     }
 }
-pub(crate) unsafe fn CompleteOnSpecialAnimDone() {
+pub(crate) fn CompleteOnSpecialAnimDone() {
     if gDoingBattleAnim.get() == 0
-        || (*(*crate::gl!(gBattleSpritesDataPtr))
-            .healthBoxesData
-            .at(gActiveBattler.get()))
-        .specialAnimActive()
-            == 0
+        || crate::gl!(
+            (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+                .at(gActiveBattler.get())
+                .r())
+            .specialAnimActive()
+        ) == 0
     {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn SafariOpenPokeblockCase() {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn SafariOpenPokeblockCase() {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         {
             let gl_i21 = gActiveBattler.get();
             crate::gl!(gBattlerControllerFuncs[gl_i21] = Some(CompleteWhenChosePokeblock))
@@ -302,32 +285,37 @@ pub(crate) unsafe fn SafariOpenPokeblockCase() {
         OpenPokeblockCaseInBattle();
     }
 }
-pub(crate) unsafe fn CompleteWhenChosePokeblock() {
-    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as unsafe fn())
-        && (*gPaletteFade.as_ptr()).active() == 0
+pub(crate) fn CompleteWhenChosePokeblock() {
+    if crate::gl!(gMain.callback2) == Some(BattleMainCB2 as fn())
+        && crate::gl!(gPaletteFade.active()) == 0
     {
         BtlController_EmitOneReturnValue(B_COMM_TO_ENGINE, gSpecialVar_ItemId.get());
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn CompleteOnFinishedBattleAnimation() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .animFromTableActive()
-        == 0
+pub(crate) fn CompleteOnFinishedBattleAnimation() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .animFromTableActive()
+    ) == 0
     {
         SafariBufferExecCompleted();
     }
 }
-unsafe fn SafariBufferExecCompleted() {
+fn SafariBufferExecCompleted() {
     {
         let gl_i22 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i22] = Some(SafariBufferRunCommand))
     };
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {
         let mut playerId: u8 = GetMultiplayerId();
-        PrepareBufferDataTransferLink(B_COMM_CONTROLLER_IS_DONE, 4, &raw mut playerId);
+        PrepareBufferDataTransferLink(
+            B_COMM_CONTROLLER_IS_DONE,
+            4,
+            crate::global::Loan::of(&mut playerId),
+        );
         {
             let gl_i23 = gActiveBattler.get();
             crate::gl!(gBattleBufferA[gl_i23][0] = CONTROLLER_TERMINATOR_NOP)
@@ -337,53 +325,55 @@ unsafe fn SafariBufferExecCompleted() {
             .set(gBattleControllerExecFlags.get() & (!gBitTable[gActiveBattler.get()]));
     }
 }
-pub(crate) unsafe fn CompleteOnFinishedStatusAnimation() {
-    if (*(*crate::gl!(gBattleSpritesDataPtr))
-        .healthBoxesData
-        .at(gActiveBattler.get()))
-    .statusAnimActive()
-        == 0
+pub(crate) fn CompleteOnFinishedStatusAnimation() {
+    if crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).healthBoxesData)
+            .at(gActiveBattler.get())
+            .r())
+        .statusAnimActive()
+    ) == 0
     {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn SafariHandleGetMonData() {
+pub(crate) fn SafariHandleGetMonData() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleGetRawMonData() {
+pub(crate) fn SafariHandleGetRawMonData() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSetMonData() {
+pub(crate) fn SafariHandleSetMonData() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSetRawMonData() {
+pub(crate) fn SafariHandleSetRawMonData() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleLoadMonSprite() {
+pub(crate) fn SafariHandleLoadMonSprite() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSwitchInAnim() {
+pub(crate) fn SafariHandleSwitchInAnim() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleReturnMonToBall() {
+pub(crate) fn SafariHandleReturnMonToBall() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleDrawTrainerPic() {
+pub(crate) fn SafariHandleDrawTrainerPic() {
     DecompressTrainerBackPic(
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         gActiveBattler.get(),
     );
     SetMultiuseSpriteTemplateToTrainerBack(
-        (*crate::gl!(gSaveBlock2Ptr)).playerGender as u16,
+        crate::gl!((crate::save_blocks::save2()).playerGender) as u16,
         GetBattlerPosition(gActiveBattler.get()),
     );
     {
         let gl_v = CreateSprite(
-            crate::gl!(&raw gMultiuseSpriteTemplate),
+            crate::global::View::of_cell(crate::gl!(&gMultiuseSpriteTemplate)),
             80,
-            (8 - (*(&raw const crate::data::data_tables::gTrainerBackPicCoords)
-                .cast::<CArray<MonCoords, 0>>())[(*crate::gl!(gSaveBlock2Ptr)).playerGender]
-                .size as i16)
+            (8 - (*crate::c::view::<CArray<MonCoords, 0>, _>(
+                &crate::data::data_tables::gTrainerBackPicCoords,
+            ))[crate::gl!((crate::save_blocks::save2()).playerGender)]
+            .size as i16)
                 * 4
                 + 80,
             30,
@@ -391,46 +381,57 @@ pub(crate) unsafe fn SafariHandleDrawTrainerPic() {
         let gl_i24 = gActiveBattler.get();
         crate::gl!(gBattlerSpriteIds[gl_i24] = gl_v)
     };
-    (*gSprites.as_ptr())[{
-        let gl_i25 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i25])
-    }]
-    .oam
-    .set_paletteNum(gActiveBattler.get() as u16);
-    (*gSprites.as_ptr())[{
-        let gl_i26 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i26])
-    }]
-    .x2 = DISPLAY_WIDTH as i16;
-    (*gSprites.as_ptr())[{
-        let gl_i27 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i27])
-    }]
-    .data[sSpeedX] = -2;
-    (*gSprites.as_ptr())[{
-        let gl_i28 = gActiveBattler.get();
-        crate::gl!(gBattlerSpriteIds[gl_i28])
-    }]
-    .callback = Some(SpriteCB_TrainerSlideIn);
+    crate::gl!(
+        gSprites[{
+            let gl_i25 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i25])
+        }]
+        .oam
+        .set_paletteNum(gActiveBattler.get() as u16)
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i26 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i26])
+        }]
+        .x2 = DISPLAY_WIDTH as i16
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i27 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i27])
+        }]
+        .data[sSpeedX] = -2
+    );
+    crate::gl!(
+        gSprites[{
+            let gl_i28 = gActiveBattler.get();
+            crate::gl!(gBattlerSpriteIds[gl_i28])
+        }]
+        .callback = Some(SpriteCB_TrainerSlideIn)
+    );
     {
         let gl_i29 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i29] = Some(CompleteOnBattlerSpriteCallbackDummy))
     };
 }
-pub(crate) unsafe fn SafariHandleTrainerSlide() {
+pub(crate) fn SafariHandleTrainerSlide() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleTrainerSlideBack() {
+pub(crate) fn SafariHandleTrainerSlideBack() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleFaintAnimation() {
+pub(crate) fn SafariHandleFaintAnimation() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandlePaletteFade() {
+pub(crate) fn SafariHandlePaletteFade() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSuccessBallThrowAnim() {
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId = BALL_3_SHAKES_SUCCESS;
+pub(crate) fn SafariHandleSuccessBallThrowAnim() {
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId =
+            BALL_3_SHAKES_SUCCESS
+    );
     gDoingBattleAnim.set(TRUE);
     InitAndLaunchSpecialAnimation(
         gActiveBattler.get(),
@@ -443,12 +444,15 @@ pub(crate) unsafe fn SafariHandleSuccessBallThrowAnim() {
         crate::gl!(gBattlerControllerFuncs[gl_i30] = Some(CompleteOnSpecialAnimDone))
     };
 }
-pub(crate) unsafe fn SafariHandleBallThrowAnim() {
+pub(crate) fn SafariHandleBallThrowAnim() {
     let ballThrowCaseId: u8 = {
         let gl_i31 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i31][1])
     };
-    (*(*crate::gl!(gBattleSpritesDataPtr)).animationData).ballThrowCaseId = ballThrowCaseId;
+    crate::gl!(
+        (crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).ballThrowCaseId =
+            ballThrowCaseId
+    );
     gDoingBattleAnim.set(TRUE);
     InitAndLaunchSpecialAnimation(
         gActiveBattler.get(),
@@ -461,34 +465,37 @@ pub(crate) unsafe fn SafariHandleBallThrowAnim() {
         crate::gl!(gBattlerControllerFuncs[gl_i32] = Some(CompleteOnSpecialAnimDone))
     };
 }
-pub(crate) unsafe fn SafariHandlePause() {
+pub(crate) fn SafariHandlePause() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleMoveAnimation() {
+pub(crate) fn SafariHandleMoveAnimation() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandlePrintString() {
+pub(crate) fn SafariHandlePrintString() {
     gBattle_BG0_X.set(0);
     gBattle_BG0_Y.set(0);
-    let stringId: *mut u16 = &raw mut (*(crate::gl!(&raw @at crate::battle_main::gBattleBufferA;)
-        .cast_const())
-    .cast::<CArray<CArray<u8, 512>, 4>>()
-    .cast_mut())[gActiveBattler.get()][2] as *mut u16;
+    let stringId: crate::global::Loan<'_, u16> = crate::global::Loan::to(
+        crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][2]),
+    )
+    .cast();
     BufferStringBattle(*stringId);
-    BattlePutTextOnWindow((*gDisplayedStringBattle.as_ptr()).as_mut_ptr(), B_WIN_MSG);
+    BattlePutTextOnWindow(
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
+        B_WIN_MSG,
+    );
     {
         let gl_i33 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i33] = Some(CompleteOnInactiveTextPrinter))
     };
 }
-pub(crate) unsafe fn SafariHandlePrintSelectionString() {
+pub(crate) fn SafariHandlePrintSelectionString() {
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
         SafariHandlePrintString();
     } else {
         SafariBufferExecCompleted();
     }
 }
-pub(crate) unsafe fn HandleChooseActionAfterDma3() {
+pub(crate) fn HandleChooseActionAfterDma3() {
     if IsDma3ManagerBusyWithBgCopy() == 0 {
         gBattle_BG0_X.set(0);
         gBattle_BG0_Y.set(DISPLAY_HEIGHT);
@@ -498,15 +505,13 @@ pub(crate) unsafe fn HandleChooseActionAfterDma3() {
         };
     }
 }
-pub(crate) unsafe fn SafariHandleChooseAction() {
+pub(crate) fn SafariHandleChooseAction() {
     {
         let gl_i35 = gActiveBattler.get();
         crate::gl!(gBattlerControllerFuncs[gl_i35] = Some(HandleChooseActionAfterDma3))
     };
     BattlePutTextOnWindow(
-        (*(&raw const crate::data::battle_message::gText_SafariZoneMenu).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
+        crate::global::Link::table(&crate::data::battle_message::gText_SafariZoneMenu),
         B_WIN_ACTION_MENU,
     );
     for i in 0..4i32 {
@@ -519,23 +524,21 @@ pub(crate) unsafe fn SafariHandleChooseAction() {
         },
         0,
     );
-    BattleStringExpandPlaceholdersToDisplayedString(
-        (*(&raw const crate::data::battle_message::gText_WhatWillPkmnDo2).cast::<CArray<u8, 0>>())
-            .as_ptr()
-            .cast_mut(),
-    );
+    BattleStringExpandPlaceholdersToDisplayedString(crate::global::Link::table(
+        &crate::data::battle_message::gText_WhatWillPkmnDo2,
+    ));
     BattlePutTextOnWindow(
-        (*gDisplayedStringBattle.as_ptr()).as_mut_ptr(),
+        crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
         B_WIN_ACTION_PROMPT,
     );
 }
-pub(crate) unsafe fn SafariHandleYesNoBox() {
+pub(crate) fn SafariHandleYesNoBox() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleChooseMove() {
+pub(crate) fn SafariHandleChooseMove() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleChooseItem() {
+pub(crate) fn SafariHandleChooseItem() {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, 0);
     {
         let gl_i37 = gActiveBattler.get();
@@ -543,81 +546,83 @@ pub(crate) unsafe fn SafariHandleChooseItem() {
     };
     gBattlerInMenuId.set(gActiveBattler.get());
 }
-pub(crate) unsafe fn SafariHandleChoosePokemon() {
+pub(crate) fn SafariHandleChoosePokemon() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleCmd23() {
+pub(crate) fn SafariHandleCmd23() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleHealthBarUpdate() {
+pub(crate) fn SafariHandleHealthBarUpdate() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleExpUpdate() {
+pub(crate) fn SafariHandleExpUpdate() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleStatusIconUpdate() {
+pub(crate) fn SafariHandleStatusIconUpdate() {
     UpdateHealthboxAttribute(
         {
             let gl_i38 = gActiveBattler.get();
             crate::gl!(gHealthboxSpriteIds[gl_i38])
         },
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i39 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i39])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i39 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i39])
+            }]
+        ),
         HEALTHBOX_SAFARI_BALLS_TEXT,
     );
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleStatusAnimation() {
+pub(crate) fn SafariHandleStatusAnimation() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleStatusXor() {
+pub(crate) fn SafariHandleStatusXor() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleDataTransfer() {
+pub(crate) fn SafariHandleDataTransfer() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleDMA3Transfer() {
+pub(crate) fn SafariHandleDMA3Transfer() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandlePlayBGM() {
+pub(crate) fn SafariHandlePlayBGM() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleCmd32() {
+pub(crate) fn SafariHandleCmd32() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleTwoReturnValues() {
+pub(crate) fn SafariHandleTwoReturnValues() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleChosenMonReturnValue() {
+pub(crate) fn SafariHandleChosenMonReturnValue() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleOneReturnValue() {
+pub(crate) fn SafariHandleOneReturnValue() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleOneReturnValue_Duplicate() {
+pub(crate) fn SafariHandleOneReturnValue_Duplicate() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleClearUnkVar() {
+pub(crate) fn SafariHandleClearUnkVar() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSetUnkVar() {
+pub(crate) fn SafariHandleSetUnkVar() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleClearUnkFlag() {
+pub(crate) fn SafariHandleClearUnkFlag() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleToggleUnkFlag() {
+pub(crate) fn SafariHandleToggleUnkFlag() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleHitAnimation() {
+pub(crate) fn SafariHandleHitAnimation() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleCantSwitch() {
+pub(crate) fn SafariHandleCantSwitch() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandlePlaySE() {
+pub(crate) fn SafariHandlePlaySE() {
     let mut pan: i8 = 0;
     if GetBattlerSide(gActiveBattler.get()) == B_SIDE_PLAYER {
         pan = SOUND_PAN_ATTACKER;
@@ -638,7 +643,7 @@ pub(crate) unsafe fn SafariHandlePlaySE() {
     );
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandlePlayFanfareOrBGM() {
+pub(crate) fn SafariHandlePlayFanfareOrBGM() {
     if ({
         let gl_i42 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i42][3])
@@ -671,18 +676,20 @@ pub(crate) unsafe fn SafariHandlePlayFanfareOrBGM() {
     }
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleFaintingCry() {
+pub(crate) fn SafariHandleFaintingCry() {
     let species: u16 = GetMonData2(
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i47 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i47])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i47 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i47])
+            }]
+        ),
         MON_DATA_SPECIES,
     ) as u16;
     PlayCry_Normal(species, 25);
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleIntroSlide() {
+pub(crate) fn SafariHandleIntroSlide() {
     HandleIntroSlide({
         let gl_i48 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i48][1])
@@ -690,16 +697,18 @@ pub(crate) unsafe fn SafariHandleIntroSlide() {
     gIntroSlideFlags.set(gIntroSlideFlags.get() | (1));
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleIntroTrainerBallThrow() {
+pub(crate) fn SafariHandleIntroTrainerBallThrow() {
     UpdateHealthboxAttribute(
         {
             let gl_i49 = gActiveBattler.get();
             crate::gl!(gHealthboxSpriteIds[gl_i49])
         },
-        &raw mut (*gPlayerParty.as_ptr())[{
-            let gl_i50 = gActiveBattler.get();
-            crate::gl!(gBattlerPartyIndexes[gl_i50])
-        }],
+        crate::gl!(
+            &gPlayerParty[{
+                let gl_i50 = gActiveBattler.get();
+                crate::gl!(gBattlerPartyIndexes[gl_i50])
+            }]
+        ),
         HEALTHBOX_SAFARI_ALL_TEXT,
     );
     StartHealthboxSlideIn(gActiveBattler.get());
@@ -712,19 +721,19 @@ pub(crate) unsafe fn SafariHandleIntroTrainerBallThrow() {
         crate::gl!(gBattlerControllerFuncs[gl_i52] = Some(CompleteOnHealthboxSpriteCallbackDummy))
     };
 }
-pub(crate) unsafe fn SafariHandleDrawPartyStatusSummary() {
+pub(crate) fn SafariHandleDrawPartyStatusSummary() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleHidePartyStatusSummary() {
+pub(crate) fn SafariHandleHidePartyStatusSummary() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleEndBounceEffect() {
+pub(crate) fn SafariHandleEndBounceEffect() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleSpriteInvisibility() {
+pub(crate) fn SafariHandleSpriteInvisibility() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleBattleAnimation() {
+pub(crate) fn SafariHandleBattleAnimation() {
     let animationId: u8 = {
         let gl_i53 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i53][1])
@@ -754,13 +763,13 @@ pub(crate) unsafe fn SafariHandleBattleAnimation() {
         };
     }
 }
-pub(crate) unsafe fn SafariHandleLinkStandbyMsg() {
+pub(crate) fn SafariHandleLinkStandbyMsg() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleResetActionMoveSelection() {
+pub(crate) fn SafariHandleResetActionMoveSelection() {
     SafariBufferExecCompleted();
 }
-pub(crate) unsafe fn SafariHandleEndLinkBattle() {
+pub(crate) fn SafariHandleEndLinkBattle() {
     gBattleOutcome.set({
         let gl_i57 = gActiveBattler.get();
         crate::gl!(gBattleBufferA[gl_i57][1])

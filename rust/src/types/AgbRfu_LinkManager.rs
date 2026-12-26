@@ -12,6 +12,9 @@ pub struct Padded_U8 {
     pub value: u8,
 }
 
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for Padded_U8 {}
+
 unsafe impl Sync for Padded_U8 {}
 
 /// `struct InitializeParametersTag`
@@ -23,13 +26,16 @@ pub struct InitializeParametersTag {
     pub availSlot_flag: u16,
     pub mboot_flag: u8,
     pub serialNo: u16,
-    pub gameName: *mut u8,
-    pub userName: *mut u8,
+    pub gameName: crate::global::Link<u8>,
+    pub userName: crate::global::Link<u8>,
     pub fastSearchParent_flag: u8,
     pub linkRecovery_enable: u8,
     pub linkRecovery_period: u16,
     pub NI_failCounter_limit: u16,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for InitializeParametersTag {}
 
 unsafe impl Sync for InitializeParametersTag {}
 
@@ -41,6 +47,9 @@ pub struct VblankTimerTag {
     pub count_max: u16,
     pub count: CArray<u16, 4>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for VblankTimerTag {}
 
 unsafe impl Sync for VblankTimerTag {}
 
@@ -71,13 +80,16 @@ pub struct linkManagerTag {
     pub connect_period: u16,
     pub pcswitch_period_bak: u16,
     pub work: u16,
-    pub acceptable_serialNo_list: *mut u16,
+    pub acceptable_serialNo_list: crate::global::Link<u16>,
     pub nameAcceptTimer: VblankTimerTag,
     pub linkRecoveryTimer: VblankTimerTag,
-    pub init_param: *mut InitializeParametersTag,
-    pub LMAN_callback: Option<unsafe fn(u8, u8)>,
-    pub MSC_callback: Option<unsafe fn(u16)>,
+    pub init_param: crate::global::Link<InitializeParametersTag>,
+    pub LMAN_callback: Option<fn(u8, u8)>,
+    pub MSC_callback: Option<fn(u16)>,
 }
+
+// SAFETY: every field is `Zeroed`.
+unsafe impl crate::c::Zeroed for linkManagerTag {}
 
 unsafe impl Sync for linkManagerTag {}
 

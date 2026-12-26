@@ -18,8 +18,11 @@
     unused_variables
 )]
 
+use crate::agb_main::SetMainCallback2;
 use crate::agb_main::gMain;
 use crate::agb_main::{SetSerialCallback, SetVBlankCallback};
+#[allow(unused_imports)]
+use crate::c::zeroed;
 #[allow(unused_imports)]
 use crate::c::*;
 #[allow(unused_imports)]
@@ -34,7 +37,6 @@ use crate::intro_credits_graphics::{
 };
 use crate::link::{ResetSerial, SerialCB};
 use crate::load_save::SetSaveBlocksPointers;
-use crate::load_save::gSaveBlock2Ptr;
 use crate::m4a::{SetPokemonCryStereo, m4aSongNumStart};
 use crate::new_game::{ResetMenuAndMonGlobals, Sav2_ClearSetDefault};
 use crate::palette::gPlttBufferUnfaded;
@@ -50,6 +52,12 @@ use crate::scanline_effect::{
     ScanlineEffect_InitHBlankDmaTransfer, ScanlineEffect_InitWave, ScanlineEffect_Stop,
 };
 use crate::sound::{PlayCryInternal, PlaySE};
+use crate::sprite::CalcCenterToCornerVec;
+use crate::sprite::CreateSprite;
+use crate::sprite::DestroySprite;
+use crate::sprite::StartSpriteAffineAnim;
+use crate::sprite::StartSpriteAnim;
+use crate::sprite::StartSpriteAnimIfDifferent;
 use crate::sprite::gSprites;
 use crate::sprite::{
     AnimateSprites, BuildOamBuffer, FreeAllSpritePalettes, LoadOam, ProcessSpriteCopyRequests,
@@ -65,122 +73,63 @@ use crate::util::BlendPalette;
 #[allow(unused_imports)]
 use core::ffi::c_void;
 #[allow(unused_imports)]
-use core::mem::zeroed;
-#[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `CalcCenterToCornerVec` with this module's view of its types.
-#[inline]
-unsafe fn CalcCenterToCornerVec(a0: *mut Sprite, a1: u8, a2: u8, a3: u8) {
-    unsafe {
-        crate::sprite::CalcCenterToCornerVec(a0 as _, a1, a2, a3);
-    }
-}
-/// `CreateSprite` with this module's view of its types.
-#[inline]
-unsafe fn CreateSprite(a0: *mut SpriteTemplate, a1: i16, a2: i16, a3: u8) -> u8 {
-    unsafe { crate::sprite::CreateSprite(a0 as _, a1, a2, a3) }
-}
 /// `CreateTask` with this module's view of its types.
 #[inline]
-unsafe fn CreateTask(a0: Option<unsafe fn(u8)>, a1: u8) -> u8 {
-    unsafe { crate::task::CreateTask(core::mem::transmute(a0), a1) }
-}
-/// `DestroySprite` with this module's view of its types.
-#[inline]
-unsafe fn DestroySprite(a0: *mut Sprite) {
-    unsafe {
-        crate::sprite::DestroySprite(a0 as _);
-    }
+fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
+    crate::task::CreateTask(a0.unwrap_or_else(|| crate::c::missing()), a1)
 }
 /// `GameCubeMultiBoot_ExecuteProgram` with this module's view of its types.
 #[inline]
-fn GameCubeMultiBoot_ExecuteProgram(a0: *mut GcmbStruct) {
-    unsafe {
-        crate::gcn_multiboot::GameCubeMultiBoot_ExecuteProgram(a0 as _);
-    }
+fn GameCubeMultiBoot_ExecuteProgram(a0: &crate::global::Global<GcmbStruct>) {
+    crate::gcn_multiboot::GameCubeMultiBoot_ExecuteProgram(crate::global::Loan::to(a0).cast());
 }
 /// `GameCubeMultiBoot_HandleSerialInterrupt` with this module's view of its types.
 #[inline]
-fn GameCubeMultiBoot_HandleSerialInterrupt(a0: *mut GcmbStruct) {
-    unsafe {
-        crate::gcn_multiboot::GameCubeMultiBoot_HandleSerialInterrupt(a0 as _);
-    }
+fn GameCubeMultiBoot_HandleSerialInterrupt(a0: crate::global::Ref<GcmbStruct>) {
+    crate::gcn_multiboot::GameCubeMultiBoot_HandleSerialInterrupt(
+        crate::global::Loan::to(a0).cast(),
+    );
 }
 /// `GameCubeMultiBoot_Init` with this module's view of its types.
 #[inline]
-fn GameCubeMultiBoot_Init(a0: *mut GcmbStruct) {
-    unsafe {
-        crate::gcn_multiboot::GameCubeMultiBoot_Init(a0 as _);
-    }
+fn GameCubeMultiBoot_Init(a0: &crate::global::Global<GcmbStruct>) {
+    crate::gcn_multiboot::GameCubeMultiBoot_Init(crate::global::Loan::to(a0).cast());
 }
 /// `GameCubeMultiBoot_Main` with this module's view of its types.
 #[inline]
-fn GameCubeMultiBoot_Main(a0: *mut GcmbStruct) {
-    unsafe {
-        crate::gcn_multiboot::GameCubeMultiBoot_Main(a0 as _);
-    }
-}
-/// `InitHeap` with this module's view of its types.
-#[inline]
-fn InitHeap(a0: *mut c_void, a1: u32) {
-    unsafe {
-        crate::malloc::InitHeap(a0 as _, a1);
-    }
+fn GameCubeMultiBoot_Main(a0: &crate::global::Global<GcmbStruct>) {
+    crate::gcn_multiboot::GameCubeMultiBoot_Main(crate::global::Loan::to(a0).cast());
 }
 /// `LZDecompressVram` with this module's view of its types.
 #[inline]
-fn LZDecompressVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::decompress::LZDecompressVram(a0 as _, a1 as _);
-    }
+fn LZDecompressVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::decompress::LZDecompressVram(a0.rom().cast(), a1);
 }
 /// `LoadCompressedSpritePaletteUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpritePaletteUsingHeap(a0: *mut CompressedSpritePalette) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpritePaletteUsingHeap(a0 as _) }
+fn LoadCompressedSpritePaletteUsingHeap(a0: &crate::global::Global<CompressedSpritePalette>) -> u8 {
+    crate::decompress::LoadCompressedSpritePaletteUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadCompressedSpriteSheet` with this module's view of its types.
 #[inline]
-unsafe fn LoadCompressedSpriteSheet(a0: *mut CompressedSpriteSheet) -> u16 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheet(a0 as _) }
+fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) -> u16 {
+    crate::decompress::LoadCompressedSpriteSheet(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadCompressedSpriteSheetUsingHeap` with this module's view of its types.
 #[inline]
-fn LoadCompressedSpriteSheetUsingHeap(a0: *mut CompressedSpriteSheet) -> u8 {
-    unsafe { crate::decompress::LoadCompressedSpriteSheetUsingHeap(a0 as _) }
+fn LoadCompressedSpriteSheetUsingHeap(a0: &crate::global::Global<CompressedSpriteSheet>) -> u8 {
+    crate::decompress::LoadCompressedSpriteSheetUsingHeap(crate::global::View::of_cell(a0).cast())
 }
 /// `LoadSpritePalette` with this module's view of its types.
 #[inline]
-unsafe fn LoadSpritePalette(a0: *mut SpritePalette) -> u8 {
-    unsafe { crate::sprite::LoadSpritePalette(a0 as _) }
+fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
+    crate::sprite::LoadSpritePalette(a0.rom().cast())
 }
 /// `LoadSpritePalettes` with this module's view of its types.
 #[inline]
-fn LoadSpritePalettes(a0: *mut SpritePalette) {
-    unsafe {
-        crate::sprite::LoadSpritePalettes(a0 as _);
-    }
-}
-/// `StartSpriteAffineAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAffineAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAffineAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnim` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnim(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnim(a0 as _, a1);
-    }
-}
-/// `StartSpriteAnimIfDifferent` with this module's view of its types.
-#[inline]
-unsafe fn StartSpriteAnimIfDifferent(a0: *mut Sprite, a1: u8) {
-    unsafe {
-        crate::sprite::StartSpriteAnimIfDifferent(a0 as _, a1);
-    }
+fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
+    crate::sprite::LoadSpritePalettes(a0.rom().cast());
 }
 // The C's names for task and sprite data slots.
 const sBigDropSpriteId: usize = 0;
@@ -276,7 +225,7 @@ const VOLBEAT_ZIP_BACKWARD: i16 = 2;
 const VOLBEAT_ZIP_DOWN: i16 = 3;
 const VOLBEAT_ZIP_FORWARD: i16 = 4;
 
-static sAnims_PlayerBicycle: Table<CArray<*mut AnimCmd, 4>> =
+static sAnims_PlayerBicycle: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
     Table((&raw const crate::data::intro::sAnims_PlayerBicycle).cast());
 static sGameFreakLetterData: Table<CArray<CArray<i16, 2>, 9>> =
     Table((&raw const crate::data::intro::sGameFreakLetterData).cast());
@@ -367,84 +316,71 @@ pub(crate) static sFlygonYOffset: crate::global::Global<u16> = crate::global::Gl
 pub static gIntroFrameCounter: crate::global::Global<u32> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMultibootProgramStruct: crate::global::Global<GcmbStruct> =
-    crate::global::Global::new(unsafe { zeroed() });
+    crate::global::Global::new(zeroed());
 
 /// `BgAffineSet` with this module's view of its types.
 #[inline]
-fn BgAffineSet(a0: *mut BgAffineSrcData, a1: *mut BgAffineDstData, a2: i32) {
+fn BgAffineSet(
+    a0: &crate::global::Global<BgAffineSrcData>,
+    a1: &crate::global::Global<BgAffineDstData>,
+    a2: i32,
+) {
     unsafe {
-        crate::syscall::BgAffineSet(a0 as _, a1 as _, a2);
+        crate::syscall::BgAffineSet(a0.as_ptr() as _, a1.as_ptr() as _, a2);
     }
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
-fn CpuSet(a0: *mut c_void, a1: *mut c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
+fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: u32) {
+    crate::c::CpuSet(a0.rom().cast(), a1.cast(), a2);
 }
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
-fn LZ77UnCompVram(a0: *mut u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompVram(a0 as _, a1 as _);
-    }
-}
-/// `SetMainCallback2` with this module's view of its types.
-#[inline]
-unsafe fn SetMainCallback2(a0: Option<unsafe fn()>) {
-    unsafe {
-        crate::agb_main::SetMainCallback2(core::mem::transmute(a0));
-    }
+fn LZ77UnCompVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    crate::c::LZ77UnCompVram(a0.rom().cast(), a1.cast());
 }
 
-pub(crate) unsafe fn VBlankCB_Intro() {
+pub(crate) fn VBlankCB_Intro() {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
     ScanlineEffect_InitHBlankDmaTransfer();
 }
-pub(crate) unsafe fn MainCB2_Intro() {
+pub(crate) fn MainCB2_Intro() {
     RunTasks();
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
-    if crate::gl!(gMain.newKeys) != 0 && (*gPaletteFade.as_ptr()).active() == 0 {
+    if crate::gl!(gMain.newKeys) != 0 && crate::gl!(gPaletteFade.active()) == 0 {
         SetMainCallback2(Some(MainCB2_EndIntro));
     } else {
         gIntroFrameCounter.set(gIntroFrameCounter.get().saturating_add(1));
     }
 }
-pub(crate) unsafe fn MainCB2_EndIntro() {
+pub(crate) fn MainCB2_EndIntro() {
     if UpdatePaletteFade() == 0 {
         SetMainCallback2(Some(CB2_InitTitleScreen));
     }
 }
-unsafe fn LoadCopyrightGraphics(tilesetAddress: u16, tilemapAddress: u16, paletteOffset: u16) {
+fn LoadCopyrightGraphics(tilesetAddress: u16, tilemapAddress: u16, paletteOffset: u16) {
     LZ77UnCompVram(
-        (*(&raw const crate::data::graphics::gIntroCopyright_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        (VRAM + tilesetAddress as i32) as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroCopyright_Gfx),
+        crate::global::Link::<u8>::video((VRAM + tilesetAddress as i32) as usize).cast(),
     );
     LZ77UnCompVram(
-        (*(&raw const crate::data::graphics::gIntroCopyright_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        (VRAM + tilemapAddress as i32) as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroCopyright_Tilemap),
+        crate::global::Link::<u8>::video((VRAM + tilemapAddress as i32) as usize).cast(),
     );
     LoadPalette(
-        (*(&raw const crate::data::graphics::gIntroCopyright_Pal).cast::<CArray<u16, 16>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
+        crate::global::Link::<u16>::table(&crate::data::graphics::gIntroCopyright_Pal).cast(),
         paletteOffset,
         32,
     );
 }
-pub(crate) unsafe fn SerialCB_CopyrightScreen() {
-    GameCubeMultiBoot_HandleSerialInterrupt(crate::gl!(&raw gMultibootProgramStruct));
+pub(crate) fn SerialCB_CopyrightScreen() {
+    GameCubeMultiBoot_HandleSerialInterrupt(crate::gl!(&gMultibootProgramStruct));
 }
-unsafe fn SetUpCopyrightScreen() -> u8 {
+fn SetUpCopyrightScreen() -> u8 {
     'l1: {
         let sw1: u8 = crate::gl!(gMain.state);
         let matched = sw1 == COPYRIGHT_INITIALIZE
@@ -457,17 +393,17 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
             SetGpuReg(REG_OFFSET_BLDCNT, 0);
             SetGpuReg(REG_OFFSET_BLDALPHA, 0);
             SetGpuReg(REG_OFFSET_BLDY, 0);
-            *(PLTT as i32 as usize as *mut u16) = 32767;
+            *crate::global::Link::<u16>::video(PLTT as usize) = 32767;
             SetGpuReg(0x0, 0);
             SetGpuReg(REG_OFFSET_BG0HOFS, 0);
             SetGpuReg(REG_OFFSET_BG0VOFS, 0);
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        VRAM as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
                         0x5006000,
                     );
                 }
@@ -475,10 +411,10 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
             {
                 {
                     let mut tmp: u32 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        OAM as i32 as usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::video(OAM as usize).cast(),
                         0x5000100,
                     );
                 }
@@ -486,10 +422,10 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     CpuSet(
-                        &raw mut tmp as *mut c_void,
-                        83886082_usize as *mut c_void,
+                        crate::global::Loan::of(&mut tmp).cast(),
+                        crate::global::Link::<u8>::video(83886082_usize as usize).cast(),
                         0x10001ff,
                     );
                 }
@@ -504,19 +440,19 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
             SetGpuReg(REG_OFFSET_BG0CNT, 1792);
             EnableInterrupts(INTR_FLAG_VBLANK);
             SetVBlankCallback(Some(VBlankCB_Intro));
-            volatile_write(0x4000000_usize as *mut u16, 320);
+            crate::global::Link::<u16>::io(0x4000000_).write_volatile(320);
             SetSerialCallback(Some(SerialCB_CopyrightScreen));
-            GameCubeMultiBoot_Init(crate::gl!(&raw gMultibootProgramStruct));
+            GameCubeMultiBoot_Init(crate::gl!(&gMultibootProgramStruct));
         }
         if fall || !matched {
             UpdatePaletteFade();
             crate::gl!(gMain.state += 1);
-            GameCubeMultiBoot_Main(crate::gl!(&raw gMultibootProgramStruct));
+            GameCubeMultiBoot_Main(crate::gl!(&gMultibootProgramStruct));
             break 'l1;
         }
         if sw1 == COPYRIGHT_START_FADE {
-            GameCubeMultiBoot_Main(crate::gl!(&raw gMultibootProgramStruct));
-            if (crate::gl!(&raw gMultibootProgramStruct.gcmb_field_2)).read_volatile() != 1 {
+            GameCubeMultiBoot_Main(crate::gl!(&gMultibootProgramStruct));
+            if crate::gl!(&gMultibootProgramStruct.gcmb_field_2).read_volatile() != 1 {
                 BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
                 crate::gl!(gMain.state += 1);
             }
@@ -528,19 +464,34 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
             }
             CreateTask(Some(Task_Scene1_Load), 0);
             SetMainCallback2(Some(MainCB2_Intro));
-            if (crate::gl!(&raw gMultibootProgramStruct.gcmb_field_2)).read_volatile() != 0 {
-                if (crate::gl!(&raw gMultibootProgramStruct.gcmb_field_2)).read_volatile() == 2 {
-                    if *(33554604_usize as *mut u32) == COLOSSEUM_GAME_CODE {
+            if crate::gl!(&gMultibootProgramStruct.gcmb_field_2).read_volatile() != 0 {
+                if crate::gl!(&gMultibootProgramStruct.gcmb_field_2).read_volatile() == 2 {
+                    if unsafe {
+                        /* SAFETY: a pointer the game made itself, as in C. */
+                        *(33554604_usize as *mut u32)
+                    } == COLOSSEUM_GAME_CODE
+                    {
                         CpuSet(
-                            (&raw const (*crate::asmdata::gMultiBootProgram_PokemonColosseum_Start
-                                .cast::<CArray<u16, 81920>>()))
-                                .cast_mut() as *mut c_void,
-                            EWRAM_START as i32 as usize as *mut c_void,
+                            crate::label!(gMultiBootProgram_PokemonColosseum_Start)
+                                .cast::<CArray<u16, 81920>>()
+                                .link()
+                                .cast(),
+                            {
+                                unsafe {
+                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                    crate::global::Link::new(
+                                        (EWRAM_START as i32 as usize as *mut c_void).cast(),
+                                    )
+                                }
+                            },
                             0x14000,
                         );
-                        *(33554604_usize as *mut u32) = COLOSSEUM_GAME_CODE;
+                        unsafe {
+                            /* SAFETY: a pointer the game made itself, as in C. */
+                            *(33554604_usize as *mut u32) = COLOSSEUM_GAME_CODE
+                        };
                     }
-                    GameCubeMultiBoot_ExecuteProgram(crate::gl!(&raw gMultibootProgramStruct));
+                    GameCubeMultiBoot_ExecuteProgram(crate::gl!(&gMultibootProgramStruct));
                 }
             } else {
                 GameCubeMultiBoot_Quit();
@@ -552,7 +503,7 @@ unsafe fn SetUpCopyrightScreen() -> u8 {
     1
 }
 #[unsafe(no_mangle)]
-pub unsafe fn CB2_InitCopyrightScreenAfterBootup() {
+pub fn CB2_InitCopyrightScreenAfterBootup() {
     if SetUpCopyrightScreen() == 0 {
         SetSaveBlocksPointers(GetSaveBlocksPointersBaseOffset());
         ResetMenuAndMonGlobals();
@@ -563,20 +514,14 @@ pub unsafe fn CB2_InitCopyrightScreenAfterBootup() {
         {
             Sav2_ClearSetDefault();
         }
-        SetPokemonCryStereo((*crate::gl!(gSaveBlock2Ptr)).optionsSound() as u32);
-        InitHeap(
-            (*(crate::gl!(&raw @at crate::malloc::gHeap;).cast_const())
-                .cast::<CArray<u8, 114688>>()
-                .cast_mut())
-            .as_mut_ptr() as *mut c_void,
-            HEAP_SIZE,
-        );
+        SetPokemonCryStereo(crate::gl!((crate::save_blocks::save2()).optionsSound()) as u32);
+        crate::malloc::InitHeap();
     }
 }
-pub unsafe fn CB2_InitCopyrightScreenAfterTitleScreen() {
+pub fn CB2_InitCopyrightScreenAfterTitleScreen() {
     SetUpCopyrightScreen();
 }
-pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
+pub(crate) fn Task_Scene1_Load(taskId: u8) {
     SetVBlankCallback(None);
     sIntroCharacterGender.set(
         (if 0 != 0 {
@@ -590,28 +535,29 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
     SetGpuReg(REG_OFFSET_BG2VOFS, 80);
     SetGpuReg(REG_OFFSET_BG1VOFS, 24);
     SetGpuReg(REG_OFFSET_BG0VOFS, 40);
+    LZ77UnCompVram(crate::global::Link::first(&sIntro1Bg_Gfx), {
+        crate::global::Link::<u8>::vram(VRAM as usize).cast()
+    });
     LZ77UnCompVram(
-        sIntro1Bg_Gfx.as_ptr().cast_mut(),
-        VRAM as usize as *mut c_void,
-    );
-    LZ77UnCompVram(
-        sIntro1Bg0_Tilemap.as_ptr().cast_mut(),
-        0x6008000_usize as *mut c_void,
+        crate::global::Link::first(&sIntro1Bg0_Tilemap),
+        crate::global::Link::<u8>::vram(0x6008000),
     );
     {
         {
-            let mut _dest: *mut u16 = 0x6008800_usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::vram(0x6008800);
             let mut _size: u32 = BG_SCREEN_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -620,23 +566,25 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
         }
     }
     LZ77UnCompVram(
-        sIntro1Bg1_Tilemap.as_ptr().cast_mut(),
-        0x6009000_usize as *mut c_void,
+        crate::global::Link::first(&sIntro1Bg1_Tilemap),
+        crate::global::Link::<u8>::vram(0x6009000),
     );
     {
         {
-            let mut _dest: *mut u16 = 0x6009800_usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::vram(0x6009800);
             let mut _size: u32 = BG_SCREEN_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -645,23 +593,25 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
         }
     }
     LZ77UnCompVram(
-        sIntro1Bg2_Tilemap.as_ptr().cast_mut(),
-        0x600a000_usize as *mut c_void,
+        crate::global::Link::first(&sIntro1Bg2_Tilemap),
+        crate::global::Link::<u8>::vram(0x600a000),
     );
     {
         {
-            let mut _dest: *mut u16 = 0x600a800_usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::vram(0x600a800);
             let mut _size: u32 = BG_SCREEN_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -670,23 +620,25 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
         }
     }
     LZ77UnCompVram(
-        sIntro1Bg3_Tilemap.as_ptr().cast_mut(),
-        0x600b000_usize as *mut c_void,
+        crate::global::Link::first(&sIntro1Bg3_Tilemap),
+        crate::global::Link::<u8>::vram(0x600b000),
     );
     {
         {
-            let mut _dest: *mut u16 = 0x600b800_usize as *mut u16;
+            let mut _dest: crate::global::Loan<'_, u16> =
+                crate::global::Link::<u16>::vram(0x600b800);
             let mut _size: u32 = BG_SCREEN_SIZE;
             {
                 {
                     let mut tmp: u16 = 0;
-                    volatile_write(&raw mut tmp, 0);
+                    crate::store!(tmp, 0);
                     {
                         {
-                            let dmaRegs: *mut u32 = 67109076_usize as *mut u32;
-                            volatile_write(dmaRegs, &raw mut tmp as usize as u32);
-                            volatile_write(dmaRegs.at(1), _dest as usize as u32);
-                            volatile_write(dmaRegs.at(2), 0x81000000 | (_size / 2));
+                            let dmaRegs: crate::global::Loan<'_, u32> =
+                                crate::global::Link::<u32>::io(67109076_);
+                            dmaRegs.write_volatile(&raw mut tmp as usize as u32);
+                            (dmaRegs.at(1)).write_volatile(_dest.ptr() as usize as u32);
+                            (dmaRegs.at(2)).write_volatile(0x81000000 | (_size / 2));
                             let _ = (dmaRegs.at(2)).read_volatile();
                         }
                     }
@@ -694,77 +646,61 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
             }
         }
     }
-    LoadPalette(sIntro1Bg_Pal.as_ptr().cast_mut() as *mut c_void, 0, 512);
+    LoadPalette(
+        crate::global::Rom::of(&*sIntro1Bg_Pal).link().cast(),
+        0,
+        512,
+    );
     SetGpuReg(REG_OFFSET_BG3CNT, 38403);
     SetGpuReg(REG_OFFSET_BG2CNT, 37890);
     SetGpuReg(REG_OFFSET_BG1CNT, 37377);
     SetGpuReg(REG_OFFSET_BG0CNT, 36864);
-    LoadCompressedSpriteSheet(sSpriteSheet_WaterDropsAndLogo.as_ptr().cast_mut());
-    LoadCompressedSpriteSheet(sSpriteSheet_FlygonSilhouette.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalettes_Intro1.as_ptr().cast_mut());
-    LoadCompressedSpriteSheet(sSpriteSheet_Sparkle.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalette_Sparkle.as_ptr().cast_mut());
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::first(&sSpriteSheet_WaterDropsAndLogo)
+            .link()
+            .r(),
+    );
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::first(&sSpriteSheet_FlygonSilhouette)
+            .link()
+            .r(),
+    );
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes_Intro1));
+    LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Sparkle).link().r());
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalette_Sparkle));
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[496] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[496])).cast(),
         16,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[481] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[481])).cast(),
         15,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[466] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[466])).cast(),
         14,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[451] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[451])).cast(),
         13,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[436] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[436])).cast(),
         12,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[421] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[421])).cast(),
         11,
     );
     CpuSet(
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[256] as *mut c_void,
-        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferUnfaded;).cast_const())
-            .cast::<CArray<u16, 512>>()
-            .cast_mut())[406] as *mut c_void,
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[256])).cast(),
+        crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferUnfaded;[406])).cast(),
         10,
     );
     CreateGameFreakLogoSprites(120, 80, 0);
@@ -775,7 +711,7 @@ pub(crate) unsafe fn Task_Scene1_Load(taskId: u8) {
     );
     task_set_func(taskId, Some(Task_Scene1_FadeIn));
 }
-pub(crate) unsafe fn Task_Scene1_FadeIn(taskId: u8) {
+pub(crate) fn Task_Scene1_FadeIn(taskId: u8) {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, 0);
     SetVBlankCallback(Some(VBlankCB_Intro));
     SetGpuReg(0x0, 8000);
@@ -784,7 +720,7 @@ pub(crate) unsafe fn Task_Scene1_FadeIn(taskId: u8) {
     m4aSongNumStart(MUS_INTRO);
     ResetSerial();
 }
-pub(crate) unsafe fn Task_Scene1_WaterDrops(taskId: u8) {
+pub(crate) fn Task_Scene1_WaterDrops(taskId: u8) {
     if gIntroFrameCounter.get() == TIMER_BIG_DROP_START {
         {
             let gl_i0 = task_get(taskId, 0);
@@ -822,8 +758,9 @@ pub(crate) unsafe fn Task_Scene1_WaterDrops(taskId: u8) {
         task_set_func(taskId, Some(Task_Scene1_PanUp));
     }
 }
-pub(crate) unsafe fn Task_CreateSparkles(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_CreateSparkles(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if ({
         *data.at(2) += 1;
         *data.at(2)
@@ -836,7 +773,7 @@ pub(crate) unsafe fn Task_CreateSparkles(taskId: u8) {
     match *data {
         0 => {
             CreateSprite(
-                (&raw const *sSpriteTemplate_Sparkle).cast_mut(),
+                crate::global::Rom::of(&*sSpriteTemplate_Sparkle),
                 sSparkleCoords[*data.at(4)][0] as i16,
                 sSparkleCoords[*data.at(4)][1] as i16 + *data.at(3),
                 0,
@@ -858,16 +795,16 @@ pub(crate) unsafe fn Task_CreateSparkles(taskId: u8) {
         DestroyTask(taskId);
     }
 }
-pub(crate) unsafe fn SpriteCB_Sparkle(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Sparkle(sprite: &crate::global::Global<Sprite>) {
     if ({
-        (*sprite).data[0] += 1;
-        (*sprite).data[0]
+        crate::gl!(sprite.data[0] += 1);
+        crate::gl!(sprite.data[0])
     }) == 12
     {
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn Task_Scene1_PanUp(taskId: u8) {
+pub(crate) fn Task_Scene1_PanUp(taskId: u8) {
     if gIntroFrameCounter.get() < TIMER_END_PAN_UP {
         let mut offset: i32 = ((task_get(taskId, tBg2PosHi) as i32) << 16)
             + task_get(taskId, tBg2PosLo) as u16 as i32;
@@ -889,12 +826,12 @@ pub(crate) unsafe fn Task_Scene1_PanUp(taskId: u8) {
         SetGpuReg(REG_OFFSET_BG0VOFS, task_get(taskId, tBg3PosHi) as u16);
         if gIntroFrameCounter.get() == TIMER_FLYGON_SILHOUETTE_APPEAR {
             let spriteId: u8 = CreateSprite(
-                (&raw const *sSpriteTemplate_FlygonSilhouette).cast_mut(),
+                crate::global::Rom::of(&*sSpriteTemplate_FlygonSilhouette),
                 120,
                 DISPLAY_HEIGHT as i16,
                 10,
             );
-            (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+            crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         }
     } else {
         if gIntroFrameCounter.get() > TIMER_END_SCENE_1 {
@@ -908,7 +845,7 @@ pub(crate) fn Task_Scene1_End(taskId: u8) {
         task_set_func(taskId, Some(Task_Scene2_Load));
     }
 }
-pub(crate) unsafe fn Task_Scene2_Load(taskId: u8) {
+pub(crate) fn Task_Scene2_Load(taskId: u8) {
     IntroResetGpuRegs();
     SetVBlankCallback(None);
     ResetSpriteData();
@@ -919,54 +856,59 @@ pub(crate) unsafe fn Task_Scene2_Load(taskId: u8) {
     LoadIntroPart2Graphics(1);
     task_set_func(taskId, Some(Task_Scene2_CreateSprites));
 }
-pub(crate) unsafe fn Task_Scene2_CreateSprites(taskId: u8) {
+pub(crate) fn Task_Scene2_CreateSprites(taskId: u8) {
     if sIntroCharacterGender.get() == MALE as u16 {
-        LoadCompressedSpriteSheet(
-            (*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_IntroBrendan)
-                .cast::<CArray<CompressedSpriteSheet, 0>>())
+        LoadCompressedSpriteSheet(crate::global::cell(
+            (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::intro_credits_graphics::gSpriteSheet_IntroBrendan,
+            ))
             .as_ptr()
             .cast_mut(),
-        );
+        ));
     } else {
-        LoadCompressedSpriteSheet(
-            (*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_IntroMay)
-                .cast::<CArray<CompressedSpriteSheet, 0>>())
+        LoadCompressedSpriteSheet(crate::global::cell(
+            (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                &crate::data::intro_credits_graphics::gSpriteSheet_IntroMay,
+            ))
             .as_ptr()
             .cast_mut(),
-        );
+        ));
     }
-    LoadCompressedSpriteSheet(
-        (*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_IntroBicycle)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())
+    LoadCompressedSpriteSheet(crate::global::cell(
+        (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+            &crate::data::intro_credits_graphics::gSpriteSheet_IntroBicycle,
+        ))
         .as_ptr()
         .cast_mut(),
-    );
-    LoadCompressedSpriteSheet(
-        (*(&raw const crate::data::intro_credits_graphics::gSpriteSheet_IntroFlygon)
-            .cast::<CArray<CompressedSpriteSheet, 0>>())
+    ));
+    LoadCompressedSpriteSheet(crate::global::cell(
+        (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+            &crate::data::intro_credits_graphics::gSpriteSheet_IntroFlygon,
+        ))
         .as_ptr()
         .cast_mut(),
-    );
+    ));
     let mut spriteId: u8 = 0;
     while spriteId < 3 {
-        LoadCompressedSpriteSheet((&raw const sSpriteSheet_RunningPokemon[spriteId]).cast_mut());
+        LoadCompressedSpriteSheet(
+            crate::global::Rom::of(&sSpriteSheet_RunningPokemon[spriteId])
+                .link()
+                .r(),
+        );
         spriteId += 1;
     }
-    LoadSpritePalettes(
-        (*(&raw const crate::data::intro_credits_graphics::gSpritePalettes_IntroPlayerFlygon)
-            .cast::<CArray<SpritePalette, 0>>())
-        .as_ptr()
-        .cast_mut(),
-    );
-    LoadSpritePalettes(sSpritePalettes_RunningPokemon.as_ptr().cast_mut());
+    LoadSpritePalettes(crate::global::Link::table(
+        &crate::data::intro_credits_graphics::gSpritePalettes_IntroPlayerFlygon,
+    ));
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalettes_RunningPokemon));
     CreateSprite(
-        (&raw const *sSpriteTemplate_Manectric).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Manectric),
         272,
         128,
         0,
     );
     CreateSprite(
-        (&raw const *sSpriteTemplate_Torchic).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_Torchic),
         288,
         110,
         1,
@@ -977,9 +919,14 @@ pub(crate) unsafe fn Task_Scene2_CreateSprites(taskId: u8) {
         spriteId = CreateIntroMaySprite(272, 100);
     }
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_PlayerOnBicycle));
-    crate::gl!(gSprites[spriteId].anims = sAnims_PlayerBicycle.as_ptr().cast_mut());
+    crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_PlayerBicycle[0]));
     task_set(taskId, tPlayerSpriteId, spriteId as i16);
-    CreateSprite((&raw const *sSpriteTemplate_Volbeat).cast_mut(), 272, 80, 4);
+    CreateSprite(
+        crate::global::Rom::of(&*sSpriteTemplate_Volbeat),
+        272,
+        80,
+        4,
+    );
     spriteId = CreateIntroFlygonSprite(-64, 60);
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Flygon));
     task_set(taskId, tFlygonSpriteId, spriteId as i16);
@@ -993,7 +940,7 @@ pub(crate) unsafe fn Task_Scene2_CreateSprites(taskId: u8) {
     SetIntroPart2BgCnt(1);
     task_set_func(taskId, Some(Task_Scene2_BikeRide));
 }
-pub(crate) unsafe fn Task_Scene2_BikeRide(taskId: u8) {
+pub(crate) fn Task_Scene2_BikeRide(taskId: u8) {
     if gIntroFrameCounter.get() == TIMER_TORCHIC_EXIT {
         gIntroCredits_MovingSceneryState.set(INTROCRED_SCENERY_FROZEN);
         DestroyTask(task_get(taskId, 0) as u8);
@@ -1050,226 +997,225 @@ pub(crate) fn Task_Scene2_End(taskId: u8) {
         task_set_func(taskId, Some(Task_Scene3_Load));
     }
 }
-pub(crate) unsafe fn SpriteCB_Volbeat(sprite: *mut Sprite) {
-    (*sprite).data[sCosYIdx] += 4;
+pub(crate) fn SpriteCB_Volbeat(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[sCosYIdx] += 4);
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == VOLBEAT_WAIT_ENTER {
             fall = true;
             if ({
-                (*sprite).data[sStateDelay] += 1;
-                (*sprite).data[sStateDelay]
+                crate::gl!(sprite.data[sStateDelay] += 1);
+                crate::gl!(sprite.data[sStateDelay])
             }) < 180
             {
                 break 'l1;
             }
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == VOLBEAT_ENTER {
-            (*sprite).x -= 4;
-            if (*sprite).x == 60 {
-                (*sprite).data[sState] = VOLBEAT_WAIT_STATE;
-                (*sprite).data[sStateDelay] = 20;
-                (*sprite).data[sNextState] = VOLBEAT_ZIP_BACKWARD;
+            crate::gl!(sprite.x -= 4);
+            if crate::gl!(sprite.x) == 60 {
+                crate::gl!(sprite.data[sState] = VOLBEAT_WAIT_STATE);
+                crate::gl!(sprite.data[sStateDelay] = 20);
+                crate::gl!(sprite.data[sNextState] = VOLBEAT_ZIP_BACKWARD);
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_ZIP_BACKWARD {
-            (*sprite).x += 8;
-            (*sprite).y -= 2;
-            if (*sprite).x == 124 {
-                (*sprite).data[sState] = VOLBEAT_WAIT_STATE;
-                (*sprite).data[sStateDelay] = 20;
-                (*sprite).data[sNextState] = VOLBEAT_ZIP_DOWN;
+            crate::gl!(sprite.x += 8);
+            crate::gl!(sprite.y -= 2);
+            if crate::gl!(sprite.x) == 124 {
+                crate::gl!(sprite.data[sState] = VOLBEAT_WAIT_STATE);
+                crate::gl!(sprite.data[sStateDelay] = 20);
+                crate::gl!(sprite.data[sNextState] = VOLBEAT_ZIP_DOWN);
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_ZIP_DOWN {
-            (*sprite).y += 4;
-            if (*sprite).y == 80 {
-                (*sprite).data[sState] = VOLBEAT_WAIT_STATE;
-                (*sprite).data[sStateDelay] = 10;
-                (*sprite).data[sNextState] = VOLBEAT_ZIP_FORWARD;
+            crate::gl!(sprite.y += 4);
+            if crate::gl!(sprite.y) == 80 {
+                crate::gl!(sprite.data[sState] = VOLBEAT_WAIT_STATE);
+                crate::gl!(sprite.data[sStateDelay] = 10);
+                crate::gl!(sprite.data[sNextState] = VOLBEAT_ZIP_FORWARD);
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_ZIP_FORWARD {
-            (*sprite).x -= 8;
-            (*sprite).y -= 2;
-            if (*sprite).x == 60 {
-                (*sprite).data[sState] = VOLBEAT_WAIT_STATE;
-                (*sprite).data[sStateDelay] = 10;
-                (*sprite).data[sNextState] = VOLBEAT_INIT_FIGURE_8;
+            crate::gl!(sprite.x -= 8);
+            crate::gl!(sprite.y -= 2);
+            if crate::gl!(sprite.x) == 60 {
+                crate::gl!(sprite.data[sState] = VOLBEAT_WAIT_STATE);
+                crate::gl!(sprite.data[sStateDelay] = 10);
+                crate::gl!(sprite.data[sNextState] = VOLBEAT_INIT_FIGURE_8);
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_INIT_FIGURE_8 {
             fall = true;
-            (*sprite).x += 60;
-            (*sprite).data[sSinXIdx] = 0xC0;
-            (*sprite).data[sSinYIdx] = 0x80;
-            (*sprite).data[sFig8Loops] = 3;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.x += 60);
+            crate::gl!(sprite.data[sSinXIdx] = 0xC0);
+            crate::gl!(sprite.data[sSinYIdx] = 0x80);
+            crate::gl!(sprite.data[sFig8Loops] = 3);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == VOLBEAT_FIGURE_8 {
-            (*sprite).x2 = Sin((*sprite).data[sSinXIdx] as u8 as i16, 0x3C);
-            (*sprite).y2 = Sin((*sprite).data[sSinYIdx] as u8 as i16, 0x14);
-            (*sprite).data[sSinXIdx] += 2;
-            (*sprite).data[sSinYIdx] += 4;
-            if (*sprite).data[sSinXIdx] as i32 & 0xFF == 64 {
-                (*sprite).set_hFlip(FALSE as u16);
+            crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[sSinXIdx]) as u8 as i16, 0x3C));
+            crate::gl!(sprite.y2 = Sin(crate::gl!(sprite.data[sSinYIdx]) as u8 as i16, 0x14));
+            crate::gl!(sprite.data[sSinXIdx] += 2);
+            crate::gl!(sprite.data[sSinYIdx] += 4);
+            if crate::gl!(sprite.data[sSinXIdx]) as i32 & 0xFF == 64 {
+                crate::gl!(sprite.set_hFlip(FALSE as u16));
                 if ({
-                    (*sprite).data[sFig8Loops] -= 1;
-                    (*sprite).data[sFig8Loops]
+                    crate::gl!(sprite.data[sFig8Loops] -= 1);
+                    crate::gl!(sprite.data[sFig8Loops])
                 }) == 0
                 {
-                    (*sprite).x += (*sprite).x2;
-                    (*sprite).x2 = 0;
-                    (*sprite).data[sState] += 1;
+                    crate::gl!(sprite.x += crate::gl!(sprite.x2));
+                    crate::gl!(sprite.x2 = 0);
+                    crate::gl!(sprite.data[sState] += 1);
                 }
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_EXIT {
-            (*sprite).x -= 2;
-            (*sprite).y2 = Sin((*sprite).data[sSinYIdx] as u8 as i16, 0x14);
-            (*sprite).data[sSinYIdx] += 4;
-            if (*sprite).x < -16 {
+            crate::gl!(sprite.x -= 2);
+            crate::gl!(sprite.y2 = Sin(crate::gl!(sprite.data[sSinYIdx]) as u8 as i16, 0x14));
+            crate::gl!(sprite.data[sSinYIdx] += 4);
+            if crate::gl!(sprite.x) < -16 {
                 DestroySprite(sprite);
             }
             break 'l1;
         }
         if sw1 == VOLBEAT_WAIT_STATE {
-            (*sprite).y2 = Cos((*sprite).data[sCosYIdx] as u8 as i16, 2);
+            crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[sCosYIdx]) as u8 as i16, 2));
             if ({
-                (*sprite).data[sStateDelay] -= 1;
-                (*sprite).data[sStateDelay]
+                crate::gl!(sprite.data[sStateDelay] -= 1);
+                crate::gl!(sprite.data[sStateDelay])
             }) == 0
             {
-                (*sprite).data[sState] = (*sprite).data[sNextState];
+                crate::gl!(sprite.data[sState] = crate::gl!(sprite.data[sNextState]));
             }
             break 'l1;
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Torchic(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_Torchic(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
             if gIntroFrameCounter.get() == TIMER_TORCHIC_ENTER {
                 StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         1 => {
             if gIntroFrameCounter.get() == TIMER_PLAYER_HOLD_POSITION {
                 StartSpriteAnim(sprite, TORCHIC_ANIM_WALK);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             } else {
-                (*sprite).data[sMoveTimer] += 64;
-                if (*sprite).data[sMoveTimer] as i32 & 0xFF00 != 0 {
-                    (*sprite).x -= 1;
-                    (*sprite).data[sMoveTimer] &= 0xFF;
+                crate::gl!(sprite.data[sMoveTimer] += 64);
+                if crate::gl!(sprite.data[sMoveTimer]) as i32 & 0xFF00 != 0 {
+                    crate::gl!(sprite.x -= 1);
+                    crate::gl!(sprite.data[sMoveTimer] &= 0xFF);
                 }
             }
         }
         2 => {
             if gIntroFrameCounter.get() != TIMER_TORCHIC_SPEED_UP {
-                (*sprite).data[sMoveTimer] += 32;
-                if (*sprite).data[sMoveTimer] as i32 & 0xFF00 != 0 {
-                    (*sprite).x += 1;
-                    (*sprite).data[sMoveTimer] &= 0xFF;
+                crate::gl!(sprite.data[sMoveTimer] += 32);
+                if crate::gl!(sprite.data[sMoveTimer]) as i32 & 0xFF00 != 0 {
+                    crate::gl!(sprite.x += 1);
+                    crate::gl!(sprite.data[sMoveTimer] &= 0xFF);
                 }
             } else {
                 StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
-                (*sprite).data[sState] += 1;
-                (*sprite).data[2] = 80;
+                crate::gl!(sprite.data[sState] += 1);
+                crate::gl!(sprite.data[2] = 80);
             }
         }
         3 => {
             if ({
-                (*sprite).data[2] -= 1;
-                (*sprite).data[2]
+                crate::gl!(sprite.data[2] -= 1);
+                crate::gl!(sprite.data[2])
             }) != 0
             {
-                (*sprite).data[sMoveTimer] += 64;
-                if (*sprite).data[sMoveTimer] as i32 & 0xFF00 != 0 {
-                    (*sprite).x -= 1;
-                    (*sprite).data[sMoveTimer] &= 0xFF;
+                crate::gl!(sprite.data[sMoveTimer] += 64);
+                if crate::gl!(sprite.data[sMoveTimer]) as i32 & 0xFF00 != 0 {
+                    crate::gl!(sprite.x -= 1);
+                    crate::gl!(sprite.data[sMoveTimer] &= 0xFF);
                 }
             } else {
                 StartSpriteAnim(sprite, TORCHIC_ANIM_TRIP);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         4 => {
-            if (*sprite).animEnded() != 0 {
-                (*sprite).x += 4;
+            if crate::gl!(sprite.animEnded()) != 0 {
+                crate::gl!(sprite.x += 4);
             }
-            if (*sprite).x > 336 {
+            if crate::gl!(sprite.x) > 336 {
                 StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         5 if gIntroFrameCounter.get() >= TIMER_TORCHIC_EXIT => {
-            (*sprite).x -= 2;
+            crate::gl!(sprite.x -= 2);
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_Manectric(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_Manectric(sprite: &crate::global::Global<Sprite>) {
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == 0 {
             if gIntroFrameCounter.get() == TIMER_MANECTRIC_ENTER {
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
             break 'l1;
         }
         if sw1 == 1 {
             fall = true;
-            (*sprite).x -= 2;
+            crate::gl!(sprite.x -= 2);
             if gIntroFrameCounter.get() != TIMER_MANECTRIC_RUN_CIRCULAR {
                 break 'l1;
             }
-            (*sprite).y -= 12;
-            (*sprite).data[sSinIdx] = 0x80;
-            (*sprite).data[sCosIdx] = 0;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.y -= 12);
+            crate::gl!(sprite.data[sSinIdx] = 0x80);
+            crate::gl!(sprite.data[sCosIdx] = 0);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 2 {
-            if (*sprite).x as i32 + (*sprite).x2 as i32 <= -32 {
+            if crate::gl!(sprite.x) as i32 + crate::gl!(sprite.x2) as i32 <= -32 {
                 DestroySprite(sprite);
             } else {
-                if (*sprite).data[sSinIdx] as i32 & 0xFF < 64 {
-                    (*sprite).x2 = Sin((*sprite).data[sSinIdx] as u8 as i16, 16);
+                if crate::gl!(sprite.data[sSinIdx]) as i32 & 0xFF < 64 {
+                    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[sSinIdx]) as u8 as i16, 16));
                 } else {
-                    if (*sprite).data[sSinIdx] as i32 & 0xFF == 64 {
-                        (*sprite).x -= 48;
+                    if crate::gl!(sprite.data[sSinIdx]) as i32 & 0xFF == 64 {
+                        crate::gl!(sprite.x -= 48);
                     }
-                    (*sprite).x2 = Sin((*sprite).data[sSinIdx] as u8 as i16, 64);
+                    crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[sSinIdx]) as u8 as i16, 64));
                 }
-                (*sprite).data[sSinIdx] += 1;
-                (*sprite).y2 = Cos((*sprite).data[sCosIdx] as u8 as i16, 12);
-                (*sprite).data[sCosIdx] += 1;
+                crate::gl!(sprite.data[sSinIdx] += 1);
+                crate::gl!(sprite.y2 = Cos(crate::gl!(sprite.data[sCosIdx]) as u8 as i16, 12));
+                crate::gl!(sprite.data[sCosIdx] += 1);
             }
             break 'l1;
         }
     }
 }
-pub(crate) unsafe fn Task_Scene3_Load(taskId: u8) {
+pub(crate) fn Task_Scene3_Load(taskId: u8) {
     IntroResetGpuRegs();
+    LZ77UnCompVram(crate::global::Link::first(&sIntroPokeball_Gfx), {
+        crate::global::Link::<u8>::vram(VRAM as usize).cast()
+    });
     LZ77UnCompVram(
-        sIntroPokeball_Gfx.as_ptr().cast_mut(),
-        VRAM as usize as *mut c_void,
-    );
-    LZ77UnCompVram(
-        sIntroPokeball_Tilemap.as_ptr().cast_mut(),
-        0x6004000_usize as *mut c_void,
+        crate::global::Link::first(&sIntroPokeball_Tilemap),
+        crate::global::Link::<u8>::vram(0x6004000),
     );
     LoadPalette(
-        sIntroPokeball_Pal.as_ptr().cast_mut() as *mut c_void,
+        crate::global::Rom::of(&*sIntroPokeball_Pal).link().cast(),
         0,
         512,
     );
@@ -1287,7 +1233,7 @@ pub(crate) unsafe fn Task_Scene3_Load(taskId: u8) {
     gIntroFrameCounter.set(0);
     m4aSongNumStart(MUS_INTRO_BATTLE);
 }
-pub(crate) unsafe fn Task_Scene3_SpinPokeball(taskId: u8) {
+pub(crate) fn Task_Scene3_SpinPokeball(taskId: u8) {
     task_set(taskId, tAlpha, task_get(taskId, tAlpha) + 0x400);
     if task_get(taskId, tZoomDiv) <= 0x6BF {
         task_set(
@@ -1318,58 +1264,67 @@ pub(crate) fn Task_Scene3_WaitGroudon(taskId: u8) {
         task_set_func(taskId, Some(Task_Scene3_LoadGroudon));
     }
 }
-pub(crate) unsafe fn Task_Scene3_LoadGroudon(taskId: u8) {
-    if (*gPaletteFade.as_ptr()).active() == 0 {
+pub(crate) fn Task_Scene3_LoadGroudon(taskId: u8) {
+    if crate::gl!(gPaletteFade.active()) == 0 {
         IntroResetGpuRegs();
         ResetSpriteData();
         FreeAllSpritePalettes();
         gReservedSpritePaletteCount.set(8);
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gIntroGroudon_Gfx).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            VRAM as usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gIntroGroudon_Gfx),
+            crate::global::Link::<u8>::vram(VRAM as usize).cast(),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gIntroGroudon_Tilemap).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            0x600c000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gIntroGroudon_Tilemap),
+            crate::global::Link::<u8>::vram(0x600c000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gIntroLegendBg_Gfx).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            0x6004000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gIntroLegendBg_Gfx),
+            crate::global::Link::<u8>::vram(0x6004000),
         );
         LZDecompressVram(
-            (*(&raw const crate::data::graphics::gIntroGroudonBg_Tilemap).cast::<CArray<u32, 0>>())
-                .as_ptr()
-                .cast_mut(),
-            0x600e000_usize as *mut c_void,
+            crate::global::Link::table(&crate::data::graphics::gIntroGroudonBg_Tilemap),
+            crate::global::Link::<u8>::vram(0x600e000),
         );
         LoadCompressedSpriteSheetUsingHeap(
-            (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPicTable)
-                .cast::<CArray<CompressedSpriteSheet, 0>>())[58])
-                .cast_mut(),
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                    &crate::data::battle_anim::gBattleAnimPicTable,
+                ))[58],
+            )
+            .link()
+            .r(),
         );
         LoadCompressedSpritePaletteUsingHeap(
-            (&raw const (*(&raw const crate::data::battle_anim::gBattleAnimPaletteTable)
-                .cast::<CArray<CompressedSpritePalette, 0>>())[58])
-                .cast_mut(),
+            crate::global::Rom::of(
+                &(*crate::c::view::<CArray<CompressedSpritePalette, 0>, _>(
+                    &crate::data::battle_anim::gBattleAnimPaletteTable,
+                ))[58],
+            )
+            .link()
+            .r(),
         );
         CpuSet(
-            (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                .cast::<CArray<CArray<u16, 16>, 16>>())
-            .as_ptr()
-            .cast_mut() as *mut c_void,
-            (*gPlttBufferUnfaded.as_ptr()).as_mut_ptr() as *mut c_void,
+            {
+                unsafe {
+                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                    crate::global::Link::new(
+                        ((*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                            &crate::data::graphics::gIntro3Bg_Pal,
+                        ))
+                        .as_ptr()
+                        .cast_mut() as *mut c_void)
+                            .cast(),
+                    )
+                }
+            },
+            crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast(),
             256,
         );
         task_set_func(taskId, Some(Task_Scene3_InitGroudonBg));
     }
 }
-pub(crate) unsafe fn Task_Scene3_InitGroudonBg(taskId: u8) {
+pub(crate) fn Task_Scene3_InitGroudonBg(taskId: u8) {
     SetGpuReg(REG_OFFSET_WIN0H, DISPLAY_WIDTH);
     SetGpuReg(REG_OFFSET_WIN0V, DISPLAY_HEIGHT);
     SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_ALL);
@@ -1390,7 +1345,7 @@ pub(crate) unsafe fn Task_Scene3_InitGroudonBg(taskId: u8) {
     );
     task_set_func(taskId, Some(Task_Scene3_NarrowWindow));
 }
-pub(crate) unsafe fn Task_Scene3_NarrowWindow(taskId: u8) {
+pub(crate) fn Task_Scene3_NarrowWindow(taskId: u8) {
     if task_get(taskId, tWinPos) != NARROW_HEIGHT {
         task_set(taskId, tWinPos, task_get(taskId, tWinPos) + 4);
         SetGpuReg(
@@ -1406,13 +1361,14 @@ pub(crate) unsafe fn Task_Scene3_NarrowWindow(taskId: u8) {
 pub(crate) fn Task_Scene3_EndNarrowWindow(taskId: u8) {
     task_set_func(taskId, Some(Task_Scene3_StartGroudon));
 }
-pub(crate) unsafe fn Task_Scene3_StartGroudon(taskId: u8) {
+pub(crate) fn Task_Scene3_StartGroudon(taskId: u8) {
     task_set(taskId, tState, 0);
     task_set_func(taskId, Some(Task_Scene3_Groudon));
     ScanlineEffect_InitWave(0, DISPLAY_HEIGHT as u8, 4, 4, 1, 4, 0);
 }
-pub(crate) unsafe fn Task_Scene3_Groudon(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_Scene3_Groudon(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(5) += 1;
     if *data >= 1 && *data <= 7 && *data.at(5) % 2 == 0 {
         *data.at(4) ^= 3;
@@ -1441,14 +1397,23 @@ pub(crate) unsafe fn Task_Scene3_Groudon(taskId: u8) {
             {
                 *data.at(6) = 2;
                 CpuSet(
-                    ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at(*data.at(7)) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[31] as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(*data.at(7))
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[31]))
+                        .cast(),
                     1,
                 );
                 *data.at(7) += 2;
@@ -1475,14 +1440,23 @@ pub(crate) unsafe fn Task_Scene3_Groudon(taskId: u8) {
             {
                 *data.at(6) = 2;
                 CpuSet(
-                    ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at(*data.at(7)) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[31] as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(*data.at(7))
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[31]))
+                        .cast(),
                     1,
                 );
                 *data.at(7) -= 2;
@@ -1547,89 +1521,83 @@ pub(crate) unsafe fn Task_Scene3_Groudon(taskId: u8) {
                 *data += 1;
             }
         }
-        9 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        9 if crate::gl!(gPaletteFade.active()) == 0 => {
             task_set_func(taskId, Some(Task_Scene3_LoadKyogre));
-            (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                .cast::<ScanlineEffect>()
-                .cast_mut())
-            .state = 3;
+            crate::gl!(@at crate::scanline_effect::gScanlineEffect;.state = 3);
         }
         _ => {}
     }
 }
-unsafe fn CreateGroudonRockSprites(taskId: u8) {
+fn CreateGroudonRockSprites(taskId: u8) {
     let mut spriteId: u8 = 0;
     for i in 0..6i32 {
         spriteId = CreateSprite(
-            (&raw const (*(&raw const crate::data::battle_anim_rock::gAncientPowerRockSpriteTemplate).cast::<SpriteTemplate>())).cast_mut(),
+            crate::global::Rom::of(&crate::data::battle_anim_rock::gAncientPowerRockSpriteTemplate)
+                .cast::<SpriteTemplate>(),
             sGroudonRockData[i][0],
             DISPLAY_HEIGHT as i16,
             i as u8,
         );
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_GroudonRocks));
-        (*gSprites.as_ptr())[spriteId].oam.set_priority(0);
+        crate::gl!(gSprites[spriteId].oam.set_priority(0));
         {
             let gl_i8 = sRockId;
             crate::gl!(gSprites[spriteId].data[gl_i8] = i as i16)
         };
         crate::gl!(gSprites[spriteId].data[4] = taskId as i16);
         StartSpriteAnim(
-            crate::gl!(&raw gSprites[spriteId]),
+            crate::gl!(&gSprites[spriteId]),
             sGroudonRockData[i][1] as u8,
         );
     }
 }
-pub(crate) unsafe fn SpriteCB_GroudonRocks(sprite: *mut Sprite) {
-    (*sprite).data[3] += 1;
-    if (*sprite).data[3] % 2 == 0 {
-        (*sprite).y2 ^= 3;
+pub(crate) fn SpriteCB_GroudonRocks(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[3] += 1);
+    if crate::gl!(sprite.data[3]) % 2 == 0 {
+        crate::gl!(sprite.y2 ^= 3);
     }
-    match (*sprite).data[0] {
+    match crate::gl!(sprite.data[0]) {
         0 => {
-            (*sprite).data[sSpeed] += sGroudonRockData[(*sprite).data[sRockId]][2];
-            (*sprite).y -= (((*sprite).data[sSpeed] as i32 & 0xFF00) >> 8) as i16;
-            (*sprite).data[sSpeed] &= 0xFF;
-            if task_get((*sprite).data[4], 0) > 7 {
-                (*sprite).data[0] += 1;
+            crate::gl!(
+                sprite.data[sSpeed] += sGroudonRockData[crate::gl!(sprite.data[sRockId])][2]
+            );
+            crate::gl!(sprite.y -= ((crate::gl!(sprite.data[sSpeed]) as i32 & 0xFF00) >> 8) as i16);
+            crate::gl!(sprite.data[sSpeed] &= 0xFF);
+            if task_get(crate::gl!(sprite.data[4]), 0) > 7 {
+                crate::gl!(sprite.data[0] += 1);
             }
         }
         1 => {
-            if (*sprite).x < 120 {
-                (*sprite).x -= 2;
+            if crate::gl!(sprite.x) < 120 {
+                crate::gl!(sprite.x -= 2);
             } else {
-                (*sprite).x += 2;
+                crate::gl!(sprite.x += 2);
             }
-            if (*sprite).y < 80 {
-                (*sprite).y -= 2;
+            if crate::gl!(sprite.y) < 80 {
+                crate::gl!(sprite.y -= 2);
             } else {
-                (*sprite).y += 2;
+                crate::gl!(sprite.y += 2);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_Scene3_LoadKyogre(taskId: u8) {
+pub(crate) fn Task_Scene3_LoadKyogre(taskId: u8) {
     ResetSpriteData();
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroKyogre_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        VRAM as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroKyogre_Gfx),
+        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroKyogre_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600c000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroKyogre_Tilemap),
+        crate::global::Link::<u8>::vram(0x600c000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroKyogreBg_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600e000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroKyogreBg_Tilemap),
+        crate::global::Link::<u8>::vram(0x600e000),
     );
-    LoadCompressedSpriteSheet(sSpriteSheet_Bubbles.as_ptr().cast_mut());
-    LoadSpritePalette(sSpritePalette_Bubbles.as_ptr().cast_mut());
+    LoadCompressedSpriteSheet(crate::global::Rom::first(&sSpriteSheet_Bubbles).link().r());
+    LoadSpritePalette(crate::global::Link::first(&sSpritePalette_Bubbles));
     BeginNormalPaletteFade(0xfffffffe, 0, 16, 0, 65535);
     task_set_func(taskId, Some(Task_Scene3_Kyogre));
     task_set(taskId, tState, 0);
@@ -1653,8 +1621,9 @@ pub(crate) unsafe fn Task_Scene3_LoadKyogre(taskId: u8) {
         0,
     );
 }
-pub(crate) unsafe fn Task_Scene3_Kyogre(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_Scene3_Kyogre(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     PanFadeAndZoomScreen(
         *data.at(1) as u16,
         *data.at(2) as u16,
@@ -1766,14 +1735,23 @@ pub(crate) unsafe fn Task_Scene3_Kyogre(taskId: u8) {
             {
                 *data.at(6) = 4;
                 CpuSet(
-                    ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at(*data.at(7)) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[47] as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(*data.at(7))
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[47]))
+                        .cast(),
                     1,
                 );
                 *data.at(7) -= 2;
@@ -1803,14 +1781,23 @@ pub(crate) unsafe fn Task_Scene3_Kyogre(taskId: u8) {
             {
                 *data.at(6) = 4;
                 CpuSet(
-                    ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at(*data.at(7)) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[47] as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(*data.at(7))
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[47]))
+                        .cast(),
                     1,
                 );
                 *data.at(7) += 2;
@@ -1853,27 +1840,24 @@ pub(crate) unsafe fn Task_Scene3_Kyogre(taskId: u8) {
             break 'l1;
         }
         if sw1 == 13 {
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set_func(taskId, Some(Task_Scene3_LoadClouds1));
-                (*(crate::gl!(&raw @at crate::scanline_effect::gScanlineEffect;).cast_const())
-                    .cast::<ScanlineEffect>()
-                    .cast_mut())
-                .state = 3;
+                crate::gl!(@at crate::scanline_effect::gScanlineEffect;.state = 3);
             }
             break 'l1;
         }
     }
 }
-unsafe fn CreateKyogreBubbleSprites_Body(taskId: u8) {
+fn CreateKyogreBubbleSprites_Body(taskId: u8) {
     let mut spriteId: u8 = 0;
     for i in 0..NUM_BUBBLES_IN_SET {
         spriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_Bubbles).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Bubbles),
             sKyogreBubbleData[i][0],
             sKyogreBubbleData[i][1],
             i as u8,
         );
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         crate::gl!(gSprites[spriteId].data[5] = taskId as i16);
         crate::gl!(gSprites[spriteId].data[6] = sKyogreBubbleData[i][2]);
         {
@@ -1882,16 +1866,16 @@ unsafe fn CreateKyogreBubbleSprites_Body(taskId: u8) {
         };
     }
 }
-unsafe fn CreateKyogreBubbleSprites_Fins() {
+fn CreateKyogreBubbleSprites_Fins() {
     let mut spriteId: u8 = 0;
     for i in 0..NUM_BUBBLES_IN_SET {
         spriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_Bubbles).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_Bubbles),
             sKyogreBubbleData[i + NUM_BUBBLES_IN_SET][0],
             sKyogreBubbleData[i + NUM_BUBBLES_IN_SET][1],
             i as u8,
         );
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
         crate::gl!(gSprites[spriteId].data[6] = sKyogreBubbleData[i][2]);
         {
             let gl_i10 = sUnk;
@@ -1899,48 +1883,48 @@ unsafe fn CreateKyogreBubbleSprites_Fins() {
         };
     }
 }
-pub(crate) unsafe fn SpriteCB_KyogreBubbles(sprite: *mut Sprite) {
-    match (*sprite).data[0] {
+pub(crate) fn SpriteCB_KyogreBubbles(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[0]) {
         0 => {
-            if (*sprite).data[6] == 0 {
-                (*sprite).data[sSinIdx] = ((*sprite).data[sSinIdx] + 11) & 0xFF;
-                (*sprite).x2 = Sin((*sprite).data[sSinIdx], 4);
-                (*sprite).data[sBaseY] += 48;
-                (*sprite).y2 = -((*sprite).data[sBaseY] >> 8);
-                if (*sprite).animEnded() != 0 {
+            if crate::gl!(sprite.data[6]) == 0 {
+                crate::gl!(sprite.data[sSinIdx] = (crate::gl!(sprite.data[sSinIdx]) + 11) & 0xFF);
+                crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[sSinIdx]), 4));
+                crate::gl!(sprite.data[sBaseY] += 48);
+                crate::gl!(sprite.y2 = -(crate::gl!(sprite.data[sBaseY]) >> 8));
+                if crate::gl!(sprite.animEnded()) != 0 {
                     DestroySprite(sprite);
                 }
             } else if ({
-                (*sprite).data[6] -= 1;
-                (*sprite).data[6]
+                crate::gl!(sprite.data[6] -= 1);
+                crate::gl!(sprite.data[6])
             }) == 0
             {
                 StartSpriteAnim(sprite, 0);
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
             }
-            if task_get((*sprite).data[5], 0) > 11 {
-                (*sprite).data[0] += 1;
+            if task_get(crate::gl!(sprite.data[5]), 0) > 11 {
+                crate::gl!(sprite.data[0] += 1);
             }
         }
         1 => {
-            if (*sprite).x < 120 {
-                (*sprite).x -= 3;
+            if crate::gl!(sprite.x) < 120 {
+                crate::gl!(sprite.x -= 3);
             } else {
-                (*sprite).x += 3;
+                crate::gl!(sprite.x += 3);
             }
-            if (*sprite).y < 80 {
-                (*sprite).y -= 3;
+            if crate::gl!(sprite.y) < 80 {
+                crate::gl!(sprite.y -= 3);
             } else {
-                (*sprite).y += 3;
+                crate::gl!(sprite.y += 3);
             }
-            if (*sprite).y as u16 as i32 - 20 > 140 {
+            if crate::gl!(sprite.y) as u16 as i32 - 20 > 140 {
                 DestroySprite(sprite);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_Scene3_LoadClouds1(taskId: u8) {
+pub(crate) fn Task_Scene3_LoadClouds1(taskId: u8) {
     SetGpuReg(REG_OFFSET_BLDCNT, 135);
     SetGpuReg(REG_OFFSET_BLDALPHA, 7967);
     SetGpuReg(REG_OFFSET_BLDY, 31);
@@ -1955,41 +1939,31 @@ pub(crate) unsafe fn Task_Scene3_LoadClouds1(taskId: u8) {
     SetGpuReg(REG_OFFSET_BG2HOFS, 0);
     SetGpuReg(REG_OFFSET_BG2VOFS, 0);
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroClouds_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        VRAM as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroClouds_Gfx),
+        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroClouds_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x6004000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroClouds_Gfx),
+        crate::global::Link::<u8>::vram(0x6004000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroCloudsSun_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600e000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroCloudsSun_Tilemap),
+        crate::global::Link::<u8>::vram(0x600e000),
     );
     task_set_func(taskId, Some(Task_Scene3_LoadClouds2));
 }
-pub(crate) unsafe fn Task_Scene3_LoadClouds2(taskId: u8) {
+pub(crate) fn Task_Scene3_LoadClouds2(taskId: u8) {
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroCloudsLeft_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600c000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroCloudsLeft_Tilemap),
+        crate::global::Link::<u8>::vram(0x600c000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroCloudsRight_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600d000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroCloudsRight_Tilemap),
+        crate::global::Link::<u8>::vram(0x600d000),
     );
     task_set_func(taskId, Some(Task_Scene3_InitClouds));
 }
-pub(crate) unsafe fn Task_Scene3_InitClouds(taskId: u8) {
+pub(crate) fn Task_Scene3_InitClouds(taskId: u8) {
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
     SetGpuReg(REG_OFFSET_BLDY, 0);
@@ -1997,8 +1971,9 @@ pub(crate) unsafe fn Task_Scene3_InitClouds(taskId: u8) {
     task_set(taskId, tState, 0);
     task_set(taskId, tCloudPos, 16);
 }
-pub(crate) unsafe fn Task_Scene3_Clouds(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_Scene3_Clouds(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     SetGpuReg(REG_OFFSET_BG0HOFS, (*data.at(6) >> 8) as u16);
     SetGpuReg(
         REG_OFFSET_BG1HOFS,
@@ -2022,49 +1997,45 @@ pub(crate) unsafe fn Task_Scene3_Clouds(taskId: u8) {
             }
             if *data.at(6) != 0 {
                 *data.at(6) -= 128;
-            } else if (*gPaletteFade.as_ptr()).active() == 0 {
+            } else if crate::gl!(gPaletteFade.active()) == 0 {
                 task_set_func(taskId, Some(Task_Scene3_LoadLightning));
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_Scene3_LoadLightning(taskId: u8) {
+pub(crate) fn Task_Scene3_LoadLightning(taskId: u8) {
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroRayquaza_Tilemap).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x600e000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroRayquaza_Tilemap),
+        crate::global::Link::<u8>::vram(0x600e000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroRayquazaClouds_Tilemap)
-            .cast::<CArray<u32, 0>>())
-        .as_ptr()
-        .cast_mut(),
-        0x600c000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroRayquazaClouds_Tilemap),
+        crate::global::Link::<u8>::vram(0x600c000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroRayquaza_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        0x6004000_usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroRayquaza_Gfx),
+        crate::global::Link::<u8>::vram(0x6004000),
     );
     LZDecompressVram(
-        (*(&raw const crate::data::graphics::gIntroRayquazaClouds_Gfx).cast::<CArray<u32, 0>>())
-            .as_ptr()
-            .cast_mut(),
-        VRAM as usize as *mut c_void,
+        crate::global::Link::table(&crate::data::graphics::gIntroRayquazaClouds_Gfx),
+        crate::global::Link::<u8>::vram(VRAM as usize).cast(),
     );
     SetGpuReg(0x0, 13632);
     task_set_func(taskId, Some(Task_Scene3_Lightning));
     task_set(taskId, tState, 0);
     task_set(taskId, 6, 1);
     task_set(taskId, 7, 0);
-    LoadCompressedSpriteSheetUsingHeap(sSpriteSheet_Lightning.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalette_Lightning.as_ptr().cast_mut());
+    LoadCompressedSpriteSheetUsingHeap(
+        crate::global::Rom::first(&sSpriteSheet_Lightning)
+            .link()
+            .r(),
+    );
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalette_Lightning));
 }
-pub(crate) unsafe fn Task_Scene3_Lightning(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_Scene3_Lightning(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let mut spriteId: u8 = 0;
     match *data {
         0 => {
@@ -2074,25 +2045,25 @@ pub(crate) unsafe fn Task_Scene3_Lightning(taskId: u8) {
             }) == 0
             {
                 CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     200,
                     48,
                     0,
                 );
                 spriteId = CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     200,
                     80,
                     1,
                 );
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
                 spriteId = CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     200,
                     112,
                     2,
                 );
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 2);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 2);
                 *data += 1;
                 *data.at(6) = 72;
             }
@@ -2104,25 +2075,25 @@ pub(crate) unsafe fn Task_Scene3_Lightning(taskId: u8) {
             }) == 0
             {
                 CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     40,
                     48,
                     0,
                 );
                 spriteId = CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     40,
                     80,
                     1,
                 );
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 1);
                 spriteId = CreateSprite(
-                    (&raw const *sSpriteTemplate_Lightning).cast_mut(),
+                    crate::global::Rom::of(&*sSpriteTemplate_Lightning),
                     40,
                     112,
                     2,
                 );
-                StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), 2);
+                StartSpriteAnim(crate::gl!(&gSprites[spriteId]), 2);
                 *data += 1;
                 *data.at(6) = 48;
             }
@@ -2137,61 +2108,69 @@ pub(crate) unsafe fn Task_Scene3_Lightning(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_Lightning(sprite: *mut Sprite) {
-    if (*sprite).animEnded() != 0 {
-        (*sprite).set_invisible(TRUE as u16);
+pub(crate) fn SpriteCB_Lightning(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.animEnded()) != 0 {
+        crate::gl!(sprite.set_invisible(TRUE as u16));
     }
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let mut fall = false;
         if sw1 == 0 {
             fall = true;
-            (*sprite).data[sPalIdx] = 0x1C2;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[sPalIdx] = 0x1C2);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 1 {
             fall = true;
             CpuSet(
-                ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal).cast::<CArray<
-                    CArray<u16, 16>,
-                    16,
-                >>(
-                )))
-                    .cast_mut() as *mut c_void as *mut u8)
-                    .at((*sprite).data[sPalIdx]) as *mut c_void,
-                &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[93] as *mut c_void,
+                unsafe {
+                    crate::global::Link::new(
+                        (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                            &crate::data::graphics::gIntro3Bg_Pal,
+                        )))
+                            .cast_mut() as *mut c_void as *mut u8)
+                            .at(crate::gl!(sprite.data[sPalIdx]))
+                            as *mut c_void)
+                            .cast(),
+                    )
+                },
+                crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[93]))
+                    .cast(),
                 1,
             );
-            (*sprite).data[sPalIdx] += 2;
-            if (*sprite).data[sPalIdx] != 0x1CE {
+            crate::gl!(sprite.data[sPalIdx] += 2);
+            if crate::gl!(sprite.data[sPalIdx]) != 0x1CE {
                 break 'l1;
             }
-            (*sprite).data[sPalIdx] = 0x1CC;
-            (*sprite).data[2] = 4;
-            (*sprite).data[sState] += 1;
+            crate::gl!(sprite.data[sPalIdx] = 0x1CC);
+            crate::gl!(sprite.data[2] = 4);
+            crate::gl!(sprite.data[sState] += 1);
         }
         if fall || sw1 == 2 {
             if ({
-                (*sprite).data[2] -= 1;
-                (*sprite).data[2]
+                crate::gl!(sprite.data[2] -= 1);
+                crate::gl!(sprite.data[2])
             }) == 0
             {
-                (*sprite).data[2] = 4;
+                crate::gl!(sprite.data[2] = 4);
                 CpuSet(
-                    ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at((*sprite).data[sPalIdx]) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[93] as *mut c_void,
+                    unsafe {
+                        crate::global::Link::new(
+                            (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                &crate::data::graphics::gIntro3Bg_Pal,
+                            )))
+                                .cast_mut() as *mut c_void as *mut u8)
+                                .at(crate::gl!(sprite.data[sPalIdx]))
+                                as *mut c_void)
+                                .cast(),
+                        )
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[93]))
+                        .cast(),
                     1,
                 );
-                (*sprite).data[sPalIdx] -= 2;
-                if (*sprite).data[sPalIdx] == 0x1C0 {
+                crate::gl!(sprite.data[sPalIdx] -= 2);
+                if crate::gl!(sprite.data[sPalIdx]) == 0x1C0 {
                     DestroySprite(sprite);
                 }
             }
@@ -2199,9 +2178,13 @@ pub(crate) unsafe fn SpriteCB_Lightning(sprite: *mut Sprite) {
         }
     }
 }
-pub(crate) unsafe fn Task_Scene3_LoadRayquazaAttack(taskId: u8) {
-    LoadCompressedSpriteSheet(sSpriteSheet_RayquazaOrb.as_ptr().cast_mut());
-    LoadSpritePalettes(sSpritePalette_RayquazaOrb.as_ptr().cast_mut());
+pub(crate) fn Task_Scene3_LoadRayquazaAttack(taskId: u8) {
+    LoadCompressedSpriteSheet(
+        crate::global::Rom::first(&sSpriteSheet_RayquazaOrb)
+            .link()
+            .r(),
+    );
+    LoadSpritePalettes(crate::global::Link::first(&sSpritePalette_RayquazaOrb));
     SetGpuReg(0x0, 13632);
     task_set_func(taskId, Some(Task_Scene3_Rayquaza));
     BeginNormalPaletteFade(65502, 0, 16, 0, 10569);
@@ -2213,8 +2196,9 @@ pub(crate) unsafe fn Task_Scene3_LoadRayquazaAttack(taskId: u8) {
     let attackTaskId: u8 = CreateTask(Some(Task_RayquazaAttack), 0);
     task_set(attackTaskId, 4, taskId as i16);
 }
-pub(crate) unsafe fn Task_Scene3_Rayquaza(taskId: u8) {
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+pub(crate) fn Task_Scene3_Rayquaza(taskId: u8) {
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if *data.at(7) % 2 == 0 {
         *data.at(6) ^= 2;
     }
@@ -2241,7 +2225,7 @@ pub(crate) unsafe fn Task_Scene3_Rayquaza(taskId: u8) {
             *data.at(2) -= 2;
             *data.at(3) -= 4;
             *data.at(4) -= 2;
-            if (*gPaletteFade.as_ptr()).active() == 0 {
+            if crate::gl!(gPaletteFade.active()) == 0 {
                 *data.at(5) = 0x8C;
                 *data += 1;
             }
@@ -2256,27 +2240,38 @@ pub(crate) unsafe fn Task_Scene3_Rayquaza(taskId: u8) {
         _ => {}
     }
 }
-pub(crate) unsafe fn Task_EndIntroMovie(taskId: u8) {
+pub(crate) fn Task_EndIntroMovie(taskId: u8) {
     DestroyTask(taskId);
     SetMainCallback2(Some(MainCB2_EndIntro));
 }
-pub(crate) unsafe fn Task_RayquazaAttack(taskId: u8) {
+pub(crate) fn Task_RayquazaAttack(taskId: u8) {
     let mut spriteId: u8 = 0;
-    let data: *mut i16 = (*gTasks.as_ptr())[taskId].data.as_mut_ptr();
+    let mut data: crate::global::Loan<'_, i16> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     *data.at(2) += 1;
     match *data {
         0 => {
             if *data.at(2) as i32 & 1 != 0 {
                 CpuSet(
-                    (((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                        .cast::<CArray<CArray<u16, 16>, 16>>()))
-                        .cast_mut() as *mut c_void as *mut u8)
-                        .at(418) as *mut c_void as *mut u8)
-                        .at(*data.at(1) as i32 * 2) as *mut c_void,
-                    &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                        .cast_const())
-                    .cast::<CArray<u16, 512>>()
-                    .cast_mut())[94] as *mut c_void,
+                    {
+                        unsafe {
+                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                            crate::global::Link::new(
+                                ((((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(418) as *mut c_void
+                                    as *mut u8)
+                                    .at(*data.at(1) as i32 * 2)
+                                    as *mut c_void)
+                                    .cast(),
+                            )
+                        }
+                    },
+                    crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;[94]))
+                        .cast(),
                     1,
                 );
                 *data.at(1) += 1;
@@ -2291,15 +2286,32 @@ pub(crate) unsafe fn Task_RayquazaAttack(taskId: u8) {
             if *data.at(3) == 0 {
                 if *data.at(2) as i32 & 1 != 0 {
                     CpuSet(
-                        (((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                            .cast::<CArray<CArray<u16, 16>, 16>>()))
-                            .cast_mut() as *mut c_void as *mut u8)
-                            .at(418) as *mut c_void as *mut u8)
-                            .at(*data.at(1) as i32 * 2) as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                            .cast_const())
-                        .cast::<CArray<u16, 512>>()
-                        .cast_mut())[88] as *mut c_void,
+                        {
+                            unsafe {
+                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                crate::global::Link::new(
+                                    ((((&raw const (*crate::c::view::<
+                                        CArray<CArray<u16, 16>, 16>,
+                                        _,
+                                    >(
+                                        &crate::data::graphics::gIntro3Bg_Pal
+                                    )))
+                                        .cast_mut()
+                                        as *mut c_void
+                                        as *mut u8)
+                                        .at(418)
+                                        as *mut c_void
+                                        as *mut u8)
+                                        .at(*data.at(1) as i32 * 2)
+                                        as *mut c_void)
+                                        .cast(),
+                                )
+                            }
+                        },
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[88]),
+                        )
+                        .cast(),
                         1,
                     );
                     *data.at(1) += 1;
@@ -2316,28 +2328,45 @@ pub(crate) unsafe fn Task_RayquazaAttack(taskId: u8) {
             if *data.at(3) == 0 {
                 if *data.at(2) as i32 & 1 != 0 {
                     CpuSet(
-                        (((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                            .cast::<CArray<CArray<u16, 16>, 16>>()))
-                            .cast_mut() as *mut c_void as *mut u8)
-                            .at(386) as *mut c_void as *mut u8)
-                            .at(*data.at(1) as i32 * 2) as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                            .cast_const())
-                        .cast::<CArray<u16, 512>>()
-                        .cast_mut())[92] as *mut c_void,
+                        {
+                            unsafe {
+                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                crate::global::Link::new(
+                                    ((((&raw const (*crate::c::view::<
+                                        CArray<CArray<u16, 16>, 16>,
+                                        _,
+                                    >(
+                                        &crate::data::graphics::gIntro3Bg_Pal
+                                    )))
+                                        .cast_mut()
+                                        as *mut c_void
+                                        as *mut u8)
+                                        .at(386)
+                                        as *mut c_void
+                                        as *mut u8)
+                                        .at(*data.at(1) as i32 * 2)
+                                        as *mut c_void)
+                                        .cast(),
+                                )
+                            }
+                        },
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[92]),
+                        )
+                        .cast(),
                         1,
                     );
                     *data.at(1) += 1;
                 }
                 if *data.at(1) == 6 {
                     spriteId = CreateSprite(
-                        (&raw const *sSpriteTemplate_RayquazaOrb).cast_mut(),
+                        crate::global::Rom::of(&*sSpriteTemplate_RayquazaOrb),
                         120,
                         88,
                         15,
                     );
                     PlaySE(SE_INTRO_BLAST);
-                    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
+                    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
                     crate::gl!(gSprites[spriteId].data[3] = *data.at(4));
                     *data += 1;
                     *data.at(3) = 16;
@@ -2355,36 +2384,66 @@ pub(crate) unsafe fn Task_RayquazaAttack(taskId: u8) {
                 {
                     BlendPalette(80, 16, *data.at(3) as u8, 10569);
                     CpuSet(
-                        ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                            .cast::<CArray<CArray<u16, 16>, 16>>()))
-                            .cast_mut() as *mut c_void as *mut u8)
-                            .at(428) as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                            .cast_const())
-                        .cast::<CArray<u16, 512>>()
-                        .cast_mut())[94] as *mut c_void,
+                        {
+                            unsafe {
+                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(428) as *mut c_void)
+                                    .cast(),
+                            )
+                            }
+                        },
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[94]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                            .cast::<CArray<CArray<u16, 16>, 16>>()))
-                            .cast_mut() as *mut c_void as *mut u8)
-                            .at(428) as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                            .cast_const())
-                        .cast::<CArray<u16, 512>>()
-                        .cast_mut())[88] as *mut c_void,
+                        {
+                            unsafe {
+                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(428) as *mut c_void)
+                                    .cast(),
+                            )
+                            }
+                        },
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[88]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        ((&raw const (*(&raw const crate::data::graphics::gIntro3Bg_Pal)
-                            .cast::<CArray<CArray<u16, 16>, 16>>()))
-                            .cast_mut() as *mut c_void as *mut u8)
-                            .at(396) as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;)
-                            .cast_const())
-                        .cast::<CArray<u16, 512>>()
-                        .cast_mut())[92] as *mut c_void,
+                        {
+                            unsafe {
+                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                                crate::global::Link::new(
+                                (((&raw const (*crate::c::view::<CArray<CArray<u16, 16>, 16>, _>(
+                                    &crate::data::graphics::gIntro3Bg_Pal,
+                                )))
+                                    .cast_mut() as *mut c_void
+                                    as *mut u8)
+                                    .at(396) as *mut c_void)
+                                    .cast(),
+                            )
+                            }
+                        },
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[92]),
+                        )
+                        .cast(),
                         1,
                     );
                 } else {
@@ -2403,13 +2462,13 @@ pub(crate) unsafe fn Task_RayquazaAttack(taskId: u8) {
                 *data += 1;
             }
         }
-        5 if (*gPaletteFade.as_ptr()).active() == 0 => {
+        5 if crate::gl!(gPaletteFade.active()) == 0 => {
             DestroyTask(taskId);
         }
         _ => {}
     }
 }
-unsafe fn IntroResetGpuRegs() {
+fn IntroResetGpuRegs() {
     SetGpuReg(0x0, 0);
     SetGpuReg(REG_OFFSET_BG3HOFS, 0);
     SetGpuReg(REG_OFFSET_BG3VOFS, 0);
@@ -2423,7 +2482,7 @@ unsafe fn IntroResetGpuRegs() {
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
     SetGpuReg(REG_OFFSET_BLDY, 0);
 }
-pub(crate) unsafe fn Task_BlendLogoIn(taskId: u8) {
+pub(crate) fn Task_BlendLogoIn(taskId: u8) {
     match task_get(taskId, tState) {
         1 => {
             if task_get(taskId, 1) != 0 {
@@ -2431,14 +2490,16 @@ pub(crate) unsafe fn Task_BlendLogoIn(taskId: u8) {
                 let tmp: u8 = (task_get(taskId, 1) / 2) as u8;
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                        .cast::<CArray<u16, 64>>())[tmp],
+                    (*crate::c::view::<CArray<u16, 64>, _>(
+                        &crate::data::title_screen::gTitleScreenAlphaBlend,
+                    ))[tmp],
                 );
             } else {
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                        .cast::<CArray<u16, 64>>())[0],
+                    (*crate::c::view::<CArray<u16, 64>, _>(
+                        &crate::data::title_screen::gTitleScreenAlphaBlend,
+                    ))[0],
                 );
                 task_set(taskId, 1, 16);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -2454,8 +2515,9 @@ pub(crate) unsafe fn Task_BlendLogoIn(taskId: u8) {
             SetGpuReg(REG_OFFSET_BLDCNT, 16192);
             SetGpuReg(
                 REG_OFFSET_BLDALPHA,
-                (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                    .cast::<CArray<u16, 64>>())[31],
+                (*crate::c::view::<CArray<u16, 64>, _>(
+                    &crate::data::title_screen::gTitleScreenAlphaBlend,
+                ))[31],
             );
             SetGpuReg(REG_OFFSET_BLDY, 0);
             task_set(taskId, 1, 64);
@@ -2463,7 +2525,7 @@ pub(crate) unsafe fn Task_BlendLogoIn(taskId: u8) {
         }
     }
 }
-pub(crate) unsafe fn Task_BlendLogoOut(taskId: u8) {
+pub(crate) fn Task_BlendLogoOut(taskId: u8) {
     match task_get(taskId, tState) {
         1 => {
             if task_get(taskId, 1) < 62 {
@@ -2471,14 +2533,16 @@ pub(crate) unsafe fn Task_BlendLogoOut(taskId: u8) {
                 let tmp: u8 = (task_get(taskId, 1) / 2) as u8;
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                        .cast::<CArray<u16, 64>>())[tmp],
+                    (*crate::c::view::<CArray<u16, 64>, _>(
+                        &crate::data::title_screen::gTitleScreenAlphaBlend,
+                    ))[tmp],
                 );
             } else {
                 SetGpuReg(
                     REG_OFFSET_BLDALPHA,
-                    (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                        .cast::<CArray<u16, 64>>())[31],
+                    (*crate::c::view::<CArray<u16, 64>, _>(
+                        &crate::data::title_screen::gTitleScreenAlphaBlend,
+                    ))[31],
                 );
                 task_set(taskId, 1, 16);
                 task_set(taskId, tState, task_get(taskId, tState) + 1);
@@ -2498,8 +2562,9 @@ pub(crate) unsafe fn Task_BlendLogoOut(taskId: u8) {
             SetGpuReg(REG_OFFSET_BLDCNT, 16192);
             SetGpuReg(
                 REG_OFFSET_BLDALPHA,
-                (*(&raw const crate::data::title_screen::gTitleScreenAlphaBlend)
-                    .cast::<CArray<u16, 64>>())[0],
+                (*crate::c::view::<CArray<u16, 64>, _>(
+                    &crate::data::title_screen::gTitleScreenAlphaBlend,
+                ))[0],
             );
             SetGpuReg(REG_OFFSET_BLDY, 0);
             task_set(taskId, 1, 0);
@@ -2507,7 +2572,7 @@ pub(crate) unsafe fn Task_BlendLogoOut(taskId: u8) {
         }
     }
 }
-pub unsafe fn PanFadeAndZoomScreen(screenX: u16, screenY: u16, zoom: u16, alpha: u16) {
+pub fn PanFadeAndZoomScreen(screenX: u16, screenY: u16, zoom: u16, alpha: u16) {
     let mut src: BgAffineSrcData = zeroed();
     let mut dest: BgAffineDstData = zeroed();
     src.texX = 0x8000;
@@ -2517,7 +2582,11 @@ pub unsafe fn PanFadeAndZoomScreen(screenX: u16, screenY: u16, zoom: u16, alpha:
     src.sx = zoom as i16;
     src.sy = zoom as i16;
     src.alpha = alpha;
-    BgAffineSet(&raw mut src, &raw mut dest, 1);
+    BgAffineSet(
+        crate::global::lend(&mut src),
+        crate::global::lend(&mut dest),
+        1,
+    );
     SetGpuReg(REG_OFFSET_BG2PA, dest.pa as u16);
     SetGpuReg(REG_OFFSET_BG2PB, dest.pb as u16);
     SetGpuReg(REG_OFFSET_BG2PC, dest.pc as u16);
@@ -2527,112 +2596,120 @@ pub unsafe fn PanFadeAndZoomScreen(screenX: u16, screenY: u16, zoom: u16, alpha:
     SetGpuReg(REG_OFFSET_BG2Y_L, dest.dy as u16);
     SetGpuReg(REG_OFFSET_BG2Y_H, (dest.dy >> 16) as u16);
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop_Ripple(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_WaterDrop_Ripple(sprite: &crate::global::Global<Sprite>) {
     let mut palNum: u8 = 0;
-    if (*sprite).data[2] >= 192 {
-        if (*sprite).data[3] != 0 {
-            (*sprite).data[3] -= 1;
+    if crate::gl!(sprite.data[2]) >= 192 {
+        if crate::gl!(sprite.data[3]) != 0 {
+            crate::gl!(sprite.data[3] -= 1);
         } else {
-            (*sprite).set_invisible(FALSE as u16);
+            crate::gl!(sprite.set_invisible(FALSE as u16));
             SetOamMatrix(
-                (*sprite).data[1] as u8,
-                (*sprite).data[2] as u16,
+                crate::gl!(sprite.data[1]) as u8,
+                crate::gl!(sprite.data[2]) as u16,
                 0,
                 0,
-                (*sprite).data[2] as u16,
+                crate::gl!(sprite.data[2]) as u16,
             );
-            (*sprite).data[2] = ((*sprite).data[2] as i32 * 95 / 100) as i16;
-            palNum = (((*sprite).data[2] as i32 - 192) / 128) as u8 + 9;
+            crate::gl!(sprite.data[2] = (crate::gl!(sprite.data[2]) as i32 * 95 / 100) as i16);
+            palNum = ((crate::gl!(sprite.data[2]) as i32 - 192) / 128) as u8 + 9;
             if palNum > 15 {
                 palNum = 15;
             }
-            (*sprite).oam.set_paletteNum(palNum as u16);
+            crate::gl!(sprite.oam.set_paletteNum(palNum as u16));
         }
     } else {
         DestroySprite(sprite);
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDropHalf(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_WaterDropHalf(sprite: &crate::global::Global<Sprite>) {
     if ({
-        let gl_i11 = (*sprite).data[7];
+        let gl_i11 = crate::gl!(sprite.data[7]);
         crate::gl!(gSprites[gl_i11].data[7])
     }) != 0
     {
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).x += (*sprite).x2;
-        (*sprite).y += (*sprite).y2;
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.x += crate::gl!(sprite.x2));
+        crate::gl!(sprite.y += crate::gl!(sprite.y2));
         StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
-        (*sprite).data[2] = 1024;
-        (*sprite).data[3] = 8 * ((*sprite).data[1] & 3);
-        (*sprite).callback = Some(SpriteCB_WaterDrop_Ripple);
-        (*sprite).oam.set_shape(1);
-        (*sprite).oam.set_size(3);
+        crate::gl!(sprite.data[2] = 1024);
+        crate::gl!(sprite.data[3] = 8 * (crate::gl!(sprite.data[1]) & 3));
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_Ripple));
+        crate::gl!(sprite.oam.set_shape(1));
+        crate::gl!(sprite.oam.set_size(3));
         CalcCenterToCornerVec(sprite, 1, 3, ST_OAM_AFFINE_ERASE);
     } else {
-        (*sprite).x2 = {
-            let gl_i12 = (*sprite).data[7];
-            crate::gl!(gSprites[gl_i12].x2)
-        };
-        (*sprite).y2 = {
-            let gl_i13 = (*sprite).data[7];
-            crate::gl!(gSprites[gl_i13].y2)
-        };
-        (*sprite).x = {
-            let gl_i14 = (*sprite).data[7];
-            crate::gl!(gSprites[gl_i14].x)
-        };
-        (*sprite).y = {
-            let gl_i15 = (*sprite).data[7];
-            crate::gl!(gSprites[gl_i15].y)
-        };
+        crate::gl!(
+            sprite.x2 = {
+                let gl_i12 = crate::gl!(sprite.data[7]);
+                crate::gl!(gSprites[gl_i12].x2)
+            }
+        );
+        crate::gl!(
+            sprite.y2 = {
+                let gl_i13 = crate::gl!(sprite.data[7]);
+                crate::gl!(gSprites[gl_i13].y2)
+            }
+        );
+        crate::gl!(
+            sprite.x = {
+                let gl_i14 = crate::gl!(sprite.data[7]);
+                crate::gl!(gSprites[gl_i14].x)
+            }
+        );
+        crate::gl!(
+            sprite.y = {
+                let gl_i15 = crate::gl!(sprite.data[7]);
+                crate::gl!(gSprites[gl_i15].y)
+            }
+        );
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop(sprite: *mut Sprite) {
-    if (*sprite).data[sState] != 0 {
-        (*sprite).callback = Some(SpriteCB_WaterDrop_Slide);
+pub(crate) fn SpriteCB_WaterDrop(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[sState]) != 0 {
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_Slide));
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop_Slide(sprite: *mut Sprite) {
-    if (*sprite).x <= 116 {
-        (*sprite).y += (*sprite).y2;
-        (*sprite).y2 = 0;
-        (*sprite).x += 4;
-        (*sprite).x2 = -4;
-        (*sprite).data[4] = 128;
-        (*sprite).callback = Some(SpriteCB_WaterDrop_ReachLeafEnd);
+pub(crate) fn SpriteCB_WaterDrop_Slide(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.x) <= 116 {
+        crate::gl!(sprite.y += crate::gl!(sprite.y2));
+        crate::gl!(sprite.y2 = 0);
+        crate::gl!(sprite.x += 4);
+        crate::gl!(sprite.x2 = -4);
+        crate::gl!(sprite.data[4] = 128);
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_ReachLeafEnd));
     } else {
-        let data4: u16 = (*sprite).data[4] as u16;
+        let data4: u16 = crate::gl!(sprite.data[4]) as u16;
         let sin1: i16 =
-            (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[data4 as u8];
-        let sin2: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+            (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[data4 as u8];
+        let sin2: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
             [data4 as u8 as i32 + 64];
-        (*sprite).data[4] += 2;
-        (*sprite).y2 = sin1 / 32;
-        (*sprite).x -= 1;
-        if (*sprite).x as i32 & 1 != 0 {
-            (*sprite).y += 1;
+        crate::gl!(sprite.data[4] += 2);
+        crate::gl!(sprite.y2 = sin1 / 32);
+        crate::gl!(sprite.x -= 1);
+        if crate::gl!(sprite.x) as i32 & 1 != 0 {
+            crate::gl!(sprite.y += 1);
         }
         let temp: i16 = (-(sin2 as i32) / 16) as i16;
-        let data2: u16 = (*sprite).data[2] as u16;
-        let data3: u16 = (*sprite).data[3] as u16;
-        let sin3: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+        let data2: u16 = crate::gl!(sprite.data[2]) as u16;
+        let data3: u16 = crate::gl!(sprite.data[3]) as u16;
+        let sin3: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
             [temp as u8 as i32 - 16];
-        let sin4: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
+        let sin4: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
             [temp as u8 as i32 + 48];
         let var1: i16 = (sin4 as i32 * data2 as i32 / 256) as i16;
         let var2: i16 = (-(sin3 as i32) * data3 as i32 / 256) as i16;
         let var3: i16 = (sin3 as i32 * data2 as i32 / 256) as i16;
         let var4: i16 = (sin4 as i32 * data3 as i32 / 256) as i16;
-        SetOamMatrix((*sprite).data[1] as u8, data2, 0, 0, data3);
+        SetOamMatrix(crate::gl!(sprite.data[1]) as u8, data2, 0, 0, data3);
         SetOamMatrix(
-            (*sprite).data[1] as u8 + 1,
+            crate::gl!(sprite.data[1]) as u8 + 1,
             var1 as u16,
             var3 as u16,
             var2 as u16,
             var4 as u16,
         );
         SetOamMatrix(
-            (*sprite).data[1] as u8 + 2,
+            crate::gl!(sprite.data[1]) as u8 + 2,
             var1 as u16,
             var3 as u16,
             var2 as u16 * 2,
@@ -2640,94 +2717,102 @@ pub(crate) unsafe fn SpriteCB_WaterDrop_Slide(sprite: *mut Sprite) {
         );
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop_ReachLeafEnd(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_WaterDrop_ReachLeafEnd(sprite: &crate::global::Global<Sprite>) {
     SetOamMatrix(
-        (*sprite).data[1] as u8,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[1]) as u8,
+        crate::gl!(sprite.data[6]) as u16 + 64,
         0,
         0,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[6]) as u16 + 64,
     );
     SetOamMatrix(
-        (*sprite).data[1] as u8 + 1,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[1]) as u8 + 1,
+        crate::gl!(sprite.data[6]) as u16 + 64,
         0,
         0,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[6]) as u16 + 64,
     );
     SetOamMatrix(
-        (*sprite).data[1] as u8 + 2,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[1]) as u8 + 2,
+        crate::gl!(sprite.data[6]) as u16 + 64,
         0,
         0,
-        (*sprite).data[6] as u16 + 64,
+        crate::gl!(sprite.data[6]) as u16 + 64,
     );
-    if (*sprite).data[4] != MAX_SPRITES as i16 {
-        (*sprite).data[4] -= 8;
-        let sinIdx: u16 = (*sprite).data[4] as u16;
-        (*sprite).x2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [sinIdx as u8 as i32 + 64]
-            / 64;
-        (*sprite).y2 =
-            (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[sinIdx as u8] / 64;
+    if crate::gl!(sprite.data[4]) != MAX_SPRITES as i16 {
+        crate::gl!(sprite.data[4] -= 8);
+        let sinIdx: u16 = crate::gl!(sprite.data[4]) as u16;
+        crate::gl!(
+            sprite.x2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                [sinIdx as u8 as i32 + 64]
+                / 64
+        );
+        crate::gl!(
+            sprite.y2 =
+                (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[sinIdx as u8] / 64
+        );
     } else {
-        (*sprite).data[4] = 0;
-        (*sprite).callback = Some(SpriteCB_WaterDrop_DangleFromLeaf);
+        crate::gl!(sprite.data[4] = 0);
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_DangleFromLeaf));
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop_DangleFromLeaf(sprite: *mut Sprite) {
-    if (*sprite).data[0] != 2 {
-        (*sprite).data[4] += 8;
-        let r2: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [(*sprite).data[4] as u8]
+pub(crate) fn SpriteCB_WaterDrop_DangleFromLeaf(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.data[0]) != 2 {
+        crate::gl!(sprite.data[4] += 8);
+        let r2: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!(sprite.data[4]) as u8]
             / 16
             + 64;
-        (*sprite).x2 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [r2 as u8 as i32 + 64]
-            / 64;
-        (*sprite).y2 =
-            (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())[r2 as u8] / 64;
+        crate::gl!(
+            sprite.x2 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                [r2 as u8 as i32 + 64]
+                / 64
+        );
+        crate::gl!(
+            sprite.y2 =
+                (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))[r2 as u8] / 64
+        );
     } else {
-        (*sprite).callback = Some(SpriteCB_WaterDrop_Fall);
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_Fall));
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDrop_Fall(sprite: *mut Sprite) {
-    if (*sprite).y < (*sprite).data[5] {
-        (*sprite).y += 4;
+pub(crate) fn SpriteCB_WaterDrop_Fall(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y) < crate::gl!(sprite.data[5]) {
+        crate::gl!(sprite.y += 4);
     } else {
-        (*sprite).data[7] = 1;
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).x += (*sprite).x2;
-        (*sprite).y += (*sprite).y2;
+        crate::gl!(sprite.data[7] = 1);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.x += crate::gl!(sprite.x2));
+        crate::gl!(sprite.y += crate::gl!(sprite.y2));
         StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
-        (*sprite).data[2] = 1024;
-        (*sprite).data[3] = 8 * ((*sprite).data[1] & 3);
-        (*sprite).callback = Some(SpriteCB_WaterDrop_Ripple);
-        (*sprite).oam.set_shape(1);
-        (*sprite).oam.set_size(3);
+        crate::gl!(sprite.data[2] = 1024);
+        crate::gl!(sprite.data[3] = 8 * (crate::gl!(sprite.data[1]) & 3));
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_Ripple));
+        crate::gl!(sprite.oam.set_shape(1));
+        crate::gl!(sprite.oam.set_size(3));
         CalcCenterToCornerVec(sprite, 1, 3, ST_OAM_AFFINE_ERASE);
     }
 }
-pub(crate) unsafe fn SpriteCB_WaterDropShort(sprite: *mut Sprite) {
-    if (*sprite).y < (*sprite).data[5] {
-        (*sprite).y += 4;
+pub(crate) fn SpriteCB_WaterDropShort(sprite: &crate::global::Global<Sprite>) {
+    if crate::gl!(sprite.y) < crate::gl!(sprite.data[5]) {
+        crate::gl!(sprite.y += 4);
     } else {
-        (*sprite).data[7] = 1;
-        (*sprite).set_invisible(TRUE as u16);
-        (*sprite).x += (*sprite).x2;
-        (*sprite).y += (*sprite).y2;
+        crate::gl!(sprite.data[7] = 1);
+        crate::gl!(sprite.set_invisible(TRUE as u16));
+        crate::gl!(sprite.x += crate::gl!(sprite.x2));
+        crate::gl!(sprite.y += crate::gl!(sprite.y2));
         StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
-        (*sprite).data[2] = 1024;
-        (*sprite).data[3] = 8 * ((*sprite).data[1] & 3);
-        (*sprite).callback = Some(SpriteCB_WaterDrop_Ripple);
-        (*sprite).oam.set_shape(1);
-        (*sprite).oam.set_size(3);
+        crate::gl!(sprite.data[2] = 1024);
+        crate::gl!(sprite.data[3] = 8 * (crate::gl!(sprite.data[1]) & 3));
+        crate::gl!(sprite.callback = Some(SpriteCB_WaterDrop_Ripple));
+        crate::gl!(sprite.oam.set_shape(1));
+        crate::gl!(sprite.oam.set_size(3));
         CalcCenterToCornerVec(sprite, 1, 3, ST_OAM_AFFINE_ERASE);
     }
 }
-unsafe fn CreateWaterDrop(x: i16, y: i16, c: u16, d: u16, e: u16, fallImmediately: u8) -> u8 {
+fn CreateWaterDrop(x: i16, y: i16, c: u16, d: u16, e: u16, fallImmediately: u8) -> u8 {
     let mut spriteId: u8 =
-        CreateSprite((&raw const *sSpriteTemplate_WaterDrop).cast_mut(), x, y, 1);
+        CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_WaterDrop), x, y, 1);
     crate::gl!(gSprites[spriteId].data[0] = 0);
     crate::gl!(gSprites[spriteId].data[7] = 0);
     crate::gl!(gSprites[spriteId].data[1] = d as i16);
@@ -2735,51 +2820,41 @@ unsafe fn CreateWaterDrop(x: i16, y: i16, c: u16, d: u16, e: u16, fallImmediatel
     crate::gl!(gSprites[spriteId].data[3] = c as i16);
     crate::gl!(gSprites[spriteId].data[5] = e as i16);
     crate::gl!(gSprites[spriteId].data[6] = c as i16);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_DOUBLE);
-    (*gSprites.as_ptr())[spriteId].oam.set_matrixNum(d as u32);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(d as u32));
     CalcCenterToCornerVec(
-        crate::gl!(&raw gSprites[spriteId]),
+        crate::gl!(&gSprites[spriteId]),
         0,
         ST_OAM_AFFINE_ERASE,
         ST_OAM_AFFINE_ERASE,
     );
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), DROP_ANIM_REFLECTION);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), DROP_ANIM_REFLECTION);
     if fallImmediately == 0 {
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_WaterDrop));
     } else {
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_WaterDropShort));
     }
     let oldSpriteId: u8 = spriteId;
-    spriteId = CreateSprite((&raw const *sSpriteTemplate_WaterDrop).cast_mut(), x, y, 1);
+    spriteId = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_WaterDrop), x, y, 1);
     crate::gl!(gSprites[spriteId].data[7] = oldSpriteId as i16);
     crate::gl!(gSprites[spriteId].data[1] = d as i16 + 1);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_DOUBLE);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_matrixNum(d as u32 + 1);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(d as u32 + 1));
     CalcCenterToCornerVec(
-        crate::gl!(&raw gSprites[spriteId]),
+        crate::gl!(&gSprites[spriteId]),
         0,
         ST_OAM_AFFINE_ERASE,
         ST_OAM_AFFINE_ERASE,
     );
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_WaterDropHalf));
-    spriteId = CreateSprite((&raw const *sSpriteTemplate_WaterDrop).cast_mut(), x, y, 1);
+    spriteId = CreateSprite(crate::global::Rom::of(&*sSpriteTemplate_WaterDrop), x, y, 1);
     crate::gl!(gSprites[spriteId].data[7] = oldSpriteId as i16);
     crate::gl!(gSprites[spriteId].data[1] = d as i16 + 2);
-    StartSpriteAnim(crate::gl!(&raw gSprites[spriteId]), DROP_ANIM_LOWER_HALF);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_affineMode(ST_OAM_AFFINE_DOUBLE);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_matrixNum(d as u32 + 2);
+    StartSpriteAnim(crate::gl!(&gSprites[spriteId]), DROP_ANIM_LOWER_HALF);
+    crate::gl!(gSprites[spriteId].oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(d as u32 + 2));
     CalcCenterToCornerVec(
-        crate::gl!(&raw gSprites[spriteId]),
+        crate::gl!(&gSprites[spriteId]),
         0,
         ST_OAM_AFFINE_ERASE,
         ST_OAM_AFFINE_ERASE,
@@ -2790,218 +2865,278 @@ unsafe fn CreateWaterDrop(x: i16, y: i16, c: u16, d: u16, e: u16, fallImmediatel
     SetOamMatrix(d as u8 + 2, c + 32, 0, 0, 2 * (c + 32));
     oldSpriteId
 }
-pub(crate) unsafe fn SpriteCB_PlayerOnBicycle(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_PlayerOnBicycle(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
             StartSpriteAnimIfDifferent(sprite, 0);
-            (*sprite).x -= 1;
+            crate::gl!(sprite.x -= 1);
         }
         1 => {
             StartSpriteAnimIfDifferent(sprite, 0);
             if gIntroFrameCounter.get() & 7 != 0 {
                 return;
             }
-            (*sprite).x += 1;
+            crate::gl!(sprite.x += 1);
         }
         2 => {
-            if (*sprite).x <= 120 || gIntroFrameCounter.get() & 7 != 0 {
-                (*sprite).x += 1;
+            if crate::gl!(sprite.x) <= 120 || gIntroFrameCounter.get() & 7 != 0 {
+                crate::gl!(sprite.x += 1);
             }
         }
         3 => {}
-        4 if (*sprite).x > -32 => {
-            (*sprite).x -= 2;
+        4 if crate::gl!(sprite.x) > -32 => {
+            crate::gl!(sprite.x -= 2);
         }
         _ => {}
     }
     if gIntroFrameCounter.get() & 7 != 0 {
         return;
     }
-    if (*sprite).y2 != 0 {
-        (*sprite).y2 = 0;
+    if crate::gl!(sprite.y2) != 0 {
+        crate::gl!(sprite.y2 = 0);
     } else {
         match Random() as i32 & 3 {
             0 => {
-                (*sprite).y2 = -1;
+                crate::gl!(sprite.y2 = -1);
             }
             1 => {
-                (*sprite).y2 = 1;
+                crate::gl!(sprite.y2 = 1);
             }
             2 | 3 => {
-                (*sprite).y2 = 0;
+                crate::gl!(sprite.y2 = 0);
             }
             _ => {}
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_Flygon(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_Flygon(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {}
         1 => {
-            if ((*sprite).x2 as i32 + (*sprite).x as i32) < 304 {
-                (*sprite).x2 += 8;
+            if (crate::gl!(sprite.x2) as i32 + crate::gl!(sprite.x) as i32) < 304 {
+                crate::gl!(sprite.x2 += 8);
             } else {
-                (*sprite).data[sState] = 2;
+                crate::gl!(sprite.data[sState] = 2);
             }
         }
         2 => {
-            if (*sprite).x2 as i32 + (*sprite).x as i32 > 120 {
-                (*sprite).x2 -= 1;
+            if crate::gl!(sprite.x2) as i32 + crate::gl!(sprite.x) as i32 > 120 {
+                crate::gl!(sprite.x2 -= 1);
             } else {
-                (*sprite).data[sState] = 3;
+                crate::gl!(sprite.data[sState] = 3);
             }
         }
-        3 if (*sprite).x2 > 0 => {
-            (*sprite).x2 -= 2;
+        3 if crate::gl!(sprite.x2) > 0 => {
+            crate::gl!(sprite.x2 -= 2);
         }
         _ => {}
     }
-    (*sprite).y2 = Sin((*sprite).data[sSinIdx] as u8 as i16, 8) - sFlygonYOffset.get() as i16;
-    (*sprite).data[sSinIdx] += 4;
+    crate::gl!(
+        sprite.y2 =
+            Sin(crate::gl!(sprite.data[sSinIdx]) as u8 as i16, 8) - sFlygonYOffset.get() as i16
+    );
+    crate::gl!(sprite.data[sSinIdx] += 4);
 }
-pub(crate) unsafe fn SpriteCB_LogoLetter(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_LogoLetter(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
-            if (*sprite).data[1] != 0 {
-                (*sprite).data[1] -= 1;
+            if crate::gl!(sprite.data[1]) != 0 {
+                crate::gl!(sprite.data[1] -= 1);
             } else {
-                (*sprite).set_invisible(FALSE as u16);
+                crate::gl!(sprite.set_invisible(FALSE as u16));
                 StartSpriteAffineAnim(sprite, 1);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         1 => {
             if gIntroFrameCounter.get() == TIMER_LOGO_LETTERS_COLOR {
-                (*sprite).data[sState] += 1;
-                (*sprite).data[1] = COLOR_CHANGES;
-                (*sprite).data[3] = 2;
+                crate::gl!(sprite.data[sState] += 1);
+                crate::gl!(sprite.data[1] = COLOR_CHANGES);
+                crate::gl!(sprite.data[3] = 2);
             }
         }
         2 => {
-            if (*sprite).data[3] == 0 {
-                (*sprite).data[3] = 2;
-                if (*sprite).data[1] != 0 {
+            if crate::gl!(sprite.data[3]) == 0 {
+                crate::gl!(sprite.data[3] = 2);
+                if crate::gl!(sprite.data[1]) != 0 {
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1]]).cast_mut()
-                            as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[287] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]))
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[287]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 16])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[276] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 16)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[276]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 32])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[282] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 32)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[282]),
+                        )
+                        .cast(),
                         1,
                     );
-                    (*sprite).data[1] -= 1;
+                    crate::gl!(sprite.data[1] -= 1);
                 } else {
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1]]).cast_mut()
-                            as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[287] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]))
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[287]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 16])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[276] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 16)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[276]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 32])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[282] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 32)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[282]),
+                        )
+                        .cast(),
                         1,
                     );
-                    (*sprite).data[sState] += 1;
+                    crate::gl!(sprite.data[sState] += 1);
                 }
             } else {
-                (*sprite).data[3] -= 1;
+                crate::gl!(sprite.data[3] -= 1);
             }
         }
         3 => {
-            if (*sprite).data[3] != 0 {
-                (*sprite).data[3] -= 1;
+            if crate::gl!(sprite.data[3]) != 0 {
+                crate::gl!(sprite.data[3] -= 1);
             } else {
-                (*sprite).data[3] = 2;
-                if (*sprite).data[1] <= COLOR_CHANGES {
+                crate::gl!(sprite.data[3] = 2);
+                if crate::gl!(sprite.data[1]) <= COLOR_CHANGES {
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1]]).cast_mut()
-                            as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[287] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]))
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[287]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 16])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[276] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 16)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[276]),
+                        )
+                        .cast(),
                         1,
                     );
                     CpuSet(
-                        (&raw const (*(&raw const crate::data::graphics::gIntroGameFreakTextFade_Pal).cast::<CArray<u16, 0>>())[(*sprite).data[1] as i32 + 32])
-                            .cast_mut() as *mut c_void,
-                        &raw mut (*(crate::gl!(&raw @at crate::palette::gPlttBufferFaded;).cast_const()).cast::<CArray<u16, 512>>().cast_mut())[282] as *mut c_void,
+                        crate::global::Link::<u16>::table(
+                            &crate::data::graphics::gIntroGameFreakTextFade_Pal,
+                        )
+                        .at(crate::gl!(sprite.data[1]) as i32 + 32)
+                        .cast(),
+                        crate::global::Loan::to(
+                            crate::gl!(&@at crate::palette::gPlttBufferFaded;[282]),
+                        )
+                        .cast(),
                         1,
                     );
-                    (*sprite).data[1] += 1;
+                    crate::gl!(sprite.data[1] += 1);
                 } else {
-                    (*sprite).data[sState] += 1;
+                    crate::gl!(sprite.data[sState] += 1);
                 }
             }
         }
         4 => {
             if gIntroFrameCounter.get() == TIMER_LOGO_DISAPPEAR {
                 StartSpriteAffineAnim(sprite, 2);
-                (*sprite).oam.set_objMode(ST_OAM_OBJ_BLEND);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.oam.set_objMode(ST_OAM_OBJ_BLEND));
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         5 => {
-            (*sprite).data[3] += sGameFreakLettersMoveSpeed[(*sprite).data[sLetterId]] as i16;
-            (*sprite).x2 = (((*sprite).data[3] as i32 & 0xFF00) >> 8) as i16;
-            if (*sprite).data[sLetterId] < 4 {
-                let temp: i16 = (*sprite).x2;
-                (*sprite).x2 = -temp;
+            crate::gl!(
+                sprite.data[3] +=
+                    sGameFreakLettersMoveSpeed[crate::gl!(sprite.data[sLetterId])] as i16
+            );
+            crate::gl!(sprite.x2 = ((crate::gl!(sprite.data[3]) as i32 & 0xFF00) >> 8) as i16);
+            if crate::gl!(sprite.data[sLetterId]) < 4 {
+                let temp: i16 = crate::gl!(sprite.x2);
+                crate::gl!(sprite.x2 = -temp);
             }
-            if (*sprite).affineAnimEnded() != 0 {
+            if crate::gl!(sprite.affineAnimEnded()) != 0 {
                 DestroySprite(sprite);
             }
         }
         _ => {}
     }
 }
-pub(crate) unsafe fn SpriteCB_GameFreakLogo(sprite: *mut Sprite) {
-    match (*sprite).data[sState] {
+pub(crate) fn SpriteCB_GameFreakLogo(sprite: &crate::global::Global<Sprite>) {
+    match crate::gl!(sprite.data[sState]) {
         0 => {
             if gIntroFrameCounter.get() == TIMER_LOGO_APPEAR {
-                (*sprite).set_invisible(FALSE as u16);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
         1 => {
             if gIntroFrameCounter.get() == TIMER_LOGO_DISAPPEAR {
                 StartSpriteAffineAnim(sprite, 3);
-                (*sprite).data[sState] += 1;
+                crate::gl!(sprite.data[sState] += 1);
             }
         }
-        2 if (*sprite).affineAnimEnded() != 0 => {
+        2 if crate::gl!(sprite.affineAnimEnded()) != 0 => {
             DestroySprite(sprite);
         }
         _ => {}
     }
 }
-unsafe fn CreateGameFreakLogoSprites(x: i16, y: i16, unused: i16) -> u8 {
+fn CreateGameFreakLogoSprites(x: i16, y: i16, unused: i16) -> u8 {
     let mut spriteId: u8 = 0;
     let mut i: u16 = 0;
     while i < NUM_GF_LETTERS {
         spriteId = CreateSprite(
-            (&raw const *sSpriteTemplate_GameFreakLetter).cast_mut(),
+            crate::global::Rom::of(&*sSpriteTemplate_GameFreakLetter),
             sGameFreakLetterData[i][1] + x,
             y - 4,
             0,
@@ -3015,19 +3150,17 @@ unsafe fn CreateGameFreakLogoSprites(x: i16, y: i16, unused: i16) -> u8 {
             let gl_i17 = sLetterId;
             crate::gl!(gSprites[spriteId].data[gl_i17] = i as i16)
         };
-        (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-        (*gSprites.as_ptr())[spriteId]
-            .oam
-            .set_matrixNum(i as u32 + 12);
+        crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+        crate::gl!(gSprites[spriteId].oam.set_matrixNum(i as u32 + 12));
         StartSpriteAnim(
-            crate::gl!(&raw gSprites[spriteId]),
+            crate::gl!(&gSprites[spriteId]),
             sGameFreakLetterData[i][0] as u8,
         );
-        StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), 0);
+        StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), 0);
         i += 1;
     }
     spriteId = CreateSprite(
-        (&raw const *sSpriteTemplate_GameFreakLogo).cast_mut(),
+        crate::global::Rom::of(&*sSpriteTemplate_GameFreakLogo),
         120,
         y - 6,
         0,
@@ -3036,100 +3169,98 @@ unsafe fn CreateGameFreakLogoSprites(x: i16, y: i16, unused: i16) -> u8 {
         let gl_i18 = sState;
         crate::gl!(gSprites[spriteId].data[gl_i18] = 0)
     };
-    (*gSprites.as_ptr())[spriteId].set_invisible(TRUE as u16);
-    (*gSprites.as_ptr())[spriteId]
-        .oam
-        .set_matrixNum(i as u32 + 12);
-    StartSpriteAffineAnim(crate::gl!(&raw gSprites[spriteId]), 1);
+    crate::gl!(gSprites[spriteId].set_invisible(TRUE as u16));
+    crate::gl!(gSprites[spriteId].oam.set_matrixNum(i as u32 + 12));
+    StartSpriteAffineAnim(crate::gl!(&gSprites[spriteId]), 1);
     spriteId
 }
-pub(crate) unsafe fn SpriteCB_FlygonSilhouette(sprite: *mut Sprite) {
-    (*sprite).data[7] += 1;
-    if (*sprite).data[sState] != 0 {
-        let sin: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [(*sprite).data[sRot] as u8];
-        let cos: i16 = (*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-            [(*sprite).data[sRot] as u8 as i32 + 64];
-        let d: i16 = (cos as i32 * (*sprite).data[sScale] as i32 / 256) as i16;
-        let c: i16 = (-(sin as i32) * (*sprite).data[sScale] as i32 / 256) as i16;
-        let b: i16 = (sin as i32 * (*sprite).data[sScale] as i32 / 256) as i16;
-        let a: i16 = (cos as i32 * (*sprite).data[sScale] as i32 / 256) as i16;
+pub(crate) fn SpriteCB_FlygonSilhouette(sprite: &crate::global::Global<Sprite>) {
+    crate::gl!(sprite.data[7] += 1);
+    if crate::gl!(sprite.data[sState]) != 0 {
+        let sin: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!(sprite.data[sRot]) as u8];
+        let cos: i16 = (*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+            [crate::gl!(sprite.data[sRot]) as u8 as i32 + 64];
+        let d: i16 = (cos as i32 * crate::gl!(sprite.data[sScale]) as i32 / 256) as i16;
+        let c: i16 = (-(sin as i32) * crate::gl!(sprite.data[sScale]) as i32 / 256) as i16;
+        let b: i16 = (sin as i32 * crate::gl!(sprite.data[sScale]) as i32 / 256) as i16;
+        let a: i16 = (cos as i32 * crate::gl!(sprite.data[sScale]) as i32 / 256) as i16;
         SetOamMatrix(1, a as u16, b as u16, c as u16, d as u16);
     }
-    match (*sprite).data[sState] {
+    match crate::gl!(sprite.data[sState]) {
         1 => {
-            (*sprite).x2 = -Sin((*sprite).data[sPos] as u8 as i16, 140);
-            (*sprite).y2 = -Sin((*sprite).data[sPos] as u8 as i16, 120);
-            (*sprite).data[sScale] += 7;
-            (*sprite).data[sPos] += 3;
-            if (*sprite).x as i32 + (*sprite).x2 as i32 <= -16 {
-                (*sprite).oam.set_priority(3);
-                (*sprite).data[sState] += 1;
-                (*sprite).x = 20;
-                (*sprite).y = 40;
-                (*sprite).data[sScale] = 512;
-                (*sprite).data[sRot] = 0;
-                (*sprite).data[sPos] = 16;
+            crate::gl!(sprite.x2 = -Sin(crate::gl!(sprite.data[sPos]) as u8 as i16, 140));
+            crate::gl!(sprite.y2 = -Sin(crate::gl!(sprite.data[sPos]) as u8 as i16, 120));
+            crate::gl!(sprite.data[sScale] += 7);
+            crate::gl!(sprite.data[sPos] += 3);
+            if crate::gl!(sprite.x) as i32 + crate::gl!(sprite.x2) as i32 <= -16 {
+                crate::gl!(sprite.oam.set_priority(3));
+                crate::gl!(sprite.data[sState] += 1);
+                crate::gl!(sprite.x = 20);
+                crate::gl!(sprite.y = 40);
+                crate::gl!(sprite.data[sScale] = 512);
+                crate::gl!(sprite.data[sRot] = 0);
+                crate::gl!(sprite.data[sPos] = 16);
             }
         }
         2 => {
-            (*sprite).x2 = Sin((*sprite).data[sPos] as u8 as i16, 34);
-            (*sprite).y2 = -Cos((*sprite).data[sPos] as u8 as i16, 60);
-            (*sprite).data[sScale] += 2;
-            if (*sprite).data[7] % 5 == 0 {
-                (*sprite).data[sPos] += 1;
+            crate::gl!(sprite.x2 = Sin(crate::gl!(sprite.data[sPos]) as u8 as i16, 34));
+            crate::gl!(sprite.y2 = -Cos(crate::gl!(sprite.data[sPos]) as u8 as i16, 60));
+            crate::gl!(sprite.data[sScale] += 2);
+            if crate::gl!(sprite.data[7]) % 5 == 0 {
+                crate::gl!(sprite.data[sPos] += 1);
             }
         }
         _ => {
-            (*sprite).oam.set_affineMode(ST_OAM_AFFINE_DOUBLE);
-            (*sprite).oam.set_matrixNum(1);
+            crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
+            crate::gl!(sprite.oam.set_matrixNum(1));
             CalcCenterToCornerVec(
                 sprite,
                 1,
                 ST_OAM_AFFINE_DOUBLE as u8,
                 ST_OAM_AFFINE_DOUBLE as u8,
             );
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).data[sState] = 1;
-            (*sprite).data[sScale] = 128;
-            (*sprite).data[sRot] = 0;
-            (*sprite).data[sPos] = 0;
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.data[sState] = 1);
+            crate::gl!(sprite.data[sScale] = 128);
+            crate::gl!(sprite.data[sRot] = 0);
+            crate::gl!(sprite.data[sPos] = 0);
         }
     }
 }
-pub(crate) unsafe fn SpriteCB_RayquazaOrb(sprite: *mut Sprite) {
+pub(crate) fn SpriteCB_RayquazaOrb(sprite: &crate::global::Global<Sprite>) {
     let mut foo: u16 = 0;
     'l1: {
-        let sw1: i16 = (*sprite).data[sState];
+        let sw1: i16 = crate::gl!(sprite.data[sState]);
         let matched = sw1 == 0 || sw1 == 1;
         let mut fall = false;
         if sw1 == 0 || !matched {
             fall = true;
-            (*sprite).set_invisible(FALSE as u16);
-            (*sprite).oam.set_affineMode(ST_OAM_AFFINE_DOUBLE);
-            (*sprite).oam.set_matrixNum(18);
+            crate::gl!(sprite.set_invisible(FALSE as u16));
+            crate::gl!(sprite.oam.set_affineMode(ST_OAM_AFFINE_DOUBLE));
+            crate::gl!(sprite.oam.set_matrixNum(18));
             CalcCenterToCornerVec(
                 sprite,
                 0,
                 ST_OAM_AFFINE_DOUBLE as u8,
                 ST_OAM_AFFINE_DOUBLE as u8,
             );
-            (*sprite).data[1] = 0;
-            (*sprite).data[sState] = 1;
+            crate::gl!(sprite.data[1] = 0);
+            crate::gl!(sprite.data[sState] = 1);
         }
         if fall || sw1 == 1 {
-            (*sprite).data[7] += 1;
-            if (*sprite).data[7] as i32 & 1 != 0 {
-                (*sprite).set_invisible(TRUE as u16);
+            crate::gl!(sprite.data[7] += 1);
+            if crate::gl!(sprite.data[7]) as i32 & 1 != 0 {
+                crate::gl!(sprite.set_invisible(TRUE as u16));
             } else {
-                (*sprite).set_invisible(FALSE as u16);
-                if (*sprite).data[1] < 64 {
-                    (*sprite).data[1] += 1;
+                crate::gl!(sprite.set_invisible(FALSE as u16));
+                if crate::gl!(sprite.data[1]) < 64 {
+                    crate::gl!(sprite.data[1] += 1);
                 }
             }
             foo = 256
-                - ((*(&raw const crate::trig::gSineTable).cast::<CArray<i16, 0>>())
-                    [(*sprite).data[1] as u8]
+                - ((*crate::c::view::<CArray<i16, 0>, _>(&crate::trig::gSineTable))
+                    [crate::gl!(sprite.data[1]) as u8]
                     / 2) as u16;
             SetOamMatrix(18, foo, 0, 0, foo);
             break 'l1;

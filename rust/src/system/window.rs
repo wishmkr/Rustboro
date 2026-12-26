@@ -4,11 +4,16 @@
 //! tiles it occupies) plus a `tileData` buffer that text and graphics are
 //! drawn into before being pushed to VRAM.
 
+#![allow(dangerous_implicit_autorefs)]
+
 use crate::blit::{
     BlitBitmapRect4Bit, BlitBitmapRect4BitTo8Bit, FillBitmapRect4Bit, FillBitmapRect8Bit,
 };
-use crate::ffi::{Alloc, AllocZeroed, CpuSet, Free, WindowTemplate};
-use core::ffi::c_void;
+use crate::c::CArray;
+use crate::ffi::{Alloc, AllocZeroed, CpuSet, Free};
+use crate::gl;
+use crate::global::{Global, Ref};
+use crate::types::{Window, WindowTemplate};
 
 pub const WINDOWS_MAX: usize = 32;
 pub const NUM_BACKGROUNDS: usize = 4;
@@ -30,10 +35,6 @@ const WINDOW_PALETTE_NUM: u8 = 5;
 const WINDOW_BASE_BLOCK: u8 = 6;
 const WINDOW_TILE_DATA: u8 = 7;
 
-/// `sizeof(struct Window)`: an eight-byte template then a four-byte pointer.
-const WINDOW_SIZE: usize = 12;
-const WINDOW_TILE_DATA_OFFSET: usize = 8;
-
 /// Offsets inside the embedded `WindowTemplate`.
 const TMPL_BG: usize = 0;
 const TMPL_TILEMAP_LEFT: usize = 1;
@@ -41,22 +42,25 @@ const TMPL_TILEMAP_TOP: usize = 2;
 const TMPL_WIDTH: usize = 3;
 const TMPL_HEIGHT: usize = 4;
 const TMPL_PALETTE_NUM: usize = 5;
-const TMPL_BASE_BLOCK: usize = 6;
-const TEMPLATE_SIZE: usize = 8;
 
 /// A 4bpp tile is 32 bytes, an 8bpp tile 64.
 const TILE_SIZE_4BPP: usize = 32;
 const TILE_SIZE_8BPP: usize = 64;
 
-/// One `struct Window` as raw bytes; a Rust struct holding a real pointer
-/// would be 16 bytes on a 64-bit host instead of 12.
-#[repr(C, align(4))]
-pub struct WindowArm(pub [u8; WINDOW_SIZE]);
-
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static gWindows: crate::global::Global<[WindowArm; WINDOWS_MAX]> =
-    crate::global::Global::new([const { WindowArm([0; WINDOW_SIZE]) }; WINDOWS_MAX]);
+pub static gWindows: Global<CArray<Window, WINDOWS_MAX>> = Global::new(crate::c::zeroed());
+
+/// `sDummyWindowTemplate`
+const NO_WINDOW: WindowTemplate = WindowTemplate {
+    bg: 0xff,
+    tilemapLeft: 0,
+    tilemapTop: 0,
+    width: 0,
+    height: 0,
+    paletteNum: 0,
+    baseBlock: 0,
+};
 
 /// Set to 0 and never changed.
 #[unsafe(no_mangle)]
@@ -69,8 +73,8 @@ pub static gWindowBgTilemapBuffers: crate::global::Global<[*mut u8; NUM_BACKGROU
     crate::global::Global::new([core::ptr::null_mut(); NUM_BACKGROUNDS]);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-static WINDOW_PTR: crate::global::Global<*mut u8> =
-    crate::global::Global::new(core::ptr::null_mut());
+static WINDOW_PTR: crate::global::Global<crate::global::Link<u8>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static WINDOW_SIZE_8BIT: crate::global::Global<u16> = crate::global::Global::new(0);
@@ -83,242 +87,242 @@ use crate::bg::{
 
 /// `LZ77UnCompWram` with this module's view of its types.
 #[inline]
-unsafe fn LZ77UnCompWram(a0: *const u32, a1: *mut c_void) {
-    unsafe {
-        crate::syscall::LZ77UnCompWram(a0 as _, a1 as _);
+fn LZ77UnCompWram(a0: crate::global::View<'_, u32>, a1: crate::global::Loan<'_, u8>) {
+    {
+        crate::c::LZ77UnCompWram(a0.cast(), a1.cast());
     }
 }
 
 /// The buffer slot for a background is either NULL, a real allocation, or the
 /// address of this function used purely as a "do not free me" marker. That is
 /// what the original does, oddly enough.
-unsafe fn dummy_window_bg_tilemap() {}
+fn dummy_window_bg_tilemap() {}
 
-unsafe fn dummy_window_bg_tilemap_8bit() {}
-
-#[inline]
-fn dummy_marker() -> *mut u8 {
-    dummy_window_bg_tilemap as *const () as *mut u8
-}
+fn dummy_window_bg_tilemap_8bit() {}
 
 #[inline]
-fn dummy_marker_8bit() -> *mut u8 {
-    dummy_window_bg_tilemap_8bit as *const () as *mut u8
-}
-
-#[inline]
-unsafe fn window(window_id: u8) -> *mut u8 {
+fn dummy_marker() -> crate::global::Link<u8> {
     unsafe {
-        (crate::gl!(&raw gWindows))
-            .cast::<u8>()
-            .add(window_id as usize * WINDOW_SIZE)
+        // SAFETY: only compared, never read.
+        crate::global::Link::new(dummy_window_bg_tilemap as *const () as *mut u8)
     }
 }
 
 #[inline]
-unsafe fn tmpl_u8(window_id: u8, offset: usize) -> u8 {
-    unsafe { window(window_id).add(offset).read_volatile() }
-}
-
-#[inline]
-unsafe fn set_tmpl_u8(window_id: u8, offset: usize, value: u8) {
-    unsafe { window(window_id).add(offset).write_volatile(value) };
-}
-
-#[inline]
-unsafe fn base_block(window_id: u8) -> u16 {
+fn dummy_marker_8bit() -> crate::global::Link<u8> {
     unsafe {
-        window(window_id)
-            .add(TMPL_BASE_BLOCK)
-            .cast::<u16>()
-            .read_volatile()
+        // SAFETY: only compared, never read.
+        crate::global::Link::new(dummy_window_bg_tilemap_8bit as *const () as *mut u8)
     }
 }
 
-#[inline]
-unsafe fn set_base_block(window_id: u8, value: u16) {
-    unsafe {
-        window(window_id)
-            .add(TMPL_BASE_BLOCK)
-            .cast::<u16>()
-            .write_volatile(value)
-    };
+fn window(window_id: u8) -> Ref<Window> {
+    gl!(&gWindows[window_id])
 }
 
-#[inline]
-unsafe fn tile_data(window_id: u8) -> *mut u8 {
-    unsafe {
-        window(window_id)
-            .add(WINDOW_TILE_DATA_OFFSET)
-            .cast::<*mut u8>()
-            .read()
+fn tmpl_u8(window_id: u8, field: usize) -> u8 {
+    let t = gl!(gWindows[window_id].window);
+    match field {
+        TMPL_BG => t.bg,
+        TMPL_TILEMAP_LEFT => t.tilemapLeft,
+        TMPL_TILEMAP_TOP => t.tilemapTop,
+        TMPL_WIDTH => t.width,
+        TMPL_HEIGHT => t.height,
+        _ => t.paletteNum,
     }
 }
 
-#[inline]
-unsafe fn set_tile_data(window_id: u8, value: *mut u8) {
-    unsafe {
-        window(window_id)
-            .add(WINDOW_TILE_DATA_OFFSET)
-            .cast::<*mut u8>()
-            .write(value)
-    };
+fn base_block(window_id: u8) -> u16 {
+    gl!(gWindows[window_id].window.baseBlock)
 }
 
-/// `gWindows[windowId].window = *template`
-#[inline]
-unsafe fn copy_template_in(window_id: u8, template: *const WindowTemplate) {
-    unsafe {
-        core::ptr::copy_nonoverlapping(template.cast::<u8>(), window(window_id), TEMPLATE_SIZE)
-    };
+fn set_base_block(window_id: u8, value: u16) {
+    gl!(gWindows[window_id].window.baseBlock = value);
+}
+
+fn tile_data(window_id: u8) -> crate::global::Link<u8> {
+    gl!(gWindows[window_id].tileData)
+}
+
+fn set_tile_data(window_id: u8, value: crate::global::Link<u8>) {
+    gl!(gWindows[window_id].tileData = value);
 }
 
 /// `gWindows[windowId].window = sDummyWindowTemplate`, which is all zeroes
 /// except for `bg = 0xFF`.
-#[inline]
-unsafe fn clear_template(window_id: u8) {
-    unsafe { core::ptr::write_bytes(window(window_id), 0, TEMPLATE_SIZE) };
-    unsafe { set_tmpl_u8(window_id, TMPL_BG, 0xff) };
+fn clear_template(window_id: u8) {
+    gl!(gWindows[window_id].window = NO_WINDOW);
 }
 
-#[inline]
-unsafe fn buffer(bg: usize) -> *mut u8 {
-    unsafe {
-        (crate::gl!(&raw gWindowBgTilemapBuffers).cast_const())
-            .cast::<*mut u8>()
-            .add(bg)
-            .read()
+fn buffer(bg: usize) -> crate::global::Link<u8> {
+    if bg < NUM_BACKGROUNDS {
+        unsafe {
+            // SAFETY: a global.
+            crate::global::Link::new(gl!(gWindowBgTilemapBuffers[bg]))
+        }
+    } else {
+        crate::global::Link::NULL
     }
 }
 
-#[inline]
-unsafe fn set_buffer(bg: usize, value: *mut u8) {
-    unsafe {
-        (crate::gl!(&raw gWindowBgTilemapBuffers))
-            .cast::<*mut u8>()
-            .add(bg)
-            .write(value)
-    };
+fn set_buffer(bg: usize, value: crate::global::Loan<'_, u8>) {
+    if bg < NUM_BACKGROUNDS {
+        gl!(gWindowBgTilemapBuffers[bg] = value.ptr());
+    }
 }
 
-#[inline]
-unsafe fn auto_alloc_enabled() -> bool {
-    let enabled = unsafe { (gWindowTileAutoAllocEnabled.as_ptr().cast_const()).read_volatile() };
-    enabled == 1
+fn auto_alloc_enabled() -> bool {
+    gWindowTileAutoAllocEnabled.get() == 1
 }
 
 /// Allocates and zeroes the shared tilemap buffer for a background if it does
 /// not have one yet. Returns false only when the allocation failed.
-unsafe fn ensure_bg_tilemap_buffer(bg: usize, zeroed: bool) -> bool {
-    if !unsafe { buffer(bg) }.is_null() {
+fn ensure_bg_tilemap_buffer(bg: usize, zeroed: bool) -> bool {
+    if !{ buffer(bg) }.is_null() {
         return true;
     }
 
-    let attribute = unsafe { GetBgAttribute(bg as u8, BG_ATTR_METRIC) };
+    let attribute = { GetBgAttribute(bg as u8, BG_ATTR_METRIC) };
     if attribute == 0xffff {
         return true;
     }
 
     let allocated = if zeroed {
-        unsafe { AllocZeroed(u32::from(attribute)) }
+        AllocZeroed(u32::from(attribute))
     } else {
-        unsafe { Alloc(u32::from(attribute)) }
+        Alloc(u32::from(attribute))
     };
     if allocated.is_null() {
         return false;
     }
 
     // The original zeroes the block again by hand even after AllocZeroed.
-    unsafe { core::ptr::write_bytes(allocated, 0, attribute as usize) };
-    unsafe { set_buffer(bg, allocated) };
-    unsafe { SetBgTilemapBuffer(bg as u8, allocated) };
+    // SAFETY: the block just allocated, with that many bytes: the map of the
+    // layer. It is freed when the last window goes, or by whoever ends the
+    // screen, and the layer is set up anew after that.
+    unsafe {
+        core::ptr::write_bytes(allocated, 0, attribute as usize);
+        SetBgTilemapBuffer(bg as u8, crate::global::Link::new(allocated));
+    }
+    set_buffer(bg, unsafe {
+        // SAFETY: memory just taken from the heap.
+        crate::global::Link::new(allocated)
+    });
     true
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn InitWindows(templates: *const WindowTemplate) -> u16 {
+pub fn InitWindows(templates: crate::global::View<'_, WindowTemplate>) -> u16 {
     for i in 0..NUM_BACKGROUNDS {
-        let existing = unsafe { GetBgTilemapBuffer(i as u8) };
+        let existing = { GetBgTilemapBuffer(i as u8) };
         // A background that already has a buffer gets the marker so it is
         // never freed; otherwise the NULL is stored as-is.
-        unsafe {
-            set_buffer(
-                i,
-                if existing.is_null() {
-                    existing
-                } else {
-                    dummy_marker()
-                },
-            )
-        };
+        set_buffer(
+            i,
+            if existing.is_null() {
+                existing
+            } else {
+                dummy_marker()
+            },
+        );
     }
 
     for i in 0..WINDOWS_MAX {
-        unsafe { clear_template(i as u8) };
-        unsafe { set_tile_data(i as u8, core::ptr::null_mut()) };
+        {
+            clear_template(i as u8)
+        };
+        {
+            set_tile_data(i as u8, crate::global::Link::NULL)
+        };
     }
 
     let mut i = 0usize;
     while i < WINDOWS_MAX {
-        let template = unsafe { templates.add(i) };
-        let bg = unsafe { template.cast::<u8>().add(TMPL_BG).read() };
+        let template = &templates.at(i).get();
+        let bg = template.bg;
         if bg == 0xff {
             break;
         }
 
-        let width = unsafe { template.cast::<u8>().add(TMPL_WIDTH).read() };
-        let height = unsafe { template.cast::<u8>().add(TMPL_HEIGHT).read() };
+        let width = template.width;
+        let height = template.height;
         let tiles = i32::from(width) * i32::from(height);
 
         let mut allocated_base_block = 0i32;
-        if unsafe { auto_alloc_enabled() } {
-            allocated_base_block = unsafe { BgTileAllocOp(i32::from(bg), 0, tiles, 0) };
+        if auto_alloc_enabled() {
+            allocated_base_block = BgTileAllocOp(i32::from(bg), 0, tiles, 0);
             if allocated_base_block == -1 {
                 return 0;
             }
         }
 
-        if !unsafe { ensure_bg_tilemap_buffer(bg as usize, true) } {
-            unsafe { FreeAllWindowBuffers() };
+        if !{ ensure_bg_tilemap_buffer(bg as usize, true) } {
+            {
+                FreeAllWindowBuffers()
+            };
             return 0;
         }
 
-        let pixels = unsafe { AllocZeroed((TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32) };
+        // SAFETY: from the heap.
+        let pixels = {
+            unsafe {
+                /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                crate::global::Link::new(AllocZeroed(
+                    (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32,
+                ))
+            }
+        };
         if pixels.is_null() {
-            unsafe { release_bg_buffer_if_unused(bg as usize, dummy_marker(), pixels) };
+            {
+                release_bg_buffer_if_unused(bg as usize, dummy_marker(), pixels)
+            };
             return 0;
         }
 
-        unsafe { set_tile_data(i as u8, pixels) };
-        unsafe { copy_template_in(i as u8, template) };
+        {
+            set_tile_data(i as u8, pixels)
+        };
+        gl!((window(i as u8)).window = *template);
 
-        if unsafe { auto_alloc_enabled() } {
-            unsafe { set_base_block(i as u8, allocated_base_block as u16) };
-            unsafe { BgTileAllocOp(i32::from(bg), allocated_base_block, tiles, 1) };
+        if auto_alloc_enabled() {
+            {
+                set_base_block(i as u8, allocated_base_block as u16)
+            };
+            {
+                BgTileAllocOp(i32::from(bg), allocated_base_block, tiles, 1)
+            };
         }
 
         i += 1;
     }
 
-    unsafe { (gTransparentTileNumber.as_ptr()).write_volatile(0) };
+    gTransparentTileNumber.set(0);
     1
 }
 
 /// On an allocation failure the original hands the background's buffer back
 /// only when nothing else is using it, and stores the failed pointer into the
 /// slot rather than a plain NULL.
-unsafe fn release_bg_buffer_if_unused(bg: usize, marker: *mut u8, replacement: *mut u8) {
-    if unsafe { active_windows_on_bg(bg as u8) } == 0 && unsafe { buffer(bg) } != marker {
-        unsafe { Free(buffer(bg)) };
-        unsafe { set_buffer(bg, replacement) };
+fn release_bg_buffer_if_unused(
+    bg: usize,
+    marker: crate::global::Loan<'_, u8>,
+    replacement: crate::global::Loan<'_, u8>,
+) {
+    if { active_windows_on_bg(bg as u8) } == 0 && { buffer(bg) } != marker {
+        {
+            Free((buffer(bg)).ptr())
+        };
+        {
+            set_buffer(bg, replacement)
+        };
     }
 }
 
 /// First slot whose background is 0xFF, or WINDOWS_MAX when all are taken.
-unsafe fn first_free_window() -> usize {
+fn first_free_window() -> usize {
     let mut win = 0usize;
     while win < WINDOWS_MAX {
-        if unsafe { tmpl_u8(win as u8, TMPL_BG) } == 0xff {
+        if { tmpl_u8(win as u8, TMPL_BG) } == 0xff {
             break;
         }
         win += 1;
@@ -327,168 +331,203 @@ unsafe fn first_free_window() -> usize {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddWindow(template: *const WindowTemplate) -> u16 {
-    let win = unsafe { first_free_window() };
+pub fn AddWindow(template: &WindowTemplate) -> u16 {
+    let win = { first_free_window() };
     if win == WINDOWS_MAX {
         return u16::from(WINDOW_NONE);
     }
 
-    let bg = unsafe { template.cast::<u8>().add(TMPL_BG).read() };
-    let width = unsafe { template.cast::<u8>().add(TMPL_WIDTH).read() };
-    let height = unsafe { template.cast::<u8>().add(TMPL_HEIGHT).read() };
+    let bg = template.bg;
+    let width = template.width;
+    let height = template.height;
     let tiles = i32::from(width) * i32::from(height);
 
     let mut allocated_base_block = 0i32;
-    if unsafe { auto_alloc_enabled() } {
-        allocated_base_block = unsafe { BgTileAllocOp(i32::from(bg), 0, tiles, 0) };
+    if auto_alloc_enabled() {
+        allocated_base_block = BgTileAllocOp(i32::from(bg), 0, tiles, 0);
         if allocated_base_block == -1 {
             return u16::from(WINDOW_NONE);
         }
     }
 
-    if !unsafe { ensure_bg_tilemap_buffer(bg as usize, true) } {
+    if !{ ensure_bg_tilemap_buffer(bg as usize, true) } {
         return u16::from(WINDOW_NONE);
     }
 
-    let pixels = unsafe { AllocZeroed((TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32) };
-    if pixels.is_null() {
-        unsafe { release_bg_buffer_if_unused(bg as usize, dummy_marker(), pixels) };
-        return u16::from(WINDOW_NONE);
-    }
-
-    unsafe { set_tile_data(win as u8, pixels) };
-    unsafe { copy_template_in(win as u8, template) };
-
-    if unsafe { auto_alloc_enabled() } {
-        unsafe { set_base_block(win as u8, allocated_base_block as u16) };
-        let width = unsafe { tmpl_u8(win as u8, TMPL_WIDTH) };
-        let height = unsafe { tmpl_u8(win as u8, TMPL_HEIGHT) };
+    // SAFETY: from the heap.
+    let pixels = {
         unsafe {
-            BgTileAllocOp(
-                i32::from(bg),
-                allocated_base_block,
-                i32::from(width) * i32::from(height),
-                1,
-            )
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(AllocZeroed(
+                (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32,
+            ))
+        }
+    };
+    if pixels.is_null() {
+        {
+            release_bg_buffer_if_unused(bg as usize, dummy_marker(), pixels)
         };
+        return u16::from(WINDOW_NONE);
+    }
+
+    {
+        set_tile_data(win as u8, pixels)
+    };
+    gl!((window(win as u8)).window = *template);
+
+    if auto_alloc_enabled() {
+        {
+            set_base_block(win as u8, allocated_base_block as u16)
+        };
+        let width = { tmpl_u8(win as u8, TMPL_WIDTH) };
+        let height = { tmpl_u8(win as u8, TMPL_HEIGHT) };
+        BgTileAllocOp(
+            i32::from(bg),
+            allocated_base_block,
+            i32::from(width) * i32::from(height),
+            1,
+        );
     }
 
     win as u16
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddWindowWithoutTileMap(template: *const WindowTemplate) -> i32 {
-    let win = unsafe { first_free_window() };
+pub fn AddWindowWithoutTileMap(template: &WindowTemplate) -> i32 {
+    let win = { first_free_window() };
     if win == WINDOWS_MAX {
         return i32::from(WINDOW_NONE);
     }
 
-    let bg = unsafe { template.cast::<u8>().add(TMPL_BG).read() };
-    let width = unsafe { template.cast::<u8>().add(TMPL_WIDTH).read() };
-    let height = unsafe { template.cast::<u8>().add(TMPL_HEIGHT).read() };
+    let bg = template.bg;
+    let width = template.width;
+    let height = template.height;
     let tiles = i32::from(width) * i32::from(height);
 
     let mut allocated_base_block = 0i32;
-    if unsafe { auto_alloc_enabled() } {
-        allocated_base_block = unsafe { BgTileAllocOp(i32::from(bg), 0, tiles, 0) };
+    if auto_alloc_enabled() {
+        allocated_base_block = BgTileAllocOp(i32::from(bg), 0, tiles, 0);
         if allocated_base_block == -1 {
             return i32::from(WINDOW_NONE);
         }
     }
 
-    unsafe { copy_template_in(win as u8, template) };
+    gl!((window(win as u8)).window = *template);
 
-    if unsafe { auto_alloc_enabled() } {
-        unsafe { set_base_block(win as u8, allocated_base_block as u16) };
-        let width = unsafe { tmpl_u8(win as u8, TMPL_WIDTH) };
-        let height = unsafe { tmpl_u8(win as u8, TMPL_HEIGHT) };
-        unsafe {
-            BgTileAllocOp(
-                i32::from(bg),
-                allocated_base_block,
-                i32::from(width) * i32::from(height),
-                1,
-            )
+    if auto_alloc_enabled() {
+        {
+            set_base_block(win as u8, allocated_base_block as u16)
         };
+        let width = { tmpl_u8(win as u8, TMPL_WIDTH) };
+        let height = { tmpl_u8(win as u8, TMPL_HEIGHT) };
+        BgTileAllocOp(
+            i32::from(bg),
+            allocated_base_block,
+            i32::from(width) * i32::from(height),
+            1,
+        );
     }
 
     win as i32
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn RemoveWindow(window_id: u8) {
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
+pub fn RemoveWindow(window_id: u8) {
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
 
-    if unsafe { auto_alloc_enabled() } {
-        let width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-        let height = unsafe { tmpl_u8(window_id, TMPL_HEIGHT) };
-        unsafe {
-            BgTileAllocOp(
-                i32::from(bg),
-                i32::from(base_block(window_id)),
-                i32::from(width) * i32::from(height),
-                2,
-            )
+    if auto_alloc_enabled() {
+        let width = { tmpl_u8(window_id, TMPL_WIDTH) };
+        let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
+        BgTileAllocOp(
+            i32::from(bg),
+            i32::from(base_block(window_id)),
+            i32::from(width) * i32::from(height),
+            2,
+        );
+    }
+
+    {
+        clear_template(window_id)
+    };
+
+    if { active_windows_on_bg(bg) } == 0 && { buffer(bg as usize) } != dummy_marker() {
+        {
+            Free((buffer(bg as usize)).ptr())
+        };
+        {
+            set_buffer(bg as usize, crate::global::Link::NULL)
         };
     }
 
-    unsafe { clear_template(window_id) };
-
-    if unsafe { active_windows_on_bg(bg) } == 0 && unsafe { buffer(bg as usize) } != dummy_marker()
-    {
-        unsafe { Free(buffer(bg as usize)) };
-        unsafe { set_buffer(bg as usize, core::ptr::null_mut()) };
-    }
-
-    if !unsafe { tile_data(window_id) }.is_null() {
-        unsafe { Free(tile_data(window_id)) };
-        unsafe { set_tile_data(window_id, core::ptr::null_mut()) };
+    if !{ tile_data(window_id) }.is_null() {
+        {
+            Free((tile_data(window_id)).ptr())
+        };
+        {
+            set_tile_data(window_id, crate::global::Link::NULL)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FreeAllWindowBuffers() {
+pub fn FreeAllWindowBuffers() {
     for i in 0..NUM_BACKGROUNDS {
-        let pointer = unsafe { buffer(i) };
+        let pointer = { buffer(i) };
         if !pointer.is_null() && pointer != dummy_marker() {
-            unsafe { Free(pointer) };
-            unsafe { set_buffer(i, core::ptr::null_mut()) };
+            {
+                Free(pointer.ptr())
+            };
+            {
+                set_buffer(i, crate::global::Link::NULL)
+            };
         }
     }
 
     for i in 0..WINDOWS_MAX {
-        let pixels = unsafe { tile_data(i as u8) };
+        let pixels = { tile_data(i as u8) };
         if !pixels.is_null() {
-            unsafe { Free(pixels) };
-            unsafe { set_tile_data(i as u8, core::ptr::null_mut()) };
+            {
+                Free(pixels.ptr())
+            };
+            {
+                set_tile_data(i as u8, crate::global::Link::NULL)
+            };
         }
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyWindowToVram(window_id: u8, mode: u8) {
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
-    let width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-    let height = unsafe { tmpl_u8(window_id, TMPL_HEIGHT) };
+pub fn CopyWindowToVram(window_id: u8, mode: u8) {
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
+    let width = { tmpl_u8(window_id, TMPL_WIDTH) };
+    let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
     let size = (TILE_SIZE_4BPP as u32 * u32::from(width) * u32::from(height)) as u16;
 
     if mode == COPYWIN_GFX || mode == COPYWIN_FULL {
-        unsafe { LoadBgTiles(bg, tile_data(window_id).cast(), size, base_block(window_id)) };
+        // SAFETY: the window\'s own pixels, `size` bytes of them.
+        LoadBgTiles(
+            bg,
+            tile_data(window_id).rom().cast(),
+            size,
+            base_block(window_id),
+        );
     }
     if mode == COPYWIN_MAP || mode == COPYWIN_FULL {
-        unsafe { CopyBgTilemapBufferToVram(bg) };
+        {
+            CopyBgTilemapBufferToVram(bg)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyWindowRectToVram(window_id: u32, mode: u32, x: u32, y: u32, w: u32, h: u32) {
+pub fn CopyWindowRectToVram(window_id: u32, mode: u32, x: u32, y: u32, w: u32, h: u32) {
     if w == 0 || h == 0 {
         return;
     }
 
     let window_id = window_id as u8;
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
-    let width = u32::from(unsafe { tmpl_u8(window_id, TMPL_WIDTH) });
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
+    let width = u32::from(tmpl_u8(window_id, TMPL_WIDTH));
 
     // Tiles from (x, y) to the end of the rectangle's last row.
     let rect_size = (((h - 1) * width) + (width - x) - (width - (x + w))) * TILE_SIZE_4BPP as u32;
@@ -496,26 +535,28 @@ pub unsafe fn CopyWindowRectToVram(window_id: u32, mode: u32, x: u32, y: u32, w:
 
     let mode = mode as u8;
     if mode == COPYWIN_GFX || mode == COPYWIN_FULL {
-        unsafe {
-            LoadBgTiles(
-                bg,
-                tile_data(window_id)
-                    .add(rect_pos as usize * TILE_SIZE_4BPP)
-                    .cast(),
-                rect_size as u16,
-                base_block(window_id).wrapping_add(rect_pos as u16),
-            )
-        };
+        // SAFETY: the rectangle's pixels, in the window's.
+        LoadBgTiles(
+            bg,
+            tile_data(window_id)
+                .add(rect_pos as usize * TILE_SIZE_4BPP)
+                .rom()
+                .cast(),
+            rect_size as u16,
+            base_block(window_id).wrapping_add(rect_pos as u16),
+        );
     }
     if mode == COPYWIN_MAP || mode == COPYWIN_FULL {
-        unsafe { CopyBgTilemapBufferToVram(bg) };
+        {
+            CopyBgTilemapBufferToVram(bg)
+        };
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PutWindowTilemap(window_id: u8) {
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
-    unsafe {
+pub fn PutWindowTilemap(window_id: u8) {
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
+    {
         WriteSequenceToBgTilemapBuffer(
             bg,
             GetBgAttribute(bg, BG_ATTR_BASETILE).wrapping_add(base_block(window_id)),
@@ -531,17 +572,17 @@ pub unsafe fn PutWindowTilemap(window_id: u8) {
 
 /// Writes `height` single-row runs, stepping one window row of tiles each
 /// time, so a sub-rectangle of the window lands in the right tilemap cells.
-unsafe fn put_window_rect(window_id: u8, x: u8, y: u8, width: u8, height: u8, palette: u8) {
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
-    let window_width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-    let mut current_row = unsafe { base_block(window_id) }
+fn put_window_rect(window_id: u8, x: u8, y: u8, width: u8, height: u8, palette: u8) {
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
+    let window_width = { tmpl_u8(window_id, TMPL_WIDTH) };
+    let mut current_row = { base_block(window_id) }
         .wrapping_add(u16::from(y) * u16::from(window_width))
         .wrapping_add(u16::from(x))
-        .wrapping_add(unsafe { GetBgAttribute(bg, BG_ATTR_BASETILE) });
+        .wrapping_add(GetBgAttribute(bg, BG_ATTR_BASETILE));
 
     let mut i = 0u8;
     while i < height {
-        unsafe {
+        {
             WriteSequenceToBgTilemapBuffer(
                 bg,
                 current_row,
@@ -561,7 +602,7 @@ unsafe fn put_window_rect(window_id: u8, x: u8, y: u8, width: u8, height: u8, pa
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PutWindowRectTilemapOverridePalette(
+pub fn PutWindowRectTilemapOverridePalette(
     window_id: u8,
     x: u8,
     y: u8,
@@ -569,22 +610,26 @@ pub unsafe fn PutWindowRectTilemapOverridePalette(
     height: u8,
     palette: u8,
 ) {
-    unsafe { put_window_rect(window_id, x, y, width, height, palette) };
+    {
+        put_window_rect(window_id, x, y, width, height, palette)
+    };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn PutWindowRectTilemap(window_id: u8, x: u8, y: u8, width: u8, height: u8) {
-    let palette = unsafe { tmpl_u8(window_id, TMPL_PALETTE_NUM) };
-    unsafe { put_window_rect(window_id, x, y, width, height, palette) };
+pub fn PutWindowRectTilemap(window_id: u8, x: u8, y: u8, width: u8, height: u8) {
+    let palette = { tmpl_u8(window_id, TMPL_PALETTE_NUM) };
+    {
+        put_window_rect(window_id, x, y, width, height, palette)
+    };
 }
 
 /// Fills the window's tilemap cells with the transparent tile.
 #[unsafe(no_mangle)]
-pub unsafe fn ClearWindowTilemap(window_id: u8) {
-    unsafe {
+pub fn ClearWindowTilemap(window_id: u8) {
+    {
         FillBgTilemapBufferRect(
             tmpl_u8(window_id, TMPL_BG),
-            u16::from((gTransparentTileNumber.as_ptr().cast_const()).read_volatile()),
+            u16::from(gTransparentTileNumber.get()),
             tmpl_u8(window_id, TMPL_TILEMAP_LEFT),
             tmpl_u8(window_id, TMPL_TILEMAP_TOP),
             tmpl_u8(window_id, TMPL_WIDTH),
@@ -601,44 +646,45 @@ pub unsafe fn ClearWindowTilemap(window_id: u8) {
 struct BitmapArm([u8; 8]);
 
 impl BitmapArm {
-    fn new(pixels: *mut u8, width: u16, height: u16) -> Self {
+    fn new(pixels: crate::global::Loan<'_, u8>, width: u16, height: u16) -> Self {
         let mut bytes = [0u8; 8];
-        bytes[0..4].copy_from_slice(&(pixels as usize as u32).to_le_bytes());
+        bytes[0..4].copy_from_slice(&(pixels.ptr() as usize as u32).to_le_bytes());
         bytes[4..6].copy_from_slice(&width.to_le_bytes());
         bytes[6..8].copy_from_slice(&height.to_le_bytes());
         Self(bytes)
     }
 
     #[inline]
-    fn as_ptr(&self) -> *const u8 {
-        self.0.as_ptr()
+    fn as_ptr(&self) -> crate::global::Rom<u8> {
+        // SAFETY: the bitmap's own bytes; callers use it while it lives.
+        unsafe { crate::global::Rom::new(self.0.as_ptr()) }
     }
 
     #[inline]
-    fn as_mut_ptr(&mut self) -> *mut u8 {
-        self.0.as_mut_ptr()
+    fn as_mut_ptr(&mut self) -> crate::global::Link<u8> {
+        unsafe { crate::global::Link::new(self.0.as_mut_ptr()) }
     }
 }
 
 /// The window's pixel buffer seen as a bitmap, eight pixels per tile.
-unsafe fn window_bitmap(window_id: u8) -> BitmapArm {
+fn window_bitmap(window_id: u8) -> BitmapArm {
     BitmapArm::new(
-        unsafe { tile_data(window_id) },
-        8 * u16::from(unsafe { tmpl_u8(window_id, TMPL_WIDTH) }),
-        8 * u16::from(unsafe { tmpl_u8(window_id, TMPL_HEIGHT) }),
+        tile_data(window_id),
+        8 * u16::from(tmpl_u8(window_id, TMPL_WIDTH)),
+        8 * u16::from(tmpl_u8(window_id, TMPL_HEIGHT)),
     )
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapToWindow(
+pub fn BlitBitmapToWindow(
     window_id: u8,
-    pixels: *const u8,
+    pixels: crate::global::View<'_, u8>,
     x: u16,
     y: u16,
     width: u16,
     height: u16,
 ) {
-    unsafe {
+    {
         BlitBitmapRectToWindow(
             window_id,
             pixels,
@@ -655,9 +701,9 @@ pub unsafe fn BlitBitmapToWindow(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapRectToWindow(
+pub fn BlitBitmapRectToWindow(
     window_id: u8,
-    pixels: *const u8,
+    pixels: crate::global::View<'_, u8>,
     src_x: u16,
     src_y: u16,
     src_width: u16,
@@ -667,13 +713,16 @@ pub unsafe fn BlitBitmapRectToWindow(
     rect_width: u16,
     rect_height: u16,
 ) {
-    let source = BitmapArm::new(pixels.cast_mut(), src_width, src_height as u16);
-    let mut destination = unsafe { window_bitmap(window_id) };
+    let source = BitmapArm::new(pixels.link(), src_width, src_height as u16);
+    let mut destination = { window_bitmap(window_id) };
 
-    unsafe {
+    {
         BlitBitmapRect4Bit(
             source.as_ptr(),
-            destination.as_mut_ptr(),
+            {
+                /* SAFETY: a local, which `BlitBitmapRect4Bit` doesn't keep. */
+                destination.as_mut_ptr()
+            },
             src_x,
             src_y,
             dest_x,
@@ -686,59 +735,76 @@ pub unsafe fn BlitBitmapRectToWindow(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FillWindowPixelRect(
-    window_id: u8,
-    fill_value: u8,
-    x: u16,
-    y: u16,
-    width: u16,
-    height: u16,
-) {
-    let mut rect = unsafe { window_bitmap(window_id) };
-    unsafe { FillBitmapRect4Bit(rect.as_mut_ptr(), x, y, width, height, fill_value) };
+pub fn FillWindowPixelRect(window_id: u8, fill_value: u8, x: u16, y: u16, width: u16, height: u16) {
+    let mut rect = { window_bitmap(window_id) };
+    // SAFETY: the window\'s own pixels; the rectangle is clipped to them.
+    FillBitmapRect4Bit(
+        {
+            /* SAFETY: a local, which `FillBitmapRect4Bit` doesn't keep. */
+            rect.as_mut_ptr()
+        },
+        x,
+        y,
+        width,
+        height,
+        fill_value,
+    );
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyToWindowPixelBuffer(
+pub fn CopyToWindowPixelBuffer(
     window_id: u8,
-    src: *const c_void,
+    src: crate::global::View<'_, u8>,
     size: u16,
     tile_offset: u16,
 ) {
-    let dest = unsafe { tile_data(window_id).add(TILE_SIZE_4BPP * tile_offset as usize) };
+    let dest = { tile_data(window_id).add(TILE_SIZE_4BPP * tile_offset as usize) };
     if size != 0 {
         // CpuCopy16: halfword units, no fixed source.
-        unsafe { CpuSet(src, dest.cast(), u32::from(size) / 2 & 0x1f_ffff) };
+        {
+            unsafe {
+                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                CpuSet(
+                    src.as_ptr().cast(),
+                    dest.ptr().cast(),
+                    u32::from(size) / 2 & 0x1f_ffff,
+                )
+            }
+        };
     } else {
-        unsafe { LZ77UnCompWram(src.cast(), dest.cast()) };
+        {
+            LZ77UnCompWram(src.cast(), dest.cast())
+        };
     }
 }
 
 /// Sets every pixel in the window to `fillValue`.
 #[unsafe(no_mangle)]
-pub unsafe fn FillWindowPixelBuffer(window_id: u8, fill_value: u8) {
-    let width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-    let height = unsafe { tmpl_u8(window_id, TMPL_HEIGHT) };
+pub fn FillWindowPixelBuffer(window_id: u8, fill_value: u8) {
+    let width = { tmpl_u8(window_id, TMPL_WIDTH) };
+    let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
     let size = TILE_SIZE_4BPP * usize::from(width) * usize::from(height);
 
     // CpuFastFill8 from a fixed word of four copies of the fill value.
     let word = u32::from_ne_bytes([fill_value; 4]);
+    // SAFETY: the window's own pixels, `size` bytes of them.
     unsafe {
         crate::ffi::CpuFastSet(
             (&raw const word).cast(),
-            tile_data(window_id).cast(),
+            tile_data(window_id).ptr().cast(),
             0x0100_0000 | (size as u32 / 4 & 0x1f_ffff),
         )
     };
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) {
-    let width = u32::from(unsafe { tmpl_u8(window_id, TMPL_WIDTH) });
-    let height = u32::from(unsafe { tmpl_u8(window_id, TMPL_HEIGHT) });
+pub fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) {
+    let width = u32::from(tmpl_u8(window_id, TMPL_WIDTH));
+    let height = u32::from(tmpl_u8(window_id, TMPL_HEIGHT));
     let fill_word = u32::from_ne_bytes([fill_value; 4]);
     let size = (height * width * TILE_SIZE_4BPP as u32) as i32;
-    let base = unsafe { tile_data(window_id) };
+    let base = { tile_data(window_id) };
+    // SAFETY (for all below): offsets are below `size`, the window's pixels.
 
     // Rows are four bytes and tiles are eight rows, so a scroll by `distance`
     // rows means reading from a row `distance` further on, which crosses into
@@ -757,11 +823,11 @@ pub unsafe fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_valu
                     let dest = i + row;
                     let src = source_offset(i, distance_loop);
                     let value = if src < size {
-                        unsafe { base.offset(src as isize).cast::<u32>().read() }
+                        unsafe { base.ptr().offset(src as isize).cast::<u32>().read() }
                     } else {
                         fill_word
                     };
-                    unsafe { base.offset(dest as isize).cast::<u32>().write(value) };
+                    unsafe { base.ptr().offset(dest as isize).cast::<u32>().write(value) };
                     distance_loop += 1;
                     row += 4;
                 }
@@ -770,7 +836,7 @@ pub unsafe fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_valu
         }
         1 => {
             // Upward scrolling walks the buffer backwards from the last row.
-            let base = unsafe { base.offset((size - 4) as isize) };
+            let base = unsafe { base.ptr().offset((size - 4) as isize) };
             let mut i = 0i32;
             while i < size {
                 let mut distance_loop = u32::from(distance);
@@ -795,8 +861,8 @@ pub unsafe fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_valu
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CallWindowFunction(window_id: u8, func: unsafe fn(u8, u8, u8, u8, u8, u8)) {
-    unsafe {
+pub fn CallWindowFunction(window_id: u8, func: fn(u8, u8, u8, u8, u8, u8)) {
+    {
         func(
             tmpl_u8(window_id, TMPL_BG),
             tmpl_u8(window_id, TMPL_TILEMAP_LEFT),
@@ -809,26 +875,38 @@ pub unsafe fn CallWindowFunction(window_id: u8, func: unsafe fn(u8, u8, u8, u8, 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn SetWindowAttribute(window_id: u8, attribute_id: u8, value: u32) -> u8 {
+/// Relies on:
+///
+/// A new `WINDOW_TILE_DATA` must have room for the window's pixels.
+pub fn SetWindowAttribute(window_id: u8, attribute_id: u8, value: u32) -> u8 {
     match attribute_id {
         WINDOW_TILEMAP_LEFT => {
-            unsafe { set_tmpl_u8(window_id, TMPL_TILEMAP_LEFT, value as u8) };
+            gl!((window(window_id)).window.tilemapLeft = value as u8);
             0
         }
         WINDOW_TILEMAP_TOP => {
-            unsafe { set_tmpl_u8(window_id, TMPL_TILEMAP_TOP, value as u8) };
+            gl!((window(window_id)).window.tilemapTop = value as u8);
             0
         }
         WINDOW_PALETTE_NUM => {
-            unsafe { set_tmpl_u8(window_id, TMPL_PALETTE_NUM, value as u8) };
+            gl!((window(window_id)).window.paletteNum = value as u8);
             0
         }
         WINDOW_BASE_BLOCK => {
-            unsafe { set_base_block(window_id, value as u16) };
+            {
+                set_base_block(window_id, value as u16)
+            };
             0
         }
         WINDOW_TILE_DATA => {
-            unsafe { set_tile_data(window_id, value as usize as *mut u8) };
+            {
+                set_tile_data(window_id, {
+                    unsafe {
+                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
+                        crate::global::Link::new(value as usize as *mut u8)
+                    }
+                })
+            };
             1
         }
         // WINDOW_BG, WINDOW_WIDTH and WINDOW_HEIGHT are deliberately
@@ -838,18 +916,18 @@ pub unsafe fn SetWindowAttribute(window_id: u8, attribute_id: u8, value: u32) ->
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn GetWindowAttribute(window_id: u8, attribute_id: u8) -> u32 {
+pub fn GetWindowAttribute(window_id: u8, attribute_id: u8) -> u32 {
     match attribute_id {
-        WINDOW_BG => u32::from(unsafe { tmpl_u8(window_id, TMPL_BG) }),
-        WINDOW_TILEMAP_LEFT => u32::from(unsafe { tmpl_u8(window_id, TMPL_TILEMAP_LEFT) }),
-        WINDOW_TILEMAP_TOP => u32::from(unsafe { tmpl_u8(window_id, TMPL_TILEMAP_TOP) }),
-        WINDOW_WIDTH => u32::from(unsafe { tmpl_u8(window_id, TMPL_WIDTH) }),
-        WINDOW_HEIGHT => u32::from(unsafe { tmpl_u8(window_id, TMPL_HEIGHT) }),
-        WINDOW_PALETTE_NUM => u32::from(unsafe { tmpl_u8(window_id, TMPL_PALETTE_NUM) }),
-        WINDOW_BASE_BLOCK => u32::from(unsafe { base_block(window_id) }),
+        WINDOW_BG => u32::from(tmpl_u8(window_id, TMPL_BG)),
+        WINDOW_TILEMAP_LEFT => u32::from(tmpl_u8(window_id, TMPL_TILEMAP_LEFT)),
+        WINDOW_TILEMAP_TOP => u32::from(tmpl_u8(window_id, TMPL_TILEMAP_TOP)),
+        WINDOW_WIDTH => u32::from(tmpl_u8(window_id, TMPL_WIDTH)),
+        WINDOW_HEIGHT => u32::from(tmpl_u8(window_id, TMPL_HEIGHT)),
+        WINDOW_PALETTE_NUM => u32::from(tmpl_u8(window_id, TMPL_PALETTE_NUM)),
+        WINDOW_BASE_BLOCK => u32::from(base_block(window_id)),
         WINDOW_TILE_DATA => {
-            let pixels = unsafe { tile_data(window_id) };
-            pixels as usize as u32
+            let pixels = { tile_data(window_id) };
+            pixels.ptr() as usize as u32
         }
         _ => 0,
     }
@@ -857,10 +935,10 @@ pub unsafe fn GetWindowAttribute(window_id: u8, attribute_id: u8) -> u32 {
 
 /// Counts windows assigned to a background. Both the 4bpp and 8bpp variants
 /// in the original are identical; only their dummy markers differ.
-unsafe fn active_windows_on_bg(bg_id: u8) -> u8 {
+fn active_windows_on_bg(bg_id: u8) -> u8 {
     let mut count = 0u8;
     for i in 0..WINDOWS_MAX {
-        if unsafe { tmpl_u8(i as u8, TMPL_BG) } == bg_id {
+        if { tmpl_u8(i as u8, TMPL_BG) } == bg_id {
             count += 1;
         }
     }
@@ -868,55 +946,67 @@ unsafe fn active_windows_on_bg(bg_id: u8) -> u8 {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn AddWindow8Bit(template: *const WindowTemplate) -> u16 {
-    let win = unsafe { first_free_window() };
+pub fn AddWindow8Bit(template: &WindowTemplate) -> u16 {
+    let win = { first_free_window() };
     if win == WINDOWS_MAX {
         return u16::from(WINDOW_NONE);
     }
 
-    let bg = unsafe { template.cast::<u8>().add(TMPL_BG).read() };
-    if !unsafe { ensure_bg_tilemap_buffer(bg as usize, false) } {
+    let bg = template.bg;
+    if !{ ensure_bg_tilemap_buffer(bg as usize, false) } {
         return u16::from(WINDOW_NONE);
     }
 
-    let width = unsafe { template.cast::<u8>().add(TMPL_WIDTH).read() };
-    let height = unsafe { template.cast::<u8>().add(TMPL_HEIGHT).read() };
-    let pixels = unsafe {
-        Alloc((TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16 as u32)
+    let width = template.width;
+    let height = template.height;
+    let bytes = (TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16 as u32;
+    // SAFETY: from the heap.
+    let pixels = {
+        unsafe {
+            /* SAFETY: the pointer is to memory the game keeps, as in C. */
+            crate::global::Link::new(Alloc(bytes))
+        }
     };
 
     if pixels.is_null() {
         // Unlike the 4bpp path this one stores a plain NULL back.
-        if unsafe { active_windows_on_bg(bg) } == 0
-            && unsafe { buffer(bg as usize) } != dummy_marker_8bit()
-        {
-            unsafe { Free(buffer(bg as usize)) };
-            unsafe { set_buffer(bg as usize, core::ptr::null_mut()) };
+        if { active_windows_on_bg(bg) } == 0 && { buffer(bg as usize) } != dummy_marker_8bit() {
+            {
+                Free((buffer(bg as usize)).ptr())
+            };
+            {
+                set_buffer(bg as usize, crate::global::Link::NULL)
+            };
         }
         return u16::from(WINDOW_NONE);
     }
 
-    unsafe { set_tile_data(win as u8, pixels) };
-    unsafe { copy_template_in(win as u8, template) };
+    {
+        set_tile_data(win as u8, pixels)
+    };
+    gl!((window(win as u8)).window = *template);
     win as u16
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FillWindowPixelBuffer8Bit(window_id: u8, fill_value: u8) {
-    let width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-    let height = unsafe { tmpl_u8(window_id, TMPL_HEIGHT) };
+pub fn FillWindowPixelBuffer8Bit(window_id: u8, fill_value: u8) {
+    let width = { tmpl_u8(window_id, TMPL_WIDTH) };
+    let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
     let size = (TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16;
 
-    let pixels = unsafe { tile_data(window_id) };
+    let pixels = { tile_data(window_id) };
     let mut i = 0u32;
     while i < u32::from(size) {
-        unsafe { pixels.add(i as usize).write(fill_value) };
+        // SAFETY: the window's own pixels, `size` bytes of them.
+        {
+            *pixels.at(i as usize) = fill_value
+        };
         i += 1;
     }
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn FillWindowPixelRect8Bit(
+pub fn FillWindowPixelRect8Bit(
     window_id: u8,
     fill_value: u8,
     x: u16,
@@ -924,14 +1014,25 @@ pub unsafe fn FillWindowPixelRect8Bit(
     width: u16,
     height: u16,
 ) {
-    let mut rect = unsafe { window_bitmap(window_id) };
-    unsafe { FillBitmapRect8Bit(rect.as_mut_ptr(), x, y, width, height, fill_value) };
+    let mut rect = { window_bitmap(window_id) };
+    // SAFETY: the window\'s own pixels; the rectangle is clipped to them.
+    FillBitmapRect8Bit(
+        {
+            /* SAFETY: a local, which `FillBitmapRect8Bit` doesn't keep. */
+            rect.as_mut_ptr()
+        },
+        x,
+        y,
+        width,
+        height,
+        fill_value,
+    );
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn BlitBitmapRectToWindow4BitTo8Bit(
+pub fn BlitBitmapRectToWindow4BitTo8Bit(
     window_id: u8,
-    pixels: *const u8,
+    pixels: crate::global::View<'_, u8>,
     src_x: u16,
     src_y: u16,
     src_width: u16,
@@ -942,13 +1043,16 @@ pub unsafe fn BlitBitmapRectToWindow4BitTo8Bit(
     rect_height: u16,
     palette_num: u8,
 ) {
-    let source = BitmapArm::new(pixels.cast_mut(), src_width, src_height as u16);
-    let mut destination = unsafe { window_bitmap(window_id) };
+    let source = BitmapArm::new(pixels.link(), src_width, src_height as u16);
+    let mut destination = { window_bitmap(window_id) };
 
-    unsafe {
+    {
         BlitBitmapRect4BitTo8Bit(
             source.as_ptr(),
-            destination.as_mut_ptr(),
+            {
+                /* SAFETY: a local, which `BlitBitmapRect4BitTo8Bit` doesn't keep. */
+                destination.as_mut_ptr()
+            },
             src_x,
             src_y,
             dest_x,
@@ -962,19 +1066,30 @@ pub unsafe fn BlitBitmapRectToWindow4BitTo8Bit(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn CopyWindowToVram8Bit(window_id: u8, mode: u8) {
-    unsafe { (crate::gl!(&raw WINDOW_PTR)).write(window(window_id)) };
-    let width = unsafe { tmpl_u8(window_id, TMPL_WIDTH) };
-    let height = unsafe { tmpl_u8(window_id, TMPL_HEIGHT) };
+pub fn CopyWindowToVram8Bit(window_id: u8, mode: u8) {
+    WINDOW_PTR.set(unsafe {
+        // SAFETY: a global.
+        crate::global::Link::new(window(window_id).as_ptr().cast())
+    });
+    let width = { tmpl_u8(window_id, TMPL_WIDTH) };
+    let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
     let size = (TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16;
-    unsafe { (WINDOW_SIZE_8BIT.as_ptr()).write_volatile(size) };
+    WINDOW_SIZE_8BIT.set(size);
 
-    let bg = unsafe { tmpl_u8(window_id, TMPL_BG) };
+    let bg = { tmpl_u8(window_id, TMPL_BG) };
     if mode == COPYWIN_GFX || mode == COPYWIN_FULL {
-        unsafe { LoadBgTiles(bg, tile_data(window_id).cast(), size, base_block(window_id)) };
+        // SAFETY: the window\'s own pixels, `size` bytes of them.
+        LoadBgTiles(
+            bg,
+            tile_data(window_id).rom().cast(),
+            size,
+            base_block(window_id),
+        );
     }
     if mode == COPYWIN_MAP || mode == COPYWIN_FULL {
-        unsafe { CopyBgTilemapBufferToVram(bg) };
+        {
+            CopyBgTilemapBufferToVram(bg)
+        };
     }
 }
 
@@ -984,10 +1099,8 @@ mod tests {
 
     #[test]
     fn window_layout_matches_the_arm_structure() {
-        assert_eq!(WINDOW_SIZE, 12);
-        assert_eq!(TEMPLATE_SIZE, 8);
-        assert_eq!(WINDOW_TILE_DATA_OFFSET, TEMPLATE_SIZE);
-        assert_eq!(core::mem::size_of::<WindowArm>(), 12);
+        assert_eq!(core::mem::size_of::<WindowTemplate>(), 8);
+        assert_eq!(core::mem::offset_of!(Window, tileData), 8);
         assert_eq!(core::mem::size_of::<BitmapArm>(), 8);
     }
 
@@ -1010,7 +1123,7 @@ mod tests {
 
     #[test]
     fn a_bitmap_is_built_in_arm_layout() {
-        let bitmap = BitmapArm::new(core::ptr::null_mut(), 0x1234, 0x5678);
+        let bitmap = BitmapArm::new(crate::global::Link::NULL, 0x1234, 0x5678);
         assert_eq!(&bitmap.0[4..6], &0x1234u16.to_le_bytes());
         assert_eq!(&bitmap.0[6..8], &0x5678u16.to_le_bytes());
     }
