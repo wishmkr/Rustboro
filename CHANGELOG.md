@@ -16,6 +16,16 @@
   the sound mixer below it, so the next cry ran broken code. Four buffers moved to EWRAM; the stack now has 4,636
   bytes, about 2,100 of which were used at most in the scenes measured. The build fails if less than 4 KB is left.
 
+**Trainer Hill fixed**
+
+- Its floors were garbage. The C code copies a header and the floors behind it in one go, but in Rust the two tables
+  were no longer next to each other. They are one table now.
+
+**Tests that play the game**
+
+- `tests/emulator/` starts a new game on mGBA and plays saves, all 354 moves, the Battle Frontier, contests, the
+  Berry Blender and roulette. GitHub runs it on every push.
+
 **Less `unsafe`**
 
 - 1 function is `unsafe` (18,040 before) and 19 `unsafe` blocks are left. The function makes the pointer type the

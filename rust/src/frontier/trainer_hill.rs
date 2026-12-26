@@ -29,7 +29,7 @@ use crate::c::*;
 use crate::consts::*;
 use crate::ereader_helpers::ReadTrainerHillAndValidate;
 use crate::event_data::{FlagGet, VarGet};
-use crate::ffi::gSpecialVar_Result;
+use crate::ffi::{RomBytes, gSpecialVar_Result};
 use crate::field_message_box::ShowFieldMessageFromBuffer;
 use crate::field_player_avatar::gObjectEvents;
 use crate::fieldmap::{InitMapFromSavedGame, gBackupMapLayout, gMapHeader};
@@ -121,8 +121,28 @@ const _: () = {
 
 const HILL_MAX_TIME: u32 = 0x34bbf;
 
-static sChallengeData: Table<CArray<crate::global::Link<TrainerHillChallenge>, 4>> =
-    Table::of(&crate::data::trainer_hill::sChallengeData);
+/// Each mode's challenge header with its floors right behind it. `SetUpDataStruct`
+/// copies both in one go, so they have to be one table.
+static sChallengeData: [RomBytes<HILL_DATA_SIZE>; 4] = {
+    use crate::data::trainer_hill as data;
+    [
+        with_floors(&data::sChallenge_Normal, &data::sFloors_Normal),
+        with_floors(&data::sChallenge_Variety, &data::sFloors_Variety),
+        with_floors(&data::sChallenge_Unique, &data::sFloors_Unique),
+        with_floors(&data::sChallenge_Expert, &data::sFloors_Expert),
+    ]
+};
+const HILL_DATA_SIZE: usize = size_of::<TrainerHillChallenge>()
+    + NUM_TRAINER_HILL_FLOORS as usize * size_of::<TrainerHillFloor>();
+
+const fn with_floors(header: &RomBytes<8>, floors: &RomBytes<3808>) -> RomBytes<HILL_DATA_SIZE> {
+    assert!(HILL_DATA_SIZE == 8 + 3808);
+    let mut all = [0; HILL_DATA_SIZE];
+    let (first, rest) = all.split_at_mut(8);
+    first.copy_from_slice(&header.0);
+    rest.copy_from_slice(&floors.0);
+    RomBytes(all)
+}
 static sEReader_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::trainer_hill::sEReader_Pal);
 static sHillFunctions: Table<CArray<Option<fn()>, 18>> =
     Table::of(&crate::data::trainer_hill::sHillFunctions);
@@ -246,7 +266,10 @@ fn SetUpDataStruct() {
                 crate::gl!(gMapHeader.mapLayoutId) as u8 - LAYOUT_TRAINER_HILL_1F as u8
         );
         CpuSet(
-            (sChallengeData[crate::gl!((crate::save_blocks::save1()).trainerHill.mode())]).cast(),
+            sChallengeData
+                [usize::from(crate::gl!((crate::save_blocks::save1()).trainerHill.mode())) & 3]
+                .rom()
+                .link(),
             crate::global::Loan::to(crate::gl!(&(sHillData.r()).challenge)).cast(),
             0x40003ba,
         );

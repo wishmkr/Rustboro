@@ -73,11 +73,12 @@ This is the state of the main port, `rust/`.
 | New game, walking around, menus | Yes, in an emulator against an earlier build |
 | Saving and loading | Yes, both ways with an earlier build |
 | Pokémon, PC, bag and summary screens | Yes, 31 screens |
-| Wild battles | Yes, with random input, against an earlier build |
+| Wild battles | Yes, and the animation of every move |
 | Trainer battles | All 854 trainers' battles start; a few played further |
-| Double battles | Two played, one of them against two trainers |
-| Battle Factory | Several battles started and played |
-| Rest of the Battle Frontier, contests, minigames | Not yet |
+| Double battles | Yes, against one and two trainers, and with a partner |
+| Battle Frontier, Trainer Hill, Battle Tents | Each one entered and played with random input |
+| Contests, Berry Blender, roulette | Played with random input |
+| Slot machines, wireless minigames | Not yet |
 | Link cable and wireless | Not yet |
 | Real hardware | Not yet |
 
@@ -439,8 +440,18 @@ Behaviour as a whole is checked by running a new ROM and an earlier one side by 
   thousands of frames.
 
 Wild battles in the main port were also checked by playing random input on an older, known-good build and the
-current one, and every trainer's battle was started once. Contests, link play and most of the Battle Frontier are not
-covered by the tests yet.
+current one, and every trainer's battle was started once. Link play is not tested yet.
+
+To play the built ROM without a window, install mGBA's libretro core (`libretro-mgba` on Debian and Ubuntu),
+Python 3 and Pillow, then:
+
+```sh
+python3 tests/emulator/run.py save      # save, restart, continue
+python3 tests/emulator/run.py moves     # every move in a battle
+python3 tests/emulator/run.py places    # Battle Frontier, contests, games
+```
+
+On other systems set `MGBA_CORE` to the core's path. GitHub runs all of this on every push.
 
 ---
 
