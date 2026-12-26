@@ -1,21 +1,21 @@
 # Rustboro
 
-**Pokémon Emerald, rewritten in Rust.** Rustboro is the [pret/pokeemerald](https://github.com/pret/pokeemerald)
-decompilation with its entire game code ported from C to `no_std` Rust. It builds a real, playable Game Boy Advance
-ROM that runs on emulators.
+**Pokémon Emerald, rewritten in Rust.**
 
-- **All of the game's code is Rust.** Every one of pokeemerald's 310 C files and its hand-written assembly (start-up
-  code, interrupt handler, sound mixer, GameCube multiboot) is now Rust. No C is compiled into the ROM.
-- **Two versions of the port, side by side.** `rust/` follows Rust's rules: modules use each other with `use`, the
-  scripts, maps and songs are Rust data, and only 0.3% of the code still speaks C's calling convention.
-  `rust-c-style/` keeps the port as it was at v0.3.0, structured exactly like the C. Both build the same game. See
-  [The two versions](#the-two-versions).
-- **Almost no `unsafe fn`.** In `rust/`, 59 of about 19,700 functions are `unsafe`; the unsafe operations that
-  remain sit in blocks around the operation itself.
-- **It plays the same game.** Both versions are checked against the C build by comparing screens, memory, sound
-  engine state and save files.
-- **Assets are untouched.** Graphics, maps, music, text and event scripts stay in pret's formats and are built by
-  pret's tools.
+Rustboro is the [pret/pokeemerald](https://github.com/pret/pokeemerald) decompilation with all of its game code
+ported from C to `no_std` Rust. It builds a playable Game Boy Advance ROM that runs on emulators.
+
+- **All game code is Rust.** All 310 C files and the hand-written assembly (start-up code, interrupt handler, sound
+  mixer, GameCube multiboot) are ported. No C is compiled into the ROM.
+- **Almost no `unsafe` functions.** 59 of about 19,700 functions in `rust/` are `unsafe`. The other unsafe operations
+  sit in 1,541 small blocks, and that number is going down.
+- **Same game, same saves.** Graphics, maps, music, text and scripts come from pret's files, and save files work in
+  both directions with a pokeemerald build.
+- **Two versions.** `rust/` is the main port and follows Rust's rules. `rust-c-style/` keeps an earlier port that
+  mirrors the C function by function. See [The two versions](#the-two-versions).
+
+**Work in progress:** the game is playable, but not every part has been tested yet. See
+[what is tested](#what-is-tested).
 
 > Rustboro is an unofficial fan project. It is not affiliated with Nintendo, Game Freak or The Pokémon Company.
 > No ROM is distributed here: you build it yourself from this repository.
@@ -25,6 +25,7 @@ ROM that runs on emulators.
 ## Contents
 
 - [Status](#status)
+  - [What is tested](#what-is-tested)
 - [The two versions](#the-two-versions)
 - [What the code looks like](#what-the-code-looks-like)
 - [Quick start](#quick-start)
@@ -63,6 +64,21 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Target: ARM7TDMI (`thumbv4t-none-eabi`), Game Boy Advance.
 
+### What is tested
+
+This is the state of the main port, `rust/`.
+
+| Part of the game | Tested |
+|---|---|
+| New game, walking around, menus | Yes, in an emulator against an earlier build |
+| Saving and loading | Yes, both ways with an earlier build |
+| Pokémon, PC, bag and summary screens | Yes, 31 screens |
+| Wild battles | Yes, with random input, against an earlier build |
+| Trainer and double battles | Not yet |
+| Contests, Battle Frontier, minigames | Not yet |
+| Link cable and wireless | Not yet |
+| Real hardware | Not yet |
+
 What is still C/C++ is **build tooling only**: pret's asset converters in `tools/` (`gbagfx`, `mid2agb`,
 `wav2agb`, `preproc`, `mapjson`...) and the headers the data files are assembled with. None of it ends up in
 the ROM.
@@ -72,7 +88,7 @@ the ROM.
 ## The two versions
 
 **`rust/`, the main port, follows Rust's rules.** It started from the C-style port and was rewritten step by step
-with automated, behaviour-preserving tools, every step checked against the C build:
+with automated tools, then checked in an emulator (see [what is tested](#what-is-tested)):
 
 - Modules reach each other's functions and statics with `use`, not by re-declaring them in `extern "C"` blocks.
   Functions have the Rust calling convention; only the start-up code, the BIOS calls (naked assembly) and the
@@ -410,7 +426,7 @@ They cover the parts of the engine that can run without the GBA: string and text
 math and trigonometry, the heap allocator, the task scheduler, money, coins and the bag, Pokémon data encryption
 and checksums, event flags and similar.
 
-Behaviour as a whole is checked by running each Rust ROM and the C ROM side by side in a headless emulator:
+Behaviour as a whole is checked by running a new ROM and an earlier one side by side in a headless emulator:
 
 - **the new-game sequence and walking around**, compared frame by frame;
 - **saves** written by one build and loaded by the other;
@@ -484,7 +500,7 @@ In the **C-style port**, functions are `unsafe extern "C"` with the C signatures
 use from each other in `extern "C"` blocks, as C headers do.
 
 Much of the code was translated by a tool written for this port (C → Rust with GCC-measured layouts), and the
-main port was then rewritten by further tools, each step checked against the C build as described in
+main port was then rewritten by further tools and checked as described in
 [Running the tests](#running-the-tests). Some modules were written by hand, including the sound mixer, start-up
 code, flash drivers and parts of the wireless adapter library.
 
