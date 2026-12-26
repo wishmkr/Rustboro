@@ -799,7 +799,7 @@ fn BuyMenuInitWindows() {
 }
 fn BuyMenuPrint(
     windowId: u8,
-    text: crate::global::Link<u8>,
+    text: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     speed: i8,

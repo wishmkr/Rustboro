@@ -798,17 +798,14 @@ fn CreateShedinja(preEvoSpecies: u16, mon: crate::global::Loan<'_, Pokemon>) {
             },
             MON_DATA_SPECIES,
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const (*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
-                            &crate::data::pokemon::gEvolutionTable,
-                        ))[preEvoSpecies][1]
-                            .targetSpecies)
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &(*crate::c::view::<CArray<CArray<Evolution, 5>, 0>, _>(
+                        &crate::data::pokemon::gEvolutionTable,
+                    ))[preEvoSpecies][1]
+                        .targetSpecies,
+                )
+                .link()
+                .cast()
             },
         );
         SetMonData(

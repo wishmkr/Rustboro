@@ -265,7 +265,7 @@ pub(crate) static sItemStorageMenu: crate::global::Slot<ItemStorageMenu> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -455,7 +455,7 @@ fn InitItemStorageMenu(taskId: u8, var: u8) {
     ScheduleBgCopyTilemapToVram(0);
     ItemStorageMenuPrint(sItemStorage_OptionDescriptions[var]);
 }
-fn ItemStorageMenuPrint(textPtr: crate::global::Link<u8>) {
+fn ItemStorageMenuPrint(textPtr: crate::global::Loan<'_, u8>) {
     DrawDialogueFrame(0, 0);
     AddTextPrinterParameterized(0, FONT_NORMAL, textPtr, 0, 1, 0, None);
 }

@@ -7,8 +7,8 @@ ported from C to `no_std` Rust. It builds a playable Game Boy Advance ROM that r
 
 - **All game code is Rust.** All 310 C files and the hand-written assembly (start-up code, interrupt handler, sound
   mixer, GameCube multiboot) are ported. No C is compiled into the ROM.
-- **Almost no `unsafe` functions.** 59 of about 19,700 functions in `rust/` are `unsafe`. The other unsafe operations
-  sit in 1,541 small blocks, and that number is going down.
+- **Almost no `unsafe` functions.** 5 of about 19,700 functions in `rust/` are `unsafe`. The other unsafe operations
+  sit in 975 small blocks, and that number is going down.
 - **Same game, same saves.** Graphics, maps, music, text and scripts come from pret's files, and save files work in
   both directions with a pokeemerald build.
 - **Two versions.** `rust/` is the main port and follows Rust's rules. `rust-c-style/` keeps an earlier port that
@@ -56,8 +56,8 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 | C compiled into the ROM | none | none |
 | Items using C's calling convention (`extern "C"`) | **0.3%**: the start-up code, the BIOS calls and the interrupt handlers | nearly all |
 | Event scripts, maps, songs | Rust statics, checked byte for byte against the assembled data | linked from the assembled `data/` objects |
-| `unsafe` functions | 59 of about 19,700 | nearly all |
-| `unsafe` blocks | 1,541 | not counted |
+| `unsafe` functions | 5 of about 19,700 | nearly all |
+| `unsafe` blocks | 975 | not counted |
 | Unit tests (`cargo test`) | 182 | 189 |
 | Build | `make modern` | `make c-style` |
 | Output | `pokeemerald_modern.gba` | `pokeemerald_c_style.gba` |

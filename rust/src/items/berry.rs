@@ -305,12 +305,7 @@ fn BerryTypeToItemId(berry: u16) -> u16 {
 pub fn GetBerryNameByBerryType(berry: u8, string: crate::global::Loan<'_, u8>) {
     memcpy(
         string.cast(),
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*GetBerryInfo(berry)).name.as_mut_ptr())
-            }
-        },
+        crate::global::Loan::to(crate::gl!(&(GetBerryInfo(berry).r()).name[0])),
         BERRY_NAME_LENGTH as u32,
     );
     *string.at(6) = EOS;

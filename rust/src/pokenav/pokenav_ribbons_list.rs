@@ -154,7 +154,7 @@ static sText_NoGenderSymbol: Table<CArray<u8, 2>> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -268,10 +268,7 @@ fn GetMonRibbonMonListData() -> crate::global::Link<PokenavMonListItem> {
             POKENAV_SUBSTRUCT_RIBBONS_MON_LIST,
         )
         .r();
-    unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((*crate::gl!(list.monList)).monData.as_mut_ptr())
-    }
+    crate::global::Loan::to(crate::gl!(&(crate::gl!(list.monList).r()).monData[0]))
 }
 fn GetRibbonsMonListCount() -> i32 {
     let list: &crate::global::Global<Pokenav_RibbonsMonList> =
@@ -815,10 +812,7 @@ fn DrawListIndexNumber(windowId: i32, index: i32, max: i32) {
     AddTextPrinterParameterized(
         windowId as u8,
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(strbuf.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut strbuf),
         x as u8,
         1,
         TEXT_SKIP_DRAW,

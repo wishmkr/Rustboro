@@ -69,7 +69,7 @@ pub fn calc_word_sounds(song: &mut BardSong, pitch_table_index: u16) {
         // SAFETY: these tables all hold a PitchTable.
         .map(|t| unsafe { &*t.0.cast::<PitchTable>() });
     // SAFETY: the templates come from word_sound_templates: a whole word's.
-    let templates = unsafe { &*song.soundTemplates.ptr().cast::<WordTemplates>() };
+    let templates = &*song.soundTemplates.cast::<WordTemplates>();
     // SAFETY: sPhonemeLengths is an s32 per phoneme.
     let phoneme_lengths = unsafe { &*sPhonemeLengths.as_ptr().cast::<[i32; 52]>() };
 

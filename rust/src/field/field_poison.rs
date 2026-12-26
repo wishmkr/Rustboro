@@ -52,11 +52,17 @@ fn StringGet_Nickname<'a>(a0: crate::global::Loan<'a, u8>) -> crate::global::Loa
 }
 
 /// Party slot `i`.
-///
-/// # Safety
-/// The party must not be in use elsewhere while the result lives.
-unsafe fn party_mon<'a>(i: usize) -> &'a mut Pokemon {
-    unsafe { &mut *player_party().cast::<Pokemon>().at(i).ptr() }
+fn party_mon(i: usize) -> crate::global::Ref<Pokemon> {
+    player_party().cast::<Pokemon>().at(i).r()
+}
+
+/// Works on slot `i` through a copy, which then takes its place.
+fn with_mon<R>(i: usize, f: impl FnOnce(&mut Pokemon) -> R) -> R {
+    let cell = party_mon(i);
+    let mut mon = cell.get();
+    let result = f(&mut mon);
+    cell.set(mon);
+    result
 }
 
 /// A Pokémon that can faint: one that isn't an egg (or an empty slot).
@@ -71,43 +77,30 @@ fn is_poisoned(mon: &Pokemon) -> bool {
 }
 
 fn all_mons_fainted() -> bool {
-    // SAFETY: the party isn't in use elsewhere during the poison task.
-    (0..PARTY_SIZE).all(|i| {
-        let mon = unsafe { party_mon(i) };
-        !(is_valid_species(mon) && mon.hp != 0)
-    })
+    (0..PARTY_SIZE).all(|i| with_mon(i, |mon| !(is_valid_species(mon) && mon.hp != 0)))
 }
 
 fn mon_fainted_from_poison(i: usize) -> bool {
-    // SAFETY: as in all_mons_fainted.
-    let mon = unsafe { party_mon(i) };
-    is_valid_species(mon) && mon.hp == 0 && is_poisoned(mon)
+    with_mon(i, |mon| {
+        is_valid_species(mon) && mon.hp == 0 && is_poisoned(mon)
+    })
 }
 
 /// The Pokémon in slot `i` fainted: cure it, make it less friendly, and put
 /// its name in `gStringVar1` for the message.
 fn faint_from_field_poison(i: usize) {
-    // SAFETY: as in all_mons_fainted; AdjustFriendship takes a party mon.
-    let mon = unsafe { party_mon(i) };
-    {
-        AdjustFriendship(crate::global::cell(mon), FRIENDSHIP_EVENT_FAINT_FIELD_PSN)
-    };
-    mon.status = 0;
+    AdjustFriendship(party_mon(i), FRIENDSHIP_EVENT_FAINT_FIELD_PSN);
     let mut name = [0u8; POKEMON_NAME_LENGTH + 1];
-    mon.r#box.nickname(&mut name);
-    // SAFETY: gStringVar1 is a 256-byte string buffer, used only here now.
-    unsafe {
-        let buffer = &mut (*(crate::gl!(&raw @at crate::string_util::gStringVar1;)))
-            .0
-            .0;
-        for (dst, src) in buffer.iter_mut().zip(name) {
-            *dst = src;
-        }
-        StringGet_Nickname({
-            /* SAFETY: a local, which `StringGet_Nickname` doesn't keep. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        });
+    with_mon(i, |mon| {
+        mon.status = 0;
+        mon.r#box.nickname(&mut name);
+    });
+    let buffer =
+        crate::global::Loan::to(crate::gl!(&@at crate::string_util::gStringVar1;)).cast::<u8>();
+    for (at, c) in name.into_iter().enumerate() {
+        buffer.add(at).write(c);
     }
+    StringGet_Nickname(buffer);
 }
 
 /// The task behind [`TryFieldPoisonWhiteOut`]: shows "{mon} fainted" for
@@ -179,15 +172,15 @@ fn Task_TryFieldPoisonWhiteOut(task_id: u8) {
 pub fn do_poison_field_effect() -> i32 {
     let (mut poisoned, mut fainted) = (0, 0);
     for i in 0..PARTY_SIZE {
-        // SAFETY: the party isn't in use elsewhere during a step.
-        let mon = unsafe { party_mon(i) };
-        if mon.r#box.hasSpecies() != 0 && is_poisoned(mon) {
-            if mon.hp <= 1 {
-                fainted += 1;
+        with_mon(i, |mon| {
+            if mon.r#box.hasSpecies() != 0 && is_poisoned(mon) {
+                if mon.hp <= 1 {
+                    fainted += 1;
+                }
+                mon.hp = mon.hp.saturating_sub(1);
+                poisoned += 1;
             }
-            mon.hp = mon.hp.saturating_sub(1);
-            poisoned += 1;
-        }
+        });
     }
     if fainted != 0 || poisoned != 0 {
         // SAFETY: plain C function.

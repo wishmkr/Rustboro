@@ -270,24 +270,18 @@ pub fn ScanlineEffect_InitHBlankDmaTransfer() {
 fn copy_value_16bit() {
     let e = effect();
     let src = buffer(usize::from((*e).src_buffer));
-    let dest = { (*e).dma_dest }.ptr().cast::<u16>();
+    let dest = { (*e).dma_dest }.cast::<u16>();
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dest.write_volatile(src.read_volatile())
-        }
+        dest.write_volatile(src.read_volatile())
     };
 }
 
 fn copy_value_32bit() {
     let e = effect();
-    let src = buffer(usize::from((*e).src_buffer)).ptr().cast::<u32>();
-    let dest = { (*e).dma_dest }.ptr().cast::<u32>();
+    let src = buffer(usize::from((*e).src_buffer)).cast::<u32>();
+    let dest = { (*e).dma_dest }.cast::<u32>();
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dest.write_volatile(src.read_volatile())
-        }
+        dest.write_volatile(src.read_volatile())
     };
 }
 

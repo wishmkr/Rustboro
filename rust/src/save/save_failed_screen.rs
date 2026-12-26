@@ -126,9 +126,9 @@ fn AddTextPrinterParameterized4(
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: crate::global::Rom<u8>,
+    a6: crate::global::View<'_, u8>,
     a7: i8,
-    a8: crate::global::Rom<u8>,
+    a8: crate::global::View<'_, u8>,
 ) {
     {
         crate::menu::AddTextPrinterParameterized4(
@@ -175,7 +175,7 @@ fn set_clock_info(index: usize, value: u16) {
         .write(value);
 }
 
-fn print_text(text: crate::global::Rom<u8>, x: u8, y: u8) {
+fn print_text(text: crate::global::View<'_, u8>, x: u8, y: u8) {
     {
         AddTextPrinterParameterized4(
             window_id(TEXT_WIN_ID),
@@ -191,7 +191,7 @@ fn print_text(text: crate::global::Rom<u8>, x: u8, y: u8) {
     };
 }
 
-fn clear_and_print(text: crate::global::Rom<u8>) {
+fn clear_and_print(text: crate::global::View<'_, u8>) {
     {
         FillWindowPixelBuffer(window_id(TEXT_WIN_ID), 0x11)
     };
@@ -266,22 +266,13 @@ fn cb2_save_failed_screen() {
         };
     }
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, VRAM as *mut u8, VRAM_SIZE, false)
-        }
+        dma3_fill_large(0, crate::global::Link::video(VRAM), VRAM_SIZE, false)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, OAM as *mut u8, OAM_SIZE, true)
-        }
+        dma3_fill_large(0, crate::global::Link::video(OAM), OAM_SIZE, true)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, PLTT as *mut u8, PLTT_SIZE as u32, false)
-        }
+        dma3_fill_large(0, crate::global::Link::video(PLTT), PLTT_SIZE as u32, false)
     };
     {
         LZ77UnCompVram(
@@ -347,17 +338,19 @@ fn cb2_save_failed_screen() {
     };
     let text_window = { AddWindowWithoutTileMap(&TEXT_WINDOW) } as u8;
     {
-        SetWindowAttribute(text_window, WINDOW_TILE_DATA, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            buffer.add(0x2800)
-        } as usize as u32)
+        SetWindowAttribute(
+            text_window,
+            WINDOW_TILE_DATA,
+            buffer.wrapping_add(0x2800) as usize as u32,
+        )
     };
     let clock_window = { AddWindowWithoutTileMap(&CLOCK_WINDOW) } as u8;
     {
-        SetWindowAttribute(clock_window, WINDOW_TILE_DATA, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            buffer.add(0x3d00)
-        } as usize as u32)
+        SetWindowAttribute(
+            clock_window,
+            WINDOW_TILE_DATA,
+            buffer.wrapping_add(0x3d00) as usize as u32,
+        )
     };
     {
         crate::global::Loan::to(crate::gl!(&WINDOW_IDS)).write([text_window, clock_window])
@@ -374,16 +367,11 @@ fn cb2_save_failed_screen() {
     };
     LoadPalette(
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (&raw const (*crate::c::view::<u16, _>(
-                        &crate::data::starter_choose::gBirchBagGrass_Pal,
-                    )))
-                        .cast_mut()
-                        .cast(),
-                )
-            }
+            crate::global::Rom::of(
+                &(*crate::c::view::<u16, _>(&crate::data::starter_choose::gBirchBagGrass_Pal)),
+            )
+            .link()
+            .cast()
         },
         0,
         2 * PLTT_SIZE_4BPP,
@@ -402,16 +390,11 @@ fn cb2_save_failed_screen() {
     );
     LoadPalette(
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (&raw const (*crate::c::view::<u16, _>(
-                        &crate::data::menu::gStandardMenuPalette,
-                    )))
-                        .cast_mut()
-                        .cast(),
-                )
-            }
+            crate::global::Rom::of(
+                &(*crate::c::view::<u16, _>(&crate::data::menu::gStandardMenuPalette)),
+            )
+            .link()
+            .cast()
         },
         15 * 16,
         PLTT_SIZE_4BPP,
@@ -601,53 +584,28 @@ fn cb2_return_to_title_screen() {
 }
 
 fn vblank_cb_update_clock_graphics() {
-    let main =
-        &raw mut (*crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;)).cast::<u8>());
-    let counter = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            main.add(MAIN_VBLANK_COUNTER2).cast::<u32>().read()
-        }
-    };
+    let main = crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;)).cast::<u8>();
+    let counter = { main.add(MAIN_VBLANK_COUNTER2).cast::<u32>().read() };
     let n = ((counter >> 3) & 7) as usize;
-    let oam = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            main.add(MAIN_OAM_BUFFER)
-        }
-    };
+    let oam = { main.wrapping_add(MAIN_OAM_BUFFER) };
     {
         unsafe {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(CLOCK_OAM.0.as_ptr(), oam, 8)
+            core::ptr::copy_nonoverlapping(CLOCK_OAM.0.as_ptr(), oam.ptr(), 8)
         }
     };
     {
-        crate::ffi::set_oam_x(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(oam)
-            },
-            112,
-        )
+        crate::ffi::set_oam_x(oam, 112)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            oam.write(((CLOCK_WIN_TOP + 1) * 8) as u8)
-        }
+        oam.write(((CLOCK_WIN_TOP + 1) * 8) as u8)
     };
     let running = {
         crate::global::Loan::to(crate::gl!(&CLOCK_INFO))
             .cast::<u16>()
             .read()
     } != 0;
-    let frame = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            sClockFrames.as_ptr().add(n * 3)
-        }
-    };
+    let frame = { sClockFrames.as_ptr().wrapping_add(n * 3) };
     let tile = if running {
         {
             unsafe {
@@ -659,13 +617,7 @@ fn vblank_cb_update_clock_graphics() {
         1
     };
     {
-        crate::ffi::set_oam_tile_num(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(oam)
-            },
-            u16::from(tile),
-        )
+        crate::ffi::set_oam_tile_num(oam, u16::from(tile))
     };
     if running {
         let h_flip = {
@@ -681,28 +633,17 @@ fn vblank_cb_update_clock_graphics() {
             }
         };
         let matrix = (v_flip << 4) | (h_flip << 3);
-        let attr1 = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                oam.add(2).cast::<u16>().read()
-            }
-        };
+        let attr1 = { oam.add(2).cast::<u16>().read() };
         let attr1 = (attr1 & !(0x1f << 9)) | (u16::from(matrix & 0x1f) << 9);
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                oam.add(2).cast::<u16>().write(attr1)
-            }
+            oam.add(2).cast::<u16>().write(attr1)
         };
     }
     // CpuFastCopy(buffer, OAM, 4): a count of one word, which the BIOS rounds
     // up to a block of eight, so the first four OAM entries are copied.
     {
         CpuFastSet(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(oam.cast())
-            },
+            oam.cast(),
             crate::global::Link::<u8>::video(OAM as usize).cast(),
             4 / 4,
         )
@@ -722,21 +663,12 @@ fn vblank_cb_update_clock_graphics() {
 
 fn verify_sector_wipe(sector: u16) -> bool {
     let buffer =
-        &raw mut (*crate::global::Loan::to(crate::gl!(&@at crate::save::gSaveDataBuffer;))
-            .cast::<u8>());
+        crate::global::Loan::to(crate::gl!(&@at crate::save::gSaveDataBuffer;)).cast::<u8>();
     {
-        ReadFlash(
-            sector,
-            0,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer)
-            },
-            SECTOR_SIZE,
-        )
+        ReadFlash(sector, 0, buffer, SECTOR_SIZE)
     };
     let words = buffer.cast::<u32>();
-    (0..(SECTOR_SIZE / 4) as usize).any(|i| { unsafe { /* SAFETY: runs in the game's own order, its state is set up, as in C. */ words.add(i).read() } } != 0)
+    (0..(SECTOR_SIZE / 4) as usize).any(|i| { words.add(i).read() } != 0)
 }
 
 fn wipe_sector(sector: u16) -> bool {

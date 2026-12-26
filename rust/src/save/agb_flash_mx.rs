@@ -134,16 +134,16 @@ pub fn ProgramFlashByte_MX(mut sectorNum: u16, offset: u32, data: u8) -> u16 {
         .get()
         .unwrap_or_else(|| crate::c::missing())(1, addr, data)
 }
-unsafe fn ProgramByte(src: *mut u8, dest: *mut u8) -> u16 {
-    volatile_write((0xE000000_usize as *mut u8).at(21845), 0xAA);
-    volatile_write((0xE000000_usize as *mut u8).at(10922), 0x55);
-    volatile_write((0xE000000_usize as *mut u8).at(21845), 0xA0);
-    *dest = *src;
+fn ProgramByte(src: crate::global::Loan<'_, u8>, dest: crate::global::Loan<'_, u8>) -> u16 {
+    crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xAA);
+    crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(10922), 0x55);
+    crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xA0);
+    dest.write(src.read());
     WaitForFlashWrite
         .get()
-        .unwrap_or_else(|| crate::c::missing())(1, dest, *src)
+        .unwrap_or_else(|| crate::c::missing())(1, dest.ptr(), src.read())
 }
-pub fn ProgramFlashSector_MX(mut sectorNum: u16, mut src: *mut u8) -> u16 {
+pub fn ProgramFlashSector_MX(mut sectorNum: u16, mut src: crate::global::Loan<'_, u8>) -> u16 {
     let mut readFlash1Buffer: CArray<u16, 32> = zeroed();
     if sectorNum >= crate::gl!((gFlash.r()).sector.count) {
         return 0x80FF;
@@ -160,15 +160,12 @@ pub fn ProgramFlashSector_MX(mut sectorNum: u16, mut src: *mut u8) -> u16 {
             | crate::gl!((gFlash.r()).wait[0]),
     );
     gFlashNumRemainingBytes.set(crate::gl!((gFlash.r()).sector.size) as u16);
-    let mut dest: *mut u8 = (0xE000000_usize as *mut u8).at(shl_i32(
+    let mut dest: crate::global::Link<u8> = crate::global::Link::<u8>::bus(0xE000000).at(shl_i32(
         sectorNum as i32,
         crate::gl!((gFlash.r()).sector.shift) as u32,
     ));
     while gFlashNumRemainingBytes.get() > 0 {
-        result = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            ProgramByte(src, dest)
-        };
+        result = ProgramByte(src, dest);
         if result != 0 {
             break;
         }

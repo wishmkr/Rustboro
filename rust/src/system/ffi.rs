@@ -23,7 +23,7 @@ pub use crate::task::CreateTask;
 pub use crate::task::DestroyTask;
 pub use crate::task::FindTaskIdByFunc;
 pub use crate::task::FuncIsActiveTask;
-use core::ffi::{c_int, c_void};
+use core::ffi::c_int;
 
 // ---------------------------------------------------------------- layouts
 
@@ -257,7 +257,7 @@ pub fn dma3_copy_large(src: *const u8, dest: *mut u8, size: u32, bit32: bool) {
 }
 
 /// `Dma3FillLarge_(value, dest, size, bit)`
-pub unsafe fn dma3_fill_large(value: u32, dest: *mut u8, size: u32, bit32: bool) {
+pub fn dma3_fill_large(value: u32, dest: crate::global::Loan<'_, u8>, size: u32, bit32: bool) {
     let unit = if bit32 { 4u32 } else { 2 };
     let flags = u32::from(
         DMA_ENABLE
@@ -273,17 +273,15 @@ pub unsafe fn dma3_fill_large(value: u32, dest: *mut u8, size: u32, bit32: bool)
     // (`monbg`) filled VRAM with stale stack bytes instead of zeros.
     let mut word = 0u32;
     let mut half = 0u16;
-    unsafe {
-        (&raw mut word).write_volatile(value);
-        (&raw mut half).write_volatile(value as u16);
-    }
+    crate::c::store(&mut word, value);
+    crate::c::store(&mut half, value as u16);
     let src = if bit32 {
         (&raw const word) as usize as u32
     } else {
         (&raw const half) as usize as u32
     };
 
-    let mut dest = dest as usize as u32;
+    let mut dest = dest.addr() as u32;
     let mut size = size;
     loop {
         if size as usize <= MAX_DMA_BLOCK_SIZE {
@@ -598,89 +596,40 @@ unsafe extern "C" {}
 pub fn GetMonData2(a0: *mut u8, a1: c_int) -> u32 {
     crate::pokemon::GetMonData2(crate::global::cell(a0.cast()), a1)
 }
-/// `GetMonData3` with this module's view of its types.
-#[inline]
-pub unsafe fn GetMonData3(a0: *mut u8, a1: c_int, a2: *mut u8) -> u32 {
-    unsafe {
-        crate::pokemon::GetMonData3(
-            crate::global::cell(a0.cast()),
-            a1,
-            crate::global::Link::new(a2 as _),
-        )
-    }
-}
+
 /// `SetMonData` with this module's view of its types.
 #[inline]
-pub unsafe fn SetMonData(a0: *mut u8, a1: c_int, a2: *const c_void) {
-    unsafe {
-        crate::pokemon::SetMonData(crate::global::cell(a0.cast()), a1, {
-            crate::global::Link::new(a2.cast_mut().cast())
-        });
-    }
+pub fn SetMonData(a0: crate::global::Loan<'_, u8>, a1: c_int, a2: crate::global::View<'_, u8>) {
+    crate::pokemon::SetMonData(a0.cast::<crate::types::Pokemon>().r(), a1, a2.link());
 }
 /// `GetBoxMonData2` with this module's view of its types.
 #[inline]
 pub fn GetBoxMonData2(a0: *mut u8, a1: c_int) -> u32 {
     crate::box_mon::GetBoxMonData2(crate::global::cell(a0.cast()), a1)
 }
-/// `GetBoxMonData3` with this module's view of its types.
-#[inline]
-pub unsafe fn GetBoxMonData3(a0: *mut u8, a1: c_int, a2: *mut u8) -> u32 {
-    unsafe {
-        crate::box_mon::GetBoxMonData3(
-            crate::global::cell(a0.cast()),
-            a1,
-            crate::global::Link::new(a2 as _),
-        )
-    }
-}
+
 /// `GetMonNickname` with this module's view of its types.
 #[inline]
-pub unsafe fn GetMonNickname(a0: *mut u8, a1: *mut u8) -> *mut u8 {
-    unsafe {
-        (crate::party_menu::GetMonNickname(
-            crate::global::cell(a0.cast()),
-            crate::global::Link::new(a1 as _),
-        ))
-        .ptr() as *mut u8
-    }
+pub fn GetMonNickname<'a>(
+    a0: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'a, u8>,
+) -> crate::global::Loan<'a, u8> {
+    crate::party_menu::GetMonNickname(a0.cast::<crate::types::Pokemon>().r(), a1)
 }
-/// `CpuSet` with this module's view of its types.
-#[inline]
-pub unsafe fn CpuSet(a0: *const core::ffi::c_void, a1: *mut core::ffi::c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuSet(a0 as _, a1 as _, a2);
-    }
-}
-/// `CpuFastSet` with this module's view of its types.
-#[inline]
-pub unsafe fn CpuFastSet(a0: *const core::ffi::c_void, a1: *mut core::ffi::c_void, a2: u32) {
-    unsafe {
-        crate::syscall::CpuFastSet(a0 as _, a1 as _, a2);
-    }
-}
+pub use crate::c::{CpuFastSet, CpuSet};
+
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
-pub unsafe fn AddTextPrinterParameterized(
+pub fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: *const u8,
+    a2: crate::global::View<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
     a6: Option<fn(crate::global::Ref<crate::types::TextPrinterTemplate>, u16)>,
 ) -> u16 {
-    unsafe {
-        crate::text::AddTextPrinterParameterized(
-            a0,
-            a1,
-            crate::global::Rom::new(a2 as *const _),
-            a3,
-            a4,
-            a5,
-            a6,
-        )
-    }
+    crate::text::AddTextPrinterParameterized(a0, a1, a2, a3, a4, a5, a6)
 }
 /// `SetWindowTemplateFields` with this module's view of its types.
 #[inline]

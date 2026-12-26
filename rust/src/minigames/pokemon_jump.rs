@@ -793,7 +793,7 @@ pub(crate) static sPokemonJumpGfx: crate::global::Slot<PokemonJumpGfx> = crate::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -2387,7 +2387,7 @@ pub fn IsPokemonJumpSpeciesInParty() {
     }
     gSpecialVar_Result.set(FALSE as u16);
 }
-fn LoadSpriteSheetsAndPalettes(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn LoadSpriteSheetsAndPalettes(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     for i in 0..5i32 {
         LoadCompressedSpriteSheet(
             crate::global::Rom::of(&sCompressedSpriteSheets[i])
@@ -2407,7 +2407,7 @@ fn ResetPokeJumpSpriteData(sprite: &crate::global::Global<Sprite>) {
     }
 }
 fn CreateJumpMonSprite(
-    jumpGfx: crate::global::Ref<PokemonJumpGfx>,
+    jumpGfx: &crate::global::Global<PokemonJumpGfx>,
     monInfo: &crate::global::Global<PokemonJump_MonInfo>,
     x: i16,
     y: i16,
@@ -2455,10 +2455,7 @@ fn CreateJumpMonSprite(
         spriteTemplate.tileTag += multiplayerId as u16;
         spriteTemplate.paletteTag += multiplayerId as u16;
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             x,
             y,
             subpriority,
@@ -2474,7 +2471,7 @@ fn CreateJumpMonSprite(
     }
     crate::gl!(jumpGfx.monSprites[multiplayerId] = crate::global::Link::NULL);
 }
-fn DoStarAnim(jumpGfx: crate::global::Ref<PokemonJumpGfx>, multiplayerId: i32) {
+fn DoStarAnim(jumpGfx: &crate::global::Global<PokemonJumpGfx>, multiplayerId: i32) {
     ResetPokeJumpSpriteData(crate::gl!(jumpGfx.starSprites[multiplayerId]).r());
     (*crate::gl!(jumpGfx.starSprites[multiplayerId])).data[sOffset] =
         ((crate::gl!(jumpGfx.monSprites[multiplayerId]).ptr() as usize)
@@ -2512,12 +2509,15 @@ pub(crate) fn SpriteCB_Star(sprite: &crate::global::Global<Sprite>) {
         _ => {}
     }
 }
-fn Gfx_StartMonHitShake(jumpGfx: crate::global::Ref<PokemonJumpGfx>, multiplayerId: i32) {
+fn Gfx_StartMonHitShake(jumpGfx: &crate::global::Global<PokemonJumpGfx>, multiplayerId: i32) {
     (*crate::gl!(jumpGfx.monSprites[multiplayerId])).callback = Some(SpriteCB_MonHitShake);
     (*crate::gl!(jumpGfx.monSprites[multiplayerId])).y2 = 0;
     ResetPokeJumpSpriteData(crate::gl!(jumpGfx.monSprites[multiplayerId]).r());
 }
-fn Gfx_IsMonHitShakeActive(jumpGfx: crate::global::Ref<PokemonJumpGfx>, multiplayerId: i32) -> u32 {
+fn Gfx_IsMonHitShakeActive(
+    jumpGfx: &crate::global::Global<PokemonJumpGfx>,
+    multiplayerId: i32,
+) -> u32 {
     ((*crate::gl!(jumpGfx.monSprites[multiplayerId])).callback
         == Some(SpriteCB_MonHitShake as fn(crate::global::Ref<Sprite>))) as u32
 }
@@ -2545,11 +2545,11 @@ pub(crate) fn SpriteCB_MonHitShake(sprite: &crate::global::Global<Sprite>) {
         crate::gl!(sprite.callback = Some(SpriteCallbackDummy));
     }
 }
-fn Gfx_StartMonHitFlash(jumpGfx: crate::global::Ref<PokemonJumpGfx>, multiplayerId: i32) {
+fn Gfx_StartMonHitFlash(jumpGfx: &crate::global::Global<PokemonJumpGfx>, multiplayerId: i32) {
     ResetPokeJumpSpriteData(crate::gl!(jumpGfx.monSprites[multiplayerId]).r());
     (*crate::gl!(jumpGfx.monSprites[multiplayerId])).callback = Some(SpriteCB_MonHitFlash);
 }
-fn Gfx_StopMonHitFlash(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn Gfx_StopMonHitFlash(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     let numPlayers: u16 = GetNumPokeJumpPlayers();
     for i in 0..(numPlayers as i32) {
         if (*crate::gl!(jumpGfx.monSprites[i])).callback
@@ -2571,18 +2571,18 @@ pub(crate) fn SpriteCB_MonHitFlash(sprite: &crate::global::Global<Sprite>) {
         crate::gl!(sprite.set_invisible(crate::gl!(sprite.invisible()) ^ 1));
     }
 }
-fn Gfx_ResetMonSpriteSubpriorities(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn Gfx_ResetMonSpriteSubpriorities(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     let numPlayers: u16 = GetNumPokeJumpPlayers();
     for i in 0..(numPlayers as i32) {
         (*crate::gl!(jumpGfx.monSprites[i])).subpriority =
             crate::gl!(jumpGfx.monSpriteSubpriorities[i]);
     }
 }
-fn Gfx_StartMonIntroBounce(jumpGfx: crate::global::Ref<PokemonJumpGfx>, multiplayerId: i32) {
+fn Gfx_StartMonIntroBounce(jumpGfx: &crate::global::Global<PokemonJumpGfx>, multiplayerId: i32) {
     ResetPokeJumpSpriteData(crate::gl!(jumpGfx.monSprites[multiplayerId]).r());
     (*crate::gl!(jumpGfx.monSprites[multiplayerId])).callback = Some(SpriteCB_MonIntroBounce);
 }
-fn Gfx_IsMonIntroBounceActive(jumpGfx: crate::global::Ref<PokemonJumpGfx>) -> u32 {
+fn Gfx_IsMonIntroBounceActive(jumpGfx: &crate::global::Global<PokemonJumpGfx>) -> u32 {
     let numPlayers: u16 = GetNumPokeJumpPlayers();
     for i in 0..(numPlayers as i32) {
         if (*crate::gl!(jumpGfx.monSprites[i])).callback
@@ -2629,7 +2629,7 @@ pub(crate) fn SpriteCB_MonIntroBounce(sprite: &crate::global::Global<Sprite>) {
     }
 }
 fn CreateStarSprite(
-    jumpGfx: crate::global::Ref<PokemonJumpGfx>,
+    jumpGfx: &crate::global::Global<PokemonJumpGfx>,
     x: i16,
     y: i16,
     multiplayerId: u8,
@@ -2643,7 +2643,7 @@ fn CreateStarSprite(
         );
     }
 }
-fn CreateVineSprites(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn CreateVineSprites(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     let mut spriteId: u8 = 0;
     let mut count: i32 = 0;
     for i in 0..VINE_SPRITES_PER_SIDE {
@@ -2674,7 +2674,7 @@ fn CreateVineSprites(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
         i -= 1;
     }
 }
-fn UpdateVineAnim(jumpGfx: crate::global::Ref<PokemonJumpGfx>, mut vineState: i32) {
+fn UpdateVineAnim(jumpGfx: &crate::global::Global<PokemonJumpGfx>, mut vineState: i32) {
     let mut palNum: i32 = 0;
     let mut priority: i32 = 0;
     if vineState > VINE_LOWEST {
@@ -2711,7 +2711,7 @@ fn UpdateVineAnim(jumpGfx: crate::global::Ref<PokemonJumpGfx>, mut vineState: i3
         i -= 1;
     }
 }
-fn StartPokeJumpCountdown(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn StartPokeJumpCountdown(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     StartMinigameCountdown(GFXTAG_COUNTDOWN, PALTAG_COUNTDOWN, 120, 80, 0);
     Gfx_ResetMonSpriteSubpriorities(jumpGfx);
 }
@@ -2734,7 +2734,7 @@ fn FreeWindowsAndDigitObj() {
     FreeAllWindowBuffers();
     DigitObjUtil_Free();
 }
-fn InitPokeJumpGfx(jumpGfx: crate::global::Ref<PokemonJumpGfx>) {
+fn InitPokeJumpGfx(jumpGfx: &crate::global::Global<PokemonJumpGfx>) {
     crate::gl!(jumpGfx.mainState = 0);
     crate::gl!(jumpGfx.funcFinished = FALSE as u32);
     crate::gl!(jumpGfx.msgWindowId = WINDOW_NONE as u16);
@@ -3403,12 +3403,7 @@ fn InitDigitPrinters() {
     template.xDelta = 8;
     template.x = 108;
     template.y = 6;
-    template.spriteSheet = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (&raw const *sSpriteSheet_Digits).cast_mut() as *mut c_void as *mut SpriteSheet
-        )
-    };
+    template.spriteSheet = crate::global::Rom::of(&*sSpriteSheet_Digits).link().cast();
     template.spritePal = crate::global::Rom::of(&*sSpritePalette_Digits).link();
     DigitObjUtil_Init(NUM_WINDOWS);
     DigitObjUtil_CreatePrinter(WIN_POINTS as u32, 0, crate::global::lend(&mut template));

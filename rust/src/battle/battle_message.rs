@@ -275,15 +275,9 @@ fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: 
 
 pub fn BufferStringBattle(stringID: u16) {
     let mut stringPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        gBattleMsgDataPtr.point_to(
-            ({
-                let gl_i0 = gActiveBattler.get();
-                crate::gl!(&raw gBattleBufferA[gl_i0][4])
-            }) as *mut BattleMsgData,
-        )
-    };
+    gBattleMsgDataPtr.follow(
+        crate::global::Loan::to(crate::gl!(&gBattleBufferA[gActiveBattler.get()][4])).cast(),
+    );
     gLastUsedItem.set(crate::gl!((gBattleMsgDataPtr.r()).lastItem));
     gLastUsedAbility.set(crate::gl!((gBattleMsgDataPtr.r()).lastAbility));
     crate::gl!(gBattleScripting.battler = crate::gl!((gBattleMsgDataPtr.r()).scrActive));
@@ -1804,7 +1798,7 @@ fn ChooseTypeOfMoveUsedString(mut dst: crate::global::Loan<'_, u8>) {
         _ => {}
     }
 }
-pub fn BattlePutTextOnWindow(text: crate::global::Link<u8>, mut windowId: u8) {
+pub fn BattlePutTextOnWindow(text: crate::global::Loan<'_, u8>, mut windowId: u8) {
     let textInfo: crate::global::Loan<'_, BattleWindowText> =
         sBattleTextOnWindowsInfo[crate::gl!(gBattleScripting.windowsType)];
     let mut copyToVram: u32 = 0;

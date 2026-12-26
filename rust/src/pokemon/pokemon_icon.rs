@@ -350,10 +350,7 @@ pub(crate) fn CreateMonIconSprite(
     spriteTemplate.affineAnims = (*iconTemplate).affineAnims;
     spriteTemplate.callback = (*iconTemplate).callback;
     let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x,
         y,
         subpriority,

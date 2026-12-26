@@ -14,14 +14,11 @@ const CPU_SET_32BIT: u32 = 0x0400_0000;
 #[inline]
 fn cpu_copy32(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                src.as_ptr().cast(),
-                dest.ptr().cast(),
-                CPU_SET_32BIT | (size / 4 & 0x1f_ffff),
-            )
-        }
+        CpuSet(
+            src.cast(),
+            dest.cast(),
+            CPU_SET_32BIT | (size / 4 & 0x1f_ffff),
+        )
     };
 }
 
@@ -49,10 +46,7 @@ fn BgAffineSet(
     a2: i32,
 ) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::syscall::BgAffineSet(a0.as_ptr() as _, a1.ptr() as _, a2)
-        };
+        crate::syscall::BgAffineSet(a0.cast(), a1, a2);
     }
 }
 

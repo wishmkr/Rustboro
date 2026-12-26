@@ -344,10 +344,7 @@ fn CreateMonMarkingsMenuSprites(x: i16, y: i16, baseTileTag: u16, basePaletteTag
     let mut i: u16 = 0;
     while i < 2 {
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
+            crate::global::Loan::of(&mut template).rom(),
             x + 32,
             y + 32,
             1,
@@ -372,10 +369,7 @@ fn CreateMonMarkingsMenuSprites(x: i16, y: i16, baseTileTag: u16, basePaletteTag
     template.oam = crate::global::Rom::of(&*sOamData_8x8);
     for i in 0..NUM_MON_MARKINGS {
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
+            crate::global::Loan::of(&mut template).rom(),
             x + 32,
             y + 16 + 16 * i as i16,
             0,
@@ -392,15 +386,7 @@ fn CreateMonMarkingsMenuSprites(x: i16, y: i16, baseTileTag: u16, basePaletteTag
         }
     }
     template.callback = Some(SpriteCallbackDummy);
-    spriteId = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        0,
-        0,
-        0,
-    );
+    spriteId = CreateSprite(crate::global::Loan::of(&mut template).rom(), 0, 0, 0);
     if spriteId != MAX_SPRITES {
         crate::gl!(
             (sMenu.r()).textSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
@@ -420,15 +406,7 @@ fn CreateMonMarkingsMenuSprites(x: i16, y: i16, baseTileTag: u16, basePaletteTag
         crate::gl!((sMenu.r()).textSprite = crate::global::Link::NULL);
     }
     template.callback = Some(SpriteCB_Cursor);
-    spriteId = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        x + 12,
-        0,
-        0,
-    );
+    spriteId = CreateSprite(crate::global::Loan::of(&mut template).rom(), x + 12, 0, 0);
     if spriteId != MAX_SPRITES {
         crate::gl!(
             (sMenu.r()).cursorSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
@@ -497,15 +475,7 @@ pub(crate) fn CreateMarkingComboSprite(
     sheet.size = size * 0x80;
     LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
     LoadSpritePalette(crate::global::Loan::of(&mut sprPalette));
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        0,
-        0,
-        0,
-    );
+    let spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut template).rom(), 0, 0, 0);
     if spriteId != MAX_SPRITES {
         return crate::global::Loan::to(crate::gl!(&gSprites[spriteId]));
     } else {

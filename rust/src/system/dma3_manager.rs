@@ -147,19 +147,9 @@ pub fn ProcessDma3Requests() {
             }
         } {
             DMA_REQUEST_COPY32 => dma3_copy_large(src.as_ptr(), dest.ptr(), u32::from(size), true),
-            DMA_REQUEST_FILL32 => {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    dma3_fill_large(value, dest.ptr(), u32::from(size), true)
-                }
-            }
+            DMA_REQUEST_FILL32 => dma3_fill_large(value, dest, u32::from(size), true),
             DMA_REQUEST_COPY16 => dma3_copy_large(src.as_ptr(), dest.ptr(), u32::from(size), false),
-            DMA_REQUEST_FILL16 => {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    dma3_fill_large(value, dest.ptr(), u32::from(size), false)
-                }
-            }
+            DMA_REQUEST_FILL16 => dma3_fill_large(value, dest, u32::from(size), false),
             _ => {}
         }
 

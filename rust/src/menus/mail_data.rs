@@ -218,16 +218,18 @@ pub fn GiveMailToMonByItemId(mon: crate::global::Loan<'_, u8>, item_id: u16) -> 
 
         let mail_id = id as u8;
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const mail_id).cast())
-            }
+            SetMonData(
+                mon,
+                MON_DATA_MAIL,
+                crate::global::View::lent(&mail_id).cast(),
+            )
         };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
-            }
+            SetMonData(
+                mon,
+                MON_DATA_HELD_ITEM,
+                crate::global::View::lent(&held_item).cast(),
+            )
         };
         return mail_id;
     }
@@ -255,18 +257,20 @@ pub fn GiveMailToMon(mon: crate::global::Loan<'_, u8>, mail: crate::global::Loan
         }
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const mail_id).cast())
-        }
+        SetMonData(
+            mon,
+            MON_DATA_MAIL,
+            crate::global::View::lent(&mail_id).cast(),
+        )
     };
 
     let held_item = [item_id as u8, (item_id >> 8) as u8];
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
-        }
+        SetMonData(
+            mon,
+            MON_DATA_HELD_ITEM,
+            crate::global::View::lent(&held_item).cast(),
+        )
     };
 
     mail_id
@@ -286,16 +290,14 @@ pub fn TakeMailFromMon(mon: crate::global::Loan<'_, u8>) {
     let none = MAIL_NONE;
     let held_item = [ITEM_NONE as u8, (ITEM_NONE << 8) as u8];
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const none).cast())
-        }
+        SetMonData(mon, MON_DATA_MAIL, crate::global::View::lent(&none).cast())
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
-        }
+        SetMonData(
+            mon,
+            MON_DATA_HELD_ITEM,
+            crate::global::View::lent(&held_item).cast(),
+        )
     };
 }
 
@@ -333,16 +335,18 @@ pub fn TakeMailFromMonAndSave(mon: crate::global::Loan<'_, u8>) -> u8 {
                 set_mail_item_id(mail_slot(source_id), ITEM_NONE)
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    SetMonData(mon.ptr(), MON_DATA_MAIL, (&raw const new_mail_id).cast())
-                }
+                SetMonData(
+                    mon,
+                    MON_DATA_MAIL,
+                    crate::global::View::lent(&new_mail_id).cast(),
+                )
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, new_held_item.as_ptr().cast())
-                }
+                SetMonData(
+                    mon,
+                    MON_DATA_HELD_ITEM,
+                    crate::global::View::lent(&new_held_item).cast(),
+                )
             };
             return i as u8;
         }

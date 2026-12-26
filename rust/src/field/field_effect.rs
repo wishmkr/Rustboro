@@ -597,10 +597,7 @@ pub fn CreateTrainerSprite(
     spriteTemplate.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
     spriteTemplate.callback = Some(SpriteCallbackDummy);
     CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x,
         y,
         subpriority,

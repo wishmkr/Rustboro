@@ -138,12 +138,7 @@ fn init_palace_challenge() {
             sb2_u16(SB2_CUR_CHALLENGE_BATTLE_NUM).ptr().write(0)
         }
     };
-    let flags = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            sb2().ptr().add(SB2_FRONTIER_FLAGS)
-        }
-    };
+    let flags = { sb2().ptr().wrapping_add(SB2_FRONTIER_FLAGS) };
     {
         unsafe {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */

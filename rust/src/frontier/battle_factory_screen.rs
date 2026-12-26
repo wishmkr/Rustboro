@@ -482,7 +482,7 @@ pub static gFactorySelect_CurrentOptionFunc: crate::global::Global<Option<fn() -
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1737,10 +1737,7 @@ fn Select_PrintMonCategory() {
         AddTextPrinterParameterized(
             SELECT_WIN_MON_CATEGORY,
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             x,
             1,
             0,
@@ -3447,10 +3444,7 @@ fn Swap_InitAllSprites() {
     for i in 0..(FRONTIER_PARTY_SIZE as u8) {
         crate::gl!(
             (sFactorySwapScreen.r()).ballSpriteIds[i] = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const spriteTemplate)
-                },
+                crate::global::Loan::of(&mut spriteTemplate).rom(),
                 48 * i as i16 + 72,
                 64,
                 1
@@ -3524,10 +3518,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][0] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             DISPLAY_WIDTH as i16,
             120,
             10
@@ -3537,10 +3528,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][1] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             256,
             120,
             10
@@ -3548,10 +3536,7 @@ fn Swap_InitAllSprites() {
     );
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[0][2] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             288,
             120,
             10
@@ -3561,10 +3546,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][0] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             DISPLAY_WIDTH as i16,
             120,
             1
@@ -3574,10 +3556,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_MIDDLE;
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][1] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             256,
             120,
             1
@@ -3586,10 +3565,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
     crate::gl!(
         (sFactorySwapScreen.r()).pkmnForSwapButtonSpriteIds[1][2] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             288,
             120,
             1
@@ -3599,10 +3575,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_LEFT;
     crate::gl!(
         (sFactorySwapScreen.r()).cancelButtonSpriteIds[0][0] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             x as i16,
             144,
             10
@@ -3612,10 +3585,7 @@ fn Swap_InitAllSprites() {
     spriteTemplate.tileTag = GFXTAG_ACTION_BOX_RIGHT;
     crate::gl!(
         (sFactorySwapScreen.r()).cancelButtonSpriteIds[0][1] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::View::lent(&spriteTemplate),
             x as i16 + 16,
             144,
             10
@@ -3624,24 +3594,14 @@ fn Swap_InitAllSprites() {
     spriteTemplate = *sSpriteTemplate_Swap_Arrow;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_LEFT;
     crate::gl!(
-        (sFactorySwapScreen.r()).cancelButtonSpriteIds[1][0] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
-            x as i16,
-            144,
-            1
-        )
+        (sFactorySwapScreen.r()).cancelButtonSpriteIds[1][0] =
+            CreateSprite(crate::global::View::lent(&spriteTemplate), x as i16, 144, 1)
     );
     spriteTemplate = *sSpriteTemplate_Swap_MenuHighlightLeft;
     spriteTemplate.tileTag = GFXTAG_ACTION_HIGHLIGHT_RIGHT;
     crate::gl!(
         (sFactorySwapScreen.r()).cancelButtonSpriteIds[1][1] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::View::lent(&spriteTemplate),
             x as i16 + 16,
             144,
             1
@@ -4088,7 +4048,7 @@ fn Swap_PrintMonSpecies() {
         CopyWindowToVram(SWAP_WIN_SPECIES, COPYWIN_FULL);
     }
 }
-fn Swap_PrintOnInfoWindow(str: crate::global::Link<u8>) {
+fn Swap_PrintOnInfoWindow(str: crate::global::Loan<'_, u8>) {
     FillWindowPixelBuffer(SWAP_WIN_INFO, 0);
     AddTextPrinterParameterized(SWAP_WIN_INFO, FONT_NORMAL, str, 2, 5, 0, None);
     CopyWindowToVram(SWAP_WIN_INFO, COPYWIN_GFX);
@@ -4148,7 +4108,7 @@ fn Swap_PrintYesNoOptions() {
     );
     CopyWindowToVram(SWAP_WIN_YES_NO, COPYWIN_FULL);
 }
-fn Swap_PrintActionString(str: crate::global::Link<u8>, y: u32, windowId: u32) {
+fn Swap_PrintActionString(str: crate::global::Loan<'_, u8>, y: u32, windowId: u32) {
     let x: i32 = GetStringRightAlignXOffset(FONT_SMALL as i32, str.rom(), 70);
     AddTextPrinterParameterized3(
         windowId as u8,
@@ -4379,10 +4339,7 @@ fn Swap_PrintMonCategory() {
         AddTextPrinterParameterized(
             SWAP_WIN_MON_CATEGORY,
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             x,
             1,
             0,

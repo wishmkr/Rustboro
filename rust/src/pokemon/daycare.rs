@@ -1384,7 +1384,7 @@ fn GetDaycareLevelMenuLevelText(
         );
     }
 }
-fn DaycareAddTextPrinter(windowId: u8, text: crate::global::Link<u8>, x: u32, y: u32) {
+fn DaycareAddTextPrinter(windowId: u8, text: crate::global::Loan<'_, u8>, x: u32, y: u32) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.currentChar = text.rom();
     printer.windowId = windowId;
@@ -1462,15 +1462,7 @@ fn DaycarePrintMonLvl(
         crate::global::Loan::items(&mut lvlText),
         112,
     ) as u32;
-    DaycareAddTextPrinter(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(lvlText.as_mut_ptr())
-        },
-        x,
-        y,
-    );
+    DaycareAddTextPrinter(windowId, crate::global::Loan::items(&mut lvlText), x, y);
 }
 pub(crate) fn DaycarePrintMonInfo(windowId: u8, daycareSlotId: u32, y: u8) {
     if daycareSlotId < DAYCARE_MON_COUNT as u32 {

@@ -555,10 +555,7 @@ fn CreateNumberSprite(tileTag: u16, palTag: u16, x: i16, y: i16, subpriority: u8
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;
     CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x,
         y,
         subpriority,
@@ -581,19 +578,13 @@ fn CreateStartSprite(
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;
     *spriteId1 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x - 32,
         y,
         subpriority,
     ) as i16;
     *spriteId2 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x + 32,
         y,
         subpriority,

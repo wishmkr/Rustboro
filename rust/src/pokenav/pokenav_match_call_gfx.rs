@@ -271,7 +271,7 @@ static sTrainerPicSpriteTemplate: Table<SpriteTemplate> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1040,14 +1040,7 @@ fn PrintNumberRegistered(windowId: u16) {
         STR_CONV_MODE_LEFT_ALIGN,
         3,
     );
-    PrintMatchCallInfoNumber(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        1,
-    );
+    PrintMatchCallInfoNumber(windowId, crate::global::Loan::items(&mut str), 1);
 }
 fn PrintNumberOfBattlesLabel(windowId: u16) {
     PrintMatchCallInfoLabel(
@@ -1068,16 +1061,9 @@ fn PrintNumberOfBattles(windowId: u16) {
         STR_CONV_MODE_LEFT_ALIGN,
         5,
     );
-    PrintMatchCallInfoNumber(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        3,
-    );
+    PrintMatchCallInfoNumber(windowId, crate::global::Loan::items(&mut str), 3);
 }
-fn PrintMatchCallInfoLabel(windowId: u16, str: crate::global::Link<u8>, top: i32) {
+fn PrintMatchCallInfoLabel(windowId: u16, str: crate::global::Loan<'_, u8>, top: i32) {
     let y: i32 = top * 16 + 1;
     AddTextPrinterParameterized(
         windowId as u8,
@@ -1089,7 +1075,7 @@ fn PrintMatchCallInfoLabel(windowId: u16, str: crate::global::Link<u8>, top: i32
         None,
     );
 }
-fn PrintMatchCallInfoNumber(windowId: u16, str: crate::global::Link<u8>, top: i32) {
+fn PrintMatchCallInfoNumber(windowId: u16, str: crate::global::Loan<'_, u8>, top: i32) {
     let x: i32 = GetStringRightAlignXOffset(FONT_NARROW as i32, str, 86);
     let y: i32 = top * 16 + 1;
     AddTextPrinterParameterized(

@@ -173,7 +173,7 @@ static sText_NoGenderSymbol: Table<CArray<u8, 2>> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -289,10 +289,7 @@ fn GetSearchResultsMonDataList() -> crate::global::Link<PokenavMonListItem> {
             POKENAV_SUBSTRUCT_CONDITION_SEARCH_RESULTS,
         )
         .r();
-    unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((*crate::gl!(menu.monList)).monData.as_mut_ptr())
-    }
+    crate::global::Loan::to(crate::gl!(&(crate::gl!(menu.monList).r()).monData[0]))
 }
 fn GetSearchResultsMonListCount() -> u16 {
     let menu: &crate::global::Global<Pokenav_SearchResults> =

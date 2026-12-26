@@ -252,23 +252,12 @@ pub fn TryBufferWaldaPhrase() -> u16 {
 
 #[unsafe(no_mangle)]
 pub fn DoWaldaNamingScreen() {
-    let buffer = (crate::gl!(&raw gStringVar2)).cast::<u8>();
-    let _ = {
-        StringCopy(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer)
-            },
-            GetWaldaPhrasePtr().rom(),
-        )
-    };
+    let buffer = crate::global::Loan::to(crate::gl!(&gStringVar2)).cast::<u8>();
+    let _ = { StringCopy(buffer, GetWaldaPhrasePtr().rom()) };
     {
         DoNamingScreen(
             NAMING_SCREEN_WALDA,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer)
-            },
+            buffer,
             0,
             0,
             0,
@@ -288,13 +277,8 @@ fn walda_phrase_input_case(input: crate::global::Loan<'_, u8>) -> u16 {
 }
 
 fn cb2_handle_given_walda_phrase() {
-    let buffer = (crate::gl!(&raw gStringVar2)).cast::<u8>();
-    let mut case = {
-        walda_phrase_input_case(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer)
-        })
-    };
+    let buffer = crate::global::Loan::to(crate::gl!(&gStringVar2)).cast::<u8>();
+    let mut case = { walda_phrase_input_case(buffer) };
 
     match case {
         PHRASE_EMPTY => {
@@ -308,12 +292,7 @@ fn cb2_handle_given_walda_phrase() {
                 case = PHRASE_NO_CHANGE;
             }
         }
-        PHRASE_CHANGED => {
-            SetWaldaPhrase(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(buffer)
-            })
-        }
+        PHRASE_CHANGED => SetWaldaPhrase(buffer.rom()),
         _ => {}
     }
     {

@@ -24,10 +24,7 @@ const SAVE_NORMAL: u8 = 0;
 #[inline]
 fn RegisterRamReset(a0: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::syscall::RegisterRamReset(a0)
-        };
+        crate::syscall::RegisterRamReset(a0);
     }
 }
 /// `SetMainCallback2` with this module's view of its types.

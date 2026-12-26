@@ -609,21 +609,16 @@ pub fn ItemIdToBallId(ballItem: u16) -> u8 {
 #[unsafe(no_mangle)]
 pub fn AnimTask_ThrowBall(taskId: u8) {
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (&raw const (*crate::global::Rom::of(
-                    &crate::data::pokeball::gBallSpriteTemplates,
-                )
-                .cast::<CArray<SpriteTemplate, 0>>())[ballId])
-                    .cast_mut(),
-            )
-        },
-        32,
-        80,
-        29,
-    );
+    let spriteId: u8 =
+        CreateSprite(
+            crate::global::View::lent(
+                &(*crate::global::Rom::of(&crate::data::pokeball::gBallSpriteTemplates)
+                    .cast::<CArray<SpriteTemplate, 0>>())[ballId],
+            ),
+            32,
+            80,
+            29,
+        );
     crate::gl!(gSprites[spriteId].data[0] = 34);
     crate::gl!(
         gSprites[spriteId].data[1] =
@@ -668,21 +663,16 @@ pub fn AnimTask_ThrowBall_StandingTrainer(taskId: u8) {
     let ballId: u8 = ItemIdToBallId(gLastUsedItem.get());
     let subpriority: u8 =
         GetBattlerSpriteSubpriority(GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT)) + 1;
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (&raw const (*crate::global::Rom::of(
-                    &crate::data::pokeball::gBallSpriteTemplates,
-                )
-                .cast::<CArray<SpriteTemplate, 0>>())[ballId])
-                    .cast_mut(),
-            )
-        },
-        x + 32,
-        y | 80,
-        subpriority,
-    );
+    let spriteId: u8 =
+        CreateSprite(
+            crate::global::View::lent(
+                &(*crate::global::Rom::of(&crate::data::pokeball::gBallSpriteTemplates)
+                    .cast::<CArray<SpriteTemplate, 0>>())[ballId],
+            ),
+            x + 32,
+            y | 80,
+            subpriority,
+        );
     crate::gl!(gSprites[spriteId].data[0] = 34);
     crate::gl!(
         gSprites[spriteId].data[1] =

@@ -208,7 +208,7 @@ pub(crate) static sMailboxList: crate::global::Slot<ListMenuItem> = crate::globa
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -242,16 +242,11 @@ pub fn MailboxMenu_AddWindow(windowIdx: u8) -> u8 {
         if windowIdx == MAILBOXWIN_OPTIONS {
             let mut template: WindowTemplate = sWindowTemplates_MailboxMenu[windowIdx];
             template.width = GetMaxWidthInMenuTable(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (&raw const (*crate::global::Rom::of(
-                            &crate::data::player_pc::gMailboxMailOptions,
-                        )
-                        .cast::<CArray<MenuAction, 0>>())[0])
-                            .cast_mut(),
-                    )
-                },
+                crate::global::View::lent(
+                    &(*crate::global::Rom::of(&crate::data::player_pc::gMailboxMailOptions)
+                        .cast::<CArray<MenuAction, 0>>())[0],
+                )
+                .link(),
                 4,
             ) as u8;
             crate::gl!(sMailboxWindowIds[windowIdx] = AddWindow(&template) as u8);
@@ -299,10 +294,7 @@ pub(crate) fn MailboxMenu_ItemPrintFunc(windowId: u8, itemId: u32, y: u8) {
         0,
         crate::global::Link::first(&sPlayerNameTextColors),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut buffer),
     );
 }
 pub fn MailboxMenu_CreateList(page: &crate::global::Global<PlayerPCItemPageStruct>) -> u8 {
@@ -921,10 +913,7 @@ fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut buffer),
         x as u8,
         41,
         TEXT_SKIP_DRAW,
@@ -934,20 +923,12 @@ fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         str = crate::global::Link::<u8>::table(&crate::data::strings::gText_ThreeDashes);
     } else {
         ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut buffer),
             (*r#move).power as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
-        str = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            }
-        };
+        str = crate::global::Loan::items(&mut buffer);
     }
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -962,20 +943,12 @@ fn MoveRelearnerLoadBattleMoveDescription(chosenMove: u32) {
         str = crate::global::Link::<u8>::table(&crate::data::strings::gText_ThreeDashes);
     } else {
         ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut buffer),
             (*r#move).accuracy as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             3,
         );
-        str = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            }
-        };
+        str = crate::global::Loan::items(&mut buffer);
     }
     AddTextPrinterParameterized(
         RELEARNERWIN_DESC_BATTLE,
@@ -1069,7 +1042,7 @@ pub(crate) fn MoveRelearnerCursorCallback(
     MoveRelearnerLoadBattleMoveDescription(itemIndex as u32);
     MoveRelearnerMenuLoadContestMoveDescription(itemIndex as u32);
 }
-pub fn MoveRelearnerPrintMessage(str: crate::global::Link<u8>) {
+pub fn MoveRelearnerPrintMessage(str: crate::global::Loan<'_, u8>) {
     FillWindowPixelBuffer(RELEARNERWIN_MSG, 17);
     (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
         .set_canABSpeedUpPrint(TRUE);
@@ -1862,10 +1835,7 @@ pub fn DrawLevelUpWindowPg1(
             sLvlUpStatStrings[i],
         );
         StringCopy(
-            unsafe {
-                /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             if statsDiff[i] >= 0 {
                 crate::global::Link::table(&crate::data::strings::gText_Plus)
             } else {
@@ -1877,15 +1847,9 @@ pub fn DrawLevelUpWindowPg1(
             FONT_NORMAL,
             56,
             15 * i as u8,
-            unsafe {
-                /* SAFETY: a local, which `AddTextPrinterParameterized3` doesn't keep. */
-                crate::global::Link::new(color.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         if (if statsDiff[i] < 0 {
             -(statsDiff[i] as i32)
@@ -1898,10 +1862,7 @@ pub fn DrawLevelUpWindowPg1(
             x = 12;
         }
         ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             if statsDiff[i] < 0 {
                 -(statsDiff[i] as i32)
             } else {
@@ -1917,10 +1878,7 @@ pub fn DrawLevelUpWindowPg1(
             15 * i as u8,
             crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
     }
 }
@@ -1955,10 +1913,7 @@ pub fn DrawLevelUpWindowPg2(
             numDigits = 1;
         }
         ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             stats[i] as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             numDigits as u8,
@@ -1980,10 +1935,7 @@ pub fn DrawLevelUpWindowPg2(
             15 * i as u8,
             crate::global::Loan::items(&mut color),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
     }
 }

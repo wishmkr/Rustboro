@@ -243,7 +243,7 @@ pub(crate) static sDrawFlyDestTextWindow: crate::global::Global<u32> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1329,15 +1329,7 @@ pub fn CreateRegionMapCursor(tileTag: u16, paletteTag: u16) {
     }
     LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
     LoadSpritePalette(crate::global::Loan::of(&mut palette));
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        56,
-        72,
-        0,
-    );
+    let spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut template).rom(), 56, 72, 0);
     if spriteId != MAX_SPRITES {
         crate::gl!(
             (sRegionMap.r()).cursorSprite =
@@ -1423,15 +1415,7 @@ pub fn CreateRegionMapPlayerIcon(tileTag: u16, paletteTag: u16) {
     }
     LoadSpriteSheet(crate::global::Loan::of(&mut sheet));
     LoadSpritePalette(crate::global::Loan::of(&mut palette));
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        0,
-        0,
-        1,
-    );
+    let spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut template).rom(), 0, 0, 1);
     crate::gl!(
         (sRegionMap.r()).playerIconSprite =
             crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))

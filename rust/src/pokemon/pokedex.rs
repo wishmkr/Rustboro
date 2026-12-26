@@ -1708,7 +1708,7 @@ fn CreatePokedexList(dexMode: u8, order: u8) {
 fn PrintMonDexNumAndName(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     left: u8,
     top: u8,
 ) {
@@ -1870,10 +1870,7 @@ fn CreateMonDexNum(entryNum: u16, left: u8, top: u8, unused: u16) {
     PrintMonDexNumAndName(
         0,
         FONT_NARROW,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
         left,
         top,
     );
@@ -2779,7 +2776,7 @@ pub(crate) fn SpriteCB_DexListStartMenuCursor(sprite: &crate::global::Global<Spr
         }
     }
 }
-fn PrintInfoScreenText(str: crate::global::Link<u8>, left: u8, top: u8) {
+fn PrintInfoScreenText(str: crate::global::Loan<'_, u8>, left: u8, top: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -3826,14 +3823,7 @@ pub(crate) fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry: u32) 
         STR_CONV_MODE_LEADING_ZEROS,
         3,
     );
-    PrintInfoScreenText(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        0x60,
-        0x19,
-    );
+    PrintInfoScreenText(crate::global::Loan::items(&mut str), 0x60, 0x19);
     let natNum: u16 = NationalPokedexNumToSpecies(num as u16);
     if natNum != 0 {
         name = crate::global::Link::first(
@@ -3847,10 +3837,7 @@ pub(crate) fn PrintMonInfo(num: u32, mut value: u32, owned: u32, newEntry: u32) 
     PrintInfoScreenText(name, 0x84, 0x19);
     if owned != 0 {
         CopyMonCategoryText(num as i32, crate::global::Loan::items(&mut str2));
-        category = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str2.as_mut_ptr())
-        };
+        category = crate::global::Loan::items(&mut str2);
     } else {
         category = crate::global::Link::table(&crate::data::strings::gText_5MarksPokemon);
     }
@@ -3963,14 +3950,7 @@ fn PrintMonHeight(height: u16, left: u8, top: u8) {
         i += 1;
         t12
     }] = EOS;
-    PrintInfoScreenText(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoScreenText(crate::global::Loan::items(&mut buffer), left, top);
 }
 fn PrintMonWeight(weight: u16, left: u8, top: u8) {
     let mut buffer: CArray<u8, 16> = zeroed();
@@ -4073,14 +4053,7 @@ fn PrintMonWeight(weight: u16, left: u8, top: u8) {
         i += 1;
         t12
     }] = EOS;
-    PrintInfoScreenText(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoScreenText(crate::global::Loan::items(&mut buffer), left, top);
 }
 pub fn GetPokedexCategoryName(dexNum: u16) -> crate::global::Link<u8> {
     crate::global::Link::first(&gPokedexEntries[dexNum].categoryName)
@@ -4294,7 +4267,7 @@ fn ResetOtherVideoRegisters(regBits: u16) {
         gReservedSpritePaletteCount.set(8);
     }
 }
-fn PrintInfoSubMenuText(windowId: u8, str: crate::global::Link<u8>, left: u8, top: u8) {
+fn PrintInfoSubMenuText(windowId: u8, str: crate::global::Loan<'_, u8>, left: u8, top: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -4317,15 +4290,7 @@ fn UnusedPrintNum(windowId: u8, num: u16, left: u8, top: u8) {
     str[1] = CHAR_0 + (num as i32 % 100 / 10) as u8;
     str[2] = CHAR_0 + (num as i32 % 100 % 10) as u8;
     str[3] = EOS;
-    PrintInfoSubMenuText(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoSubMenuText(windowId, crate::global::Loan::items(&mut str), left, top);
 }
 fn PrintCryScreenSpeciesName(windowId: u8, mut num: u16, left: u8, top: u8) -> u8 {
     let mut str: CArray<u8, 11> = zeroed();
@@ -4358,15 +4323,7 @@ fn PrintCryScreenSpeciesName(windowId: u8, mut num: u16, left: u8, top: u8) -> u
             }
         }
     }
-    PrintInfoSubMenuText(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoSubMenuText(windowId, crate::global::Loan::items(&mut str), left, top);
     i
 }
 fn UnusedPrintMonName(windowId: u8, name: crate::global::Loan<'_, u8>, left: u8, top: u8) {
@@ -4384,15 +4341,7 @@ fn UnusedPrintMonName(windowId: u8, name: crate::global::Loan<'_, u8>, left: u8,
         str[11 - nameLength as u32 + i as u32] = *name.at(i);
     }
     str[10] = EOS;
-    PrintInfoSubMenuText(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoSubMenuText(windowId, crate::global::Loan::items(&mut str), left, top);
 }
 fn PrintDecimalNum(windowId: u8, num: u16, left: u8, top: u8) {
     let mut str: CArray<u8, 6> = zeroed();
@@ -4415,15 +4364,7 @@ fn PrintDecimalNum(windowId: u8, num: u16, left: u8, top: u8) {
     str[3] = CHAR_DEC_SEPARATOR;
     str[4] = CHAR_0 + (num as i32 % 1000 % 100 % 10) as u8;
     str[5] = EOS;
-    PrintInfoSubMenuText(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
-        left,
-        top,
-    );
+    PrintInfoSubMenuText(windowId, crate::global::Loan::items(&mut str), left, top);
 }
 fn DrawFootprint(windowId: u8, dexNum: u16) {
     let mut footprint4bpp: CArray<u8, 128> = zeroed();
@@ -4675,7 +4616,7 @@ fn DoPokedexSearch(
 fn LoadSearchMenu() -> u8 {
     CreateTask(Some(Task_LoadSearchMenu), 0)
 }
-fn PrintSearchText(str: crate::global::Link<u8>, x: u32, y: u32) {
+fn PrintSearchText(str: crate::global::Loan<'_, u8>, x: u32, y: u32) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     color[1] = TEXT_DYNAMIC_COLOR_6;
@@ -5573,7 +5514,7 @@ fn CreateSearchParameterScrollArrows(taskId: u8) {
     crate::gl!(gSprites[spriteId].set_vFlip(TRUE as u16));
     crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_SearchParameterScrollArrow));
 }
-fn EraseAndPrintSearchTextBox(str: crate::global::Link<u8>) {
+fn EraseAndPrintSearchTextBox(str: crate::global::Loan<'_, u8>) {
     ClearSearchMenuRect(8, 120, 224, 32);
     PrintSearchText(str, 8, 121);
 }
@@ -5587,7 +5528,7 @@ pub(crate) fn PrintSelectorArrow(y: u32) {
         y * 16 + 9,
     );
 }
-fn PrintSearchParameterTitle(y: u32, str: crate::global::Link<u8>) {
+fn PrintSearchParameterTitle(y: u32, str: crate::global::Loan<'_, u8>) {
     PrintSearchText(str, 152, y * 16 + 9);
 }
 fn ClearSearchParameterBoxText() {

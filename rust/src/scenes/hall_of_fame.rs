@@ -1124,7 +1124,11 @@ fn HallOfFame_PrintWelcomeText(unusedPossiblyWindowId: u8, unused2: u8) {
     );
     CopyWindowToVram(0, COPYWIN_FULL);
 }
-fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: u8, unused2: u8) {
+fn HallOfFame_PrintMonInfo(
+    currMon: &crate::global::Global<HallofFameMon>,
+    unused1: u8,
+    unused2: u8,
+) {
     let mut text: CArray<u8, 32> = zeroed();
     let mut stringPtr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut dexNumber: i32 = 0;
@@ -1170,10 +1174,7 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             1,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
     }
     crate::c::copy(
@@ -1185,10 +1186,7 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
     if crate::gl!(currMon.species()) == SPECIES_EGG as u16 {
         width = GetStringCenterAlignXOffset(
             FONT_NORMAL as i32,
-            unsafe {
-                /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             0xD0,
         );
         AddTextPrinterParameterized3(
@@ -1198,19 +1196,13 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             1,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         CopyWindowToVram(0, COPYWIN_FULL);
     } else {
         width = GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            unsafe {
-                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             0x80,
         );
         AddTextPrinterParameterized3(
@@ -1220,17 +1212,11 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             1,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         text[0] = CHAR_SLASH;
         stringPtr = StringCopy(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr().at(1))
-            },
+            crate::global::Loan::items(&mut text).at(1),
             crate::global::Link::first(
                 &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
                     &crate::data::data_tables::gSpeciesNames,
@@ -1263,16 +1249,10 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             1,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         stringPtr = StringCopy(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             crate::global::Link::table(&crate::data::strings::gText_Level),
         );
         ConvertIntToDecimalStringN(
@@ -1288,16 +1268,10 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             0x11,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         stringPtr = StringCopy(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             crate::global::Link::table(&crate::data::strings::gText_IDNumber),
         );
         ConvertIntToDecimalStringN(
@@ -1313,10 +1287,7 @@ fn HallOfFame_PrintMonInfo(currMon: crate::global::Ref<HallofFameMon>, unused1: 
             0x11,
             crate::global::Link::first(&sMonInfoTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
         CopyWindowToVram(0, COPYWIN_FULL);
     }
@@ -1378,10 +1349,7 @@ fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
         0x11,
         crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
     );
     AddTextPrinterParameterized3(
         1,
@@ -1410,10 +1378,7 @@ fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
     text[6] = EOS;
     width = GetStringRightAlignXOffset(
         FONT_NORMAL as i32,
-        unsafe {
-            /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
         0x70,
     ) as u32;
     AddTextPrinterParameterized3(
@@ -1423,10 +1388,7 @@ fn HallOfFame_PrintPlayerInfo(unused1: u8, unused2: u8) {
         0x21,
         crate::global::Link::first(&sPlayerInfoTextColors),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
     );
     CopyWindowToVram(1, COPYWIN_FULL);
 }

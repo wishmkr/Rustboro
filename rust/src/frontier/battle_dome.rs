@@ -5117,14 +5117,7 @@ fn DrawTourneyAdvancementLine(tournamentId: u8, roundId: u8) {
     while i < sTourneyTreeLineSectionArrayCounts[tournamentId][roundId] as i32 {
         CopyToBgTilemapBufferRect_ChangePalette(
             1,
-            {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (&raw mut (*lineSection.at(i)).tile as *mut c_void).cast(),
-                    )
-                }
-            },
+            crate::global::Loan::to(crate::gl!(&(lineSection.at(i).r()).tile)).cast(),
             (*lineSection.at(i)).x,
             (*lineSection.at(i)).y,
             1,

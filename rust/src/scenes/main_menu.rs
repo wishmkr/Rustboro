@@ -204,7 +204,7 @@ pub(crate) static sBirchSpeechMainTaskId: crate::global::Global<u8> = crate::glo
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1973,7 +1973,7 @@ fn NewGameBirchSpeech_SetDefaultPlayerName(nameId: u8) {
     }
     crate::gl!((crate::save_blocks::save2()).playerName[7] = EOS);
 }
-fn CreateMainMenuErrorWindow(str: crate::global::Link<u8>) {
+fn CreateMainMenuErrorWindow(str: crate::global::Loan<'_, u8>) {
     FillWindowPixelBuffer(7, 17);
     AddTextPrinterParameterized(7, FONT_NORMAL, str, 0, 1, 2, None);
     PutWindowTilemap(7);
@@ -2064,10 +2064,7 @@ fn MainMenu_FormatSavegameTime() {
         17,
         crate::global::Link::first(&sTextColor_MenuInfo),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut str),
     );
 }
 fn MainMenu_FormatSavegamePokedex() {
@@ -2109,10 +2106,7 @@ fn MainMenu_FormatSavegamePokedex() {
             33,
             crate::global::Link::first(&sTextColor_MenuInfo),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(str.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut str),
         );
     }
 }
@@ -2154,10 +2148,7 @@ fn MainMenu_FormatSavegameBadges() {
         33,
         crate::global::Link::first(&sTextColor_MenuInfo),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut str),
     );
 }
 fn LoadMainMenuWindowFrameTiles(bgId: u8, tileOffset: u16) {

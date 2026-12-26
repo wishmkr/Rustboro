@@ -344,14 +344,7 @@ pub fn InitPulseBlendPaletteSettings(
     (*pulseBlendPalette).delayCounter = 0;
     (*pulseBlendPalette).fadeCycleCounter = 0;
     memcpy(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    &raw mut (*pulseBlendPalette).pulseBlendSettings as *mut u8,
-                )
-            }
-        },
+        crate::global::Loan::to(crate::gl!(&(pulseBlendPalette.r()).pulseBlendSettings)).cast(),
         settings.cast(),
         8,
     );

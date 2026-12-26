@@ -111,7 +111,7 @@ pub(crate) static sArrowPressed: crate::global::Global<u8> = crate::global::Glob
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -563,10 +563,7 @@ fn DrawOptionMenuChoice(mut text: crate::global::Loan<'_, u8>, x: u8, y: u8, sty
     AddTextPrinterParameterized(
         WIN_OPTIONS,
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(dst.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut dst),
         x,
         y + 1,
         TEXT_SKIP_DRAW,

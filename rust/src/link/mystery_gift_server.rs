@@ -2,7 +2,7 @@
 //! exchange. It runs a script of commands from ROM, which may jump to other
 //! scripts, and drives the link protocol.
 
-use crate::ffi::{AllocZeroed, Free};
+use crate::ffi::Free;
 use crate::mystery_gift_link::{
     MysteryGiftLink_Init, MysteryGiftLink_InitRecv, MysteryGiftLink_InitSend, MysteryGiftLink_Recv,
     MysteryGiftLink_Send,
@@ -231,23 +231,12 @@ fn compare(a: crate::global::View<'_, u8>, b: crate::global::View<'_, u8>) -> u3
 }
 
 fn create(script: crate::global::Rom<u8>) {
-    let server = { AllocZeroed(S_SIZE) };
+    let server = crate::global::Link::<u8>::heap(true, S_SIZE);
     {
-        crate::global::Loan::to(crate::gl!(&SERVER)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(server)
-        })
+        crate::global::Loan::to(crate::gl!(&SERVER)).write(server)
     };
     {
-        server_init(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(server)
-            },
-            script,
-            0,
-            1,
-        )
+        server_init(server, script, 0, 1)
     };
 }
 
@@ -312,12 +301,9 @@ fn server_init(
         (S_RECV_BUFFER, MG_LINK_BUFFER_SIZE),
         (S_LINK_GAME_DATA, LINK_GAME_DATA_SIZE),
     ] {
-        let allocation = { AllocZeroed(size) };
+        let allocation = crate::global::Link::<u8>::heap(true, size);
         {
-            set_ptr_field(server, offset, unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(allocation)
-            })
+            set_ptr_field(server, offset, allocation.rom())
         };
     }
     {
@@ -610,7 +596,7 @@ mod tests {
     fn pointer_comparison_follows_the_original_ordering() {
         let data = [0u8; 4];
         let a = data.as_ptr();
-        let b = unsafe { a.add(1) };
+        let b = a.wrapping_add(1);
         assert_eq!(
             compare(unsafe { crate::global::Rom::new(b) }, unsafe {
                 crate::global::Rom::new(a)

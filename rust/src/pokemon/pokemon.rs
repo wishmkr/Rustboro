@@ -942,14 +942,9 @@ pub fn CreateBoxMon(
         crate::global::Loan::of(&mut species).cast()
     });
     SetBoxMonData(boxMon, MON_DATA_EXP, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((&raw const gExperienceTables[gSpeciesInfo[species].growthRate][level]).cast_mut()
-                    as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Rom::of(&gExperienceTables[gSpeciesInfo[species].growthRate][level])
+            .link()
+            .cast()
     });
     SetBoxMonData(boxMon, MON_DATA_FRIENDSHIP, {
         crate::global::Rom::of(&gSpeciesInfo[species].friendship)
@@ -2001,10 +1996,7 @@ fn GiveMoveToBoxMon(boxMon: &crate::global::Global<BoxPokemon>, mut r#move: u16)
             GetBoxMonData3(boxMon, MON_DATA_MOVE1 + i, crate::global::Link::NULL) as u16;
         if existingMove == MOVE_NONE {
             SetBoxMonData(boxMon, MON_DATA_MOVE1 + i, {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut r#move as *mut c_void).cast())
-                }
+                crate::global::Loan::of(&mut r#move).cast()
             });
             SetBoxMonData(boxMon, MON_DATA_PP1 + i, {
                 crate::global::Rom::of(&gBattleMoves[r#move].pp)
@@ -2032,10 +2024,7 @@ pub fn GiveMoveToBattleMon(mon: &crate::global::Global<BattlePokemon>, r#move: u
 #[unsafe(no_mangle)]
 pub fn SetMonMoveSlot(mon: &crate::global::Global<Pokemon>, mut r#move: u16, slot: u8) {
     SetMonData(mon, MON_DATA_MOVE1 + slot as i32, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((&raw mut r#move as *mut c_void).cast())
-        }
+        crate::global::Loan::of(&mut r#move).cast()
     });
     SetMonData(mon, MON_DATA_PP1 + slot as i32, {
         crate::global::Rom::of(&gBattleMoves[r#move].pp)
@@ -4725,19 +4714,15 @@ pub fn CreateSecretBaseEnemyParty(secretBaseRecord: &crate::global::Global<Secre
                     .cast(),
                 );
                 SetMonData(crate::gl!(&gEnemyParty[i]), MON_DATA_PP1 + j, {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((&raw const gBattleMoves[crate::gl!(
-                                (crate::gl!((gBattleResources.r()).secretBase).r())
-                                    .party
-                                    .moves[i * MAX_MON_MOVES + j]
-                            )]
-                            .pp)
-                                .cast_mut() as *mut c_void)
-                                .cast(),
-                        )
-                    }
+                    crate::global::Rom::of(
+                        &gBattleMoves[crate::gl!(
+                            (crate::gl!((gBattleResources.r()).secretBase).r())
+                                .party
+                                .moves[i * MAX_MON_MOVES + j]
+                        )]
+                        .pp,
+                    )
+                    .link()
                 });
             }
         }

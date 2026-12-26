@@ -379,7 +379,7 @@ pub(crate) static sTempWallyBag: crate::global::Slot<TempWallyBag> = crate::glob
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -2862,7 +2862,10 @@ pub(crate) fn CB2_QuizLadyExitBagMenu() {
     crate::gl!(gFieldCallback = Some(FieldCallback_QuizLadyEnableScriptContexts));
     SetMainCallback2(Some(CB2_ReturnToField));
 }
-fn PrintPocketNames(pocketName1: crate::global::Link<u8>, pocketName2: crate::global::Link<u8>) {
+fn PrintPocketNames(
+    pocketName1: crate::global::Loan<'_, u8>,
+    pocketName2: crate::global::Loan<'_, u8>,
+) {
     let mut window: WindowTemplate = zeroed();
     window.bg = 0;
     window.width = 16;
@@ -2922,23 +2925,13 @@ fn CopyPocketNameToWindow(mut a: u32) {
         crate::global::Link::new(GetWindowAttribute(2, WINDOW_TILE_DATA) as usize as *mut u8)
     };
     CpuSet(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((&raw mut (*tileDataBuffer)[a] as *mut c_void).cast())
-            }
-        },
+        crate::global::Loan::of(&mut (*tileDataBuffer)[a]).cast(),
         windowTileData.cast(),
         0x4000040,
     );
     let b: i32 = a as i32 + 16;
     CpuSet(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((&raw mut (*tileDataBuffer)[b] as *mut c_void).cast())
-            }
-        },
+        crate::global::Loan::of(&mut (*tileDataBuffer)[b]).cast(),
         (windowTileData.at(256)).cast(),
         0x4000040,
     );
@@ -2967,7 +2960,7 @@ fn LoadBagMenuTextWindows() {
 fn BagMenu_Print(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     left: u8,
     top: u8,
     letterSpacing: u8,

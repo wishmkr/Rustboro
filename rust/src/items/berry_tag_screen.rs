@@ -186,7 +186,7 @@ pub(crate) static sBerryTag: crate::global::Slot<BerryTagScreenStruct> = crate::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -435,7 +435,7 @@ pub(crate) fn HandleInitWindows() {
 }
 fn PrintTextInBerryTagScreen(
     windowId: u8,
-    text: crate::global::Link<u8>,
+    text: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     speed: i32,

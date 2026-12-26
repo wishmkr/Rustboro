@@ -61,10 +61,7 @@ fn cpu_fast_fill8(value: u8, dest: crate::global::Loan<'_, u8>, size: usize) {
             {
                 {
                     /* SAFETY: a local, which `unsafe` doesn't keep. */
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new((&raw const temp).cast_mut().cast())
-                    }
+                    crate::global::View::lent(&temp).link().cast()
                 }
             },
             dest.cast(),
@@ -356,12 +353,7 @@ pub fn ConvertInternationalPlayerNameStripChar(
             }
         } != EOS
         {
-            buffer = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    buffer.add(1)
-                }
-            };
+            buffer = buffer.wrapping_add(1);
         }
 
         while buffer >= string && {
@@ -377,12 +369,7 @@ pub fn ConvertInternationalPlayerNameStripChar(
                     buffer.write(EOS)
                 }
             };
-            buffer = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    buffer.sub(1)
-                }
-            };
+            buffer = buffer.wrapping_sub(1);
         }
     }
 }

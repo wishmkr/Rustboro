@@ -229,7 +229,8 @@ unsafe impl Sync for RfuLinkStatus {}
 #[derive(Clone, Copy)]
 pub struct RfuFixed {
     pub reqCallback: Option<fn(u16, u16)>,
-    pub fastCopyPtr: Option<fn(*mut *mut u8, *mut *mut u8, i32)>,
+    pub fastCopyPtr:
+        Option<fn(&mut crate::global::Loan<'_, u8>, &mut crate::global::Loan<'_, u8>, i32)>,
     pub fastCopyBuffer: CArray<u16, 24>,
     pub fastCopyBuffer2: CArray<u32, 12>,
     pub LLFBuffer: CArray<u32, 29>,

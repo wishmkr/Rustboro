@@ -229,38 +229,34 @@ pub fn CreateAvailableDecorationsMenu(task_id: u8) {
         let id = u16::from(trader_decoration(i));
         // An id past the table means the slot has never been traded into.
         let text = if id > NUM_DECORATIONS {
-            &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_FiveMarks))
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_FiveMarks,
+            ))
         } else {
-            (decoration_name(id)).as_ptr()
+            decoration_name(id)
         };
         let _ = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                AddTextPrinterParameterized(
-                    window,
-                    FONT_NORMAL,
-                    text,
-                    8,
-                    (16 * i + 1) as u8,
-                    TEXT_SKIP_DRAW,
-                    None,
-                )
-            }
-        };
-    }
-    let _ = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             AddTextPrinterParameterized(
                 window,
                 FONT_NORMAL,
-                &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Exit)),
+                text,
                 8,
-                (16 * NUM_TRADER_ITEMS + 1) as u8,
+                (16 * i + 1) as u8,
                 TEXT_SKIP_DRAW,
                 None,
             )
-        }
+        };
+    }
+    let _ = {
+        AddTextPrinterParameterized(
+            window,
+            FONT_NORMAL,
+            crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Exit)),
+            8,
+            (16 * NUM_TRADER_ITEMS + 1) as u8,
+            TEXT_SKIP_DRAW,
+            None,
+        )
     };
 
     {

@@ -216,7 +216,7 @@ fn HandleWriteSectorNBytes(sectorId: u8, data: crate::global::Loan<'_, u8>, size
     )
 }
 fn TryWriteSector(sector: u8, data: crate::global::Loan<'_, u8>) -> u8 {
-    if ProgramFlashSectorAndVerify(sector as u16, data.ptr()) != 0 {
+    if ProgramFlashSectorAndVerify(sector as u16, data) != 0 {
         SetDamagedSectorBits(ENABLE, sector);
         return SAVE_STATUS_ERROR;
     } else {
@@ -927,7 +927,7 @@ pub fn TryWriteSpecialSaveSector(sector: u8, src: crate::global::Loan<'_, u8>) -
         *savData.at(i) = *src.at(i);
         i += 1;
     }
-    if ProgramFlashSectorAndVerify(sector as u16, savDataBuffer.ptr()) != 0 {
+    if ProgramFlashSectorAndVerify(sector as u16, savDataBuffer) != 0 {
         return SAVE_STATUS_ERROR as u32;
     }
     SAVE_STATUS_OK as u32

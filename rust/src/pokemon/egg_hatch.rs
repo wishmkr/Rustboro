@@ -1076,7 +1076,13 @@ fn CreateEggShardSprite(
     };
     StartSpriteAnim(crate::gl!(&gSprites[spriteId]), spriteAnimIndex);
 }
-fn EggHatchPrintMessage(windowId: u8, string: crate::global::Link<u8>, x: u8, y: u8, speed: u8) {
+fn EggHatchPrintMessage(
+    windowId: u8,
+    string: crate::global::Loan<'_, u8>,
+    x: u8,
+    y: u8,
+    speed: u8,
+) {
     FillWindowPixelBuffer(windowId, 255);
     crate::gl!((sEggHatchData.r()).textColor[0] = 0);
     crate::gl!((sEggHatchData.r()).textColor[1] = 5);

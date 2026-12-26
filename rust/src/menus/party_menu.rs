@@ -761,7 +761,7 @@ pub static gItemUseCB: crate::global::Global<Option<fn(u8, Option<fn(u8)>)>> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1388,10 +1388,9 @@ fn DisplayPartyPokemonDataForMultiBattle(slot: u8) {
             crate::gl!(menuBox.windowId),
             crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
             0,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*crate::gl!(menuBox.infoRects)).dimensions.as_mut_ptr())
-            },
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!(menuBox.infoRects).r()).dimensions[0]
+            )),
         );
         DisplayPartyPokemonLevel(crate::gl!(gMultiPartnerParty[actualSlot].level), menuBox);
         DisplayPartyPokemonGender(
@@ -2088,7 +2087,7 @@ pub fn GetMonNickname<'a>(
     StringGet_Nickname(dest)
 }
 #[unsafe(no_mangle)]
-pub fn DisplayPartyMenuMessage(str: crate::global::Link<u8>, keepOpen: u8) -> u8 {
+pub fn DisplayPartyMenuMessage(str: crate::global::Loan<'_, u8>, keepOpen: u8) -> u8 {
     PrintMessage(str);
     let taskId: u8 = CreateTask(Some(Task_PrintAndWaitForText), 1);
     task_set(taskId, tKeepOpen, keepOpen as i16);
@@ -3070,9 +3069,9 @@ fn LoadPartyBoxPalette(menuBox: &crate::global::Global<PartyMenuBox>, palFlags: 
 }
 fn DisplayPartyPokemonBarDetail(
     windowId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     color: u8,
-    align: crate::global::Link<u8>,
+    align: crate::global::Loan<'_, u8>,
 ) {
     AddTextPrinterParameterized3(
         windowId,
@@ -3106,15 +3105,11 @@ fn DisplayPartyPokemonNickname(
         GetMonNickname(mon, crate::global::Loan::items(&mut nickname));
         DisplayPartyPokemonBarDetail(
             crate::gl!(menuBox.windowId),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut nickname),
             0,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*crate::gl!(menuBox.infoRects)).dimensions.as_mut_ptr())
-            },
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!(menuBox.infoRects).r()).dimensions[0]
+            )),
         );
     }
 }
@@ -3163,10 +3158,9 @@ fn DisplayPartyPokemonLevel(level: u8, menuBox: &crate::global::Global<PartyMenu
         crate::gl!(menuBox.windowId),
         crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         0,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut (*crate::gl!(menuBox.infoRects)).dimensions[4])
-        },
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!(menuBox.infoRects).r()).dimensions[4]
+        )),
     );
 }
 fn DisplayPartyPokemonGenderNidoranCheck(
@@ -3234,12 +3228,9 @@ fn DisplayPartyPokemonGender(
                 crate::gl!(menuBox.windowId),
                 crate::global::Link::table(&crate::data::strings::gText_MaleSymbol),
                 2,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        &raw mut (*crate::gl!(menuBox.infoRects)).dimensions[8],
-                    )
-                },
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(menuBox.infoRects).r()).dimensions[8]
+                )),
             );
         }
         MON_FEMALE => {
@@ -3257,12 +3248,9 @@ fn DisplayPartyPokemonGender(
                 crate::gl!(menuBox.windowId),
                 crate::global::Link::table(&crate::data::strings::gText_FemaleSymbol),
                 2,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        &raw mut (*crate::gl!(menuBox.infoRects)).dimensions[8],
-                    )
-                },
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::gl!(menuBox.infoRects).r()).dimensions[8]
+                )),
             );
         }
         _ => {}
@@ -3304,10 +3292,9 @@ fn DisplayPartyPokemonHP(hp: u16, menuBox: &crate::global::Global<PartyMenuBox>)
         crate::gl!(menuBox.windowId),
         crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         0,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut (*crate::gl!(menuBox.infoRects)).dimensions[12])
-        },
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!(menuBox.infoRects).r()).dimensions[12]
+        )),
     );
 }
 fn DisplayPartyPokemonMaxHPCheck(
@@ -3352,10 +3339,9 @@ fn DisplayPartyPokemonMaxHP(maxhp: u16, menuBox: &crate::global::Global<PartyMen
         crate::gl!(menuBox.windowId),
         crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
         0,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut (*crate::gl!(menuBox.infoRects)).dimensions[16])
-        },
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!(menuBox.infoRects).r()).dimensions[16]
+        )),
     );
 }
 fn DisplayPartyPokemonHPBarCheck(
@@ -3636,7 +3622,7 @@ fn DisplaySelectionWindow(windowType: u8) -> u8 {
     ScheduleBgCopyTilemapToVram(2);
     crate::gl!((sPartyMenuInternal.r()).windowId[0])
 }
-pub(crate) fn PrintMessage(text: crate::global::Link<u8>) {
+pub(crate) fn PrintMessage(text: crate::global::Loan<'_, u8>) {
     DrawStdFrameWithCustomTileAndPalette(WIN_MSG, FALSE, 0x4F, 13);
     (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
         .set_canABSpeedUpPrint(TRUE);

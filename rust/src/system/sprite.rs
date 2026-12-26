@@ -284,14 +284,7 @@ fn free_tile(n: u16) {
 fn cpu_copy16(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u16) {
     // SAFETY: the caller's.
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                src.as_ptr().cast(),
-                dest.ptr().cast(),
-                u32::from(size) / 2 & 0x1f_ffff,
-            )
-        }
+        CpuSet(src.cast(), dest.cast(), u32::from(size) / 2 & 0x1f_ffff)
     };
 }
 
@@ -299,11 +292,14 @@ fn cpu_copy16(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8
 fn obj_affine_set(x_scale: i16, y_scale: i16, rotation: u16) -> OamMatrix {
     let src = ObjAffineSource([x_scale, y_scale, rotation as i16]);
     let mut result: OamMatrix = crate::c::zeroed();
-    // SAFETY: the BIOS reads one source and writes four halfwords two bytes
+    // The BIOS reads one source and writes four halfwords two bytes
     // apart, which is the matrix.
-    unsafe {
-        crate::syscall::ObjAffineSet((&raw const src).cast(), (&raw mut result).cast(), 1, 2)
-    };
+    crate::syscall::ObjAffineSet(
+        crate::global::View::lent(&src).cast(),
+        crate::global::Loan::of(&mut result).cast(),
+        1,
+        2,
+    );
     result
 }
 
@@ -515,7 +511,12 @@ pub fn AddSpritesToOamBuffer() {
 
 /// Creates a sprite from `template`, which is kept in the sprite.
 #[unsafe(no_mangle)]
-pub fn CreateSprite(template: Rom<SpriteTemplate>, x: i16, y: i16, subpriority: u8) -> u8 {
+pub fn CreateSprite(
+    template: crate::global::View<'_, SpriteTemplate>,
+    x: i16,
+    y: i16,
+    subpriority: u8,
+) -> u8 {
     match (0..MAX_SPRITES).find(|&i| !in_use(gl!(&gSprites[i]))) {
         Some(i) => create_sprite_at(i, template, x, y, subpriority),
         None => MAX_SPRITES as u8,
@@ -523,7 +524,12 @@ pub fn CreateSprite(template: Rom<SpriteTemplate>, x: i16, y: i16, subpriority: 
 }
 
 #[unsafe(no_mangle)]
-pub fn CreateSpriteAtEnd(template: Rom<SpriteTemplate>, x: i16, y: i16, subpriority: u8) -> u8 {
+pub fn CreateSpriteAtEnd(
+    template: crate::global::View<'_, SpriteTemplate>,
+    x: i16,
+    y: i16,
+    subpriority: u8,
+) -> u8 {
     match (0..MAX_SPRITES).rev().find(|&i| !in_use(gl!(&gSprites[i]))) {
         Some(i) => create_sprite_at(i, template, x, y, subpriority),
         None => MAX_SPRITES as u8,
@@ -542,7 +548,7 @@ pub fn CreateInvisibleSprite(callback: Option<fn(Ref<Sprite>)>) -> u8 {
 
 fn create_sprite_at(
     index: usize,
-    template: Rom<SpriteTemplate>,
+    template: crate::global::View<'_, SpriteTemplate>,
     x: i16,
     y: i16,
     subpriority: u8,
@@ -560,7 +566,8 @@ fn create_sprite_at(
     gl!(sprite.oam = t.oam.get());
     gl!(sprite.anims = t.anims);
     gl!(sprite.affineAnims = t.affineAnims);
-    gl!(sprite.template = template);
+    // a template on the stack is gone by the time anyone asks for it
+    gl!(sprite.template = template.outliving().unwrap_or(DUMMY_TEMPLATE));
     gl!(sprite.callback = t.callback);
     gl!(sprite.x = x);
     gl!(sprite.y = y);
@@ -600,7 +607,7 @@ fn create_sprite_at(
 /// The template's callback must be one that can be called on the sprite.
 #[unsafe(no_mangle)]
 pub fn CreateSpriteAndAnimate(
-    template: Rom<SpriteTemplate>,
+    template: crate::global::View<'_, SpriteTemplate>,
     x: i16,
     y: i16,
     subpriority: u8,
@@ -644,14 +651,13 @@ pub fn ResetOamRange(start: u8, end: u8) {
 pub fn LoadOam() {
     if gl!(@at crate::agb_main::gMain; .oamLoadDisabled()) == 0 {
         compiler_fence(Ordering::SeqCst);
-        // SAFETY: `CpuCopy32` of the whole buffer to OAM, as big as it.
-        unsafe {
-            CpuSet(
-                gl!(&raw @at crate::agb_main::gMain; .oamBuffer).cast(),
-                OAM as *mut _,
-                0x0400_0000 | (OAM_BUFFER_BYTES as u32 / 4),
-            )
-        };
+        CpuSet(
+            crate::global::Loan::to(gl!(&@at crate::agb_main::gMain; .oamBuffer))
+                .cast::<u8>()
+                .rom(),
+            crate::global::Link::video(OAM),
+            0x0400_0000 | (OAM_BUFFER_BYTES as u32 / 4),
+        );
     }
 }
 

@@ -4377,16 +4377,15 @@ fn ClearPokeNewsIfGameNotComplete() {
     }
 }
 fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
-    let mut shows: crate::global::Link<crate::global::Link<TVShow>> = AllocZeroed(44).cast();
+    let mut shows: crate::global::Loan<'_, crate::global::Link<TVShow>> = AllocZeroed(44).cast();
     for i in 0..(LAST_TVSHOW_IDX as i32) {
         match (*show.at(i).common()).kind {
             TVSHOW_FAN_CLUB_LETTER | TVSHOW_RECENT_HAPPENINGS => {
                 /* SAFETY: a pointer the game made itself, as in C. */
                 *shows = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((*(*shows).fanclubLetter()).playerName.as_mut_ptr())
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows).fanclubLetter().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows).fanclubLetter()).language = 1;
@@ -4397,12 +4396,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_PKMN_FAN_CLUB_OPINIONS => {
                 *shows.at(1) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(1)).fanclubOpinions()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(1)).fanclubOpinions().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(1)).fanclubOpinions()).language = 1;
@@ -4410,12 +4406,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(1)).fanclubOpinions()).language = language as u8;
                 }
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(1)).fanclubOpinions()).nickname.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(1)).fanclubOpinions().r()).nickname[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(1)).fanclubOpinions()).pokemonNameLanguage = 1;
@@ -4426,12 +4419,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_POKEMON_TODAY_CAUGHT => {
                 *shows.at(6) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(6)).pokemonToday()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(6)).pokemonToday().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(6)).pokemonToday()).language = 1;
@@ -4439,10 +4429,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(6)).pokemonToday()).language = language as u8;
                 }
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((*(*shows.at(6)).pokemonToday()).nickname.as_mut_ptr())
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(6)).pokemonToday().r()).nickname[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(6)).pokemonToday()).language2 = 1;
@@ -4453,12 +4442,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_SMART_SHOPPER => {
                 *shows.at(7) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(7)).smartshopperShow()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(7)).smartshopperShow().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(7)).smartshopperShow()).language = 1;
@@ -4497,12 +4483,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_BRAVO_TRAINER_POKEMON_PROFILE => {
                 *shows.at(4) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(4)).bravoTrainer()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(4)).bravoTrainer().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(4)).bravoTrainer()).language = 1;
@@ -4528,12 +4511,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_NAME_RATER_SHOW => {
                 *shows.at(3) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(3)).nameRaterShow()).trainerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(3)).nameRaterShow().r()).trainerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(3)).nameRaterShow()).language = 1;
@@ -4541,12 +4521,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(3)).nameRaterShow()).language = language as u8;
                 }
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(3)).nameRaterShow()).pokemonName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(3)).nameRaterShow().r()).pokemonName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(3)).nameRaterShow()).pokemonNameLanguage = 1;
@@ -4575,12 +4552,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_FISHING_ADVICE => {
                 *shows.at(8) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(8)).pokemonAngler()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(8)).pokemonAngler().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(8)).pokemonAngler()).language = 1;
@@ -4591,12 +4565,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_WORLD_OF_MASTERS => {
                 *shows.at(9) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(9)).worldOfMasters()).playerName.as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::to(crate::gl!(
+                    &((*shows.at(9)).worldOfMasters().r()).playerName[0]
+                ))) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(9)).worldOfMasters()).language = 1;

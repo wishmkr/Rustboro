@@ -237,7 +237,7 @@ pub static gPyramidBagMenuState: crate::global::Global<PyramidBagMenuState> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1623,7 +1623,7 @@ fn InitPyramidBagWindows() {
 }
 fn PyramidBagPrint(
     windowId: u8,
-    src: crate::global::Link<u8>,
+    src: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     letterSpacing: u8,
@@ -1645,7 +1645,7 @@ fn PyramidBagPrint(
 }
 fn PyramidBagPrint_Quantity(
     windowId: u8,
-    src: crate::global::Link<u8>,
+    src: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     letterSpacing: u8,

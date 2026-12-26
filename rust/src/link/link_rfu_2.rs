@@ -326,29 +326,25 @@ pub fn InitRFU() {
     crate::global::Link::<u16>::io(67109384_).write_volatile(INTR_FLAG_VBLANK);
 }
 pub fn InitRFUAPI() {
-    if unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        rfu_initializeAPI(
-            crate::global::Loan::to(crate::gl!(&gRfuAPIBuffer[0])).cast(),
-            3684,
-            &raw mut (*crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
-                .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>())[1],
-            1,
-        )
-    } == 0
+    if rfu_initializeAPI(
+        crate::global::Loan::to(crate::gl!(&gRfuAPIBuffer[0])).cast(),
+        3684,
+        crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
+            .cast::<Option<crate::agb_main::IntrFunc>>()
+            .add(1),
+        1,
+    ) == 0
     {
         gLinkType.set(0);
         ClearSavedLinkPlayers();
         RfuSetIgnoreError(FALSE as u32);
         ResetLinkRfuGFLayer();
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            rfu_setTimerInterrupt(
-                3,
-                &raw mut (*crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
-                    .cast::<CArray<Option<crate::agb_main::IntrFunc>, 0>>())[2],
-            )
-        };
+        rfu_setTimerInterrupt(
+            3,
+            crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gIntrTable;))
+                .cast::<Option<crate::agb_main::IntrFunc>>()
+                .add(2),
+        );
     }
 }
 pub(crate) fn Task_ParentSearchForChildren(taskId: u8) {

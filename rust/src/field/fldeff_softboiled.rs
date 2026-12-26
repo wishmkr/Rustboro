@@ -29,7 +29,7 @@ const PARTY_MENU_ACTION_OFFSET: usize = 11;
 
 /// `DisplayPartyMenuMessage` with this module's view of its types.
 #[inline]
-fn DisplayPartyMenuMessage(a0: crate::global::Rom<u8>, a1: u8) -> u8 {
+fn DisplayPartyMenuMessage(a0: crate::global::View<'_, u8>, a1: u8) -> u8 {
     crate::party_menu::DisplayPartyMenuMessage(a0.link().cast(), a1)
 }
 /// `PartyMenuModifyHP` with this module's view of its types.
@@ -164,13 +164,10 @@ fn task_softboiled_restore_health(task_id: u8) {
 
 fn task_display_hp_restored_message(task_id: u8) {
     let _ = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            GetMonNickname(
-                (party_mon(slot_id2() as usize)).ptr(),
-                (crate::gl!(&raw gStringVar1)).cast::<u8>(),
-            )
-        }
+        GetMonNickname(
+            party_mon(slot_id2() as usize),
+            crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
+        )
     };
     let _ = {
         StringExpandPlaceholders(

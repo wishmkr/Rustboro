@@ -119,7 +119,7 @@ pub(crate) static sTilemapBuffer: crate::global::Global<crate::global::Link<u8>>
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,

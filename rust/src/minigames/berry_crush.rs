@@ -1080,28 +1080,13 @@ fn ShowGameDisplay() -> i32 {
             ResetBgsAndClearDma3BusyFlags(0);
             InitBgsFromTemplates(0, crate::global::Link::first(&sBgTemplates), 4);
             SetBgTilemapBuffer(1, {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*game).gfx.bgBuffers[0].as_mut_ptr() as *mut c_void).cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(&(game.r()).gfx.bgBuffers[0][0])).cast()
             });
             SetBgTilemapBuffer(2, {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*game).gfx.bgBuffers[2].as_mut_ptr() as *mut c_void).cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(&(game.r()).gfx.bgBuffers[2][0])).cast()
             });
             SetBgTilemapBuffer(3, {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*game).gfx.bgBuffers[3].as_mut_ptr() as *mut c_void).cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(&(game.r()).gfx.bgBuffers[3][0])).cast()
             });
             ChangeBgX(0, 0, BG_COORD_SET);
             ChangeBgY(0, 0, BG_COORD_SET);
@@ -1315,10 +1300,7 @@ pub(crate) fn CreateBerrySprites(
         (*crate::gl!(gfx.berrySprites[i])).x =
             (*crate::gl!(gfx.playerCoords[i])).berryXOffset + 120;
         (*crate::gl!(gfx.berrySprites[i])).y = -16;
-        data = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((*crate::gl!(gfx.berrySprites[i])).data.as_mut_ptr())
-        };
+        data = crate::global::Loan::to(crate::gl!(&(crate::gl!(gfx.berrySprites[i]).r()).data[0]));
         speed = 512;
         *data.at(1) = speed;
         *data.at(2) = 32;
@@ -1479,7 +1461,7 @@ fn FramesToMinSec(gfx: &crate::global::Global<BerryCrushGame_Gfx>, frames: u16) 
     }
     crate::gl!(gfx.secondsFrac = (fractionalFrames / 0xf4240) as i16);
 }
-fn PrintTextCentered(windowId: u8, mut left: u8, colorId: u8, string: crate::global::Link<u8>) {
+fn PrintTextCentered(windowId: u8, mut left: u8, colorId: u8, string: crate::global::Loan<'_, u8>) {
     left = left * 4 - (GetStringWidth(FONT_SHORT, string, -1) / 2) as u8;
     AddTextPrinterParameterized3(
         windowId,
@@ -1855,14 +1837,12 @@ fn OpenResultsWindow(
             memcpy(
                 crate::global::Loan::of(&mut template).cast(),
                 {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            (&raw const sWindowTemplates_Results
-                                [crate::gl!(game.gameState) as i32 - STATE_RESULTS_PRESSES as i32])
-                                .cast_mut() as *mut u8,
-                        )
-                    }
+                    crate::global::Rom::of(
+                        &sWindowTemplates_Results
+                            [crate::gl!(game.gameState) as i32 - STATE_RESULTS_PRESSES as i32],
+                    )
+                    .link()
+                    .cast()
                 },
                 8,
             );
@@ -1947,7 +1927,7 @@ fn OpenResultsWindow(
     crate::gl!(gfx.resultsState += 1);
     FALSE as u32
 }
-fn CloseResultsWindow(game: crate::global::Ref<BerryCrushGame>) {
+fn CloseResultsWindow(game: &crate::global::Global<BerryCrushGame>) {
     ClearStdWindowAndFrameToTransparent(crate::gl!(game.gfx.resultsWindowId), TRUE);
     RemoveWindow(crate::gl!(game.gfx.resultsWindowId));
     DrawPlayerNameWindows(game);
@@ -2154,7 +2134,7 @@ fn CreatePlayerNameWindows(game: &crate::global::Global<BerryCrushGame>) {
         i += 1;
     }
 }
-pub(crate) fn DrawPlayerNameWindows(game: crate::global::Ref<BerryCrushGame>) {
+pub(crate) fn DrawPlayerNameWindows(game: &crate::global::Global<BerryCrushGame>) {
     let mut i: u8 = 0;
     while i < crate::gl!(game.playerCount) {
         PutWindowTilemap(crate::gl!(game.gfx.nameWindowIds[i]));

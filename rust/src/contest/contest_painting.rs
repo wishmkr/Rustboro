@@ -153,7 +153,7 @@ pub(crate) static sWindowId: crate::global::Global<u8> = crate::global::Global::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -495,13 +495,7 @@ fn InitContestMonPixels(species: u16, backPic: u8) {
         _InitContestMonPixels(
             crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[1]),
             crate::gl!(gContestPaintingMonPalette),
-            {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(crate::gl!(gContestMonPixels).ptr() as *mut c_void
-                        as *mut CArray<CArray<u16, 64>, 64>)
-                }
-            },
+            crate::gl!(gContestMonPixels).cast(),
         );
     } else {
         HandleLoadSpecialPokePic_DontHandleDeoxys(
@@ -519,13 +513,7 @@ fn InitContestMonPixels(species: u16, backPic: u8) {
         _InitContestMonPixels(
             crate::gl!((gMonSpritesGfxPtr.r()).sprites.ptr[0]),
             crate::gl!(gContestPaintingMonPalette),
-            {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(crate::gl!(gContestMonPixels).ptr() as *mut c_void
-                        as *mut CArray<CArray<u16, 64>, 64>)
-                }
-            },
+            crate::gl!(gContestMonPixels).cast(),
         );
     }
 }

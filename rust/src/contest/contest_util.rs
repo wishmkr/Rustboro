@@ -988,10 +988,7 @@ pub(crate) fn Task_AnnounceWinner(taskId: u8) {
                     crate::global::Link::table(&crate::data::strings::gText_ContestantsMonWon),
                 );
                 let x: i16 = DrawResultsTextWindow(
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(winnerTextBuffer.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut winnerTextBuffer),
                     (*crate::gl!((sContestResults.r()).data)).slidingTextBoxSpriteId,
                 ) as i16;
                 StartTextBoxSlideIn(x, TEXT_BOX_Y, 65535, 1088);
@@ -1340,7 +1337,7 @@ fn TryCreateWirelessSprites() {
         crate::gl!(gSprites[spriteId].oam.set_objMode(ST_OAM_OBJ_WINDOW));
     }
 }
-fn DrawResultsTextWindow(text: crate::global::Link<u8>, spriteId: u8) -> i32 {
+fn DrawResultsTextWindow(text: crate::global::Loan<'_, u8>, spriteId: u8) -> i32 {
     let mut spriteTilePtrs: CArray<crate::global::Link<u8>, 4> = zeroed();
     let mut dst: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     let mut windowTemplate: WindowTemplate = zeroed();
@@ -1437,10 +1434,7 @@ fn CreateResultsTextWindowSprites() {
     LoadSpritePalette(crate::global::Rom::of(&*sSpritePalette_ResultsTextWindow).link());
     for i in 0..8i32 {
         spriteIds[i] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
+            crate::global::Loan::of(&mut template).rom(),
             TEXT_BOX_X,
             TEXT_BOX_Y as i16,
             10,
@@ -1560,7 +1554,7 @@ pub(crate) fn SpriteCB_TextBoxSlideOut(sprite: &crate::global::Global<Sprite>) {
         EndTextBoxSlideOut(sprite);
     }
 }
-fn ShowLinkResultsTextBox(text: crate::global::Link<u8>) {
+fn ShowLinkResultsTextBox(text: crate::global::Loan<'_, u8>) {
     let x: u16 = DrawResultsTextWindow(
         text,
         (*crate::gl!((sContestResults.r()).data)).linkTextBoxSpriteId,
@@ -2309,7 +2303,7 @@ fn FreeContestResults() {
     sContestResults.clear();
     FreeMonSpritesGfx();
 }
-fn AddContestTextPrinter(windowId: i32, str: crate::global::Link<u8>, x: i32) {
+fn AddContestTextPrinter(windowId: i32, str: crate::global::Loan<'_, u8>, x: i32) {
     let mut textPrinter: TextPrinterTemplate = zeroed();
     textPrinter.currentChar = str.rom();
     textPrinter.windowId = windowId as u8;

@@ -96,10 +96,10 @@ pub fn IdentifyFlash() -> u16 {
             (*(*setupInfo)).maxTime.ptr()
         }
     );
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        gFlash.point_to(&raw mut (*(*setupInfo)).r#type)
-    };
+    gFlash.follow(unsafe {
+        /* SAFETY: one of the setup tables, which are in ROM. */
+        crate::global::Link::new(&raw mut (*(*setupInfo)).r#type)
+    });
     result
 }
 pub fn WaitForFlashWrite_Common(phase: u8, addr: *mut u8, lastData: u8) -> u16 {

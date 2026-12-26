@@ -304,7 +304,7 @@ pub(crate) static sData: crate::global::Slot<TrainerCardData> = crate::global::S
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1196,10 +1196,7 @@ fn PrintNameOnCardFront() {
             28,
             crate::global::Link::first(&sTrainerCardTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut buffer),
         );
     } else {
         AddTextPrinterParameterized3(
@@ -1209,10 +1206,7 @@ fn PrintNameOnCardFront() {
             33,
             crate::global::Link::first(&sTrainerCardTextColors),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut buffer),
         );
     }
 }
@@ -1252,10 +1246,7 @@ fn PrintIdOnCard() {
         top as u8,
         crate::global::Link::first(&sTrainerCardTextColors),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut buffer),
     );
 }
 fn PrintMoneyOnCard() {
@@ -1609,9 +1600,9 @@ fn BufferHofDebutTime() {
 }
 fn PrintStatOnBackOfCard(
     top: u8,
-    statName: crate::global::Link<u8>,
-    stat: crate::global::Link<u8>,
-    color: crate::global::Link<u8>,
+    statName: crate::global::Loan<'_, u8>,
+    stat: crate::global::Loan<'_, u8>,
+    color: crate::global::Loan<'_, u8>,
 ) {
     AddTextPrinterParameterized3(
         WIN_CARD_TEXT,

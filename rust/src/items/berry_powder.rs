@@ -111,10 +111,7 @@ pub fn SetBerryPowder(mut powder: crate::global::Loan<'_, u32>, amount: u32) {
 pub fn ApplyNewEncryptionKeyToBerryPowder(encryption_key: u32) {
     {
         ApplyNewEncryptionKeyToWord(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(&raw mut save().berryCrush.berryPowderAmount)
-            },
+            crate::global::Loan::of(&mut save().berryCrush.berryPowderAmount),
             encryption_key,
         )
     };
@@ -145,24 +142,9 @@ pub fn GetBerryPowder() -> u32 {
 }
 
 fn print_berry_powder_amount(window_id: u8, amount: i32, x: u8, y: u8, speed: u8) {
-    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
-    let _ = {
-        ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(var1)
-            },
-            amount,
-            STR_CONV_MODE_RIGHT_ALIGN,
-            5,
-        )
-    };
-    let _ = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            AddTextPrinterParameterized(window_id, FONT_NORMAL, var1, x, y, speed, None)
-        }
-    };
+    let var1 = crate::global::Loan::to(crate::gl!(&gStringVar1)).cast::<u8>();
+    let _ = { ConvertIntToDecimalStringN(var1, amount, STR_CONV_MODE_RIGHT_ALIGN, 5) };
+    let _ = { AddTextPrinterParameterized(window_id, FONT_NORMAL, var1.rom(), x, y, speed, None) };
 }
 
 fn draw_player_powder_amount(window_id: u8, base_tile_offset: u16, palette_num: u8, amount: u32) {
@@ -170,18 +152,15 @@ fn draw_player_powder_amount(window_id: u8, base_tile_offset: u16, palette_num: 
         DrawStdFrameWithCustomTileAndPalette(window_id, 0, base_tile_offset, palette_num)
     };
     let _ = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            AddTextPrinterParameterized(
-                window_id,
-                FONT_NORMAL,
-                &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Powder)),
-                0,
-                1,
-                TEXT_SKIP_DRAW,
-                None,
-            )
-        }
+        AddTextPrinterParameterized(
+            window_id,
+            FONT_NORMAL,
+            crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Powder)),
+            0,
+            1,
+            TEXT_SKIP_DRAW,
+            None,
+        )
     };
     {
         print_berry_powder_amount(window_id, amount as i32, 26, 17, 0)

@@ -32,13 +32,6 @@ use crate::types::*;
 use core::ffi::c_void;
 #[allow(unused_imports)]
 use core::ptr::null_mut;
-/// `MPlayJumpTableCopy` with this module's view of its types.
-#[inline]
-unsafe fn MPlayJumpTableCopy(a0: *mut Option<fn()>) {
-    unsafe {
-        crate::m4a_engine::MPlayJumpTableCopy(crate::global::Link::new(a0.cast()));
-    }
-}
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -226,15 +219,13 @@ pub fn m4aSoundInit() {
     memcpy(
         crate::global::Loan::to(crate::gl!(&gPokemonCrySong)).cast(),
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (&raw const (*crate::c::view::<PokemonCrySong, _>(
-                        &crate::data::m4a_tables::gPokemonCrySongTemplate,
-                    )))
-                        .cast_mut() as *mut u8,
-                )
-            }
+            crate::global::Rom::of(
+                &(*crate::c::view::<PokemonCrySong, _>(
+                    &crate::data::m4a_tables::gPokemonCrySongTemplate,
+                )),
+            )
+            .link()
+            .cast()
         },
         52,
     );
@@ -593,10 +584,9 @@ pub fn SoundInit(mut soundInfo: crate::global::Loan<'_, SoundInfo>) {
         core::mem::transmute::<Option<fn()>, Option<fn(u8, u8, u8) -> u32>>(Some(DummyFunc))
     };
     (*soundInfo).ExtVolPit = Some(DummyFunc);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        MPlayJumpTableCopy(crate::gl!(&raw gMPlayJumpTable[0]))
-    };
+    crate::m4a_engine::MPlayJumpTableCopy(
+        crate::global::Loan::to(crate::gl!(&gMPlayJumpTable)).cast(),
+    );
     (*soundInfo).MPlayJumpTable = crate::gl!(&raw gMPlayJumpTable[0]);
     SampleFreqSet(SOUND_MODE_FREQ_13379);
     (*soundInfo).ident = ID_NUMBER;
@@ -1140,10 +1130,7 @@ pub fn CgbSound() {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             (0x0300_7FF0 as *const *mut u8).read()
         };
-        let c15 = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            sound_info.add(0x0A)
-        };
+        let c15 = sound_info.wrapping_add(0x0A);
         if unsafe {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             c15.read()

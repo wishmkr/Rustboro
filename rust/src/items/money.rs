@@ -185,68 +185,40 @@ pub fn SubtractMoneyFromVar0x8005() {
 
 #[unsafe(no_mangle)]
 pub fn PrintMoneyAmount(window_id: u8, x: u8, y: u8, amount: i32, speed: u8) {
-    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
-    let _ = {
-        ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(var1)
-            },
-            amount,
-            STR_CONV_MODE_LEFT_ALIGN,
-            6,
-        )
-    };
+    let var1 = crate::global::Loan::to(crate::gl!(&gStringVar1)).cast::<u8>();
+    let _ = { ConvertIntToDecimalStringN(var1, amount, STR_CONV_MODE_LEFT_ALIGN, 6) };
 
     // Right-align within six digits by padding with the wide spacer glyph.
-    let mut text = (crate::gl!(&raw gStringVar4)).cast::<u8>();
-    let mut padding = 6i32
-        - i32::from({
-            StringLength(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(var1)
-            })
-        });
+    let mut text = crate::global::Loan::to(crate::gl!(&gStringVar4)).cast::<u8>();
+    let mut padding = 6i32 - i32::from(StringLength(var1.rom()));
     while padding > 0 {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                text.write(CHAR_SPACER)
-            }
+            text.write(CHAR_SPACER)
         };
-        text = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                text.add(1)
-            }
-        };
+        text = text.wrapping_add(1);
         padding -= 1;
     }
 
     let _ = {
         StringExpandPlaceholders(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text)
-            },
+            text,
             crate::global::Rom::of(crate::c::view::<u8, _>(
                 &crate::data::strings::gText_PokedollarVar1,
             )),
         )
     };
     let _ = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            AddTextPrinterParameterized(
-                window_id,
-                FONT_NORMAL,
-                (crate::gl!(&raw gStringVar4)).cast::<u8>(),
-                x,
-                y,
-                speed,
-                None,
-            )
-        }
+        AddTextPrinterParameterized(
+            window_id,
+            FONT_NORMAL,
+            crate::global::Loan::to(crate::gl!(&gStringVar4))
+                .cast::<u8>()
+                .rom(),
+            x,
+            y,
+            speed,
+            None,
+        )
     };
 }
 

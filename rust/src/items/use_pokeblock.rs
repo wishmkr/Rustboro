@@ -345,7 +345,7 @@ pub(crate) static sMenu: crate::global::Slot<UsePokeblockMenu> = crate::global::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1251,10 +1251,7 @@ fn UpdateMonPic(loadId: u8) {
             (sMenu.r()).curMonSheet = LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet))
         );
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             38,
             104,
             0,
@@ -1344,10 +1341,7 @@ fn LoadAndCreateSelectionIcons() {
     let mut i: u16 = 0;
     while (i as i32) < crate::gl!((sMenu.r()).info.numSelections) as i32 - 1 {
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             226,
             i as i16 * 20 + 8,
             0,
@@ -1364,10 +1358,7 @@ fn LoadAndCreateSelectionIcons() {
     spriteTemplate.tileTag = TAG_CONDITION_BALL_PLACEHOLDER;
     while i < PARTY_SIZE as u16 {
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             230,
             i as i16 * 20 + 8,
             0,
@@ -1383,10 +1374,7 @@ fn LoadAndCreateSelectionIcons() {
     spriteTemplate.tileTag = TAG_CONDITION_CANCEL;
     spriteTemplate.callback = Some(SpriteCB_SelectionIconCancel);
     spriteId = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         222,
         i as i16 * 20 + 8,
         0,

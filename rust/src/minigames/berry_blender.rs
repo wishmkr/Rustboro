@@ -564,7 +564,7 @@ pub static gInGameOpponentsNo: crate::global::Global<u8> = crate::global::Global
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1368,29 +1368,20 @@ fn PrintPlayerNames() {
             );
             text[0] = EOS;
             StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 crate::global::Loan::to(crate::gl!(
                     &gLinkPlayers[crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i])].name[0]
                 )),
             );
             xPos = GetStringCenterAlignXOffset(
                 FONT_NORMAL as i32,
-                unsafe {
-                    /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 0x38,
             );
             if playerId == crate::gl!((sBerryBlender.r()).arrowIdToPlayerId[i]) as u32 {
                 Blender_AddTextPrinter(
                     i as u8,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     xPos as u8,
                     1,
                     0,
@@ -1399,10 +1390,7 @@ fn PrintPlayerNames() {
             } else {
                 Blender_AddTextPrinter(
                     i as u8,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     xPos as u8,
                     1,
                     0,
@@ -3810,10 +3798,7 @@ pub fn ShowBerryBlenderRecordWindow() {
     for i in 0..NUM_SCORE_TYPES {
         let record: u32 = crate::gl!((crate::save_blocks::save1()).berryBlenderRecords[i]) as u32;
         let mut txtPtr: crate::global::Loan<'_, u8> = ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             (record / 100) as i32,
             STR_CONV_MODE_RIGHT_ALIGN,
             3,
@@ -3828,19 +3813,13 @@ pub fn ShowBerryBlenderRecordWindow() {
         txtPtr = StringAppend(txtPtr, crate::global::Link::first(&sText_RPM));
         xPos = GetStringRightAlignXOffset(
             FONT_NORMAL as i32,
-            unsafe {
-                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             140,
         );
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             xPos as u8,
             yPos as u8 + i as u8 * 16,
             0,
@@ -3930,7 +3909,7 @@ fn TryAddContestLinkTvShow(
 }
 fn Blender_AddTextPrinter(
     windowId: u8,
-    string: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     speed: i32,
@@ -3972,7 +3951,7 @@ fn Blender_AddTextPrinter(
 }
 pub(crate) fn PrintMessage(
     mut textState: crate::global::Loan<'_, i16>,
-    string: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
     textSpeed: i32,
 ) -> u32 {
     match *textState {

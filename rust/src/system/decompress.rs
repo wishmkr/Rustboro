@@ -2,7 +2,7 @@
 //! picture loaders that pick Unown forms, the "?" picture and Deoxys' forms.
 
 use crate::ffi::{Align4, CompressedSpritePalette, CompressedSpriteSheet, CpuSet};
-use crate::malloc::{AllocZeroed, Free};
+use crate::malloc::Free;
 use crate::sprite::{LoadSpritePalette, LoadSpriteSheet};
 
 const NUM_SPECIES: i32 = 0x19c;
@@ -115,10 +115,7 @@ fn load_sheet(
                     /* SAFETY: a local, which `unsafe` doesn't keep. */
                     {
                         /* SAFETY: a local, used only in this function. */
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            crate::global::Rom::new((&raw const sheet).cast())
-                        }
+                        crate::global::View::lent(&sheet).cast()
                     }
                 }
             }
@@ -146,10 +143,7 @@ fn load_palette(
     {
         LoadSpritePalette({
             /* SAFETY: a local, which `LoadSpritePalette` doesn't keep. */
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((&raw const palette).cast())
-            }
+            crate::global::View::lent(&palette).cast()
         })
     };
 }
@@ -406,11 +400,11 @@ pub fn HandleLoadSpecialPokePic_DontHandleDeoxys(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe fn Unused_LZDecompressWramIndirect(
-    src: *const *const u32,
+pub fn Unused_LZDecompressWramIndirect(
+    src: crate::global::View<'_, crate::global::Rom<u32>>,
     dest: crate::global::Loan<'_, u8>,
 ) {
-    unsafe { LZ77UnCompWram(crate::global::Rom::new(src.read()), dest.cast()) };
+    LZ77UnCompWram(src.read(), dest.cast());
 }
 
 #[unsafe(no_mangle)]
@@ -433,15 +427,12 @@ pub fn LoadCompressedSpriteSheetUsingHeap(
             (*src).data.read()
         }
     } >> 8;
-    let heap = { AllocZeroed(size) };
+    let heap = crate::global::Link::<u8>::heap(true, size);
     {
-        load_sheet(src, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(heap)
-        })
+        load_sheet(src, heap)
     };
     {
-        Free(heap)
+        Free(heap.ptr())
     };
     0
 }
@@ -456,15 +447,12 @@ pub fn LoadCompressedSpritePaletteUsingHeap(
             (*src).data.read()
         }
     } >> 8;
-    let heap = { AllocZeroed(size) };
+    let heap = crate::global::Link::<u8>::heap(true, size);
     {
-        load_palette(src, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(heap)
-        })
+        load_palette(src, heap)
     };
     {
-        Free(heap)
+        Free(heap.ptr())
     };
     0
 }
@@ -474,14 +462,11 @@ fn duplicate_deoxys_tiles(pointer: crate::global::Loan<'_, u8>, species: i32) {
     if species == SPECIES_DEOXYS {
         const CPU_SET_32BIT: u32 = 0x0400_0000;
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                CpuSet(
-                    pointer.add(MON_PIC_SIZE as usize).ptr().cast(),
-                    pointer.ptr().cast(),
-                    CPU_SET_32BIT | (MON_PIC_SIZE / 4),
-                )
-            }
+            CpuSet(
+                pointer.add(MON_PIC_SIZE as usize).cast::<u8>().rom(),
+                pointer.cast(),
+                CPU_SET_32BIT | (MON_PIC_SIZE / 4),
+            )
         };
     }
 }

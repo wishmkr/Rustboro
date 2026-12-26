@@ -1336,10 +1336,8 @@ pub(crate) fn Task_ShowMoveSelectScreen(taskId: u8) {
             let gl_i0 = gContestPlayerMonIndex.get();
             crate::gl!(gContestMons[gl_i0].moves[i])
         };
-        let mut moveNameBuffer: crate::global::Loan<'_, u8> = unsafe {
-            /* SAFETY: a local, used only in this function. */
-            crate::global::Link::new(moveName.as_mut_ptr())
-        };
+        let mut moveNameBuffer: crate::global::Loan<'_, u8> =
+            crate::global::Loan::items(&mut moveName);
         if crate::gl!(
             (crate::gl!((gContestResources.r()).status)
                 .at(gContestPlayerMonIndex.get())
@@ -1364,10 +1362,7 @@ pub(crate) fn Task_ShowMoveSelectScreen(taskId: u8) {
             ) != 0
         {
             moveNameBuffer = StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(moveName.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut moveName),
                 crate::global::Link::table(&crate::data::strings::gText_ColorLightShadowDarkGray),
             );
         } else if r#move != MOVE_NONE
@@ -1384,10 +1379,7 @@ pub(crate) fn Task_ShowMoveSelectScreen(taskId: u8) {
                 != CONTEST_EFFECT_REPETITION_NOT_BORING
         {
             moveNameBuffer = StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(moveName.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut moveName),
                 crate::global::Link::table(&crate::data::strings::gText_ColorBlue),
             );
         }
@@ -1402,10 +1394,7 @@ pub(crate) fn Task_ShowMoveSelectScreen(taskId: u8) {
         FillWindowPixelBuffer(i + WIN_MOVE0, 0);
         Contest_PrintTextToBg0WindowAt(
             i as u32 + WIN_MOVE0 as u32,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(moveName.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut moveName),
             5,
             1,
             FONT_NARROW as i32,
@@ -5363,10 +5352,7 @@ fn ContestDebugDoPrint() {
             while i < CONTESTANT_COUNT as u8 {
                 value =
                     crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal);
-                txtPtr = unsafe {
-                    /* SAFETY: a local, used only in this function. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                };
+                txtPtr = crate::global::Loan::items(&mut text);
                 if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).pointTotal) < 0
                 {
                     value *= -1;
@@ -5378,10 +5364,7 @@ fn ContestDebugDoPrint() {
                 ConvertIntToDecimalStringN(txtPtr, value as i32, STR_CONV_MODE_LEFT_ALIGN, 4);
                 Contest_PrintTextToBg0WindowAt(
                     crate::gl!(gContestantTurnOrder[i]) as u32,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     55,
                     1,
                     FONT_NARROW as i32,
@@ -5390,10 +5373,7 @@ fn ContestDebugDoPrint() {
             }
             for i in 0..(CONTESTANT_COUNT as u8) {
                 value = crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal);
-                txtPtr = unsafe {
-                    /* SAFETY: a local, used only in this function. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                };
+                txtPtr = crate::global::Loan::items(&mut text);
                 if crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).appeal) < 0 {
                     value *= -1;
                     txtPtr = StringCopy(
@@ -5404,10 +5384,7 @@ fn ContestDebugDoPrint() {
                 ConvertIntToDecimalStringN(txtPtr, value as i32, STR_CONV_MODE_LEFT_ALIGN, 4);
                 Contest_PrintTextToBg0WindowAt(
                     crate::gl!(gContestantTurnOrder[i]) as u32,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     5,
                     1,
                     FONT_NARROW as i32,
@@ -7133,7 +7110,7 @@ fn SetMoveTargetPosition(r#move: u16) {
         }
     }
 }
-fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: crate::global::Link<u8>) {
+fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: crate::global::Loan<'_, u8>) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
     printerTemplate.currentChar = b.rom();
     printerTemplate.windowId = windowId as u8;
@@ -7154,7 +7131,7 @@ fn Contest_PrintTextToBg0WindowStd(windowId: u32, b: crate::global::Link<u8>) {
 }
 pub fn Contest_PrintTextToBg0WindowAt(
     windowId: u32,
-    currChar: crate::global::Link<u8>,
+    currChar: crate::global::Loan<'_, u8>,
     x: i32,
     y: i32,
     fontId: i32,
@@ -7177,7 +7154,7 @@ pub fn Contest_PrintTextToBg0WindowAt(
     PutWindowTilemap(windowId as u8);
     Contest_SetBgCopyFlags(0);
 }
-fn Contest_StartTextPrinter(currChar: crate::global::Link<u8>, b: u32) {
+fn Contest_StartTextPrinter(currChar: crate::global::Loan<'_, u8>, b: u32) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
     let mut speed: u8 = 0;
     printerTemplate.currentChar = currChar.rom();
@@ -7864,20 +7841,14 @@ fn ContestDebugPrintBitStrings() {
             text2[j] = EOS;
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text2.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text2),
                 5,
                 1,
                 7,
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text1.as_mut_ptr().at(j))
-                },
+                crate::global::Loan::items(&mut text1).at(j),
                 55,
                 1,
                 FONT_NARROW as i32,
@@ -7886,17 +7857,11 @@ fn ContestDebugPrintBitStrings() {
     } else {
         for i in 0..(CONTESTANT_COUNT as u8) {
             StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(text1.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text1),
                 crate::global::Link::table(&crate::data::strings::gText_BDot),
             );
             bits = crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).loserFlags) as u32;
-            txtPtr = unsafe {
-                /* SAFETY: a local, used only in this function. */
-                crate::global::Link::new(&raw mut text1[2])
-            };
+            txtPtr = crate::global::Loan::items(&mut text1).at(2);
             j = 7;
             while j > -1 {
                 txtPtr = ConvertIntToDecimalStringN(
@@ -7916,20 +7881,14 @@ fn ContestDebugPrintBitStrings() {
             text2[j] = EOS;
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text2.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text2),
                 5,
                 1,
                 FONT_NARROW as i32,
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text1.as_mut_ptr().at(j))
-                },
+                crate::global::Loan::items(&mut text1).at(j),
                 55,
                 1,
                 FONT_NARROW as i32,

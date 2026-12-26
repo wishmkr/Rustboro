@@ -334,14 +334,7 @@ fn mgl_send(link: crate::global::Loan<'_, u8>) -> u32 {
                 set_u16(link, L_SEND_COUNTER, 0)
             };
             {
-                SendBlock(
-                    0,
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new((&raw const header).cast())
-                    },
-                    HEADER_SIZE,
-                )
+                SendBlock(0, crate::global::View::lent(&header).cast(), HEADER_SIZE)
             };
             {
                 set_state(link, 1)

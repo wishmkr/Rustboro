@@ -182,10 +182,7 @@ pub fn SoundMain() {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             read_volatile(0x0300_7FF0 as *const Ptr)
         };
-        let ident = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            si.add(SI_IDENT).cast::<u32>()
-        };
+        let ident = si.wrapping_add(SI_IDENT).cast::<u32>();
         if unsafe {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             read_volatile(ident)
@@ -243,20 +240,14 @@ pub fn SoundMain() {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
             read_volatile(si.add(SI_PCM_DMA_COUNTER))
         };
-        let mut buf = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            si.add(SI_PCM_BUFFER)
-        };
+        let mut buf = si.wrapping_add(SI_PCM_BUFFER);
         if counter > 1 {
             let done = u32::from(unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 read_volatile(si.add(SI_PCM_DMA_PERIOD))
             })
             .wrapping_sub(u32::from(counter) - 1);
-            buf = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                buf.add(done.wrapping_mul(samples) as usize)
-            };
+            buf = buf.wrapping_add(done.wrapping_mul(samples) as usize);
         }
 
         // The mixer is in IWRAM, out of `bl` range: call it through a pointer.
@@ -288,80 +279,40 @@ pub fn SoundMainRAM(si: Ptr, buf: Ptr, samples: u32, limit: u32) {
         if reverb != 0 {
             // Echo: mix the next buffer's (older) samples back in.
             let mut other = if r8(si, SI_PCM_DMA_COUNTER) == 2 {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    si.add(SI_PCM_BUFFER)
-                }
+                si.wrapping_add(SI_PCM_BUFFER)
             } else {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    buf.add(n)
-                }
+                buf.wrapping_add(n)
             };
             let mut p = buf;
             let mut left = if n == 0 { 1 } else { n };
             while left > 0 {
                 left -= 1;
-                let sum = i32::from(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    read_volatile(p.add(PCM_DMA_BUF_SIZE))
-                } as i8)
-                    + i32::from(unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        read_volatile(p)
-                    } as i8)
-                    + i32::from(unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        read_volatile(other.add(PCM_DMA_BUF_SIZE))
-                    } as i8)
-                    + i32::from(unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        read_volatile(other)
-                    } as i8);
+                let sum = i32::from(r8(p, PCM_DMA_BUF_SIZE) as i8)
+                    + i32::from(r8(p, 0) as i8)
+                    + i32::from(r8(other, PCM_DMA_BUF_SIZE) as i8)
+                    + i32::from(r8(other, 0) as i8);
                 let mut v = (sum * i32::from(reverb)) >> 9;
                 if v & 0x80 != 0 {
                     v += 1;
                 }
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(p.add(PCM_DMA_BUF_SIZE), v as u8)
-                };
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(p, v as u8)
-                };
-                p = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    p.add(1)
-                };
-                other = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    other.add(1)
-                };
+                w8(p, PCM_DMA_BUF_SIZE, v as u8);
+                w8(p, 0, v as u8);
+                p = p.wrapping_add(1);
+                other = other.wrapping_add(1);
             }
         } else {
             // (volatile, so that this does not become a call to memset in ROM)
-            let p = buf.cast::<u32>();
             let mut i = 0;
             while i < n / 4 {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(p.add(i), 0)
-                };
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(p.add(PCM_DMA_BUF_SIZE / 4 + i), 0)
-                };
+                w32(buf, 4 * i, 0);
+                w32(buf, PCM_DMA_BUF_SIZE + 4 * i, 0);
                 i += 1;
             }
         }
 
         let div_freq = r32(si, SI_DIV_FREQ);
         let master = u32::from(r8(si, SI_MASTER_VOLUME));
-        let mut chan = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            si.add(SI_CHANS)
-        };
+        let mut chan = si.wrapping_add(SI_CHANS);
         let mut left = i32::from(r8(si, SI_MAX_CHANS));
         loop {
             if limit != 0 && scanline() >= limit {
@@ -372,10 +323,7 @@ pub fn SoundMainRAM(si: Ptr, buf: Ptr, samples: u32, limit: u32) {
             if left <= 0 {
                 return;
             }
-            chan = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                chan.add(CHANNEL_SIZE)
-            };
+            chan = chan.wrapping_add(CHANNEL_SIZE);
         }
     }
 }
@@ -423,10 +371,11 @@ fn mix_channel(c: Ptr, buf: Ptr, n: usize, div_freq: u32, master: u32) {
             sf = SF_ENV_ATTACK;
             w8(c, C_STATUS, sf);
             let offset = r32(c, C_COUNT);
-            wp(c, C_CURRENT_POINTER, unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                wav.add(W_DATA).add(offset as usize)
-            });
+            wp(
+                c,
+                C_CURRENT_POINTER,
+                wav.wrapping_add(W_DATA).wrapping_add(offset as usize),
+            );
             w32(c, C_COUNT, r32(wav, W_SIZE).wrapping_sub(offset));
             env = 0;
             w8(c, C_ENVELOPE_VOLUME, 0);
@@ -606,10 +555,7 @@ fn loop_info() -> (Ptr, i32) {
         let wav = rp(c, C_WAV);
         let ls = r32(wav, W_LOOP_START);
         (
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                wav.add(W_DATA).add(ls as usize)
-            },
+            wav.wrapping_add(W_DATA).wrapping_add(ls as usize),
             r32(wav, W_SIZE).wrapping_sub(ls) as i32,
         )
     }
@@ -619,12 +565,7 @@ fn loop_info() -> (Ptr, i32) {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn s8(p: Ptr) -> i32 {
-    i32::from({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(p)
-        }
-    } as i8)
+    i32::from({ r8(p, 0) } as i8)
 }
 
 /// TONEDATA_TYPE_FIX: one sample per output sample.
@@ -673,10 +614,7 @@ fn mix_resampled(c: Ptr, out: Out, n: usize, div_freq: u32) {
         // `next` points at the sample after the current one
         let mut next = rp(c, C_CURRENT_POINTER);
         let mut cur = s8(next);
-        next = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            next.add(1)
-        };
+        next = next.wrapping_add(1);
         let mut delta = s8(next) - cur;
         let go = unsafe {
             /* SAFETY: runs in the game's own order, its state is set up, as in C. */
@@ -724,10 +662,7 @@ fn mix_resampled(c: Ptr, out: Out, n: usize, div_freq: u32) {
         }
         w32(c, C_FW, fw);
         w32(c, C_COUNT, count as u32);
-        wp(c, C_CURRENT_POINTER, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            next.sub(1)
-        });
+        wp(c, C_CURRENT_POINTER, next.wrapping_sub(1));
     }
 }
 
@@ -742,10 +677,9 @@ fn decode(index: u32) -> i32 {
         let block = index >> 6;
         if block != r32(c, C_XPI) {
             w32(c, C_XPI, block);
-            let mut src = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                rp(c, C_WAV).add(W_DATA).add((block * 0x21) as usize)
-            };
+            let mut src = rp(c, C_WAV)
+                .wrapping_add(W_DATA)
+                .wrapping_add((block * 0x21) as usize);
             let table = (&raw const (*crate::c::view::<u8, _>(
                 &crate::data::m4a_tables::gDeltaEncodingTable,
             )))
@@ -753,60 +687,21 @@ fn decode(index: u32) -> i32 {
             let dst = (crate::gl!(&raw sDecodingBuffer)).cast::<u8>();
             // the first byte is a sample; nibbles of the rest are deltas
             // (the second byte's high nibble is unused)
-            let mut acc = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(src)
-            };
-            src = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                src.add(1)
-            };
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                write_volatile(dst, acc)
-            };
-            let mut byte = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(src)
-            };
-            src = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                src.add(1)
-            };
-            acc = acc.wrapping_add(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(table.add(usize::from(byte & 0xF)))
-            } as u8);
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                write_volatile(dst.add(1), acc)
-            };
+            let mut acc = r8(src, 0);
+            src = src.wrapping_add(1);
+            w8(dst, 0, acc);
+            let mut byte = r8(src, 0);
+            src = src.wrapping_add(1);
+            acc = acc.wrapping_add(r8(table.cast_mut().cast(), usize::from(byte & 0xF)) as u8);
+            w8(dst, 1, acc);
             let mut i = 2;
             while i < 0x40 {
-                byte = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    read_volatile(src)
-                };
-                src = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    src.add(1)
-                };
-                acc = acc.wrapping_add(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    read_volatile(table.add(usize::from(byte >> 4)))
-                } as u8);
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(dst.add(i), acc)
-                };
-                acc = acc.wrapping_add(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    read_volatile(table.add(usize::from(byte & 0xF)))
-                } as u8);
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    write_volatile(dst.add(i + 1), acc)
-                };
+                byte = r8(src, 0);
+                src = src.wrapping_add(1);
+                acc = acc.wrapping_add(r8(table.cast_mut().cast(), usize::from(byte >> 4)) as u8);
+                w8(dst, i, acc);
+                acc = acc.wrapping_add(r8(table.cast_mut().cast(), usize::from(byte & 0xF)) as u8);
+                w8(dst, i + 1, acc);
                 i += 2;
             }
         }
@@ -950,15 +845,9 @@ fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
         } else if reverse {
             // raw samples played backwards
             let mut p = pos as Ptr;
-            p = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                p.sub(1)
-            };
+            p = p.wrapping_sub(1);
             let mut cur = s8(p);
-            let mut delta = s8(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                p.sub(1)
-            }) - cur;
+            let mut delta = s8(p.wrapping_sub(1)) - cur;
             let go = unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
@@ -984,10 +873,7 @@ fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
                 stop_special(c);
                 return;
             }
-            pos = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                p.add(1)
-            } as u32;
+            pos = p.wrapping_add(1) as u32;
         } else {
             // not compressed and not reversed: the original mixes nothing
             return;

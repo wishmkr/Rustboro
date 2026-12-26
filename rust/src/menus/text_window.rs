@@ -130,15 +130,9 @@ pub fn LoadMessageBoxGfx(window_id: u8, dest_offset: u16, pal_offset: u8) {
         LoadBgTiles(
             bg,
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(
-                        (&raw const (*crate::c::view::<u8, _>(
-                            &crate::data::graphics::gMessageBox_Gfx,
-                        )))
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &(*crate::c::view::<u8, _>(&crate::data::graphics::gMessageBox_Gfx)),
+                )
             },
             0x1c0,
             dest_offset,

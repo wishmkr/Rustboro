@@ -1355,10 +1355,7 @@ fn LoadCursorAndSymbolSprites() {
             let mut sprite: SpriteTemplate = *sSpriteTemplate_Medal;
             sprite.paletteTag += crate::gl!((sPassData.r()).facilitySymbols[i]) as u16 - 1;
             spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const sprite)
-                },
+                crate::global::Loan::of(&mut sprite).rom(),
                 sPassAreasLayout[i as i32 + CURSOR_AREA_SYMBOL_TOWER - 1].xStart + 8,
                 sPassAreasLayout[i as i32 + CURSOR_AREA_SYMBOL_TOWER - 1].yStart + 6,
                 i + 1,
@@ -1720,23 +1717,12 @@ fn InitFrontierMapSprites() {
         sprite.paletteTag =
             crate::gl!((crate::save_blocks::save2()).playerGender) as u16 + TAG_HEAD_MALE;
         if id != 0 {
-            spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const sprite)
-                },
-                x,
-                y,
-                0,
-            );
+            spriteId = CreateSprite(crate::global::Loan::of(&mut sprite).rom(), x, y, 0);
         } else {
             x *= 8;
             y *= 8;
             spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const sprite)
-                },
+                crate::global::Loan::of(&mut sprite).rom(),
                 x + 20,
                 y + 36,
                 0,

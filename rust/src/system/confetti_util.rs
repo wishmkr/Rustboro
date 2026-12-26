@@ -2,8 +2,8 @@
 //! buffer rather than going through the sprite system.
 
 use crate::ffi::{
-    AllocZeroed, Free, oam_shape, oam_size, set_oam_palette_num, set_oam_priority,
-    set_oam_tile_num, set_oam_x, set_oam_y,
+    Free, oam_shape, oam_size, set_oam_palette_num, set_oam_priority, set_oam_tile_num, set_oam_x,
+    set_oam_y,
 };
 use crate::sprite::GetSpriteTileStartByTag;
 use crate::sprite::IndexOfSpritePaletteTag;
@@ -127,25 +127,18 @@ pub fn ConfettiUtil_Init(count: u8) -> u32 {
     let count = count.min(MAX_CONFETTI);
 
     {
-        crate::global::Loan::to(crate::gl!(&WORK)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(WORK_SIZE as u32))
-        })
+        crate::global::Loan::to(crate::gl!(&WORK))
+            .write(crate::global::Link::heap(true, WORK_SIZE as u32))
     };
     if { crate::global::Loan::to(crate::gl!(&WORK)).read() }.is_null() {
         return 0;
     }
 
-    let array = { AllocZeroed(u32::from(count) * CONFETTI_SIZE as u32) };
+    let array = crate::global::Link::<u8>::heap(true, u32::from(count) * CONFETTI_SIZE as u32);
     WORK.get()
         .add(WORK_ARRAY)
         .cast::<crate::global::Link<u8>>()
-        .write({
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(array)
-            }
-        });
+        .write(array);
     if array.is_null() {
         {
             Free(crate::gl!(WORK).ptr())
@@ -454,12 +447,7 @@ pub fn ConfettiUtil_AddNew(
     };
 
     if priority < 4 {
-        let slot = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                confetti.add(CONFETTI_FLAGS)
-            }
-        };
+        let slot = { confetti.wrapping_add(CONFETTI_FLAGS) };
         let current = {
             unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */

@@ -161,7 +161,7 @@ static sRecordsWindowChallengeTexts: Table<CArray<CArray<crate::global::Link<u8>
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -405,7 +405,7 @@ fn IsWinStreakActive(challenge: u32) -> u8 {
         0
     }
 }
-fn PrintAligned(str: crate::global::Link<u8>, mut y: i32) {
+fn PrintAligned(str: crate::global::Loan<'_, u8>, mut y: i32) {
     let x: i32 = GetStringCenterAlignXOffset(FONT_NORMAL as i32, str.rom(), 224);
     y = y * 8 + 1;
     AddTextPrinterParameterized(
@@ -430,17 +430,14 @@ fn PrintHyphens(mut y: i32) {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
         4,
         y as u8,
         TEXT_SKIP_DRAW,
         None,
     );
 }
-fn TowerPrintStreak(str: crate::global::Link<u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
+fn TowerPrintStreak(str: crate::global::Loan<'_, u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
@@ -615,7 +612,7 @@ fn DomeGetWinStreak(battleMode: u8, lvlMode: u8) -> u16 {
     }
 }
 fn PrintTwoStrings(
-    str1: crate::global::Link<u8>,
+    str1: crate::global::Loan<'_, u8>,
     str2: crate::global::Loan<'_, u8>,
     num: u16,
     x1: u8,
@@ -770,7 +767,7 @@ fn ShowDomeResultsWindow(battleMode: u8) {
     PutWindowTilemap(gRecordsWindowId.get());
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
-fn PalacePrintStreak(str: crate::global::Link<u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
+fn PalacePrintStreak(str: crate::global::Loan<'_, u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
@@ -922,7 +919,7 @@ fn PikeGetWinStreak(lvlMode: u8) -> u16 {
     }
 }
 fn PikePrintCleared(
-    str1: crate::global::Link<u8>,
+    str1: crate::global::Loan<'_, u8>,
     str2: crate::global::Loan<'_, u8>,
     num: u16,
     x1: u8,
@@ -1051,7 +1048,7 @@ fn ShowPikeResultsWindow() {
     PutWindowTilemap(gRecordsWindowId.get());
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
-fn ArenaPrintStreak(str: crate::global::Link<u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
+fn ArenaPrintStreak(str: crate::global::Loan<'_, u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
@@ -1169,7 +1166,7 @@ fn ShowArenaResultsWindow() {
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
 fn FactoryPrintStreak(
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     mut num1: u16,
     num2: u16,
     x1: u8,
@@ -1368,7 +1365,7 @@ fn ShowFactoryResultsWindow(battleMode: u8) {
     PutWindowTilemap(gRecordsWindowId.get());
     CopyWindowToVram(gRecordsWindowId.get(), COPYWIN_FULL);
 }
-fn PyramidPrintStreak(str: crate::global::Link<u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
+fn PyramidPrintStreak(str: crate::global::Loan<'_, u8>, mut num: u16, x1: u8, x2: u8, y: u8) {
     AddTextPrinterParameterized(
         gRecordsWindowId.get(),
         FONT_NORMAL,
@@ -2725,10 +2722,7 @@ fn Print1PRecord(
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             (x as u8 + 2) * 8,
             8 * (y as u8 + 5 * position as u8) + 1,
             TEXT_SKIP_DRAW,
@@ -2789,10 +2783,7 @@ fn Print2PRecord(position: i32, x: i32, y: i32, hallRecord: &crate::global::Glob
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             (x as u8 + 2) * 8,
             8 * (y as u8 + 5 * position as u8 - 1) + 1,
             TEXT_SKIP_DRAW,
@@ -2800,29 +2791,20 @@ fn Print2PRecord(position: i32, x: i32, y: i32, hallRecord: &crate::global::Glob
         );
         if IsStringJapanese(crate::global::Loan::to(crate::gl!(&hallRecord.name2[0]))) != 0 {
             TVShowConvertInternationalString(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 crate::global::View::of_cell(crate::gl!(&hallRecord.name2[0])),
                 LANGUAGE_JAPANESE as i32,
             );
         } else {
             StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 crate::global::View::of_cell(crate::gl!(&hallRecord.name2[0])),
             );
         }
         AddTextPrinterParameterized(
             gRecordsWindowId.get(),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
             (x as u8 + 4) * 8,
             8 * (y as u8 + 5 * position as u8 + 1) + 1,
             TEXT_SKIP_DRAW,

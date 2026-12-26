@@ -849,10 +849,7 @@ pub fn GenerateBattlePyramidWildMon() {
         crate::global::Link::NULL,
     ) - 1;
     SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_SPECIES, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((&raw mut (*wildMons.at(id)).species as *mut c_void).cast())
-        }
+        crate::global::Loan::to(crate::gl!(&(wildMons.at(id).r()).species)).cast()
     });
     GetSpeciesName(
         crate::global::Loan::items(&mut name),
@@ -871,29 +868,20 @@ pub fn GenerateBattlePyramidWildMon() {
         lvl = (*wildMons.at(id)).lvl as u32 - 5 + (Random() as i32 % 11) as u32;
     }
     SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_EXP, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((&raw const (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
-                    &crate::data::pokemon::gExperienceTables,
-                ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
-                    &crate::data::pokemon::gSpeciesInfo,
-                ))[(*wildMons.at(id)).species]
-                    .growthRate][lvl])
-                    .cast_mut() as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                &crate::data::pokemon::gExperienceTables,
+            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [(*wildMons.at(id)).species]
+                .growthRate][lvl],
+        )
+        .link()
+        .cast()
     });
     match (*wildMons.at(id)).abilityNum {
         0 | 1 => {
             SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_ABILITY_NUM, {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (&raw mut (*wildMons.at(id)).abilityNum as *mut c_void).cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(&(wildMons.at(id).r()).abilityNum))
             });
         }
         _ => {

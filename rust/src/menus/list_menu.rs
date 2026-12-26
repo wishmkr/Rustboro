@@ -677,7 +677,12 @@ fn ListMenuInitInternal(
     ListMenuCallSelectionChangedCallback(list, TRUE);
     listTaskId
 }
-fn ListMenuPrint(list: crate::global::Ref<ListMenu>, str: crate::global::Link<u8>, x: u8, y: u8) {
+fn ListMenuPrint(
+    list: &crate::global::Global<ListMenu>,
+    str: crate::global::Loan<'_, u8>,
+    x: u8,
+    y: u8,
+) {
     let mut colors: CArray<u8, 3> = zeroed();
     if crate::gl!(gListMenuOverride.enabled()) != 0 {
         colors[0] = crate::gl!(gListMenuOverride.fillValue());
@@ -713,7 +718,7 @@ fn ListMenuPrint(list: crate::global::Ref<ListMenu>, str: crate::global::Link<u8
     }
 }
 fn ListMenuPrintEntries(
-    list: crate::global::Ref<ListMenu>,
+    list: &crate::global::Global<ListMenu>,
     mut startIndex: u16,
     yOffset: u16,
     count: u16,
@@ -747,7 +752,7 @@ fn ListMenuPrintEntries(
         startIndex += 1;
     }
 }
-fn ListMenuDrawCursor(list: crate::global::Ref<ListMenu>) {
+fn ListMenuDrawCursor(list: &crate::global::Global<ListMenu>) {
     let yMultiplier: u8 = GetFontAttribute(
         crate::gl!(list.template.fontId()),
         FONTATTR_MAX_LETTER_HEIGHT,
@@ -928,7 +933,7 @@ fn ListMenuUpdateSelectedRowIndexAndScrollOffset(
     crate::gl!(list.scrollOffset = newScroll as u16);
     2
 }
-fn ListMenuScroll(list: crate::global::Ref<ListMenu>, count: u8, movingDown: u8) {
+fn ListMenuScroll(list: &crate::global::Global<ListMenu>, count: u8, movingDown: u8) {
     if count as u16 >= crate::gl!(list.template.maxShowed) {
         FillWindowPixelBuffer(
             crate::gl!(list.template.windowId),
@@ -1243,10 +1248,7 @@ fn AddScrollIndicatorArrowObject(arrowDir: u8, x: u8, y: u8, tileTag: u16, palTa
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;
     let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         x as i16,
         y as i16,
         0,
@@ -1587,10 +1589,7 @@ fn ListMenuAddRedOutlineCursorObject(cursor: &crate::global::Global<CursorStruct
     spriteTemplate.paletteTag = crate::gl!(cursor.palTag);
     crate::gl!(
         data.spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             crate::gl!(cursor.left) as i16 + 120,
             crate::gl!(cursor.top) as i16 + 120,
             0,
@@ -1683,10 +1682,7 @@ fn ListMenuAddRedArrowCursorObject(cursor: &crate::global::Global<CursorStruct>)
     spriteTemplate.paletteTag = crate::gl!(cursor.palTag);
     crate::gl!(
         data.spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const spriteTemplate)
-            },
+            crate::global::Loan::of(&mut spriteTemplate).rom(),
             crate::gl!(cursor.left) as i16,
             crate::gl!(cursor.top) as i16,
             0,

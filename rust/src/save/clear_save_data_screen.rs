@@ -117,20 +117,17 @@ fn task_do_yes_no(task_id: u8) {
         DrawStdFrameWithCustomTileAndPalette(0, 0, 2, 14)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            AddTextPrinterParameterized(
-                0,
-                FONT_NORMAL,
-                &raw const (*crate::c::view::<u8, _>(
-                    &crate::data::strings::gText_ClearAllSaveData,
-                )),
-                0,
-                1,
-                0,
-                None,
-            )
-        }
+        AddTextPrinterParameterized(
+            0,
+            FONT_NORMAL,
+            crate::global::Rom::of(crate::c::view::<u8, _>(
+                &crate::data::strings::gText_ClearAllSaveData,
+            )),
+            0,
+            1,
+            0,
+            None,
+        )
     };
     {
         CreateYesNoMenu(crate::global::Rom::of(&YES_NO), 2, 14, 1)
@@ -147,20 +144,17 @@ fn task_yes_no_choice(task_id: u8) {
                 FillWindowPixelBuffer(0, 0x11)
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    AddTextPrinterParameterized(
-                        0,
-                        FONT_NORMAL,
-                        &raw const (*crate::c::view::<u8, _>(
-                            &crate::data::strings::gText_ClearingData,
-                        )),
-                        0,
-                        1,
-                        0,
-                        None,
-                    )
-                }
+                AddTextPrinterParameterized(
+                    0,
+                    FONT_NORMAL,
+                    crate::global::Rom::of(crate::c::view::<u8, _>(
+                        &crate::data::strings::gText_ClearingData,
+                    )),
+                    0,
+                    1,
+                    0,
+                    None,
+                )
             };
             {
                 set_task_func(task_id, task_clear_save_data)
@@ -258,22 +252,18 @@ fn setup_screen() -> bool {
         };
     }
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, VRAM as *mut u8, VRAM_SIZE, false)
-        }
+        dma3_fill_large(0, crate::global::Link::video(VRAM), VRAM_SIZE, false)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, OAM as *mut u8, OAM_SIZE, true)
-        }
+        dma3_fill_large(0, crate::global::Link::video(OAM), OAM_SIZE, true)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, (PLTT + 2) as *mut u8, PLTT_SIZE as u32 - 2, false)
-        }
+        dma3_fill_large(
+            0,
+            crate::global::Link::video(PLTT + 2),
+            PLTT_SIZE as u32 - 2,
+            false,
+        )
     };
     {
         ResetPaletteFade()
@@ -382,16 +372,11 @@ fn init_windows() {
     };
     LoadPalette(
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (&raw const (*crate::c::view::<u16, _>(
-                        &crate::data::menu::gStandardMenuPalette,
-                    )))
-                        .cast_mut()
-                        .cast(),
-                )
-            }
+            crate::global::Rom::of(
+                &(*crate::c::view::<u16, _>(&crate::data::menu::gStandardMenuPalette)),
+            )
+            .link()
+            .cast()
         },
         15 * 16,
         PLTT_SIZE_4BPP,

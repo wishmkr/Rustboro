@@ -1234,15 +1234,11 @@ fn FillTrainerParty(trainerId: u16, firstMonId: u8, monCount: u8) {
             },
             MON_DATA_HELD_ITEM,
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const gBattleFrontierHeldItems
-                            [(*gFacilityTrainerMons.link().at(monId)).itemTableId])
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &gBattleFrontierHeldItems[(*gFacilityTrainerMons.link().at(monId)).itemTableId],
+                )
+                .link()
+                .cast()
             },
         );
         i += 1;
@@ -1411,15 +1407,11 @@ fn FillFactoryFrontierTrainerParty(trainerId: u16, firstMonId: u8) {
             },
             MON_DATA_HELD_ITEM,
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const gBattleFrontierHeldItems
-                            [(*gFacilityTrainerMons.link().at(monId)).itemTableId])
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &gBattleFrontierHeldItems[(*gFacilityTrainerMons.link().at(monId)).itemTableId],
+                )
+                .link()
+                .cast()
             },
         );
     }
@@ -1475,15 +1467,11 @@ fn FillFactoryTentTrainerParty(trainerId: u16, firstMonId: u8) {
             },
             MON_DATA_HELD_ITEM,
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const gBattleFrontierHeldItems
-                            [(*gFacilityTrainerMons.link().at(monId)).itemTableId])
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &gBattleFrontierHeldItems[(*gFacilityTrainerMons.link().at(monId)).itemTableId],
+                )
+                .link()
+                .cast()
             },
         );
     }
@@ -3045,15 +3033,12 @@ fn FillPartnerParty(mut trainerId: u16) {
                 },
                 MON_DATA_HELD_ITEM,
                 {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((&raw const gBattleFrontierHeldItems
-                                [(*gFacilityTrainerMons.link().at(monId)).itemTableId])
-                                .cast_mut() as *mut c_void)
-                                .cast(),
-                        )
-                    }
+                    crate::global::Rom::of(
+                        &gBattleFrontierHeldItems
+                            [(*gFacilityTrainerMons.link().at(monId)).itemTableId],
+                    )
+                    .link()
+                    .cast()
                 },
             );
             j = 0;
@@ -3213,14 +3198,7 @@ pub fn RubyBattleTowerRecordToEmerald(
                 crate::store!(tmp, 0);
                 CpuSet(
                     crate::global::Loan::of(&mut tmp).cast(),
-                    {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (&raw mut (*dst).party[3] as *mut c_void).cast(),
-                            )
-                        }
-                    },
+                    crate::global::Loan::to(crate::gl!(&(dst.r()).party[3])).cast(),
                     0x500000b,
                 );
             }
@@ -3594,15 +3572,11 @@ fn FillTentTrainerParty_(trainerId: u16, firstMonId: u8, monCount: u8) {
             },
             MON_DATA_HELD_ITEM,
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const gBattleFrontierHeldItems
-                            [(*gFacilityTrainerMons.link().at(monId)).itemTableId])
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &gBattleFrontierHeldItems[(*gFacilityTrainerMons.link().at(monId)).itemTableId],
+                )
+                .link()
+                .cast()
             },
         );
         i += 1;
@@ -3678,19 +3652,16 @@ pub fn TrySetLinkBattleTowerEnemyPartyLevel() {
             );
             if species != 0 {
                 SetMonData(crate::gl!(&gEnemyParty[i]), MON_DATA_EXP, {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((&raw const (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
-                                &crate::data::pokemon::gExperienceTables,
-                            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
-                                &crate::data::pokemon::gSpeciesInfo,
-                            ))[species]
-                                .growthRate][enemyLevel])
-                                .cast_mut() as *mut c_void)
-                                .cast(),
-                        )
-                    }
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                            &crate::data::pokemon::gExperienceTables,
+                        ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
+                            &crate::data::pokemon::gSpeciesInfo,
+                        ))[species]
+                            .growthRate][enemyLevel],
+                    )
+                    .link()
+                    .cast()
                 });
                 CalculateMonStats(crate::gl!(&gEnemyParty[i]));
             }

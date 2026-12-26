@@ -11,7 +11,7 @@ use crate::ffi::{
     dma3_fill_large, gStringVar1, gStringVar4, joy_new, palette_fade_active, set_task_func,
 };
 use crate::gpu_regs::{EnableInterrupts, SetGpuReg};
-use crate::malloc::{Alloc, Free};
+use crate::malloc::Free;
 use crate::menu::FreeTempTileDataBuffersIfPossible;
 use crate::menu::ResetTempTileDataBuffers;
 use crate::overworld::CB2_ReturnToFieldFadeFromBlack;
@@ -136,9 +136,9 @@ fn AddTextPrinterParameterized4(
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: crate::global::Rom<u8>,
+    a6: crate::global::View<'_, u8>,
     a7: i8,
-    a8: crate::global::Rom<u8>,
+    a8: crate::global::View<'_, u8>,
 ) {
     {
         crate::menu::AddTextPrinterParameterized4(
@@ -190,22 +190,13 @@ pub fn CB2_ShowDiploma() {
         };
     }
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, VRAM as *mut u8, VRAM_SIZE, false)
-        }
+        dma3_fill_large(0, crate::global::Link::video(VRAM), VRAM_SIZE, false)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, OAM as *mut u8, OAM_SIZE, true)
-        }
+        dma3_fill_large(0, crate::global::Link::video(OAM), OAM_SIZE, true)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dma3_fill_large(0, PLTT as *mut u8, PLTT_SIZE as u32, false)
-        }
+        dma3_fill_large(0, crate::global::Link::video(PLTT), PLTT_SIZE as u32, false)
     };
     {
         ScanlineEffect_Stop()
@@ -230,18 +221,12 @@ pub fn CB2_ShowDiploma() {
         0,
         DIPLOMA_PALETTES.0.len() as u16,
     );
-    let tilemap = { Alloc(0x1000) };
+    let tilemap = crate::global::Link::<u8>::heap(false, 0x1000);
     {
-        crate::global::Loan::to(crate::gl!(&TILEMAP)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(tilemap)
-        })
+        crate::global::Loan::to(crate::gl!(&TILEMAP)).write(tilemap)
     };
     {
-        init_bg(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(tilemap)
-        })
+        init_bg(tilemap)
     };
     {
         init_window()
@@ -262,10 +247,7 @@ pub fn CB2_ShowDiploma() {
     {
         crate::decompress::LZDecompressWram(
             crate::global::Rom::of(&sDiplomaTilemap).cast(),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(tilemap)
-            },
+            tilemap,
         )
     };
     {
@@ -342,18 +324,15 @@ fn task_fade_out(task_id: u8) {
 }
 
 fn display_text() {
-    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
-    let var4 = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+    let var1 = crate::global::Loan::to(crate::gl!(&gStringVar1)).cast::<u8>();
+    let var4 = crate::global::Loan::to(crate::gl!(&gStringVar4)).cast::<u8>();
     if { HasAllMons() } != 0 {
         {
             SetGpuReg(REG_OFFSET_BG1HOFS, DISPLAY_WIDTH + 16)
         };
         {
             StringCopy(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(var1)
-                },
+                var1,
                 crate::global::Rom::of(crate::c::view::<u8, _>(
                     &crate::data::strings::gText_DexNational,
                 )),
@@ -365,10 +344,7 @@ fn display_text() {
         };
         {
             StringCopy(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(var1)
-                },
+                var1,
                 crate::global::Rom::of(crate::c::view::<u8, _>(
                     &crate::data::strings::gText_DexHoenn,
                 )),
@@ -377,10 +353,7 @@ fn display_text() {
     }
     {
         StringExpandPlaceholders(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(var4)
-            },
+            var4,
             crate::global::Rom::of(crate::c::view::<u8, _>(
                 &crate::data::strings::gText_PokedexDiploma,
             )),
@@ -396,10 +369,7 @@ fn display_text() {
             0,
             crate::global::Rom::of(&TEXT_COLOR).cast(),
             TEXT_SKIP_DRAW,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(var4)
-            },
+            var4.rom(),
         )
     };
     {
@@ -451,16 +421,11 @@ fn init_window() {
     };
     LoadPalette(
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (&raw const (*crate::c::view::<u16, _>(
-                        &crate::data::menu::gStandardMenuPalette,
-                    )))
-                        .cast_mut()
-                        .cast(),
-                )
-            }
+            crate::global::Rom::of(
+                &(*crate::c::view::<u16, _>(&crate::data::menu::gStandardMenuPalette)),
+            )
+            .link()
+            .cast()
         },
         15 * 16,
         PLTT_SIZE_4BPP,

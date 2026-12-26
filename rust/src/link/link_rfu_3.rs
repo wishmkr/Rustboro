@@ -663,14 +663,11 @@ pub fn DestroyWirelessStatusIndicatorSprite() {
         );
         CpuSet(
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                    ((&raw const (*crate::c::view::<OamData, _>(&crate::sprite::gDummyOamData)))
-                        .cast_mut() as *mut c_void)
-                        .cast(),
+                crate::global::Rom::of(
+                    &(*crate::c::view::<OamData, _>(&crate::sprite::gDummyOamData)),
                 )
-                }
+                .link()
+                .cast()
             },
             {
                 crate::global::Link::<u8>::video(

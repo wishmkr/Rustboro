@@ -1153,7 +1153,7 @@ pub(crate) static sExitingGame: crate::global::Global<u32> = crate::global::Glob
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -3698,10 +3698,7 @@ fn CreateDodrioSprite(
     template.callback = Some(SpriteCB_Dodrio);
     crate::gl!(sDodrioSpriteIds[id] = crate::global::Link::<u16>::alloc_zeroed(4));
     *crate::gl!(sDodrioSpriteIds[id]) = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
+        crate::global::Loan::of(&mut template).rom(),
         GetDodrioXPos(playerId, numPlayers),
         136,
         3,
@@ -3857,10 +3854,7 @@ fn CreateStatusBarSprites() {
         for i in 0..NUM_STATUS_SQUARES {
             crate::gl!(
                 (sStatusBar.r()).spriteIds[i] = CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const template)
-                    },
+                    crate::global::Loan::of(&mut template).rom(),
                     i as i16 * 16 + 48,
                     -8 - i as i16 * 8,
                     0
@@ -4022,10 +4016,7 @@ pub(crate) fn CreateBerrySprites() {
         crate::gl!(sBerrySpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
         x = i as i16 * 16;
         *crate::gl!(sBerrySpriteIds[i]) = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const berry)
-            },
+            crate::global::Loan::of(&mut berry).rom(),
             x + i as i16 * 8,
             8,
             1,
@@ -4037,20 +4028,14 @@ pub(crate) fn CreateBerrySprites() {
         crate::gl!(sBerryIconSpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
         if i == BERRY_MISSED {
             *crate::gl!(sBerryIconSpriteIds[i]) = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const berryIcon)
-                },
+                crate::global::Loan::of(&mut berryIcon).rom(),
                 sBerryIconXCoords[i],
                 49,
                 0,
             ) as u16;
         } else {
             *crate::gl!(sBerryIconSpriteIds[i]) = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const berryIcon)
-                },
+                crate::global::Loan::of(&mut berryIcon).rom(),
                 sBerryIconXCoords[i],
                 52,
                 0,
@@ -4158,10 +4143,7 @@ pub(crate) fn CreateCloudSprites() {
         for i in 0..NUM_CLOUDS {
             crate::gl!(sCloudSpriteIds[i] = crate::global::Link::<u16>::alloc_zeroed(4));
             *crate::gl!(sCloudSpriteIds[i]) = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const template)
-                },
+                crate::global::Loan::of(&mut template).rom(),
                 sCloudStartCoords[i][0],
                 sCloudStartCoords[i][1],
                 4,
@@ -4683,29 +4665,17 @@ fn PrintRankedScores(numPlayers_: u8) {
             name,
         );
         ConvertIntToDecimalStringN(
-            unsafe {
-                /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                crate::global::Link::new(numString.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut numString),
             points as i32,
             STR_CONV_MODE_LEFT_ALIGN,
             7,
         );
-        numWidth = GetStringWidth(
-            FONT_NORMAL,
-            unsafe {
-                /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
-                crate::global::Link::new(numString.as_mut_ptr())
-            },
-            -1,
-        ) as u32;
+        numWidth =
+            GetStringWidth(FONT_NORMAL, crate::global::Loan::items(&mut numString), -1) as u32;
         AddTextPrinterParameterized(
             crate::gl!((sGfx.r()).windowIds[1]),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(numString.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut numString),
             x as u8 - numWidth as u8,
             sRankingYCoords[i] as u8,
             TEXT_SKIP_DRAW,

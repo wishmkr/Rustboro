@@ -704,10 +704,7 @@ pub(crate) fn Task_FossilFallAndSink(taskId: u8) {
                 fossilTemplate.images = crate::gl!((sFallingFossil.r()).frameImage).rom();
                 crate::gl!(
                     (sFallingFossil.r()).spriteId = CreateSprite(
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            crate::global::Rom::new(&raw const fossilTemplate)
-                        },
+                        crate::global::Loan::of(&mut fossilTemplate).rom(),
                         128,
                         -16,
                         1

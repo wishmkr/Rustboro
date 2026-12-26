@@ -647,7 +647,7 @@ pub(crate) static sTextWindowId: crate::global::Global<u8> = crate::global::Glob
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -2568,7 +2568,7 @@ fn LoadOrFreeMiscSpritePalettesAndSheets(free: u8) {
     }
 }
 fn CreateWheelIconSprite(
-    template: crate::global::Ref<SpriteTemplate>,
+    template: &crate::global::Global<SpriteTemplate>,
     r1: u8,
     mut angle: crate::global::Loan<'_, u16>,
 ) -> u8 {

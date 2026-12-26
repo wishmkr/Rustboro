@@ -139,26 +139,23 @@ macro_rules! store {
 
 /// Reads a bitfield `width` bits wide starting `shift` bits into the byte at
 /// `p`, byte by byte (the field may straddle bytes).
-///
-/// # Safety
-/// `p` must be valid for the bytes the field covers.
 #[inline(always)]
-pub unsafe fn bf_read(p: *const u8, shift: u32, width: u32, signed: bool) -> i32 {
+pub fn bf_read(p: &[u8], shift: u32, width: u32, signed: bool) -> i32 {
     // Called with constant shift/width, so this folds to a byte or halfword
     // load, a shift and a mask.
     let bits = shift + width;
     let value = if bits <= 8 {
-        (u32::from(unsafe { p.read() }) >> shift) & (u32::MAX >> (32 - width))
+        (u32::from(p[0]) >> shift) & (u32::MAX >> (32 - width))
     } else if bits <= 32 {
         let mut raw = 0u32;
         for i in 0..bits.div_ceil(8) as usize {
-            raw |= u32::from(unsafe { p.add(i).read() }) << (8 * i);
+            raw |= u32::from(p[i]) << (8 * i);
         }
         (raw >> shift) & (u32::MAX >> (32 - width))
     } else {
         let mut raw = 0u64;
         for i in 0..bits.div_ceil(8) as usize {
-            raw |= u64::from(unsafe { p.add(i).read() }) << (8 * i);
+            raw |= u64::from(p[i]) << (8 * i);
         }
         ((raw >> shift) & (u64::MAX >> (64 - width))) as u32
     };
@@ -170,27 +167,24 @@ pub unsafe fn bf_read(p: *const u8, shift: u32, width: u32, signed: bool) -> i32
 }
 
 /// Writes the low `width` bits of `value` into a bitfield (see [`bf_read`]).
-///
-/// # Safety
-/// `p` must be valid for the bytes the field covers.
 #[inline(always)]
-pub unsafe fn bf_write(p: *mut u8, shift: u32, width: u32, value: i32) {
+pub fn bf_write(p: &mut [u8], shift: u32, width: u32, value: i32) {
     let bits = shift + width;
     if bits <= 8 {
         let mask = ((u32::MAX >> (32 - width)) << shift) as u8;
-        let old = unsafe { p.read() };
-        unsafe { p.write((old & !mask) | (((value as u32) << shift) as u8 & mask)) };
+        let old = p[0];
+        p[0] = (old & !mask) | (((value as u32) << shift) as u8 & mask);
         return;
     }
     let bytes = bits.div_ceil(8) as usize;
     let mask = (u64::MAX >> (64 - width)) << shift;
     let mut raw = 0u64;
     for i in 0..bytes {
-        raw |= u64::from(unsafe { p.add(i).read() }) << (8 * i);
+        raw |= u64::from(p[i]) << (8 * i);
     }
     raw = (raw & !mask) | ((u64::from(value as u32) << shift) & mask);
     for i in 0..bytes {
-        unsafe { p.add(i).write((raw >> (8 * i)) as u8) };
+        p[i] = (raw >> (8 * i)) as u8;
     }
 }
 
@@ -253,7 +247,7 @@ impl<T: AnyBits> Source for &Table<T> {
         (self.0.cast(), size_of::<T>())
     }
 }
-impl Source for &crate::types::TextPrinterTemplate {
+impl Source for &crate::types::TextPrinterTemplate<'_> {
     #[inline(always)]
     fn source(self) -> (*const u8, usize) {
         (
@@ -296,8 +290,7 @@ pub fn fill(to: impl Place, value: i32, n: u32) {
 /// The BIOS call; see [`copy`] for what is promised.
 #[inline(always)]
 pub fn CpuSet(from: crate::global::View<'_, u8>, to: crate::global::Loan<'_, u8>, control: u32) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::CpuSet(from.as_ptr(), to.ptr(), control) }
+    crate::syscall::CpuSet(from, to, control)
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
@@ -307,36 +300,31 @@ pub fn CpuFastSet(
     to: crate::global::Loan<'_, u8>,
     control: u32,
 ) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::CpuFastSet(from.as_ptr(), to.ptr(), control) }
+    crate::syscall::CpuFastSet(from, to, control)
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
 #[inline(always)]
 pub fn LZ77UnCompVram(from: crate::global::View<'_, u8>, to: crate::global::Loan<'_, u8>) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::LZ77UnCompVram(from.as_ptr(), to.ptr()) }
+    crate::syscall::LZ77UnCompVram(from, to)
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
 #[inline(always)]
 pub fn LZ77UnCompWram(from: crate::global::View<'_, u8>, to: crate::global::Loan<'_, u8>) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::LZ77UnCompWram(from.as_ptr(), to.ptr()) }
+    crate::syscall::LZ77UnCompWram(from, to)
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
 #[inline(always)]
 pub fn RLUnCompVram(from: crate::global::View<'_, u8>, to: crate::global::Loan<'_, u8>) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::RLUnCompVram(from.as_ptr(), to.ptr()) }
+    crate::syscall::RLUnCompVram(from, to)
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
 #[inline(always)]
 pub fn RLUnCompWram(from: crate::global::View<'_, u8>, to: crate::global::Loan<'_, u8>) {
-    // SAFETY: the promise of `Rom::new` and `Link::new`.
-    unsafe { crate::syscall::RLUnCompWram(from.as_ptr(), to.ptr()) }
+    crate::syscall::RLUnCompWram(from, to)
 }
 
 /// [`volatile_write`] to a port: a register, or the cartridge's.
@@ -432,10 +420,10 @@ mod tests {
     #[test]
     fn bitfields_round_trip_across_bytes() {
         let mut bytes = [0u8; 4];
-        unsafe { bf_write(bytes.as_mut_ptr(), 5, 7, 0x7f) };
+        bf_write(&mut bytes, 5, 7, 0x7f);
         assert_eq!(bytes, [0xe0, 0x0f, 0, 0]);
-        assert_eq!(unsafe { bf_read(bytes.as_ptr(), 5, 7, false) }, 0x7f);
-        assert_eq!(unsafe { bf_read(bytes.as_ptr(), 5, 7, true) }, -1);
+        assert_eq!(bf_read(&bytes, 5, 7, false), 0x7f);
+        assert_eq!(bf_read(&bytes, 5, 7, true), -1);
     }
 
     #[test]

@@ -165,9 +165,7 @@ fn ObjAffineSet(
     a2: i32,
     a3: i32,
 ) {
-    unsafe {
-        crate::syscall::ObjAffineSet(a0.as_ptr() as _, a1.ptr(), a2, a3);
-    }
+    crate::syscall::ObjAffineSet(crate::global::Loan::to(a0).rom().cast(), a1, a2, a3)
 }
 
 pub fn LoadCryWaveformWindow(window: &crate::global::Global<CryScreenWindow>, windowId: u8) -> u8 {

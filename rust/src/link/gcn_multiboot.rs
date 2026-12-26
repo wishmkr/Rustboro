@@ -151,14 +151,8 @@ pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
                         ours.read_volatile()
                     },
                 );
-                theirs = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    theirs.add(1)
-                };
-                ours = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    ours.add(1)
-                };
+                theirs = theirs.wrapping_add(1);
+                ours = ours.wrapping_add(1);
                 if a != b {
                     matched = false;
                     break;
@@ -177,10 +171,7 @@ pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
                         ours.read_volatile()
                     },
                 );
-                theirs = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    theirs.add(1)
-                };
+                theirs = theirs.wrapping_add(1);
                 matched = (a ^ b) >> 8 == 0;
                 set32(mb, BASE_DEST_PTR, theirs as u32);
             }

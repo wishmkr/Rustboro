@@ -260,10 +260,7 @@ pub fn MPlayJumpTableCopy(dest: crate::global::Loan<'_, u32>) {
         )))
             .cast::<u32>();
         for i in 0..0x24 {
-            let addr = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                src.add(i)
-            };
+            let addr = src.wrapping_add(i);
             dest.add(i).write(checked(addr as usize, unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 addr.read()

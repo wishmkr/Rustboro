@@ -645,10 +645,7 @@ fn PrintPlayerNameAndIdOnWindow(windowId: u8) {
     PrintUnionRoomText(
         windowId,
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
         0,
         17,
         UR_COLOR_DEFAULT,
@@ -4814,14 +4811,8 @@ fn HandlePlayerListUpdate() -> u8 {
 }
 pub(crate) fn Task_SearchForChildOrParent(taskId: u8) {
     let mut rfu: RfuPlayerData = zeroed();
-    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     let mut isParent: u8 = 0;
     for i in 0..(RFU_CHILD_MAX as i32) {
         isParent = Rfu_GetCompatiblePlayerData(
@@ -4871,38 +4862,20 @@ fn CreateTask_SearchForChildOrParent(
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_SearchForChildOrParent), 0);
-    let mut data: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut data: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     *data = crate::global::Loan::to(parentList);
     *data.at(1) = crate::global::Loan::to(childList);
     task_set(taskId, 4, linkGroup as i16);
     taskId
 }
 pub(crate) fn Task_ListenForCompatiblePartners(taskId: u8) {
-    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     for i in 0..(RFU_CHILD_MAX as i32) {
         Rfu_GetCompatiblePlayerData(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(&raw mut (*(*list)).players[i].rfu.data)
-            },
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*(*list)).players[i].rfu.name.as_mut_ptr())
-            },
+            crate::global::Loan::to(crate::gl!(&((*list).r()).players[i].rfu.data)),
+            crate::global::Loan::to(crate::gl!(&((*list).r()).players[i].rfu.name[0])),
             i as u8,
         );
         if IsPartnerActivityAcceptable(
@@ -4955,24 +4928,12 @@ fn HasWonderCardOrNewsByLinkGroup(
     }
 }
 pub(crate) fn Task_ListenForWonderDistributor(taskId: u8) {
-    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut list: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     for i in 0..(RFU_CHILD_MAX as i32) {
         if Rfu_GetWonderDistributorPlayerData(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(&raw mut (*(*list)).players[i].rfu.data)
-            },
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*(*list)).players[i].rfu.name.as_mut_ptr())
-            },
+            crate::global::Loan::to(crate::gl!(&((*list).r()).players[i].rfu.data)),
+            crate::global::Loan::to(crate::gl!(&((*list).r()).players[i].rfu.name[0])),
             i as u8,
         ) != 0
         {
@@ -4995,14 +4956,8 @@ fn CreateTask_ListenForCompatiblePartners(
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_ListenForCompatiblePartners), 0);
-    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     *oldList = crate::global::Loan::to(list);
     task_set(taskId, 2, linkGroup as i16);
     taskId
@@ -5012,14 +4967,8 @@ fn CreateTask_ListenForWonderDistributor(
     linkGroup: u32,
 ) -> u8 {
     let taskId: u8 = CreateTask(Some(Task_ListenForWonderDistributor), 0);
-    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void
-                as *mut *mut RfuIncomingPlayerList)
-                .cast(),
-        )
-    };
+    let mut oldList: crate::global::Loan<'_, crate::global::Link<RfuIncomingPlayerList>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     *oldList = crate::global::Loan::to(list);
     task_set(taskId, 2, linkGroup as i16);
     taskId
@@ -5252,7 +5201,7 @@ fn JoinGroup_EnableScriptContexts() {
 fn PrintUnionRoomText(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     colorIdx: u8,
@@ -5662,7 +5611,7 @@ fn TradeBoardPrintItemInfo(
     windowId: u8,
     y: u8,
     data: &crate::global::Global<RfuGameData>,
-    playerName: crate::global::Link<u8>,
+    playerName: crate::global::Loan<'_, u8>,
     colorIdx: u8,
 ) {
     let mut levelStr: CArray<u8, 4> = zeroed();
@@ -5702,10 +5651,7 @@ fn TradeBoardPrintItemInfo(
         PrintUnionRoomText(
             windowId,
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(levelStr.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut levelStr),
             198,
             y,
             colorIdx,
@@ -5752,10 +5698,7 @@ pub(crate) fn TradeBoardListMenuItemPrintFunc(windowId: u8, itemId: u32, y: u8) 
                     windowId,
                     y,
                     crate::gl!(&(crate::gl!(leader.playerList).r()).players[i].rfu.data),
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(playerName.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut playerName),
                     UR_COLOR_TRADE_BOARD_OTHER,
                 );
                 break;

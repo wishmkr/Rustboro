@@ -45,7 +45,7 @@ use crate::librfu_intr::IntrSIO32;
 #[unsafe(no_mangle)]
 pub fn STWI_init_all(
     interruptStruct: crate::global::Link<u8>,
-    interrupt: *mut Option<crate::agb_main::IntrFunc>,
+    interrupt: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
     copyInterruptToRam: u8,
 ) {
     unsafe {
@@ -174,8 +174,11 @@ pub fn STWI_init_all(
     }
 }
 
-pub unsafe fn STWI_init_timer(interrupt: *mut Option<crate::agb_main::IntrFunc>, timerSelect: i32) {
-    *interrupt = Some(STWI_intr_timer);
+pub fn STWI_init_timer(
+    interrupt: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
+    timerSelect: i32,
+) {
+    interrupt.write(Some(STWI_intr_timer));
     crate::gl!((gSTWIStatus.r()).timerSelect = timerSelect as u8);
     {
         let imeTemp: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();

@@ -76,8 +76,8 @@ unsafe impl Sync for TextPrinterSubStruct {}
 /// `struct TextPrinterTemplate`
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct TextPrinterTemplate {
-    pub currentChar: crate::global::Rom<u8>,
+pub struct TextPrinterTemplate<'a> {
+    pub currentChar: crate::global::View<'a, u8>,
     pub windowId: u8,
     pub fontId: u8,
     pub x: u8,
@@ -91,9 +91,9 @@ pub struct TextPrinterTemplate {
 }
 
 // SAFETY: every field is `Zeroed`.
-unsafe impl crate::c::Zeroed for TextPrinterTemplate {}
+unsafe impl crate::c::Zeroed for TextPrinterTemplate<'_> {}
 
-impl TextPrinterTemplate {
+impl TextPrinterTemplate<'_> {
     #[inline(always)]
     pub fn unk(&self) -> u8 {
         ((self.bits_12 as u32 >> 0) & 0xf) as u8
@@ -129,15 +129,15 @@ impl TextPrinterTemplate {
 }
 
 // SAFETY: only bitfield accessors.
-unsafe impl crate::global::BitFields for TextPrinterTemplate {}
+unsafe impl crate::global::BitFields for TextPrinterTemplate<'_> {}
 
-unsafe impl Sync for TextPrinterTemplate {}
+unsafe impl Sync for TextPrinterTemplate<'_> {}
 
 /// `struct TextPrinter`
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TextPrinter {
-    pub printerTemplate: TextPrinterTemplate,
+    pub printerTemplate: TextPrinterTemplate<'static>,
     pub callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
     pub subStructFields: CArray<u8, 7>,
     pub active: u8,

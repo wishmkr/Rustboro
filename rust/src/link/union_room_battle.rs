@@ -19,7 +19,6 @@ use crate::link::ResetBlockReceivedFlags;
 use crate::link::SetCloseLinkCallback;
 use crate::link::SetLinkStandbyCallback;
 use crate::link::gReceivedRemoteLinkPlayers;
-use crate::malloc::AllocZeroed;
 use crate::menu::Menu_LoadStdPal;
 use crate::menu::ResetTempTileDataBuffers;
 use crate::overworld::CB2_ReturnToField;
@@ -101,9 +100,9 @@ fn AddTextPrinterParameterized4(
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: crate::global::Rom<u8>,
+    a6: crate::global::View<'_, u8>,
     a7: i8,
-    a8: crate::global::Rom<u8>,
+    a8: crate::global::View<'_, u8>,
 ) {
     {
         crate::menu::AddTextPrinterParameterized4(
@@ -190,7 +189,7 @@ fn cb2_set_up_parties_and_start_battle() {
 
 fn print_message(
     mut state: crate::global::Loan<'_, i16>,
-    string: crate::global::Rom<u8>,
+    string: crate::global::View<'_, u8>,
     speed: i8,
 ) -> bool {
     match { *state } {
@@ -253,14 +252,8 @@ fn vblank_cb() {
 #[inline]
 fn received(player: usize) -> u16 {
     let buffer =
-        &raw const (*crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockRecvBuffer;))
-            .cast::<u8>());
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            buffer.add(player * BLOCK_RECV_ROW).cast::<u16>().read()
-        }
-    }
+        crate::global::Loan::to(crate::gl!(&@at crate::link::gBlockRecvBuffer;)).cast::<u8>();
+    buffer.add(player * BLOCK_RECV_ROW).cast::<u16>().read()
 }
 
 #[unsafe(no_mangle)]
@@ -277,12 +270,9 @@ pub fn CB2_UnionRoomBattle() {
             {
                 SetGpuReg(0, 0)
             };
-            let battle = { AllocZeroed(2) }.cast::<i16>();
+            let battle = crate::global::Link::<u8>::heap(true, 2).cast::<i16>();
             {
-                crate::global::Loan::to(crate::gl!(&BATTLE)).write(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(battle)
-                })
+                crate::global::Loan::to(crate::gl!(&BATTLE)).write(battle)
             };
             {
                 ResetSpriteData()

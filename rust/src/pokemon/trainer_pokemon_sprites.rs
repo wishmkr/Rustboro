@@ -624,16 +624,14 @@ fn create_trainer_card_sprite(
     window_id: u8,
     is_trainer: bool,
 ) -> u16 {
-    let frame_pics = { Alloc(TRAINER_PIC_SIZE * MAX_TRAINER_PIC_FRAMES) };
+    let frame_pics =
+        crate::global::Link::<u8>::heap(false, TRAINER_PIC_SIZE * MAX_TRAINER_PIC_FRAMES);
     if frame_pics.is_null() || {
         decompress_pic(
             species,
             personality,
             is_front_pic,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(frame_pics)
-            },
+            frame_pics,
             is_trainer,
             false,
         )
@@ -643,10 +641,7 @@ fn create_trainer_card_sprite(
     {
         BlitBitmapRectToWindow(
             window_id,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(frame_pics)
-            },
+            frame_pics.rom(),
             0,
             0,
             TRAINER_PIC_WIDTH,
@@ -661,7 +656,7 @@ fn create_trainer_card_sprite(
         load_palette_by_slot(species, ot_id, personality, palette_slot, is_trainer)
     };
     {
-        Free(frame_pics)
+        Free(frame_pics.ptr())
     };
     0
 }

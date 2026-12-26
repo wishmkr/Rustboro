@@ -453,7 +453,7 @@ pub(crate) static sWordData: crate::global::Slot<EasyChatScreenWordData> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -3188,7 +3188,7 @@ fn PrintTitle() {
 fn PrintEasyChatText(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     speed: u8,
@@ -3199,7 +3199,7 @@ fn PrintEasyChatText(
 fn PrintEasyChatTextWithColors(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     left: u8,
     top: u8,
     speed: u8,

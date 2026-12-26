@@ -43,10 +43,10 @@ use core::ptr::null_mut;
 #[inline]
 fn STWI_init_all(
     a0: crate::global::Link<RfuIntrStruct>,
-    a1: *mut Option<crate::agb_main::IntrFunc>,
+    a1: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
     a2: u8,
 ) {
-    crate::librfu_stwi::STWI_init_all(a0.cast(), a1 as _, a2);
+    crate::librfu_stwi::STWI_init_all(a0.cast(), a1, a2);
 }
 // Data tables (translate with cdata.py): llsf_struct version_string str_checkMbootLL
 
@@ -153,10 +153,10 @@ fn Div(a0: i32, a1: i32) -> i32 {
     crate::syscall::div(a0, a1)
 }
 
-pub unsafe fn rfu_initializeAPI(
+pub fn rfu_initializeAPI(
     APIBuffer: crate::global::Link<u32>,
     buffByteSize: u16,
-    sioIntrTable_p: *mut Option<crate::agb_main::IntrFunc>,
+    sioIntrTable_p: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
     copyInterruptToRam: u8,
 ) -> u16 {
     let mut buffByteSizeMax: u16 = 0;
@@ -178,10 +178,9 @@ pub unsafe fn rfu_initializeAPI(
             return ERR_RFU_API_BUFF_SIZE;
         }
     }
-    gRfuLinkStatus.point_to(APIBuffer.ptr().cast() as *mut RfuLinkStatus);
-    gRfuStatic
-        .point_to((APIBuffer.ptr().cast() as *mut u8).at(180) as *mut c_void as *mut RfuStatic);
-    gRfuFixed.point_to((APIBuffer.ptr().cast() as *mut u8).at(220) as *mut c_void as *mut RfuFixed);
+    gRfuLinkStatus.follow(APIBuffer.cast());
+    gRfuStatic.follow(APIBuffer.cast::<u8>().at(180).cast());
+    gRfuFixed.follow(APIBuffer.cast::<u8>().at(220).cast());
     crate::gl!(gRfuSlotStatusNI[0] = APIBuffer.cast::<u8>().at(444).cast());
     crate::gl!(gRfuSlotStatusUNI[0] = APIBuffer.cast::<u8>().at(892).cast());
     let mut i: u16 = 1;
@@ -215,7 +214,12 @@ pub unsafe fn rfu_initializeAPI(
         let mut _src: crate::global::Loan<'_, u16> = unsafe {
             crate::global::Link::new(
                 (core::mem::transmute::<_, usize>(Some(
-                    rfu_STC_fastCopy as fn(*mut *mut u8, *mut *mut u8, i32),
+                    rfu_STC_fastCopy
+                        as fn(
+                            &mut crate::global::Loan<'_, u8>,
+                            &mut crate::global::Loan<'_, u8>,
+                            i32,
+                        ),
                 )) as u32
                     & 0xfffffffe) as usize as *mut u16,
             )
@@ -241,11 +245,16 @@ pub unsafe fn rfu_initializeAPI(
         }
     }
     crate::gl!(
-        (gRfuFixed.r()).fastCopyPtr =
-            core::mem::transmute::<_, Option<fn(*mut *mut u8, *mut *mut u8, i32)>>(
+        (gRfuFixed.r()).fastCopyPtr = unsafe {
+            /* SAFETY: the copy of `rfu_STC_fastCopy` made just above, in Thumb. */
+            core::mem::transmute::<
+                _,
+                Option<fn(&mut crate::global::Loan<'_, u8>, &mut crate::global::Loan<'_, u8>, i32)>,
+            >(
                 (crate::gl!(&raw(gRfuFixed.r()).fastCopyBuffer[0]) as *mut c_void as *mut u8).at(1)
                     as *mut c_void,
             )
+        }
     );
     0
 }
@@ -315,9 +324,9 @@ pub fn rfu_UNI_PARENT_getDRAC_ACK(mut ackFlag: crate::global::Loan<'_, u8>) -> u
         0
     }
 }
-pub unsafe fn rfu_setTimerInterrupt(
+pub fn rfu_setTimerInterrupt(
     timerNo: u8,
-    timerIntrTable_p: *mut Option<crate::agb_main::IntrFunc>,
+    timerIntrTable_p: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
 ) {
     STWI_init_timer(timerIntrTable_p, timerNo as i32);
 }
@@ -1495,40 +1504,24 @@ pub fn rfu_REQ_CHILD_endConnectRecovery() {
 /// call anything: the volatile reads keep the loop from becoming a memcpy
 /// call. rustcheck.sh checks its size and that it makes no calls.
 #[unsafe(no_mangle)]
-fn rfu_STC_fastCopy(src_p: *mut *mut u8, dst_p: *mut *mut u8, size: i32) {
-    {
-        let mut src = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            src_p.read()
-        };
-        let mut dst = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dst_p.read()
-        };
-        let mut i = size - 1;
+fn rfu_STC_fastCopy(
+    src_p: &mut crate::global::Loan<'_, u8>,
+    dst_p: &mut crate::global::Loan<'_, u8>,
+    size: i32,
+) {
+    let (mut src, mut dst) = (src_p.ptr(), dst_p.ptr());
+    let mut i = size - 1;
+    // SAFETY: the promise of `Link::new`. Raw pointers, as a `Loan`'s own
+    // methods look at a table this copied code can't reach.
+    unsafe {
         while i != -1 {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                dst.write_volatile(src.read_volatile())
-            };
-            dst = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                dst.add(1)
-            };
-            src = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                src.add(1)
-            };
+            dst.write_volatile(src.read_volatile());
+            dst = dst.add(1);
+            src = src.add(1);
             i -= 1;
         }
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            src_p.write(src)
-        };
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            dst_p.write(dst)
-        };
+        *src_p = crate::global::Loan::new(src);
+        *dst_p = crate::global::Loan::new(dst);
     }
 }
 
@@ -1629,24 +1622,18 @@ pub fn rfu_clearSlot(connTypeFlag: u8, slotStatusIndex: u8) -> u16 {
             if send_recv == 0 {
                 if connTypeFlag as i32 & TYPE_NI_SEND as i32 != 0 {
                     NI_comm = {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (&raw mut (*crate::gl!(gRfuSlotStatusNI[slotStatusIndex])).send),
-                            )
-                        }
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(gRfuSlotStatusNI[slotStatusIndex]).r()).send
+                        ))
                     };
                     crate::gl!((gRfuLinkStatus.r()).sendSlotNIFlag &= !(*NI_comm).bmSlotOrg);
                 }
             } else {
                 if connTypeFlag as i32 & TYPE_NI_RECV as i32 != 0 {
                     NI_comm = {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (&raw mut (*crate::gl!(gRfuSlotStatusNI[slotStatusIndex])).recv),
-                            )
-                        }
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(gRfuSlotStatusNI[slotStatusIndex]).r()).recv
+                        ))
                     };
                     crate::gl!(
                         (gRfuLinkStatus.r()).recvSlotNIFlag &=
@@ -1716,14 +1703,10 @@ pub fn rfu_clearSlot(connTypeFlag: u8, slotStatusIndex: u8) -> u16 {
                 CpuSet(
                     crate::global::Loan::of(&mut tmp).cast(),
                     {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (&raw mut (*crate::gl!(gRfuSlotStatusUNI[slotStatusIndex])).recv
-                                    as *mut c_void)
-                                    .cast(),
-                            )
-                        }
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(gRfuSlotStatusUNI[slotStatusIndex]).r()).recv
+                        ))
+                        .cast()
                     },
                     0x1000004,
                 );
@@ -2182,14 +2165,11 @@ fn rfu_constructSendLLFrame() {
                 & SLOT_BUSY_FLAG
                 != 0
             {
-                currSize = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    rfu_STC_NI_constructLLSF(
-                        i,
-                        (&raw mut llf_p).cast(),
-                        crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).send),
-                    )
-                } as u32;
+                currSize = rfu_STC_NI_constructLLSF(
+                    i,
+                    &mut llf_p,
+                    crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).send),
+                ) as u32;
             }
             if {
                 /* SAFETY: a pointer the game made itself, as in C. */
@@ -2198,24 +2178,18 @@ fn rfu_constructSendLLFrame() {
                 & SLOT_BUSY_FLAG
                 != 0
             {
-                currSize += unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    rfu_STC_NI_constructLLSF(
-                        i,
-                        (&raw mut llf_p).cast(),
-                        crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).recv),
-                    )
-                } as u32;
+                currSize += rfu_STC_NI_constructLLSF(
+                    i,
+                    &mut llf_p,
+                    crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).recv),
+                ) as u32;
             }
             if {
                 /* SAFETY: a pointer the game made itself, as in C. */
                 (*crate::gl!(gRfuSlotStatusUNI[i])).send.state
             } == SLOT_STATE_SEND_UNI
             {
-                currSize += unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    rfu_STC_UNI_constructLLSF(i, (&raw mut llf_p).cast())
-                } as u32;
+                currSize += rfu_STC_UNI_constructLLSF(i, &mut llf_p) as u32;
             }
             if currSize != 0 {
                 if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_PARENT {
@@ -2245,9 +2219,9 @@ fn rfu_constructSendLLFrame() {
         crate::gl!((gRfuStatic.r()).totalPacketSize = pakcketSize);
     }
 }
-unsafe fn rfu_STC_NI_constructLLSF(
+fn rfu_STC_NI_constructLLSF(
     bm_slot_id: u8,
-    dest_pp: *mut *mut u8,
+    dest_pp: &mut crate::global::Loan<'_, u8>,
     NI_comm: &crate::global::Global<NIComm>,
 ) -> u16 {
     let mut size: u16 = 0;
@@ -2321,7 +2295,7 @@ unsafe fn rfu_STC_NI_constructLLSF(
         let mut src: crate::global::Loan<'_, u8> =
             crate::gl!(NI_comm.now_p[crate::gl!(NI_comm.phase)]).cast();
         crate::gl!((gRfuFixed.r()).fastCopyPtr).unwrap_or_else(|| crate::c::missing())(
-            (&raw mut src).cast(),
+            &mut src,
             dest_pp,
             size as i32,
         );
@@ -2342,7 +2316,7 @@ unsafe fn rfu_STC_NI_constructLLSF(
     }
     size + crate::gl!(llsf.frameSize) as u16
 }
-unsafe fn rfu_STC_UNI_constructLLSF(bm_slot_id: u8, dest_p: *mut *mut u8) -> u16 {
+fn rfu_STC_UNI_constructLLSF(bm_slot_id: u8, dest_p: &mut crate::global::Loan<'_, u8>) -> u16 {
     let UNI_send: &crate::global::Global<UNISend> =
         crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusUNI[bm_slot_id])).send);
     if crate::gl!(UNI_send.dataReadyFlag) == 0 || crate::gl!(UNI_send.bmSlot) == 0 {
@@ -2373,7 +2347,7 @@ unsafe fn rfu_STC_UNI_constructLLSF(bm_slot_id: u8, dest_p: *mut *mut u8) -> u16
     }
     let mut src_p: crate::global::Loan<'_, u8> = crate::gl!(UNI_send.src).cast();
     crate::gl!((gRfuFixed.r()).fastCopyPtr).unwrap_or_else(|| crate::c::missing())(
-        (&raw mut src_p).cast(),
+        &mut src_p,
         dest_p,
         crate::gl!(UNI_send.payloadSize) as i32,
     );
@@ -2654,8 +2628,8 @@ fn rfu_STC_UNI_receive(
                     .cast()
             };
             crate::gl!((gRfuFixed.r()).fastCopyPtr).unwrap_or_else(|| crate::c::missing())(
-                (&raw mut src).cast(),
-                (&raw mut dest).cast(),
+                &mut src,
+                &mut dest,
                 size as i32,
             );
             crate::gl!(UNI_recv.newDataFlag = 1);
@@ -2798,11 +2772,13 @@ fn rfu_STC_NI_receive_Receiver(
         && crate::gl!(llsf_NI.n) as i32
             == (crate::gl!(recvSlot.n[crate::gl!(llsf_NI.phase)]) as i32 + 1) & 3
     {
+        let mut now = crate::gl!(recvSlot.now_p[crate::gl!(llsf_NI.phase)]);
         crate::gl!((gRfuFixed.r()).fastCopyPtr).unwrap_or_else(|| crate::c::missing())(
-            (&raw mut data_p).cast(),
-            crate::gl!(&raw recvSlot.now_p[crate::gl!(llsf_NI.phase)]).cast(),
+            &mut data_p,
+            &mut now,
             crate::gl!(llsf_NI.frame) as i32,
         );
+        crate::gl!(recvSlot.now_p[crate::gl!(llsf_NI.phase)] = now);
         if crate::gl!(recvSlot.state) == SLOT_STATE_RECEIVING {
             crate::gl!(
                 recvSlot.now_p[crate::gl!(llsf_NI.phase)] =

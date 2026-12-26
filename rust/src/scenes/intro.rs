@@ -325,9 +325,11 @@ fn BgAffineSet(
     a1: &crate::global::Global<BgAffineDstData>,
     a2: i32,
 ) {
-    unsafe {
-        crate::syscall::BgAffineSet(a0.as_ptr() as _, a1.as_ptr() as _, a2);
-    }
+    crate::syscall::BgAffineSet(
+        crate::global::Loan::to(a0).rom().cast(),
+        crate::global::Loan::to(a1).cast(),
+        a2,
+    )
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]

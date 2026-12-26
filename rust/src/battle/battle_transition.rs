@@ -3684,15 +3684,11 @@ pub(crate) fn GridSquares_Main(task: &crate::global::Global<Task>) -> u8 {
         crate::gl!(task.data[tShrinkStage] += 1);
         CpuSet(
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((&raw const sShrinkingBoxTileset
-                            [crate::gl!(task.data[tShrinkStage]) as i32 * 8])
-                            .cast_mut() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Rom::of(
+                    &sShrinkingBoxTileset[crate::gl!(task.data[tShrinkStage]) as i32 * 8],
+                )
+                .link()
+                .cast()
             },
             tileset.cast(),
             16,

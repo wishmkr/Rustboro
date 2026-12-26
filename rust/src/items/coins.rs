@@ -14,7 +14,6 @@ use crate::ffi::{
 };
 use crate::menu::ClearStdWindowAndFrame;
 use crate::save_blocks::{save_block1, save_block2};
-use crate::types::{SaveBlock1, SaveBlock2};
 use core::ffi::c_int;
 
 /// The most coins the player can hold.
@@ -27,11 +26,6 @@ pub struct Coins<'a> {
 }
 
 impl<'a> Coins<'a> {
-    /// The coins of this save.
-    pub fn new(save1: &'a mut SaveBlock1, save2: &SaveBlock2) -> Self {
-        Self::from_parts(&mut save1.coins, save2.encryptionKey)
-    }
-
     /// Coins stored in `stored`, encrypted with `key` (only its low 16 bits
     /// matter, as in C).
     pub fn from_parts(stored: &'a mut u16, key: u32) -> Self {
@@ -83,59 +77,36 @@ fn GetStringRightAlignXOffset(a0: c_int, a1: crate::global::View<'_, u8>, a2: c_
     crate::international_string_util::GetStringRightAlignXOffset(a0, a1 as _, a2)
 }
 
-/// The save's coins.
-///
-/// # Safety
-/// The save blocks must be set up (they are, from boot on), and nothing else
-/// may be using them while the result lives.
-unsafe fn save_coins() -> Coins<'static> {
-    unsafe { Coins::new(&mut *save_block1().ptr(), &*save_block2().ptr()) }
+/// Works on the save's coins.
+fn with_coins<R>(f: impl FnOnce(&mut Coins) -> R) -> R {
+    let (save1, save2) = (save_block1().r(), save_block2().r());
+    let mut stored = crate::gl!(save1.coins);
+    let result = f(&mut Coins::from_parts(
+        &mut stored,
+        crate::gl!(save2.encryptionKey),
+    ));
+    crate::gl!(save1.coins = stored);
+    result
 }
 
 #[unsafe(no_mangle)]
 pub fn GetCoins() -> u16 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            save_coins()
-        }
-    }
-    .get()
+    with_coins(|coins| coins.get())
 }
 
 #[unsafe(no_mangle)]
 pub fn SetCoins(amount: u16) {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            save_coins()
-        }
-    }
-    .set(amount);
+    with_coins(|coins| coins.set(amount));
 }
 
 #[unsafe(no_mangle)]
 pub fn AddCoins(amount: u16) -> u8 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            save_coins()
-        }
-    }
-    .add(amount)
-    .into()
+    with_coins(|coins| coins.add(amount)).into()
 }
 
 #[unsafe(no_mangle)]
 pub fn RemoveCoins(amount: u16) -> u8 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            save_coins()
-        }
-    }
-    .remove(amount)
-    .into()
+    with_coins(|coins| coins.remove(amount)).into()
 }
 
 // ------------------------------------------------------------ coins window
@@ -160,27 +131,19 @@ pub fn PrintCoinsString(amount: u32) {
             crate::global::Loan::to(crate::gl!(&gStringVar4)).cast(),
             crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Coins)),
         );
-        let text = (crate::gl!(&raw gStringVar4)).cast::<u8>();
-        let x = GetStringRightAlignXOffset(
-            c_int::from(FONT_NORMAL),
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(text)
-            },
-            0x40,
+        let text = crate::global::Loan::to(crate::gl!(&gStringVar4))
+            .cast::<u8>()
+            .rom();
+        let x = GetStringRightAlignXOffset(c_int::from(FONT_NORMAL), text, 0x40);
+        AddTextPrinterParameterized(
+            COINS_WINDOW_ID.get(),
+            FONT_NORMAL,
+            text,
+            x as u8,
+            1,
+            0,
+            None,
         );
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            AddTextPrinterParameterized(
-                COINS_WINDOW_ID.get(),
-                FONT_NORMAL,
-                text,
-                x as u8,
-                1,
-                0,
-                None,
-            )
-        };
     }
 }
 

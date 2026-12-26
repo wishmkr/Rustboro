@@ -10,7 +10,7 @@ use crate::event_object_movement::GetObjectEventIdByLocalIdAndMap;
 use crate::ffi::OBJECT_EVENT_SIZE;
 use crate::fieldmap::MapGridGetMetatileIdAt;
 use crate::load_save::gSaveBlock1Ptr;
-use crate::malloc::{AllocZeroed, Free};
+use crate::malloc::Free;
 use crate::script_movement::{
     ScriptMovement_StartObjectMovementScript, ScriptMovement_UnfreezeObjectEvents,
 };
@@ -112,10 +112,8 @@ fn metatile_under(t: crate::global::Loan<'_, u8>) -> i32 {
 pub fn InitRotatingTilePuzzle(is_trick_house: u8) {
     if puzzle().is_null() {
         {
-            crate::global::Loan::to(crate::gl!(&PUZZLE)).write(unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(AllocZeroed(PUZZLE_SIZE))
-            })
+            crate::global::Loan::to(crate::gl!(&PUZZLE))
+                .write(crate::global::Link::heap(true, PUZZLE_SIZE))
         };
     }
     puzzle().add(PUZZLE_IS_TRICK_HOUSE).write(is_trick_house);

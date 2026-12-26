@@ -18,7 +18,10 @@
 
 **Less `unsafe`**
 
-- 59 functions are `unsafe` (18,040 before), with 1,541 `unsafe` blocks.
+- 5 functions are `unsafe` (18,040 before) and 975 `unsafe` blocks are left. The five are the pointer
+  primitives that the safe types are built on.
+- BIOS calls, the wireless library's helpers and most of the sound mixer's memory accesses are safe code now.
+  The mixer's output in RAM was compared frame by frame with the previous version and is identical.
 
 **Safer globals**
 

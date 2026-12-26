@@ -31,7 +31,7 @@ pub(crate) static MultiBoot_required_data: crate::global::Global<Aligned<CArray<
 /// `MultiBoot` with this module's view of its types.
 #[inline]
 fn MultiBoot(a0: &crate::global::Global<MultiBootParam>) -> i32 {
-    unsafe { crate::syscall::MultiBoot(a0.as_ptr() as _) }
+    crate::syscall::MultiBoot(crate::global::Loan::to(a0).cast())
 }
 
 pub fn MultiBootInit(mp: &crate::global::Global<MultiBootParam>) {
@@ -105,7 +105,7 @@ pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
                 (0x0400_0120 as *const u16).add(i as usize).read_volatile()
             })
         };
-        let required = (crate::gl!(&raw MultiBoot_required_data)).cast::<u16>();
+        let required = crate::global::Loan::to(crate::gl!(&MultiBoot_required_data)).cast::<u16>();
         let masterp = || b(MASTERP).cast::<crate::global::Rom<u8>>().read();
 
         if MultiBootCheckComplete(mp.seen()) != 0 {
@@ -195,10 +195,7 @@ pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
                     while i != 0 {
                         if i32::from(get(PROBE_TARGET_BIT)) & (1 << i) != 0 {
                             let j = siomulti(i);
-                            if j != i32::from(unsafe {
-                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                required.add((i - 1) as usize).read()
-                            }) {
+                            if j != i32::from(required.add((i - 1) as usize).read()) {
                                 set(PROBE_TARGET_BIT, get(PROBE_TARGET_BIT) ^ (1 << i) as u8);
                             }
                         }
@@ -219,10 +216,7 @@ pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
                                 MultiBootInit(mp.seen());
                                 return MULTIBOOT_ERROR_NO_DLREADY;
                             }
-                            if j == i32::from(unsafe {
-                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                required.add((i - 1) as usize).read()
-                            }) {
+                            if j == i32::from(required.add((i - 1) as usize).read()) {
                                 k = 0;
                             }
                         }
@@ -305,8 +299,7 @@ pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
                     while i != 0 {
                         let mut j = siomulti(i);
                         if (j >> 8) == MULTIBOOT_CLIENT_INFO {
-                            unsafe {
-                                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                            {
                                 required.add((i - 1) as usize).write(j as u16)
                             };
                             j &= 0xFF;
@@ -527,7 +520,7 @@ fn MultiBootHandShake(mp: crate::global::Loan<'_, u8>) -> i32 {
 /// hand-counted Thumb loop.
 #[cfg(target_arch = "arm")]
 #[unsafe(naked)]
-unsafe extern "C" fn MultiBootWaitCycles(cycles: u32) {
+extern "C" fn MultiBootWaitCycles(cycles: u32) {
     core::arch::naked_asm!(
         "mov  r2, pc",
         "lsrs r2, r2, #24",
@@ -547,7 +540,7 @@ unsafe extern "C" fn MultiBootWaitCycles(cycles: u32) {
 
 /// Host builds (unit tests) have no GBA timing to wait for.
 #[cfg(not(target_arch = "arm"))]
-unsafe extern "C" fn MultiBootWaitCycles(_cycles: u32) {}
+extern "C" fn MultiBootWaitCycles(_cycles: u32) {}
 
 fn MultiBootWaitSendDone() {
     for i in 0..31069i32 {
@@ -556,8 +549,5 @@ fn MultiBootWaitSendDone() {
             break;
         }
     }
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        MultiBootWaitCycles(600)
-    };
+    MultiBootWaitCycles(600);
 }

@@ -68,12 +68,7 @@ pub fn GetLandmarkName(map_section: u8, id: u8, mut count: u8) -> crate::global:
             }
             count -= 1;
         }
-        landmarks = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                landmarks.add(1)
-            }
-        };
+        landmarks = landmarks.wrapping_add(1);
         if {
             unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */

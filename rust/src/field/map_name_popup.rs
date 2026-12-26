@@ -217,12 +217,7 @@ pub fn HideMapNamePopUpWindow() {
 
 fn show_map_name_popup_window() {
     let mut header = [0u8; 24];
-    let without_prefix = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            header.as_mut_ptr().add(3)
-        }
-    };
+    let without_prefix = { header.as_mut_ptr().wrapping_add(3) };
 
     if { CurrentBattlePyramidLocation() } != PYRAMID_LOCATION_NONE {
         let layout = { map_header(MH_MAP_LAYOUT_ID).cast::<u16>().get() };
@@ -292,10 +287,7 @@ fn show_map_name_popup_window() {
         AddTextPrinterParameterized(
             window_id,
             FONT_NARROW,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(header.as_ptr())
-            },
+            crate::global::Loan::items(&mut header).rom(),
             x as u8,
             3,
             TEXT_SKIP_DRAW,

@@ -321,7 +321,7 @@ fn FreeCreditsBgsAndWindows() {
         Free(ptr.cast());
     }
 }
-fn PrintCreditsText(string: crate::global::Link<u8>, y: u8, isTitle: u8) {
+fn PrintCreditsText(string: crate::global::Loan<'_, u8>, y: u8, isTitle: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = 0x0;
     if isTitle == TRUE {

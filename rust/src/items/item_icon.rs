@@ -5,7 +5,7 @@
 use crate::data::item_icon::{gItemIconSpriteTemplate, gItemIconTable};
 use crate::decompress::{LZDecompressWram, LoadCompressedSpritePalette};
 use crate::ffi::{CompressedSpritePalette, CpuSet};
-use crate::malloc::{Alloc, AllocZeroed, Free};
+use crate::malloc::{Alloc, Free};
 use crate::sprite::{CreateSprite, LoadSpriteSheet, MAX_SPRITES};
 use crate::types::{SpriteSheet, SpriteTemplate};
 
@@ -40,14 +40,7 @@ pub static gItemIcon4x4Buffer: crate::global::Global<crate::global::Link<u8>> =
 /// C's CpuCopy16.
 fn cpu_copy16(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                src.as_ptr().cast(),
-                dest.ptr().cast(),
-                (size / 2) & 0x1f_ffff,
-            )
-        }
+        CpuSet(src.cast(), dest.cast(), (size / 2) & 0x1f_ffff)
     };
 }
 
@@ -56,15 +49,15 @@ pub fn alloc_item_icon_temporary_buffers() -> bool {
     // SAFETY: plain heap calls; the buffers are only ours between this and
     // free_item_icon_temporary_buffers.
     unsafe {
-        let pic = Alloc(ICON_PIC_SIZE);
-        *(crate::gl!(&raw gItemIconDecompressionBuffer)) = crate::global::Link::new(pic);
+        let pic = crate::global::Link::<u8>::heap(false, ICON_PIC_SIZE);
+        *(crate::gl!(&raw gItemIconDecompressionBuffer)) = pic;
         if pic.is_null() {
             return false;
         }
-        let sheet = AllocZeroed(ICON_SHEET_SIZE.into());
-        *(crate::gl!(&raw gItemIcon4x4Buffer)) = crate::global::Link::new(sheet);
+        let sheet = crate::global::Link::<u8>::heap(true, ICON_SHEET_SIZE.into());
+        *(crate::gl!(&raw gItemIcon4x4Buffer)) = sheet;
         if sheet.is_null() {
-            Free(pic);
+            Free(pic.ptr());
             return false;
         }
     }
@@ -143,10 +136,7 @@ pub fn add_custom_item_icon_sprite(
         };
         LoadSpriteSheet({
             /* SAFETY: a local, which `LoadSpriteSheet` doesn't keep. */
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((&raw const sprite_sheet).cast())
-            }
+            crate::global::View::lent(&sprite_sheet)
         });
 
         let palette = CompressedSpritePalette {

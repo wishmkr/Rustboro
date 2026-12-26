@@ -2,7 +2,7 @@
 
 use crate::bg::{ChangeBgX, ChangeBgY, SetBgAttribute, ShowBg};
 use crate::ffi::CpuSet;
-use crate::malloc::{Alloc, Free};
+use crate::malloc::Free;
 use crate::menu::FreeTempTileDataBuffersIfPossible;
 
 const BG_ATTR_PALETTEMODE: u8 = 4;
@@ -72,12 +72,9 @@ fn template_fields(bits: u32) -> (u8, u8, u8) {
 pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
     let (bg, offset, mode) = template_fields(template.get());
     // The C code allocates sizeof(u8 *) for what it uses as a u8.
-    let bg_num = { Alloc(4) };
+    let bg_num = crate::global::Link::<u8>::heap(false, 4);
     {
-        crate::global::Loan::to(crate::gl!(&BG_NUM)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(bg_num)
-        })
+        crate::global::Loan::to(crate::gl!(&BG_NUM)).write(bg_num)
     };
 
     let (metric, gfx, tilemap, size, affine) = if mode == 0 {
@@ -152,20 +149,14 @@ pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
             .add(MAP_PALETTE_INDEX)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                sPokedexAreaMap_Pal.as_ptr().cast(),
-                dest.ptr().cast(),
-                CPU_SET_32BIT | words,
-            )
-        }
+        CpuSet(
+            crate::global::View::lent(&sPokedexAreaMap_Pal).cast(),
+            dest.cast(),
+            CPU_SET_32BIT | words,
+        )
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            bg_num.write(bg)
-        }
+        bg_num.write(bg)
     };
 }
 

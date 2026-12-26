@@ -180,7 +180,7 @@ pub(crate) static sInitialLoadId: crate::global::Global<u8> = crate::global::Glo
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -896,20 +896,14 @@ fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u8) -> u
                 AddTextPrinterParameterized(
                     crate::gl!(menu.listIndexWindowId),
                     FONT_NORMAL,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     4,
                     1,
                     0,
                     None,
                 );
                 ConvertIntToDecimalStringN(
-                    unsafe {
-                        /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-                        crate::global::Link::new(&raw mut text[5])
-                    },
+                    crate::global::Loan::items(&mut text).at(5),
                     GetConditionMonDataBuffer() as i32,
                     STR_CONV_MODE_RIGHT_ALIGN,
                     4,
@@ -917,10 +911,7 @@ fn UpdateConditionGraphMenuWindows(mode: u8, bufferIndex: u16, winMode: u8) -> u
                 AddTextPrinterParameterized(
                     crate::gl!(menu.listIndexWindowId),
                     FONT_NORMAL,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     28,
                     1,
                     0,
@@ -1040,10 +1031,7 @@ fn CreateMonMarkingsOrPokeballIndicators() {
         i = 0;
         while (i as i32) < GetMonListCount() as i32 - 1 {
             spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const sprTemplate)
-                },
+                crate::global::Loan::of(&mut sprTemplate).rom(),
                 226,
                 i as i16 * 20 + 8,
                 0,
@@ -1061,10 +1049,7 @@ fn CreateMonMarkingsOrPokeballIndicators() {
         sprTemplate.callback = Some(SpriteCallbackDummy);
         while i < PARTY_SIZE as u16 {
             spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const sprTemplate)
-                },
+                crate::global::Loan::of(&mut sprTemplate).rom(),
                 230,
                 i as i16 * 20 + 8,
                 0,
@@ -1080,10 +1065,7 @@ fn CreateMonMarkingsOrPokeballIndicators() {
         sprTemplate.tileTag = TAG_CONDITION_CANCEL;
         sprTemplate.callback = Some(HighlightCurrentPartyIndexPokeball);
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const sprTemplate)
-            },
+            crate::global::Loan::of(&mut sprTemplate).rom(),
             222,
             i as i16 * 20 + 8,
             0,
@@ -1185,15 +1167,7 @@ fn CreateConditionMonPic(id: u8) {
             menu.monPalIndex = LoadSpritePalette(crate::global::Loan::of(&mut sprPal)) as u16
         );
         crate::gl!(menu.monGfxTileStart = LoadSpriteSheet(crate::global::Loan::of(&mut sprSheet)));
-        spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const sprTemplate)
-            },
-            38,
-            104,
-            0,
-        );
+        spriteId = CreateSprite(crate::global::Loan::of(&mut sprTemplate).rom(), 38, 104, 0);
         crate::gl!(menu.monPicSpriteId = spriteId);
         if spriteId == MAX_SPRITES {
             FreeSpriteTilesByTag(TAG_CONDITION_MON);

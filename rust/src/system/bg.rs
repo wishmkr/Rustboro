@@ -173,10 +173,7 @@ fn BgAffineSet(
     a2: i32,
 ) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::syscall::BgAffineSet(a0.as_ptr() as _, a1.ptr(), a2)
-        };
+        crate::syscall::BgAffineSet(a0.cast(), a1, a2);
     }
 }
 /// `LZ77UnCompWram` with this module's view of its types.
@@ -958,11 +955,11 @@ fn put_affine_entry(tilemap: crate::global::Loan<'_, u8>, index: usize, entry: u
 }
 
 #[inline]
-fn usable_tilemap(bg: u8) -> Option<*mut u8> {
+fn usable_tilemap(bg: u8) -> Option<crate::global::Link<u8>> {
     if { IsInvalidBg32(bg) } != 0 || { IsTileMapOutsideWram(bg) } != 0 {
         None
     } else {
-        Some((gl!((config2(bg as usize)).tilemap)).ptr())
+        Some(gl!((config2(bg as usize)).tilemap).cast())
     }
 }
 
@@ -976,31 +973,16 @@ pub fn CopyToBgTilemapBuffer(
     let Some(tilemap) = ({ usable_tilemap(bg) }) else {
         return;
     };
-    let dest = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            tilemap.add(dest_offset as usize * 2)
-        }
-    };
+    let dest = { tilemap.add(dest_offset as usize * 2) };
 
     if mode != 0 {
         // CpuCopy16
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                CpuSet(
-                    src.as_ptr().cast(),
-                    dest.cast(),
-                    u32::from(mode) / 2 & 0x1f_ffff,
-                )
-            }
+            CpuSet(src.cast(), dest.cast(), u32::from(mode) / 2 & 0x1f_ffff)
         };
     } else {
         {
-            LZ77UnCompWram(src.cast(), unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(dest.cast())
-            })
+            LZ77UnCompWram(src.cast(), dest.cast())
         };
     }
 }
@@ -1023,7 +1005,9 @@ pub fn CopyBgTilemapBufferToVram(bg: u8) {
         _ => 0,
     };
     // SAFETY: as in `map_entry`: it holds the whole map.
-    unsafe { LoadBgVram(bg, crate::global::Rom::new(tilemap.cast()), size, 0, 2) };
+    {
+        LoadBgVram(bg, tilemap.rom(), size, 0, 2)
+    };
 }
 
 #[unsafe(no_mangle)]
@@ -1047,8 +1031,7 @@ pub fn CopyToBgTilemapBufferRect(
                 let mut x = u16::from(dest_x);
                 while x < u16::from(dest_x) + u16::from(width) {
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        {
                             tilemap
                                 .cast::<u16>()
                                 .add((y as usize * 0x20) + x as usize)
@@ -1069,8 +1052,7 @@ pub fn CopyToBgTilemapBufferRect(
                 let mut x = u16::from(dest_x);
                 while x < u16::from(dest_x) + u16::from(width) {
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                        {
                             tilemap
                                 .add((y as usize * stride) + x as usize)
                                 .write(source.read())
@@ -1163,10 +1145,7 @@ pub fn CopyRectToBgTilemapBufferRect(
                     {
                         CopyTileMapEntry(
                             source.cast(),
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(tilemap.add(index as usize * 2).cast())
-                            },
+                            tilemap.add(index as usize * 2).cast(),
                             i32::from(palette1),
                             i32::from(tile_offset),
                             i32::from(palette2),
@@ -1191,10 +1170,7 @@ pub fn CopyRectToBgTilemapBufferRect(
                 while j < u16::from(dest_x) + u16::from(rect_width) {
                     let value = { source.read() }.wrapping_add(tile_offset as u8);
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            tilemap.add(stride * i as usize + j as usize).write(value)
-                        }
+                        tilemap.add(stride * i as usize + j as usize).write(value)
                     };
                     source = source.add(1);
                     j += 1;
@@ -1226,11 +1202,7 @@ pub fn FillBgTilemapBufferRect_Palette0(
             while y16 < u16::from(y) + u16::from(height) {
                 let mut x16 = u16::from(x);
                 while x16 < u16::from(x) + u16::from(width) {
-                    put_entry(
-                        unsafe { crate::global::Link::new(tilemap) },
-                        (y16 as usize * 0x20) + x16 as usize,
-                        tile_num,
-                    );
+                    put_entry(tilemap, (y16 as usize * 0x20) + x16 as usize, tile_num);
                     x16 += 1;
                 }
                 y16 += 1;
@@ -1243,7 +1215,7 @@ pub fn FillBgTilemapBufferRect_Palette0(
                 let mut x16 = u16::from(x);
                 while x16 < u16::from(x) + u16::from(width) {
                     put_affine_entry(
-                        unsafe { crate::global::Link::new(tilemap) },
+                        tilemap,
                         y16 as usize * stride + x16 as usize,
                         tile_num as u8,
                     );
@@ -1313,29 +1285,12 @@ pub fn WriteSequenceToBgTilemapBuffer(
                     } as u16;
                     let entry = combine_entry(
                         tile_num,
-                        map_entry(
-                            {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(tilemap)
-                                }
-                            },
-                            index as usize,
-                        ),
+                        map_entry(tilemap, index as usize),
                         i32::from(palette_slot),
                         0,
                         0,
                     );
-                    put_entry(
-                        {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(tilemap)
-                            }
-                        },
-                        index as usize,
-                        entry,
-                    );
+                    put_entry(tilemap, index as usize, entry);
                     tile_num = advance(tile_num);
                     x16 += 1;
                 }
@@ -1349,12 +1304,7 @@ pub fn WriteSequenceToBgTilemapBuffer(
                 let mut x16 = u16::from(x);
                 while x16 < u16::from(x) + u16::from(width) {
                     put_affine_entry(
-                        {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(tilemap)
-                            }
-                        },
+                        tilemap,
                         y16 as usize * stride + x16 as usize,
                         tile_num as u8,
                     );

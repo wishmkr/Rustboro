@@ -351,10 +351,9 @@ pub fn BufferTrendyPhraseString() {
     {
         ConvertEasyChatWordsToString(
             crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((&raw const (*trend).words).cast())
-            },
+            crate::global::Loan::to(crate::gl!(&(trend.r()).words))
+                .rom()
+                .cast(),
             2,
             1,
         )

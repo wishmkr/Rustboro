@@ -10,7 +10,7 @@ use crate::ffi::{
 };
 use crate::gpu_regs::{SetGpuReg, SetGpuRegBits};
 use crate::international_string_util::GetStringCenterAlignXOffset;
-use crate::malloc::{Alloc, Free};
+use crate::malloc::Free;
 use crate::menu::ClearScheduledBgCopiesToVram;
 use crate::menu::DoScheduledBgTilemapCopiesToVram;
 use crate::menu::ScheduleBgCopyTilemapToVram;
@@ -121,21 +121,15 @@ pub fn FieldInitRegionMap(callback: MainCallback) {
     {
         SetVBlankCallback(None)
     };
-    let h = { Alloc(H_SIZE) };
+    let h = crate::global::Link::<u8>::heap(false, H_SIZE);
     {
-        crate::global::Loan::to(crate::gl!(&HANDLER)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(h)
-        })
+        crate::global::Loan::to(crate::gl!(&HANDLER)).write(h)
     };
     {
         state().write(0)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            h.add(H_CALLBACK).cast::<MainCallback>().write(callback)
-        }
+        h.add(H_CALLBACK).cast::<MainCallback>().write(callback)
     };
     {
         SetMainCallback2(init_region_map_registers)
@@ -237,30 +231,11 @@ fn field_update_region_map() {
             {
                 DrawStdFrameWithCustomTileAndPalette(WIN_TITLE, 0, 0x27, 0xd)
             };
-            let hoenn = &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Hoenn));
-            let offset = {
-                GetStringCenterAlignXOffset(
-                    i32::from(FONT_NORMAL),
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(hoenn)
-                    },
-                    0x38,
-                )
-            };
+            let hoenn =
+                crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Hoenn));
+            let offset = { GetStringCenterAlignXOffset(i32::from(FONT_NORMAL), hoenn, 0x38) };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    AddTextPrinterParameterized(
-                        WIN_TITLE,
-                        FONT_NORMAL,
-                        hoenn,
-                        offset as u8,
-                        1,
-                        0,
-                        None,
-                    )
-                }
+                AddTextPrinterParameterized(WIN_TITLE, FONT_NORMAL, hoenn, offset as u8, 1, 0, None)
             };
             {
                 ScheduleBgCopyTilemapToVram(0)
@@ -343,18 +318,15 @@ fn print_region_map_sec_name() {
     };
     if { region_map.add(RM_MAPSEC_TYPE).read() } != MAPSECTYPE_NONE {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                AddTextPrinterParameterized(
-                    WIN_MAPSEC_NAME,
-                    FONT_NORMAL,
-                    region_map.add(RM_MAPSEC_NAME).ptr(),
-                    0,
-                    1,
-                    0,
-                    None,
-                )
-            }
+            AddTextPrinterParameterized(
+                WIN_MAPSEC_NAME,
+                FONT_NORMAL,
+                region_map.add(RM_MAPSEC_NAME).rom(),
+                0,
+                1,
+                0,
+                None,
+            )
         };
         {
             ScheduleBgCopyTilemapToVram(WIN_MAPSEC_NAME)

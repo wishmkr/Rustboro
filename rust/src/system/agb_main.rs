@@ -201,12 +201,7 @@ extern "C" fn Timer3Intr() {
 /// `SetFlashTimerIntr` with this module's view of its types.
 #[inline]
 fn SetFlashTimerIntr(a0: u8, a1: crate::global::Loan<'_, usize>) -> u8 {
-    {
-        (unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::agb_flash::SetFlashTimerIntr(a0, a1.ptr().cast())
-        }) as u8
-    }
+    crate::agb_flash::SetFlashTimerIntr(a0, a1.cast()) as u8
 }
 /// `SoftReset` with this module's view of its types.
 #[inline]
@@ -617,18 +612,12 @@ pub fn SetVCountCallback(callback: Option<fn()>) {
 
 #[unsafe(no_mangle)]
 pub fn RestoreSerialTimer3IntrHandlers() {
-    let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
+    let table = crate::global::Loan::to(crate::gl!(&gIntrTable)).cast::<usize>();
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            table.add(1).write(serial_intr as IntrFunc as usize)
-        }
+        table.add(1).write(serial_intr as IntrFunc as usize)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            table.add(2).write(Timer3Intr as IntrFunc as usize)
-        }
+        table.add(2).write(Timer3Intr as IntrFunc as usize)
     };
 }
 
@@ -718,13 +707,8 @@ extern "C" fn vblank_intr() {
 
 #[unsafe(no_mangle)]
 pub fn InitFlashTimer() {
-    let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
-    {
-        SetFlashTimerIntr(2, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(table.add(7))
-        })
-    };
+    let table = crate::global::Loan::to(crate::gl!(&gIntrTable)).cast::<usize>();
+    SetFlashTimerIntr(2, table.add(7));
 }
 
 extern "C" fn hblank_intr() {

@@ -796,19 +796,15 @@ pub fn TryGenerateBattlePikeWildMon(checkKeenEyeIntimidate: u8) -> u32 {
         return FALSE as u32;
     }
     SetMonData(crate::gl!(&gEnemyParty[0]), MON_DATA_EXP, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((&raw const (*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
-                    &crate::data::pokemon::gExperienceTables,
-                ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
-                    &crate::data::pokemon::gSpeciesInfo,
-                ))[(*(*wildMons.at(headerId)).at(pikeMonId)).species]
-                    .growthRate][monLevel])
-                    .cast_mut() as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<CArray<u32, 101>, 0>, _>(
+                &crate::data::pokemon::gExperienceTables,
+            ))[(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [(*(*wildMons.at(headerId)).at(pikeMonId)).species]
+                .growthRate][monLevel],
+        )
+        .link()
+        .cast()
     });
     if (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
         [(*(*wildMons.at(headerId)).at(pikeMonId)).species]

@@ -1396,7 +1396,7 @@ pub(crate) static sUnkUtil: crate::global::Slot<UnkUtil> = crate::global::Slot::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1459,7 +1459,7 @@ fn LZ77UnCompWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_, 
 }
 
 pub fn DrawTextWindowAndBufferTiles(
-    string: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
     mut dst: crate::global::Loan<'_, u8>,
     zero1: u8,
     zero2: u8,
@@ -1530,7 +1530,7 @@ pub fn DrawTextWindowAndBufferTiles(
     RemoveWindow(windowId as u8);
 }
 fn UnusedDrawTextWindow(
-    string: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
     dst: crate::global::Loan<'_, u8>,
     offset: u16,
     bgColor: u8,
@@ -2076,15 +2076,7 @@ fn ChooseBoxMenu_CreateSprites(curBox: u8) {
     crate::gl!((sChooseBoxMenu.r()).curBox = curBox);
     template.tileTag = crate::gl!((sChooseBoxMenu.r()).tileTag);
     template.paletteTag = crate::gl!((sChooseBoxMenu.r()).paletteTag);
-    let mut spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        160,
-        96,
-        0,
-    );
+    let mut spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut template).rom(), 160, 96, 0);
     crate::gl!(
         (sChooseBoxMenu.r()).menuSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
     );
@@ -2094,10 +2086,7 @@ fn ChooseBoxMenu_CreateSprites(curBox: u8) {
     template.anims = crate::global::Rom::of(&sAnims_ChooseBoxMenu[0]);
     for i in 0..4u16 {
         spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
+            crate::global::Loan::of(&mut template).rom(),
             124,
             80,
             crate::gl!((sChooseBoxMenu.r()).subpriority),
@@ -2222,10 +2211,7 @@ fn ChooseBoxMenu_PrintInfo() {
         17,
         crate::global::Link::first(&sChooseBoxMenu_TextColors),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(numBoxMonsText.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut numBoxMonsText),
     );
     let winTileData: u32 = GetWindowAttribute(windowId, WINDOW_TILE_DATA);
     CpuSet(
@@ -4081,15 +4067,7 @@ fn CreateDisplayMonSprite() {
         if palSlot == 0xFF {
             break 'l4;
         }
-        spriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
-            40,
-            48,
-            0,
-        );
+        spriteId = CreateSprite(crate::global::View::lent(&template), 40, 48, 0);
         if spriteId == MAX_SPRITES {
             break 'l4;
         }
@@ -5346,10 +5324,7 @@ pub(crate) fn CreateMonIconSprite(
         return crate::global::Link::NULL;
     }
     let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
+        crate::global::Loan::of(&mut template).rom(),
         x,
         y,
         subpriority,
@@ -5822,10 +5797,7 @@ fn CreateIncomingBoxTitle(boxId: u8, direction: i8) {
     adjustedX += direction as i16 * 192;
     for i in 0..2u16 {
         let spriteId: u8 = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw const template)
-            },
+            crate::global::Loan::of(&mut template).rom(),
             i as i16 * 32 + adjustedX,
             28,
             24,
@@ -8835,15 +8807,7 @@ fn CreateItemIconSprites() {
             );
             spriteTemplate.tileTag = GFXTAG_ITEM_ICON_0 + i as u16;
             spriteTemplate.paletteTag = PALTAG_ITEM_ICON_0 + i as u16;
-            spriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const spriteTemplate)
-                },
-                0,
-                0,
-                11,
-            );
+            spriteId = CreateSprite(crate::global::Loan::of(&mut spriteTemplate).rom(), 0, 0, 11);
             crate::gl!(
                 (sStorage.r()).itemIcons[i].sprite =
                     crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
@@ -9713,16 +9677,13 @@ pub fn CreateBoxMonAt(
 }
 pub fn ZeroBoxMonAt(boxId: u8, boxPosition: u8) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        ZeroBoxMonData(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+        ZeroBoxMonData(crate::global::Loan::of(
+            &mut (*(*crate::global::Loan::to(
+                crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
             )
-        });
+            .cast::<crate::global::Link<PokemonStorage>>()))
+            .boxes[boxId][boxPosition],
+        ));
     }
 }
 pub fn BoxMonAtToMon(boxId: u8, boxPosition: u8, dst: &crate::global::Global<Pokemon>) {

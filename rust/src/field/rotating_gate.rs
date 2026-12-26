@@ -219,15 +219,7 @@ fn RotatingGate_CreateGate(gateId: u8, deltaX: i16, deltaY: i16) -> u8 {
         template = *sSpriteTemplate_RotatingGateLarge;
     }
     template.tileTag = crate::gl!(gate.shape) as u16 + ROTATING_GATE_TILE_TAG;
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const template)
-        },
-        0,
-        0,
-        0x94,
-    );
+    let spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut template).rom(), 0, 0, 0x94);
     if spriteId == MAX_SPRITES {
         return MAX_SPRITES;
     }

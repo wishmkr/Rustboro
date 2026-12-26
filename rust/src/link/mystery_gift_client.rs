@@ -3,7 +3,7 @@
 //! return value.
 
 use crate::battle_tower::ValidateEReaderTrainer;
-use crate::ffi::{AllocZeroed, CpuSet, Free};
+use crate::ffi::{CpuSet, Free};
 use crate::mystery_event_script::{
     InitMysteryEventScriptContext, RunMysteryEventScriptContextCommand,
 };
@@ -169,32 +169,15 @@ fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, siz
 
 #[unsafe(no_mangle)]
 pub fn MysteryGiftClient_Create(is_wonder_news: u32) {
-    let client = { AllocZeroed(C_SIZE) };
+    let client = crate::global::Link::<u8>::heap(true, C_SIZE);
     {
-        crate::global::Loan::to(crate::gl!(&CLIENT)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(client)
-        })
+        crate::global::Loan::to(crate::gl!(&CLIENT)).write(client)
     };
     {
-        client_init(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(client)
-            },
-            1,
-            0,
-        )
+        client_init(client, 1, 0)
     };
     {
-        set_field(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(client)
-            },
-            C_IS_WONDER_NEWS,
-            is_wonder_news,
-        )
+        set_field(client, C_IS_WONDER_NEWS, is_wonder_news)
     };
 }
 
@@ -261,14 +244,12 @@ fn client_init(client: crate::global::Link<u8>, send_player_id: u32, recv_player
         (C_SCRIPT, MG_LINK_BUFFER_SIZE),
         (C_MSG, CLIENT_MAX_MSG_SIZE),
     ] {
-        let allocation = { AllocZeroed(size) };
+        let allocation = crate::global::Link::<u8>::heap(true, size);
         {
-            client.add(offset).cast::<crate::global::Link<u8>>().write({
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(allocation)
-                }
-            })
+            client
+                .add(offset)
+                .cast::<crate::global::Link<u8>>()
+                .write(allocation)
         };
     }
     {
@@ -302,14 +283,11 @@ fn init_send_word(client: crate::global::Link<u8>, ident: u32, word: u32) {
     // CpuFill32(0, sendBuffer, MG_LINK_BUFFER_SIZE)
     let zero = 0u32;
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                (&raw const zero).cast(),
-                send.ptr().cast(),
-                0x0500_0000 | (MG_LINK_BUFFER_SIZE / 4),
-            )
-        }
+        CpuSet(
+            crate::global::View::lent(&zero).cast(),
+            send.cast(),
+            0x0500_0000 | (MG_LINK_BUFFER_SIZE / 4),
+        )
     };
     {
         send.cast::<u32>().write(word)

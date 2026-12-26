@@ -2541,7 +2541,7 @@ fn ResetWindows() {
 }
 fn PrintTextOnWindow(
     windowId: u8,
-    string: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     lineSpacing: u8,
@@ -2667,10 +2667,7 @@ fn PrintNotEggInfo() {
     );
     PrintTextOnWindow(
         PSS_LABEL_WINDOW_PORTRAIT_SPECIES,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(strArray.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut strArray),
         0,
         1,
         0,
@@ -4641,16 +4638,10 @@ fn CreateCaughtBallSprite(mon: &crate::global::Global<Pokemon>) {
     LoadBallGfx(ball);
     crate::gl!(
         (sMonSummaryScreen.r()).spriteIds[1] = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(
-                    (&raw const (*crate::global::Rom::of(
-                        &crate::data::pokeball::gBallSpriteTemplates,
-                    )
-                    .cast::<CArray<SpriteTemplate, 0>>())[ball])
-                        .cast_mut(),
-                )
-            },
+            crate::global::View::lent(
+                &(*crate::global::Rom::of(&crate::data::pokeball::gBallSpriteTemplates,)
+                    .cast::<CArray<SpriteTemplate, 0>>())[ball]
+            ),
             16,
             136,
             0,

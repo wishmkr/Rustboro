@@ -293,18 +293,6 @@ impl<T> Slot<T> {
         Self(Global::new(core::ptr::null_mut()))
     }
 
-    /// Points the slot at `p`.
-    ///
-    /// # Safety
-    ///
-    /// `p` must be null, or point to memory that holds a valid `T` and stays
-    /// that way until the slot is pointed elsewhere or cleared. In
-    /// particular, freeing the memory ends the use of every [`Ref`] into it.
-    #[inline(always)]
-    pub unsafe fn point_to(&self, p: *mut T) {
-        self.0.set(p);
-    }
-
     /// Points the slot where `link` points.
     #[inline(always)]
     pub fn follow(&self, link: Link<T>) {
@@ -466,6 +454,22 @@ impl<'a, T> View<'a, T> {
         Self(p, core::marker::PhantomData)
     }
     pub const fn of(value: &'static T) -> Self {
+        Self(value, core::marker::PhantomData)
+    }
+    /// The same pointer for something that keeps it after the borrow ends;
+    /// `None` if it points into the stack, where only locals live.
+    pub fn outliving(self) -> Option<Rom<T>> {
+        #[cfg(target_os = "none")]
+        const STACK: usize = 0x8000;
+        #[cfg(not(target_os = "none"))]
+        const STACK: usize = 0x80_0000;
+        let here = 0u8;
+        let above = (self.0 as usize).wrapping_sub(core::hint::black_box(&raw const here) as usize);
+        (above >= STACK).then_some(View(self.0, core::marker::PhantomData))
+    }
+    /// A local, for as long as it is borrowed.
+    #[inline(always)]
+    pub const fn lent(value: &'a T) -> Self {
         Self(value, core::marker::PhantomData)
     }
     pub const fn of_cell(cell: &'a Global<T>) -> Self {

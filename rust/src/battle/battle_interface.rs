@@ -698,10 +698,7 @@ fn UpdateLvlInHealthbox(healthboxSpriteId: u8, lvl: u8) {
         * (3 - (objVram.ptr() as usize).wrapping_sub(text.as_mut_ptr().at(2) as usize) as i32
             as u32);
     let windowTileData: crate::global::Loan<'_, u8> = AddTextPrinterAndCreateWindowOnHealthbox(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
         xPos,
         3,
         2,
@@ -746,10 +743,7 @@ pub fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCurrent: 
                 3,
             );
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 0,
                 5,
                 2,
@@ -769,10 +763,7 @@ pub fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCurrent: 
             text[3] = CHAR_SLASH;
             text[4] = EOS;
             windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
                 4,
                 5,
                 2,
@@ -877,10 +868,7 @@ fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, maxOrCurr
                     3,
                 );
                 windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     0,
                     5,
                     0,
@@ -923,10 +911,7 @@ fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, maxOrCurr
                 text[3] = CHAR_SLASH;
                 text[4] = EOS;
                 windowTileData = AddTextPrinterAndCreateWindowOnHealthbox(
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(text.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut text),
                     4,
                     5,
                     0,
@@ -3030,7 +3015,7 @@ pub fn GetHPBarLevel(hp: i16, maxhp: i16) -> u8 {
     result
 }
 fn AddTextPrinterAndCreateWindowOnHealthbox(
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     x: u32,
     y: u32,
     bgColor: u32,

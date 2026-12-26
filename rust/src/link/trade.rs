@@ -836,7 +836,7 @@ pub(crate) static sTradeAnim: crate::global::Slot<typeof___sTradeAnim_0_t> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1199,10 +1199,7 @@ pub(crate) fn CB2_CreateTradeMenu() {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_PLAYER_NAME_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     xPos as i16 + i as i16 * 32 + 16,
                     10,
                     1,
@@ -1219,10 +1216,7 @@ pub(crate) fn CB2_CreateTradeMenu() {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_PARTNER_NAME_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     xPos as i16 + i as i16 * 32 + 136,
                     10,
                     1,
@@ -1234,34 +1228,15 @@ pub(crate) fn CB2_CreateTradeMenu() {
         if sw1 == 13 {
             temp = *sSpriteTemplate_MenuText;
             temp.tileTag += GFXTAG_CANCEL_L;
-            CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const temp)
-                },
-                215,
-                152,
-                1,
-            );
+            CreateSprite(crate::global::Loan::of(&mut temp).rom(), 215, 152, 1);
             temp = *sSpriteTemplate_MenuText;
             temp.tileTag += GFXTAG_CANCEL_R;
-            CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const temp)
-                },
-                247,
-                152,
-                1,
-            );
+            CreateSprite(crate::global::Loan::of(&mut temp).rom(), 247, 152, 1);
             for i in 0..6i32 {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_CHOOSE_PKMN_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     i as i16 * 32 + 24,
                     150,
                     1,
@@ -1476,10 +1451,7 @@ pub(crate) fn CB2_ReturnToTradeMenu() {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_PLAYER_NAME_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     xPos as i16 + i as i16 * 32 + 16,
                     10,
                     1,
@@ -1496,10 +1468,7 @@ pub(crate) fn CB2_ReturnToTradeMenu() {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_PARTNER_NAME_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     xPos as i16 + i as i16 * 32 + 136,
                     10,
                     1,
@@ -1510,34 +1479,15 @@ pub(crate) fn CB2_ReturnToTradeMenu() {
         13 => {
             temp = *sSpriteTemplate_MenuText;
             temp.tileTag += GFXTAG_CANCEL_L;
-            CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const temp)
-                },
-                215,
-                152,
-                1,
-            );
+            CreateSprite(crate::global::Loan::of(&mut temp).rom(), 215, 152, 1);
             temp = *sSpriteTemplate_MenuText;
             temp.tileTag += GFXTAG_CANCEL_R;
-            CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(&raw const temp)
-                },
-                247,
-                152,
-                1,
-            );
+            CreateSprite(crate::global::Loan::of(&mut temp).rom(), 247, 152, 1);
             for i in 0..6i32 {
                 temp = *sSpriteTemplate_MenuText;
                 temp.tileTag += i as u16 + GFXTAG_CHOOSE_PKMN_L;
                 CreateSprite(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(&raw const temp)
-                    },
+                    crate::global::Loan::of(&mut temp).rom(),
                     i as i16 * 32 + 24,
                     150,
                     1,
@@ -2794,10 +2744,7 @@ fn DrawSelectedMonScreen(whichParty: u8) {
                 4,
                 crate::global::Link::first(&sTradeTextColors),
                 0,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(nickname.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut nickname),
             );
             BufferMovesString(
                 crate::global::Loan::items(&mut movesString),
@@ -2813,10 +2760,7 @@ fn DrawSelectedMonScreen(whichParty: u8) {
                 0,
                 crate::global::Link::first(&sTradeTextColors),
                 0,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(movesString.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut movesString),
             );
             PutWindowTilemap(whichParty * 2 + 14);
             CopyWindowToVram(whichParty * 2 + 14, COPYWIN_FULL);
@@ -2900,7 +2844,7 @@ fn BufferMovesString(str: crate::global::Loan<'_, u8>, whichParty: u8, partyIdx:
         StringAppend(str, crate::global::Link::first(&sText_FourQuestionMarks));
     }
 }
-fn PrintPartyMonNickname(whichParty: u8, mut windowId: u8, nickname: crate::global::Link<u8>) {
+fn PrintPartyMonNickname(whichParty: u8, mut windowId: u8, nickname: crate::global::Loan<'_, u8>) {
     windowId += whichParty * PARTY_SIZE as u8 + 2;
     let xPos: u8 = GetStringCenterAlignXOffset(FONT_SMALL as i32, nickname, 64) as u8;
     AddTextPrinterParameterized3(
@@ -2931,16 +2875,10 @@ fn PrintPartyNicknames(whichParty: u8) {
             crate::global::Loan::items(&mut nickname),
         );
         StringCopy_Nickname(
-            unsafe {
-                /* SAFETY: a local, which `StringCopy_Nickname` doesn't keep. */
-                crate::global::Link::new(str.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut str),
             crate::global::Loan::items(&mut nickname),
         );
-        PrintPartyMonNickname(whichParty, i, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(str.as_mut_ptr())
-        });
+        PrintPartyMonNickname(whichParty, i, crate::global::Loan::items(&mut str));
         i += 1;
     }
 }
@@ -3254,7 +3192,11 @@ fn LoadUISpriteGfx() -> u8 {
     }
     FALSE
 }
-fn DrawBottomRowText(str: crate::global::Link<u8>, dest: crate::global::Link<u8>, unused: u8) {
+fn DrawBottomRowText(
+    str: crate::global::Loan<'_, u8>,
+    dest: crate::global::Loan<'_, u8>,
+    unused: u8,
+) {
     DrawTextWindowAndBufferTiles(str, dest.cast(), 0, 0, 6);
 }
 fn ComputePartyTradeableFlags(whichParty: u8) {
@@ -3642,13 +3584,9 @@ pub(crate) fn SpriteCB_LinkMonShadow(sprite: &crate::global::Global<Sprite>) {
             crate::gl!(sprite.data[0] = 0);
         }
         LoadPalette(
-            unsafe {
-                crate::global::Link::new(
-                    ((&raw const sLinkMonShadow_Pal[crate::gl!(sprite.data[0])]).cast_mut()
-                        as *mut c_void)
-                        .cast(),
-                )
-            },
+            crate::global::Rom::of(&sLinkMonShadow_Pal[crate::gl!(sprite.data[0])])
+                .link()
+                .cast(),
             (crate::gl!(sprite.oam.paletteNum()) + 16) * 16 + 4,
             2,
         );
@@ -7195,7 +7133,7 @@ fn CheckPartnersMonForRibbons() {
 pub fn LoadTradeAnimGfx() {
     TradeAnimInit_LoadGfx();
 }
-pub fn DrawTextOnTradeWindow(windowId: u8, str: crate::global::Link<u8>, speed: u8) {
+pub fn DrawTextOnTradeWindow(windowId: u8, str: crate::global::Loan<'_, u8>, speed: u8) {
     FillWindowPixelBuffer(windowId, 255);
     crate::gl!((sTradeAnim.r()).textColors[0] = TEXT_DYNAMIC_COLOR_6);
     crate::gl!((sTradeAnim.r()).textColors[1] = 0x1);

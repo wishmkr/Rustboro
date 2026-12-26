@@ -218,7 +218,7 @@ pub static gPlayerAvatar: crate::global::Global<PlayerAvatar> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1329,7 +1329,7 @@ pub fn InitPlayerAvatar(x: i16, y: i16, direction: u8, gender: u8) {
     playerObjEventTemplate.script = crate::global::Link::NULL;
     playerObjEventTemplate.flagId = 0;
     let objectEventId: u8 =
-        SpawnSpecialObjectEvent(crate::global::cell(&raw mut playerObjEventTemplate));
+        SpawnSpecialObjectEvent(crate::global::lend(&mut playerObjEventTemplate));
     let objectEvent: &crate::global::Global<ObjectEvent> =
         crate::gl!(&gObjectEvents[objectEventId]);
     crate::gl!(objectEvent.set_isPlayer(TRUE as u32));
@@ -1767,10 +1767,7 @@ pub(crate) fn Fishing_ShowDots(task: &crate::global::Global<Task>) -> u8 {
                 AddTextPrinterParameterized(
                     0,
                     FONT_NORMAL,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(dot.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut dot),
                     crate::gl!(task.data[tNumDots]) as u8 * 8,
                     1,
                     0,

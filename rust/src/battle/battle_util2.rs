@@ -157,38 +157,27 @@ pub fn AllocateBattleResources() {
     };
     for (i, size) in RESOURCE_SIZES.into_iter().enumerate() {
         {
-            resources.add(i).write({
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(AllocZeroed(size))
-                }
-            })
+            resources
+                .add(i)
+                .write(crate::global::Link::heap(true, size))
         };
     }
 
     {
-        crate::global::Loan::to(crate::gl!(&gLinkBattleSendBuffer)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(BATTLE_BUFFER_LINK_SIZE))
-        })
+        crate::global::Loan::to(crate::gl!(&gLinkBattleSendBuffer))
+            .write(crate::global::Link::heap(true, BATTLE_BUFFER_LINK_SIZE))
     };
     {
-        crate::global::Loan::to(crate::gl!(&gLinkBattleRecvBuffer)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(BATTLE_BUFFER_LINK_SIZE))
-        })
+        crate::global::Loan::to(crate::gl!(&gLinkBattleRecvBuffer))
+            .write(crate::global::Link::heap(true, BATTLE_BUFFER_LINK_SIZE))
     };
     {
-        crate::global::Loan::to(crate::gl!(&gBattleAnimBgTileBuffer)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(0x2000))
-        })
+        crate::global::Loan::to(crate::gl!(&gBattleAnimBgTileBuffer))
+            .write(crate::global::Link::heap(true, 0x2000))
     };
     {
-        crate::global::Loan::to(crate::gl!(&gBattleAnimBgTilemapBuffer)).write(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(0x1000))
-        })
+        crate::global::Loan::to(crate::gl!(&gBattleAnimBgTilemapBuffer))
+            .write(crate::global::Link::heap(true, 0x1000))
     };
 
     if battle_type_has(BATTLE_TYPE_SECRET_BASE) {

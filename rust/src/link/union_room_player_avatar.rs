@@ -201,12 +201,9 @@ fn TryReleaseUnionRoomPlayerObjectEvent(leaderId: u32) -> u32 {
     }
     TRUE as u32
 }
-pub fn InitUnionRoomPlayerObjects(players: crate::global::Loan<'_, UnionRoomObject>) -> u8 {
+pub fn InitUnionRoomPlayerObjects(players: crate::global::Link<UnionRoomObject>) -> u8 {
     sUnionObjRefreshTimer.set(0);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        sUnionObjWork.point_to(players.ptr())
-    };
+    sUnionObjWork.follow(players);
     for i in 0..MAX_UNION_ROOM_LEADERS {
         (*players.at(i)).state = 0;
         (*players.at(i)).gfxId = 0;

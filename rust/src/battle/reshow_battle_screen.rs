@@ -288,14 +288,11 @@ fn cb2_reshow_battle_screen_after_menu() {
             // CpuFastFill(0, VRAM, VRAM_SIZE)
             let zero = 0u32;
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    CpuFastSet(
-                        (&raw const zero).cast(),
-                        VRAM as *mut _,
-                        (1 << 24) | (VRAM_SIZE / 4),
-                    )
-                }
+                CpuFastSet(
+                    crate::global::View::lent(&zero).cast(),
+                    crate::global::Link::video(VRAM),
+                    (1 << 24) | (VRAM_SIZE / 4),
+                )
             };
         }
         2 => LoadBattleTextboxAndBackground(),

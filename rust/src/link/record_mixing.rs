@@ -1700,14 +1700,12 @@ fn GetNewHallRecords(
                 for l in 0..HALL_RECORDS_COUNT {
                     if GetTrainerId(crate::global::View::of_cell(crate::gl!(
                         &dst.hallRecords1P[i][j][l].id[0]
-                    ))) == GetTrainerId(unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(
-                            (*crate::gl!(sPartnerHallRecords[k])).onePlayer[i][j]
-                                .id
-                                .as_mut_ptr(),
-                        )
-                    }) {
+                    ))) == GetTrainerId(
+                        crate::global::Loan::to(crate::gl!(
+                            &(crate::gl!(sPartnerHallRecords[k]).r()).onePlayer[i][j].id[0]
+                        ))
+                        .rom(),
+                    ) {
                         repeatTrainers += 1;
                         if crate::gl!(dst.hallRecords1P[i][j][l].winStreak)
                             < (*crate::gl!(sPartnerHallRecords[k])).onePlayer[i][j].winStreak
@@ -1742,23 +1740,19 @@ fn GetNewHallRecords(
             for l in 0..HALL_RECORDS_COUNT {
                 if GetTrainerId(crate::global::View::of_cell(crate::gl!(
                     &dst.hallRecords2P[j][l].id1[0]
-                ))) == GetTrainerId(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(
-                        (*crate::gl!(sPartnerHallRecords[k])).twoPlayers[j]
-                            .id1
-                            .as_mut_ptr(),
-                    )
-                }) && GetTrainerId(crate::global::View::of_cell(crate::gl!(
+                ))) == GetTrainerId(
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(sPartnerHallRecords[k]).r()).twoPlayers[j].id1[0]
+                    ))
+                    .rom(),
+                ) && GetTrainerId(crate::global::View::of_cell(crate::gl!(
                     &dst.hallRecords2P[j][l].id2[0]
-                ))) == GetTrainerId(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(
-                        (*crate::gl!(sPartnerHallRecords[k])).twoPlayers[j]
-                            .id2
-                            .as_mut_ptr(),
-                    )
-                }) {
+                ))) == GetTrainerId(
+                    crate::global::Loan::to(crate::gl!(
+                        &(crate::gl!(sPartnerHallRecords[k]).r()).twoPlayers[j].id2[0]
+                    ))
+                    .rom(),
+                ) {
                     repeatTrainers += 1;
                     if crate::gl!(dst.hallRecords2P[j][l].winStreak)
                         < (*crate::gl!(sPartnerHallRecords[k])).twoPlayers[j].winStreak

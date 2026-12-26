@@ -40,7 +40,7 @@ unsafe impl Sync for FlashType {}
 #[derive(Clone, Copy)]
 pub struct FlashSetupInfo {
     pub programFlashByte: Option<fn(u16, u32, u8) -> u16>,
-    pub programFlashSector: Option<fn(u16, *mut u8) -> u16>,
+    pub programFlashSector: Option<fn(u16, crate::global::Loan<'_, u8>) -> u16>,
     pub eraseFlashChip: Option<fn() -> u16>,
     pub eraseFlashSector: Option<fn(u16) -> u16>,
     pub WaitForFlashWrite: Option<fn(u8, *mut u8, u8) -> u16>,

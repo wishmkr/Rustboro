@@ -378,10 +378,7 @@ pub fn ExecuteTruckSequence() {
             {
                 {
                     /* SAFETY: a local, which `unsafe` doesn't keep. */
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new((&raw const zero).cast_mut().cast())
-                    }
+                    crate::global::View::lent(&zero).link().cast()
                 }
             },
             crate::global::Loan::to(crate::gl!(&@at crate::palette::gPlttBufferFaded;))

@@ -485,7 +485,7 @@ pub(crate) static sSprites: crate::global::Slot<UnionRoomChatSprites> = crate::g
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -2501,15 +2501,9 @@ fn DrawTextEntryMessage(
         FONT_SHORT,
         x as u8 * 8,
         1,
-        unsafe {
-            /* SAFETY: a local, which `AddTextPrinterParameterized3` doesn't keep. */
-            crate::global::Link::new(color.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut color),
         TEXT_SKIP_DRAW as i8,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(strBuffer.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut strBuffer),
     );
 }
 fn PrintCurrentKeyboardPage() {
@@ -2540,10 +2534,7 @@ fn PrintCurrentKeyboardPage() {
                 return;
             }
             StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(&raw mut str[3])
-                },
+                crate::global::Loan::items(&mut str).at(3),
                 sUnionRoomKeyboardText[page][i],
             );
             AddTextPrinterParameterized3(
@@ -2551,15 +2542,9 @@ fn PrintCurrentKeyboardPage() {
                 FONT_SMALL,
                 left as u8,
                 top as u8,
-                unsafe {
-                    /* SAFETY: a local, which `AddTextPrinterParameterized3` doesn't keep. */
-                    crate::global::Link::new(color.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut color),
                 TEXT_SKIP_DRAW as i8,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(str.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut str),
             );
             i += 1;
             top += 12;
@@ -2585,22 +2570,11 @@ fn PrintCurrentKeyboardPage() {
                 loop {
                     length -= 1;
                     StringCopyN_Multibyte(
-                        unsafe {
-                            /* SAFETY: a local, which `StringCopyN_Multibyte` doesn't keep. */
-                            crate::global::Link::new(str.as_mut_ptr())
-                        },
+                        crate::global::Loan::items(&mut str),
                         str2,
                         length as u32,
                     );
-                    if GetStringWidth(
-                        FONT_SMALL,
-                        unsafe {
-                            /* SAFETY: a local, which `GetStringWidth` doesn't keep. */
-                            crate::global::Link::new(str.as_mut_ptr())
-                        },
-                        0,
-                    ) <= 35
-                    {
+                    if GetStringWidth(FONT_SMALL, crate::global::Loan::items(&mut str), 0) <= 35 {
                         break;
                     }
                 }
@@ -2609,15 +2583,9 @@ fn PrintCurrentKeyboardPage() {
                     FONT_SMALL,
                     left as u8,
                     top as u8,
-                    unsafe {
-                        /* SAFETY: a local, which `AddTextPrinterParameterized3` doesn't keep. */
-                        crate::global::Link::new(color.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut color),
                     TEXT_SKIP_DRAW as i8,
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(str.as_mut_ptr())
-                    },
+                    crate::global::Loan::items(&mut str),
                 );
                 AddTextPrinterParameterized3(
                     WIN_KEYBOARD,
@@ -2689,7 +2657,7 @@ fn HideKeyboardSwapMenu() {
     ClearStdWindowAndFrameToTransparent(WIN_SWAP_MENU, FALSE);
     ClearWindowTilemap(WIN_SWAP_MENU);
 }
-fn PrintChatMessage(row: u16, str: crate::global::Link<u8>, colorIdx: u8) {
+fn PrintChatMessage(row: u16, str: crate::global::Loan<'_, u8>, colorIdx: u8) {
     let mut color: CArray<u8, 3> = zeroed();
     color[0] = TEXT_COLOR_WHITE;
     color[1] = colorIdx * 2 + 2;

@@ -109,14 +109,11 @@ fn SetMainCallback2(a0: MainCallback) {
 fn cpu_fill32_zero(dest: crate::global::Loan<'_, u8>, size: usize) {
     let zero = 0u32;
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                (&raw const zero).cast(),
-                dest.ptr().cast(),
-                CPU_SET_32BIT | CPU_SET_SRC_FIXED | (size as u32 / 4 & 0x1f_ffff),
-            )
-        }
+        CpuSet(
+            crate::global::View::lent(&zero).cast(),
+            dest.cast(),
+            CPU_SET_32BIT | CPU_SET_SRC_FIXED | (size as u32 / 4 & 0x1f_ffff),
+        )
     };
 }
 
@@ -140,10 +137,7 @@ pub fn HealPlayerParty() {
         let max_hp = { GetMonData2(mon.ptr(), MON_DATA_MAX_HP) } as u16;
         let mut arg = [max_hp as u8, (max_hp >> 8) as u8, 0, 0];
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                SetMonData(mon.ptr(), MON_DATA_HP, arg.as_ptr().cast())
-            }
+            SetMonData(mon, MON_DATA_HP, crate::global::View::lent(&arg).cast())
         };
 
         // Full PP on every move, honouring the PP Up bonuses.
@@ -152,20 +146,18 @@ pub fn HealPlayerParty() {
             let move_id = { GetMonData2(mon.ptr(), MON_DATA_MOVE1 + j as c_int) } as u16;
             arg[0] = CalculatePPWithBonus(move_id, pp_bonuses, j as u8);
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    SetMonData(mon.ptr(), MON_DATA_PP1 + j as c_int, arg.as_ptr().cast())
-                }
+                SetMonData(
+                    mon,
+                    MON_DATA_PP1 + j as c_int,
+                    crate::global::View::lent(&arg).cast(),
+                )
             };
         }
 
         // Status is a u32, so all four bytes are cleared rather than one.
         arg = [0; 4];
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                SetMonData(mon.ptr(), MON_DATA_STATUS, arg.as_ptr().cast())
-            }
+            SetMonData(mon, MON_DATA_STATUS, crate::global::View::lent(&arg).cast())
         };
     }
 }
@@ -180,14 +172,11 @@ pub fn ScriptGiveMon(
     _unused3: u8,
 ) -> u8 {
     let mut mon = [0u8; POKEMON_SIZE];
-    let mon = mon.as_mut_ptr();
+    let mon = crate::global::Loan::items(&mut mon);
 
     {
         CreateMon(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(mon)
-            },
+            mon,
             species,
             level,
             USE_RANDOM_IVS,
@@ -199,18 +188,14 @@ pub fn ScriptGiveMon(
     };
     let held_item = [item as u8, (item >> 8) as u8];
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon, MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
-        }
+        SetMonData(
+            mon,
+            MON_DATA_HELD_ITEM,
+            crate::global::View::lent(&held_item).cast(),
+        )
     };
 
-    let sent_to_pc = {
-        GiveMonToPlayer(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(mon)
-        })
-    };
+    let sent_to_pc = { GiveMonToPlayer(mon) };
     let national_num = { SpeciesToNationalPokedexNum(species) };
 
     // MON_CANT_GIVE must not set the Pokedex flags.
@@ -229,32 +214,21 @@ pub fn ScriptGiveMon(
 #[unsafe(no_mangle)]
 pub fn ScriptGiveEgg(species: u16) -> u8 {
     let mut mon = [0u8; POKEMON_SIZE];
-    let mon = mon.as_mut_ptr();
+    let mon = crate::global::Loan::items(&mut mon);
 
     {
-        CreateEgg(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(mon)
-            },
-            species,
-            1,
-        )
+        CreateEgg(mon, species, 1)
     };
     let is_egg = 1u8;
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            SetMonData(mon, MON_DATA_IS_EGG, (&raw const is_egg).cast())
-        }
+        SetMonData(
+            mon,
+            MON_DATA_IS_EGG,
+            crate::global::View::lent(&is_egg).cast(),
+        )
     };
 
-    {
-        GiveMonToPlayer(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(mon)
-        })
-    }
+    GiveMonToPlayer(mon)
 }
 
 #[unsafe(no_mangle)]
@@ -324,10 +298,11 @@ pub fn CreateScriptedWildMon(species: u16, level: u8, item: u16) {
     if item != 0 {
         let held_item = [item as u8, (item >> 8) as u8];
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                SetMonData(mon.ptr(), MON_DATA_HELD_ITEM, held_item.as_ptr().cast())
-            }
+            SetMonData(
+                mon,
+                MON_DATA_HELD_ITEM,
+                crate::global::View::lent(&held_item).cast(),
+            )
         };
     }
 }

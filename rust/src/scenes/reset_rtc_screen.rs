@@ -155,7 +155,7 @@ static sWindowTemplates: Table<CArray<WindowTemplate, 3>> =
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -587,7 +587,7 @@ pub(crate) fn VBlankCB() {
     LoadOam();
     TransferPlttBuffer();
 }
-fn ShowMessage(str: crate::global::Link<u8>) {
+fn ShowMessage(str: crate::global::Loan<'_, u8>) {
     DrawDialogFrameWithCustomTileAndPalette(WIN_MSG, FALSE, 0x200, 0xF);
     AddTextPrinterParameterized(WIN_MSG, FONT_NORMAL, str, 0, 1, 0, None);
     ScheduleBgCopyTilemapToVram(0);

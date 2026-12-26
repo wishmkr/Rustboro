@@ -548,12 +548,9 @@ fn BufferMailText() {
     while i < (*crate::gl!((sMailRead.r()).layout)).numLines as u16 {
         ConvertEasyChatWordsToString(
             crate::global::Loan::to(crate::gl!(&(sMailRead.r()).message[i][0])),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    &raw mut (*crate::gl!((sMailRead.r()).mail)).words[numWords],
-                )
-            },
+            crate::global::Loan::to(crate::gl!(
+                &(crate::gl!((sMailRead.r()).mail).r()).words[numWords]
+            )),
             (*(*crate::gl!((sMailRead.r()).layout)).lines.at(i)).numEasyChatWords() as u16,
             1,
         );
@@ -562,10 +559,10 @@ fn BufferMailText() {
     }
     let ptr: crate::global::Loan<'_, u8> = StringCopy(
         crate::global::Loan::to(crate::gl!(&(sMailRead.r()).playerName[0])),
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new((*crate::gl!((sMailRead.r()).mail)).playerName.as_mut_ptr())
-        },
+        crate::global::Loan::to(crate::gl!(
+            &(crate::gl!((sMailRead.r()).mail).r()).playerName[0]
+        ))
+        .rom(),
     );
     if crate::gl!((sMailRead.r()).international) == 0 {
         StringCopy(
@@ -639,10 +636,7 @@ fn PrintMailText() {
         box_y as u8,
         crate::global::Link::first(&sTextColors),
         0,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(signature.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut signature),
     );
     CopyWindowToVram(0, COPYWIN_FULL);
     CopyWindowToVram(1, COPYWIN_FULL);

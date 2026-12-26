@@ -591,7 +591,7 @@ pub(crate) fn HandleInitWindows() {
     ScheduleBgCopyTilemapToVram(0);
     ScheduleBgCopyTilemapToVram(1);
 }
-fn PrintOnPokeblockWindow(windowId: u8, string: crate::global::Link<u8>, x: i32) {
+fn PrintOnPokeblockWindow(windowId: u8, string: crate::global::Loan<'_, u8>, x: i32) {
     AddTextPrinterParameterized4(
         windowId,
         FONT_NORMAL,

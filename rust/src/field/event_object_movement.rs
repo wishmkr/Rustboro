@@ -1021,7 +1021,7 @@ pub fn RemoveAllObjectEventsExceptPlayer() {
 }
 fn TrySetupObjectEventSprite(
     objectEventTemplate: &crate::global::Global<ObjectEventTemplate>,
-    spriteTemplate: crate::global::Ref<SpriteTemplate>,
+    spriteTemplate: &crate::global::Global<SpriteTemplate>,
     mapNum: u8,
     mapGroup: u8,
     cameraX: i16,
@@ -1081,7 +1081,7 @@ fn TrySetupObjectEventSprite(
     objectEventId
 }
 fn TrySpawnObjectEventTemplate(
-    objectEventTemplate: crate::global::Ref<ObjectEventTemplate>,
+    objectEventTemplate: &crate::global::Global<ObjectEventTemplate>,
     mapNum: u8,
     mapGroup: u8,
     cameraX: i16,
@@ -1104,7 +1104,7 @@ fn TrySpawnObjectEventTemplate(
     };
     let objectEventId: u8 = TrySetupObjectEventSprite(
         objectEventTemplate,
-        crate::global::cell(&raw mut spriteTemplate),
+        crate::global::lend(&mut spriteTemplate),
         mapNum,
         mapGroup,
         cameraX,
@@ -1128,7 +1128,9 @@ fn TrySpawnObjectEventTemplate(
     }
     objectEventId
 }
-pub fn SpawnSpecialObjectEvent(objectEventTemplate: crate::global::Ref<ObjectEventTemplate>) -> u8 {
+pub fn SpawnSpecialObjectEvent(
+    objectEventTemplate: &crate::global::Global<ObjectEventTemplate>,
+) -> u8 {
     let mut cameraX: i16 = 0;
     let mut cameraY: i16 = 0;
     GetObjectEventMovingCameraOffset(
@@ -1165,14 +1167,7 @@ pub fn SpawnSpecialObjectEventParameterized(
     objectEventTemplate.set_movementRangeY(0);
     objectEventTemplate.trainerType = TRAINER_TYPE_NONE;
     objectEventTemplate.trainerRange_berryTreeId = 0;
-    SpawnSpecialObjectEvent({
-        /* SAFETY: a local, which `unsafe` doesn't keep. */
-        {
-            /* SAFETY: a local, which `unsafe` doesn't keep. */
-            /* SAFETY: a local, which `unsafe` doesn't keep. */
-            crate::global::cell(&raw mut objectEventTemplate)
-        }
-    })
+    SpawnSpecialObjectEvent(crate::global::lend(&mut objectEventTemplate))
 }
 pub fn TrySpawnObjectEvent(localId: u8, mapNum: u8, mapGroup: u8) -> u8 {
     let mut cameraX: i16 = 0;
@@ -1287,15 +1282,8 @@ pub fn CreateVirtualObject(
         8,
         16,
     );
-    let spriteId: u8 = CreateSpriteAtEnd(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
-        x,
-        y,
-        0,
-    );
+    let spriteId: u8 =
+        CreateSpriteAtEnd(crate::global::Loan::of(&mut spriteTemplate).rom(), x, y, 0);
     if spriteId != MAX_SPRITES {
         sprite = crate::gl!(&gSprites[spriteId]);
         crate::gl!(sprite.centerToCornerVecX = -((crate::gl!(graphicsInfo.width) >> 1) as i8));
@@ -1467,15 +1455,7 @@ fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
         _PatchObjectPalette(crate::gl!(graphicsInfo.paletteTag), paletteSlot);
     }
     spriteTemplate.paletteTag = TAG_NONE;
-    let i: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
-        0,
-        0,
-        0,
-    );
+    let i: u8 = CreateSprite(crate::global::Loan::of(&mut spriteTemplate).rom(), 0, 0, 0);
     if i != MAX_SPRITES {
         sprite = crate::gl!(&gSprites[i]);
         GetMapCoordsFromSpritePos(

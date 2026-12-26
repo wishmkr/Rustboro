@@ -41,8 +41,9 @@ pub static PollFlashStatus: crate::global::Global<Option<fn(*mut u8) -> u8>> =
 pub static WaitForFlashWrite: crate::global::Global<Option<fn(u8, *mut u8, u8) -> u16>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static ProgramFlashSector: crate::global::Global<Option<fn(u16, *mut u8) -> u16>> =
-    crate::global::Global::new(None);
+pub static ProgramFlashSector: crate::global::Global<
+    Option<fn(u16, crate::global::Loan<'_, u8>) -> u16>,
+> = crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gFlash: crate::global::Slot<FlashType> = crate::global::Slot::new();
 #[unsafe(no_mangle)]
@@ -117,16 +118,16 @@ pub extern "C" fn FlashTimerIntr() {
     }
 }
 #[unsafe(no_mangle)]
-pub unsafe fn SetFlashTimerIntr(
+pub fn SetFlashTimerIntr(
     timerNum: u8,
-    intrFunc: *mut Option<crate::agb_main::IntrFunc>,
+    intrFunc: crate::global::Loan<'_, Option<crate::agb_main::IntrFunc>>,
 ) -> u16 {
     if timerNum >= 4 {
         return 1;
     }
     sTimerNum.set(timerNum);
     crate::gl!(sTimerReg = (0x4000100 + sTimerNum.get() as i32 * 4) as usize as *mut u16);
-    *intrFunc = Some(FlashTimerIntr);
+    intrFunc.write(Some(FlashTimerIntr));
     0
 }
 pub fn StartFlashTimer(phase: u8) {
@@ -408,7 +409,7 @@ pub fn VerifyFlashSectorNBytes(sector_num: u16, src: *mut u8, n: u32) -> u32 {
     }
 }
 
-pub fn ProgramFlashSectorAndVerify(sectorNum: u16, src: *mut u8) -> u32 {
+pub fn ProgramFlashSectorAndVerify(sectorNum: u16, src: crate::global::Loan<'_, u8>) -> u32 {
     let mut result: u32 = 0;
     'l2: for i in 0..3u8 {
         'l1: {
@@ -418,7 +419,7 @@ pub fn ProgramFlashSectorAndVerify(sectorNum: u16, src: *mut u8) -> u32 {
             if result != 0 {
                 break 'l1;
             }
-            result = VerifyFlashSector(sectorNum, src);
+            result = VerifyFlashSector(sectorNum, src.ptr());
             if result == 0 {
                 break 'l2;
             }
@@ -426,7 +427,11 @@ pub fn ProgramFlashSectorAndVerify(sectorNum: u16, src: *mut u8) -> u32 {
     }
     result
 }
-pub fn ProgramFlashSectorAndVerifyNBytes(sectorNum: u16, src: *mut u8, n: u32) -> u32 {
+pub fn ProgramFlashSectorAndVerifyNBytes(
+    sectorNum: u16,
+    src: crate::global::Loan<'_, u8>,
+    n: u32,
+) -> u32 {
     let mut result: u32 = 0;
     'l2: for i in 0..3u8 {
         'l1: {
@@ -436,7 +441,7 @@ pub fn ProgramFlashSectorAndVerifyNBytes(sectorNum: u16, src: *mut u8, n: u32) -
             if result != 0 {
                 break 'l1;
             }
-            result = VerifyFlashSectorNBytes(sectorNum, src, n);
+            result = VerifyFlashSectorNBytes(sectorNum, src.ptr(), n);
             if result == 0 {
                 break 'l2;
             }

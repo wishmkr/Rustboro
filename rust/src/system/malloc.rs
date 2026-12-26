@@ -204,14 +204,11 @@ pub fn AllocZeroed(requested: u32) -> *mut u8 {
     // `CpuFill32(0, mem, size)` fills from a fixed zero word.
     let zero = 0u32;
     let words = aligned(requested) / 4 & 0x1f_ffff;
-    // SAFETY: `Alloc` checked that this many words are in the heap.
-    unsafe {
-        CpuSet(
-            (&raw const zero).cast(),
-            memory.cast(),
-            CPU_SET_32BIT | CPU_SET_SRC_FIXED | words,
-        )
-    };
+    CpuSet(
+        crate::global::View::lent(&zero).cast(),
+        crate::global::Loan::to(crate::global::cell(memory)),
+        CPU_SET_32BIT | CPU_SET_SRC_FIXED | words,
+    );
 
     memory
 }

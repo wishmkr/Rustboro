@@ -489,7 +489,7 @@ pub fn DeactivateAllTextPrinters() {
 pub fn AddTextPrinterParameterized(
     window_id: u8,
     font_id: u8,
-    string: crate::global::Rom<u8>,
+    string: crate::global::View<'_, u8>,
     x: u8,
     y: u8,
     speed: u8,
@@ -504,7 +504,6 @@ pub fn AddTextPrinterParameterized(
         }
     });
     let info = { font_info(font_id) };
-    set_current_char(t, string);
     set(t, T_WINDOW_ID, window_id);
     set(t, T_FONT_ID, font_id);
     set(t, T_X, x);
@@ -517,6 +516,7 @@ pub fn AddTextPrinterParameterized(
     set(t, T_COLORS0, info.colors0);
     set(t, T_COLORS1, info.colors1);
 
+    template.currentChar = string;
     AddTextPrinter(&template, speed, callback)
 }
 
@@ -526,7 +526,7 @@ pub fn AddTextPrinterParameterized(
 /// the callback must be one that can be called on the printer.
 #[unsafe(no_mangle)]
 pub fn AddTextPrinter(
-    template: &crate::types::TextPrinterTemplate,
+    template: &crate::types::TextPrinterTemplate<'_>,
     speed: u8,
     callback: Option<TextPrinterCallback>,
 ) -> u16 {
@@ -554,7 +554,9 @@ pub fn AddTextPrinter(
     };
     let window_id = { get(temp, T_WINDOW_ID) };
     let slot = { printer_slot(usize::from(window_id)) };
-    if speed != TEXT_SKIP_DRAW && speed != 0 {
+    // Text on the stack can't wait: it is printed at once.
+    let stays = template.currentChar.outliving().is_some();
+    if speed != TEXT_SKIP_DRAW && speed != 0 && stays {
         {
             set(temp, P_TEXT_SPEED, speed - 1)
         };
@@ -1898,14 +1900,7 @@ pub fn RenderTextHandleBold(
 fn cpu_copy32(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
     const CPU_SET_32BIT: u32 = 0x0400_0000;
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            CpuSet(
-                src.as_ptr().cast(),
-                dest.ptr().cast(),
-                CPU_SET_32BIT | (size / 4),
-            )
-        }
+        CpuSet(src.cast(), dest.cast(), CPU_SET_32BIT | (size / 4))
     };
 }
 

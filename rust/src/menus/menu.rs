@@ -254,7 +254,7 @@ pub(crate) static sTempTileDataBuffer: crate::global::Global<CArray<*mut c_void,
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -300,7 +300,7 @@ pub fn RunTextPrintersAndIsPrinter0Active() -> u16 {
 pub fn AddTextPrinterParameterized2(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     speed: u8,
     callback: Option<fn(crate::global::Ref<TextPrinterTemplate>, u16)>,
     fgColor: u8,
@@ -1173,7 +1173,7 @@ pub fn HofPCTopBar_AddWindow(bg: u8, xPos: u8, yPos: u8, mut palette: u8, baseTi
     );
     sHofPCTopBarWindowId.get()
 }
-pub fn HofPCTopBar_Print(string: crate::global::Link<u8>, left: u8, copyToVram: u8) {
+pub fn HofPCTopBar_Print(string: crate::global::Loan<'_, u8>, left: u8, copyToVram: u8) {
     let mut width: u16 = 0;
     if sHofPCTopBarWindowId.get() != WINDOW_NONE {
         PutWindowTilemap(sHofPCTopBarWindowId.get());
@@ -1196,8 +1196,8 @@ pub fn HofPCTopBar_Print(string: crate::global::Link<u8>, left: u8, copyToVram: 
     }
 }
 pub fn HofPCTopBar_PrintPair(
-    string: crate::global::Link<u8>,
-    string2: crate::global::Link<u8>,
+    string: crate::global::Loan<'_, u8>,
+    string2: crate::global::Loan<'_, u8>,
     noBg: u8,
     left: u8,
     copyToVram: u8,
@@ -2556,7 +2556,7 @@ pub fn AddTextPrinterParameterized3(
     top: u8,
     color: crate::global::Loan<'_, u8>,
     speed: i8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.currentChar = str.rom();
@@ -2584,7 +2584,7 @@ pub fn AddTextPrinterParameterized4(
     lineSpacing: u8,
     color: crate::global::Loan<'_, u8>,
     speed: i8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
 ) {
     let mut printer: TextPrinterTemplate = zeroed();
     printer.currentChar = str.rom();
@@ -2605,7 +2605,7 @@ pub fn AddTextPrinterParameterized4(
 pub fn AddTextPrinterParameterized5(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     left: u8,
     top: u8,
     speed: u8,

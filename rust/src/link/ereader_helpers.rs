@@ -103,9 +103,7 @@ fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: 
 /// `VBlankIntrWait` with this module's view of its types.
 #[inline]
 fn VBlankIntrWait() {
-    unsafe {
-        crate::syscall::VBlankIntrWait();
-    }
+    crate::syscall::VBlankIntrWait()
 }
 
 fn GetTrainerHillUnkVal() -> u8 {

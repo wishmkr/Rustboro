@@ -421,7 +421,7 @@ pub(crate) static sNamingScreen: crate::global::Slot<NamingScreenData> = crate::
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -1699,10 +1699,7 @@ pub(crate) fn DrawMonTextEntryBox() {
     AddTextPrinterParameterized(
         crate::gl!((sNamingScreen.r()).windows[3]),
         FONT_NORMAL,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut buffer),
         8,
         1,
         0,
@@ -1741,10 +1738,7 @@ pub(crate) fn DrawGenderIcon() {
             1,
             crate::global::Link::first(&sGenderColors[isFemale]),
             TEXT_SKIP_DRAW as i8,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut text),
         );
     }
 }
@@ -1895,10 +1889,7 @@ fn DrawTextEntry() {
         AddTextPrinterParameterized(
             crate::gl!((sNamingScreen.r()).windows[2]),
             FONT_NORMAL,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(temp.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut temp),
             i * 8 + x as u8 + extraWidth as u8,
             1,
             TEXT_SKIP_DRAW,

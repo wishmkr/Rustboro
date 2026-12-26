@@ -402,14 +402,11 @@ pub fn MEScrCmd_setenigmaberry(ctx: crate::global::Link<u8>) -> u8 {
                 .add(SB1_ENIGMA_BERRY_NAME)
         }
     };
-    let var1 = (crate::gl!(&raw gStringVar1)).cast::<u8>();
-    let var2 = (crate::gl!(&raw gStringVar2)).cast::<u8>();
+    let var1 = crate::global::Loan::to(crate::gl!(&gStringVar1)).cast::<u8>();
+    let var2 = crate::global::Loan::to(crate::gl!(&gStringVar2)).cast::<u8>();
     {
         StringCopyN(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(var1)
-            },
+            var1,
             unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 crate::global::Rom::new(name)
@@ -422,10 +419,7 @@ pub fn MEScrCmd_setenigmaberry(ctx: crate::global::Link<u8>) -> u8 {
     };
     {
         StringCopyN(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(var2)
-            },
+            var2,
             unsafe {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 crate::global::Rom::new(name)
@@ -438,19 +432,7 @@ pub fn MEScrCmd_setenigmaberry(ctx: crate::global::Link<u8>) -> u8 {
         &raw const (*crate::c::view::<u8, _>(
             &crate::data::mystery_event_msg::gText_MysteryEventBerry,
         ))
-    } else if {
-        StringCompare(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(var1)
-            },
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(var2)
-            },
-        )
-    } != 0
-    {
+    } else if { StringCompare(var1.rom(), var2.rom()) } != 0 {
         &raw const (*crate::c::view::<u8, _>(
             &crate::data::mystery_event_msg::gText_MysteryEventBerryTransform,
         ))

@@ -372,7 +372,7 @@ pub(crate) fn Task_WirelessCommunicationScreen(taskId: u8) {
 fn WCSS_AddTextPrinterParameterized(
     windowId: u8,
     fontId: u8,
-    str: crate::global::Link<u8>,
+    str: crate::global::Loan<'_, u8>,
     x: u8,
     y: u8,
     mode: u8,
@@ -468,12 +468,8 @@ fn UpdateCommunicationCounts(
 ) -> u32 {
     let mut activitiesChanged: u32 = FALSE as u32;
     let mut groupCountBuffer: CArray<u32, 4> = CArray([0, 0, 0, 0]);
-    let players: crate::global::Loan<'_, crate::global::Link<RfuPlayer>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (crate::gl!(&raw gTasks[taskId].data[0]) as *mut c_void as *mut *mut RfuPlayer).cast(),
-        )
-    };
+    let players: crate::global::Loan<'_, crate::global::Link<RfuPlayer>> =
+        crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
     for i in 0..(NUM_TASK_DATA as i32) {
         let activity: u32 = CountPlayersInGroupAndGetActivity(
             ((*players).at(i)).r(),

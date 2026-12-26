@@ -631,7 +631,7 @@ fn DrawMatchCallTextBoxBorder_Internal(windowId: u32, tileOffset: u32, paletteId
         1,
     );
 }
-fn InitMatchCallTextPrinter(windowId: i32, str: crate::global::Link<u8>) {
+fn InitMatchCallTextPrinter(windowId: i32, str: crate::global::Loan<'_, u8>) {
     let mut printerTemplate: TextPrinterTemplate = zeroed();
     printerTemplate.currentChar = str.rom();
     printerTemplate.windowId = windowId as u8;

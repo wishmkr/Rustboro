@@ -762,14 +762,7 @@ pub fn CopyToWindowPixelBuffer(
     if size != 0 {
         // CpuCopy16: halfword units, no fixed source.
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                CpuSet(
-                    src.as_ptr().cast(),
-                    dest.ptr().cast(),
-                    u32::from(size) / 2 & 0x1f_ffff,
-                )
-            }
+            CpuSet(src.cast(), dest.cast(), u32::from(size) / 2 & 0x1f_ffff)
         };
     } else {
         {
@@ -787,14 +780,11 @@ pub fn FillWindowPixelBuffer(window_id: u8, fill_value: u8) {
 
     // CpuFastFill8 from a fixed word of four copies of the fill value.
     let word = u32::from_ne_bytes([fill_value; 4]);
-    // SAFETY: the window's own pixels, `size` bytes of them.
-    unsafe {
-        crate::ffi::CpuFastSet(
-            (&raw const word).cast(),
-            tile_data(window_id).ptr().cast(),
-            0x0100_0000 | (size as u32 / 4 & 0x1f_ffff),
-        )
-    };
+    crate::ffi::CpuFastSet(
+        crate::global::View::lent(&word).cast(),
+        tile_data(window_id).cast(),
+        0x0100_0000 | (size as u32 / 4 & 0x1f_ffff),
+    );
 }
 
 #[unsafe(no_mangle)]
@@ -836,7 +826,7 @@ pub fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) 
         }
         1 => {
             // Upward scrolling walks the buffer backwards from the last row.
-            let base = unsafe { base.ptr().offset((size - 4) as isize) };
+            let base = base.ptr().wrapping_offset((size - 4) as isize);
             let mut i = 0i32;
             while i < size {
                 let mut distance_loop = u32::from(distance);

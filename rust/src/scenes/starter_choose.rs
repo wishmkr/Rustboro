@@ -142,7 +142,7 @@ pub(crate) static sStarterLabelWindowId: crate::global::Global<u16> = crate::glo
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -372,10 +372,8 @@ pub(crate) fn Task_HandleStarterChooseInput(taskId: u8) {
             sPokeballCoords[selection][1],
         );
         crate::gl!(
-            gSprites[spriteId].affineAnims = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((&raw const *sAffineAnims_StarterPokemon).cast())
-            }
+            gSprites[spriteId].affineAnims =
+                crate::global::Rom::of(&*sAffineAnims_StarterPokemon).cast()
         );
         crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_StarterPokemon));
         task_set(taskId, tPkmnSpriteId, spriteId as i16);
@@ -491,10 +489,7 @@ fn CreateStarterPokemonLabel(selection: u8) {
         1,
         crate::global::Link::first(&sTextColors),
         0,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(categoryText.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut categoryText),
     );
     width = GetStringCenterAlignXOffset(FONT_NORMAL as i32, speciesName.rom(), 0x68);
     AddTextPrinterParameterized3(

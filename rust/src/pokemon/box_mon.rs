@@ -430,17 +430,12 @@ pub fn get_box_mon_data(
         MON_DATA_KNOWN_MOVES if has_species && misc.isEgg() == 0 => {
             // `data` is a list of moves ending in MOVES_COUNT: a bit for each
             // one the Pokémon knows
-            let moves = data.ptr().cast::<u16>();
+            let moves = data.cast::<u16>();
             let mut known = 0;
             let mut i = 0;
             loop {
                 // SAFETY: the caller passes a MOVES_COUNT-terminated list.
-                let m = {
-                    unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        *moves.add(i)
-                    }
-                };
+                let m = { *moves.add(i) };
                 if m == MOVES_COUNT {
                     break known;
                 }

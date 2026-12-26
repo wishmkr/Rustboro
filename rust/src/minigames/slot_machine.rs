@@ -684,7 +684,7 @@ pub(crate) static sImageTables_DigitalDisplay: crate::global::Global<
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -3492,10 +3492,7 @@ fn CreateReelTimePikachuSprite() {
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_ReelTimePikachu;
     spriteTemplate.images = sImageTable_ReelTimePikachu.link().rom();
     let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         280,
         80,
         1,
@@ -3546,10 +3543,7 @@ fn CreateReelTimeMachineSprites() {
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_ReelTimeMachineAntennae;
     spriteTemplate.images = sImageTable_ReelTimeMachineAntennae.link().rom();
     let mut spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         368,
         52,
         7,
@@ -3572,10 +3566,7 @@ fn CreateReelTimeMachineSprites() {
     spriteTemplate = *sSpriteTemplate_ReelTimeMachine;
     spriteTemplate.images = sImageTable_ReelTimeMachine.link().rom();
     spriteId = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         368,
         84,
         7,
@@ -3600,10 +3591,7 @@ fn CreateBrokenReelTimeMachineSprite() {
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplate_BrokenReelTimeMachine;
     spriteTemplate.images = sImageTable_BrokenReelTimeMachine.link().rom();
     let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
+        crate::global::Loan::of(&mut spriteTemplate).rom(),
         168 - gSpriteCoordOffsetX.get(),
         80,
         7,
@@ -4032,15 +4020,7 @@ fn CreateDigitalDisplaySprite(
 ) -> u8 {
     let mut spriteTemplate: SpriteTemplate = *sSpriteTemplates_DigitalDisplay[templateIdx];
     spriteTemplate.images = crate::gl!(sImageTables_DigitalDisplay[templateIdx]).rom();
-    let spriteId: u8 = CreateSprite(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw const spriteTemplate)
-        },
-        x,
-        y,
-        16,
-    );
+    let spriteId: u8 = CreateSprite(crate::global::Loan::of(&mut spriteTemplate).rom(), x, y, 16);
     let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
     crate::gl!(sprite.oam.set_priority(3));
     crate::gl!(sprite.callback = callback);

@@ -2562,27 +2562,17 @@ fn CreateNPCTrainerParty(
                         );
                         for j in 0..MAX_MON_MOVES {
                             SetMonData((party.at(i)).r(), MON_DATA_MOVE1 + j, {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(
-                                        (&raw mut (*partyData.at(i)).moves[j] as *mut c_void)
-                                            .cast(),
-                                    )
-                                }
+                                crate::global::Loan::to(crate::gl!(&(partyData.at(i).r()).moves[j]))
+                                    .cast()
                             });
                             SetMonData((party.at(i)).r(), MON_DATA_PP1 + j, {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(
-                                        ((&raw const (*crate::c::view::<CArray<BattleMove, 0>, _>(
-                                            &crate::data::pokemon::gBattleMoves,
-                                        ))[(*partyData.at(i)).moves[j]]
-                                            .pp)
-                                            .cast_mut()
-                                            as *mut c_void)
-                                            .cast(),
-                                    )
-                                }
+                                crate::global::Rom::of(
+                                    &(*crate::c::view::<CArray<BattleMove, 0>, _>(
+                                        &crate::data::pokemon::gBattleMoves,
+                                    ))[(*partyData.at(i)).moves[j]]
+                                        .pp,
+                                )
+                                .link()
                             });
                         }
                         break 'l3;
@@ -2622,12 +2612,8 @@ fn CreateNPCTrainerParty(
                             0,
                         );
                         SetMonData((party.at(i)).r(), MON_DATA_HELD_ITEM, {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(
-                                    (&raw mut (*partyData.at(i)).heldItem as *mut c_void).cast(),
-                                )
-                            }
+                            crate::global::Loan::to(crate::gl!(&(partyData.at(i).r()).heldItem))
+                                .cast()
                         });
                         break 'l3;
                     }
@@ -2666,36 +2652,22 @@ fn CreateNPCTrainerParty(
                             0,
                         );
                         SetMonData((party.at(i)).r(), MON_DATA_HELD_ITEM, {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(
-                                    (&raw mut (*partyData.at(i)).heldItem as *mut c_void).cast(),
-                                )
-                            }
+                            crate::global::Loan::to(crate::gl!(&(partyData.at(i).r()).heldItem))
+                                .cast()
                         });
                         for j in 0..MAX_MON_MOVES {
                             SetMonData((party.at(i)).r(), MON_DATA_MOVE1 + j, {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(
-                                        (&raw mut (*partyData.at(i)).moves[j] as *mut c_void)
-                                            .cast(),
-                                    )
-                                }
+                                crate::global::Loan::to(crate::gl!(&(partyData.at(i).r()).moves[j]))
+                                    .cast()
                             });
                             SetMonData((party.at(i)).r(), MON_DATA_PP1 + j, {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(
-                                        ((&raw const (*crate::c::view::<CArray<BattleMove, 0>, _>(
-                                            &crate::data::pokemon::gBattleMoves,
-                                        ))[(*partyData.at(i)).moves[j]]
-                                            .pp)
-                                            .cast_mut()
-                                            as *mut c_void)
-                                            .cast(),
-                                    )
-                                }
+                                crate::global::Rom::of(
+                                    &(*crate::c::view::<CArray<BattleMove, 0>, _>(
+                                        &crate::data::pokemon::gBattleMoves,
+                                    ))[(*partyData.at(i)).moves[j]]
+                                        .pp,
+                                )
+                                .link()
                             });
                         }
                         break 'l3;

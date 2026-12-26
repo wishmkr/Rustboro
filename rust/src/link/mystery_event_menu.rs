@@ -109,9 +109,9 @@ fn AddTextPrinterParameterized4(
     a3: u8,
     a4: u8,
     a5: u8,
-    a6: crate::global::Rom<u8>,
+    a6: crate::global::View<'_, u8>,
     a7: i8,
-    a8: crate::global::Rom<u8>,
+    a8: crate::global::View<'_, u8>,
 ) {
     {
         crate::menu::AddTextPrinterParameterized4(
@@ -141,18 +141,10 @@ fn vblank_cb() {
 }
 
 fn language_matches() -> bool {
-    let players =
-        &raw const (*crate::global::Loan::to(crate::gl!(&@at crate::link::gLinkPlayers;))
-            .cast::<u8>());
-    let first = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            players.add(LINK_PLAYER_LANGUAGE).cast::<u16>().read()
-        }
-    };
+    let players = crate::global::Loan::to(crate::gl!(&@at crate::link::gLinkPlayers;)).cast::<u8>();
+    let first = { players.add(LINK_PLAYER_LANGUAGE).cast::<u16>().read() };
     let second = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             players
                 .add(LINK_PLAYER_SIZE + LINK_PLAYER_LANGUAGE)
                 .cast::<u16>()
@@ -264,7 +256,7 @@ fn get_event_load_message(dest: crate::global::Loan<'_, u8>, status: u32) -> boo
     failed
 }
 
-fn print_text(window_id: u8, text: crate::global::Rom<u8>, speed: i8) {
+fn print_text(window_id: u8, text: crate::global::View<'_, u8>, speed: i8) {
     {
         FillWindowPixelBuffer(window_id, (TEXT_COLOR[0] << 4) | TEXT_COLOR[0])
     };
@@ -284,25 +276,12 @@ fn print_text(window_id: u8, text: crate::global::Rom<u8>, speed: i8) {
 }
 
 fn fail_with_load_error() -> u8 {
-    let buffer = (crate::gl!(&raw gStringVar4)).cast::<u8>();
+    let buffer = crate::global::Loan::to(crate::gl!(&gStringVar4)).cast::<u8>();
     {
-        get_event_load_message(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(buffer)
-            },
-            MEVENT_STATUS_LOAD_ERROR,
-        )
+        get_event_load_message(buffer, MEVENT_STATUS_LOAD_ERROR)
     };
     {
-        print_text(
-            WIN_MSG,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(buffer)
-            },
-            1,
-        )
+        print_text(WIN_MSG, buffer.rom(), 1)
     };
     13
 }
@@ -489,19 +468,13 @@ fn cb2_mystery_event_menu() {
         }
         11 => {
             if { gReceivedRemoteLinkPlayers.get() } == 0 {
-                let buffer =
-                    (crate::gl!(&raw @at crate::decompress::gDecompressionBuffer;)).cast::<u8>();
-                let status = {
-                    RunMysteryEventScript(unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(buffer)
-                    })
-                } as u16;
+                let buffer = crate::global::Loan::to(
+                    crate::gl!(&@at crate::decompress::gDecompressionBuffer;),
+                )
+                .cast::<u8>();
+                let status = { RunMysteryEventScript(buffer) } as u16;
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        buffer.write_bytes(0, 0x7d4)
-                    }
+                    buffer.write_bytes(0, 0x7d4)
                 };
                 if !{
                     get_event_load_message(
